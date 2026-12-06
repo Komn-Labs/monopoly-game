@@ -49,6 +49,12 @@ export type TurnStage =
   | { type: "awaitingBuyDecision"; tileIndex: number }
   /** On a tax tile with a choice (Income Tax): pay the flat amount or the percent. */
   | { type: "awaitingTaxChoice"; tileIndex: number }
+  /**
+   * The tile the current player declined is up for auction: anyone still in the
+   * game may bid until `closeAuction`. `highBid` is 0 and `highBidderId` null
+   * until the first bid.
+   */
+  | { type: "auction"; tileIndex: number; highBid: number; highBidderId: PlayerId | null }
   | { type: "awaitingEndTurn" };
 
 export interface TurnState {

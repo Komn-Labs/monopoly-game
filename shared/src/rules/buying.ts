@@ -1,6 +1,7 @@
 import type { GameEvent } from "../actions.js";
 import { BOARD, isOwnable, type OwnableTile } from "../board.js";
 import type { GameState, Player, PropertyState } from "../types.js";
+import { startAuction } from "./auction.js";
 import { transfer } from "./money.js";
 import { stageAfterMove } from "./stage.js";
 
@@ -51,10 +52,17 @@ export function buy(draft: GameState, player: Player): GameEvent[] {
   return events;
 }
 
-/** Decline the pending tile; it stays unowned. Changes `draft` in place. */
+/**
+ * Decline the pending tile. With the `auctions` setting on it goes up for
+ * auction; otherwise it stays unowned. Changes `draft` in place.
+ */
 export function decline(draft: GameState, player: Player): GameEvent[] {
   const { tile } = pendingPurchase(draft)!;
-  // Phase 4: start an auction here when the `auctions` setting is on.
-  draft.turn.stage = stageAfterMove(draft, player);
-  return [{ type: "declined", playerId: player.id, tileIndex: tile.index }];
+  const events: GameEvent[] = [{ type: "declined", playerId: player.id, tileIndex: tile.index }];
+  if (draft.settings.auctions) {
+    events.push(...startAuction(draft, tile));
+  } else {
+    draft.turn.stage = stageAfterMove(draft, player);
+  }
+  return events;
 }

@@ -9,6 +9,7 @@ import {
   getCurrentPlayer,
   groupTiles,
   isTileActionType,
+  minimumBid,
   nextFloat,
   seedRng,
   type GameAction,
@@ -151,7 +152,10 @@ describe("replaying events gives the engine's state", () => {
     const seen = new Set<string>();
 
     for (let i = 0; i < actions; i++) {
-      const playerId = getCurrentPlayer(state).id;
+      // Anyone still in the game may act in an auction; otherwise it is the current player.
+      const inAuction = state.turn.stage.type === "auction";
+      const actors = inAuction ? state.players.filter((p) => availableActions(state, p.id).length > 0) : [getCurrentPlayer(state)];
+      const playerId = actors[Math.floor(random() * actors.length)]!.id;
       const options = availableActions(state, playerId);
       expect(options.length).toBeGreaterThan(0);
       const type = options[Math.floor(random() * options.length)]!;
@@ -159,8 +163,12 @@ describe("replaying events gives the engine's state", () => {
       if (isTileActionType(type)) {
         const tiles = actionTiles(state, playerId, type);
         action = { type, tileIndex: tiles[Math.floor(random() * tiles.length)]! };
+      } else if (type === "bid") {
+        const least = minimumBid(state)!;
+        const cash = state.players.find((p) => p.id === playerId)!.cash;
+        action = { type, amount: least + Math.floor(random() * (Math.min(cash, least + 100) - least + 1)) };
       } else {
-        action = { type };
+        action = { type } as GameAction;
       }
 
       const result = applyAction(state, playerId, action);
@@ -179,7 +187,7 @@ describe("replaying events gives the engine's state", () => {
     const seen = randomGame(seed, state, 600);
 
     // The games must actually exercise moving, money, buying and jail.
-    for (const type of ["moved", "payment", "bought", "wentToJail", "leftJail", "turnStarted"]) {
+    for (const type of ["moved", "payment", "bought", "wentToJail", "leftJail", "turnStarted", "auctionWon"]) {
       expect(seen).toContain(type);
     }
   });

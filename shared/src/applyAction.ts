@@ -18,6 +18,7 @@ import {
 import { BOARD } from "./board.js";
 import { clonePlain } from "./clone.js";
 import { JAIL_FINE } from "./config.js";
+import { bid, checkBid, closeAuction, minimumBid, pendingAuction } from "./rules/auction.js";
 import { build, checkBuild, checkSellBuilding, sellBuilding } from "./rules/building.js";
 import { buy, checkBuy, decline, pendingPurchase } from "./rules/buying.js";
 import { checkMortgage, checkUnmortgage, mortgage, unmortgage } from "./rules/mortgage.js";
@@ -32,6 +33,8 @@ type StageType = TurnStage["type"];
 interface ActionRule<A extends GameAction> {
   /** Turn stages in which this action can be used. */
   stages: readonly StageType[];
+  /** Who may take it: the current player (the default), or any player still in the game. */
+  anyPlayer?: boolean;
   /** Extra rule checks. Return a reason if the action isn't allowed right now. */
   check?: (state: GameState, player: Player, action: A) => string | null;
   /** Applies the action to `draft` (a private copy, safe to change) and returns what happened. */
@@ -107,6 +110,18 @@ const RULES: ActionRules = {
     check: (state, player, action) => checkUnmortgage(state, player, action.tileIndex),
     run: (draft, player, action) => unmortgage(draft, player, action.tileIndex),
   },
+  bid: {
+    stages: ["auction"],
+    anyPlayer: true,
+    check: (state, player, action) => checkBid(state, player, action.amount),
+    run: (draft, player, action) => bid(draft, player, action.amount),
+  },
+  closeAuction: {
+    stages: ["auction"],
+    anyPlayer: true,
+    check: (state) => (pendingAuction(state) ? null : "There is no auction to close"),
+    run: (draft) => closeAuction(draft),
+  },
 };
 
 const ACTION_LABELS: Record<GameActionType, string> = {
@@ -122,12 +137,15 @@ const ACTION_LABELS: Record<GameActionType, string> = {
   sellBuilding: "sell a building",
   mortgage: "mortgage",
   unmortgage: "unmortgage",
+  bid: "bid",
+  closeAuction: "close the auction",
 };
 
 const STAGE_LABELS: Record<StageType, string> = {
   awaitingRoll: "the dice to be rolled",
   awaitingBuyDecision: "a decision to buy or decline",
   awaitingTaxChoice: "a choice of how to pay the tax",
+  auction: "the auction to finish",
   awaitingEndTurn: "the turn to end",
 };
 
@@ -143,10 +161,12 @@ function validate(state: GameState, playerId: PlayerId, action: GameAction): Rej
   if (!player) return reject("unknownPlayer", "You are not a player in this game");
   if (player.bankrupt) return reject("bankrupt", "You are bankrupt and out of the game");
 
-  const current = state.players[state.currentPlayerIndex];
-  if (current?.id !== playerId) return reject("notYourTurn", `It's ${current?.name ?? "someone else"}'s turn`);
-
   const rule = RULES[action.type] as ActionRule<GameAction>;
+  const current = state.players[state.currentPlayerIndex];
+  if (!rule.anyPlayer && current?.id !== playerId) {
+    return reject("notYourTurn", `It's ${current?.name ?? "someone else"}'s turn`);
+  }
+
   if (!rule.stages.includes(state.turn.stage.type)) {
     return reject(
       "wrongStage",
@@ -200,8 +220,13 @@ export function availableActions(state: GameState, playerId: PlayerId): GameActi
   return (Object.keys(RULES) as GameActionType[]).filter((type) =>
     isTileActionType(type)
       ? actionTiles(state, playerId, type).length > 0
-      : validate(state, playerId, { type } as GameAction) === null,
+      : validate(state, playerId, probe(state, type)) === null,
   );
+}
+
+/** An action of this type to test with `validate`: a bid is tried at the lowest amount allowed. */
+function probe(state: GameState, type: GameActionType): GameAction {
+  return type === "bid" ? { type, amount: minimumBid(state) ?? 0 } : ({ type } as GameAction);
 }
 
 /** The tiles on which `playerId` could take a tile action (such as `build`) right now, in board order. */

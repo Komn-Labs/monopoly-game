@@ -25,3 +25,8 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
 export const MAX_NAME_LENGTH = 20;
 export const JAIL_FINE = 50;
+
+/** The lowest first bid in an auction. */
+export const AUCTION_MIN_BID = 10;
+/** Each bid must beat the highest bid by at least this much. */
+export const AUCTION_MIN_RAISE = 10;

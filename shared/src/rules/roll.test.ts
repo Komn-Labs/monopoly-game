@@ -5,8 +5,9 @@ import {
   PASS_START_BONUS,
   applyAction,
   availableActions,
-  isTileActionType,
+  isTurnActionType,
   type GameState,
+  type TurnActionType,
 } from "../index.js";
 import { newGame, ownEverything, play, seedForRolls, turnActions, withRolls } from "../testUtils.js";
 import { MAX_DOUBLES } from "./roll.js";
@@ -178,8 +179,10 @@ describe("dice come from the game's generator", () => {
       const log: string[] = [];
       for (let i = 0; i < 300; i++) {
         const playerId = state.players[state.currentPlayerIndex]!.id;
-        const [type] = availableActions(state, playerId);
-        if (!type || isTileActionType(type)) throw new Error("No turn action available");
+        const type = availableActions(state, playerId).find(
+          (t): t is TurnActionType | "closeAuction" => isTurnActionType(t) || t === "closeAuction",
+        );
+        if (!type) throw new Error("No turn action available");
         const result = applyAction(state, playerId, { type });
         if (!result.ok) throw new Error(result.reason);
         state = result.state;

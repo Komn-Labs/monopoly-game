@@ -26,15 +26,26 @@ export type GameAction =
   /** Mortgage a tile to the bank for half its price. */
   | { type: "mortgage"; tileIndex: number }
   /** Pay off a tile's mortgage (55% of its price). */
-  | { type: "unmortgage"; tileIndex: number };
+  | { type: "unmortgage"; tileIndex: number }
+  /** Bid `amount` for the tile being auctioned. Any player still in the game may bid, on or off their turn. */
+  | { type: "bid"; amount: number }
+  /**
+   * End the auction: the highest bidder pays and gets the tile, or with no bids
+   * the bank keeps it. The engine has no clock, so whoever runs the countdown
+   * ("a few seconds without a new bid") sends this when it runs out.
+   */
+  | { type: "closeAuction" };
 
 export type GameActionType = GameAction["type"];
 
 /** Actions that name a tile: `{ type, tileIndex }`. */
 export type TileActionType = Extract<GameAction, { tileIndex: number }>["type"];
 
+/** Actions in an auction, open to every player still in the game, not just the current one. */
+export type AuctionActionType = "bid" | "closeAuction";
+
 /** Actions that move the turn along (roll, buy, …): just `{ type }`. */
-export type TurnActionType = Exclude<GameActionType, TileActionType>;
+export type TurnActionType = Exclude<GameActionType, TileActionType | AuctionActionType>;
 
 export const TURN_ACTION_TYPES: readonly TurnActionType[] = [
   "roll",
@@ -49,14 +60,24 @@ export const TURN_ACTION_TYPES: readonly TurnActionType[] = [
 
 export const TILE_ACTION_TYPES: readonly TileActionType[] = ["build", "sellBuilding", "mortgage", "unmortgage"];
 
-export const GAME_ACTION_TYPES: readonly GameActionType[] = [...TURN_ACTION_TYPES, ...TILE_ACTION_TYPES];
+export const AUCTION_ACTION_TYPES: readonly AuctionActionType[] = ["bid", "closeAuction"];
+
+export const GAME_ACTION_TYPES: readonly GameActionType[] = [
+  ...TURN_ACTION_TYPES,
+  ...TILE_ACTION_TYPES,
+  ...AUCTION_ACTION_TYPES,
+];
 
 export function isTileActionType(type: GameActionType): type is TileActionType {
   return (TILE_ACTION_TYPES as readonly string[]).includes(type);
 }
 
+export function isAuctionActionType(type: GameActionType): type is AuctionActionType {
+  return (AUCTION_ACTION_TYPES as readonly string[]).includes(type);
+}
+
 export function isTurnActionType(type: GameActionType): type is TurnActionType {
-  return !isTileActionType(type);
+  return !isTileActionType(type) && !isAuctionActionType(type);
 }
 
 /** Where money comes from or goes to: a player, the bank, or the Holiday pot. */
@@ -74,7 +95,9 @@ export type PaymentReason =
   | "building"
   | "buildingSale"
   | "mortgage"
-  | "unmortgage";
+  | "unmortgage"
+  /** The winner of an auction paying the bank their bid. */
+  | "auction";
 
 export type JailReason = "threeDoubles" | "goToJailTile" | "card";
 
@@ -95,6 +118,14 @@ export type GameEvent =
   | { type: "payment"; from: Account; to: Account; amount: number; reason: PaymentReason; tileIndex?: number }
   | { type: "bought"; playerId: PlayerId; tileIndex: number; price: number }
   | { type: "declined"; playerId: PlayerId; tileIndex: number }
+  /** The declined tile is up for auction (only with the `auctions` setting on); it follows `declined`. */
+  | { type: "auctionStarted"; tileIndex: number }
+  /** `playerId` now leads the auction for `tileIndex` with a bid of `amount`. */
+  | { type: "bidPlaced"; playerId: PlayerId; tileIndex: number; amount: number }
+  /** The auction ended: `playerId` owns the tile and pays `price` (a `payment` event follows). */
+  | { type: "auctionWon"; playerId: PlayerId; tileIndex: number; price: number }
+  /** The auction ended with no bids: the tile stays with the bank. */
+  | { type: "auctionUnsold"; tileIndex: number }
   /** A house or hotel went up: `buildings` is the tile's new count (1–4 houses, 5 a hotel). */
   | { type: "built"; playerId: PlayerId; tileIndex: number; buildings: number; cost: number }
   /** A house or hotel was sold back: `buildings` is the tile's new count (a hotel leaves 4 houses). */
@@ -131,13 +162,14 @@ export type ActionResult =
   | { ok: false; code: RejectionCode; reason: string };
 
 /**
- * Checks untrusted input (e.g. from the network) is a known action, and that
- * a tile action names a tile on the board.
+ * Checks untrusted input (e.g. from the network) is a known action, that
+ * a tile action names a tile on the board, and that a bid is a whole number.
  */
 export function isGameAction(value: unknown): value is GameAction {
   if (typeof value !== "object" || value === null) return false;
-  const { type, tileIndex } = value as { type?: unknown; tileIndex?: unknown };
+  const { type, tileIndex, amount } = value as { type?: unknown; tileIndex?: unknown; amount?: unknown };
   if (typeof type !== "string" || !(GAME_ACTION_TYPES as readonly string[]).includes(type)) return false;
+  if (type === "bid") return typeof amount === "number" && Number.isSafeInteger(amount);
   if (!isTileActionType(type as GameActionType)) return true;
   return typeof tileIndex === "number" && Number.isInteger(tileIndex) && tileIndex >= 0 && tileIndex < BOARD_SIZE;
 }

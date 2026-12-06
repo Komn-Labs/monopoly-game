@@ -74,7 +74,7 @@ export function withRolls(state: GameState, ...rolls: DiceRoll[]): GameState {
  */
 export function play(
   state: GameState,
-  ...actions: (TurnActionType | GameAction)[]
+  ...actions: (TurnActionType | "closeAuction" | GameAction)[]
 ): { state: GameState; events: GameEvent[] } {
   let current = state;
   const events: GameEvent[] = [];
@@ -89,6 +89,19 @@ export function play(
     events.push(...result.events);
   }
   return { state: current, events };
+}
+
+/** One action by `playerId` (for actions of players off their turn, such as bids), failing the test on a rejection. */
+export function playAs(
+  state: GameState,
+  playerId: PlayerId,
+  action: GameAction,
+): { state: GameState; events: GameEvent[] } {
+  const result = applyAction(state, playerId, action);
+  if (!result.ok) {
+    throw new Error(`${JSON.stringify(action)} by ${playerId} was rejected (${result.code}): ${result.reason}`);
+  }
+  return { state: result.state, events: result.events };
 }
 
 /** `availableActions` without tile actions (build, …), for tests about the turn's own choices. */

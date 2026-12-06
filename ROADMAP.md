@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **32 of 68 steps done.**
+*Updated 6 December 2026.* **33 of 68 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -75,8 +75,14 @@ How we get from today's board demo to a finished online multiplayer game.
   plays whole random games and checks every action and that every feature
   happens; a pre-commit hook and CI run it with the tests. Each step from now
   on also teaches it the step's new events (see CLAUDE.md).
-- 🔜 **Next: Phase 4, auctions and trading.** Before starting it, add "How"
-  notes to its steps.
+- 🚧 **Phase 4, auctions and trading**: in progress. **4.1** done: the engine
+  runs auctions (declining a tile starts one when the `auctions` setting is
+  on): any player still in the game can bid, the highest bidder pays and gets
+  the tile when `closeAuction` arrives, and with no bids the bank keeps it.
+  The screen keeps auctions switched off until **4.2** builds the auction
+  panel, so playing in the browser is unchanged. 308 engine and 144 screen
+  tests pass.
+- 🔜 **Next: 4.2 Auction screen.**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -119,7 +125,7 @@ with the same players filled in.
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
-| 4 | Auctions and trading | L | 0 / 5 | Players can bid and trade |
+| 4 | Auctions and trading | L | 1 / 5 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
 | 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
@@ -379,7 +385,7 @@ with the same players filled in.
   jail, whole colour set); it now words the engine's `rentQuote`, the same
   answer `chargeRent` uses.)*
 
-## Phase 3: Building and mortgages · M
+## Phase 3: Building and mortgages · M ✅
 
 **Goal:** players can develop their properties and raise money.
 **Where:** `shared/src/rules/` (3.1–3.3), then `client/src/` (3.5, 3.6)
@@ -639,25 +645,103 @@ with the same players filled in.
 ## Phase 4: Auctions and trading · L
 
 **Goal:** players can bid on property and trade with each other.
+**Where:** `shared/src/rules/` (4.1, 4.3), then `client/src/` (4.2, 4.4, 4.5)
 
-- [ ] **4.1 Auctions (engine)**
+**Design decisions for this phase:**
+- **Auctions are not turn-based.** While the game waits at the `auction` stage,
+  *every* player still in the game may act, not just the current player: this
+  is the one place the "only the current player acts" rule is lifted
+  (`anyPlayer` in `applyAction.ts`). The turn's own actions stay locked until
+  the auction is closed.
+- **The engine has no clock.** "A few seconds without a new bid" is the
+  caller's job: the screen (4.2) now, the server (6.3, with the turn timer in
+  6.6) later runs the countdown and sends `{ type: "closeAuction" }` when it
+  runs out; every new `bidPlaced` event restarts it. Until the server owns the
+  clock, any player may send `closeAuction`; 6.3 must accept it only from the
+  server's own timer, or one player could close an auction early.
+- **Bidding rules** (`AUCTION_MIN_BID` $10, `AUCTION_MIN_RAISE` $10, in
+  `config.ts`): the first bid is at least $10, each next one at least $10 more
+  than the highest; a bid can't be more than the bidder's cash (no bidding into
+  debt); the highest bidder can't bid against themselves; the player who
+  declined may bid too. Money moves only when the auction closes. Players can't
+  build or mortgage during an auction to raise cash (Phase 5 may revisit this).
+- **A trade is a stage too** (4.3): an open offer is part of the state, so
+  the server can send it to everyone and a refresh doesn't lose it. Decide the
+  exact shape (and whether trading is allowed outside your own turn) before 4.3.
+
+- [x] **4.1 Auctions (engine)**
   - Build: when a buyer declines (and auctions are on), everyone still in the
     game can bid; minimum raise; the auction ends after a few seconds without a new
     bid; the highest bidder pays. No bids: the bank keeps it.
+  - How:
+    - New stage `{ type: "auction", tileIndex, highBid, highBidderId }`
+      (`highBid` 0 and `highBidderId` null until the first bid). `decline` in
+      `rules/buying.ts` starts it when `settings.auctions` is on; with auctions
+      off it leaves the tile unsold as before.
+    - Actions `bid` (`{ type: "bid", amount }`, a whole number) and
+      `closeAuction`, in `rules/auction.ts` with `checkBid`, `bid`,
+      `closeAuction`, `minimumBid(state)` and `pendingAuction(state)`.
+      `availableActions` lists `bid` for a player who may bid at least the
+      minimum, and `closeAuction` for every player still in the game.
+      `AuctionActionType` is a third kind of action next to turn and tile
+      actions; the action bar still shows only turn actions.
+    - Events `auctionStarted`, `bidPlaced`, `auctionWon` (then a `payment` with
+      the new reason `auction`) and `auctionUnsold`. Afterwards the turn goes on
+      as after any declined tile: roll again after doubles, else end the turn.
+    - The screen: log sentences and the view follow the new events; the action
+      line says who leads. Auctions stay **off** on screen (`SCREEN_SETTINGS`
+      in `useLocalGame.ts`, also forced on a saved game) until 4.2.
+  - Done: `rules/auction.ts` with 34 tests in `auction.test.ts` (starting,
+    who may act, minimum and raise, cash limit, no self-outbidding, bankrupt,
+    network input, winning and paying, doubles, no bids, any player closing,
+    repeatable). The game checker knows the four events and the `auction`
+    payment, lets any player act in an auction (`randomStep`), checks bids
+    against its own copy of the minimums, that winners pay exactly their bid and
+    end up owning the tile, that nobody can bid against themselves or beyond
+    their cash, and that the turn goes on correctly afterwards; a new game
+    plays with auctions off so declining without one stays covered. It now sees
+    163 auctions start and 84 won per run, 44 outbids, and 28 bids by the
+    declining player. Twelve deliberate bugs (wrong price, no raise, bid over
+    cash, outbidding yourself, no owner, lost extra roll, auction with auctions
+    off, only the current player bidding, …) each failed both the tests and the
+    checker; the lost extra roll first slipped past the checker, which now
+    checks the stage after an auction. Deep run (10 rounds): no problems.
   - Achieve: tested, including no bids and bids above a player's cash.
 - [ ] **4.2 Auction screen**
   - Build: auction panel with the current bid, the leader, bid buttons and a countdown.
+  - How:
+    - `dialogs/AuctionDialog.tsx`, open while the stage is `auction` and no
+      events are playing: the tile card, the highest bid and who leads, a row
+      per player with quick bid buttons (+$10, +$50, +$100, and the player's
+      own typed amount) enabled from `availableActions(state, player.id)`, with
+      the engine's reason (`actionRejection`) when off. On one screen anyone
+      can bid, so every player has their own buttons.
+    - The countdown lives in `useLocalGame` (like the card pause in
+      `game/pause.ts`): about 8 seconds without a new bid, restarted by each bid,
+      then it sends `closeAuction`. Pausing it when a tab is hidden is for 8.x.
+    - Remove `SCREEN_SETTINGS` (auctions on), check a saved game from before.
+    - Sentences for the log already exist from 4.1.
   - Achieve: a full auction can be played in the browser.
 - [ ] **4.3 Trading (engine)**
   - Build: an offer of properties, cash and jail cards both ways; accept,
     decline, counter-offer, cancel. Not allowed: properties in a set with buildings,
     more cash than the player has. An offer is cancelled if something in it changes.
+  - How: to be written before starting this step (see "A trade is a stage
+    too" above): the offer's shape, who may offer and when, mortgaged tiles
+    (the receiver pays 10% on the spot, or the mortgage is kept), and how a
+    changed offer is cancelled. The game checker needs its own trade rules
+    written out, as for auctions.
   - Achieve: accepting moves everything at once; invalid offers rejected; tested.
 - [ ] **4.4 Trade builder screen**
   - Build: pick a player, choose what to give and what to get, send the offer.
+  - How: `dialogs/TradeDialog.tsx`, opened from a player's card in the player
+    panel; two columns of the players' tiles, cash and jail cards; the engine's
+    reason shown when the offer can't be sent.
   - Achieve: any valid trade can be put together without mistakes.
 - [ ] **4.5 Incoming offer screen**
   - Build: pop-up showing the offer with Accept, Decline and Counter buttons.
+  - How: on one screen the receiver is whoever the offer names, so the pop-up
+    says who must answer; Counter opens the builder with the offer reversed.
   - Achieve: a full trade round can be played in the browser.
 
 **Phase done when:**
@@ -835,7 +919,7 @@ These are the defaults we plan to use. The ones marked *setting* can be changed 
 | Pass Start | +$200; landing exactly on Start +$300 |
 | Income Tax | $200 or 10% (rounded down) of the money received since the end of the player's last turn (not mortgage loans), the player's choice; Luxury Tax $100 |
 | Holiday | Ends the turn; the player misses their next turn, unless they arrived on doubles (then only the extra roll is lost) |
-| Declined property | Goes to auction *(setting)* |
+| Declined property | Goes to auction *(setting)*: bids of at least $10, then at least $10 more than the highest; no bids means the bank keeps it |
 | Full colour set | Double base rent *(setting)*; still counts if a tile in the set is mortgaged |
 | Station rent | $25 / $50 / $100 / $200 for 1 / 2 / 3 / 4 stations owned (mortgaged ones count) |
 | Utility rent | 4× dice total with one utility, 10× with both |

@@ -94,7 +94,7 @@ describe("income this round", () => {
     game.players[1]!.position = 38;
     let { state } = play(withRolls(game, [2, 3]), "roll"); // 38 → 3: passes Start
     expect(state.players[0]!.incomeThisRound).toBe(200);
-    state = play(state, "decline", "endTurn").state;
+    state = play(state, "decline", "closeAuction", "endTurn").state;
     expect(state.players[0]!.incomeThisRound).toBe(0); // p1's turn ended: a new round starts
 
     state = play(withRolls(state, [1, 2]), "roll").state; // p2: 38 → Mudbrook, $2 rent to p1
@@ -185,9 +185,9 @@ describe("the Holiday tile", () => {
     let { state, events } = play(withRolls(game, [2, 3]), "roll", "endTurn");
     expect(state.currentPlayerIndex).toBe(1);
 
-    state = play(withRolls(state, [1, 2]), "roll", "decline", "endTurn").state; // p2: Start → 3 (Clayton Row)
+    state = play(withRolls(state, [1, 2]), "roll", "decline", "closeAuction", "endTurn").state; // p2: Start → 3 (Clayton Row)
     state = play(withRolls(state, [5, 3]), "roll").state; // p3: Start → 8 (Coral Bay)
-    ({ state, events } = play(state, "decline", "endTurn"));
+    ({ state, events } = play(state, "decline", "closeAuction", "endTurn"));
 
     expect(events.slice(-2)).toEqual([
       { type: "turnSkipped", playerId: "p1" },
