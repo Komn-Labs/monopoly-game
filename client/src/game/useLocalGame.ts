@@ -22,17 +22,15 @@ import {
   type GameState,
   type NewPlayer,
 } from "@game/shared";
-import { describeEvent } from "./describeEvent.js";
 import { applyEventToView, hopPath, viewDifferences, withPosition } from "./eventQueue.js";
+import { addToLog, logEntry, parseLog, startingLog, type LogEntry } from "./log.js";
 import { startPause, type Pause } from "./pause.js";
 
-export interface LogEntry {
-  id: number;
-  text: string;
-  color: string;
-}
+export type { LogEntry } from "./log.js";
 
 const STORAGE_KEY = "boardGame.localGame";
+/** The log is saved on its own, so the saved game stays as the engine made it. */
+const LOG_KEY = "boardGame.localGame.log";
 const SAVE_VERSION = 1;
 
 const ROLL_MS = 600;
@@ -40,7 +38,6 @@ const FLICKER_MS = 80;
 const STEP_MS = 160;
 /** Long moves (cards sending you across the board) hop faster, to take at most this long. */
 const MAX_MOVE_MS = 2400;
-const MAX_LOG = 8;
 /** A drawn card stays up this long unless the player clicks OK first. */
 export const CARD_MS = 6000;
 
@@ -96,6 +93,15 @@ function loadSavedGame(): SavedGame | null {
   }
 }
 
+/** The saved log for the saved game, or an empty log. */
+function loadSavedLog(): LogEntry[] {
+  try {
+    return parseLog(JSON.parse(localStorage.getItem(LOG_KEY) ?? "null"));
+  } catch {
+    return [];
+  }
+}
+
 function saveGame(game: SavedGame): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(game));
@@ -146,7 +152,7 @@ export function useLocalGame(): LocalGame {
   const [dice, setDice] = useState<DiceRoll>(game?.state.turn.lastRoll ?? [1, 1]);
   const [rolling, setRolling] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [log, setLog] = useState<LogEntry[]>([]);
+  const [log, setLog] = useState<LogEntry[]>(() => (game ? loadSavedLog() : []));
   const [error, setError] = useState<string | null>(null);
   const [card, setCard] = useState<DrawnCard | null>(null);
 
@@ -156,7 +162,7 @@ export function useLocalGame(): LocalGame {
   gameRef.current = game;
   const busyRef = useRef(false);
   const playback = useRef(0);
-  const logId = useRef(0);
+  const logId = useRef(Math.max(0, ...log.map((entry) => entry.id)));
   const cardPause = useRef<Pause | null>(null);
 
   useEffect(() => {
@@ -169,6 +175,16 @@ export function useLocalGame(): LocalGame {
     else localStorage.removeItem(STORAGE_KEY);
   }, [game]);
 
+  // The log is saved as it grows (a refresh mid-move keeps the entries played so far).
+  useEffect(() => {
+    try {
+      if (gameRef.current) localStorage.setItem(LOG_KEY, JSON.stringify(log));
+      else localStorage.removeItem(LOG_KEY);
+    } catch (error) {
+      console.warn("Couldn't save the log:", error);
+    }
+  }, [log]);
+
   useEffect(
     () => () => {
       playback.current++;
@@ -178,10 +194,10 @@ export function useLocalGame(): LocalGame {
   );
 
   const addLog = useCallback((event: GameEvent, state: GameState) => {
-    const described = describeEvent(event, state);
-    if (!described) return;
-    const color = state.players.find((p) => p.id === described.playerId)?.color ?? "#9aa1b2";
-    setLog((entries) => [{ id: ++logId.current, text: described.text, color }, ...entries].slice(0, MAX_LOG));
+    const entry = logEntry(event, state, logId.current + 1);
+    if (!entry) return;
+    logId.current = entry.id;
+    setLog((entries) => addToLog(entries, entry));
   }, []);
 
   /** Animate `events` from `before` to `after`. Returns false if playback was stopped. */
@@ -278,7 +294,7 @@ export function useLocalGame(): LocalGame {
     [play],
   );
 
-  /** Show `next` (or the setup screen for null) with nothing playing and a clear log. */
+  /** Show `next` (or the setup screen for null) with nothing playing and a fresh log. */
   const switchTo = useCallback((next: SavedGame | null) => {
     playback.current++; // stop any playback in progress
     cardPause.current?.dismiss();
@@ -290,7 +306,9 @@ export function useLocalGame(): LocalGame {
     setDice([1, 1]);
     setRolling(false);
     setBusy(false);
-    setLog([]);
+    const fresh = next ? startingLog(next.state) : [];
+    logId.current = fresh.length;
+    setLog(fresh);
     setError(null);
   }, []);
 

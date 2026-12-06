@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **24 of 66 steps done.**
+*Updated 6 December 2026.* **25 of 66 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -43,17 +43,19 @@ How we get from today's board demo to a finished online multiplayer game.
   tested in `shared/`: dice, moving, doubles, buying, rent, tax, the Holiday
   pot, jail and cards. 176 tests pass, including a 500-turn random-game check.
 - ✅ **3.4** (rent with houses, hotels and mortgages) was done early, as part of 1.6.
-- 🔜 **Phase 2, Local game screen**: 2.1–2.8 done (the real engine runs in
-  the browser; players are chosen on a setup screen; a side panel shows
+- 🔜 **Phase 2, Local game screen**: all 9 steps done (the real engine runs
+  in the browser; players are chosen on a setup screen; a side panel shows
   everyone's cash and properties; a Buy dialog shows the tile card; owned
   tiles are marked and any tile can be clicked for details; drawn cards pop
   up before their effect; jailed players get their choices; the action bar
-  says what to do next). **Next: 2.9, the game log**, the last step of Phase 2.
+  says what to do next; a game log tells every event). Left before the phase
+  is done: a playtest by 2–4 people, and moving the "rent now" reasons into
+  the engine (see "Phase done when"). **Next: Phase 3, building and mortgages.**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
 rolling, moving, buying, rent, tax, cards and jail, with one button per allowed
-action and a short log in the middle of the board. A panel beside the board
+action. A panel beside the board
 shows every player's cash (with a brief "+$200" / "−$14" as it changes), their
 properties, jail status and jail cards, and whose turn it is. Landing on an
 unowned tile opens a Buy dialog with the tile's card (price, rent table, house
@@ -64,10 +66,12 @@ does. A drawn Surprise or Treasure card pops up first; its effect (moving,
 paying) plays after OK, or by itself after 6 seconds. A player starting their
 turn in jail sees the attempt number and Roll for doubles, Pay $50 fine and
 Use jail card. Under the buttons a line says what to do next ("Doubles! Roll
-again."), and Space rolls or ends the turn. The game is saved in the
-browser, so a refresh keeps it; "New game" goes back to the setup screen with
-the same players filled in.
-Still to come in Phase 2: the log in the side panel (2.9).
+again."), and Space rolls or ends the turn. Under the players, a game log
+tells everything that happened, newest first, with a "Turn 12 · Red's turn"
+heading for each turn and a dot in each player's colour ("Red paid $14 rent
+to Blue for North Station"); it keeps the last 200 entries and scrolls. The
+game and its log are saved in the browser, so a refresh keeps them; "New
+game" goes back to the setup screen with the same players filled in.
 
 ## Overview
 
@@ -75,7 +79,7 @@ Still to come in Phase 2: the log in the side panel (2.9).
 | --- | --- | --- | --- | --- |
 | 0 | Foundation | – | 6 / 6 ✅ | Board and dice demo in the browser ✅ |
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
-| 2 | Local game screen | M | 8 / 9 🔜 | Basic game playable in one browser |
+| 2 | Local game screen | M | 9 / 9 🔜 | Basic game playable in one browser |
 | 3 | Building and mortgages | M | 1 / 6 | Houses, hotels, mortgages work |
 | 4 | Auctions and trading | L | 0 / 5 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
@@ -306,7 +310,7 @@ Still to come in Phase 2: the log in the side panel (2.9).
     is open, not when focus is on a button, tile or text box. For 8.5: more
     shortcuts (B to buy, Escape already closes dialogs).
   - Achieve: it's always clear what the current player can do next.
-- [ ] **2.9 Game log**
+- [x] **2.9 Game log**
   - Build: a log of every event, with money changes ("Red paid $14 rent to Blue").
   - How: `describeEvent(event, state)` turns each event into a sentence (tile
     names from `BOARD`, player names from the state). Unit-test it for every
@@ -314,12 +318,26 @@ Still to come in Phase 2: the log in the side panel (2.9).
     already shows in the board's centre.)* Left for this step: move the log to
     the side panel, keep more entries with scrolling, newest first, coloured
     dot per player.
+  - Done: `panels/GameLog.tsx` under the player panel, newest first, a
+    heading per turn ("Turn 12 · Red's turn", the engine's turn number) and a
+    dot in the player's colour; scrolls, keeps the last 200 entries
+    (`game/log.ts`, tested). The log is saved next to the game
+    (`boardGame.localGame.log`), so a refresh keeps it; New game starts it
+    again at "Turn 1". The short log in the board's centre is gone. Known
+    limit: a refresh during an animation keeps the final state but loses the
+    log lines of the events that hadn't played yet.
   - Achieve: you can follow what happened without watching every move.
 
 **Phase done when:**
 - [ ] 2–4 people can play a basic game on one screen without help.
-- [ ] No errors in the browser console during a game.
+- [x] No errors in the browser console during a game. *(Checked: 400 actions,
+  4 players, on the dev server, which also warns when the screen and the
+  engine disagree: no errors, no warnings.)*
 - [ ] No game rules in `client/`: every decision comes from `availableActions` or `applyAction`.
+  *(Buttons, amounts and outcomes all come from the engine. One gap: the "Rent
+  now" line in `dialogs/tileInfo.ts` repeats the engine's reasons for no rent
+  (mortgaged, owner in jail) and doubled rent (whole colour set). To fix: an
+  engine function that returns the rent with its reason.)*
 
 ## Phase 3: Building and mortgages · M
 

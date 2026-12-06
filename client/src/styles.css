@@ -195,36 +195,6 @@ body {
   outline-offset: 3px;
 }
 
-.log {
-  list-style: none;
-  margin: 0.8em 0 0;
-  padding: 0;
-  width: 70%;
-  height: 12em;
-  overflow: hidden;
-  font-size: 1.2em;
-  text-align: left;
-  color: #3b4256;
-}
-
-.log li {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  padding: 0.2em 0;
-}
-
-.log li:nth-child(n + 4) {
-  opacity: 0.55;
-}
-
-.log__dot {
-  flex: none;
-  width: 0.6em;
-  height: 0.6em;
-  border-radius: 50%;
-}
-
 .status--ok {
   color: #1a7f37;
 }
@@ -492,9 +462,18 @@ body {
   width: min(96vh, 100vw - 24rem, 960px);
 }
 
-.panel {
+/* The side column: players on top, the game log filling the rest. */
+.side {
   width: 20rem;
-  max-height: 96vh;
+  height: min(96vh, 960px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.panel {
+  flex: none;
+  max-height: 60%;
   overflow-y: auto;
   /* Room for the current player's ring, which the scroll area would clip. */
   padding: 4px;
@@ -1048,4 +1027,66 @@ button.chip:focus-visible {
   border: 1px solid rgb(255 255 255 / 0.7);
   border-radius: 4px;
   opacity: 0.85;
+}
+
+/* ---------- Game log ---------- */
+
+.game-log {
+  flex: 1;
+  min-height: 8rem;
+  display: flex;
+  flex-direction: column;
+  margin: 0 4px 4px;
+  background: #eef1f6;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.game-log__title {
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #5b6275;
+  border-bottom: 1px solid #dde1ea;
+}
+
+.game-log__entries {
+  flex: 1;
+  margin: 0;
+  padding: 0.3rem 0.8rem 0.6rem;
+  list-style: none;
+  overflow-y: auto;
+  font-size: 0.85rem;
+  color: #3b4256;
+}
+
+.game-log__entry,
+.game-log__turn {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.18rem 0;
+}
+
+.game-log__turn {
+  margin-top: 0.3rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid #dde1ea;
+  font-weight: 700;
+  color: #1f2330;
+}
+
+.game-log__entries > li:first-child {
+  margin-top: 0;
+  border-top: none;
+}
+
+.game-log__dot {
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  transform: translateY(-0.05rem);
 }
