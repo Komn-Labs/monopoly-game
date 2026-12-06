@@ -1,0 +1,126 @@
+/**
+ * Pure helpers for playing events back on screen.
+ *
+ * `applyAction` returns the final state at once. The screen keeps a "view"
+ * (a GameState as the players currently see it) and applies the events to it
+ * one by one, so pieces, cash and owners change in step with the animation.
+ * These helpers only copy what each event says happened: they make no rule
+ * decisions. When playback ends, the view is replaced with the engine's state.
+ */
+import { BOARD_SIZE, JAIL_INDEX, clonePlain, type Account, type GameEvent, type GameState } from "@game/shared";
+
+/** The view after one event. Doesn't change `view`. */
+export function applyEventToView(view: GameState, event: GameEvent): GameState {
+  const next = clonePlain(view);
+  const player = (id: string) => next.players.find((p) => p.id === id);
+
+  switch (event.type) {
+    case "turnStarted": {
+      const index = next.players.findIndex((p) => p.id === event.playerId);
+      if (index >= 0) next.currentPlayerIndex = index;
+      next.turn.number = event.turnNumber;
+      break;
+    }
+    case "diceRolled":
+      next.turn.lastRoll = event.dice;
+      break;
+    case "moved": {
+      const p = player(event.playerId);
+      if (p) p.position = event.to;
+      break;
+    }
+    case "payment":
+      changeBalance(next, event.from, -event.amount);
+      changeBalance(next, event.to, event.amount);
+      break;
+    case "bought": {
+      const property = next.properties[event.tileIndex];
+      if (property) property.owner = event.playerId;
+      break;
+    }
+    case "wentToJail": {
+      const p = player(event.playerId);
+      if (p) {
+        p.position = JAIL_INDEX;
+        p.inJail = true;
+        p.jailTurns = 0;
+      }
+      break;
+    }
+    case "stayedInJail": {
+      const p = player(event.playerId);
+      if (p) p.jailTurns = event.failedRolls;
+      break;
+    }
+    case "leftJail": {
+      const p = player(event.playerId);
+      if (p) {
+        p.inJail = false;
+        p.jailTurns = 0;
+      }
+      break;
+    }
+    case "declined":
+    case "rentWaived":
+    case "drewCard":
+      break;
+  }
+  return next;
+}
+
+function changeBalance(view: GameState, account: Account, amount: number): void {
+  if (account === "bank") return;
+  if (account === "pot") {
+    view.holidayPot += amount;
+    return;
+  }
+  const p = view.players.find((pl) => pl.id === account);
+  if (p) p.cash += amount;
+}
+
+/** The view with one player standing on `position` (used for each hop of a move). */
+export function withPosition(view: GameState, playerId: string, position: number): GameState {
+  return { ...view, players: view.players.map((p) => (p.id === playerId ? { ...p, position } : p)) };
+}
+
+/**
+ * The tiles a piece passes through, one per hop, ending on the destination.
+ * Negative `steps` go backwards.
+ */
+export function hopPath(from: number, steps: number): number[] {
+  const direction = Math.sign(steps);
+  const path: number[] = [];
+  for (let i = 1; i <= Math.abs(steps); i++) {
+    path.push((((from + direction * i) % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE);
+  }
+  return path;
+}
+
+/**
+ * Differences between the view after playback and the engine's state, in the
+ * fields events are meant to drive. Anything listed means an event is missing.
+ */
+export function viewDifferences(view: GameState, truth: GameState): string[] {
+  const diffs: string[] = [];
+  const note = (what: string, seen: unknown, real: unknown) => {
+    if (seen !== real) diffs.push(`${what}: view ${String(seen)}, engine ${String(real)}`);
+  };
+
+  note("current player", view.currentPlayerIndex, truth.currentPlayerIndex);
+  note("Holiday pot", view.holidayPot, truth.holidayPot);
+  for (const real of truth.players) {
+    const seen = view.players.find((p) => p.id === real.id);
+    if (!seen) {
+      diffs.push(`player ${real.name} missing from the view`);
+      continue;
+    }
+    note(`${real.name} position`, seen.position, real.position);
+    note(`${real.name} cash`, seen.cash, real.cash);
+    note(`${real.name} in jail`, seen.inJail, real.inJail);
+    note(`${real.name} jail turns`, seen.jailTurns, real.jailTurns);
+  }
+  for (const [index, real] of Object.entries(truth.properties)) {
+    note(`owner of tile ${index}`, view.properties[Number(index)]?.owner, real.owner);
+  }
+  return diffs;
+}

@@ -1,14 +1,14 @@
 # How the system works
 
-The state of the code at the end of Phase 1 (game engine done, screen not yet
-connected). Update this file when the design changes.
+The state of the code during Phase 2 (game engine done, the browser runs it
+for local play). Update this file when the design changes.
 
 ## The three parts
 
 | Package | Folder | Job | Status |
 | --- | --- | --- | --- |
 | `@game/shared` | `shared/` | The game engine: every rule, plus types shared by client and server | Phase 1 done |
-| `@game/client` | `client/` | The screen (React + Vite) | Board and an old dice demo; Phase 2 connects it to the engine |
+| `@game/client` | `client/` | The screen (React + Vite) | Local hot-seat game on the real engine (Phase 2 in progress) |
 | `@game/server` | `server/` | Online play (Express + Socket.IO) | Only a connection check; Phase 6 runs games |
 
 Rules are written once, in `shared/`. The browser (local play) and the server
@@ -40,6 +40,7 @@ Entry points (all exported from `@game/shared`):
 | `applyAction(state, playerId, action)` | The only way to change a game |
 | `availableActions(state, playerId)` | Which actions that player may take now: use it to choose which buttons to show |
 | `getCurrentPlayer`, `getPlayer`, `getProperty`, `ownedTiles`, `activePlayers` | Lookups (`shared/src/selectors.ts`) |
+| `MAX_JAIL_ROLLS` | Failed rolls allowed in jail (3), for "attempt n of 3" |
 | `rentFor(state, tile)`, `ownsWholeGroup(state, ownerId, tileIndex)` | Current rent of an owned tile, for tile details |
 | `BOARD`, `CARDS`, `DECK_NAMES`, `STATION_RENT`, `UTILITY_MULTIPLIER`, `JAIL_FINE`, `PASS_START_BONUS` | Static game data |
 | `isGameAction(value)` | Check untrusted input from the network |
@@ -143,6 +144,28 @@ simulation test checks this after every action.
 - Drawn cards go to the bottom of their deck. A held jail card is out of its
   deck until used, then goes to the bottom.
 
+## The local game screen (client)
+
+`client/src/game/`
+
+| File | Job |
+| --- | --- |
+| `useLocalGame.ts` | Holds the game, calls `applyAction`, plays the events back, saves to `localStorage` |
+| `eventQueue.ts` | Pure helpers: `applyEventToView` (one event onto the view), `hopPath`, `viewDifferences` |
+| `describeEvent.ts` | One log sentence per event (or none, e.g. a purchase's payment) |
+
+- **Truth and view.** The engine's state is the truth and is saved straight
+  away. The screen draws a separate *view*: the old state with the events
+  applied one by one, in step with the animation (dice shake, tile-by-tile
+  hops, cash changes). When the events are played, the view becomes the truth.
+- **Missing events show up.** In development the hook compares the played-back
+  view with the truth (positions, cash, jail, owners, pot, current player) and
+  logs a console warning if they differ. A client test replays thousands of
+  random engine actions and requires no difference.
+- Buttons come from `availableActions` and are hidden while events play.
+- The seed is shown on screen and logged; `?seed=abc` in the address replays a
+  game. A saved game that can't be read (e.g. after a state change) is dropped.
+
 ## Tests
 
 - One test file per rule, next to it (`shared/src/rules/*.test.ts`).
@@ -150,6 +173,8 @@ simulation test checks this after every action.
   (the next dice will be exactly these; at most about 3 at once), `play(state,
   "roll", "buy", …)` (fails the test on any rejection), `atStage`,
   `ownEverything`, `deepFreeze`.
+- `client/src/game/*.test.ts`: the replay helpers and log sentences
+  (`npm test` runs both packages).
 - `shared/src/simulation.test.ts`: random 500-turn games; after every action
   checks money against payment events, checks the state still makes sense,
   checks nobody is stuck, and that every rule occurred.
@@ -161,4 +186,3 @@ simulation test checks this after every action.
 - Declining doesn't start an auction yet (Phase 4).
 - No building, selling or mortgaging actions yet (Phase 3); rent already
   handles houses, hotels and mortgages.
-- The client still uses `client/src/game/useDemoGame.ts`; Phase 2 replaces it.
