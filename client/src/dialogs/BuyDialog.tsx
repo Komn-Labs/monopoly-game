@@ -1,4 +1,5 @@
 import { BOARD, actionRejection, getCurrentPlayer, isOwnable, type TurnActionType, type GameState } from "@game/shared";
+import { actionLabel } from "../game/actionLabels.js";
 import { formatMoney } from "../game/format.js";
 import { TileCard } from "./TileCard.js";
 
@@ -52,7 +53,7 @@ export function BuyDialog({ state, available, onAct }: BuyDialogProps) {
             Buy for {formatMoney(tile.price)}
           </button>
           <button className="secondary-button" disabled={!canDecline} autoFocus={!canBuy} onClick={() => onAct("decline")}>
-            Don’t buy
+            {actionLabel("decline", state)}
           </button>
         </div>
       </div>

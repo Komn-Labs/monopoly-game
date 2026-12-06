@@ -193,8 +193,8 @@ const NOT_INCOME: ReadonlySet<PaymentReason> = new Set(["mortgage"]);
 const LUXURY_TAX = 100;
 const HOLIDAY_INDEX = BOARD.findIndex((tile) => tile.type === "holiday");
 
-/** Auctions: the first bid is at least $10, each next bid at least $10 more. */
-const AUCTION = { minBid: 10, minRaise: 10 };
+/** Auctions: the first bid is at least $2, each next bid at least $2 more. */
+const AUCTION = { minBid: 2, minRaise: 2 };
 
 /** Actions where a player chooses to spend: each needs the cash, so it never leaves them below $0. */
 const SPENDING: ReadonlySet<string> = new Set(["buy", "build", "unmortgage", "payJailFine"]);
