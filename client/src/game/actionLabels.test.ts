@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createGame, tileNamed, type GameState } from "@game/shared";
-import { actionLabel, jailAttempt, jailPrompt } from "./actionLabels.js";
+import { actionLabel, jailAttempt, jailPrompt, nextStep, shortcutAction } from "./actionLabels.js";
 
 const game = createGame({
   players: [
@@ -50,5 +50,56 @@ describe("jail attempts", () => {
     expect(jailPrompt({ ...ann, inJail: true, jailTurns: 2 })).toBe(
       "Last try (3 of 3): if it isn't doubles, you pay the $50 fine and move anyway.",
     );
+  });
+});
+
+describe("nextStep", () => {
+  const at = (turn: Partial<GameState["turn"]>, state: GameState = game): GameState => ({
+    ...state,
+    turn: { ...state.turn, ...turn },
+  });
+
+  it("asks for a roll at the start of a turn", () => {
+    expect(nextStep(game)).toBe("Roll the dice to move.");
+  });
+
+  it("says to roll again after doubles, and warns before the third", () => {
+    expect(nextStep(at({ doublesCount: 1, rollAgain: true }))).toBe("Doubles! Roll again.");
+    expect(nextStep(at({ doublesCount: 2, rollAgain: true }))).toBe(
+      "Doubles again! Roll again. A third double in a row sends you to jail.",
+    );
+  });
+
+  it("explains the jail choice before a roll in jail", () => {
+    expect(nextStep(jailed(0))).toBe("Attempt 1 of 3: roll doubles to get out, or pay the fine first.");
+  });
+
+  it("says the move is done, or that the player is now in jail", () => {
+    expect(nextStep(at({ stage: { type: "awaitingEndTurn" } }))).toBe("Your move is done. End your turn.");
+    expect(nextStep(at({ stage: { type: "awaitingEndTurn" } }, jailed(0)))).toBe("You're in jail now. End your turn.");
+  });
+
+  it("names the tile waiting to be bought", () => {
+    expect(nextStep(at({ stage: { type: "awaitingBuyDecision", tileIndex: tileNamed("Mudbrook") } }))).toBe(
+      "Buy Mudbrook, or leave it.",
+    );
+  });
+});
+
+describe("shortcutAction", () => {
+  it("rolls when rolling is on offer, else ends the turn", () => {
+    expect(shortcutAction(game, ["roll"])).toBe("roll");
+    expect(shortcutAction(game, ["endTurn"])).toBe("endTurn");
+  });
+
+  it("does nothing when neither is on offer", () => {
+    expect(shortcutAction(game, ["buy", "decline"])).toBeNull();
+    expect(shortcutAction(game, [])).toBeNull();
+  });
+
+  it("does nothing for a jailed player who still has to choose", () => {
+    expect(shortcutAction(jailed(0), ["roll", "payJailFine"])).toBeNull();
+    const doneInJail: GameState = { ...jailed(1), turn: { ...game.turn, stage: { type: "awaitingEndTurn" } } };
+    expect(shortcutAction(doneInJail, ["endTurn"])).toBe("endTurn");
   });
 });

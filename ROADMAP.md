@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **23 of 66 steps done.**
+*Updated 6 December 2026.* **24 of 66 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -43,12 +43,12 @@ How we get from today's board demo to a finished online multiplayer game.
   tested in `shared/`: dice, moving, doubles, buying, rent, tax, the Holiday
   pot, jail and cards. 176 tests pass, including a 500-turn random-game check.
 - ✅ **3.4** (rent with houses, hotels and mortgages) was done early, as part of 1.6.
-- 🔜 **Phase 2, Local game screen**: 2.1–2.7 done (the real engine runs in
+- 🔜 **Phase 2, Local game screen**: 2.1–2.8 done (the real engine runs in
   the browser; players are chosen on a setup screen; a side panel shows
   everyone's cash and properties; a Buy dialog shows the tile card; owned
   tiles are marked and any tile can be clicked for details; drawn cards pop
-  up before their effect; jailed players get their choices).
-  **Next: 2.8, the action bar.**
+  up before their effect; jailed players get their choices; the action bar
+  says what to do next). **Next: 2.9, the game log**, the last step of Phase 2.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -63,11 +63,11 @@ panel) shows its card, owner, rent now and mortgage value, or what the tile
 does. A drawn Surprise or Treasure card pops up first; its effect (moving,
 paying) plays after OK, or by itself after 6 seconds. A player starting their
 turn in jail sees the attempt number and Roll for doubles, Pay $50 fine and
-Use jail card. The game is saved in the
+Use jail card. Under the buttons a line says what to do next ("Doubles! Roll
+again."), and Space rolls or ends the turn. The game is saved in the
 browser, so a refresh keeps it; "New game" goes back to the setup screen with
 the same players filled in.
-Still to come in Phase 2: the full action bar (2.8) and the log in the side
-panel (2.9).
+Still to come in Phase 2: the log in the side panel (2.9).
 
 ## Overview
 
@@ -75,7 +75,7 @@ panel (2.9).
 | --- | --- | --- | --- | --- |
 | 0 | Foundation | – | 6 / 6 ✅ | Board and dice demo in the browser ✅ |
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
-| 2 | Local game screen | M | 7 / 9 🔜 | Basic game playable in one browser |
+| 2 | Local game screen | M | 8 / 9 🔜 | Basic game playable in one browser |
 | 3 | Building and mortgages | M | 1 / 6 | Houses, hotels, mortgages work |
 | 4 | Auctions and trading | L | 0 / 5 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
@@ -292,11 +292,19 @@ panel (2.9).
     paying, using a card, a failed roll and a forced last roll all match the
     rules.
   - Achieve: every jail option from step 1.8 works from the screen.
-- [ ] **2.8 Action bar**
+- [x] **2.8 Action bar**
   - Build: show only the actions allowed right now (from the engine), including End turn.
   - How: one button per entry in `available`, with labels (Roll, Buy $X,
     Decline, Pay $50 fine, Use jail card, End turn), in the current player's
     colour. Optional keyboard shortcuts (Space to roll or end turn), noted for 8.5.
+  - Done: `game/ActionBar.tsx` holds the buttons (from `available`), the jail
+    choices, and while events play "Rolling…", "Moving…" or "Reading the
+    card…". A line under the buttons says what to do next (`nextStep` in
+    `game/actionLabels.ts`, from the turn stage; warns before a third double,
+    using the engine's `MAX_DOUBLES`). Space rolls or ends the turn
+    (`shortcutAction`), marked on the button; not in jail, not while a dialog
+    is open, not when focus is on a button, tile or text box. For 8.5: more
+    shortcuts (B to buy, Escape already closes dialogs).
   - Achieve: it's always clear what the current player can do next.
 - [ ] **2.9 Game log**
   - Build: a log of every event, with money changes ("Red paid $14 rent to Blue").

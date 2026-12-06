@@ -41,7 +41,7 @@ Entry points (all exported from `@game/shared`):
 | `availableActions(state, playerId)` | Which actions that player may take now: use it to choose which buttons to show |
 | `actionRejection(state, playerId, action)` | Why an action isn't allowed now (`{ code, reason }`), or null: the same checks as `applyAction`, to explain a disabled button |
 | `getCurrentPlayer`, `getPlayer`, `getProperty`, `ownedTiles`, `activePlayers` | Lookups (`shared/src/selectors.ts`) |
-| `MAX_JAIL_ROLLS` | Failed rolls allowed in jail (3), for "attempt n of 3" |
+| `MAX_JAIL_ROLLS`, `MAX_DOUBLES` | Failed rolls allowed in jail (3); doubles in a row that send you to jail (3) |
 | `rentFor(state, tile)`, `ownsWholeGroup(state, ownerId, tileIndex)` | Current rent of an owned tile, for tile details |
 | `mortgageValue(tile)` | What mortgaging a tile pays: half its price |
 | `BOARD`, `CARDS`, `DECK_NAMES`, `STATION_RENT`, `UTILITY_MULTIPLIER`, `JAIL_FINE`, `PASS_START_BONUS` | Static game data |
@@ -156,7 +156,8 @@ simulation test checks this after every action.
 | `useLocalGame.ts` | Holds the game, calls `applyAction`, plays the events back, saves to `localStorage` |
 | `eventQueue.ts` | Pure helpers: `applyEventToView` (one event onto the view), `hopPath`, `viewDifferences` |
 | `describeEvent.ts` | One log sentence per event (or none, e.g. a purchase's payment) |
-| `actionLabels.ts` | Button text for each action, and the jail prompt |
+| `actionLabels.ts` | Button text for each action, the jail prompt, the "what next" line, the Space shortcut |
+| `ActionBar.tsx` | The buttons under the dice (or the jail choices, or what is playing), the next-step line, Space |
 | `JailControls.tsx` | A jailed player's choices, in place of the plain buttons |
 
 `client/src/screens/`: `SetupScreen.tsx` (choose players; shown when there's
