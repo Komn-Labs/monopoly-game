@@ -17,6 +17,9 @@ interface ActionBarProps {
   /** The current player's colour, from the view (it follows the animation). */
   color: string | undefined;
   onAct: (type: TurnActionType) => void;
+  /** The current player can build, sell or mortgage something now. */
+  canManage: boolean;
+  onManage: () => void;
 }
 
 /**
@@ -24,7 +27,18 @@ interface ActionBarProps {
  * choices, or what is happening while events play, plus a line saying what
  * comes next. Space takes the main action (roll or end turn).
  */
-export function ActionBar({ state, available, busy, rolling, readingCard, dialogOpen, color, onAct }: ActionBarProps) {
+export function ActionBar({
+  state,
+  available,
+  busy,
+  rolling,
+  readingCard,
+  dialogOpen,
+  color,
+  onAct,
+  canManage,
+  onManage,
+}: ActionBarProps) {
   const shortcut = busy || dialogOpen ? null : shortcutAction(state, available);
 
   useEffect(() => {
@@ -56,10 +70,17 @@ export function ActionBar({ state, available, busy, rolling, readingCard, dialog
   // The Buy dialog has its own buttons.
   if (state.turn.stage.type === "awaitingBuyDecision") return <div className="action-bar" />;
 
+  const manage = canManage && (
+    <button className="secondary-button manage-button" onClick={onManage}>
+      <span aria-hidden>🏠 </span>Manage properties
+    </button>
+  );
+
   if (state.turn.stage.type === "awaitingRoll" && getCurrentPlayer(state).inJail) {
     return (
       <div className="action-bar">
         <JailControls state={state} available={available} onAct={onAct} />
+        {manage}
       </div>
     );
   }
@@ -78,6 +99,7 @@ export function ActionBar({ state, available, busy, rolling, readingCard, dialog
           </button>
         ))}
       </div>
+      {manage}
       <p className="next-step" aria-live="polite">
         {nextStep(state)}
       </p>

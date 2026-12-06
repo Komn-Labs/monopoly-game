@@ -1,0 +1,139 @@
+/**
+ * What the Manage properties dialog shows: the player's tiles grouped by
+ * colour set, each with its buildings or mortgage and its buttons. Whether a
+ * button works, and why not, comes from the engine (`actionTiles`,
+ * `actionRejection`); this only words and arranges it.
+ */
+import {
+  BOARD,
+  HOTEL,
+  actionRejection,
+  actionTiles,
+  buildingSaleValue,
+  isOwnable,
+  mortgageValue,
+  ownedTiles,
+  unmortgageCost,
+  type ColorGroup,
+  type GameAction,
+  type GameState,
+  type OwnableTile,
+  type PlayerId,
+  type TileActionType,
+} from "@game/shared";
+import { GROUP_COLORS } from "../board/theme.js";
+import { formatMoney } from "../game/format.js";
+
+export interface ManageButton {
+  action: Extract<GameAction, { tileIndex: number }>;
+  label: string;
+  enabled: boolean;
+  /** Why it doesn't work now (from the engine), or null when it does. */
+  reason: string | null;
+}
+
+export interface ManageRow {
+  tileIndex: number;
+  name: string;
+  /** "No houses", "2 houses", "Hotel", "Mortgaged", "Earning rent". */
+  status: string;
+  mortgaged: boolean;
+  buttons: ManageButton[];
+  /** The most useful reason a Build or (un)mortgage button doesn't work, shown under the row. */
+  hint: string | null;
+}
+
+export interface ManageGroup {
+  title: string;
+  /** The colour set's colour; null for stations and utilities. */
+  color: string | null;
+  rows: ManageRow[];
+}
+
+const GROUP_NAMES: Record<ColorGroup, string> = {
+  brown: "Brown",
+  lightBlue: "Light blue",
+  pink: "Pink",
+  orange: "Orange",
+  red: "Red",
+  yellow: "Yellow",
+  green: "Green",
+  darkBlue: "Dark blue",
+};
+
+/** "No houses", "1 house", "3 houses", "Hotel". */
+export function buildingsText(buildings: number): string {
+  if (buildings >= HOTEL) return "Hotel";
+  if (buildings === 0) return "No houses";
+  return `${buildings} house${buildings === 1 ? "" : "s"}`;
+}
+
+/** The player's tiles, grouped: colour sets in board order, then stations, then utilities. */
+export function manageGroups(state: GameState, playerId: PlayerId): ManageGroup[] {
+  const allowed = (type: TileActionType) => new Set(actionTiles(state, playerId, type));
+  const allowedTiles: Record<TileActionType, Set<number>> = {
+    build: allowed("build"),
+    sellBuilding: allowed("sellBuilding"),
+    mortgage: allowed("mortgage"),
+    unmortgage: allowed("unmortgage"),
+  };
+  const button = (action: ManageButton["action"], label: string): ManageButton => {
+    const enabled = allowedTiles[action.type].has(action.tileIndex);
+    return { action, label, enabled, reason: enabled ? null : (actionRejection(state, playerId, action)?.reason ?? null) };
+  };
+
+  const groups: ManageGroup[] = [];
+  const groupFor = (title: string, color: string | null) => {
+    let group = groups.find((g) => g.title === title);
+    if (!group) {
+      group = { title, color, rows: [] };
+      groups.push(group);
+    }
+    return group;
+  };
+
+  const tiles = ownedTiles(state, playerId)
+    .map((index) => BOARD[index])
+    .filter((tile): tile is OwnableTile => tile !== undefined && isOwnable(tile));
+  // Colour sets first, then stations, then utilities, each in board order.
+  const kindOrder = { property: 0, station: 1, utility: 2 };
+  tiles.sort((a, b) => kindOrder[a.type] - kindOrder[b.type] || a.index - b.index);
+
+  for (const tile of tiles) {
+    const property = state.properties[tile.index]!;
+    const tileIndex = tile.index;
+    const money = property.mortgaged
+      ? button({ type: "unmortgage", tileIndex }, `Unmortgage ${formatMoney(unmortgageCost(tile))}`)
+      : button({ type: "mortgage", tileIndex }, `Mortgage +${formatMoney(mortgageValue(tile))}`);
+
+    if (tile.type === "property") {
+      const { buildings } = property;
+      const build = button(
+        { type: "build", tileIndex },
+        `Build ${buildings === HOTEL - 1 ? "hotel" : "house"} ${formatMoney(tile.houseCost)}`,
+      );
+      const sell = button(
+        { type: "sellBuilding", tileIndex },
+        `Sell ${buildings >= HOTEL ? "hotel" : "house"} +${formatMoney(buildingSaleValue(tile))}`,
+      );
+      groupFor(`${GROUP_NAMES[tile.group]} set`, GROUP_COLORS[tile.group]).rows.push({
+        tileIndex,
+        name: tile.name,
+        status: property.mortgaged ? "Mortgaged" : buildingsText(buildings),
+        mortgaged: property.mortgaged,
+        buttons: [build, sell, money],
+        hint: build.reason ?? money.reason,
+      });
+    } else {
+      groupFor(tile.type === "station" ? "Stations" : "Utilities", null).rows.push({
+        tileIndex,
+        name: tile.name,
+        status: property.mortgaged ? "Mortgaged" : "Earning rent",
+        mortgaged: property.mortgaged,
+        buttons: [money],
+        hint: money.reason,
+      });
+    }
+  }
+  return groups;
+}

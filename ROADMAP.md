@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **28 of 66 steps done.**
+*Updated 6 December 2026.* **29 of 66 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -56,13 +56,13 @@ How we get from today's board demo to a finished online multiplayer game.
   (`{ type: "build", tileIndex }`) and `actionTiles`. **3.2** done: selling
   houses and hotels back for half the house cost, evenly. **3.3** done:
   mortgaging any owned tile without buildings in its set (50% of the price)
-  and paying it off (55%). The engine part of Phase 3 is complete; no
-  controls on screen until 3.5.
+  and paying it off (55%). **3.5** done: a Manage properties dialog builds,
+  sells, mortgages and unmortgages from the screen.
 - 🧪 **Game checker** (added between 3.1 and 3.2): `npm run check:games`
   plays whole random games and checks every action and that every feature
   happens; a pre-commit hook and CI run it with the tests. Each step from now
   on also teaches it the step's new events (see CLAUDE.md).
-- 🔜 **Next: 3.5, the Manage properties screen** (3.4 was done early).
+- 🔜 **Next: 3.6, board visuals** (houses, hotels and mortgages drawn on the tiles).
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -92,7 +92,7 @@ game" goes back to the setup screen with the same players filled in.
 | 0 | Foundation | – | 6 / 6 ✅ | Board and dice demo in the browser ✅ |
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
-| 3 | Building and mortgages | M | 4 / 6 | Houses, hotels, mortgages work |
+| 3 | Building and mortgages | M | 5 / 6 | Houses, hotels, mortgages work |
 | 4 | Auctions and trading | L | 0 / 5 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
 | 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
@@ -458,7 +458,7 @@ game" goes back to the setup screen with the same players filled in.
 - [x] **3.4 Rent with buildings (engine)** (done early, in step 1.6)
   - Build: rent from the rent table by building count; no rent on mortgaged tiles.
   - Achieve: tests for 0–4 houses, a hotel and a mortgaged tile.
-- [ ] **3.5 Manage properties screen**
+- [x] **3.5 Manage properties screen**
   - Build: build, sell, mortgage and unmortgage controls for your own tiles.
   - How: a "Manage properties" button for the current player (in the action
     bar, when any tile action is available) opens `dialogs/ManageDialog.tsx`:
@@ -467,6 +467,20 @@ game" goes back to the setup screen with the same players filled in.
     is enabled when `actionTiles` includes the tile; otherwise it shows the
     reason from `actionRejection`. `act` takes a whole `GameAction`. The
     dialog stays open between actions so a player can build several houses.
+  - Done: `dialogs/ManageDialog.tsx`, opened by "🏠 Manage properties" under
+    the action buttons (also in jail) whenever the engine allows a tile
+    action. Rows, labels and reasons come from `dialogs/manageInfo.ts`
+    (tested): each tile shows its houses or "Mortgaged", buttons with the
+    engine's prices ("Build hotel $50", "Sell house +$25", "Mortgage +$30",
+    "Unmortgage $33"), and one hint under the row with the most useful
+    reason (e.g. "…you don't own Clayton Row"); every disabled button also
+    has its reason as a tooltip. Cash at the top follows the playback.
+    Buttons wait while events play. Done, Escape or a click outside closes
+    it. `useLocalGame` now gives `canManage`, and `act` takes a whole
+    action. Checked in the browser: built both brown tiles to hotels, sold
+    them evenly (uneven refused), mortgaged and unmortgaged; cash, statuses,
+    log and the saved game all matched; no console errors. For 8.5: a
+    keyboard shortcut to open it.
   - Achieve: every action from 3.1–3.3 works from the screen.
 - [ ] **3.6 Board visuals**
   - Build: houses and hotels drawn on tiles; mortgaged tiles greyed out.
