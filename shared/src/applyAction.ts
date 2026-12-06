@@ -7,14 +7,18 @@
  */
 import {
   isGameAction,
+  isTileActionType,
   type ActionResult,
   type GameAction,
   type GameActionType,
   type GameEvent,
   type RejectionCode,
+  type TileActionType,
 } from "./actions.js";
+import { BOARD } from "./board.js";
 import { clonePlain } from "./clone.js";
 import { JAIL_FINE } from "./config.js";
+import { build, checkBuild } from "./rules/building.js";
 import { buy, checkBuy, decline, pendingPurchase } from "./rules/buying.js";
 import { payJailFine, useJailCard } from "./rules/jail.js";
 import { roll } from "./rules/roll.js";
@@ -71,6 +75,11 @@ const RULES: ActionRules = {
     stages: ["awaitingEndTurn"],
     run: (draft) => endTurn(draft),
   },
+  build: {
+    stages: ["awaitingRoll", "awaitingEndTurn"],
+    check: (state, player, action) => checkBuild(state, player, action.tileIndex),
+    run: (draft, player, action) => build(draft, player, action.tileIndex),
+  },
 };
 
 const ACTION_LABELS: Record<GameActionType, string> = {
@@ -80,6 +89,7 @@ const ACTION_LABELS: Record<GameActionType, string> = {
   payJailFine: "pay the jail fine",
   useJailCard: "use a jail card",
   endTurn: "end your turn",
+  build: "build",
 };
 
 const STAGE_LABELS: Record<StageType, string> = {
@@ -148,9 +158,22 @@ export function actionRejection(
   return rejection && { code: rejection.code, reason: rejection.reason };
 }
 
-/** The actions `playerId` could take right now, e.g. to decide which buttons to show. */
+/**
+ * The actions `playerId` could take right now, e.g. to decide which buttons to
+ * show. A tile action (such as `build`) is listed when it is allowed on at
+ * least one tile; `actionTiles` says which.
+ */
 export function availableActions(state: GameState, playerId: PlayerId): GameActionType[] {
-  return (Object.keys(RULES) as GameActionType[]).filter(
-    (type) => validate(state, playerId, { type } as GameAction) === null,
+  return (Object.keys(RULES) as GameActionType[]).filter((type) =>
+    isTileActionType(type)
+      ? actionTiles(state, playerId, type).length > 0
+      : validate(state, playerId, { type } as GameAction) === null,
+  );
+}
+
+/** The tiles on which `playerId` could take a tile action (such as `build`) right now, in board order. */
+export function actionTiles(state: GameState, playerId: PlayerId, type: TileActionType): number[] {
+  return BOARD.filter((tile) => validate(state, playerId, { type, tileIndex: tile.index }) === null).map(
+    (tile) => tile.index,
   );
 }

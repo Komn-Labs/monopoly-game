@@ -12,15 +12,15 @@ import {
   availableActions,
   createGame,
   getCurrentPlayer,
+  isTurnActionType,
   randomSeed,
   rollDice,
   type CardDeck,
   type DiceRoll,
-  type GameAction,
-  type GameActionType,
   type GameEvent,
   type GameState,
   type NewPlayer,
+  type TurnActionType,
 } from "@game/shared";
 import { applyEventToView, hopPath, viewDifferences, withPosition } from "./eventQueue.js";
 import { addToLog, logEntry, parseLog, startingLog, type LogEntry } from "./log.js";
@@ -130,15 +130,18 @@ export interface LocalGamePlaying {
   rolling: boolean;
   /** Events are playing: no actions until they finish. */
   busy: boolean;
-  /** Actions the current player can take now (none while busy). */
-  available: GameActionType[];
+  /**
+   * Turn actions (roll, buy, …) the current player can take now (none while
+   * busy). Tile actions such as building get their own controls in step 3.5.
+   */
+  available: TurnActionType[];
   log: LogEntry[];
   error: string | null;
   seed: string;
   /** A card just drawn: playback waits until it is dismissed (or times out). */
   card: DrawnCard | null;
   dismissCard: () => void;
-  act: (type: GameActionType) => Promise<void>;
+  act: (type: TurnActionType) => Promise<void>;
   /** Leave this game and go back to the setup screen. */
   leaveGame: () => void;
 }
@@ -258,7 +261,7 @@ export function useLocalGame(): LocalGame {
   );
 
   const act = useCallback(
-    async (type: GameActionType) => {
+    async (type: TurnActionType) => {
       const current = gameRef.current;
       if (busyRef.current || !current) return;
       const before = current.state;
@@ -266,7 +269,7 @@ export function useLocalGame(): LocalGame {
 
       let result;
       try {
-        result = applyAction(before, playerId, { type } as GameAction);
+        result = applyAction(before, playerId, { type });
       } catch (thrown) {
         console.error("The engine failed:", thrown);
         setError(`Something went wrong: ${thrown instanceof Error ? thrown.message : String(thrown)}`);
@@ -325,7 +328,7 @@ export function useLocalGame(): LocalGame {
   if (!game || !view) return { status: "setup", lastPlayers, startGame };
 
   const state = game.state;
-  const available = busy ? [] : availableActions(state, getCurrentPlayer(state).id);
+  const available = busy ? [] : availableActions(state, getCurrentPlayer(state).id).filter(isTurnActionType);
   return {
     status: "playing",
     state,

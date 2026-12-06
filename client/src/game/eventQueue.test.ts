@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   JAIL_INDEX,
+  actionTiles,
   applyAction,
   availableActions,
+  clonePlain,
   createGame,
   getCurrentPlayer,
+  groupTiles,
+  isTileActionType,
   nextFloat,
   seedRng,
   type GameAction,
@@ -73,6 +77,13 @@ describe("applyEventToView", () => {
     expect(view.currentPlayerIndex).toBe(2);
     expect(view.turn.number).toBe(4);
   });
+
+  it("puts up the new building count", () => {
+    let view = applyEventToView(game, { type: "built", playerId: "a", tileIndex: 1, buildings: 4, cost: 50 });
+    expect(view.properties[1]?.buildings).toBe(4);
+    view = applyEventToView(view, { type: "built", playerId: "a", tileIndex: 1, buildings: 5, cost: 50 });
+    expect(view.properties[1]?.buildings).toBe(5);
+  });
 });
 
 describe("withPosition", () => {
@@ -90,35 +101,71 @@ describe("viewDifferences", () => {
     const view = applyEventToView(game, { type: "payment", from: "a", to: "bank", amount: 5, reason: "card" });
     expect(viewDifferences(view, game)).toEqual(["Ann cash: view 1495, engine 1500"]);
   });
+
+  it("reports buildings the view is missing", () => {
+    const game = createGame({ players, seed: "diff" });
+    const truth = clonePlain(game);
+    truth.properties[1]!.buildings = 2;
+    expect(viewDifferences(game, truth)).toEqual(["buildings on tile 1: view 0, engine 2"]);
+  });
 });
 
 describe("replaying events gives the engine's state", () => {
   // Random games through the real engine: if any rule changes something the
   // screen shows without an event saying so, the replayed view won't match.
-  it.each(["one", "two", "three", "four", "five"])("seed %s, 600 actions", (seed) => {
-    let state = createGame({ players, seed, settings: { holidayPot: seed === "two" || seed === "four" } });
+  function randomGame(seed: string, state: GameState, actions: number): Set<string> {
     let rng = seedRng(`choices-${seed}`);
+    const random = () => {
+      const [r, next] = nextFloat(rng);
+      rng = next;
+      return r;
+    };
     const seen = new Set<string>();
 
-    for (let i = 0; i < 600; i++) {
+    for (let i = 0; i < actions; i++) {
       const playerId = getCurrentPlayer(state).id;
       const options = availableActions(state, playerId);
       expect(options.length).toBeGreaterThan(0);
-      const [r, next] = nextFloat(rng);
-      rng = next;
-      const type = options[Math.floor(r * options.length)]!;
+      const type = options[Math.floor(random() * options.length)]!;
+      let action: GameAction;
+      if (isTileActionType(type)) {
+        const tiles = actionTiles(state, playerId, type);
+        action = { type, tileIndex: tiles[Math.floor(random() * tiles.length)]! };
+      } else {
+        action = { type };
+      }
 
-      const result = applyAction(state, playerId, { type } as GameAction);
+      const result = applyAction(state, playerId, action);
       if (!result.ok) throw new Error(result.reason);
       for (const event of result.events) seen.add(event.type);
 
       expect(viewDifferences(replay(state, result.events), result.state)).toEqual([]);
       state = result.state;
     }
+    return seen;
+  }
+
+  it.each(["one", "two", "three", "four", "five"])("seed %s, 600 actions", (seed) => {
+    const state = createGame({ players, seed, settings: { holidayPot: seed === "two" || seed === "four" } });
+
+    const seen = randomGame(seed, state, 600);
 
     // The games must actually exercise moving, money, buying and jail.
     for (const type of ["moved", "payment", "bought", "wentToJail", "leftJail", "turnStarted"]) {
       expect(seen).toContain(type);
     }
+  });
+
+  it("with each player holding a colour set from the start, 600 actions", () => {
+    const state = createGame({ players, seed: "sets" });
+    (["brown", "orange", "green"] as const).forEach((group, i) => {
+      for (const index of groupTiles(group)) {
+        state.properties[index] = { owner: players[i]!.id, buildings: 0, mortgaged: false };
+      }
+    });
+
+    const seen = randomGame("sets", state, 600);
+
+    expect(seen).toContain("built");
   });
 });

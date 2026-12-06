@@ -206,6 +206,22 @@ describe("isGameAction", () => {
     expect(isGameAction(undefined)).toBe(false);
     expect(isGameAction([])).toBe(false);
   });
+
+  it("requires a tile on the board for tile actions", () => {
+    expect(isGameAction({ type: "build", tileIndex: 1 })).toBe(true);
+    expect(isGameAction({ type: "build", tileIndex: 39 })).toBe(true);
+    expect(isGameAction({ type: "build" })).toBe(false);
+    expect(isGameAction({ type: "build", tileIndex: 40 })).toBe(false);
+    expect(isGameAction({ type: "build", tileIndex: -1 })).toBe(false);
+    expect(isGameAction({ type: "build", tileIndex: 1.5 })).toBe(false);
+    expect(isGameAction({ type: "build", tileIndex: "1" })).toBe(false);
+  });
+
+  it("makes applyAction reject a tile action without a tile", () => {
+    const result = applyAction(readyToEnd(), "p1", { type: "build" } as unknown as GameAction);
+
+    expectRejected(result, "invalidAction");
+  });
 });
 
 describe("clonePlain", () => {

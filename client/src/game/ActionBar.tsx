@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { getCurrentPlayer, type GameActionType, type GameState } from "@game/shared";
+import { getCurrentPlayer, type TurnActionType, type GameState } from "@game/shared";
 import { actionLabel, nextStep, shortcutAction } from "./actionLabels.js";
 import { JailControls } from "./JailControls.js";
 
@@ -7,7 +7,7 @@ interface ActionBarProps {
   /** The engine's state (the truth). */
   state: GameState;
   /** From `availableActions`; empty while events play. */
-  available: GameActionType[];
+  available: TurnActionType[];
   busy: boolean;
   rolling: boolean;
   /** A card is on screen, waiting to be read. */
@@ -16,7 +16,7 @@ interface ActionBarProps {
   dialogOpen: boolean;
   /** The current player's colour, from the view (it follows the animation). */
   color: string | undefined;
-  onAct: (type: GameActionType) => void;
+  onAct: (type: TurnActionType) => void;
 }
 
 /**

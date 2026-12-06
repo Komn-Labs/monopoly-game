@@ -1,11 +1,11 @@
-import { actionRejection, getCurrentPlayer, type GameActionType, type GameState } from "@game/shared";
+import { actionRejection, getCurrentPlayer, type TurnActionType, type GameState } from "@game/shared";
 import { actionLabel, jailPrompt } from "./actionLabels.js";
 
 interface JailControlsProps {
   /** The engine's state, with the current player in jail and about to roll. */
   state: GameState;
-  available: GameActionType[];
-  onAct: (type: GameActionType) => void;
+  available: TurnActionType[];
+  onAct: (type: TurnActionType) => void;
 }
 
 /**
@@ -17,7 +17,7 @@ export function JailControls({ state, available, onAct }: JailControlsProps) {
   const player = getCurrentPlayer(state);
   const canPay = available.includes("payJailFine");
   const whyNotPay = canPay ? null : actionRejection(state, player.id, { type: "payJailFine" })?.reason;
-  const choices: GameActionType[] = ["roll", "payJailFine", "useJailCard"];
+  const choices: TurnActionType[] = ["roll", "payJailFine", "useJailCard"];
 
   return (
     <div className="jail-panel" role="group" aria-labelledby="jail-panel-title">

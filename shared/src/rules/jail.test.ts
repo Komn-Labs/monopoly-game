@@ -4,11 +4,10 @@ import {
   JAIL_FINE,
   JAIL_INDEX,
   applyAction,
-  availableActions,
   type DiceRoll,
   type GameState,
 } from "../index.js";
-import { newGame, ownEverything, play, withRolls } from "../testUtils.js";
+import { newGame, ownEverything, play, turnActions, withRolls } from "../testUtils.js";
 import { MAX_JAIL_ROLLS } from "./jail.js";
 
 const GO_TO_JAIL = 30;
@@ -37,7 +36,7 @@ describe("going to jail", () => {
       { type: "moved", playerId: "p1", from: 25, to: GO_TO_JAIL, steps: 5 },
       { type: "wentToJail", playerId: "p1", reason: "goToJailTile" },
     ]);
-    expect(availableActions(state, "p1")).toEqual(["endTurn"]);
+    expect(turnActions(state, "p1")).toEqual(["endTurn"]);
   });
 
   it("cancels the extra roll from doubles", () => {
@@ -52,19 +51,19 @@ describe("going to jail", () => {
 
 describe("choices in jail", () => {
   it("are rolling or paying the fine", () => {
-    expect(availableActions(p1InJail(), "p1")).toEqual(["roll", "payJailFine"]);
+    expect(turnActions(p1InJail(), "p1")).toEqual(["roll", "payJailFine"]);
   });
 
   it("include using a jail card when the player has one", () => {
     const game = p1InJail((g) => (g.players[0]!.jailCards = ["chance"]));
 
-    expect(availableActions(game, "p1")).toEqual(["roll", "payJailFine", "useJailCard"]);
+    expect(turnActions(game, "p1")).toEqual(["roll", "payJailFine", "useJailCard"]);
   });
 
   it(`are only rolling without $${JAIL_FINE} or a card`, () => {
     const game = p1InJail((g) => (g.players[0]!.cash = JAIL_FINE - 1));
 
-    expect(availableActions(game, "p1")).toEqual(["roll"]);
+    expect(turnActions(game, "p1")).toEqual(["roll"]);
   });
 });
 

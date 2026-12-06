@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import type { GameActionType } from "@game/shared";
+import type { TurnActionType } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { BuyDialog } from "../dialogs/BuyDialog.js";
 import { CardPopup } from "../dialogs/CardPopup.js";
@@ -17,7 +17,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
   const current = view.players[view.currentPlayerIndex];
   // The Buy dialog takes over the buy and decline buttons once the piece has arrived.
   const buyDialogOpen = !busy && state.turn.stage.type === "awaitingBuyDecision";
-  const onAct = useCallback((type: GameActionType) => void act(type), [act]);
+  const onAct = useCallback((type: TurnActionType) => void act(type), [act]);
   const [detailsTile, setDetailsTile] = useState<number | null>(null);
 
   return (

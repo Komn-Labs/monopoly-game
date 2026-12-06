@@ -1,12 +1,12 @@
-import { BOARD, actionRejection, getCurrentPlayer, isOwnable, type GameActionType, type GameState } from "@game/shared";
+import { BOARD, actionRejection, getCurrentPlayer, isOwnable, type TurnActionType, type GameState } from "@game/shared";
 import { formatMoney } from "../game/format.js";
 import { TileCard } from "./TileCard.js";
 
 interface BuyDialogProps {
   /** The engine's state, waiting for a buy decision. */
   state: GameState;
-  available: GameActionType[];
-  onAct: (type: GameActionType) => void;
+  available: TurnActionType[];
+  onAct: (type: TurnActionType) => void;
 }
 
 /**

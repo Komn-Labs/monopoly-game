@@ -18,6 +18,9 @@ export type ColorGroup =
 /** Rent with 0, 1, 2, 3, 4 houses, then with a hotel. */
 export type RentTable = readonly [number, number, number, number, number, number];
 
+/** A tile's building count for a hotel (0–4 are houses). A hotel replaces 4 houses. */
+export const HOTEL = 5;
+
 interface TileBase {
   index: number;
   name: string;

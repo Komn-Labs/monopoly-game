@@ -9,9 +9,9 @@ import {
   MAX_JAIL_ROLLS,
   getCurrentPlayer,
   isOwnable,
-  type GameActionType,
   type GameState,
   type Player,
+  type TurnActionType,
 } from "@game/shared";
 import { formatMoney } from "./format.js";
 
@@ -22,7 +22,7 @@ export function jailAttempt(player: Player): number {
 }
 
 /** Button text for an action, as the current player would take it now. */
-export function actionLabel(type: GameActionType, state: GameState): string {
+export function actionLabel(type: TurnActionType, state: GameState): string {
   switch (type) {
     case "roll":
       return getCurrentPlayer(state).inJail ? "Roll for doubles" : "Roll dice";
@@ -84,7 +84,7 @@ const ordinal = (n: number) => (n === 2 ? "second" : n === 3 ? "third" : `${n}th
  * The action the Space key takes: rolling or ending the turn, when that is
  * on offer. Never in jail, where the player should choose deliberately.
  */
-export function shortcutAction(state: GameState, available: readonly GameActionType[]): GameActionType | null {
+export function shortcutAction(state: GameState, available: readonly TurnActionType[]): TurnActionType | null {
   if (getCurrentPlayer(state).inJail && state.turn.stage.type === "awaitingRoll") return null;
   if (available.includes("roll")) return "roll";
   if (available.includes("endTurn")) return "endTurn";
