@@ -12,7 +12,8 @@
     "build": "npm run build -w @game/server && npm run build -w @game/client",
     "start": "npm run start -w @game/server",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "check:rules": "bash scripts/check-rules.sh"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",
