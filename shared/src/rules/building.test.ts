@@ -6,13 +6,12 @@ import {
   buildingSaleValue,
   actionTiles,
   applyAction,
-  availableActions,
   groupTiles,
   type GameAction,
   type GameState,
   type PropertyTile,
 } from "../index.js";
-import { atStage, deepFreeze, giveSet, newGame, play, withRolls } from "../testUtils.js";
+import { atStage, deepFreeze, giveSet, newGame, play, withRolls, actionsExceptTrade } from "../testUtils.js";
 
 // Brown: two tiles, $50 a house. Light blue: three tiles, $50 a house.
 const MUDBROOK = 1;
@@ -227,9 +226,9 @@ describe("building is rejected", () => {
 
 describe("available building", () => {
   it("is offered only when some tile can take a house", () => {
-    expect(availableActions(withSets(), "p1")).toEqual(["endTurn", "build", "mortgage"]);
-    expect(availableActions(atStage(newGame(3), { type: "awaitingEndTurn" }), "p1")).toEqual(["endTurn"]);
-    expect(availableActions(withSets((g) => (g.players[0]!.cash = 0)), "p1")).toEqual(["endTurn", "mortgage"]);
+    expect(actionsExceptTrade(withSets(), "p1")).toEqual(["endTurn", "build", "mortgage"]);
+    expect(actionsExceptTrade(atStage(newGame(3), { type: "awaitingEndTurn" }), "p1")).toEqual(["endTurn"]);
+    expect(actionsExceptTrade(withSets((g) => (g.players[0]!.cash = 0)), "p1")).toEqual(["endTurn", "mortgage"]);
   });
 
   it("lists every tile of the player's whole sets", () => {
@@ -405,8 +404,8 @@ describe("selling is rejected", () => {
 
 describe("available selling", () => {
   it("is offered only when the player has a building", () => {
-    expect(availableActions(withSets(), "p1")).toEqual(["endTurn", "build", "mortgage"]);
+    expect(actionsExceptTrade(withSets(), "p1")).toEqual(["endTurn", "build", "mortgage"]);
     const built = withSets((g) => (g.properties[MUDBROOK]!.buildings = 1));
-    expect(availableActions(built, "p1")).toEqual(["endTurn", "build", "sellBuilding", "mortgage"]);
+    expect(actionsExceptTrade(built, "p1")).toEqual(["endTurn", "build", "sellBuilding", "mortgage"]);
   });
 });

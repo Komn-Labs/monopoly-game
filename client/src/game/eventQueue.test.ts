@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  BOARD,
   JAIL_INDEX,
   actionTiles,
   applyAction,
   availableActions,
+  checkOffer,
   clonePlain,
   createGame,
+  emptySide,
   getCurrentPlayer,
   groupTiles,
   isTileActionType,
@@ -15,6 +18,7 @@ import {
   type GameAction,
   type GameEvent,
   type GameState,
+  type TradeSide,
 } from "@game/shared";
 import { applyEventToView, hopPath, viewDifferences, withPosition } from "./eventQueue.js";
 
@@ -117,6 +121,47 @@ describe("withPosition", () => {
   });
 });
 
+describe("trade events in the view", () => {
+  const side = (over: Partial<{ cash: number; tiles: number[]; jailCards: number }> = {}) => ({
+    cash: 0,
+    tiles: [],
+    jailCards: 0,
+    ...over,
+  });
+
+  it("moves tiles and the first jail cards held when a trade is accepted", () => {
+    const game = createGame({ players, seed: "trade" });
+    game.properties[1] = { owner: "a", buildings: 0, mortgaged: false };
+    game.properties[3] = { owner: "b", buildings: 0, mortgaged: true };
+    game.players[0]!.jailCards = ["chance", "chest"];
+    game.players[1]!.jailCards = ["chance"];
+    const view = applyEventToView(game, {
+      type: "tradeAccepted",
+      from: "a",
+      to: "b",
+      give: side({ tiles: [1], jailCards: 1 }),
+      get: side({ tiles: [3] }),
+    });
+    expect(view.properties[1]!.owner).toBe("b");
+    expect(view.properties[3]).toMatchObject({ owner: "a", mortgaged: true });
+    expect(view.players[0]!.jailCards).toHaveLength(1);
+    expect(view.players[1]!.jailCards).toHaveLength(2);
+  });
+
+  it("leaves the view alone for offers, counters, declines and cancels", () => {
+    const game = createGame({ players, seed: "trade" });
+    const before = JSON.stringify(game);
+    for (const event of [
+      { type: "tradeOffered", from: "a", to: "b", give: side({ cash: 5 }), get: side() },
+      { type: "tradeCountered", from: "b", to: "a", give: side(), get: side({ cash: 5 }) },
+      { type: "tradeDeclined", from: "a", to: "b" },
+      { type: "tradeCancelled", from: "a", to: "b" },
+    ] as GameEvent[]) {
+      expect(JSON.stringify(applyEventToView(game, event))).toBe(before);
+    }
+  });
+});
+
 describe("viewDifferences", () => {
   it("reports what the view got wrong", () => {
     const game = createGame({ players, seed: "diff" });
@@ -139,6 +184,31 @@ describe("viewDifferences", () => {
   });
 });
 
+/** A small offer between the player and someone else (for a counter, the other way round from the open offer). */
+function randomTrade(state: GameState, playerId: string, type: "offerTrade" | "counterTrade", random: () => number): GameAction {
+  const open = state.turn.stage.type === "trade" ? state.turn.stage.offer : null;
+  const others = state.players.filter((p) => p.id !== playerId && !p.bankrupt);
+  const to = open ? open.from : others[Math.floor(random() * others.length)]!.id;
+  const owned = (id: string) => BOARD.filter((t) => state.properties[t.index]?.owner === id).map((t) => t.index);
+  const pick = (id: string): TradeSide => {
+    const tiles = owned(id);
+    const cash = state.players.find((p) => p.id === id)!.cash;
+    return {
+      cash: Math.floor(random() * Math.min(cash, 100)),
+      tiles: tiles.length > 0 && random() < 0.5 ? [tiles[Math.floor(random() * tiles.length)]!] : [],
+      jailCards: 0,
+    };
+  };
+  let give = pick(playerId);
+  let get = pick(to);
+  // Tiles in a built-on set can't be traded: fall back to cash only.
+  if (checkOffer(state, playerId, to, give, get) !== null) {
+    give = { cash: 1, tiles: [], jailCards: 0 };
+    get = emptySide();
+  }
+  return type === "offerTrade" ? { type, to, give, get } : { type, give, get };
+}
+
 describe("replaying events gives the engine's state", () => {
   // Random games through the real engine: if any rule changes something the
   // screen shows without an event saying so, the replayed view won't match.
@@ -152,8 +222,9 @@ describe("replaying events gives the engine's state", () => {
     const seen = new Set<string>();
 
     for (let i = 0; i < actions; i++) {
-      // Anyone still in the game may act in an auction; otherwise it is the current player.
-      const inAuction = state.turn.stage.type === "auction";
+      // Anyone still in the game may act in an auction, and the two players of an
+      // open trade offer answer it; otherwise it is the current player.
+      const inAuction = state.turn.stage.type === "auction" || state.turn.stage.type === "trade";
       const actors = inAuction ? state.players.filter((p) => availableActions(state, p.id).length > 0) : [getCurrentPlayer(state)];
       const playerId = actors[Math.floor(random() * actors.length)]!.id;
       const options = availableActions(state, playerId);
@@ -167,6 +238,8 @@ describe("replaying events gives the engine's state", () => {
         const least = minimumBid(state)!;
         const cash = state.players.find((p) => p.id === playerId)!.cash;
         action = { type, amount: least + Math.floor(random() * (Math.min(cash, least + 100) - least + 1)) };
+      } else if (type === "offerTrade" || type === "counterTrade") {
+        action = randomTrade(state, playerId, type, random);
       } else {
         action = { type } as GameAction;
       }
@@ -187,7 +260,7 @@ describe("replaying events gives the engine's state", () => {
     const seen = randomGame(seed, state, 600);
 
     // The games must actually exercise moving, money, buying and jail.
-    for (const type of ["moved", "payment", "bought", "wentToJail", "leftJail", "turnStarted", "auctionWon"]) {
+    for (const type of ["moved", "payment", "bought", "wentToJail", "leftJail", "turnStarted", "auctionWon", "tradeOffered", "tradeAccepted"]) {
       expect(seen).toContain(type);
     }
   });

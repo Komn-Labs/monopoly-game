@@ -18,8 +18,8 @@ export function transfer(
   if (amount === 0) return [];
   adjust(draft, from, -amount);
   adjust(draft, to, amount);
-  // A mortgage is a loan, not income.
-  if (reason !== "mortgage") countIncome(draft, to, amount);
+  // A mortgage is a loan and a trade is a swap: neither is income.
+  if (reason !== "mortgage" && reason !== "trade") countIncome(draft, to, amount);
   return [{ type: "payment", from, to, amount, reason, ...(tileIndex !== undefined && { tileIndex }) }];
 }
 

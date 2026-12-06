@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **35 of 69 steps done.**
+*Updated 7 December 2026.* **36 of 69 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -85,9 +85,14 @@ How we get from today's board demo to a finished online multiplayer game.
   done: declining a tile is now "🔨 Auction it" (a tile nobody buys always goes
   to auction), bids start at $2 and go up in $2, and the auction window
   shows only the player in front with the price, three bid buttons (+$2,
-  +$10, +$100) and the tile's rent card. 308 engine and 161 screen tests
-  pass.
-- 🔜 **Next: 4.3 Trading (engine).** Before starting it, write its "How" notes.
+  +$10, +$100) and the tile's rent card. **4.3** done: the engine runs
+  trades. The player whose turn it is offers another player tiles, cash and
+  jail cards for tiles, cash and jail cards (before rolling or at the end of
+  the turn); the game then waits for the answer: accept, decline, answer with
+  an offer of their own, or (for the one who offered) cancel. Accepting moves
+  everything at once. The log tells each step. 348 engine and 176 screen
+  tests pass.
+- 🔜 **Next: 4.4 Trade builder screen.**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -682,8 +687,9 @@ with the same players filled in.
   declined may bid too. Money moves only when the auction closes. Players can't
   build or mortgage during an auction to raise cash (Phase 5 may revisit this).
 - **A trade is a stage too** (4.3): an open offer is part of the state, so
-  the server can send it to everyone and a refresh doesn't lose it. Decide the
-  exact shape (and whether trading is allowed outside your own turn) before 4.3.
+  the server can send it to everyone and a refresh doesn't lose it. Decided in
+  4.3: only the player whose turn it is makes an offer, and only the player it
+  is made to (or, for a cancel, the one who made it) can answer; see 4.3's How.
 
 - [x] **4.1 Auctions (engine)**
   - Build: when a buyer declines (and auctions are on), everyone still in the
@@ -801,15 +807,56 @@ with the same players filled in.
     owner; no console errors.
   - Achieve: playing a declined tile into an auction takes no extra
     decision, the time alone ends it, and the window is easy to read.
-- [ ] **4.3 Trading (engine)**
+- [x] **4.3 Trading (engine)**
   - Build: an offer of properties, cash and jail cards both ways; accept,
     decline, counter-offer, cancel. Not allowed: properties in a set with buildings,
     more cash than the player has. An offer is cancelled if something in it changes.
-  - How: to be written before starting this step (see "A trade is a stage
-    too" above): the offer's shape, who may offer and when, mortgaged tiles
-    (the receiver pays 10% on the spot, or the mortgage is kept), and how a
-    changed offer is cancelled. The game checker needs its own trade rules
-    written out, as for auctions.
+  - How (written before building):
+    - **Who and when.** The current player offers, at `awaitingRoll` or
+      `awaitingEndTurn` (also from jail). Not during a buy decision, tax
+      choice or auction. Anyone still in the game can be offered a trade.
+    - **The offer is a stage.** `{ type: "trade", offer: { from, to, give, get },
+      resume }`. `give` is what `from` hands over, `get` what they ask from
+      `to`; a side is `{ cash, tiles, jailCards }` (`TradeSide`). While it is
+      open nothing else is allowed, so nothing in it can change: this is how
+      "cancelled if something changes" is met. `resume` is the stage the turn
+      returns to however the offer ends.
+    - **Answers.** `acceptTrade`, `declineTrade` and `counterTrade` are for the
+      player the offer is made to (`anyPlayer` in the table, then a check says
+      "Waiting for X to answer"); `cancelTrade` is for the one who made it. A
+      counter swaps the roles: the answering player becomes `from`, and the
+      first player must answer in turn. Accepting checks the offer again.
+    - **Rules.** Something must be traded (gifts are fine); no trading with
+      yourself or a bankrupt player; cash can't be more than the giver has; a
+      tile must be owned by its giver, listed once, and not in a colour set with
+      any house or hotel (sell the buildings first); jail cards are a count and
+      the first ones held change hands.
+    - **Mortgaged tiles** can be traded and stay mortgaged, with no fee: the
+      new owner pays the 55% to lift it.
+    - **Money.** Cash moves through `transfer(..., "trade")` as two payments
+      (what `from` gives, then what they get). Trade money is not income for
+      Income Tax.
+    - **Events.** `tradeOffered`, `tradeCountered`, `tradeAccepted` (tiles and
+      jail cards change hands), `tradeDeclined`, `tradeCancelled`.
+    - **The game checker** has its own written-out rules (`tradeProblems`), tries
+      random offers (also invalid ones: too much cash, tiles not owned, a built-on
+      set, an empty offer, an offer to oneself) and checks payments, owners, jail
+      cards, the returning stage and the screen's playback.
+  - Done: `rules/trade.ts` (`checkOffer`, `offerTrade`, `acceptTrade`,
+    `declineTrade`, `cancelTrade`, `counterTrade`, `pendingTrade`), five
+    entries in the rule table, 40 tests in `rules/trade.test.ts`. The screen's
+    playback (`eventQueue.ts`) moves owners and jail cards on `tradeAccepted`
+    (jail cards drawn and used had never been tracked there: the checker
+    found it), the log (`describeEvent.ts`) tells each step, and the "what
+    next" line says who must answer. Existing tests that listed every
+    available action now use `turnActions` or `actionsExceptTrade`. Deliberate
+    bugs (no building check, no ownership check, no cash check, the asked-for
+    cash not paid, the wrong stage afterwards, jail cards copied not moved,
+    anyone cancelling, a counter that keeps the roles, anyone answering, an
+    empty offer, an offer to oneself, trade money counted as income) each
+    failed the tests and the game checker; the only mutant that survived the
+    checker was removing the re-check on accepting, which can't change
+    anything while the offer blocks every other action.
   - Achieve: accepting moves everything at once; invalid offers rejected; tested.
 - [ ] **4.4 Trade builder screen**
   - Build: pick a player, choose what to give and what to get, send the offer.
