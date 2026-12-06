@@ -1,8 +1,8 @@
 /**
  * The facts printed on a tile card (rent table, house cost) and in the tile
- * details (owner, rent now), from the board data and the game state.
+ * details (owner, why no rent), from the board data and the game state.
  * Pure, so it can be tested. Amounts and reasons come from the engine (`rentQuote`,
- * `mortgageValue`); this file only words them.
+ * `actionRejection`); this file only words them.
  */
 import {
   BOARD,
@@ -13,12 +13,10 @@ import {
   STATION_RENT,
   UTILITY_MULTIPLIER,
   getPlayer,
-  mortgageValue,
   rentQuote,
   type GameSettings,
   type GameState,
   type OwnableTile,
-  type RentQuote,
   type Tile,
 } from "@game/shared";
 import { formatMoney } from "../game/format.js";
@@ -30,53 +28,25 @@ export interface InfoRow {
   color?: string;
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-/** The engine's rent quote in words, e.g. "$4 (whole colour set: doubled)". */
-function describeRent(quote: RentQuote | null, ownerName: string): string {
-  if (!quote) return "None";
-  switch (quote.type) {
-    case "waived":
-      return quote.reason === "mortgaged" ? "None: it's mortgaged" : `None while ${ownerName} is in jail`;
-    case "utility":
-      return `${quote.multiplier} × dice total (${quote.owned === 1 ? "1 utility" : "both utilities"} owned)`;
-    case "station":
-      return `${formatMoney(quote.amount)} (${plural(quote.owned, "station", "stations")} owned)`;
-    case "property": {
-      const amount = formatMoney(quote.amount);
-      if (quote.buildings === 5) return `${amount} (with a hotel)`;
-      if (quote.buildings > 0) return `${amount} (with ${plural(quote.buildings, "house", "houses")})`;
-      return quote.doubled ? `${amount} (whole colour set: doubled)` : amount;
-    }
-  }
-}
-
-/** Who owns the tile and what landing on it costs right now. */
+/**
+ * Who owns the tile, and why no rent is charged when that is so. Everything
+ * else (rent now, buildings, mortgage value) shows in the rent table's
+ * highlighted row and the build and mortgage buttons.
+ */
 export function tileFacts(view: GameState, tile: OwnableTile): InfoRow[] {
   const property = view.properties[tile.index];
   const owner = property?.owner ? getPlayer(view, property.owner) : undefined;
-  if (!property || !owner) {
-    return [
-      { label: "Owner", value: "Nobody: for sale" },
-      { label: "Mortgage value", value: formatMoney(mortgageValue(tile)) },
-    ];
+  if (!property || !owner) return [{ label: "Owner", value: "Nobody: for sale" }];
+
+  const rows: InfoRow[] = [{ label: "Owner", value: owner.name, color: owner.color }];
+  const quote = rentQuote(view, tile);
+  if (quote?.type === "waived") {
+    rows.push({
+      label: "Rent now",
+      value: quote.reason === "mortgaged" ? "None: it's mortgaged" : `None while ${owner.name} is in jail`,
+    });
   }
-
-  const rentNow = describeRent(rentQuote(view, tile), owner.name);
-
-  const built = property.buildings;
-  const buildingsText = built >= 5 ? "A hotel" : built === 0 ? "No houses" : plural(built, "house", "houses");
-  const buildings: InfoRow[] = tile.type === "property" ? [{ label: "Buildings", value: buildingsText }] : [];
-
-  return [
-    { label: "Owner", value: owner.name, color: owner.color },
-    ...buildings,
-    { label: "Rent now", value: rentNow },
-    {
-      label: "Mortgage value",
-      value: property.mortgaged ? `${formatMoney(mortgageValue(tile))} (mortgaged)` : formatMoney(mortgageValue(tile)),
-    },
-  ];
+  return rows;
 }
 
 /** What a tile that can't be owned does, in a sentence or two. */

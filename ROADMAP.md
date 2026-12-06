@@ -57,9 +57,11 @@ How we get from today's board demo to a finished online multiplayer game.
   mortgaging any owned tile without buildings in its set (50% of the price)
   and paying it off (55%). **3.5** done: a Manage properties dialog builds,
   sells, mortgages and unmortgages from the screen. **3.6** done: houses,
-  hotels and mortgages are drawn on the board, and a tile's details window
-  builds, sells and mortgages it and highlights the rent charged now. 262
-  engine and 135 screen tests pass.
+  hotels and mortgages are drawn on the board. After playtests, building,
+  selling and mortgaging moved into the tile's details window (which
+  highlights the rent charged now), a "Red's properties" panel took the game
+  log's place, and the Manage dialog went. 262 engine and 130 screen tests
+  pass.
 - 🧪 **Game checker** (added between 3.1 and 3.2): `npm run check:games`
   plays whole random games and checks every action and that every feature
   happens; a pre-commit hook and CI run it with the tests. Each step from now
@@ -76,21 +78,22 @@ properties, jail status and jail cards, and whose turn it is. Landing on an
 unowned tile opens a Buy dialog with the tile's card (price, rent table, house
 cost); without enough cash, Buy is disabled and the engine says why. Owned
 tiles have a band in the owner's colour; clicking a tile (or a property in the
-panel) shows its card, owner, rent now and mortgage value, or what the tile
-does. A drawn Surprise or Treasure card pops up first; its effect (moving,
+panel) shows its card (the rent charged now highlighted) and owner, or what
+the tile does. A drawn Surprise or Treasure card pops up first; its effect (moving,
 paying) plays after OK, or by itself after 6 seconds. A player starting their
 turn in jail sees the attempt number and Roll for doubles, Pay $50 fine and
-Use jail card. With a whole colour set, "Manage properties" opens a dialog to
-build houses and hotels (evenly), sell them back, and mortgage or unmortgage
-tiles, with each button's price and, when it can't be used, the reason; the
-board shows houses, hotels and greyed-out mortgaged tiles. Under the buttons a
-line says what to do next ("Doubles! Roll
-again."), and Space rolls or ends the turn. Under the players, a game log
-tells everything that happened, newest first, with a "Turn 12 · Red's turn"
-heading for each turn and a dot in each player's colour ("Red paid $14 rent
-to Blue for North Station"); it keeps the last 200 entries and scrolls. The
-game and its log are saved in the browser, so a refresh keeps them; "New
-game" goes back to the setup screen with the same players filled in.
+Use jail card. On their turn, clicking one of their own tiles adds buttons
+to build houses and hotels (evenly), sell them back, and mortgage or
+unmortgage it, with each button's price and, when it can't be used, the
+reason; the board shows houses, hotels and greyed-out mortgaged tiles. Under
+the players, "Red's properties" lists the current player's tiles by colour
+set with what stands on each and a "Can build" mark; a click opens the tile.
+Under the buttons a line says what to do next ("Doubles! Roll again."), and
+Space rolls or ends the turn. A game log of every event is kept (newest
+first, a heading per turn, the last 200 entries) but not shown during play:
+it appears on the winner screen (5.4). The game and its log are saved in the
+browser, so a refresh keeps them; "New game" goes back to the setup screen
+with the same players filled in.
 
 ## Overview
 
@@ -512,6 +515,14 @@ game" goes back to the setup screen with the same players filled in.
     buttons. Checked in the browser: built 4 houses evenly and mortgaged a
     station from tile windows; the highlight, board, log and saved cash
     ($1,200) all matched; no console errors.
+    Second playtest round: the "Manage properties" button and dialog are
+    gone; the side column shows "Red's properties" (`panels/PropertiesPanel.tsx`,
+    from `manageGroups`) in place of the game log, which is still kept and
+    saved for the winner screen (5.4). The tile window is smaller (also the
+    Buy dialog's card), shows only the owner under the card (plus "Rent now:
+    None…" when no rent is charged), and its buttons use emoji icons (🏠/🏨
+    build, 💰 sell, 🏦 mortgage, 🔑 unmortgage) because arrow symbols were
+    missing from some fonts. Rechecked in the browser, no console errors.
   - Achieve: the state of every property can be seen from the board.
 
 **Phase done when:**
@@ -565,7 +576,8 @@ game" goes back to the setup screen with the same players filled in.
   - Achieve: tested.
 - [ ] **5.4 Debt and winner screens**
   - Build: "raise $X" warning with sell and mortgage shortcuts; a winner screen
-    with a Play again button.
+    with a Play again button and the game log (kept during play but hidden
+    since 3.6: `panels/GameLog.tsx`, `log` from `useLocalGame`).
   - Achieve: a game can be played from start to finish in the browser.
 - [ ] **5.5 Full game simulation**
   - Build: a test that plays random full games until someone wins.

@@ -12,7 +12,6 @@ import {
   availableActions,
   createGame,
   getCurrentPlayer,
-  isTileActionType,
   isTurnActionType,
   randomSeed,
   rollDice,
@@ -134,8 +133,6 @@ export interface LocalGamePlaying {
   busy: boolean;
   /** Turn actions (roll, buy, …) the current player can take now (none while busy). */
   available: TurnActionType[];
-  /** The current player can build, sell, mortgage or unmortgage something now (never while busy). */
-  canManage: boolean;
   log: LogEntry[];
   error: string | null;
   seed: string;
@@ -331,9 +328,7 @@ export function useLocalGame(): LocalGame {
   if (!game || !view) return { status: "setup", lastPlayers, startGame };
 
   const state = game.state;
-  const allowed = busy ? [] : availableActions(state, getCurrentPlayer(state).id);
-  const available = allowed.filter(isTurnActionType);
-  const canManage = allowed.some(isTileActionType);
+  const available = busy ? [] : availableActions(state, getCurrentPlayer(state).id).filter(isTurnActionType);
   return {
     status: "playing",
     state,
@@ -342,7 +337,6 @@ export function useLocalGame(): LocalGame {
     rolling,
     busy,
     available,
-    canManage,
     log,
     error,
     seed: game.seed,

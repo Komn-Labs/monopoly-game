@@ -462,7 +462,7 @@ body {
   width: min(96vh, 100vw - 24rem, 960px);
 }
 
-/* The side column: players on top, the game log filling the rest. */
+/* The side column: players on top, the current player's properties filling the rest. */
 .side {
   width: 20rem;
   height: min(96vh, 960px);
@@ -1091,169 +1091,142 @@ button.chip:focus-visible {
   transform: translateY(-0.05rem);
 }
 
-/* ---------- Manage properties ---------- */
+/* ---------- The current player's properties (side column) ---------- */
 
-.manage-button {
-  font-size: 1.05em;
-  padding: 0.4em 1.1em;
-}
-
-.dialog.manage {
-  align-items: stretch;
-  width: min(34em, 94%);
-  max-width: none;
-  max-height: 94%;
-  padding: 1em 1.2em;
-  font-size: 1.15em;
-}
-
-.manage__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1em;
-}
-
-.manage__title {
-  display: flex;
-  align-items: center;
-  gap: 0.45em;
-  margin: 0;
-  font-size: 1.35em;
-}
-
-.manage__cash {
-  margin: 0;
-  font-size: 1.1em;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.manage__cash--negative {
-  color: #b42318;
-}
-
-.manage__groups {
+.props {
+  flex: 1;
+  min-height: 8rem;
   display: flex;
   flex-direction: column;
-  gap: 0.7em;
-  overflow-y: auto;
-  min-height: 0;
-  padding-right: 0.3em;
+  margin: 0 4px 4px;
+  background: #eef1f6;
+  border-radius: 10px;
+  overflow: hidden;
 }
 
-.manage__group-title {
+.props__title {
   display: flex;
   align-items: center;
-  gap: 0.45em;
-  margin: 0 0 0.25em;
-  font-size: 0.8em;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.55rem 0.8rem 0.15rem;
+  font-size: 0.8rem;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   color: #5b6275;
 }
 
-.manage__swatch {
-  width: 0.9em;
-  height: 0.9em;
+.props__help {
+  margin: 0;
+  padding: 0 0.8rem 0.5rem;
+  font-size: 0.75rem;
+  color: #6b7285;
+  border-bottom: 1px solid #dde1ea;
+}
+
+.props__groups {
+  flex: 1;
+  margin: 0;
+  padding: 0.4rem 0.6rem 0.6rem;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.props__group + .props__group {
+  margin-top: 0.5rem;
+}
+
+.props__group-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.2rem 0.2rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #3b4256;
+}
+
+.props__swatch {
+  width: 0.7rem;
+  height: 0.7rem;
   border-radius: 3px;
 }
 
-.manage__row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas:
-    "name buttons"
-    "status buttons"
-    "hint hint";
-  align-items: center;
-  column-gap: 0.8em;
-  padding: 0.4em 0.6em;
-  text-align: left;
-  background: #f4f6fa;
-  border-radius: 6px;
+.props__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.manage__row + .manage__row {
-  margin-top: 0.3em;
-}
-
-.manage__row--mortgaged {
-  background: repeating-linear-gradient(135deg, #eceef3 0 0.5em, #e3e6ed 0.5em 1em);
-}
-
-.manage__name {
-  grid-area: name;
-  font-weight: 700;
-}
-
-.manage__status {
-  grid-area: status;
-  font-size: 0.85em;
-  color: #5b6275;
-}
-
-.manage__row--mortgaged .manage__status {
-  color: #8a1c1c;
-  font-weight: 600;
-}
-
-.manage__buttons {
-  grid-area: buttons;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.35em;
-}
-
-.manage__button {
+.props__row {
   font: inherit;
-  font-size: 0.9em;
-  font-weight: 600;
-  padding: 0.3em 0.7em;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.85rem;
+  text-align: left;
   color: #1f2330;
   background: #fff;
-  border: 1.5px solid #9aa3b5;
-  border-radius: 999px;
+  border: 1px solid #dde1ea;
+  border-left: 0.3rem solid var(--group-color, #9aa1b3);
+  border-radius: 6px;
   cursor: pointer;
+}
+
+.props__rows li + li {
+  margin-top: 0.25rem;
+}
+
+.props__row:hover {
+  background: #f6f8fc;
+}
+
+.props__row:focus-visible {
+  outline: 3px solid #2f5bd3;
+  outline-offset: 1px;
+}
+
+.props__name {
+  flex: 1;
+  font-weight: 600;
+}
+
+.props__status {
+  font-size: 0.78rem;
+  color: #5b6275;
   white-space: nowrap;
 }
 
-.manage__button:hover:not(:disabled) {
-  background: #e8ecf5;
-  border-color: #1f2330;
+.props__row--mortgaged {
+  background: repeating-linear-gradient(135deg, #f1f3f7 0 0.45em, #e6e9ef 0.45em 0.9em);
 }
 
-.manage__button:disabled {
-  cursor: default;
-  color: #9aa3b5;
-  border-color: #d5d9e2;
-  background: transparent;
+.props__row--mortgaged .props__name {
+  color: #6b7285;
 }
 
-.manage__button:focus-visible {
-  outline: 3px solid #1f2330;
-  outline-offset: 2px;
+.props__row--mortgaged .props__status {
+  color: #8a1c1c;
+  font-weight: 700;
 }
 
-.manage__hint {
-  grid-area: hint;
-  margin-top: 0.2em;
-  font-size: 0.8em;
-  color: #5b6275;
+.props__can-build {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.1rem 0.4rem;
+  color: #fff;
+  background: #2f5bd3;
+  border-radius: 999px;
+  white-space: nowrap;
 }
 
-.manage__empty,
-.manage__help {
+.props__empty {
   margin: 0;
-  font-size: 0.85em;
+  padding: 0.8rem;
+  font-size: 0.85rem;
   color: #5b6275;
-  text-align: center;
-}
-
-.dialog.manage .secondary-button {
-  align-self: center;
-  font-size: 1.1em;
 }
 
 /* ---------- Houses, hotels and mortgages on the board ---------- */
@@ -1404,7 +1377,62 @@ button.chip:focus-visible {
 }
 
 .tile-controls__icon {
+  font-size: 1.05em;
+  line-height: 1;
+}
+
+/* ---------- The tile details and Buy windows: a smaller card ---------- */
+
+.dialog--tile {
+  font-size: 1.2em;
+  gap: 0.6em;
+  padding: 1em 1.1em;
+}
+
+.dialog--tile .tile-card,
+.dialog--tile .tile-facts,
+.dialog--tile .tile-controls {
+  width: 17.5em;
+}
+
+.dialog--tile .tile-card__head {
+  padding: 0.4em 0.7em;
+}
+
+.dialog--tile .tile-card__name {
+  font-size: 1.2em;
+}
+
+.dialog--tile .tile-card__price {
+  margin: 0.35em 0 0.15em;
+  font-size: 1em;
+}
+
+.dialog--tile .tile-card__rent {
+  font-size: 0.88em;
+}
+
+.dialog--tile .tile-card__rent th,
+.dialog--tile .tile-card__rent td {
+  padding: 0.12em 0.8em;
+}
+
+.dialog--tile .tile-card__note {
+  padding: 0.3em 0.7em 0.45em;
+  font-size: 0.78em;
+}
+
+.dialog--tile .tile-facts {
   font-size: 0.9em;
+}
+
+.dialog--tile .secondary-button {
+  font-size: 1em;
+  padding: 0.4em 1.2em;
+}
+
+.dialog--tile .roll-button {
+  font-size: 1.05em;
 }
 
 .tile-controls__hint {

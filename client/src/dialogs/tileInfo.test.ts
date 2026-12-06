@@ -71,63 +71,25 @@ describe("tileFacts", () => {
   const facts = (view: GameState, name: string) =>
     Object.fromEntries(tileFacts(view, tile(name)).map((row) => [row.label, row.value]));
 
-  it("shows an unowned tile as for sale, with its mortgage value", () => {
-    expect(facts(base, "Mudbrook")).toEqual({ Owner: "Nobody: for sale", "Mortgage value": "$30" });
+  it("shows an unowned tile as for sale", () => {
+    expect(tileFacts(base, tile("Mudbrook"))).toEqual([{ label: "Owner", value: "Nobody: for sale" }]);
   });
 
-  it("shows the owner in their colour and the base rent", () => {
-    const rows = tileFacts(owning("a", ["Mudbrook"]), tile("Mudbrook"));
-    expect(rows[0]).toEqual({ label: "Owner", value: "Ann", color: "#f00" });
-    expect(facts(owning("a", ["Mudbrook"]), "Mudbrook")["Rent now"]).toBe("$2");
+  it("shows only the owner, in their colour, while rent is charged", () => {
+    expect(tileFacts(owning("a", ["Mudbrook"]), tile("Mudbrook"))).toEqual([{ label: "Owner", value: "Ann", color: "#f00" }]);
+    expect(tileFacts(owning("a", ["Mudbrook", "Clayton Row"], { buildings: 5 }), tile("Mudbrook"))).toHaveLength(1);
+    expect(tileFacts(owning("b", ["Water Works"]), tile("Water Works"))).toHaveLength(1);
   });
 
-  it("says what stands on an owned property", () => {
-    expect(facts(owning("a", ["Mudbrook"]), "Mudbrook").Buildings).toBe("No houses");
-    expect(facts(owning("a", ["Mudbrook", "Clayton Row"], { buildings: 1 }), "Mudbrook").Buildings).toBe("1 house");
-    expect(facts(owning("a", ["Mudbrook", "Clayton Row"], { buildings: 3 }), "Mudbrook").Buildings).toBe("3 houses");
-    expect(facts(owning("a", ["Mudbrook", "Clayton Row"], { buildings: 5 }), "Mudbrook").Buildings).toBe("A hotel");
-    expect(facts(owning("a", ["North Station"]), "North Station")).not.toHaveProperty("Buildings");
-  });
-
-  it("explains doubled rent for a whole colour set", () => {
-    expect(facts(owning("a", ["Mudbrook", "Clayton Row"]), "Mudbrook")["Rent now"]).toBe("$4 (whole colour set: doubled)");
-  });
-
-  it("shows rent with houses or a hotel", () => {
-    expect(facts(owning("a", ["Mudbrook", "Clayton Row"], { buildings: 2 }), "Mudbrook")["Rent now"]).toBe(
-      "$30 (with 2 houses)",
-    );
-    expect(facts(owning("a", ["Mudbrook", "Clayton Row"], { buildings: 1 }), "Mudbrook")["Rent now"]).toBe(
-      "$10 (with 1 house)",
-    );
-    expect(facts(owning("a", ["Mudbrook", "Clayton Row"], { buildings: 5 }), "Mudbrook")["Rent now"]).toBe(
-      "$250 (with a hotel)",
-    );
-  });
-
-  it("counts the owner's stations", () => {
-    expect(facts(owning("b", ["North Station"]), "North Station")["Rent now"]).toBe("$25 (1 station owned)");
-    expect(facts(owning("b", ["North Station", "East Station", "West Station"]), "North Station")["Rent now"]).toBe(
-      "$100 (3 stations owned)",
-    );
-  });
-
-  it("explains utility rent with the dice", () => {
-    expect(facts(owning("b", ["Water Works"]), "Water Works")["Rent now"]).toBe("4 × dice total (1 utility owned)");
-    expect(facts(owning("b", ["Water Works", "Power Company"]), "Water Works")["Rent now"]).toBe(
-      "10 × dice total (both utilities owned)",
-    );
-  });
-
-  it("shows no rent on a mortgaged tile", () => {
+  it("says why no rent is charged on a mortgaged tile", () => {
     const view = owning("a", ["Mudbrook"], { mortgaged: true });
-    expect(facts(view, "Mudbrook")).toMatchObject({ "Rent now": "None: it's mortgaged", "Mortgage value": "$30 (mortgaged)" });
+    expect(facts(view, "Mudbrook")).toEqual({ Owner: "Ann", "Rent now": "None: it's mortgaged" });
   });
 
-  it("shows no rent while the owner is in jail only when that setting is off", () => {
+  it("says no rent is charged while the owner is in jail only when that setting is off", () => {
     const view = owning("a", ["Mudbrook"]);
     const jailed = { ...view, players: view.players.map((p) => (p.id === "a" ? { ...p, inJail: true } : p)) };
-    expect(facts(jailed, "Mudbrook")["Rent now"]).toBe("$2");
+    expect(facts(jailed, "Mudbrook")).not.toHaveProperty("Rent now");
     const noRentInJail = { ...jailed, settings: { ...jailed.settings, collectRentInJail: false } };
     expect(facts(noRentInJail, "Mudbrook")["Rent now"]).toBe("None while Ann is in jail");
   });

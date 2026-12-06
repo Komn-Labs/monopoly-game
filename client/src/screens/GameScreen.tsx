@@ -3,27 +3,23 @@ import type { GameAction, TurnActionType } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { BuyDialog } from "../dialogs/BuyDialog.js";
 import { CardPopup } from "../dialogs/CardPopup.js";
-import { ManageDialog } from "../dialogs/ManageDialog.js";
 import { TileDetails } from "../dialogs/TileDetails.js";
 import { Dice } from "../game/Dice.js";
 import { ActionBar } from "../game/ActionBar.js";
 import { CARD_MS, type LocalGamePlaying } from "../game/useLocalGame.js";
-import { GameLog } from "../panels/GameLog.js";
 import { PlayerPanel } from "../panels/PlayerPanel.js";
+import { PropertiesPanel } from "../panels/PropertiesPanel.js";
 import { useServerConnected } from "../socket.js";
 
 export function GameScreen({ game }: { game: LocalGamePlaying }) {
   const connected = useServerConnected();
-  const { state, view, dice, rolling, busy, available, canManage, log, error, seed, card, dismissCard, act, leaveGame } =
-    game;
+  const { state, view, dice, rolling, busy, available, error, seed, card, dismissCard, act, leaveGame } = game;
   const current = view.players[view.currentPlayerIndex];
   // The Buy dialog takes over the buy and decline buttons once the piece has arrived.
   const buyDialogOpen = !busy && state.turn.stage.type === "awaitingBuyDecision";
   const onAct = useCallback((type: TurnActionType) => void act(type), [act]);
   const [detailsTile, setDetailsTile] = useState<number | null>(null);
-  const [managing, setManaging] = useState(false);
-  const onManage = useCallback(() => setManaging(true), []);
-  const onManageAct = useCallback((action: GameAction) => void act(action), [act]);
+  const onTileAct = useCallback((action: GameAction) => void act(action), [act]);
 
   return (
     <main className="app game">
@@ -52,11 +48,9 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           busy={busy}
           rolling={rolling}
           readingCard={card !== null}
-          dialogOpen={buyDialogOpen || card !== null || detailsTile !== null || managing}
+          dialogOpen={buyDialogOpen || card !== null || detailsTile !== null}
           color={current?.color}
           onAct={onAct}
-          canManage={canManage}
-          onManage={onManage}
         />
 
         {error && (
@@ -77,16 +71,6 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           />
         )}
 
-        {managing && current && (
-          <ManageDialog
-            view={view}
-            playerId={current.id}
-            busy={busy}
-            onAct={onManageAct}
-            onClose={() => setManaging(false)}
-          />
-        )}
-
         {detailsTile !== null && (
           <TileDetails
             tileIndex={detailsTile}
@@ -94,7 +78,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
             onClose={() => setDetailsTile(null)}
             actingPlayerId={current?.id}
             busy={busy}
-            onAct={onManageAct}
+            onAct={onTileAct}
           />
         )}
 
@@ -117,7 +101,8 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
       </Board>
       <aside className="side">
         <PlayerPanel view={view} onTileClick={setDetailsTile} />
-        <GameLog log={log} />
+        {/* The game log is kept (and saved) but shown only when the game ends (step 5.4). */}
+        {current && <PropertiesPanel view={view} player={current} busy={busy} onTileClick={setDetailsTile} />}
       </aside>
     </main>
   );

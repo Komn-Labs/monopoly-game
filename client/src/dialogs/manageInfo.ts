@@ -1,6 +1,7 @@
 /**
- * What the Manage properties dialog shows: the player's tiles grouped by
- * colour set, each with its buildings or mortgage and its buttons. Whether a
+ * The current player's tiles: grouped by colour set for the properties panel
+ * (`manageGroups`), and one tile's build, sell and mortgage buttons for the
+ * tile details window (`manageRow`). Whether a
  * button works, and why not, comes from the engine (`actionTiles`,
  * `actionRejection`); this only words and arranges it.
  */
@@ -83,7 +84,6 @@ function allowedTiles(state: GameState, playerId: PlayerId): AllowedTiles {
 
 /**
  * One tile's status and buttons for `playerId`, or null if they don't own it.
- * The tile details window shows this for the current player's own tiles.
  */
 export function manageRow(state: GameState, playerId: PlayerId, tileIndex: number): ManageRow | null {
   const tile = BOARD[tileIndex];

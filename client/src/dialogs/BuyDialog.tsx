@@ -25,7 +25,7 @@ export function BuyDialog({ state, available, onAct }: BuyDialogProps) {
 
   return (
     <div className="dialog-backdrop">
-      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="buy-dialog-title">
+      <div className="dialog dialog--tile" role="dialog" aria-modal="true" aria-labelledby="buy-dialog-title">
         <p className="dialog__lead">
           <span className="turn__dot" style={{ background: player.color }} aria-hidden />
           <span>

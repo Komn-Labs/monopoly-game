@@ -1,16 +1,20 @@
 import { useEffect, useState } from "react";
 import { BOARD, isOwnable, type GameAction, type GameState, type PlayerId, type TileActionType } from "@game/shared";
 import { tileIcon } from "../board/theme.js";
-import { manageRow } from "./manageInfo.js";
+import { manageRow, type ManageButton } from "./manageInfo.js";
 import { TileCard } from "./TileCard.js";
 import { currentRentRow, tileExplanation, tileFacts } from "./tileInfo.js";
 
+/** Emoji, so they show in every browser's font (arrows like ⇩ don't). */
 const CONTROL_ICONS: Record<TileActionType, string> = {
-  build: "▲",
-  sellBuilding: "▼",
-  mortgage: "⇩",
-  unmortgage: "⇧",
+  build: "🏠",
+  sellBuilding: "💰",
+  mortgage: "🏦",
+  unmortgage: "🔑",
 };
+
+const controlIcon = (button: ManageButton) =>
+  button.action.type === "build" && button.label.startsWith("Build hotel") ? "🏨" : CONTROL_ICONS[button.action.type];
 
 interface TileDetailsProps {
   tileIndex: number;
@@ -51,7 +55,7 @@ export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = f
   return (
     <div className="dialog-backdrop" onClick={close}>
       <div
-        className="dialog"
+        className="dialog dialog--tile"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -85,7 +89,7 @@ export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = f
                       onClick={() => onAct(button.action)}
                     >
                       <span aria-hidden className="tile-controls__icon">
-                        {CONTROL_ICONS[button.action.type]}
+                        {controlIcon(button)}
                       </span>
                       {button.label}
                     </button>
