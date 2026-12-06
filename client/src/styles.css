@@ -365,3 +365,114 @@ body {
     animation: none;
   }
 }
+
+/* ---------- New game screen ---------- */
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6em;
+  font-size: 1.35em;
+}
+
+.setup .board__title {
+  font-size: 2.5em;
+}
+
+.setup__heading {
+  margin: 0 0 0.2em;
+  font-size: 1.3em;
+  color: #3b4256;
+}
+
+.setup__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+}
+
+.setup__row {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.setup__token {
+  flex: none;
+  width: 1.3em;
+  height: 1.3em;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+}
+
+.setup__name {
+  font: inherit;
+  width: 10em;
+  padding: 0.3em 0.5em;
+  border: 1px solid #c3c9d6;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.setup__name:focus-visible {
+  outline: 2px solid #2f5bd3;
+  outline-offset: 1px;
+}
+
+.setup__colors {
+  display: flex;
+  gap: 0.3em;
+}
+
+.swatch {
+  width: 1.4em;
+  height: 1.4em;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px #c3c9d6;
+}
+
+.swatch--selected {
+  box-shadow: 0 0 0 2px #1f2330;
+}
+
+.swatch:disabled {
+  cursor: default;
+  opacity: 0.2;
+}
+
+.swatch:focus-visible {
+  outline: 2px solid #2f5bd3;
+  outline-offset: 2px;
+}
+
+.setup__remove {
+  font: inherit;
+  width: 1.8em;
+  height: 1.8em;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: #5b6275;
+  cursor: pointer;
+}
+
+.setup__remove:hover:not(:disabled) {
+  background: #e2e6ee;
+}
+
+.setup__remove:disabled {
+  visibility: hidden;
+}
+
+.setup__start {
+  margin-top: 0.4em;
+  background: #1a7f37;
+}

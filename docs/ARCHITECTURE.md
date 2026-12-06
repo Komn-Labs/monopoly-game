@@ -154,6 +154,11 @@ simulation test checks this after every action.
 | `eventQueue.ts` | Pure helpers: `applyEventToView` (one event onto the view), `hopPath`, `viewDifferences` |
 | `describeEvent.ts` | One log sentence per event (or none, e.g. a purchase's payment) |
 
+`client/src/screens/`: `SetupScreen.tsx` (choose players; shown when there's
+no game) and `GameScreen.tsx` (the game). `App.tsx` picks one from
+`useLocalGame().status` (`"setup"` or `"playing"`). `setupRows.ts` holds the
+setup form's pure helpers and the player colours.
+
 - **Truth and view.** The engine's state is the truth and is saved straight
   away. The screen draws a separate *view*: the old state with the events
   applied one by one, in step with the animation (dice shake, tile-by-tile
