@@ -3,9 +3,10 @@ import { groupTiles, type ColorGroup, type GameState } from "@game/shared";
 import { fullSets, newFullSets } from "./fullSets.js";
 
 /**
- * Colour sets completed while watching ("orange:p2"), so they shine once and
- * the owner is told they can build. A set stays "new" until something is
- * built on it or the turn passes; sets owned when the game is opened aren't new.
+ * Colour sets completed while watching ("orange:p2"), so their tiles and
+ * cards shine once. A set stays "new" (its shine isn't replayed) until
+ * something is built on it or the turn passes; sets owned when the game is
+ * opened aren't new.
  */
 export function useNewFullSets(view: GameState): Set<string> {
   const now = fullSets(view);

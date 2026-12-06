@@ -1283,18 +1283,19 @@ button.chip:focus-visible {
 
 /* One set per line, its cards side by side (stations wrap after three). */
 .props__set {
-  padding: 0.25rem;
+  padding: 0.2rem;
+  border: 1px solid transparent;
   border-radius: 9px;
 }
 
 .props__set + .props__set {
-  margin-top: 0.3rem;
+  margin-top: 0.2rem;
 }
 
-/* A whole set sits on a soft gold background: it can be built on. */
+/* A whole set gets a soft gold frame: it can be built on. */
 .props__set--full {
-  background: #fbf1cf;
-  box-shadow: inset 0 0 0 1px #ecd590;
+  background: #fdf6dc;
+  border-color: #efd88f;
 }
 
 .props__cards {
@@ -1306,28 +1307,29 @@ button.chip:focus-visible {
   list-style: none;
 }
 
+/* A compact card: it grows a line only when it has buildings or a mortgage. */
 .deed {
   font: inherit;
   position: relative;
   width: 100%;
   height: 100%;
-  min-height: 4.4rem;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   padding: 0;
   color: #1f2330;
   background: #fff;
-  border: 1px solid #cfd5e1;
-  border-radius: 6px;
+  border: 1px solid #d5dae4;
+  border-radius: 7px;
   overflow: hidden;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  box-shadow: 0 1px 2px rgb(31 35 48 / 0.08);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
 .deed:hover {
   transform: translateY(-1px);
-  box-shadow: 0 3px 8px rgb(0 0 0 / 0.15);
+  box-shadow: 0 4px 10px rgb(31 35 48 / 0.16);
 }
 
 .deed:focus-visible {
@@ -1337,21 +1339,24 @@ button.chip:focus-visible {
 
 /* The set's colour along the top; stations and utilities show their icon there. */
 .deed__band {
-  height: 0.85rem;
+  height: 0.4rem;
   display: grid;
   place-items: center;
-  font-size: 0.85rem;
+  font-size: 0.75rem;
   background: var(--group-color, #e6e9ef);
-  border-bottom: 1px solid rgb(0 0 0 / 0.15);
 }
 
 .deed:not([style]) .deed__band {
-  height: 1.3rem;
+  height: 1.15rem;
+  background: #eef1f6;
+  border-bottom: 1px solid #e1e5ec;
 }
 
 .deed__name {
   flex: 1;
-  padding: 0.25rem 0.3rem 0;
+  display: grid;
+  place-items: center;
+  padding: 0.35rem 0.3rem;
   font-size: 0.74rem;
   font-weight: 700;
   line-height: 1.15;
@@ -1359,35 +1364,35 @@ button.chip:focus-visible {
 }
 
 .deed__foot {
-  min-height: 1.3rem;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.1rem;
-  padding: 0 0.2rem 0.25rem;
+  margin-top: -0.15rem;
+  padding: 0 0.2rem 0.3rem;
 }
 
 .deed__house {
-  width: 1.1rem;
-  height: 1.1rem;
+  width: 1.05rem;
+  height: 1.05rem;
   flex: none;
 }
 
 .deed__hotel {
-  width: 1.5rem;
-  height: 1.4rem;
+  width: 1.45rem;
+  height: 1.35rem;
   flex: none;
 }
 
-/* "You can build here": a green tag on the card's top corner. */
+/* "You can build here": a small green tag on the card's top corner. */
 .deed__can-build {
   position: absolute;
-  top: 0.1rem;
-  right: 0.15rem;
+  top: 0.05rem;
+  right: 0.1rem;
   display: inline-flex;
   align-items: center;
-  padding: 0 0.2rem 0 0.25rem;
-  font-size: 0.75rem;
+  padding: 0 0.15rem 0 0.2rem;
+  font-size: 0.68rem;
   font-weight: 800;
   color: #1c7c3c;
   background: #e3f6e9;
@@ -1395,8 +1400,13 @@ button.chip:focus-visible {
   border-radius: 999px;
 }
 
+.deed__can-build .deed__house {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
 .deed--mortgaged {
-  background: repeating-linear-gradient(135deg, #f1f3f7 0 0.45em, #e6e9ef 0.45em 0.9em);
+  background: repeating-linear-gradient(135deg, #f4f5f8 0 0.45em, #e9ecf1 0.45em 0.9em);
 }
 
 .deed--mortgaged .deed__band,
@@ -1406,25 +1416,18 @@ button.chip:focus-visible {
 }
 
 .deed__mortgaged {
-  font-size: 0.62rem;
+  font-size: 0.6rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #8a1c1c;
 }
 
-.props__new-set {
-  margin: 0.35rem 0.2rem 0.1rem;
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: #7a5a00;
-}
-
 /* ---------- A set just completed shines once ---------- */
 
 .props__set--new .deed,
 .tile--new-set {
-  animation: set-shine 1.1s ease-in-out 2;
+  animation: set-shine 1.2s ease-in-out;
 }
 
 .props__set--new .deed::after,
@@ -1436,7 +1439,7 @@ button.chip:focus-visible {
   background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.9) 50%, transparent 70%);
   background-size: 250% 100%;
   background-position: 150% 0;
-  animation: set-sweep 1.1s ease-in-out 2;
+  animation: set-sweep 1.2s ease-in-out both;
 }
 
 @keyframes set-shine {

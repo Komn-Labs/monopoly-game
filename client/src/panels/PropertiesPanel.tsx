@@ -12,7 +12,7 @@ interface PropertiesPanelProps {
   player: Player;
   /** Events are playing: no "can build" marks until they finish. */
   busy: boolean;
-  /** Sets just completed ("orange:p2"): they shine once, with a word about building. */
+  /** Sets just completed ("orange:p2"): their cards shine once. */
   newSets: Set<string>;
   /** Opens the tile's details, where it is built on, sold or mortgaged. */
   onTileClick: (tileIndex: number) => void;
@@ -58,11 +58,6 @@ export function PropertiesPanel({ view, player, busy, newSets, onTileClick }: Pr
                     </li>
                   ))}
                 </ul>
-                {isNew(group) && (
-                  <p className="props__new-set" role="status">
-                    🎉 Full set! You can build houses now: click a property.
-                  </p>
-                )}
               </li>
             ))}
           </ul>
@@ -97,15 +92,18 @@ function PropertyCard({ row, color, canBuild, onClick }: PropertyCardProps) {
         {icon}
       </span>
       <span className="deed__name">{row.name}</span>
-      <span className="deed__foot" aria-hidden>
-        {row.mortgaged ? (
-          <span className="deed__mortgaged">Mortgaged</span>
-        ) : row.buildings >= HOTEL ? (
-          <HotelIcon className="deed__hotel" />
-        ) : (
-          Array.from({ length: row.buildings }, (_, i) => <HouseIcon key={i} className="deed__house" />)
-        )}
-      </span>
+      {/* Only a card with something on it grows a line for it. */}
+      {(row.mortgaged || row.buildings > 0) && (
+        <span className="deed__foot" aria-hidden>
+          {row.mortgaged ? (
+            <span className="deed__mortgaged">Mortgaged</span>
+          ) : row.buildings >= HOTEL ? (
+            <HotelIcon className="deed__hotel" />
+          ) : (
+            Array.from({ length: row.buildings }, (_, i) => <HouseIcon key={i} className="deed__house" />)
+          )}
+        </span>
+      )}
       {canBuild && (
         <span className="deed__can-build" aria-hidden>
           +<HouseIcon className="deed__house" />
