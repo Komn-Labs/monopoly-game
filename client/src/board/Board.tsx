@@ -6,7 +6,7 @@ interface BoardProps {
   players: Player[];
   /** Whose turn it is: that player's piece is highlighted. */
   currentPlayerId?: string;
-  /** Who owns each tile; owned tiles get a band in the owner's colour. */
+  /** Who owns each tile (a band in the owner's colour), its houses or hotel, and mortgages (greyed out). */
   properties?: GameState["properties"];
   /** Makes tiles clickable (and focusable), e.g. to show their details. */
   onTileClick?: (tileIndex: number) => void;
@@ -18,7 +18,8 @@ export function Board({ players, currentPlayerId, properties, onTileClick, child
   return (
     <div className="board">
       {BOARD.map((tile) => {
-        const ownerId = properties?.[tile.index]?.owner;
+        const property = properties?.[tile.index];
+        const ownerId = property?.owner;
         return (
           <Tile
             key={tile.index}
@@ -26,6 +27,7 @@ export function Board({ players, currentPlayerId, properties, onTileClick, child
             players={players.filter((p) => !p.bankrupt && p.position === tile.index)}
             currentPlayerId={currentPlayerId}
             owner={ownerId ? players.find((p) => p.id === ownerId) : undefined}
+            property={property}
             onClick={onTileClick}
           />
         );

@@ -190,7 +190,10 @@ decision and no events are playing), `ManageDialog.tsx` and `manageInfo.ts`
 (build, sell, mortgage and unmortgage the current player's tiles), `TileDetails.tsx` (opens on a click on a
 tile or a property chip), `CardPopup.tsx` (the card being drawn), `TileCard.tsx` (a tile's price and rent table) and
 `tileInfo.ts` (the rows and sentences these show, tested). The board takes
-`properties` (owner bands) and `onTileClick` (tiles become buttons).
+`properties` (owner bands, houses and hotels in the colour strip, mortgaged
+tiles greyed out, all drawn by `board/Tile.tsx` from the view) and
+`onTileClick` (tiles become buttons). `propertyStatus` in `board/theme.ts`
+words what stands on a tile for labels and tooltips.
 
 - **Truth and view.** The engine's state is the truth and is saved straight
   away. The screen draws a separate *view*: the old state with the events
@@ -253,5 +256,3 @@ tile or a property chip), `CardPopup.tsx` (the card being drawn), `TileCard.tsx`
 
 - Cash can go below $0; Phase 5 adds raising money and bankruptcy.
 - Declining doesn't start an auction yet (Phase 4).
-- Houses, hotels and mortgages are not drawn on the board yet (3.6); the
-  Manage dialog, tile details and the log show them.

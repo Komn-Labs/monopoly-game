@@ -81,6 +81,14 @@ describe("tileFacts", () => {
     expect(facts(owning("a", ["Mudbrook"]), "Mudbrook")["Rent now"]).toBe("$2");
   });
 
+  it("says what stands on an owned property", () => {
+    expect(facts(owning("a", ["Mudbrook"]), "Mudbrook").Buildings).toBe("No houses");
+    expect(facts(owning("a", ["Mudbrook", "Clayton Row"], { buildings: 1 }), "Mudbrook").Buildings).toBe("1 house");
+    expect(facts(owning("a", ["Mudbrook", "Clayton Row"], { buildings: 3 }), "Mudbrook").Buildings).toBe("3 houses");
+    expect(facts(owning("a", ["Mudbrook", "Clayton Row"], { buildings: 5 }), "Mudbrook").Buildings).toBe("A hotel");
+    expect(facts(owning("a", ["North Station"]), "North Station")).not.toHaveProperty("Buildings");
+  });
+
   it("explains doubled rent for a whole colour set", () => {
     expect(facts(owning("a", ["Mudbrook", "Clayton Row"]), "Mudbrook")["Rent now"]).toBe("$4 (whole colour set: doubled)");
   });

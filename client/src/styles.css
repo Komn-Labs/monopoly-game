@@ -1255,3 +1255,71 @@ button.chip:focus-visible {
   align-self: center;
   font-size: 1.1em;
 }
+
+/* ---------- Houses, hotels and mortgages on the board ---------- */
+
+/* Buildings stand in the colour strip, along the tile's inner edge. */
+.tile__strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8%;
+}
+
+.tile--left .tile__strip,
+.tile--right .tile__strip {
+  flex-direction: column;
+}
+
+/* White houses and dark hotels, outlined, so they stand out on every set's colour. */
+.tile__house,
+.tile__hotel {
+  flex: none;
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+}
+
+.tile__house {
+  width: 0.75em;
+  height: 0.75em;
+  background: #fff;
+  border: 2px solid #1f2330;
+}
+
+.tile__hotel {
+  width: 1.9em;
+  height: 0.85em;
+  background: #1f2330;
+  border: 2px solid #fff;
+}
+
+.tile--left .tile__hotel,
+.tile--right .tile__hotel {
+  width: 0.85em;
+  height: 1.9em;
+}
+
+/* A mortgaged tile is greyed out and hatched, with "Mortgaged" in place of its price. */
+.tile--mortgaged {
+  background: repeating-linear-gradient(135deg, #eceef3 0 0.45em, #dfe3ea 0.45em 0.9em);
+}
+
+.tile--mortgaged .tile__strip,
+.tile--mortgaged .tile__icon,
+.tile--mortgaged .tile__name {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.tile__caption--mortgaged {
+  color: #8a1c1c;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.8em;
+  letter-spacing: 0.04em;
+}
+
+.chip__buildings {
+  font-weight: 700;
+  white-space: nowrap;
+}

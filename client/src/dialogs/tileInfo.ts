@@ -64,8 +64,13 @@ export function tileFacts(view: GameState, tile: OwnableTile): InfoRow[] {
 
   const rentNow = describeRent(rentQuote(view, tile), owner.name);
 
+  const built = property.buildings;
+  const buildingsText = built >= 5 ? "A hotel" : built === 0 ? "No houses" : plural(built, "house", "houses");
+  const buildings: InfoRow[] = tile.type === "property" ? [{ label: "Buildings", value: buildingsText }] : [];
+
   return [
     { label: "Owner", value: owner.name, color: owner.color },
+    ...buildings,
     { label: "Rent now", value: rentNow },
     {
       label: "Mortgage value",
