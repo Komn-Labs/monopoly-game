@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **31 of 67 steps done.**
+*Updated 6 December 2026.* **32 of 68 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -65,7 +65,11 @@ How we get from today's board demo to a finished online multiplayer game.
   ends the turn and skips the player's next one (on doubles it only cancels
   the extra roll), Income Tax lets the player choose $200 or 10% of the money
   they received since their last turn, and the two taxes and the Jail corner
-  have their own icons. 273 engine and 141 screen tests pass.
+  have their own icons. **3.8** (also from the playtest) done: the Jail
+  corner has a barred cell for prisoners with visitors outside it, the Go to
+  Jail tile looks dangerous, and landing on it sends a police van with
+  flashing lights and a siren to fetch the player. 273 engine and 144 screen
+  tests pass.
 - 🧪 **Game checker** (added between 3.1 and 3.2): `npm run check:games`
   plays whole random games and checks every action and that every feature
   happens; a pre-commit hook and CI run it with the tests. Each step from now
@@ -562,6 +566,33 @@ with the same players filled in.
     was skipped and Green played; no console errors.
   - Achieve: each rule works in random games (`npm run check:games`) and in
     the browser.
+- [x] **3.8 Jail corner and police van** *(added after a playtest)*
+  - Build: prisoners drawn inside a barred cell on the Jail corner, visitors
+    outside it; a Go to Jail tile that looks dangerous; landing on Go to Jail
+    sends a police van (siren, flashing red and blue lights) from the Jail,
+    past Holiday, to the player, and back to the Jail with them.
+  - How: screen only; the engine already sends the player to jail
+    (`wentToJail`, reason `goToJailTile`). The van plays before that event is
+    applied to the view, like a card pause. Not for three doubles or a jail
+    card (no tile to fetch from), nor with reduced motion.
+  - Done: `board/Tile.tsx` draws the Jail corner as a cell (64% of the tile,
+    in the corner nearest the centre) with bars in front of the prisoners'
+    pieces, "Just visiting" outside with the visitors' pieces, and a label
+    such as "Jail: Green in jail, Blue just visiting". Go to Jail: dark red,
+    inside yellow and black warning tape, 🚨, "Straight to jail".
+    `board/PoliceVan.tsx` is a drawn van (blinking red and blue light bar,
+    barred back window showing the prisoner's colour) turned to the way it
+    drives; `game/policeVan.ts` works out the route and headings (tested);
+    `useLocalGame` drives it a tile every 85 ms (about 4 s in all) and
+    exposes `van`; the action button says "🚨 Police on the way…". The
+    siren is made with Web Audio (`game/sound.ts`, no sound files) and a
+    "Sound on/off" switch in the footer is saved in the browser (8.3 adds the
+    other sounds). The 3.7 jail icon (`JailIcon.tsx`) is replaced by the
+    cell. Checked in the browser: the van left the Jail, went past Holiday
+    to Go to Jail, picked Red up, faced each way it drove, and brought Red
+    back behind bars next to Green while Blue stayed visiting; the saved
+    game had Red in jail; no console errors.
+  - Achieve: being sent to jail from the Go to Jail tile is something to watch.
 
 **Phase done when:**
 - [x] A player can collect a colour set, build up to hotels and charge hotel rent in the browser.

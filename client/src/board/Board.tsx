@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { BOARD, type GameState, type Player } from "@game/shared";
+import type { VanState } from "../game/policeVan.js";
 import { Tile } from "./Tile.js";
 
 interface BoardProps {
@@ -10,11 +11,14 @@ interface BoardProps {
   properties?: GameState["properties"];
   /** Makes tiles clickable (and focusable), e.g. to show their details. */
   onTileClick?: (tileIndex: number) => void;
+  /** The police van on its way to or from the Go to Jail tile, if it is out. */
+  van?: VanState | null;
   /** Content for the middle of the board (dice, log, actions…). */
   children?: ReactNode;
 }
 
-export function Board({ players, currentPlayerId, properties, onTileClick, children }: BoardProps) {
+export function Board({ players, currentPlayerId, properties, onTileClick, van, children }: BoardProps) {
+  const carried = van?.carrying ? players.find((p) => p.id === van.carrying) : undefined;
   return (
     <div className="board">
       {BOARD.map((tile) => {
@@ -24,11 +28,13 @@ export function Board({ players, currentPlayerId, properties, onTileClick, child
           <Tile
             key={tile.index}
             tile={tile}
-            players={players.filter((p) => !p.bankrupt && p.position === tile.index)}
+            // A player in the van rides in it, not on the tile.
+            players={players.filter((p) => !p.bankrupt && p.position === tile.index && p.id !== carried?.id)}
             currentPlayerId={currentPlayerId}
             owner={ownerId ? players.find((p) => p.id === ownerId) : undefined}
             property={property}
             onClick={onTileClick}
+            van={van?.position === tile.index ? { heading: van.heading, carrying: carried } : undefined}
           />
         );
       })}

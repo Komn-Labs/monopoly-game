@@ -268,12 +268,6 @@ body {
   font-size: 3.2em;
 }
 
-/* Drawn icons (the Jail bars) sit like the emoji ones. */
-.tile__icon--svg {
-  display: block;
-  margin: 0 auto 0.1em;
-}
-
 .tile--corner .tile__name {
   font-size: 1.4em;
   text-transform: uppercase;
@@ -295,8 +289,175 @@ body {
   background: #e6f3fb;
 }
 
+/* Go to Jail: a dark, dangerous-looking tile inside warning tape. */
 .tile--goToJail {
-  background: #fbe9e9;
+  background: radial-gradient(circle at 50% 40%, #6b1414, #1c0909 75%);
+  color: #fff;
+}
+
+.tile--goToJail::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 0.45em solid transparent;
+  border-image: repeating-linear-gradient(45deg, #f3d02c 0 0.5em, #1f2330 0.5em 1em) 12;
+  pointer-events: none;
+}
+
+.tile--goToJail .tile__name {
+  color: #ffd54a;
+  text-shadow: 0 2px 0 #000;
+}
+
+.tile--goToJail .tile__caption {
+  color: #ffb4b4;
+  font-weight: 700;
+}
+
+.tile--goToJail .tile__icon {
+  filter: drop-shadow(0 0 0.25em rgb(255 60 60 / 0.9));
+}
+
+/* ---------- The Jail corner: a barred cell for prisoners, "just visiting" outside it ---------- */
+
+.jail {
+  position: absolute;
+  inset: 0;
+}
+
+/* The cell sits in the corner nearest the board's centre. */
+.jail__cell {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 64%;
+  height: 64%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e9c99b;
+  border-left: 0.2em solid #4a3426;
+  border-bottom: 0.2em solid #4a3426;
+  overflow: hidden;
+}
+
+.jail__inmates {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.15em;
+  padding-top: 0.9em;
+}
+
+/* Bars in front of the prisoners. */
+.jail__bars {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 0.75em, #4b5161 0.75em 0.98em);
+  pointer-events: none;
+}
+
+.jail__name {
+  position: absolute;
+  top: 0.2em;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 0.35em;
+  font-size: 1.2em;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #1f2330;
+  background: #fdf1e3;
+  border-radius: 3px;
+}
+
+.jail__visiting {
+  position: absolute;
+  left: 36%;
+  right: 0;
+  bottom: 0;
+  height: 36%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85em;
+  font-weight: 600;
+  color: #5b6275;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.jail__visitors {
+  position: absolute;
+  left: 0.25em;
+  top: 0.25em;
+  bottom: 0.25em;
+  width: 34%;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-end;
+  justify-content: center;
+  gap: 0.15em;
+}
+
+/* ---------- The police van ---------- */
+
+.van {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6.4em;
+  height: 3.8em;
+  margin: -1.9em 0 0 -3.2em;
+  z-index: 3;
+  pointer-events: none;
+  animation: van-glow 0.5s steps(1) infinite;
+}
+
+.van--left {
+  transform: scaleX(-1);
+}
+
+.van--up {
+  transform: rotate(-90deg);
+}
+
+.van--down {
+  transform: rotate(90deg);
+}
+
+.van__light--red {
+  fill: #ff2d2d;
+  animation: light-red 0.5s steps(1) infinite;
+}
+
+.van__light--blue {
+  fill: #2d6bff;
+  animation: light-blue 0.5s steps(1) infinite;
+}
+
+@keyframes light-red {
+  0% { opacity: 1; }
+  50% { opacity: 0.15; }
+}
+
+@keyframes light-blue {
+  0% { opacity: 0.15; }
+  50% { opacity: 1; }
+}
+
+@keyframes van-glow {
+  0% { filter: drop-shadow(0 0 0.35em rgb(255 45 45 / 0.95)); }
+  50% { filter: drop-shadow(0 0 0.35em rgb(45 107 255 / 0.95)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .van,
+  .van__light--red,
+  .van__light--blue {
+    animation: none;
+  }
 }
 
 /* ---------- Player tokens ---------- */

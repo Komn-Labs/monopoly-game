@@ -9,11 +9,13 @@ import { ActionBar } from "../game/ActionBar.js";
 import { CARD_MS, type LocalGamePlaying } from "../game/useLocalGame.js";
 import { PlayerPanel } from "../panels/PlayerPanel.js";
 import { PropertiesPanel } from "../panels/PropertiesPanel.js";
+import { setSoundOn, soundOn } from "../game/sound.js";
 import { useServerConnected } from "../socket.js";
 
 export function GameScreen({ game }: { game: LocalGamePlaying }) {
   const connected = useServerConnected();
-  const { state, view, dice, rolling, busy, available, error, seed, card, dismissCard, act, leaveGame } = game;
+  const { state, view, dice, rolling, busy, available, error, seed, card, van, dismissCard, act, leaveGame } = game;
+  const [sound, setSound] = useState(soundOn);
   const current = view.players[view.currentPlayerIndex];
   // The Buy dialog takes over the buy and decline buttons once the piece has arrived.
   const buyDialogOpen = !busy && state.turn.stage.type === "awaitingBuyDecision";
@@ -28,6 +30,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
         currentPlayerId={current?.id}
         properties={view.properties}
         onTileClick={setDetailsTile}
+        van={van}
       >
         <h1 className="board__title">Board Game</h1>
 
@@ -48,6 +51,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           busy={busy}
           rolling={rolling}
           readingCard={card !== null}
+          policeComing={van !== null}
           dialogOpen={buyDialogOpen || card !== null || detailsTile !== null}
           color={current?.color}
           onAct={onAct}
@@ -89,6 +93,16 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           <span className="seed" title="Add ?seed=… to the address to replay this game">
             Seed {seed}
           </span>
+          <button
+            className="link-button"
+            aria-pressed={sound}
+            onClick={() => {
+              setSoundOn(!sound);
+              setSound(!sound);
+            }}
+          >
+            {sound ? "🔊 Sound on" : "🔇 Sound off"}
+          </button>
           <button
             className="link-button"
             onClick={() => {

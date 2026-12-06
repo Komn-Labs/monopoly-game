@@ -221,6 +221,10 @@ words what stands on a tile for labels and tooltips.
   (`card`, `dismissCard`) and waits (`game/pause.ts`: OK, Escape or
   `CARD_MS`) before playing the events after it, so the card is read before
   its effect.
+- **The police van.** Before a `wentToJail` event from the Go to Jail tile is
+  applied, the hook drives a van (`van`, route from `game/policeVan.ts`) from
+  the Jail to the player and back, with a siren (`game/sound.ts`); the board
+  draws it (`board/PoliceVan.tsx`) and hides the carried player's piece.
 - **The log follows the playback.** An entry is added as each event plays, not
   when the engine returns, so the log never runs ahead of the board. It is
   saved separately (`boardGame.localGame.log`); a saved log that can't be read
