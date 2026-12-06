@@ -2,6 +2,7 @@ import type { KeyboardEvent } from "react";
 import { HOTEL, type Player, type PropertyState, type Tile as TileData } from "@game/shared";
 import type { Heading } from "../game/policeVan.js";
 import { tilePlacement } from "./layout.js";
+import { HotelIcon, HouseIcon } from "./BuildingIcons.js";
 import { PoliceVan } from "./PoliceVan.js";
 import { RobberIcon } from "./RobberIcon.js";
 import { GROUP_COLORS, propertyStatus, tileCaption, tileIcon } from "./theme.js";
@@ -72,9 +73,9 @@ export function Tile({ tile, players, currentPlayerId, owner, property, onClick,
           {tile.type === "property" && (
             <div className="tile__strip" style={{ background: GROUP_COLORS[tile.group] }}>
               {buildings >= HOTEL ? (
-                <span className="tile__hotel" aria-hidden />
+                <HotelIcon />
               ) : (
-                Array.from({ length: buildings }, (_, i) => <span key={i} className="tile__house" aria-hidden />)
+                Array.from({ length: buildings }, (_, i) => <HouseIcon key={i} />)
               )}
             </div>
           )}

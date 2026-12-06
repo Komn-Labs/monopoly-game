@@ -395,24 +395,38 @@ body {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 6.4em;
-  height: 3.8em;
-  margin: -1.9em 0 0 -3.2em;
   z-index: 3;
   pointer-events: none;
-  animation: van-glow 0.5s steps(1) infinite;
+  transform: translate(-50%, -50%);
 }
 
-.van--left {
-  transform: scaleX(-1);
+/* From the side (driving left or right): long and low. */
+.van--side {
+  width: 6.8em;
+  height: 4.2em;
 }
 
-.van--up {
-  transform: rotate(-90deg);
+/* From the front or the back (driving down or up the board). */
+.van--front,
+.van--back {
+  width: 4.2em;
+  height: 4.5em;
 }
 
-.van--down {
-  transform: rotate(90deg);
+.van--flip {
+  transform: translate(-50%, -50%) scaleX(-1);
+}
+
+/* A little bounce, as if driving over the road. */
+.van__ride {
+  width: 100%;
+  height: 100%;
+  animation: van-ride 0.24s ease-in-out infinite alternate;
+}
+
+.van__svg {
+  display: block;
+  overflow: visible;
 }
 
 .van__light--red {
@@ -425,25 +439,35 @@ body {
   animation: light-blue 0.5s steps(1) infinite;
 }
 
+.van__glow--red {
+  animation: light-red 0.5s steps(1) infinite;
+}
+
+.van__glow--blue {
+  animation: light-blue 0.5s steps(1) infinite;
+}
+
 @keyframes light-red {
   0% { opacity: 1; }
-  50% { opacity: 0.15; }
+  50% { opacity: 0.1; }
 }
 
 @keyframes light-blue {
-  0% { opacity: 0.15; }
+  0% { opacity: 0.1; }
   50% { opacity: 1; }
 }
 
-@keyframes van-glow {
-  0% { filter: drop-shadow(0 0 0.35em rgb(255 45 45 / 0.95)); }
-  50% { filter: drop-shadow(0 0 0.35em rgb(45 107 255 / 0.95)); }
+@keyframes van-ride {
+  from { transform: translateY(0); }
+  to { transform: translateY(-0.12em); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .van,
+  .van__ride,
   .van__light--red,
-  .van__light--blue {
+  .van__light--blue,
+  .van__glow--red,
+  .van__glow--blue {
     animation: none;
   }
 }
@@ -1400,31 +1424,22 @@ button.chip:focus-visible {
 }
 
 /* White houses and dark hotels, outlined, so they stand out on every set's colour. */
+/* Drawn houses and hotels, outlined so they show on every set's colour. */
 .tile__house,
 .tile__hotel {
   flex: none;
-  border-radius: 2px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  overflow: visible;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
 }
 
 .tile__house {
-  width: 0.75em;
-  height: 0.75em;
-  background: #fff;
-  border: 2px solid #1f2330;
+  width: 1.25em;
+  height: 1.25em;
 }
 
 .tile__hotel {
-  width: 1.9em;
-  height: 0.85em;
-  background: #1f2330;
-  border: 2px solid #fff;
-}
-
-.tile--left .tile__hotel,
-.tile--right .tile__hotel {
-  width: 0.85em;
-  height: 1.9em;
+  width: 1.7em;
+  height: 2em;
 }
 
 /* A mortgaged tile is greyed out and hatched, with "Mortgaged" in place of its price. */

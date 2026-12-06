@@ -67,8 +67,9 @@ How we get from today's board demo to a finished online multiplayer game.
   they received since their last turn, and the two taxes and the Jail corner
   have their own icons. **3.8** (also from the playtest) done: the Jail
   corner has a barred cell for prisoners with visitors outside it, the Go to
-  Jail tile shows a drawn robber, and landing on it sends a police van with
-  flashing lights and a siren to fetch the player. 273 engine and 144 screen
+  Jail tile shows a drawn robber, landing on it sends a police van (drawn
+  with depth, flashing lights and a siren) to fetch the player, and houses
+  and hotels on the board are drawn as little buildings. 273 engine and 144 screen
   tests pass.
 - 🧪 **Game checker** (added between 3.1 and 3.2): `npm run check:games`
   plays whole random games and checks every action and that every feature
@@ -569,7 +570,7 @@ with the same players filled in.
     was skipped and Green played; no console errors.
   - Achieve: each rule works in random games (`npm run check:games`) and in
     the browser.
-- [x] **3.8 Jail corner and police van** *(added after a playtest)*
+- [x] **3.8 Jail corner, police van and building icons** *(added after a playtest)*
   - Build: prisoners drawn inside a barred cell on the Jail corner, visitors
     outside it; a simple Go to Jail tile with a robbery feel; landing on Go to Jail
     sends a police van (siren, flashing red and blue lights) from the Jail,
@@ -585,9 +586,12 @@ with the same players filled in.
     light corner with a drawn masked robber holding a bag of money
     (`board/RobberIcon.tsx`) and "Straight to jail" (a first dark, taped
     look was too much for the owner).
-    `board/PoliceVan.tsx` is a drawn van (blinking red and blue light bar,
-    barred back window showing the prisoner's colour) turned to the way it
-    drives; `game/policeVan.ts` works out the route and headings (tested);
+    `board/PoliceVan.tsx` is a drawn van with depth (shaded body, lit roof
+    and nose, glass, wheels, a ground shadow and a small bounce), seen from
+    the side driving left or right, from the back driving up the board and
+    from the front coming down, with a blinking red and blue light bar whose
+    glows take turns; the prisoner's colour shows through the barred back
+    window (or the windscreen); `game/policeVan.ts` works out the route and headings (tested);
     `useLocalGame` drives it a tile every 85 ms (about 4 s in all) and
     exposes `van`; the action button says "🚨 Police on the way…". The
     siren is made with Web Audio (`game/sound.ts`, no sound files) and a
@@ -597,6 +601,9 @@ with the same players filled in.
     to Go to Jail, picked Red up, faced each way it drove, and brought Red
     back behind bars next to Green while Blue stayed visiting; the saved
     game had Red in jail; no console errors.
+    Houses and hotels in the colour strip are now drawn buildings
+    (`board/BuildingIcons.tsx`): a house with a roof, door and window, and a
+    taller hotel with lit windows and an "H" sign.
   - Achieve: being sent to jail from the Go to Jail tile is something to watch.
 
 **Phase done when:**
