@@ -50,7 +50,7 @@ How we get from today's board demo to a finished online multiplayer game.
   up before their effect; jailed players get their choices; the action bar
   says what to do next; a game log tells every event. 187 engine and 100
   screen tests pass.
-- ✅ **Phase 3, building and mortgages**: done. **3.1** done: the engine builds houses and hotels (whole set,
+- ✅ **Phase 3, building and mortgages**: done, and signed off after the owner's playtest. **3.1** done: the engine builds houses and hotels (whole set,
   nothing mortgaged, evenly, paying the house cost), with tile actions
   (`{ type: "build", tileIndex }`) and `actionTiles`. **3.2** done: selling
   houses and hotels back for half the house cost, evenly. **3.3** done:
@@ -83,7 +83,7 @@ players (names and colours), then a hot-seat game played by the real rules:
 rolling, moving, buying, rent, tax, cards and jail, with one button per allowed
 action. A panel beside the board
 shows every player's cash (with a brief "+$200" / "−$14" as it changes), their
-properties, jail status and jail cards, and whose turn it is. Landing on an
+jail status, jail cards and holiday, and whose turn it is. Landing on an
 unowned tile opens a Buy dialog with the tile's card (price, rent table, house
 cost); without enough cash, Buy is disabled and the engine says why. Owned
 tiles have a band in the owner's colour; clicking a tile (or a property in the
@@ -95,8 +95,15 @@ Use jail card. On their turn, clicking one of their own tiles adds buttons
 to build houses and hotels (evenly), sell them back, and mortgage or
 unmortgage it, with each button's price and, when it can't be used, the
 reason; the board shows houses, hotels and greyed-out mortgaged tiles. Under
-the players, "Red's properties" lists the current player's tiles by colour
-set with what stands on each and a "Can build" mark; a click opens the tile.
+the players, "Red's properties" shows the current player's tiles as compact
+cards, a line per colour set, with their houses, hotel or mortgage, a gold
+frame on whole sets and a "+🏠" tag where they can build; a click opens the
+tile. A set just completed shines once. Landing exactly on Start pays $300
+(passing it $200); Holiday skips the next turn (after doubles it only ends
+the turn); Income Tax offers $200 or 10% of the money received since the
+player's last turn, with an ⓘ explaining it but no amount. Prisoners sit
+behind bars on the Jail corner, visitors outside; landing on Go to Jail sends
+a police van with lights and a siren (switch sound off in the footer).
 Under the buttons a line says what to do next ("Doubles! Roll again."), and
 Space rolls or ends the turn. A game log of every event is kept (newest
 first, a heading per turn, the last 200 entries) but not shown during play:
@@ -111,7 +118,7 @@ with the same players filled in.
 | 0 | Foundation | – | 6 / 6 ✅ | Board and dice demo in the browser ✅ |
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
-| 3 | Building and mortgages | M | 6 / 6 ✅ | Houses, hotels, mortgages work ✅ |
+| 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 0 / 5 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
 | 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
@@ -627,7 +634,7 @@ with the same players filled in.
 - [x] A player can collect a colour set, build up to hotels and charge hotel rent in the browser.
   *(Checked in the browser: Red built through the Manage dialog, and Blue,
   landing on Fern Gully with a hotel, paid $1,275, the hotel rent in its
-  table. Needs the project owner's playtest sign-off, as Phase 2 had.)*
+  table. Signed off by the project owner after their playtest, 6 December 2026.)*
 
 ## Phase 4: Auctions and trading · L
 
