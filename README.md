@@ -36,5 +36,8 @@ Run from the repo root:
 
 ## Status
 
-Board demo: the board is drawn in the browser and the Roll dice button moves
-demo players. No game rules yet.
+Phase 1 (game engine) is done: all the rules for a turn (dice, moving, buying,
+rent, tax, jail, cards) are built and tested in `shared/`. The browser still
+shows the board with a dice demo; Phase 2 connects the screen to the engine.
+See [ROADMAP.md](ROADMAP.md) for the full plan and progress, and
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code works.

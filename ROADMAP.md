@@ -1,0 +1,487 @@
+# Roadmap
+
+How we get from today's board demo to a finished online multiplayer game.
+
+## How to use this roadmap
+
+- Work through the phases in order, and through the steps in each phase in order.
+- Every step has two parts:
+  - **Build:** what we write.
+  - **Achieve:** what must be true when the step is finished. This is how we check it.
+- A step is finished when its **Achieve** is true, `npm test` and
+  `npm run typecheck` pass, and its pull request is open. Then tick its box.
+  Each step gets its own branch and PR; merge it before starting the next step.
+- A phase is finished when every item in its **Phase done when** list is true.
+- **Before starting a phase, add "How" notes to each of its steps** (files,
+  engine functions to use, design decisions), as Phase 2 has. Later phases are
+  only sketched until then, because they depend on decisions made along the way.
+- If a step turns out bigger than expected, split it here first, then build it.
+- New chat? Start with [CLAUDE.md](CLAUDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## The approach
+
+1. **Local first.** Build the full game so it can be played in one browser by
+   taking turns ("hot-seat"). That gives fast feedback on the interface and the
+   rules, with no networking.
+2. **Then online.** Move the same engine onto the server. The server runs the
+   game and checks every move; browsers only send what the player wants to do
+   and show the result.
+3. **Rules live in one place.** All game rules go in `shared/` as plain
+   functions: `applyAction(state, playerId, action) → new state + events`. The local game
+   and the server both use it, and every rule has a unit test.
+
+**Sizes:** S = an evening or two · M = about a week · L = more than a week
+
+## Where we are now
+
+*Updated 6 December 2026.* **16 of 66 steps done.**
+
+- ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
+  `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
+  Phase 2 on, one pull request per step.
+- ✅ **Phase 1, Game engine**: done. All the rules for one turn work and are
+  tested in `shared/`: dice, moving, doubles, buying, rent, tax, the Holiday
+  pot, jail and cards. 176 tests pass, including a 500-turn random-game check.
+- ✅ **3.4** (rent with houses, hotels and mortgages) was done early, as part of 1.6.
+- 🔜 **Next: Phase 2, Local game screen**, starting with **2.1, connect the engine**.
+
+**What you see in the browser today:** the board and the old dice demo. The page
+doesn't use the engine yet, so there's no buying, money or ownership on screen.
+That arrives in Phase 2: 2.1 connects the engine, 2.3 shows money and
+properties, and 2.4 adds the Buy dialog.
+
+## Overview
+
+| Phase | What | Size | Steps done | Result |
+| --- | --- | --- | --- | --- |
+| 0 | Foundation | – | 6 / 6 ✅ | Board and dice demo in the browser ✅ |
+| 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
+| 2 | Local game screen | M | 0 / 9 🔜 | Basic game playable in one browser |
+| 3 | Building and mortgages | M | 1 / 6 | Houses, hotels, mortgages work |
+| 4 | Auctions and trading | L | 0 / 5 | Players can bid and trade |
+| 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
+| 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
+| 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
+| 8 | Polish | M | 0 / 6 | Looks and feels finished |
+| 9 | Launch | S | 0 / 5 | Live on the internet |
+
+---
+
+## Phase 0: Foundation ✅
+
+**Goal:** a working project that shows the board in the browser.
+
+- [x] **0.1 Monorepo setup**
+  - Build: `shared/`, `server/`, `client/` with TypeScript, npm workspaces, Vitest.
+  - Achieve: `npm run dev`, `npm test`, `npm run typecheck`, `npm run build` all work.
+- [x] **0.2 Server–client connection**
+  - Build: Express + Socket.IO server; client connects through the Vite proxy.
+  - Achieve: the page shows "Server connected".
+- [x] **0.3 Board data**
+  - Build: 40 tiles with names, prices, rents, house costs in `shared/src/board.ts`.
+  - Achieve: tests confirm 40 tiles, 8 colour groups, 4 stations, 2 utilities.
+- [x] **0.4 Board in the browser**
+  - Build: 11×11 CSS grid, tile and board components.
+  - Achieve: all 40 tiles in the right places, colour strips facing the centre.
+- [x] **0.5 Dice demo**
+  - Build: Roll dice button, dice animation, step-by-step movement, game log.
+  - Achieve: pieces move by the dice total, turns rotate, doubles roll again.
+- [x] **0.6 First commit**
+  - Build: set the git name and email, commit everything.
+  - Achieve: `git log` shows the first commit. (Done as one PR per phase for
+    Phases 0 and 1, in the private repository `RanaweeraYHGR/monopoly-game`.)
+
+## Phase 1: Game engine core · L ✅
+
+**Goal:** a complete turn works by the rules, proven by tests. No UI work in this phase.
+**Where:** `shared/src/`
+
+- [x] **1.1 Game state model**
+  - Build: full `GameState`: players, who owns each tile, buildings, mortgages,
+    turn number, doubles count, the decision the game is waiting for, card decks.
+    Add `createGame(settings, players)`.
+  - Achieve: a new game for 2–6 players starts with everyone on Start with the
+    starting cash; tested.
+- [x] **1.2 Actions and `applyAction()`**
+  - Build: an `Action` type (roll, buy, decline, end turn, …) and
+    `applyAction(state, playerId, action)` that returns the new state and a list of events
+    such as "moved", "paid rent" and "bought".
+  - Achieve: wrong-player and wrong-time actions are rejected with a reason;
+    the old state is never changed; tested.
+- [x] **1.3 Seeded dice**
+  - Build: a random number generator created from a seed, passed into the engine.
+  - Achieve: the same seed and the same actions always give the same game.
+- [x] **1.4 Turn flow and movement**
+  - Build: roll → move → resolve the tile → end turn. Doubles roll again; three
+    doubles in a row go to jail. Passing or landing on Start pays $200.
+  - Achieve: tests cover a normal turn, doubles, three doubles and passing Start.
+- [x] **1.5 Buying property**
+  - Build: landing on an unowned tile waits for buy or decline. Buying takes the
+    cash and sets the owner. Declining leaves it unowned (auctions come in Phase 4).
+  - Achieve: can't buy without enough cash; can't buy an owned tile; tested.
+- [x] **1.6 Rent**
+  - Build: property rent (double for a full colour set), stations by how many
+    the owner has, utilities by dice total. No rent on your own tiles.
+    Every cash change goes through one `payment` event (from, to, amount, reason).
+  - Achieve: a test for every rent case in the rule table below.
+- [x] **1.7 Tax tiles**
+  - Build: pay the tax to the bank, or into the Holiday pot when that setting is on.
+  - Achieve: cash goes down by the right amount; the pot works when switched on.
+- [x] **1.8 Jail**
+  - Build: Go to Jail tile, pay the $50 fine, roll doubles to leave, must pay
+    after the 3rd failed roll, use a "get out of jail" card. Landing on Jail by
+    dice is "just visiting".
+  - Achieve: tests cover every way into and out of jail.
+- [x] **1.9 Surprise and Treasure cards**
+  - Build: 16 cards per deck in our own wording (`shared/src/cards.ts`). Effects:
+    get or pay money, move to a tile, move back, go to jail, keep-a-jail-card,
+    pay or collect from each player, repairs per building. Decks are shuffled
+    with the seed; a drawn card goes to the bottom, so a deck never runs out.
+  - Achieve: every effect type has a test.
+
+**Phase done when:**
+- [x] Every rule above has a unit test.
+- [x] A simulation test plays 500 random turns with 4 players with no errors,
+      and money is accounted for (nothing is created or lost by mistake).
+      (`shared/src/simulation.test.ts`: checks money and state after every action.)
+
+## Phase 2: Local game screen · M
+
+**Goal:** play the Phase 1 rules in one browser, taking turns.
+**Where:** `client/src/`
+
+**Design decisions for this phase:**
+- **The screen has no rules.** Which buttons show comes from
+  `availableActions(state, current.id)`; every click calls
+  `applyAction(state, current.id, action)`. Taking turns on one screen means
+  the acting player is always the current player.
+- **Show events one at a time, then the real state.** `applyAction` returns
+  the final state at once, plus events. The screen keeps a "view" (positions,
+  cash, owners, dice) and plays the events in order: dice animation, moving
+  tile by tile, cash changes, card pop-ups. When the queue is empty the view is
+  replaced with the engine's state. In development, log a console warning if
+  the two differ: it means an event is missing.
+- Buttons are disabled while events are playing.
+- **Layout:** the board on the left, a side panel on the right (players, then
+  the log); dice and the action buttons in the centre of the board. Phones come
+  in Phase 8.
+- **Planned files:** `game/useLocalGame.ts`, `game/eventQueue.ts`,
+  `game/describeEvent.ts`, `screens/SetupScreen.tsx`, `screens/GameScreen.tsx`,
+  `panels/PlayerPanel.tsx`, `panels/GameLog.tsx`, `game/ActionBar.tsx`,
+  `dialogs/BuyDialog.tsx`, `dialogs/TileDetails.tsx`, `dialogs/CardPopup.tsx`.
+- **Client tests:** add Vitest to `client/` for pure helpers (event queue,
+  `describeEvent`). Check screens in a real browser.
+
+- [ ] **2.1 Connect the engine**
+  - Build: a `useLocalGame` hook that runs the real engine in the browser and
+    animates the events it returns. Remove the demo.
+  - How:
+    - The hook holds `GameState` (the truth) and an event queue. It exposes the
+      view, `available` (from `availableActions`), `act(type)` and a `busy` flag.
+    - Reuse the demo's dice animation and tile-by-tile hop for `diceRolled` and
+      `moved`; a negative `steps` moves backwards. `wentToJail` jumps straight to Jail.
+    - Seed: random by default, or `?seed=abc` in the URL, so a bug can be replayed.
+    - Save the state in `localStorage` after each action so a refresh doesn't
+      lose the game. Add a "New game" button that clears it.
+    - If `applyAction` rejects (shouldn't happen when buttons come from the
+      engine), show the reason in a small message and log it to the console.
+    - Delete `game/useDemoGame.ts` and `demo.ts`.
+  - Achieve: moves, rent and jail in the browser follow the real rules.
+- [ ] **2.2 New local game screen**
+  - Build: choose 2–6 players with names and colours, then start.
+  - How: a list of player rows (name, pick from about 8 distinct colours), add
+    and remove rows, and a Start button. Call `createGame`; show a
+    `GameSetupError` message as it is (it's already readable). Use default
+    settings for now; the settings screen comes in 7.4. Shown when there's no
+    saved game.
+  - Achieve: a game starts with the chosen players.
+- [ ] **2.3 Player panel**
+  - Build: each player's name, colour, cash and owned properties; whose turn it is.
+  - How: players in turn order; the current one highlighted. Cash below $0 in
+    red. Owned tiles from `ownedTiles()`, shown as small chips in their group
+    colour. Badges for "in jail (attempt n of 3)" and held jail cards. Bankrupt
+    players greyed out. Cash follows the view, so it changes as `payment`
+    events play.
+  - Achieve: cash updates straight away after every payment.
+- [ ] **2.4 Buy dialog**
+  - Build: pop-up with the tile, price and Buy or Decline buttons.
+  - How: open when `stage.type === "awaitingBuyDecision"` and no events are
+    playing. Show the tile card (name, group colour, price, rent table). Buy is
+    enabled only if `available` contains `"buy"`; otherwise show "You need $X
+    (you have $Y)".
+  - Achieve: buying updates the owner and cash; Buy is disabled without enough cash.
+- [ ] **2.5 Ownership and tile details**
+  - Build: owner colour marker on tiles; click a tile to see its rent table,
+    house cost and owner.
+  - How: an owner-coloured border or band on owned tiles. Details for a
+    property: rent with 0–4 houses and a hotel, house cost, mortgage value (half
+    the price), owner, and current rent (`rentFor`). For a station or utility:
+    explain using `STATION_RENT` or `UTILITY_MULTIPLIER`. Other tiles: a short
+    explanation (tax amount, what Start, Jail, Holiday and cards do).
+  - Achieve: anyone can see who owns what and what rent it charges.
+- [ ] **2.6 Card pop-up**
+  - Build: shows the drawn Surprise or Treasure card and its effect.
+  - How: on a `drewCard` event, pause the queue and show
+    `DECK_NAMES[deck]` and `CARDS[deck][cardId].text`. Continue on OK, or by
+    itself after a few seconds. The events after it (moving, paying) play only
+    after that.
+  - Achieve: the player sees the card before its effect happens.
+- [ ] **2.7 Jail controls**
+  - Build: Pay fine, Use card and Roll for doubles buttons while in jail.
+  - How: these come from `available` like every other button. In jail, label
+    roll as "Roll for doubles" and show the attempt number (`jailTurns + 1` of 3).
+  - Achieve: every jail option from step 1.8 works from the screen.
+- [ ] **2.8 Action bar**
+  - Build: show only the actions allowed right now (from the engine), including End turn.
+  - How: one button per entry in `available`, with labels (Roll, Buy $X,
+    Decline, Pay $50 fine, Use jail card, End turn), in the current player's
+    colour. Optional keyboard shortcuts (Space to roll or end turn), noted for 8.5.
+  - Achieve: it's always clear what the current player can do next.
+- [ ] **2.9 Game log**
+  - Build: a log of every event, with money changes ("Red paid $14 rent to Blue").
+  - How: `describeEvent(event, state)` turns each event into a sentence (tile
+    names from `BOARD`, player names from the state). Unit-test it for every
+    event type and payment reason. Newest first, coloured dot per player.
+  - Achieve: you can follow what happened without watching every move.
+
+**Phase done when:**
+- [ ] 2–4 people can play a basic game on one screen without help.
+- [ ] No errors in the browser console during a game.
+- [ ] No game rules in `client/`: every decision comes from `availableActions` or `applyAction`.
+
+## Phase 3: Building and mortgages · M
+
+**Goal:** players can develop their properties and raise money.
+
+- [ ] **3.1 Build houses and hotels (engine)**
+  - Build: needs the full colour set with no mortgages; build evenly across the
+    set; pay the house cost; a hotel replaces 4 houses.
+  - Achieve: uneven building and building without the set are rejected; tested.
+- [ ] **3.2 Sell buildings (engine)**
+  - Build: sell back for half the house cost, evenly across the set.
+  - Achieve: cash and building counts are correct; tested.
+- [ ] **3.3 Mortgage and unmortgage (engine)**
+  - Build: mortgage only with no buildings in the set; get 50% of the price;
+    pay back 55% to unmortgage.
+  - Achieve: tested, including "can't mortgage with buildings".
+- [x] **3.4 Rent with buildings (engine)** (done early, in step 1.6)
+  - Build: rent from the rent table by building count; no rent on mortgaged tiles.
+  - Achieve: tests for 0–4 houses, a hotel and a mortgaged tile.
+- [ ] **3.5 Manage properties screen**
+  - Build: build, sell, mortgage and unmortgage controls for your own tiles.
+  - Achieve: every action from 3.1–3.3 works from the screen.
+- [ ] **3.6 Board visuals**
+  - Build: houses and hotels drawn on tiles; mortgaged tiles greyed out.
+  - Achieve: the state of every property can be seen from the board.
+
+**Phase done when:**
+- [ ] A player can collect a colour set, build up to hotels and charge hotel rent in the browser.
+
+## Phase 4: Auctions and trading · L
+
+**Goal:** players can bid on property and trade with each other.
+
+- [ ] **4.1 Auctions (engine)**
+  - Build: when a buyer declines (and auctions are on), everyone still in the
+    game can bid; minimum raise; the auction ends after a few seconds without a new
+    bid; the highest bidder pays. No bids: the bank keeps it.
+  - Achieve: tested, including no bids and bids above a player's cash.
+- [ ] **4.2 Auction screen**
+  - Build: auction panel with the current bid, the leader, bid buttons and a countdown.
+  - Achieve: a full auction can be played in the browser.
+- [ ] **4.3 Trading (engine)**
+  - Build: an offer of properties, cash and jail cards both ways; accept,
+    decline, counter-offer, cancel. Not allowed: properties in a set with buildings,
+    more cash than the player has. An offer is cancelled if something in it changes.
+  - Achieve: accepting moves everything at once; invalid offers rejected; tested.
+- [ ] **4.4 Trade builder screen**
+  - Build: pick a player, choose what to give and what to get, send the offer.
+  - Achieve: any valid trade can be put together without mistakes.
+- [ ] **4.5 Incoming offer screen**
+  - Build: pop-up showing the offer with Accept, Decline and Counter buttons.
+  - Achieve: a full trade round can be played in the browser.
+
+**Phase done when:**
+- [ ] Auctions and trades work end-to-end and are covered by tests.
+
+## Phase 5: Debt, bankruptcy and winning · M
+
+**Goal:** games end properly with a winner.
+
+- [ ] **5.1 Debt (engine)**
+  - Build: a player who can't pay goes into debt: they can only sell, mortgage
+    or trade until they can pay, or declare bankruptcy.
+  - Achieve: tested; the game waits for the debt to be settled.
+- [ ] **5.2 Bankruptcy (engine)**
+  - Build: owing a player means that player gets their cash and properties;
+    owing the bank means the properties go back to the bank. The player is out.
+  - Achieve: tested for both cases.
+- [ ] **5.3 Winning (engine)**
+  - Build: the last player left wins. Optional turn or time limit: the player
+    worth the most wins.
+  - Achieve: tested.
+- [ ] **5.4 Debt and winner screens**
+  - Build: "raise $X" warning with sell and mortgage shortcuts; a winner screen
+    with a Play again button.
+  - Achieve: a game can be played from start to finish in the browser.
+- [ ] **5.5 Full game simulation**
+  - Build: a test that plays random full games until someone wins.
+  - Achieve: 100 random games finish with a winner and no errors.
+
+**Phase done when:**
+- [ ] 🎉 **Milestone: the full game can be played from start to finish on one computer.**
+
+## Phase 6: Online multiplayer · L
+
+**Goal:** friends on different computers play one game.
+**Where:** `server/src/`, plus a client online mode
+
+- [ ] **6.1 Rooms (server)**
+  - Build: create a room, join by code, leave; maximum player count; kept in memory.
+  - Achieve: tests for joining, a full room and leaving.
+- [ ] **6.2 Message types**
+  - Build: typed Socket.IO events for rooms and game actions in `shared/src/events.ts`.
+  - Achieve: client and server can't send each other wrong messages without a type error.
+- [ ] **6.3 Server runs the game**
+  - Build: the client sends an action; the server checks it's that player's turn,
+    runs `applyAction`, and sends the new state and events to everyone in the room.
+    Each game gets a strong random seed (`crypto.randomUUID()`). The state's `rng`
+    and `decks` fields are **removed before sending**: anyone who sees them can
+    predict every roll and every card.
+  - Achieve: actions sent by the wrong player or at the wrong time are rejected;
+    no message sent to players contains `rng` or `decks`.
+- [ ] **6.4 Client online mode**
+  - Build: a `useOnlineGame` hook that works like `useLocalGame`, so the game
+    screens need no changes.
+  - Achieve: the same screens work for local and online games.
+- [ ] **6.5 Reconnect**
+  - Build: a player token saved in the browser; rejoin your seat after a refresh
+    or dropped connection, for a few minutes.
+  - Achieve: refreshing mid-game puts you back in the game.
+- [ ] **6.6 Turn timer**
+  - Build: a time limit per turn; an automatic move when it runs out; idle
+    players are skipped.
+  - Achieve: one idle player can't stall the game.
+- [ ] **6.7 Host controls**
+  - Build: the host can kick players; the host role passes on if the host leaves.
+  - Achieve: a room always has a host while players are in it.
+- [ ] **6.8 Chat**
+  - Build: room chat with a length limit.
+  - Achieve: messages reach everyone in the room.
+- [ ] **6.9 Safety**
+  - Build: check every incoming message, limit how often each player can send
+    messages, limit message size, clean up player names.
+  - Achieve: actions faked from the browser dev tools are rejected.
+
+**Phase done when:**
+- [ ] 4 players on at least 2 devices play a full game together.
+- [ ] Refreshing mid-game works, and faked actions are rejected.
+
+## Phase 7: Lobby and room screens · M
+
+**Goal:** a friend opens a link and is in the game.
+
+- [ ] **7.1 Page routing**
+  - Build: `/` for the home page and `/room/:code` for a room.
+  - Achieve: room links can be opened directly and shared.
+- [ ] **7.2 Home page**
+  - Build: nickname box, Play button, Create private room button.
+  - Achieve: a room can be created in one click.
+- [ ] **7.3 Room waiting screen**
+  - Build: player list, colour picker, Start button for the host.
+  - Achieve: everyone sees players join and leave as it happens.
+- [ ] **7.4 Room settings**
+  - Build: the host changes the settings marked *setting* in the rule table below.
+  - Achieve: the game uses the chosen settings.
+- [ ] **7.5 Invite link**
+  - Build: copy-link button and room code.
+  - Achieve: a friend can join from the link alone.
+- [ ] **7.6 Error screens**
+  - Build: room not found, room full, game already started, server down.
+  - Achieve: no blank or broken screens.
+
+**Phase done when:**
+- [ ] A friend opens the link, enters a name and joins; the host starts the game.
+
+## Phase 8: Polish · M
+
+**Goal:** the game looks and feels finished.
+
+- [ ] **8.1 Name and branding**
+  - Build: final game name, logo, colours and board theme; replace "Board Game".
+  - Achieve: our own look, nothing copied from other games.
+- [ ] **8.2 Animations**
+  - Build: money changes, buying, cards, building.
+  - Achieve: every important event has clear visual feedback.
+- [ ] **8.3 Sound**
+  - Build: dice, money and turn sounds, with a mute button.
+  - Achieve: sound helps and can be switched off.
+- [ ] **8.4 Phones and tablets**
+  - Build: a layout for small screens.
+  - Achieve: a full game is playable on a phone.
+- [ ] **8.5 Accessibility**
+  - Build: keyboard controls, screen-reader labels, good contrast, reduced motion.
+  - Achieve: the game can be played with the keyboard only.
+- [ ] **8.6 Speed**
+  - Build: check load time and smoothness; fix slow spots.
+  - Achieve: fast loading and smooth animation on a mid-range phone.
+
+**Phase done when:**
+- [ ] People who try it understand the game without explanation.
+
+## Phase 9: Launch · S
+
+**Goal:** the game is live on the internet.
+
+- [ ] **9.1 Production setup**
+  - Build: settings through environment variables (port, allowed origin), a health check.
+  - Achieve: `npm run build` plus `npm start` runs the game like production does.
+- [ ] **9.2 Host the server**
+  - Build: deploy to Render, Fly.io or Railway.
+  - Achieve: the health check works at a public URL.
+- [ ] **9.3 Host the client**
+  - Build: deploy to Vercel or Netlify, pointing at the server.
+  - Achieve: the game loads from a public URL.
+- [ ] **9.4 Monitoring**
+  - Build: server error logging and basic usage logs.
+  - Achieve: we find out when something breaks.
+- [ ] **9.5 Playtest**
+  - Build: full games with friends on real devices; fix what they find.
+  - Achieve: several full games finish without problems.
+
+**Phase done when:**
+- [ ] 🚀 Anyone with the link can play a full game online.
+
+## Later ideas
+
+- Accounts, game history and stats
+- Computer players (bots)
+- Watching a game as a spectator
+- Public room list and quick match
+- More boards and themes
+
+---
+
+## Rule decisions
+
+These are the defaults we plan to use. The ones marked *setting* can be changed by the room host.
+
+| Rule | Default |
+| --- | --- |
+| Starting cash | $1500 *(setting)* |
+| Players | 2–6 *(setting)* |
+| Pass Start | +$200 |
+| Declined property | Goes to auction *(setting)* |
+| Full colour set | Double base rent *(setting)*; still counts if a tile in the set is mortgaged |
+| Station rent | $25 / $50 / $100 / $200 for 1 / 2 / 3 / 4 stations owned (mortgaged ones count) |
+| Utility rent | 4× dice total with one utility, 10× with both |
+| Mortgaged tile | No rent |
+| Taxes and fees | Tax, jail fine and card payments go to the bank; optional pot on the Holiday tile *(setting)* |
+| Rent while in jail | Owner still collects *(setting)* |
+| Jail fine | $50; must pay after the 3rd failed roll, even into debt |
+| Doubles in jail | Leave jail and move, but no extra roll |
+| Three doubles in a row | Go to jail |
+| Can't afford a payment | Cash goes below $0 for now; Phase 5 adds raising money and bankruptcy |
+| Building | Even building across a set; limit on total houses and hotels: off |
+| Mortgage | Get 50% of the price; pay back 55% |
+| Selling buildings | Half the house cost |
