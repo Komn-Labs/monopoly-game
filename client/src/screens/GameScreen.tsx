@@ -7,6 +7,7 @@ import { TileDetails } from "../dialogs/TileDetails.js";
 import { Dice } from "../game/Dice.js";
 import { ActionBar } from "../game/ActionBar.js";
 import { CARD_MS, type LocalGamePlaying } from "../game/useLocalGame.js";
+import { GameLog } from "../panels/GameLog.js";
 import { PlayerPanel } from "../panels/PlayerPanel.js";
 import { useServerConnected } from "../socket.js";
 
@@ -73,15 +74,6 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           <TileDetails tileIndex={detailsTile} view={view} onClose={() => setDetailsTile(null)} />
         )}
 
-        <ol className="log" aria-live="polite">
-          {log.map((entry) => (
-            <li key={entry.id}>
-              <span className="log__dot" style={{ background: entry.color }} />
-              {entry.text}
-            </li>
-          ))}
-        </ol>
-
         <p className="footer">
           <span className={`status ${connected ? "status--ok" : "status--bad"}`}>
             ● Server {connected ? "connected" : "disconnected"}
@@ -99,7 +91,10 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           </button>
         </p>
       </Board>
-      <PlayerPanel view={view} onTileClick={setDetailsTile} />
+      <aside className="side">
+        <PlayerPanel view={view} onTileClick={setDetailsTile} />
+        <GameLog log={log} />
+      </aside>
     </main>
   );
 }

@@ -156,6 +156,7 @@ simulation test checks this after every action.
 | `useLocalGame.ts` | Holds the game, calls `applyAction`, plays the events back, saves to `localStorage` |
 | `eventQueue.ts` | Pure helpers: `applyEventToView` (one event onto the view), `hopPath`, `viewDifferences` |
 | `describeEvent.ts` | One log sentence per event (or none, e.g. a purchase's payment) |
+| `log.ts` | Log entries from events (sentence, player colour, turn heading), the 200-entry limit, reading a saved log |
 | `actionLabels.ts` | Button text for each action, the jail prompt, the "what next" line, the Space shortcut |
 | `ActionBar.tsx` | The buttons under the dice (or the jail choices, or what is playing), the next-step line, Space |
 | `JailControls.tsx` | A jailed player's choices, in place of the plain buttons |
@@ -167,7 +168,8 @@ setup form's pure helpers and the player colours.
 
 `client/src/panels/`: `PlayerPanel.tsx` (beside the board: each player's cash,
 badges and property chips, read from the view) with its pure helpers in
-`playerSummary.ts`. `client/src/game/format.ts` formats money (`$1,500`, `−$40`).
+`playerSummary.ts`, and `GameLog.tsx` under it (newest first, a heading per
+turn). `client/src/game/format.ts` formats money (`$1,500`, `−$40`).
 
 `client/src/dialogs/`: `BuyDialog.tsx` (opens when the engine waits for a buy
 decision and no events are playing), `TileDetails.tsx` (opens on a click on a
@@ -188,6 +190,11 @@ tile or a property chip), `CardPopup.tsx` (the card being drawn), `TileCard.tsx`
   (`card`, `dismissCard`) and waits (`game/pause.ts`: OK, Escape or
   `CARD_MS`) before playing the events after it, so the card is read before
   its effect.
+- **The log follows the playback.** An entry is added as each event plays, not
+  when the engine returns, so the log never runs ahead of the board. It is
+  saved separately (`boardGame.localGame.log`); a saved log that can't be read
+  is dropped and the game still loads. A refresh during an animation keeps the
+  final state but loses the log lines of the events not yet played.
 - The seed is shown on screen and logged; `?seed=abc` in the address replays a
   game. A saved game that can't be read (e.g. after a state change) is dropped.
 
