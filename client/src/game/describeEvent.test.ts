@@ -16,6 +16,8 @@ const tax = tileNamed("Income Tax");
 describe("describeEvent", () => {
   it.each<[GameEvent, string]>([
     [{ type: "turnStarted", playerId: "b", turnNumber: 2 }, "Blue's turn"],
+    [{ type: "wentOnHoliday", playerId: "r" }, "Red is on holiday and misses their next turn"],
+    [{ type: "turnSkipped", playerId: "r" }, "Red's turn is skipped: back from holiday"],
     [{ type: "diceRolled", playerId: "r", dice: [3, 4], doubles: false }, "Red rolled 3 + 4"],
     [{ type: "diceRolled", playerId: "r", dice: [2, 2], doubles: true }, "Red rolled 2 + 2 (doubles!)"],
     [{ type: "moved", playerId: "r", from: 0, to: 5, steps: 5 }, "Red moved to North Station"],
@@ -84,6 +86,10 @@ describe("describeEvent", () => {
       [
         { type: "payment", from: "bank", to: "r", amount: 200, reason: "passedStart" },
         "Red passed Start and collected $200",
+      ],
+      [
+        { type: "payment", from: "bank", to: "r", amount: 300, reason: "landedOnStart" },
+        "Red landed right on Start and collected $300",
       ],
       [
         { type: "payment", from: "r", to: "b", amount: 14, reason: "rent", tileIndex: 5 },

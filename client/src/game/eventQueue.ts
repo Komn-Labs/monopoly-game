@@ -72,6 +72,12 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
       }
       break;
     }
+    case "wentOnHoliday":
+    case "turnSkipped": {
+      const p = player(event.playerId);
+      if (p) p.onHoliday = event.type === "wentOnHoliday";
+      break;
+    }
     case "declined":
     case "rentWaived":
     case "drewCard":
@@ -130,6 +136,8 @@ export function viewDifferences(view: GameState, truth: GameState): string[] {
     note(`${real.name} cash`, seen.cash, real.cash);
     note(`${real.name} in jail`, seen.inJail, real.inJail);
     note(`${real.name} jail turns`, seen.jailTurns, real.jailTurns);
+    // Saved before 3.7, players have no onHoliday: read it as false.
+    note(`${real.name} on holiday`, seen.onHoliday ?? false, real.onHoliday ?? false);
   }
   for (const [index, real] of Object.entries(truth.properties)) {
     note(`owner of tile ${index}`, view.properties[Number(index)]?.owner, real.owner);

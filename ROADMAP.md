@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **30 of 66 steps done.**
+*Updated 6 December 2026.* **31 of 67 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -60,8 +60,11 @@ How we get from today's board demo to a finished online multiplayer game.
   hotels and mortgages are drawn on the board. After playtests, building,
   selling and mortgaging moved into the tile's details window (which
   highlights the rent charged now), a "Red's properties" panel took the game
-  log's place, and the Manage dialog went. 262 engine and 130 screen tests
-  pass.
+  log's place, and the Manage dialog went. **3.7** (added after a playtest)
+  done: landing exactly on Start pays $300 (passing it still $200), Holiday
+  ends the turn and skips the player's next one, Income Tax lets the player
+  choose $200 or 10% of their cash, and the two taxes and the Jail corner
+  have their own icons. 270 engine and 139 screen tests pass.
 - 🧪 **Game checker** (added between 3.1 and 3.2): `npm run check:games`
   plays whole random games and checks every action and that every feature
   happens; a pre-commit hook and CI run it with the tests. Each step from now
@@ -524,6 +527,33 @@ with the same players filled in.
     build, 💰 sell, 🏦 mortgage, 🔑 unmortgage) because arrow symbols were
     missing from some fonts. Rechecked in the browser, no console errors.
   - Achieve: the state of every property can be seen from the board.
+- [x] **3.7 Playtest rules: Start, Holiday and Income Tax** *(added after a playtest)*
+  - Build: landing exactly on Start pays $300 instead of $200; landing on
+    Holiday skips the player's next turn; on Income Tax the player chooses
+    $200 or 10% of their cash. Separate icons for the two taxes; a drawn jail
+    for the Jail corner.
+  - How: engine first (`shared/src/rules/move.ts`, `tax.ts`, `turn.ts`), then
+    the checker, then the screen. Holiday ends the turn even after doubles
+    (no extra roll from the beach).
+  - Done: `LAND_ON_START_BONUS` and a `landedOnStart` payment (also from
+    "Advance to Start" cards). `Player.onHoliday`, set by landing on Holiday
+    (event `wentOnHoliday`, the turn ends), cleared when `endTurn` skips that
+    player (event `turnSkipped`; several in a row are skipped in turn and
+    it can't loop). Income Tax has `percent: 10`: landing waits at the new
+    stage `awaitingTaxChoice` with actions `payTaxFlat` and `payTaxPercent`
+    (10% rounded down; nothing on $0 or less); Luxury Tax stays a flat $100.
+    The game checker knows all of it (amounts written out from the rule
+    table, the holiday facts in `checkState`), and 7 deliberate bugs (wrong
+    amounts, no skip, no choice, …) each failed both the tests and the
+    checker. Screen: "Pay $200" / "Pay 10% ($148)" buttons with a line
+    saying which is cheaper, an "On holiday · misses next turn" badge, log
+    sentences, tile explanations, captions ("Pass $200 · Land $300",
+    "$200 or 10%"), 🧾 Income Tax, 💎 Luxury Tax and a barred cell window
+    (`board/JailIcon.tsx`) on Jail. Checked in the browser: Red paid 10%
+    ($148), ended the turn, Blue's holiday turn was skipped and Green
+    played; no console errors.
+  - Achieve: each rule works in random games (`npm run check:games`) and in
+    the browser.
 
 **Phase done when:**
 - [x] A player can collect a colour set, build up to hotels and charge hotel rent in the browser.
@@ -727,7 +757,9 @@ These are the defaults we plan to use. The ones marked *setting* can be changed 
 | --- | --- |
 | Starting cash | $1500 *(setting)* |
 | Players | 2–6 *(setting)* |
-| Pass Start | +$200 |
+| Pass Start | +$200; landing exactly on Start +$300 |
+| Income Tax | $200 or 10% of cash (rounded down), the player's choice; Luxury Tax $100 |
+| Holiday | Ends the turn (even after doubles) and the player misses their next turn |
 | Declined property | Goes to auction *(setting)* |
 | Full colour set | Double base rent *(setting)*; still counts if a tile in the set is mortgaged |
 | Station rent | $25 / $50 / $100 / $200 for 1 / 2 / 3 / 4 stations owned (mortgaged ones count) |

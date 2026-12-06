@@ -15,6 +15,10 @@ export type GameAction =
   | { type: "payJailFine" }
   | { type: "useJailCard" }
   | { type: "endTurn" }
+  /** On Income Tax: pay the flat amount. */
+  | { type: "payTaxFlat" }
+  /** On Income Tax: pay the percent of your cash. */
+  | { type: "payTaxPercent" }
   /** Build one house on a tile (or a hotel, on a tile with 4 houses). */
   | { type: "build"; tileIndex: number }
   /** Sell one house back to the bank (a hotel goes back to 4 houses). */
@@ -39,6 +43,8 @@ export const TURN_ACTION_TYPES: readonly TurnActionType[] = [
   "payJailFine",
   "useJailCard",
   "endTurn",
+  "payTaxFlat",
+  "payTaxPercent",
 ];
 
 export const TILE_ACTION_TYPES: readonly TileActionType[] = ["build", "sellBuilding", "mortgage", "unmortgage"];
@@ -58,6 +64,7 @@ export type Account = PlayerId | "bank" | "pot";
 
 export type PaymentReason =
   | "passedStart"
+  | "landedOnStart"
   | "purchase"
   | "rent"
   | "tax"
@@ -100,7 +107,11 @@ export type GameEvent =
   | { type: "drewCard"; playerId: PlayerId; deck: CardDeck; cardId: number }
   | { type: "wentToJail"; playerId: PlayerId; reason: JailReason }
   | { type: "stayedInJail"; playerId: PlayerId; failedRolls: number }
-  | { type: "leftJail"; playerId: PlayerId; how: LeftJailHow };
+  | { type: "leftJail"; playerId: PlayerId; how: LeftJailHow }
+  /** Landed on Holiday: the player's next turn will be skipped. */
+  | { type: "wentOnHoliday"; playerId: PlayerId }
+  /** The player's turn was skipped (they were on holiday). */
+  | { type: "turnSkipped"; playerId: PlayerId };
 
 /** Why an action was refused. */
 export type RejectionCode =

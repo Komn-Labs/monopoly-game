@@ -40,6 +40,10 @@ describe("playerBadges", () => {
     expect(playerBadges({ ...ann, inJail: true, jailTurns: 2 })).toEqual(["In jail · attempt 3 of 3"]);
   });
 
+  it("says who is on holiday", () => {
+    expect(playerBadges({ ...ann, onHoliday: true })).toEqual(["On holiday · misses next turn"]);
+  });
+
   it("counts held jail cards", () => {
     expect(playerBadges({ ...ann, jailCards: ["chance"] })).toEqual(["1 jail card"]);
     expect(playerBadges({ ...ann, inJail: true, jailCards: ["chance", "chest"] })).toEqual([

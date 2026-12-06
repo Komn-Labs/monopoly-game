@@ -10,6 +10,7 @@ export * from "./applyAction.js";
 export { ownsWholeGroup, rentQuote, type RentQuote } from "./rules/rent.js";
 export { MAX_JAIL_ROLLS } from "./rules/jail.js";
 export { MAX_DOUBLES } from "./rules/roll.js";
+export { percentTax, taxChoices } from "./rules/tax.js";
 export * from "./clone.js";
 export * from "./rng.js";
 export * from "./protocol.js";

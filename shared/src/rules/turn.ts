@@ -11,9 +11,20 @@ export function nextActivePlayerIndex(state: GameState): number {
   return state.currentPlayerIndex;
 }
 
-/** Pass the turn to the next player still in the game. Changes `state` in place. */
+/**
+ * Pass the turn to the next player still in the game, skipping (once) anyone
+ * on holiday. Changes `state` in place.
+ */
 export function endTurn(state: GameState): GameEvent[] {
+  const events: GameEvent[] = [];
   state.currentPlayerIndex = nextActivePlayerIndex(state);
+  // Each skip clears a flag, so this ends.
+  for (let player = state.players[state.currentPlayerIndex]!; player.onHoliday; ) {
+    player.onHoliday = false;
+    events.push({ type: "turnSkipped", playerId: player.id });
+    state.currentPlayerIndex = nextActivePlayerIndex(state);
+    player = state.players[state.currentPlayerIndex]!;
+  }
   state.turn = {
     number: state.turn.number + 1,
     doublesCount: 0,
@@ -22,5 +33,5 @@ export function endTurn(state: GameState): GameEvent[] {
     stage: { type: "awaitingRoll" },
   };
   const next = state.players[state.currentPlayerIndex]!;
-  return [{ type: "turnStarted", playerId: next.id, turnNumber: state.turn.number }];
+  return [...events, { type: "turnStarted", playerId: next.id, turnNumber: state.turn.number }];
 }

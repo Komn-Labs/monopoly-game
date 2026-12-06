@@ -1,11 +1,12 @@
 import type { GameEvent } from "../actions.js";
-import { BOARD_SIZE, PASS_START_BONUS } from "../board.js";
+import { BOARD_SIZE, LAND_ON_START_BONUS, PASS_START_BONUS } from "../board.js";
 import { advance } from "../movement.js";
 import type { GameState, Player } from "../types.js";
 import { transfer } from "./money.js";
 
 /**
- * Move a player forward, paying the Start bonus if they pass or land on Start.
+ * Move a player forward, paying the Start bonus if they pass Start, or the
+ * bigger one if they land exactly on it.
  * Changes `draft` and `player` in place.
  */
 export function moveForward(draft: GameState, player: Player, steps: number): GameEvent[] {
@@ -14,7 +15,13 @@ export function moveForward(draft: GameState, player: Player, steps: number): Ga
   player.position = position;
 
   const events: GameEvent[] = [{ type: "moved", playerId: player.id, from, to: position, steps }];
-  if (passedStart) events.push(...transfer(draft, "bank", player.id, PASS_START_BONUS, "passedStart"));
+  if (passedStart) {
+    events.push(
+      ...(position === 0
+        ? transfer(draft, "bank", player.id, LAND_ON_START_BONUS, "landedOnStart")
+        : transfer(draft, "bank", player.id, PASS_START_BONUS, "passedStart")),
+    );
+  }
   return events;
 }
 

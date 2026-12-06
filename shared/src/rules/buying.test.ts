@@ -42,7 +42,8 @@ describe("landing on an unowned tile", () => {
     const { state } = play(withRolls(newGame(3), [1, 3]), "roll");
 
     expect(state.players[0]!.position).toBe(INCOME_TAX);
-    expect(state.turn.stage).toEqual({ type: "awaitingEndTurn" });
+    expect(state.turn.stage.type).not.toBe("awaitingBuyDecision");
+    expect(availableActions(state, "p1")).not.toContain("buy");
   });
 });
 

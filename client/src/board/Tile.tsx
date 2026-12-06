@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from "react";
 import { HOTEL, type Player, type PropertyState, type Tile as TileData } from "@game/shared";
+import { JailIcon } from "./JailIcon.js";
 import { tilePlacement } from "./layout.js";
 import { GROUP_COLORS, propertyStatus, tileCaption, tileIcon } from "./theme.js";
 
@@ -52,7 +53,7 @@ export function Tile({ tile, players, currentPlayerId, owner, property, onClick 
         </div>
       )}
       <div className="tile__body">
-        {icon && <span className="tile__icon">{icon}</span>}
+        {tile.type === "jail" ? <JailIcon /> : icon && <span className="tile__icon">{icon}</span>}
         <span className="tile__name">{tile.name}</span>
         {caption && <span className={`tile__caption ${mortgaged ? "tile__caption--mortgaged" : ""}`}>{caption}</span>}
       </div>

@@ -1,4 +1,4 @@
-import { HOTEL, type ColorGroup, type PropertyState, type Tile } from "@game/shared";
+import { HOTEL, LAND_ON_START_BONUS, PASS_START_BONUS, type ColorGroup, type PropertyState, type Tile } from "@game/shared";
 
 export const GROUP_COLORS: Record<ColorGroup, string> = {
   brown: "#9a6538",
@@ -16,7 +16,7 @@ export function tileIcon(tile: Tile): string | null {
     case "start":
       return "➜";
     case "jail":
-      return "🔒";
+      return "⛓️"; // The board draws bars instead (JailIcon); this is for text.
     case "holiday":
       return "🏖️";
     case "goToJail":
@@ -26,7 +26,7 @@ export function tileIcon(tile: Tile): string | null {
     case "utility":
       return tile.kind === "power" ? "⚡" : "💧";
     case "tax":
-      return "💰";
+      return tile.percent !== undefined ? "🧾" : "💎";
     case "chance":
       return "❓";
     case "chest":
@@ -44,9 +44,9 @@ export function tileCaption(tile: Tile): string | null {
     case "utility":
       return `$${tile.price}`;
     case "tax":
-      return `Pay $${tile.amount}`;
+      return tile.percent !== undefined ? `$${tile.amount} or ${tile.percent}%` : `Pay $${tile.amount}`;
     case "start":
-      return "Collect $200";
+      return `Pass $${PASS_START_BONUS} · Land $${LAND_ON_START_BONUS}`;
     case "jail":
       return "Just visiting";
     default:

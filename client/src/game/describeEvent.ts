@@ -112,6 +112,10 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
       };
       return about(event.playerId, how[event.how]);
     }
+    case "wentOnHoliday":
+      return about(event.playerId, `${name(event.playerId)} is on holiday and misses their next turn`);
+    case "turnSkipped":
+      return about(event.playerId, `${name(event.playerId)}'s turn is skipped: back from holiday`);
   }
 }
 
@@ -135,6 +139,8 @@ function describePayment(
       return null;
     case "passedStart":
       return { text: `${name(to)} passed Start and collected ${money(amount)}`, playerId: payee };
+    case "landedOnStart":
+      return { text: `${name(to)} landed right on Start and collected ${money(amount)}`, playerId: payee };
     case "rent":
       return {
         text: `${name(from)} paid ${money(amount)} rent to ${name(to)}${tileIndex !== undefined ? ` for ${tile(tileIndex)}` : ""}`,

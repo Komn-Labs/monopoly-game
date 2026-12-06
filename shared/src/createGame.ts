@@ -67,6 +67,7 @@ export function createGame({ players, settings: overrides, seed = randomSeed() }
       inJail: false,
       jailTurns: 0,
       jailCards: [],
+      onHoliday: false,
       bankrupt: false,
     })),
     currentPlayerIndex: 0,

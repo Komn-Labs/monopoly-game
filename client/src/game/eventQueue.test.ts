@@ -61,6 +61,13 @@ describe("applyEventToView", () => {
     expect(view.holidayPot).toBe(40);
   });
 
+  it("sends a player on holiday and brings them back when their turn is skipped", () => {
+    let view = applyEventToView(game, { type: "wentOnHoliday", playerId: "b" });
+    expect(view.players[1]?.onHoliday).toBe(true);
+    view = applyEventToView(view, { type: "turnSkipped", playerId: "b" });
+    expect(view.players[1]?.onHoliday).toBe(false);
+  });
+
   it("sends a player to jail and lets them out", () => {
     let view = applyEventToView(game, { type: "wentToJail", playerId: "b", reason: "goToJailTile" });
     expect(view.players[1]).toMatchObject({ position: JAIL_INDEX, inJail: true, jailTurns: 0 });

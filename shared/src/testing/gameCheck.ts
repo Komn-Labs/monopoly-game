@@ -58,10 +58,13 @@ const EVENTS: Record<GameEvent["type"], string> = {
   wentToJail: "a player goes to jail",
   stayedInJail: "a player fails to roll doubles in jail",
   leftJail: "a player leaves jail",
+  wentOnHoliday: "a player lands on Holiday",
+  turnSkipped: "a turn is skipped for a holiday",
 };
 
 const PAYMENTS: Record<PaymentReason, string> = {
   passedStart: "collecting for passing Start",
+  landedOnStart: "collecting more for landing exactly on Start",
   purchase: "paying for a tile",
   rent: "paying rent",
   tax: "paying tax",
@@ -110,6 +113,8 @@ export const FEATURES: ReadonlyMap<string, string> = new Map([
   ["mortgaged:station", "a station or utility is mortgaged"],
   ["rent:withHouses", "rent with houses or a hotel"],
   ["card:repairs", "a repairs card charging for buildings"],
+  ["tax:flat", "choosing the flat Income Tax"],
+  ["tax:percent", "choosing the percent Income Tax"],
 ]);
 
 /**
@@ -162,6 +167,13 @@ const expectedMortgage = (price: number) => Math.floor(price / 2);
 const expectedUnmortgage = (price: number) => Math.ceil((price * 55) / 100);
 /** Selling a building: half the house cost. */
 const expectedSale = (houseCost: number) => Math.floor(houseCost / 2);
+/** Start: $200 for passing it, $300 for landing exactly on it. */
+const PASS_START = 200;
+const LAND_ON_START = 300;
+/** Income Tax: $200, or 10% of cash (rounded down), the player's choice. Luxury Tax: $100. */
+const INCOME_TAX = { flat: 200, percent: (cash: number) => Math.max(0, Math.floor(cash / 10)) };
+const LUXURY_TAX = 100;
+const HOLIDAY_INDEX = BOARD.findIndex((tile) => tile.type === "holiday");
 
 /** Actions where a player chooses to spend: each needs the cash, so it never leaves them below $0. */
 const SPENDING: ReadonlySet<string> = new Set(["buy", "build", "unmortgage", "payJailFine"]);
@@ -314,7 +326,7 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
     for (const event of result.events) {
       for (const key of featuresOf(event)) run.seen.set(key, (run.seen.get(key) ?? 0) + 1);
     }
-    for (const key of stepFeatures(state, result.events)) run.seen.set(key, (run.seen.get(key) ?? 0) + 1);
+    for (const key of stepFeatures(state, step, result.events)) run.seen.set(key, (run.seen.get(key) ?? 0) + 1);
 
     state = result.state;
     run.state = state;
@@ -337,9 +349,11 @@ export function replayGame(plan: GamePlan, steps: readonly Step[]): GameState {
   return state;
 }
 
-/** Features that need more than one event to see (rent with houses, repairs cards). */
-function stepFeatures(before: GameState, events: GameEvent[]): string[] {
+/** Features that need more than one event, or the action, to see (rent with houses, repairs cards, tax choices). */
+function stepFeatures(before: GameState, step: Step, events: GameEvent[]): string[] {
   const keys: string[] = [];
+  if (step.action.type === "payTaxFlat") keys.push("tax:flat");
+  if (step.action.type === "payTaxPercent") keys.push("tax:percent");
   events.forEach((event, i) => {
     if (event.type === "payment" && event.reason === "rent" && event.tileIndex !== undefined) {
       if ((before.properties[event.tileIndex]?.buildings ?? 0) > 0) keys.push("rent:withHouses");
@@ -426,6 +440,10 @@ export function checkState(state: GameState): string[] {
     if (p.jailTurns < 0 || p.jailTurns > 2 || (!p.inJail && p.jailTurns !== 0)) {
       problems.push(`${p.id} has ${p.jailTurns} jail turns (in jail: ${p.inJail})`);
     }
+    // On holiday from landing on it until the skipped turn: nothing moves them in between.
+    if (p.onHoliday && (p.position !== HOLIDAY_INDEX || p.inJail)) {
+      problems.push(`${p.id} is on holiday on tile ${p.position} (in jail: ${p.inJail})`);
+    }
   }
 
   for (const deck of CARD_DECKS) {
@@ -476,6 +494,15 @@ export function checkState(state: GameState): string[] {
   if (doublesCount < 0 || (doublesCount >= MAX_DOUBLES && !jailedForDoubles)) {
     problems.push(`${doublesCount} doubles in a row (stage ${stage.type}, in jail: ${current?.inJail})`);
   }
+  if (current?.onHoliday && stage.type !== "awaitingEndTurn") {
+    problems.push(`${current.id} is on holiday but the game waits for ${stage.type}`);
+  }
+  if (stage.type === "awaitingTaxChoice") {
+    const tile = BOARD[stage.tileIndex];
+    if (tile?.name !== "Income Tax" || current?.position !== tile.index) {
+      problems.push(`Waiting for a tax choice on ${tile?.name} with ${current?.id} on tile ${current?.position}`);
+    }
+  }
   if (stage.type === "awaitingBuyDecision") {
     const tile = BOARD[stage.tileIndex];
     if (!tile || !isOwnable(tile) || state.properties[tile.index]?.owner !== null) {
@@ -495,6 +522,14 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
   const actor = after.players.find((p) => p.id === step.playerId);
   if (SPENDING.has(step.action.type) && actor && actor.cash < 0) {
     problems.push(`${step.playerId} chose ${step.action.type} and was left with $${actor.cash}`);
+  }
+
+  // Choosing how to pay Income Tax pays it (nothing on 10% of $0 or less).
+  if (step.action.type === "payTaxFlat" || step.action.type === "payTaxPercent") {
+    const cash = before.players.find((p) => p.id === step.playerId)?.cash ?? 0;
+    const owed = step.action.type === "payTaxFlat" ? INCOME_TAX.flat : INCOME_TAX.percent(cash);
+    const paid = events.filter((e) => e.type === "payment" && e.reason === "tax").length;
+    if (paid !== (owed > 0 ? 1 : 0)) problems.push(`${step.action.type} with $${cash} made ${paid} tax payments`);
   }
 
   events.forEach((event, i) => {
@@ -601,6 +636,28 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         break;
       }
       case "payment": {
+        // Start: the move just before says whether the player passed or landed on it.
+        if (event.reason === "passedStart" || event.reason === "landedOnStart") {
+          const move = events[i - 1];
+          const landed = move?.type === "moved" && move.to === 0;
+          const expected = event.reason === "landedOnStart" ? LAND_ON_START : PASS_START;
+          if (move?.type !== "moved" || move.playerId !== event.to || landed !== (event.reason === "landedOnStart")) {
+            problems.push(`${event.reason} after ${JSON.stringify(move)}`);
+          }
+          if (event.amount !== expected) problems.push(`${event.reason} paid $${event.amount}, not $${expected}`);
+        }
+        // Taxes: Income Tax only once the player chose how, at the amount chosen.
+        if (event.reason === "tax") {
+          const tile = event.tileIndex === undefined ? undefined : BOARD[event.tileIndex];
+          const payer = before.players.find((p) => p.id === event.from);
+          let expected: number | undefined;
+          if (tile?.name === "Luxury Tax") expected = LUXURY_TAX;
+          else if (tile?.name === "Income Tax" && step.action.type === "payTaxFlat") expected = INCOME_TAX.flat;
+          else if (tile?.name === "Income Tax" && step.action.type === "payTaxPercent") expected = INCOME_TAX.percent(payer?.cash ?? 0);
+          if (event.amount !== expected) {
+            problems.push(`Tax on ${tile?.name} was $${event.amount} after ${step.action.type}, expected $${expected}`);
+          }
+        }
         // Rent is the engine's own quote: landing changes no buildings, owners or jail stays of owners.
         if (event.reason === "rent" && event.tileIndex !== undefined) {
           const tile = BOARD[event.tileIndex];
@@ -631,6 +688,19 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
           const paid = next?.type === "payment" && next.reason === "card" && next.from === event.playerId ? next.amount : 0;
           if (paid !== cost) problems.push(`A repairs card charged $${paid} for buildings worth $${cost}`);
         }
+        break;
+      }
+      case "wentOnHoliday": {
+        const p = after.players.find((pl) => pl.id === event.playerId);
+        if (!p?.onHoliday || p.position !== HOLIDAY_INDEX) problems.push(`${event.playerId} went on holiday but isn't`);
+        if (after.turn.stage.type !== "awaitingEndTurn") problems.push(`A holiday didn't end ${event.playerId}'s turn`);
+        break;
+      }
+      case "turnSkipped": {
+        const was = before.players.find((pl) => pl.id === event.playerId);
+        const now = after.players.find((pl) => pl.id === event.playerId);
+        if (!was?.onHoliday || now?.onHoliday) problems.push(`${event.playerId}'s turn was skipped without a holiday`);
+        if (step.action.type !== "endTurn") problems.push(`A turn was skipped on ${step.action.type}`);
         break;
       }
       case "wentToJail": {

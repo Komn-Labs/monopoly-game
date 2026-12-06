@@ -79,6 +79,25 @@ describe("nextStep", () => {
     expect(nextStep(at({ stage: { type: "awaitingEndTurn" } }, jailed(0)))).toBe("You're in jail now. End your turn.");
   });
 
+  it("explains the Income Tax choice and which is cheaper", () => {
+    const onTax = (cash: number) =>
+      at({ stage: { type: "awaitingTaxChoice", tileIndex: tileNamed("Income Tax") } }, {
+        ...game,
+        players: game.players.map((p) => (p.id === "a" ? { ...p, cash } : p)),
+      });
+    expect(nextStep(onTax(1480))).toBe("Income Tax: pay $200 or 10% of your cash ($148); 10% is cheaper.");
+    expect(nextStep(onTax(2500))).toBe("Income Tax: pay $200 or 10% of your cash ($250); $200 is cheaper.");
+    expect(actionLabel("payTaxFlat", onTax(1480))).toBe("Pay $200");
+    expect(actionLabel("payTaxPercent", onTax(1480))).toBe("Pay 10% ($148)");
+  });
+
+  it("says a player on holiday misses their next turn", () => {
+    const away = { ...game, players: game.players.map((p) => (p.id === "a" ? { ...p, onHoliday: true } : p)) };
+    expect(nextStep(at({ stage: { type: "awaitingEndTurn" } }, away))).toBe(
+      "You're on holiday: your next turn is skipped. End your turn.",
+    );
+  });
+
   it("names the tile waiting to be bought", () => {
     expect(nextStep(at({ stage: { type: "awaitingBuyDecision", tileIndex: tileNamed("Mudbrook") } }))).toBe(
       "Buy Mudbrook, or leave it.",

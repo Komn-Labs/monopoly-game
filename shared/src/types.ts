@@ -24,6 +24,8 @@ export interface Player {
   jailTurns: number;
   /** "Get out of jail" cards the player is holding, by the deck each came from. */
   jailCards: CardDeck[];
+  /** Landed on Holiday: their next turn is skipped (then this goes back to false). */
+  onHoliday: boolean;
   bankrupt: boolean;
 }
 
@@ -39,6 +41,8 @@ export interface PropertyState {
 export type TurnStage =
   | { type: "awaitingRoll" }
   | { type: "awaitingBuyDecision"; tileIndex: number }
+  /** On a tax tile with a choice (Income Tax): pay the flat amount or the percent. */
+  | { type: "awaitingTaxChoice"; tileIndex: number }
   | { type: "awaitingEndTurn" };
 
 export interface TurnState {
