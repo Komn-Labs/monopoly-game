@@ -12,11 +12,13 @@ import {
   availableActions,
   createGame,
   getCurrentPlayer,
+  isTileActionType,
   isTurnActionType,
   randomSeed,
   rollDice,
   type CardDeck,
   type DiceRoll,
+  type GameAction,
   type GameEvent,
   type GameState,
   type NewPlayer,
@@ -130,18 +132,18 @@ export interface LocalGamePlaying {
   rolling: boolean;
   /** Events are playing: no actions until they finish. */
   busy: boolean;
-  /**
-   * Turn actions (roll, buy, …) the current player can take now (none while
-   * busy). Tile actions such as building get their own controls in step 3.5.
-   */
+  /** Turn actions (roll, buy, …) the current player can take now (none while busy). */
   available: TurnActionType[];
+  /** The current player can build, sell, mortgage or unmortgage something now (never while busy). */
+  canManage: boolean;
   log: LogEntry[];
   error: string | null;
   seed: string;
   /** A card just drawn: playback waits until it is dismissed (or times out). */
   card: DrawnCard | null;
   dismissCard: () => void;
-  act: (type: TurnActionType) => Promise<void>;
+  /** Take an action as the current player: a turn action by name ("roll") or a whole action. */
+  act: (action: TurnActionType | GameAction) => Promise<void>;
   /** Leave this game and go back to the setup screen. */
   leaveGame: () => void;
 }
@@ -261,7 +263,8 @@ export function useLocalGame(): LocalGame {
   );
 
   const act = useCallback(
-    async (type: TurnActionType) => {
+    async (request: TurnActionType | GameAction) => {
+      const action: GameAction = typeof request === "string" ? { type: request } : request;
       const current = gameRef.current;
       if (busyRef.current || !current) return;
       const before = current.state;
@@ -269,14 +272,14 @@ export function useLocalGame(): LocalGame {
 
       let result;
       try {
-        result = applyAction(before, playerId, { type });
+        result = applyAction(before, playerId, action);
       } catch (thrown) {
         console.error("The engine failed:", thrown);
         setError(`Something went wrong: ${thrown instanceof Error ? thrown.message : String(thrown)}`);
         return;
       }
       if (!result.ok) {
-        console.error(`Action "${type}" was rejected (${result.code}): ${result.reason}`);
+        console.error(`Action ${JSON.stringify(action)} was rejected (${result.code}): ${result.reason}`);
         setError(result.reason);
         return;
       }
@@ -328,7 +331,9 @@ export function useLocalGame(): LocalGame {
   if (!game || !view) return { status: "setup", lastPlayers, startGame };
 
   const state = game.state;
-  const available = busy ? [] : availableActions(state, getCurrentPlayer(state).id).filter(isTurnActionType);
+  const allowed = busy ? [] : availableActions(state, getCurrentPlayer(state).id);
+  const available = allowed.filter(isTurnActionType);
+  const canManage = allowed.some(isTileActionType);
   return {
     status: "playing",
     state,
@@ -337,6 +342,7 @@ export function useLocalGame(): LocalGame {
     rolling,
     busy,
     available,
+    canManage,
     log,
     error,
     seed: game.seed,

@@ -186,7 +186,8 @@ badges and property chips, read from the view) with its pure helpers in
 turn). `client/src/game/format.ts` formats money (`$1,500`, `−$40`).
 
 `client/src/dialogs/`: `BuyDialog.tsx` (opens when the engine waits for a buy
-decision and no events are playing), `TileDetails.tsx` (opens on a click on a
+decision and no events are playing), `ManageDialog.tsx` and `manageInfo.ts`
+(build, sell, mortgage and unmortgage the current player's tiles), `TileDetails.tsx` (opens on a click on a
 tile or a property chip), `CardPopup.tsx` (the card being drawn), `TileCard.tsx` (a tile's price and rent table) and
 `tileInfo.ts` (the rows and sentences these show, tested). The board takes
 `properties` (owner bands) and `onTileClick` (tiles become buttons).
@@ -200,8 +201,11 @@ tile or a property chip), `CardPopup.tsx` (the card being drawn), `TileCard.tsx`
   logs a console warning if they differ. A client test replays thousands of
   random engine actions and requires no difference.
 - Buttons come from `availableActions` and are hidden while events play.
-  Until step 3.5 the screen shows only turn actions; building has no controls
-  yet.
+  The action bar shows the turn actions (`available`); when any tile action
+  is allowed (`canManage`), a "Manage properties" button opens
+  `dialogs/ManageDialog.tsx`, whose buttons come from `actionTiles` and whose
+  reasons come from `actionRejection` (worded in `dialogs/manageInfo.ts`).
+  `act` takes a turn action by name or a whole action.
 - **Cards pause playback.** After a `drewCard` event the hook shows the card
   (`card`, `dismissCard`) and waits (`game/pause.ts`: OK, Escape or
   `CARD_MS`) before playing the events after it, so the card is read before
@@ -249,5 +253,5 @@ tile or a property chip), `CardPopup.tsx` (the card being drawn), `TileCard.tsx`
 
 - Cash can go below $0; Phase 5 adds raising money and bankruptcy.
 - Declining doesn't start an auction yet (Phase 4).
-- Building, selling and mortgages work in the engine (3.1–3.3) but have no
-  screen controls until 3.5.
+- Houses, hotels and mortgages are not drawn on the board yet (3.6); the
+  Manage dialog, tile details and the log show them.
