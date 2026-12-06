@@ -16,11 +16,11 @@ export function tileIcon(tile: Tile): string | null {
     case "start":
       return "➜";
     case "jail":
-      return "⛓️"; // The board draws bars instead (JailIcon); this is for text.
+      return "⛓️"; // The board draws a barred cell instead (board/Tile.tsx); this is for text.
     case "holiday":
       return "🏖️";
     case "goToJail":
-      return "👮";
+      return "🚓"; // The board draws a robber instead (RobberIcon); this is for text.
     case "station":
       return "🚆";
     case "utility":
@@ -47,8 +47,8 @@ export function tileCaption(tile: Tile): string | null {
       return tile.percent !== undefined ? `$${tile.amount} or ${tile.percent}%` : `Pay $${tile.amount}`;
     case "start":
       return `Pass $${PASS_START_BONUS} · Land $${LAND_ON_START_BONUS}`;
-    case "jail":
-      return "Just visiting";
+    case "goToJail":
+      return "Straight to jail";
     default:
       return null;
   }

@@ -185,17 +185,19 @@ no game) and `GameScreen.tsx` (the game). `App.tsx` picks one from
 `useLocalGame().status` (`"setup"` or `"playing"`). `setupRows.ts` holds the
 setup form's pure helpers and the player colours.
 
-`client/src/panels/`: `PlayerPanel.tsx` (beside the board: each player's cash,
-badges and property chips, read from the view) with its pure helpers in
+`client/src/panels/`: `PlayerPanel.tsx` (beside the board: each player's name,
+cash, turn and badges, read from the view) with its pure helpers in
 `playerSummary.ts`, and `PropertiesPanel.tsx` under it (the current
-player's tiles by colour set, from `manageGroups`; a click opens the tile).
+player's tiles as small cards, a line per colour set, from `manageGroups`;
+a click opens the tile). A set completed during play shines once on the
+board and in the panel (`game/fullSets.ts`, `game/useNewFullSets.ts`).
 `GameLog.tsx` (newest first, a heading per turn) is not shown during play; the
 log is kept and saved for the winner screen (step 5.4). `client/src/game/format.ts` formats money (`$1,500`, `−$40`).
 
 `client/src/dialogs/`: `BuyDialog.tsx` (opens when the engine waits for a buy
 decision and no events are playing), `manageInfo.ts`
 (the current player's tiles and their build, sell and mortgage buttons), `TileDetails.tsx` (opens on a click on a
-tile or a property chip; on the current player's own tile it also shows that
+tile or a property card; on the current player's own tile it also shows that
 tile's build, sell and mortgage buttons from `manageRow`, and the rent row
 charged now is highlighted from `currentRentRow`), `CardPopup.tsx` (the card being drawn), `TileCard.tsx` (a tile's price and rent table) and
 `tileInfo.ts` (the rows and sentences these show, tested). The board takes
@@ -221,6 +223,10 @@ words what stands on a tile for labels and tooltips.
   (`card`, `dismissCard`) and waits (`game/pause.ts`: OK, Escape or
   `CARD_MS`) before playing the events after it, so the card is read before
   its effect.
+- **The police van.** Before a `wentToJail` event from the Go to Jail tile is
+  applied, the hook drives a van (`van`, route from `game/policeVan.ts`) from
+  the Jail to the player and back, with a siren (`game/sound.ts`); the board
+  draws it (`board/PoliceVan.tsx`) and hides the carried player's piece.
 - **The log follows the playback.** An entry is added as each event plays, not
   when the engine returns, so the log never runs ahead of the board. It is
   saved separately (`boardGame.localGame.log`); a saved log that can't be read

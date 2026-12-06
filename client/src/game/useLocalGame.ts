@@ -26,6 +26,8 @@ import {
 import { applyEventToView, hopPath, viewDifferences, withPosition } from "./eventQueue.js";
 import { addToLog, logEntry, parseLog, startingLog, type LogEntry } from "./log.js";
 import { startPause, type Pause } from "./pause.js";
+import { vanRoute, type VanState } from "./policeVan.js";
+import { startSiren } from "./sound.js";
 
 export type { LogEntry } from "./log.js";
 
@@ -39,6 +41,9 @@ const FLICKER_MS = 80;
 const STEP_MS = 160;
 /** Long moves (cards sending you across the board) hop faster, to take at most this long. */
 const MAX_MOVE_MS = 2400;
+/** The police van drives a tile this fast, and waits this long to load the player. */
+const VAN_STEP_MS = 85;
+const VAN_PICKUP_MS = 600;
 /** A drawn card stays up this long unless the player clicks OK first. */
 export const CARD_MS = 6000;
 
@@ -57,6 +62,40 @@ interface SavedGame {
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * Drive the police van from the Jail to `pickup`, load the player, and drive
+ * back, with the siren on. Returns false if playback was stopped on the way.
+ */
+async function fetchWithVan(
+  pickup: number,
+  playerId: string,
+  setVan: (van: VanState | null) => void,
+  stopped: () => boolean,
+): Promise<boolean> {
+  const { out, back } = vanRoute(pickup);
+  const stopSiren = startSiren();
+  try {
+    for (const stop of out) {
+      setVan({ ...stop, carrying: null });
+      await wait(VAN_STEP_MS);
+      if (stopped()) return false;
+    }
+    const last = out.at(-1);
+    if (last) setVan({ ...last, carrying: playerId });
+    await wait(VAN_PICKUP_MS);
+    if (stopped()) return false;
+    for (const stop of back) {
+      setVan({ ...stop, carrying: playerId });
+      await wait(VAN_STEP_MS);
+      if (stopped()) return false;
+    }
+    return true;
+  } finally {
+    stopSiren();
+    if (stopped()) setVan(null);
+  }
+}
 
 /** `?seed=abc` in the address replays the same dice and cards. */
 function urlSeed(): string | null {
@@ -138,6 +177,8 @@ export interface LocalGamePlaying {
   seed: string;
   /** A card just drawn: playback waits until it is dismissed (or times out). */
   card: DrawnCard | null;
+  /** The police van, while it fetches a player from the Go to Jail tile. */
+  van: VanState | null;
   dismissCard: () => void;
   /** Take an action as the current player: a turn action by name ("roll") or a whole action. */
   act: (action: TurnActionType | GameAction) => Promise<void>;
@@ -157,6 +198,7 @@ export function useLocalGame(): LocalGame {
   const [log, setLog] = useState<LogEntry[]>(() => (game ? loadSavedLog() : []));
   const [error, setError] = useState<string | null>(null);
   const [card, setCard] = useState<DrawnCard | null>(null);
+  const [van, setVan] = useState<VanState | null>(null);
 
   // Refs give the async playback current values. `playback` changes whenever
   // playback must stop (new game, page closed); a running loop then exits.
@@ -233,8 +275,15 @@ export function useLocalGame(): LocalGame {
           }
         }
 
+        // Sent to jail from the Go to Jail tile: the police van fetches the player first.
+        if (event.type === "wentToJail" && event.reason === "goToJailTile" && !reduceMotion) {
+          const pickup = shown.players.find((p) => p.id === event.playerId)?.position;
+          if (pickup !== undefined && !(await fetchWithVan(pickup, event.playerId, setVan, stopped))) return false;
+        }
+
         addLog(event, shown);
         shown = applyEventToView(shown, event);
+        setVan(null);
         setView(shown);
 
         // Show the card and hold its effects (the events after it) until it's read.
@@ -341,6 +390,7 @@ export function useLocalGame(): LocalGame {
     error,
     seed: game.seed,
     card,
+    van,
     dismissCard,
     act,
     leaveGame,

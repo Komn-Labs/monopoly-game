@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **31 of 67 steps done.**
+*Updated 6 December 2026.* **32 of 68 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -65,7 +65,12 @@ How we get from today's board demo to a finished online multiplayer game.
   ends the turn and skips the player's next one (on doubles it only cancels
   the extra roll), Income Tax lets the player choose $200 or 10% of the money
   they received since their last turn, and the two taxes and the Jail corner
-  have their own icons. 273 engine and 141 screen tests pass.
+  have their own icons. **3.8** (also from the playtest) done: the Jail
+  corner has a barred cell for prisoners with visitors outside it, the Go to
+  Jail tile shows a drawn robber, landing on it sends a police van (drawn
+  with depth, flashing lights and a siren) to fetch the player, and houses
+  and hotels on the board are drawn as little buildings. 273 engine and 144 screen
+  tests pass.
 - 🧪 **Game checker** (added between 3.1 and 3.2): `npm run check:games`
   plays whole random games and checks every action and that every feature
   happens; a pre-commit hook and CI run it with the tests. Each step from now
@@ -565,6 +570,58 @@ with the same players filled in.
     was skipped and Green played; no console errors.
   - Achieve: each rule works in random games (`npm run check:games`) and in
     the browser.
+- [x] **3.8 Jail corner, police van and building icons** *(added after a playtest)*
+  - Build: prisoners drawn inside a barred cell on the Jail corner, visitors
+    outside it; a simple Go to Jail tile with a robbery feel; landing on Go to Jail
+    sends a police van (siren, flashing red and blue lights) from the Jail,
+    past Holiday, to the player, and back to the Jail with them. After the
+    next playtest: player cards show only name, cash and turn; the
+    properties panel shows compact cards without set headings; a set shines
+    once when it is completed.
+  - How: screen only; the engine already sends the player to jail
+    (`wentToJail`, reason `goToJailTile`). The van plays before that event is
+    applied to the view, like a card pause. Not for three doubles or a jail
+    card (no tile to fetch from), nor with reduced motion.
+  - Done: `board/Tile.tsx` draws the Jail corner as a cell (64% of the tile,
+    in the corner nearest the centre) with bars in front of the prisoners'
+    pieces, "Just visiting" outside with the visitors' pieces, and a label
+    such as "Jail: Green in jail, Blue just visiting". Go to Jail: a plain
+    light corner with a drawn masked robber holding a bag of money
+    (`board/RobberIcon.tsx`) and "Straight to jail" (a first dark, taped
+    look was too much for the owner).
+    `board/PoliceVan.tsx` is a drawn van with depth (shaded body, lit roof
+    and nose, glass, wheels, a ground shadow and a small bounce), seen from
+    the side driving left or right, from the back driving up the board and
+    from the front coming down, with a blinking red and blue light bar whose
+    glows take turns; the prisoner's colour shows through the barred back
+    window (or the windscreen); `game/policeVan.ts` works out the route and headings (tested);
+    `useLocalGame` drives it a tile every 85 ms (about 4 s in all) and
+    exposes `van`; the action button says "🚨 Police on the way…". The
+    siren is made with Web Audio (`game/sound.ts`, no sound files) and a
+    "Sound on/off" switch in the footer is saved in the browser (8.3 adds the
+    other sounds). The 3.7 jail icon (`JailIcon.tsx`) is replaced by the
+    cell. Checked in the browser: the van left the Jail, went past Holiday
+    to Go to Jail, picked Red up, faced each way it drove, and brought Red
+    back behind bars next to Green while Blue stayed visiting; the saved
+    game had Red in jail; no console errors.
+    Houses and hotels are simple drawn buildings (`board/BuildingIcons.tsx`),
+    on the board and in the panel: a white house under a red roof, and a
+    hotel as a bigger blue house with a white "H".
+    Side column, from the next playtest: the player cards show only name,
+    cash, "Turn" and badges (jail, holiday, jail cards); the property chips
+    went. "Blue's properties" shows compact cards (a thin band of the set's
+    colour, or the station's or utility's icon, and the name; a card grows
+    a line only for its houses, hotel or "Mortgaged"), each set on its own
+    line in board order, with no "Brown set" headings; a whole set has a
+    soft gold frame and a green "+🏠" tag marks a card that can be built on
+    now. When a player completes a set (`game/fullSets.ts`, tested;
+    `game/useNewFullSets.ts`), its board tiles and cards shine once (a first
+    version shone twice with a "Full set!" message; the owner found that not
+    professional). Checked in the browser: Blue bought Scarlet Square and
+    the three red tiles and cards shone once; plain cards are 33 px tall and
+    grow with houses; after building a house on Ember Road its card showed
+    it; no console errors.
+  - Achieve: being sent to jail from the Go to Jail tile is something to watch.
 
 **Phase done when:**
 - [x] A player can collect a colour set, build up to hotels and charge hotel rent in the browser.

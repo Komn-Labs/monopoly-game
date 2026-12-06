@@ -268,12 +268,6 @@ body {
   font-size: 3.2em;
 }
 
-/* Drawn icons (the Jail bars) sit like the emoji ones. */
-.tile__icon--svg {
-  display: block;
-  margin: 0 auto 0.1em;
-}
-
 .tile--corner .tile__name {
   font-size: 1.4em;
   text-transform: uppercase;
@@ -295,8 +289,187 @@ body {
   background: #e6f3fb;
 }
 
+/* Go to Jail: a plain corner with a drawn robber. */
 .tile--goToJail {
-  background: #fbe9e9;
+  background: #eef0f4;
+}
+
+.tile--goToJail .tile__name {
+  color: #8a1c1c;
+}
+
+/* Drawn icons sit like the emoji ones. */
+.tile__icon--drawn {
+  display: block;
+  margin: 0 auto;
+  width: 1.25em;
+  height: 1.25em;
+}
+
+/* ---------- The Jail corner: a barred cell for prisoners, "just visiting" outside it ---------- */
+
+.jail {
+  position: absolute;
+  inset: 0;
+}
+
+/* The cell sits in the corner nearest the board's centre. */
+.jail__cell {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 64%;
+  height: 64%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e9c99b;
+  border-left: 0.2em solid #4a3426;
+  border-bottom: 0.2em solid #4a3426;
+  overflow: hidden;
+}
+
+.jail__inmates {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.15em;
+  padding-top: 0.9em;
+}
+
+/* Bars in front of the prisoners. */
+.jail__bars {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 0.75em, #4b5161 0.75em 0.98em);
+  pointer-events: none;
+}
+
+.jail__name {
+  position: absolute;
+  top: 0.2em;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 0.35em;
+  font-size: 1.2em;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #1f2330;
+  background: #fdf1e3;
+  border-radius: 3px;
+}
+
+.jail__visiting {
+  position: absolute;
+  left: 36%;
+  right: 0;
+  bottom: 0;
+  height: 36%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85em;
+  font-weight: 600;
+  color: #5b6275;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.jail__visitors {
+  position: absolute;
+  left: 0.25em;
+  top: 0.25em;
+  bottom: 0.25em;
+  width: 34%;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-end;
+  justify-content: center;
+  gap: 0.15em;
+}
+
+/* ---------- The police van ---------- */
+
+.van {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+/* From the side (driving left or right): long and low. */
+.van--side {
+  width: 6.8em;
+  height: 4.2em;
+}
+
+/* From the front or the back (driving down or up the board). */
+.van--front,
+.van--back {
+  width: 4.2em;
+  height: 4.5em;
+}
+
+.van--flip {
+  transform: translate(-50%, -50%) scaleX(-1);
+}
+
+/* A little bounce, as if driving over the road. */
+.van__ride {
+  width: 100%;
+  height: 100%;
+  animation: van-ride 0.24s ease-in-out infinite alternate;
+}
+
+.van__svg {
+  display: block;
+  overflow: visible;
+}
+
+.van__light--red {
+  fill: #ff2d2d;
+  animation: light-red 0.5s steps(1) infinite;
+}
+
+.van__light--blue {
+  fill: #2d6bff;
+  animation: light-blue 0.5s steps(1) infinite;
+}
+
+.van__glow--red {
+  animation: light-red 0.5s steps(1) infinite;
+}
+
+.van__glow--blue {
+  animation: light-blue 0.5s steps(1) infinite;
+}
+
+@keyframes light-red {
+  0% { opacity: 1; }
+  50% { opacity: 0.1; }
+}
+
+@keyframes light-blue {
+  0% { opacity: 0.1; }
+  50% { opacity: 1; }
+}
+
+@keyframes van-ride {
+  from { transform: translateY(0); }
+  to { transform: translateY(-0.12em); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .van__ride,
+  .van__light--red,
+  .van__light--blue,
+  .van__glow--red,
+  .van__glow--blue {
+    animation: none;
+  }
 }
 
 /* ---------- Player tokens ---------- */
@@ -605,36 +778,6 @@ body {
 .player--bankrupt .badge {
   background: #e2e6ee;
   color: #3b4256;
-}
-
-.chips {
-  list-style: none;
-  margin: 0.5rem 0 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-
-.chip {
-  font-size: 0.72rem;
-  padding: 0.1rem 0.4rem;
-  border: 1px solid #c3c9d6;
-  border-left-width: 0.3rem;
-  border-radius: 4px;
-  background: #fff;
-  white-space: nowrap;
-}
-
-.chip--mortgaged {
-  opacity: 0.45;
-  text-decoration: line-through;
-}
-
-.player__none {
-  margin: 0.4rem 0 0;
-  font-size: 0.8rem;
-  color: #6b7285;
 }
 
 @keyframes cash-change-fade {
@@ -1130,102 +1273,192 @@ button.chip:focus-visible {
   border-bottom: 1px solid #dde1ea;
 }
 
-.props__groups {
+.props__sets {
   flex: 1;
   margin: 0;
-  padding: 0.4rem 0.6rem 0.6rem;
+  padding: 0.5rem 0.6rem 0.7rem;
   list-style: none;
   overflow-y: auto;
 }
 
-.props__group + .props__group {
-  margin-top: 0.5rem;
+/* One set per line, its cards side by side (stations wrap after three). */
+.props__set {
+  padding: 0.2rem;
+  border: 1px solid transparent;
+  border-radius: 9px;
 }
 
-.props__group-title {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0 0 0.2rem 0.2rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #3b4256;
+.props__set + .props__set {
+  margin-top: 0.2rem;
 }
 
-.props__swatch {
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 3px;
+/* A whole set gets a soft gold frame: it can be built on. */
+.props__set--full {
+  background: #fdf6dc;
+  border-color: #efd88f;
 }
 
-.props__rows {
+.props__cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.3rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.props__row {
+/* A compact card: it grows a line only when it has buildings or a mortgage. */
+.deed {
   font: inherit;
+  position: relative;
   width: 100%;
+  height: 100%;
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.35rem 0.5rem;
-  font-size: 0.85rem;
-  text-align: left;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
   color: #1f2330;
   background: #fff;
-  border: 1px solid #dde1ea;
-  border-left: 0.3rem solid var(--group-color, #9aa1b3);
-  border-radius: 6px;
+  border: 1px solid #d5dae4;
+  border-radius: 7px;
+  overflow: hidden;
   cursor: pointer;
+  box-shadow: 0 1px 2px rgb(31 35 48 / 0.08);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
-.props__rows li + li {
-  margin-top: 0.25rem;
+.deed:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgb(31 35 48 / 0.16);
 }
 
-.props__row:hover {
-  background: #f6f8fc;
-}
-
-.props__row:focus-visible {
+.deed:focus-visible {
   outline: 3px solid #2f5bd3;
   outline-offset: 1px;
 }
 
-.props__name {
+/* The set's colour along the top; stations and utilities show their icon there. */
+.deed__band {
+  height: 0.4rem;
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+  background: var(--group-color, #e6e9ef);
+}
+
+.deed:not([style]) .deed__band {
+  height: 1.15rem;
+  background: #eef1f6;
+  border-bottom: 1px solid #e1e5ec;
+}
+
+.deed__name {
   flex: 1;
-  font-weight: 600;
-}
-
-.props__status {
-  font-size: 0.78rem;
-  color: #5b6275;
-  white-space: nowrap;
-}
-
-.props__row--mortgaged {
-  background: repeating-linear-gradient(135deg, #f1f3f7 0 0.45em, #e6e9ef 0.45em 0.9em);
-}
-
-.props__row--mortgaged .props__name {
-  color: #6b7285;
-}
-
-.props__row--mortgaged .props__status {
-  color: #8a1c1c;
+  display: grid;
+  place-items: center;
+  padding: 0.35rem 0.3rem;
+  font-size: 0.74rem;
   font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
 }
 
-.props__can-build {
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 0.1rem 0.4rem;
-  color: #fff;
-  background: #2f5bd3;
+.deed__foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  margin-top: -0.15rem;
+  padding: 0 0.2rem 0.3rem;
+}
+
+.deed__house {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
+}
+
+.deed__hotel {
+  width: 1.45rem;
+  height: 1.35rem;
+  flex: none;
+}
+
+/* "You can build here": a small green tag on the card's top corner. */
+.deed__can-build {
+  position: absolute;
+  top: 0.05rem;
+  right: 0.1rem;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.15rem 0 0.2rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #1c7c3c;
+  background: #e3f6e9;
+  border: 1px solid #9fd8b2;
   border-radius: 999px;
-  white-space: nowrap;
+}
+
+.deed__can-build .deed__house {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.deed--mortgaged {
+  background: repeating-linear-gradient(135deg, #f4f5f8 0 0.45em, #e9ecf1 0.45em 0.9em);
+}
+
+.deed--mortgaged .deed__band,
+.deed--mortgaged .deed__name {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.deed__mortgaged {
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8a1c1c;
+}
+
+/* ---------- A set just completed shines once ---------- */
+
+.props__set--new .deed,
+.tile--new-set {
+  animation: set-shine 1.2s ease-in-out;
+}
+
+.props__set--new .deed::after,
+.tile--new-set::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.9) 50%, transparent 70%);
+  background-size: 250% 100%;
+  background-position: 150% 0;
+  animation: set-sweep 1.2s ease-in-out both;
+}
+
+@keyframes set-shine {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(245 196 40 / 0); }
+  50% { box-shadow: 0 0 0 3px #f5c428, 0 0 14px 4px rgb(245 196 40 / 0.8); }
+}
+
+@keyframes set-sweep {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .props__set--new .deed,
+  .tile--new-set,
+  .props__set--new .deed::after,
+  .tile--new-set::after {
+    animation: none;
+  }
 }
 
 .props__empty {
@@ -1250,32 +1483,22 @@ button.chip:focus-visible {
   flex-direction: column;
 }
 
-/* White houses and dark hotels, outlined, so they stand out on every set's colour. */
+/* Drawn houses and hotels, outlined so they show on every set's colour. */
 .tile__house,
 .tile__hotel {
   flex: none;
-  border-radius: 2px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  overflow: visible;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
 }
 
 .tile__house {
-  width: 0.75em;
-  height: 0.75em;
-  background: #fff;
-  border: 2px solid #1f2330;
+  width: 1.25em;
+  height: 1.25em;
 }
 
 .tile__hotel {
-  width: 1.9em;
-  height: 0.85em;
-  background: #1f2330;
-  border: 2px solid #fff;
-}
-
-.tile--left .tile__hotel,
-.tile--right .tile__hotel {
-  width: 0.85em;
-  height: 1.9em;
+  width: 1.8em;
+  height: 1.7em;
 }
 
 /* A mortgaged tile is greyed out and hatched, with "Mortgaged" in place of its price. */
@@ -1296,11 +1519,6 @@ button.chip:focus-visible {
   text-transform: uppercase;
   font-size: 0.8em;
   letter-spacing: 0.04em;
-}
-
-.chip__buildings {
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 /* ---------- Build, sell and mortgage in the tile details ---------- */
