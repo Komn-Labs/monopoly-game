@@ -379,7 +379,7 @@ with the same players filled in.
   jail, whole colour set); it now words the engine's `rentQuote`, the same
   answer `chargeRent` uses.)*
 
-## Phase 3: Building and mortgages · M
+## Phase 3: Building and mortgages · M ✅
 
 **Goal:** players can develop their properties and raise money.
 **Where:** `shared/src/rules/` (3.1–3.3), then `client/src/` (3.5, 3.6)
