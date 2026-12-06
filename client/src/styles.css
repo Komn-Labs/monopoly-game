@@ -39,6 +39,7 @@ body {
 }
 
 .board__center {
+  position: relative;
   grid-row: 2 / 11;
   grid-column: 2 / 11;
   background: #eef1f6;
@@ -659,5 +660,160 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .cash-change {
     animation-name: cash-change-fade;
+  }
+}
+
+/* ---------- Dialogs (over the middle of the board) ---------- */
+
+.dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: rgb(28 31 46 / 0.35);
+  border-radius: 6px;
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9em;
+  padding: 1.4em 1.6em;
+  max-width: 85%;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 0.6em 2em rgb(0 0 0 / 0.3);
+  font-size: 1.3em;
+  animation: dialog-in 0.18s ease-out;
+}
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.dialog__lead {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 1.15em;
+}
+
+.dialog__reason {
+  margin: 0;
+  padding: 0.4em 0.9em;
+  color: #8a1c1c;
+  background: #fbe9e9;
+  border-radius: 6px;
+}
+
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8em;
+}
+
+.dialog .roll-button {
+  font-size: 1.25em;
+}
+
+.secondary-button {
+  font: inherit;
+  font-size: 1.25em;
+  font-weight: 700;
+  padding: 0.55em 1.4em;
+  color: #1f2330;
+  background: #e2e6ee;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.secondary-button:hover:not(:disabled) {
+  background: #d3d8e3;
+}
+
+.secondary-button:focus-visible {
+  outline: 3px solid #1f2330;
+  outline-offset: 3px;
+}
+
+/* ---------- Tile card ---------- */
+
+.tile-card {
+  width: 19em;
+  border: 2px solid #1f2330;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fbfcfe;
+  text-align: center;
+}
+
+.tile-card__head {
+  padding: 0.6em 0.8em;
+  background: #e2e6ee;
+  color: #1f2330;
+}
+
+.tile-card__kind {
+  display: block;
+  font-size: 0.75em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.8;
+}
+
+.tile-card__name {
+  margin: 0.1em 0 0;
+  font-size: 1.35em;
+}
+
+.tile-card__price {
+  margin: 0.6em 0 0.2em;
+  font-size: 1.1em;
+}
+
+.tile-card__rent {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+.tile-card__rent th,
+.tile-card__rent td {
+  padding: 0.2em 1em;
+}
+
+.tile-card__rent th {
+  font-weight: 400;
+  text-align: left;
+  color: #3b4256;
+}
+
+.tile-card__rent td {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tile-card__rent tr:nth-child(odd) {
+  background: #f0f2f7;
+}
+
+.tile-card__note {
+  margin: 0;
+  padding: 0.5em 0.8em 0.7em;
+  font-size: 0.85em;
+  color: #5b6275;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog {
+    animation: none;
   }
 }

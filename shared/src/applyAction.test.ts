@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   JAIL_FINE,
+  actionRejection,
   applyAction,
   availableActions,
   clonePlain,
   isGameAction,
+  tileNamed,
   type ActionResult,
   type GameAction,
   type GameState,
@@ -156,6 +158,43 @@ describe("availableActions", () => {
   it("lists nothing for other players or once the game is over", () => {
     expect(availableActions(readyToEnd(), "p2")).toEqual([]);
     expect(availableActions({ ...readyToEnd(), status: "finished" }, "p1")).toEqual([]);
+  });
+});
+
+describe("actionRejection", () => {
+  const ROYAL_HEIGHTS = tileNamed("Royal Heights");
+
+  it("is null when the action is allowed", () => {
+    expect(actionRejection(readyToEnd(), "p1", END_TURN)).toBeNull();
+  });
+
+  it("gives the same rejection as applyAction, without applying anything", () => {
+    const game = atStage(newGame(3), { type: "awaitingBuyDecision", tileIndex: ROYAL_HEIGHTS });
+    game.players[0]!.cash = 120;
+    deepFreeze(game);
+
+    const cases: [string, GameAction][] = [
+      ["p1", { type: "buy" }],
+      ["p2", { type: "buy" }],
+      ["p1", END_TURN],
+      ["p1", { type: "payJailFine" }],
+      ["nobody", { type: "decline" }],
+      ["p1", { type: "fly" } as unknown as GameAction],
+    ];
+    for (const [playerId, action] of cases) {
+      const result = applyAction(game, playerId, action);
+      if (result.ok) throw new Error(`Expected ${action.type} by ${playerId} to be rejected`);
+      expect(actionRejection(game, playerId, action)).toEqual({ code: result.code, reason: result.reason });
+    }
+  });
+
+  it("explains a purchase the player can't afford", () => {
+    const game = atStage(newGame(3), { type: "awaitingBuyDecision", tileIndex: ROYAL_HEIGHTS });
+    game.players[0]!.cash = 120;
+    expect(actionRejection(game, "p1", { type: "buy" })).toEqual({
+      code: "notAllowed",
+      reason: "You need $400 to buy Royal Heights and you have $120",
+    });
   });
 });
 

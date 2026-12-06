@@ -1,5 +1,6 @@
 import { BOARD, JAIL_FINE, type GameActionType, type GameState } from "@game/shared";
 import { Board } from "../board/Board.js";
+import { BuyDialog } from "../dialogs/BuyDialog.js";
 import { Dice } from "../game/Dice.js";
 import type { LocalGamePlaying } from "../game/useLocalGame.js";
 import { PlayerPanel } from "../panels/PlayerPanel.js";
@@ -30,6 +31,8 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
   const connected = useServerConnected();
   const { state, view, dice, rolling, busy, available, log, error, seed, act, leaveGame } = game;
   const current = view.players[view.currentPlayerIndex];
+  // The Buy dialog takes over the buy and decline buttons once the piece has arrived.
+  const buyDialogOpen = !busy && state.turn.stage.type === "awaitingBuyDecision";
 
   return (
     <main className="app game">
@@ -52,7 +55,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
             <button className="roll-button" disabled style={{ background: current?.color }}>
               {rolling ? "Rolling…" : "…"}
             </button>
-          ) : (
+          ) : buyDialogOpen ? null : (
             available.map((type) => (
               <button
                 key={type}
@@ -71,6 +74,8 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
             {error}
           </p>
         )}
+
+        {buyDialogOpen && <BuyDialog state={state} available={available} onAct={(type) => void act(type)} />}
 
         <ol className="log" aria-live="polite">
           {log.map((entry) => (

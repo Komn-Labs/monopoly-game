@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **19 of 66 steps done.**
+*Updated 6 December 2026.* **20 of 66 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -43,16 +43,19 @@ How we get from today's board demo to a finished online multiplayer game.
   tested in `shared/`: dice, moving, doubles, buying, rent, tax, the Holiday
   pot, jail and cards. 176 tests pass, including a 500-turn random-game check.
 - ✅ **3.4** (rent with houses, hotels and mortgages) was done early, as part of 1.6.
-- 🔜 **Phase 2, Local game screen**: 2.1–2.3 done (the real engine runs in
+- 🔜 **Phase 2, Local game screen**: 2.1–2.4 done (the real engine runs in
   the browser; players are chosen on a setup screen; a side panel shows
-  everyone's cash and properties). **Next: 2.4, the Buy dialog.**
+  everyone's cash and properties; a Buy dialog shows the tile card).
+  **Next: 2.5, ownership and tile details.**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
 rolling, moving, buying, rent, tax, cards and jail, with one button per allowed
 action and a short log in the middle of the board. A panel beside the board
 shows every player's cash (with a brief "+$200" / "−$14" as it changes), their
-properties, jail status and jail cards, and whose turn it is. The game is saved in the
+properties, jail status and jail cards, and whose turn it is. Landing on an
+unowned tile opens a Buy dialog with the tile's card (price, rent table, house
+cost); without enough cash, Buy is disabled and the engine says why. The game is saved in the
 browser, so a refresh keeps it; "New game" goes back to the setup screen with
 the same players filled in.
 Owners aren't marked on the board yet (2.5), and cards appear only in the log (2.6).
@@ -63,7 +66,7 @@ Owners aren't marked on the board yet (2.5), and cards appear only in the log (2
 | --- | --- | --- | --- | --- |
 | 0 | Foundation | – | 6 / 6 ✅ | Board and dice demo in the browser ✅ |
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
-| 2 | Local game screen | M | 3 / 9 🔜 | Basic game playable in one browser |
+| 2 | Local game screen | M | 4 / 9 🔜 | Basic game playable in one browser |
 | 3 | Building and mortgages | M | 1 / 6 | Houses, hotels, mortgages work |
 | 4 | Auctions and trading | L | 0 / 5 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
@@ -226,12 +229,19 @@ Owners aren't marked on the board yet (2.5), and cards appear only in the log (2
     "+$200" / "−$14" appears beside the cash when it changes. Checked in the
     browser over 300 actions: every card matched the engine's state.
   - Achieve: cash updates straight away after every payment.
-- [ ] **2.4 Buy dialog**
+- [x] **2.4 Buy dialog**
   - Build: pop-up with the tile, price and Buy or Decline buttons.
   - How: open when `stage.type === "awaitingBuyDecision"` and no events are
     playing. Show the tile card (name, group colour, price, rent table). Buy is
     enabled only if `available` contains `"buy"`; otherwise show "You need $X
     (you have $Y)".
+  - Done: `dialogs/BuyDialog.tsx` over the middle of the board, with
+    `dialogs/TileCard.tsx` (reusable for 2.5) and its tested rent rows in
+    `dialogs/tileInfo.ts`. The reason Buy is disabled comes from a new engine
+    function, `actionRejection(state, playerId, action)`: the same checks as
+    `applyAction`, without applying anything ("You need $260 to buy Goldfield
+    and you have $30"). The focus starts on Buy, or on Don't buy when Buy is
+    disabled.
   - Achieve: buying updates the owner and cash; Buy is disabled without enough cash.
 - [ ] **2.5 Ownership and tile details**
   - Build: owner colour marker on tiles; click a tile to see its rent table,
