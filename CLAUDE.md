@@ -47,7 +47,8 @@ server/  @game/server  Express + Socket.IO (port 3001); online play comes in Pha
    `ownEverything`, `deepFreeze`).
 2. **Prove the tests catch bugs**: break the rule on purpose, check tests fail,
    restore.
-3. `npm test`, `npm run typecheck` and `npm run build` pass. For screen work,
+3. `npm test`, `npm run typecheck`, `npm run build` and `npm run check:rules`
+   pass. For screen work,
    check it in a real browser too (see "Checking the page" below).
 4. Tick the step in ROADMAP.md and update "Where we are now".
 5. Commit and open a pull request (see "Git and pull requests").
@@ -60,7 +61,11 @@ server/  @game/server  Express + Socket.IO (port 3001); online play comes in Pha
   Never merge PRs yourself. Before starting a step, `git pull` on `main` and
   check the previous step's PR is merged; if it isn't, ask.
 - **No Claude attribution**: no `Co-Authored-By` trailer in commits and no
-  "Generated with Claude Code" line in PR descriptions.
+  "Generated with Claude Code" line in PR descriptions. CI rejects both.
+- **`main` is protected.** Changes go in only through a PR whose CI checks pass
+  ("Typecheck, test and build" and "Project rules", in `.github/workflows/ci.yml`).
+  No force-push to `main`. Only merge commits are allowed (squash and rebase are
+  off), and merged branches are deleted automatically. Fill in the PR template.
 - The repository is private: `RanaweeraYHGR/monopoly-game`. The git author is set
   for this repository only (GitHub noreply email).
 
