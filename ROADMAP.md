@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **26 of 66 steps done.**
+*Updated 6 December 2026.* **27 of 66 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -53,13 +53,14 @@ How we get from today's board demo to a finished online multiplayer game.
 - 🚧 **Phase 3, building and mortgages**: in progress. "How" notes added to
   every step. **3.1** done: the engine builds houses and hotels (whole set,
   nothing mortgaged, evenly, paying the house cost), with tile actions
-  (`{ type: "build", tileIndex }`) and `actionTiles`. No building controls on
-  screen until 3.5.
+  (`{ type: "build", tileIndex }`) and `actionTiles`. **3.2** done: selling
+  houses and hotels back for half the house cost, evenly. No building
+  controls on screen until 3.5.
 - 🧪 **Game checker** (added between 3.1 and 3.2): `npm run check:games`
   plays whole random games and checks every action and that every feature
   happens; a pre-commit hook and CI run it with the tests. Each step from now
   on also teaches it the step's new events (see CLAUDE.md).
-- 🔜 **Next: 3.2, sell buildings (engine).**
+- 🔜 **Next: 3.3, mortgage and unmortgage (engine).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -89,7 +90,7 @@ game" goes back to the setup screen with the same players filled in.
 | 0 | Foundation | – | 6 / 6 ✅ | Board and dice demo in the browser ✅ |
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
-| 3 | Building and mortgages | M | 2 / 6 | Houses, hotels, mortgages work |
+| 3 | Building and mortgages | M | 3 / 6 | Houses, hotels, mortgages work |
 | 4 | Auctions and trading | L | 0 / 5 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
 | 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
@@ -408,7 +409,7 @@ game" goes back to the setup screen with the same players filled in.
     `isTurnActionType`). Checked in the browser with a set owned: only Roll
     shows, no console errors.
   - Achieve: uneven building and building without the set are rejected; tested.
-- [ ] **3.2 Sell buildings (engine)**
+- [x] **3.2 Sell buildings (engine)**
   - Build: sell back for half the house cost, evenly across the set.
   - How: `sellBuilding` in `rules/building.ts`. Checks: your tile has a
     building; even selling (the tile has the most buildings in its set).
@@ -416,6 +417,16 @@ game" goes back to the setup screen with the same players filled in.
     (`buildingSaleValue(tile)` in `board.ts`). Allowed with any cash, since it
     raises money. Event `soldBuilding`, payment reason `buildingSale`; log
     sentence and view as in 3.1.
+  - Done: `checkSellBuilding` and `sellBuilding` in `rules/building.ts`,
+    `buildingSaleValue` in `board.ts`, 17 new tests in `building.test.ts`
+    (payment and counts, hotel back to 4 houses, even selling, any cash,
+    stages, rent after selling). The game checker knows `soldBuilding` and
+    `buildingSale`, checks each sale against what changed, and now checks
+    that only a tile's owner builds on or sells from it. It caught the
+    screen's playback missing `soldBuilding` before the client was updated.
+    Log: "Red sold a house on Mudbrook for $25 (2 houses left)", "… sold the
+    hotel … (4 houses left)". Random players now build and sell (about 1,700
+    of each per check). Deep run: 270 games, 514,077 actions, no problems.
   - Achieve: cash and building counts are correct; tested.
 - [ ] **3.3 Mortgage and unmortgage (engine)**
   - Build: mortgage only with no buildings in the set; get 50% of the price;

@@ -21,7 +21,16 @@ import {
   TILE_ACTION_TYPES,
 } from "../actions.js";
 import { actionTiles, applyAction, availableActions } from "../applyAction.js";
-import { BOARD, BOARD_SIZE, HOTEL, JAIL_INDEX, groupTiles, isOwnable, type ColorGroup } from "../board.js";
+import {
+  BOARD,
+  BOARD_SIZE,
+  HOTEL,
+  JAIL_INDEX,
+  buildingSaleValue,
+  groupTiles,
+  isOwnable,
+  type ColorGroup,
+} from "../board.js";
 import { CARDS, CARD_DECKS, JAIL_CARD_ID, type CardDeck } from "../cards.js";
 import type { GameSettings } from "../config.js";
 import { createGame } from "../createGame.js";
@@ -42,6 +51,7 @@ const EVENTS: Record<GameEvent["type"], string> = {
   bought: "a tile is bought",
   declined: "a tile is declined",
   built: "a house is built",
+  soldBuilding: "a house is sold back",
   rentWaived: "rent is waived",
   drewCard: "a card is drawn",
   wentToJail: "a player goes to jail",
@@ -58,6 +68,7 @@ const PAYMENTS: Record<PaymentReason, string> = {
   card: "paying or collecting for a card",
   holidayPot: "collecting the Holiday pot",
   building: "paying for a house or hotel",
+  buildingSale: "selling a house or hotel back",
 };
 
 const JAIL_REASONS: Record<JailReason, string> = {
@@ -92,6 +103,7 @@ export const FEATURES: ReadonlyMap<string, string> = new Map([
   ...Object.entries(RENT_WAIVED).map(([k, v]) => [`rentWaived:${k}`, v] as const),
   ...Object.entries(DECKS).map(([k, v]) => [`drewCard:${k}`, v] as const),
   ["built:hotel", "a hotel is built"],
+  ["soldBuilding:hotel", "a hotel is sold back to 4 houses"],
   ["rent:withHouses", "rent with houses or a hotel"],
   ["card:repairs", "a repairs card charging for buildings"],
 ]);
@@ -126,6 +138,9 @@ function featuresOf(event: GameEvent): string[] {
       break;
     case "built":
       if (event.buildings === HOTEL) keys.push("built:hotel");
+      break;
+    case "soldBuilding":
+      if (event.buildings === HOTEL - 1) keys.push("soldBuilding:hotel");
       break;
   }
   return keys;
@@ -461,6 +476,16 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
     if ("playerId" in event && !ids.has(event.playerId)) problems.push(`${event.type} names unknown ${event.playerId}`);
     const next = events[i + 1];
 
+    // Only the owner, on their own action, can build on or sell from a tile.
+    if (event.type === "built" || event.type === "soldBuilding") {
+      const owner = before.properties[event.tileIndex]?.owner;
+      if (owner !== event.playerId || step.playerId !== event.playerId) {
+        problems.push(
+          `${step.playerId} ${event.type === "built" ? "built on" : "sold from"} ${BOARD[event.tileIndex]?.name}, owned by ${owner}`,
+        );
+      }
+    }
+
     switch (event.type) {
       case "bought": {
         const tile = BOARD[event.tileIndex];
@@ -493,6 +518,33 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         }
         if (step.action.type !== "build" || step.action.tileIndex !== event.tileIndex) {
           problems.push(`${tile.name} was built on by ${JSON.stringify(step.action)}`);
+        }
+        break;
+      }
+      case "soldBuilding": {
+        const tile = BOARD[event.tileIndex];
+        const was = before.properties[event.tileIndex]?.buildings ?? 0;
+        const now = after.properties[event.tileIndex]?.buildings;
+        if (tile?.type !== "property") {
+          problems.push(`Sold a building on ${tile?.name}, which isn't a colour property`);
+          break;
+        }
+        if (now !== event.buildings || now !== was - 1) {
+          problems.push(`Sold on ${tile.name}: it had ${was}, the event says ${event.buildings}, it has ${now}`);
+        }
+        const value = buildingSaleValue(tile);
+        if (event.amount !== value) problems.push(`A building on ${tile.name} sold for $${event.amount}, not $${value}`);
+        if (
+          next?.type !== "payment" ||
+          next.reason !== "buildingSale" ||
+          next.from !== "bank" ||
+          next.to !== event.playerId ||
+          next.amount !== value
+        ) {
+          problems.push(`Selling on ${tile.name} wasn't followed by its payment`);
+        }
+        if (step.action.type !== "sellBuilding" || step.action.tileIndex !== event.tileIndex) {
+          problems.push(`${tile.name} lost a building to ${JSON.stringify(step.action)}`);
         }
         break;
       }

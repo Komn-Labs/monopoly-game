@@ -38,7 +38,8 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
       if (property) property.owner = event.playerId;
       break;
     }
-    case "built": {
+    case "built":
+    case "soldBuilding": {
       const property = next.properties[event.tileIndex];
       if (property) property.buildings = event.buildings;
       break;

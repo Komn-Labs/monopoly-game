@@ -84,6 +84,12 @@ describe("applyEventToView", () => {
     view = applyEventToView(view, { type: "built", playerId: "a", tileIndex: 1, buildings: 5, cost: 50 });
     expect(view.properties[1]?.buildings).toBe(5);
   });
+
+  it("takes down a sold building", () => {
+    let view = applyEventToView(game, { type: "built", playerId: "a", tileIndex: 1, buildings: 5, cost: 50 });
+    view = applyEventToView(view, { type: "soldBuilding", playerId: "a", tileIndex: 1, buildings: 4, amount: 25 });
+    expect(view.properties[1]?.buildings).toBe(4);
+  });
 });
 
 describe("withPosition", () => {
@@ -167,5 +173,6 @@ describe("replaying events gives the engine's state", () => {
     const seen = randomGame("sets", state, 600);
 
     expect(seen).toContain("built");
+    expect(seen).toContain("soldBuilding");
   });
 });

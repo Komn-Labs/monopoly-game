@@ -3,6 +3,7 @@ import {
   BOARD,
   HOTEL,
   actionRejection,
+  buildingSaleValue,
   actionTiles,
   applyAction,
   availableActions,
@@ -26,6 +27,7 @@ const BROWN = groupTiles("brown");
 const LIGHT_BLUE = groupTiles("lightBlue");
 const tile = (index: number) => BOARD[index] as PropertyTile;
 const build = (tileIndex: number): GameAction => ({ type: "build", tileIndex });
+const sell = (tileIndex: number): GameAction => ({ type: "sellBuilding", tileIndex });
 
 /** p1's turn, done moving, owning the whole brown and light blue sets. */
 function withSets(setup?: (game: GameState) => void): GameState {
@@ -233,5 +235,178 @@ describe("available building", () => {
   it("lists every tile of the player's whole sets", () => {
     expect(actionTiles(withSets(), "p1", "build")).toEqual([...BROWN, ...LIGHT_BLUE]);
     expect(actionTiles(withSets(), "p2", "build")).toEqual([]);
+  });
+});
+
+describe("selling a building", () => {
+  /** Brown built to `brown` and light blue to `blue`, in tile order. */
+  const builtUp = (brown: number[], blue: number[] = [0, 0, 0], setup?: (game: GameState) => void) =>
+    withSets((g) => {
+      BROWN.forEach((index, i) => (g.properties[index]!.buildings = brown[i]!));
+      LIGHT_BLUE.forEach((index, i) => (g.properties[index]!.buildings = blue[i]!));
+      setup?.(g);
+    });
+  const sellRejection = (state: GameState, tileIndex: number, playerId = "p1") =>
+    actionRejection(state, playerId, sell(tileIndex));
+
+  it("pays half the house cost and takes a house away", () => {
+    const { state, events } = play(builtUp([2, 2]), sell(MUDBROOK));
+
+    expect(state.players[0]!.cash).toBe(1500 + 25);
+    expect(buildings(state, BROWN)).toEqual([1, 2]);
+    expect(state.turn.stage).toEqual({ type: "awaitingEndTurn" });
+    expect(events).toEqual([
+      { type: "soldBuilding", playerId: "p1", tileIndex: MUDBROOK, buildings: 1, amount: 25 },
+      { type: "payment", from: "bank", to: "p1", amount: 25, reason: "buildingSale", tileIndex: MUDBROOK },
+    ]);
+  });
+
+  it("turns a hotel back into 4 houses", () => {
+    const { state, events } = play(builtUp([HOTEL, HOTEL]), sell(CLAYTON_ROW));
+
+    expect(buildings(state, BROWN)).toEqual([HOTEL, 4]);
+    expect(events[0]).toEqual({ type: "soldBuilding", playerId: "p1", tileIndex: CLAYTON_ROW, buildings: 4, amount: 25 });
+  });
+
+  it("uses each set's own house cost", () => {
+    const darkBlue = groupTiles("darkBlue");
+    const game = withSets((g) => {
+      giveSet(g, "p1", darkBlue);
+      for (const index of darkBlue) g.properties[index]!.buildings = 1;
+    });
+
+    const { state } = play(game, sell(darkBlue[1]!));
+
+    expect(state.players[0]!.cash).toBe(1500 + 100);
+  });
+
+  it("is worth half the house cost, rounded down", () => {
+    expect(buildingSaleValue(tile(MUDBROOK))).toBe(25);
+    expect(buildingSaleValue({ ...tile(MUDBROOK), houseCost: 75 })).toBe(37);
+  });
+
+  it("gives back half of what building cost", () => {
+    const { state } = play(withSets(), build(MUDBROOK), sell(MUDBROOK));
+
+    expect(state.players[0]!.cash).toBe(1500 - 50 + 25);
+    expect(state.properties[MUDBROOK]!.buildings).toBe(0);
+  });
+
+  it("is allowed with any cash, even below $0, since it raises money", () => {
+    const state = builtUp([1, 1], undefined, (g) => (g.players[0]!.cash = -120));
+
+    const after = play(state, sell(MUDBROOK)).state;
+
+    expect(after.players[0]!.cash).toBe(-95);
+  });
+
+  it("is allowed before rolling, in jail too, and after moving", () => {
+    const beforeRoll = builtUp([1, 1], undefined, (g) => (g.turn.stage = { type: "awaitingRoll" }));
+    const inJail = builtUp([1, 1], undefined, (g) => {
+      g.turn.stage = { type: "awaitingRoll" };
+      g.players[0]!.inJail = true;
+    });
+
+    expect(sellRejection(beforeRoll, MUDBROOK)).toBeNull();
+    expect(sellRejection(inJail, MUDBROOK)).toBeNull();
+    expect(sellRejection(builtUp([1, 1]), MUDBROOK)).toBeNull();
+  });
+
+  it("doesn't change the state it was given", () => {
+    const game = deepFreeze(builtUp([1, 1]));
+
+    expect(() => applyAction(game, "p1", sell(MUDBROOK))).not.toThrow();
+    expect(game.properties[MUDBROOK]!.buildings).toBe(1);
+  });
+
+  it("lowers the rent other players pay", () => {
+    const game = withRolls(builtUp([2, 2]), [1, 2]);
+    const sold = play(game, sell(CLAYTON_ROW), "endTurn").state;
+
+    const { events } = play(sold, "roll");
+
+    expect(events).toContainEqual({
+      type: "payment",
+      from: "p2",
+      to: "p1",
+      amount: tile(CLAYTON_ROW).rent[1],
+      reason: "rent",
+      tileIndex: CLAYTON_ROW,
+    });
+  });
+});
+
+describe("selling evenly", () => {
+  const builtUp = (blue: number[]) =>
+    withSets((g) => LIGHT_BLUE.forEach((index, i) => (g.properties[index]!.buildings = blue[i]!)));
+
+  it("rejects selling from a tile with fewer buildings than the rest of its set", () => {
+    const state = builtUp([2, 2, 1]);
+
+    expect(actionRejection(state, "p1", sell(LAGOON_STREET))).toEqual({
+      code: "notAllowed",
+      reason: "Sell from Seabreeze and Coral Bay first: houses come down evenly across a set",
+    });
+    expect(actionRejection(state, "p1", sell(SEABREEZE))).toBeNull();
+  });
+
+  it("needs every hotel in the set sold before a house", () => {
+    const state = builtUp([HOTEL, 4, HOTEL]);
+
+    expect(actionRejection(state, "p1", sell(CORAL_BAY))?.reason).toBe(
+      "Sell from Seabreeze and Lagoon Street first: houses come down evenly across a set",
+    );
+  });
+
+  it("lists only the tiles that can come down next", () => {
+    expect(actionTiles(builtUp([2, 1, 2]), "p1", "sellBuilding")).toEqual([SEABREEZE, LAGOON_STREET]);
+    expect(actionTiles(builtUp([1, 1, 1]), "p1", "sellBuilding")).toEqual(LIGHT_BLUE);
+  });
+});
+
+describe("selling is rejected", () => {
+  it("on a tile with no buildings", () => {
+    expect(actionRejection(withSets(), "p1", sell(MUDBROOK))?.reason).toBe("Mudbrook has no houses to sell");
+  });
+
+  it("on someone else's tile", () => {
+    const state = withSets((g) => {
+      giveSet(g, "p2", groupTiles("pink"));
+      for (const index of groupTiles("pink")) g.properties[index]!.buildings = 1;
+    });
+
+    expect(actionRejection(state, "p1", sell(groupTiles("pink")[0]!))?.reason).toBe("You don't own Rosewood");
+    expect(actionTiles(state, "p1", "sellBuilding")).toEqual([]);
+  });
+
+  it("on stations, utilities and other tiles", () => {
+    const state = withSets((g) => (g.properties[NORTH_STATION]!.owner = "p1"));
+
+    expect(actionRejection(state, "p1", sell(NORTH_STATION))?.reason).toBe(
+      "North Station can't have houses: only colour properties can",
+    );
+    expect(actionRejection(state, "p1", sell(START))?.code).toBe("notAllowed");
+  });
+
+  it("while a buy decision is open, or on another player's turn", () => {
+    const built = (setup: (g: GameState) => void) =>
+      withSets((g) => {
+        for (const index of BROWN) g.properties[index]!.buildings = 1;
+        setup(g);
+      });
+
+    expect(
+      actionRejection(built((g) => (g.turn.stage = { type: "awaitingBuyDecision", tileIndex: 11 })), "p1", sell(MUDBROOK))
+        ?.code,
+    ).toBe("wrongStage");
+    expect(actionRejection(built((g) => (g.currentPlayerIndex = 1)), "p1", sell(MUDBROOK))?.code).toBe("notYourTurn");
+  });
+});
+
+describe("available selling", () => {
+  it("is offered only when the player has a building", () => {
+    expect(availableActions(withSets(), "p1")).toEqual(["endTurn", "build"]);
+    const built = withSets((g) => (g.properties[MUDBROOK]!.buildings = 1));
+    expect(availableActions(built, "p1")).toEqual(["endTurn", "build", "sellBuilding"]);
   });
 });
