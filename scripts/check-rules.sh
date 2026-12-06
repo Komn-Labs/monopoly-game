@@ -15,10 +15,12 @@ problem() {
 }
 
 # Rule 3: every cash change goes through transfer()/payFee() in rules/money.ts.
-# Tests may set cash directly to build a situation.
+# Tests may set cash directly to build a situation. client/src/game/eventQueue.ts
+# replays the engine's `payment` events onto a display copy (the "view"), which
+# is replaced by the engine's own state when playback ends: it decides nothing.
 hits=$(grep -rnE '\.cash[[:space:]]*([-+*/]=|=[^=])|\.cash(\+\+|--)' shared/src client/src server/src \
   --include='*.ts' --include='*.tsx' \
-  | grep -vE '^shared/src/rules/money\.ts:|\.test\.tsx?:|^shared/src/testUtils\.ts:' || true)
+  | grep -vE '^shared/src/rules/money\.ts:|\.test\.tsx?:|^shared/src/testUtils\.ts:|^client/src/game/eventQueue\.ts:' || true)
 [ -n "$hits" ] && problem "Cash changed outside rules/money.ts: use transfer() or payFee()" "$hits"
 
 # Rule 4: game randomness comes from state.rng (rollGameDice, nextRandom, shuffle).
