@@ -1,0 +1,62 @@
+import { useEffect } from "react";
+import { BOARD, CARDS, DECK_NAMES, getPlayer, type GameState } from "@game/shared";
+import { tileIcon } from "../board/theme.js";
+import type { DrawnCard } from "../game/useLocalGame.js";
+
+interface CardPopupProps {
+  card: DrawnCard;
+  view: GameState;
+  /** How long until the game continues by itself, for the countdown bar. */
+  autoMs: number;
+  onDismiss: () => void;
+  /** False while another dialog is open on top, so Escape closes only that one. */
+  escapeCloses?: boolean;
+}
+
+/** The card just drawn. The game waits for OK (or a few seconds) before playing its effect. */
+export function CardPopup({ card, view, autoMs, onDismiss, escapeCloses = true }: CardPopupProps) {
+  useEffect(() => {
+    if (!escapeCloses) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onDismiss();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onDismiss, escapeCloses]);
+
+  const player = getPlayer(view, card.playerId);
+  const text = CARDS[card.deck][card.cardId]?.text ?? "";
+  const deckName = DECK_NAMES[card.deck];
+  const deckTile = BOARD.find((tile) => tile.type === card.deck);
+  const icon = deckTile ? tileIcon(deckTile) : null;
+
+  return (
+    <div className="dialog-backdrop">
+      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="card-popup-title" aria-describedby="card-popup-text">
+        {player && (
+          <p className="dialog__lead">
+            <span className="turn__dot" style={{ background: player.color }} aria-hidden />
+            <span>
+              <strong>{player.name}</strong> drew a card
+            </span>
+          </p>
+        )}
+        <div className={`game-card game-card--${card.deck}`}>
+          <h2 className="game-card__deck" id="card-popup-title">
+            {icon && <span aria-hidden>{icon} </span>}
+            {deckName}
+          </h2>
+          <p className="game-card__text" id="card-popup-text">
+            {text}
+          </p>
+        </div>
+        <button className="roll-button" style={{ background: player?.color }} autoFocus onClick={onDismiss}>
+          OK
+        </button>
+        <div className="card-timer" aria-hidden>
+          <div className="card-timer__bar" style={{ animationDuration: `${autoMs}ms` }} />
+        </div>
+      </div>
+    </div>
+  );
+}

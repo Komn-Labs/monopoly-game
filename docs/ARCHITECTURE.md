@@ -168,7 +168,7 @@ badges and property chips, read from the view) with its pure helpers in
 
 `client/src/dialogs/`: `BuyDialog.tsx` (opens when the engine waits for a buy
 decision and no events are playing), `TileDetails.tsx` (opens on a click on a
-tile or a property chip), `TileCard.tsx` (a tile's price and rent table) and
+tile or a property chip), `CardPopup.tsx` (the card being drawn), `TileCard.tsx` (a tile's price and rent table) and
 `tileInfo.ts` (the rows and sentences these show, tested). The board takes
 `properties` (owner bands) and `onTileClick` (tiles become buttons).
 
@@ -181,6 +181,10 @@ tile or a property chip), `TileCard.tsx` (a tile's price and rent table) and
   logs a console warning if they differ. A client test replays thousands of
   random engine actions and requires no difference.
 - Buttons come from `availableActions` and are hidden while events play.
+- **Cards pause playback.** After a `drewCard` event the hook shows the card
+  (`card`, `dismissCard`) and waits (`game/pause.ts`: OK, Escape or
+  `CARD_MS`) before playing the events after it, so the card is read before
+  its effect.
 - The seed is shown on screen and logged; `?seed=abc` in the address replays a
   game. A saved game that can't be read (e.g. after a state change) is dropped.
 
