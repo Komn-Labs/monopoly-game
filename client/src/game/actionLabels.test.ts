@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createGame, tileNamed, type GameState } from "@game/shared";
-import { actionLabel, jailAttempt, jailPrompt, nextStep, shortcutAction } from "./actionLabels.js";
+import { actionLabel, jailAttempt, jailPrompt, nextStep, shortcutAction, taxInfoLines } from "./actionLabels.js";
 
 const game = createGame({
   players: [
@@ -79,20 +79,21 @@ describe("nextStep", () => {
     expect(nextStep(at({ stage: { type: "awaitingEndTurn" } }, jailed(0)))).toBe("You're in jail now. End your turn.");
   });
 
-  it("explains the Income Tax choice and which is cheaper", () => {
+  it("explains the Income Tax choice without giving the amount away", () => {
     const onTax = (incomeThisRound: number) =>
       at({ stage: { type: "awaitingTaxChoice", tileIndex: tileNamed("Income Tax") } }, {
         ...game,
         players: game.players.map((p) => (p.id === "a" ? { ...p, incomeThisRound } : p)),
       });
-    expect(nextStep(onTax(480))).toBe(
-      "Income Tax: pay $200, or 10% of the $480 you received since your last turn ($48); 10% is cheaper.",
-    );
-    expect(nextStep(onTax(2500))).toBe(
-      "Income Tax: pay $200, or 10% of the $2,500 you received since your last turn ($250); $200 is cheaper.",
-    );
+    const line = "Income Tax: pay $200, or 10% of what you received since your last turn. Think back: which costs less?";
+    expect(nextStep(onTax(480))).toBe(line);
+    expect(nextStep(onTax(2500))).toBe(line);
     expect(actionLabel("payTaxFlat", onTax(480))).toBe("Pay $200");
-    expect(actionLabel("payTaxPercent", onTax(480))).toBe("Pay 10% of income ($48)");
+    expect(actionLabel("payTaxPercent", onTax(480))).toBe("Pay 10% of income");
+    const info = taxInfoLines(200, 10).map((l) => l.text);
+    expect(info[0]).toBe("10% of all the money you received since the end of your last turn.");
+    expect(info.at(-1)).toBe("10% costs less than $200 if you received less than $2,000.");
+    expect(info.join(" ")).not.toContain("$480");
   });
 
   it("says a player on holiday misses their next turn", () => {
