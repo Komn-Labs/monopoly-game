@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **27 of 66 steps done.**
+*Updated 6 December 2026.* **28 of 66 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -54,13 +54,15 @@ How we get from today's board demo to a finished online multiplayer game.
   every step. **3.1** done: the engine builds houses and hotels (whole set,
   nothing mortgaged, evenly, paying the house cost), with tile actions
   (`{ type: "build", tileIndex }`) and `actionTiles`. **3.2** done: selling
-  houses and hotels back for half the house cost, evenly. No building
+  houses and hotels back for half the house cost, evenly. **3.3** done:
+  mortgaging any owned tile without buildings in its set (50% of the price)
+  and paying it off (55%). The engine part of Phase 3 is complete; no
   controls on screen until 3.5.
 - 🧪 **Game checker** (added between 3.1 and 3.2): `npm run check:games`
   plays whole random games and checks every action and that every feature
   happens; a pre-commit hook and CI run it with the tests. Each step from now
   on also teaches it the step's new events (see CLAUDE.md).
-- 🔜 **Next: 3.3, mortgage and unmortgage (engine).**
+- 🔜 **Next: 3.5, the Manage properties screen** (3.4 was done early).
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -90,7 +92,7 @@ game" goes back to the setup screen with the same players filled in.
 | 0 | Foundation | – | 6 / 6 ✅ | Board and dice demo in the browser ✅ |
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
-| 3 | Building and mortgages | M | 3 / 6 | Houses, hotels, mortgages work |
+| 3 | Building and mortgages | M | 4 / 6 | Houses, hotels, mortgages work |
 | 4 | Auctions and trading | L | 0 / 5 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
 | 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
@@ -428,7 +430,7 @@ game" goes back to the setup screen with the same players filled in.
     hotel … (4 houses left)". Random players now build and sell (about 1,700
     of each per check). Deep run: 270 games, 514,077 actions, no problems.
   - Achieve: cash and building counts are correct; tested.
-- [ ] **3.3 Mortgage and unmortgage (engine)**
+- [x] **3.3 Mortgage and unmortgage (engine)**
   - Build: mortgage only with no buildings in the set; get 50% of the price;
     pay back 55% to unmortgage.
   - How: `rules/mortgage.ts`. `mortgage`: a tile you own (stations and
@@ -439,6 +441,19 @@ game" goes back to the setup screen with the same players filled in.
     reasons `mortgage` and `unmortgage`. Rent is already waived on mortgaged
     tiles (3.4), and a whole set still doubles rent with one tile mortgaged.
     `viewDifferences` compares `mortgaged`.
+  - Done: `rules/mortgage.ts` (`checkMortgage`, `mortgage`, `checkUnmortgage`,
+    `unmortgage`), `unmortgageCost` in `board.ts`, 24 tests in
+    `mortgage.test.ts` (amounts and rounding, stations and utilities, any cash
+    to mortgage, cash needed to unmortgage, "Sell the houses on … first", no
+    rent while mortgaged, double rent kept on the rest of the set, no building
+    until paid off). Log: "Red mortgaged North Station for $100", "Red paid
+    $110 to unmortgage North Station". The game checker knows the new events,
+    "no rent on a mortgaged tile" now has to happen (it did, about 1,000
+    times), and two gaps found by breaking rules on purpose are closed: it
+    works out mortgage, payoff and sale amounts itself from "Rule decisions"
+    instead of asking the engine, and checks that a player's own spending
+    (buy, build, unmortgage, fine) never leaves them below $0. Deep run: 270
+    games, 1,002,305 actions, no problems.
   - Achieve: tested, including "can't mortgage with buildings".
 - [x] **3.4 Rent with buildings (engine)** (done early, in step 1.6)
   - Build: rent from the rent table by building count; no rent on mortgaged tiles.

@@ -20,6 +20,7 @@ import { clonePlain } from "./clone.js";
 import { JAIL_FINE } from "./config.js";
 import { build, checkBuild, checkSellBuilding, sellBuilding } from "./rules/building.js";
 import { buy, checkBuy, decline, pendingPurchase } from "./rules/buying.js";
+import { checkMortgage, checkUnmortgage, mortgage, unmortgage } from "./rules/mortgage.js";
 import { payJailFine, useJailCard } from "./rules/jail.js";
 import { roll } from "./rules/roll.js";
 import { endTurn } from "./rules/turn.js";
@@ -85,6 +86,16 @@ const RULES: ActionRules = {
     check: (state, player, action) => checkSellBuilding(state, player, action.tileIndex),
     run: (draft, player, action) => sellBuilding(draft, player, action.tileIndex),
   },
+  mortgage: {
+    stages: ["awaitingRoll", "awaitingEndTurn"],
+    check: (state, player, action) => checkMortgage(state, player, action.tileIndex),
+    run: (draft, player, action) => mortgage(draft, player, action.tileIndex),
+  },
+  unmortgage: {
+    stages: ["awaitingRoll", "awaitingEndTurn"],
+    check: (state, player, action) => checkUnmortgage(state, player, action.tileIndex),
+    run: (draft, player, action) => unmortgage(draft, player, action.tileIndex),
+  },
 };
 
 const ACTION_LABELS: Record<GameActionType, string> = {
@@ -96,6 +107,8 @@ const ACTION_LABELS: Record<GameActionType, string> = {
   endTurn: "end your turn",
   build: "build",
   sellBuilding: "sell a building",
+  mortgage: "mortgage",
+  unmortgage: "unmortgage",
 };
 
 const STAGE_LABELS: Record<StageType, string> = {

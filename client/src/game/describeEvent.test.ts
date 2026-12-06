@@ -44,6 +44,8 @@ describe("describeEvent", () => {
       { type: "soldBuilding", playerId: "r", tileIndex: 1, buildings: 4, amount: 25 },
       "Red sold the hotel on Mudbrook for $25 (4 houses left)",
     ],
+    [{ type: "mortgaged", playerId: "r", tileIndex: 5, amount: 100 }, "Red mortgaged North Station for $100"],
+    [{ type: "unmortgaged", playerId: "r", tileIndex: 5, cost: 110 }, "Red paid $110 to unmortgage North Station"],
     [
       { type: "rentWaived", playerId: "r", ownerId: "b", tileIndex: 5, reason: "mortgaged" },
       "No rent on North Station: it's mortgaged",
@@ -110,6 +112,11 @@ describe("describeEvent", () => {
 
     it("leaves building costs to the built event", () => {
       expect(describeEvent({ type: "payment", from: "r", to: "bank", amount: 50, reason: "building" }, state)).toBeNull();
+    });
+
+    it("leaves mortgage money to the mortgaged and unmortgaged events", () => {
+      expect(describeEvent({ type: "payment", from: "bank", to: "r", amount: 100, reason: "mortgage" }, state)).toBeNull();
+      expect(describeEvent({ type: "payment", from: "r", to: "bank", amount: 110, reason: "unmortgage" }, state)).toBeNull();
     });
 
     it("leaves building sales to the soldBuilding event", () => {

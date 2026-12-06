@@ -18,7 +18,11 @@ export type GameAction =
   /** Build one house on a tile (or a hotel, on a tile with 4 houses). */
   | { type: "build"; tileIndex: number }
   /** Sell one house back to the bank (a hotel goes back to 4 houses). */
-  | { type: "sellBuilding"; tileIndex: number };
+  | { type: "sellBuilding"; tileIndex: number }
+  /** Mortgage a tile to the bank for half its price. */
+  | { type: "mortgage"; tileIndex: number }
+  /** Pay off a tile's mortgage (55% of its price). */
+  | { type: "unmortgage"; tileIndex: number };
 
 export type GameActionType = GameAction["type"];
 
@@ -37,7 +41,7 @@ export const TURN_ACTION_TYPES: readonly TurnActionType[] = [
   "endTurn",
 ];
 
-export const TILE_ACTION_TYPES: readonly TileActionType[] = ["build", "sellBuilding"];
+export const TILE_ACTION_TYPES: readonly TileActionType[] = ["build", "sellBuilding", "mortgage", "unmortgage"];
 
 export const GAME_ACTION_TYPES: readonly GameActionType[] = [...TURN_ACTION_TYPES, ...TILE_ACTION_TYPES];
 
@@ -61,7 +65,9 @@ export type PaymentReason =
   | "card"
   | "holidayPot"
   | "building"
-  | "buildingSale";
+  | "buildingSale"
+  | "mortgage"
+  | "unmortgage";
 
 export type JailReason = "threeDoubles" | "goToJailTile" | "card";
 
@@ -86,6 +92,10 @@ export type GameEvent =
   | { type: "built"; playerId: PlayerId; tileIndex: number; buildings: number; cost: number }
   /** A house or hotel was sold back: `buildings` is the tile's new count (a hotel leaves 4 houses). */
   | { type: "soldBuilding"; playerId: PlayerId; tileIndex: number; buildings: number; amount: number }
+  /** A tile was mortgaged: the owner got `amount` and it charges no rent until unmortgaged. */
+  | { type: "mortgaged"; playerId: PlayerId; tileIndex: number; amount: number }
+  /** A tile's mortgage was paid off for `cost`. */
+  | { type: "unmortgaged"; playerId: PlayerId; tileIndex: number; cost: number }
   | { type: "rentWaived"; playerId: PlayerId; ownerId: PlayerId; tileIndex: number; reason: RentWaivedReason }
   | { type: "drewCard"; playerId: PlayerId; deck: CardDeck; cardId: number }
   | { type: "wentToJail"; playerId: PlayerId; reason: JailReason }

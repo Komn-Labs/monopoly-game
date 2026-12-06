@@ -44,6 +44,12 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
       if (property) property.buildings = event.buildings;
       break;
     }
+    case "mortgaged":
+    case "unmortgaged": {
+      const property = next.properties[event.tileIndex];
+      if (property) property.mortgaged = event.type === "mortgaged";
+      break;
+    }
     case "wentToJail": {
       const p = player(event.playerId);
       if (p) {
@@ -128,6 +134,7 @@ export function viewDifferences(view: GameState, truth: GameState): string[] {
   for (const [index, real] of Object.entries(truth.properties)) {
     note(`owner of tile ${index}`, view.properties[Number(index)]?.owner, real.owner);
     note(`buildings on tile ${index}`, view.properties[Number(index)]?.buildings, real.buildings);
+    note(`mortgage on tile ${index}`, view.properties[Number(index)]?.mortgaged, real.mortgaged);
   }
   return diffs;
 }
