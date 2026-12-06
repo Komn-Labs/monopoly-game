@@ -921,3 +921,73 @@ button.chip:focus-visible {
   outline: 2px solid #2f5bd3;
   outline-offset: 1px;
 }
+
+/* ---------- Card pop-up ---------- */
+
+.game-card {
+  width: 17em;
+  min-height: 10em;
+  padding: 1em 1.2em 1.3em;
+  border-radius: 12px;
+  border: 3px solid currentColor;
+  background: #fff;
+  text-align: center;
+  box-shadow: 0 0.3em 0.8em rgb(0 0 0 / 0.15);
+  animation: card-flip 0.35s ease-out;
+}
+
+.game-card--chance {
+  color: #6d28d9;
+  background: #f5f0ff;
+}
+
+.game-card--chest {
+  color: #a16207;
+  background: #fff8e6;
+}
+
+.game-card__deck {
+  margin: 0 0 0.6em;
+  font-size: 1.1em;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.game-card__text {
+  margin: 0;
+  font-size: 1.25em;
+  line-height: 1.4;
+  color: #1f2330;
+}
+
+@keyframes card-flip {
+  from { transform: perspective(40em) rotateY(80deg); opacity: 0; }
+  to { transform: perspective(40em) rotateY(0); opacity: 1; }
+}
+
+/* Shrinks while the game waits; when it's gone the card's effect plays by itself. */
+.card-timer {
+  width: 12em;
+  height: 0.3em;
+  border-radius: 999px;
+  background: #e2e6ee;
+  overflow: hidden;
+}
+
+.card-timer__bar {
+  height: 100%;
+  background: #8a93a8;
+  transform-origin: left;
+  animation: card-timer linear forwards;
+}
+
+@keyframes card-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-card {
+    animation: none;
+  }
+}

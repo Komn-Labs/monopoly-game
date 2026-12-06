@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **21 of 66 steps done.**
+*Updated 6 December 2026.* **22 of 66 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -46,8 +46,8 @@ How we get from today's board demo to a finished online multiplayer game.
 - 🔜 **Phase 2, Local game screen**: 2.1–2.5 done (the real engine runs in
   the browser; players are chosen on a setup screen; a side panel shows
   everyone's cash and properties; a Buy dialog shows the tile card; owned
-  tiles are marked and any tile can be clicked for details).
-  **Next: 2.6, the card pop-up.**
+  tiles are marked and any tile can be clicked for details; drawn cards pop
+  up before their effect). **Next: 2.7, jail controls.**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -59,10 +59,12 @@ unowned tile opens a Buy dialog with the tile's card (price, rent table, house
 cost); without enough cash, Buy is disabled and the engine says why. Owned
 tiles have a band in the owner's colour; clicking a tile (or a property in the
 panel) shows its card, owner, rent now and mortgage value, or what the tile
-does. The game is saved in the
+does. A drawn Surprise or Treasure card pops up first; its effect (moving,
+paying) plays after OK, or by itself after 6 seconds. The game is saved in the
 browser, so a refresh keeps it; "New game" goes back to the setup screen with
 the same players filled in.
-Cards appear only in the log until 2.6.
+Still to come in Phase 2: jail labels (2.7), the full action bar (2.8) and
+the log in the side panel (2.9).
 
 ## Overview
 
@@ -70,7 +72,7 @@ Cards appear only in the log until 2.6.
 | --- | --- | --- | --- | --- |
 | 0 | Foundation | – | 6 / 6 ✅ | Board and dice demo in the browser ✅ |
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
-| 2 | Local game screen | M | 5 / 9 🔜 | Basic game playable in one browser |
+| 2 | Local game screen | M | 6 / 9 🔜 | Basic game playable in one browser |
 | 3 | Building and mortgages | M | 1 / 6 | Houses, hotels, mortgages work |
 | 4 | Auctions and trading | L | 0 / 5 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
@@ -263,12 +265,17 @@ Cards appear only in the log until 2.6.
     amounts come from the engine: `rentFor` and a new `mortgageValue(tile)` in
     `shared/src/board.ts`, ready for Phase 3.
   - Achieve: anyone can see who owns what and what rent it charges.
-- [ ] **2.6 Card pop-up**
+- [x] **2.6 Card pop-up**
   - Build: shows the drawn Surprise or Treasure card and its effect.
   - How: on a `drewCard` event, pause the queue and show
     `DECK_NAMES[deck]` and `CARDS[deck][cardId].text`. Continue on OK, or by
     itself after a few seconds. The events after it (moving, paying) play only
     after that.
+  - Done: `dialogs/CardPopup.tsx` (deck name and icon, card text, OK, a bar
+    counting down). `useLocalGame` waits on `game/pause.ts` (OK, Escape, or
+    6 seconds, `CARD_MS`), tested with fake timers. Checked in the browser:
+    while the card is up, positions and cash are still the old ones, buttons
+    are disabled; afterwards the screen matches the engine.
   - Achieve: the player sees the card before its effect happens.
 - [ ] **2.7 Jail controls**
   - Build: Pay fine, Use card and Roll for doubles buttons while in jail.

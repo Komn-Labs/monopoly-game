@@ -14,6 +14,7 @@ import {
   getCurrentPlayer,
   randomSeed,
   rollDice,
+  type CardDeck,
   type DiceRoll,
   type GameAction,
   type GameActionType,
@@ -23,6 +24,7 @@ import {
 } from "@game/shared";
 import { describeEvent } from "./describeEvent.js";
 import { applyEventToView, hopPath, viewDifferences, withPosition } from "./eventQueue.js";
+import { startPause, type Pause } from "./pause.js";
 
 export interface LogEntry {
   id: number;
@@ -39,6 +41,15 @@ const STEP_MS = 160;
 /** Long moves (cards sending you across the board) hop faster, to take at most this long. */
 const MAX_MOVE_MS = 2400;
 const MAX_LOG = 8;
+/** A drawn card stays up this long unless the player clicks OK first. */
+export const CARD_MS = 6000;
+
+/** The card on screen while playback waits for it to be read. */
+export interface DrawnCard {
+  playerId: string;
+  deck: CardDeck;
+  cardId: number;
+}
 
 interface SavedGame {
   version: number;
@@ -118,6 +129,9 @@ export interface LocalGamePlaying {
   log: LogEntry[];
   error: string | null;
   seed: string;
+  /** A card just drawn: playback waits until it is dismissed (or times out). */
+  card: DrawnCard | null;
+  dismissCard: () => void;
   act: (type: GameActionType) => Promise<void>;
   /** Leave this game and go back to the setup screen. */
   leaveGame: () => void;
@@ -134,6 +148,7 @@ export function useLocalGame(): LocalGame {
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [card, setCard] = useState<DrawnCard | null>(null);
 
   // Refs give the async playback current values. `playback` changes whenever
   // playback must stop (new game, page closed); a running loop then exits.
@@ -142,6 +157,7 @@ export function useLocalGame(): LocalGame {
   const busyRef = useRef(false);
   const playback = useRef(0);
   const logId = useRef(0);
+  const cardPause = useRef<Pause | null>(null);
 
   useEffect(() => {
     if (game) console.info(`Game seed: ${game.seed} (add ?seed=${game.seed} to the address to replay it)`);
@@ -156,6 +172,7 @@ export function useLocalGame(): LocalGame {
   useEffect(
     () => () => {
       playback.current++;
+      cardPause.current?.dismiss();
     },
     [],
   );
@@ -201,6 +218,17 @@ export function useLocalGame(): LocalGame {
         addLog(event, shown);
         shown = applyEventToView(shown, event);
         setView(shown);
+
+        // Show the card and hold its effects (the events after it) until it's read.
+        if (event.type === "drewCard") {
+          const pause = startPause(CARD_MS);
+          cardPause.current = pause;
+          setCard({ playerId: event.playerId, deck: event.deck, cardId: event.cardId });
+          await pause.done;
+          cardPause.current = null;
+          if (stopped()) return false;
+          setCard(null);
+        }
       }
 
       if (import.meta.env.DEV) {
@@ -253,6 +281,8 @@ export function useLocalGame(): LocalGame {
   /** Show `next` (or the setup screen for null) with nothing playing and a clear log. */
   const switchTo = useCallback((next: SavedGame | null) => {
     playback.current++; // stop any playback in progress
+    cardPause.current?.dismiss();
+    setCard(null);
     gameRef.current = next;
     busyRef.current = false;
     setGame(next);
@@ -263,6 +293,8 @@ export function useLocalGame(): LocalGame {
     setLog([]);
     setError(null);
   }, []);
+
+  const dismissCard = useCallback(() => cardPause.current?.dismiss(), []);
 
   const startGame = useCallback((players: NewPlayer[]) => switchTo(newGame(players)), [switchTo]);
 
@@ -287,6 +319,8 @@ export function useLocalGame(): LocalGame {
     log,
     error,
     seed: game.seed,
+    card,
+    dismissCard,
     act,
     leaveGame,
   };
