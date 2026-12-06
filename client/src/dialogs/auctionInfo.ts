@@ -68,20 +68,29 @@ export function cannotBid(state: GameState, playerId: PlayerId): string | null {
 }
 
 /**
- * Who is bidding when nobody has picked: the next player in turn order after
+ * The next player in turn order after `afterId` who can bid, going round the
+ * table (and ending on `afterId` itself if nobody else can). Null when
+ * nobody can.
+ */
+export function nextBidder(state: GameState, afterId: PlayerId): PlayerId | null {
+  const { players } = state;
+  const from = players.findIndex((p) => p.id === afterId);
+  for (let step = 1; step <= players.length; step++) {
+    const player = players[(from + step + players.length) % players.length]!;
+    if (!player.bankrupt && cannotBid(state, player.id) === null) return player.id;
+  }
+  return null;
+}
+
+/**
+ * Whose bid it is when nobody has passed: the next player in turn order after
  * the leader (or after the player whose turn it is, before the first bid) who
- * can bid. Null when nobody can.
+ * can bid. Null when nobody can, or there is no auction.
  */
 export function defaultBidder(state: GameState): PlayerId | null {
   const auction = pendingAuction(state);
   if (!auction) return null;
-  const { players } = state;
-  const from = auction.highBidderId === null ? state.currentPlayerIndex : players.findIndex((p) => p.id === auction.highBidderId);
-  for (let step = 1; step <= players.length; step++) {
-    const player = players[(from + step) % players.length]!;
-    if (!player.bankrupt && cannotBid(state, player.id) === null) return player.id;
-  }
-  return null;
+  return nextBidder(state, auction.highBidderId ?? state.players[state.currentPlayerIndex]!.id);
 }
 
 /** A short name for a player's round token: "Ann" is A, "Mixed Tom" is MT, "Player 2" is P2. */

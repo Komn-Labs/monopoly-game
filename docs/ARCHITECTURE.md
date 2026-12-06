@@ -210,7 +210,7 @@ board and in the panel (`game/fullSets.ts`, `game/useNewFullSets.ts`).
 `GameLog.tsx` (newest first, a heading per turn) is not shown during play; the
 log is kept and saved for the winner screen (step 5.4). `client/src/game/format.ts` formats money (`$1,500`, `−$40`).
 
-`client/src/dialogs/`: `AuctionDialog.tsx` (the auction: the player in front with the price, a countdown, round tokens saying who bids, three raise buttons, the tile card; amounts, refusals and the next bidder from `auctionInfo.ts`), `BuyDialog.tsx` (opens when the engine waits for a buy
+`client/src/dialogs/`: `AuctionDialog.tsx` (the auction: the player in front with the price, a countdown, whose bid it is with a Pass link, three raise buttons, the tile card; amounts, refusals and the next bidder from `auctionInfo.ts`; only the countdown ends it, there is no end button), `BuyDialog.tsx` (opens when the engine waits for a buy
 decision and no events are playing), `manageInfo.ts`
 (the current player's tiles and their build, sell and mortgage buttons), `TileDetails.tsx` (opens on a click on a
 tile or a property card; on the current player's own tile it also shows that

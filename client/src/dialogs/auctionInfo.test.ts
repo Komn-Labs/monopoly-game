@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createGame, type GameAction, type GameState } from "@game/shared";
-import { auctionStatus, cannotBid, defaultBidder, initial, quickBids } from "./auctionInfo.js";
+import { auctionStatus, cannotBid, defaultBidder, initial, nextBidder, quickBids } from "./auctionInfo.js";
 
 const players = [
   { id: "a", name: "Ann", color: "#f00" },
@@ -126,6 +126,33 @@ describe("defaultBidder", () => {
 
     expect(defaultBidder(state)).toBeNull();
     expect(defaultBidder(createGame({ players, seed: "none" }))).toBeNull();
+  });
+});
+
+describe("nextBidder", () => {
+  it("goes round the table from the given player", () => {
+    const state = auction();
+
+    expect(nextBidder(state, "a")).toBe("b");
+    expect(nextBidder(state, "b")).toBe("c");
+    expect(nextBidder(state, "c")).toBe("a");
+  });
+
+  it("skips the leader, who can't bid against themselves", () => {
+    const state = act(auction(), "b", { type: "bid", amount: 20 });
+
+    expect(nextBidder(state, "a")).toBe("c");
+    expect(nextBidder(state, "c")).toBe("a");
+  });
+
+  it("is the player themselves when nobody else can bid, and null when nobody can", () => {
+    const state = auction();
+    state.players[1]!.cash = 0;
+    state.players[2]!.cash = 0;
+    expect(nextBidder(state, "a")).toBe("a");
+
+    state.players[0]!.cash = 0;
+    expect(nextBidder(state, "a")).toBeNull();
   });
 });
 

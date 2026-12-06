@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { actionRejection, type GameState, type PlayerId } from "@game/shared";
+import type { GameState, PlayerId } from "@game/shared";
 import { GROUP_COLORS, tileIcon } from "../board/theme.js";
 import { formatMoney } from "../game/format.js";
-import { auctionStatus, cannotBid, defaultBidder, initial, quickBids } from "./auctionInfo.js";
+import { auctionStatus, cannotBid, defaultBidder, initial, nextBidder, quickBids } from "./auctionInfo.js";
 import { TileCard } from "./TileCard.js";
 
 interface AuctionDialogProps {
@@ -13,7 +13,6 @@ interface AuctionDialogProps {
   /** How long without a new bid ends the auction, for the countdown. */
   countdownMs: number;
   onBid: (playerId: PlayerId, amount: number) => void;
-  onClose: () => void;
 }
 
 /** Whole seconds left of `ms`, counting down from the moment `round` changes. */
@@ -33,13 +32,15 @@ function useSecondsLeft(round: string, ms: number): number {
  * The auction for a declined tile. On the left the price and the player in
  * front (it changes whenever someone bids more, and the last raise shows
  * beside it), a countdown, and the bid buttons: each shows the price it would
- * make, with the raise beneath. On one screen anyone can bid, so round tokens
- * say who is bidding (the next player in line is picked for you). On the right
+ * make, with the raise beneath. On one screen anyone can bid, so the buttons
+ * bid for the next player in line, named above them ("Pass" hands the bid on
+ * to the next one). There is no button to end it: when the countdown ends, the
+ * highest bidder gets the tile, and with no bid nobody does. On the right
  * the tile's own card with its rents. What works, and why not, comes from the
  * engine. Each new bid restarts the countdown; when it ends the hook closes
  * the auction.
  */
-export function AuctionDialog({ state, busy, countdownMs, onBid, onClose }: AuctionDialogProps) {
+export function AuctionDialog({ state, busy, countdownMs, onBid }: AuctionDialogProps) {
   const [picked, setPicked] = useState<PlayerId | null>(null);
   const status = auctionStatus(state);
   const highBid = status?.highBid ?? 0;
@@ -58,14 +59,14 @@ export function AuctionDialog({ state, busy, countdownMs, onBid, onClose }: Auct
   if (!status) return null;
   const { tile, minimum } = status;
 
-  // Whoever was picked, as long as they can still bid; otherwise the next player in line.
+  // Whoever's bid it is: the player who was passed to, as long as they can still bid; otherwise the next in line.
   const bidderId = picked && cannotBid(state, picked) === null ? picked : defaultBidder(state);
   const bidder = state.players.find((p) => p.id === bidderId) ?? null;
+  const afterBidder = bidderId ? nextBidder(state, bidderId) : null;
   const bids = bidder ? quickBids(state, bidder.id) : [];
   const stuck = !bidder ? "Nobody can bid any more" : bids.every((bid) => bid.reason !== null) ? bids[0]?.reason : null;
   const groupColor = tile.type === "property" ? GROUP_COLORS[tile.group] : "#8a93a8";
   const icon = tile.type === "property" ? null : tileIcon(tile);
-  const canClose = actionRejection(state, state.players[state.currentPlayerIndex]!.id, { type: "closeAuction" }) === null;
 
   return (
     <div className="dialog-backdrop">
@@ -113,31 +114,21 @@ export function AuctionDialog({ state, busy, countdownMs, onBid, onClose }: Auct
               </span>
             </div>
 
-            <div className="auction__who">
-              <span className="auction__label">I’m bidding…</span>
-              <span className="auction__tokens" role="group" aria-label="Who is bidding?">
-                {state.players
-                  .filter((p) => !p.bankrupt)
-                  .map((player) => {
-                    const reason = cannotBid(state, player.id);
-                    const chosen = player.id === bidderId;
-                    return (
-                      <button
-                        key={player.id}
-                        className={`auction__token${chosen ? " auction__token--chosen" : ""}`}
-                        style={{ background: player.color }}
-                        disabled={busy || reason !== null}
-                        aria-pressed={chosen}
-                        aria-label={`${player.name}, ${formatMoney(player.cash)}${reason ? `: ${reason}` : ""}`}
-                        title={`${player.name} · ${formatMoney(player.cash)}${reason ? `\n${reason}` : ""}`}
-                        onClick={() => setPicked(player.id)}
-                      >
-                        {initial(player.name)}
-                      </button>
-                    );
-                  })}
-              </span>
-            </div>
+            {bidder && (
+              <p className="auction__turn">
+                <span className="auction__token auction__token--small" style={{ background: bidder.color }} aria-hidden>
+                  {initial(bidder.name)}
+                </span>
+                <span>
+                  <strong>{bidder.name}</strong>’s bid
+                </span>
+                {afterBidder && afterBidder !== bidderId && (
+                  <button className="link-button auction__pass" disabled={busy} onClick={() => setPicked(afterBidder)}>
+                    Pass ›
+                  </button>
+                )}
+              </p>
+            )}
 
             <div className="auction__bids">
               {bids.map((bid) => (
@@ -174,9 +165,6 @@ export function AuctionDialog({ state, busy, countdownMs, onBid, onClose }: Auct
           </div>
         </div>
 
-        <button className="secondary-button auction__close" disabled={busy || !canClose} onClick={onClose}>
-          {leader ? "🔨 Sold! End it now" : "No bids: end it now"}
-        </button>
       </div>
     </div>
   );

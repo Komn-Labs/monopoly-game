@@ -118,13 +118,14 @@ a police van with lights and a siren (switch sound off in the footer).
 Landing on a tile nobody owns offers Buy or "🔨 Auction it" (no "don't buy":
 a tile that isn't bought goes to auction). The auction window shows the tile
 and its rent card, the player in front with the price (and the last raise,
-"+$10"), a countdown bar with "Closing in 7…", round tokens saying who is
-bidding (the next player in line is picked for you) and three buttons that
-show the price they would make over the raise: $112 / +$2, $120 / +$10,
-$210 / +$100. A button the engine refuses is greyed out, with its reason as
-the tooltip. The bar runs 10 seconds and starts again on every new bid; when
-it ends (or when someone clicks "Sold! End it now") the highest bidder pays
-and gets the tile; with no bids the tile stays unsold.
+"+$10"), a countdown bar with "Closing in 7…", whose bid it is (the next
+player in line, with a "Pass ›" link that hands it to the next one) and three
+buttons that show the price they would make over the raise: $112 / +$2,
+$120 / +$10, $210 / +$100. A button the engine refuses is greyed out, with
+its reason as the tooltip. The bar runs 10 seconds and starts again on every
+new bid, and nothing else ends the auction (no end button): when it runs out
+the highest bidder pays and gets the tile, and with no bid nobody does: the
+tile stays unsold.
 Under the buttons a line says what to do next ("Doubles! Roll again."), and
 Space rolls or ends the turn. A game log of every event is kept (newest
 first, a heading per turn, the last 200 entries) but not shown during play:
@@ -741,8 +742,8 @@ with the same players filled in.
     player's quick bids with the engine's refusal reasons, the "Highest bid"
     or reason note under a player's name). Quick bids are +$10, +$50 and +$100
     on the highest bid; there is no typed amount, because 8 seconds is too
-    short to type one. A "Sold! End the auction now" button closes it early.
-    (4.2b below changed the bid amounts, the layout and the countdown to 10 s.)
+    short to type one. (4.2b below changed the bid amounts, the layout, the
+    end button and the countdown to 10 s.)
     The countdown is in `useLocalGame` (`AUCTION_MS`): a timer keyed on
     the stage's highest bid and bidder, so each bid restarts it, and it asks
     the engine for `closeAuction`. `act(action, playerId)` can now act for
@@ -761,7 +762,9 @@ with the same players filled in.
 - [x] **4.2b Auction polish** *(added after a playtest)*
   - Build: no "don't buy": a tile that isn't bought goes to auction; a
     more attractive auction window that shows only the player in front with
-    the price, with bids of 2, 10 and 100.
+    the price, with bids of 2, 10 and 100. Second playtest round: no
+    "end the auction" button (only the time ends it), no "I'm bidding"
+    choice of player.
   - How: engine: `AUCTION_MIN_BID` and `AUCTION_MIN_RAISE` go from $10 to $2
     (the game checker's own copy too). Screen: with auctions on, the decline
     button says "🔨 Auction it" (`actionLabel`, also the "what next" line);
@@ -772,23 +775,32 @@ with the same players filled in.
   - Done: `dialogs/AuctionDialog.tsx` rebuilt. The tile's name with a chip in
     its colour; "Current bid" with the leader's round token, the price
     (popping in on each bid) and the last raise in green beside it; the
-    countdown bar and "Closing in 7… 🔨" (`AUCTION_MS` is now 10 s: picking a
-    bidder takes a click); "I'm bidding…" and a round token per player (in
-    their colour, "P1", "MT": `initial()`; greyed out when the engine says
-    they can't bid, with the reason as the tooltip), the next player in line
-    chosen for you (`defaultBidder`); three buttons showing the new price over
-    the raise ($112 / +$2, $120 / +$10, $210 / +$100); a "Player 1 bids
-    $110" line; the tile's own `TileCard` on the right. No player list. The
-    engine's reason shows under the buttons when nobody can bid. The
-    helper tests (`auctionInfo.test.ts`) were rewritten; eight deliberate bugs in the
-    screen helpers and the engine minimum each failed the tests (and, for
-    the engine one, the checker). Checked in the browser at 1280×800 on a
-    fresh build: "🔨 Auction it" opened the window, +$10 by Player 2, then
-    +$100 by Player 1 (the bidder moved on by itself), the leader line and
-    the price changed, the window closed 10 s later and Player 1 owned the
-    tile for $110; no console errors.
+    countdown bar and "Closing in 7… 🔨" (`AUCTION_MS` is now 10 s); a line
+    saying whose bid it is (a round token in their colour, "P1", "MT":
+    `initial()`, and "Player 2's bid"): the next player in line after the
+    leader, or after the player who declined before the first bid
+    (`defaultBidder`); the three buttons bid for them. A small "Pass ›" hands
+    the bid to the next player who can bid (`nextBidder`, screen only: no
+    engine action), so one player who doesn't want to bid can't hold the
+    others up; it is hidden when nobody else can bid. Three buttons show the
+    new price over the raise ($112 / +$2, $120 / +$10, $210 / +$100); a
+    "Player 1 bids $110" line; the tile's own `TileCard` on the right. No
+    player list, no chooser of who bids and no end button: only the countdown
+    closes the auction (`closeAuction` is still sent by the hook). The
+    engine's reason shows under the buttons when nobody can bid. The helper
+    tests (`auctionInfo.test.ts`) were rewritten; deliberate bugs in the
+    screen helpers (wrong raises, ignored reasons, a bidder order that
+    doesn't go round the table or allows the leader, token names) and the
+    engine minimum each failed the tests (and, for the engine one, the
+    checker). Checked in the browser at 1280×800 on a fresh build, with 2
+    and 3 players: "🔨 Auction it" opened the window with no end button or
+    chooser; +$10 by Player 2 and then +$100 by Player 1 (the bidder moved on
+    by itself); in a 3-player game Pass went Player 2 → 3 → 1; the window
+    closed 10 s after the last bid and the leader owned the tile for their
+    bid; with no bid at all the window closed after 10 s and the tile had no
+    owner; no console errors.
   - Achieve: playing a declined tile into an auction takes no extra
-    decision, and the window is easy to read.
+    decision, the time alone ends it, and the window is easy to read.
 - [ ] **4.3 Trading (engine)**
   - Build: an offer of properties, cash and jail cards both ways; accept,
     decline, counter-offer, cancel. Not allowed: properties in a set with buildings,
