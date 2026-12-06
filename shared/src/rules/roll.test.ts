@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   JAIL_INDEX,
+  LAND_ON_START_BONUS,
   PASS_START_BONUS,
   applyAction,
   availableActions,
@@ -141,10 +142,11 @@ describe("passing Start", () => {
     ]);
   });
 
-  it(`pays $${PASS_START_BONUS} when landing exactly on it`, () => {
-    const { state } = play(withRolls(gameWithP1At(33), [3, 4]), "roll");
+  it(`pays $${LAND_ON_START_BONUS} instead when landing exactly on it`, () => {
+    const { state, events } = play(withRolls(gameWithP1At(33), [3, 4]), "roll");
 
-    expect(state.players[0]).toMatchObject({ position: 0, cash: 1500 + PASS_START_BONUS });
+    expect(state.players[0]).toMatchObject({ position: 0, cash: 1500 + LAND_ON_START_BONUS });
+    expect(events.at(-1)).toEqual({ type: "payment", from: "bank", to: "p1", amount: LAND_ON_START_BONUS, reason: "landedOnStart" });
   });
 
   it("pays nothing when it isn't reached", () => {

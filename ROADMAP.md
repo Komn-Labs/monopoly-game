@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **30 of 66 steps done.**
+*Updated 6 December 2026.* **31 of 67 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -60,8 +60,12 @@ How we get from today's board demo to a finished online multiplayer game.
   hotels and mortgages are drawn on the board. After playtests, building,
   selling and mortgaging moved into the tile's details window (which
   highlights the rent charged now), a "Red's properties" panel took the game
-  log's place, and the Manage dialog went. 262 engine and 130 screen tests
-  pass.
+  log's place, and the Manage dialog went. **3.7** (added after a playtest)
+  done: landing exactly on Start pays $300 (passing it still $200), Holiday
+  ends the turn and skips the player's next one (on doubles it only cancels
+  the extra roll), Income Tax lets the player choose $200 or 10% of the money
+  they received since their last turn, and the two taxes and the Jail corner
+  have their own icons. 273 engine and 141 screen tests pass.
 - 🧪 **Game checker** (added between 3.1 and 3.2): `npm run check:games`
   plays whole random games and checks every action and that every feature
   happens; a pre-commit hook and CI run it with the tests. Each step from now
@@ -524,6 +528,43 @@ with the same players filled in.
     build, 💰 sell, 🏦 mortgage, 🔑 unmortgage) because arrow symbols were
     missing from some fonts. Rechecked in the browser, no console errors.
   - Achieve: the state of every property can be seen from the board.
+- [x] **3.7 Playtest rules: Start, Holiday and Income Tax** *(added after a playtest)*
+  - Build: landing exactly on Start pays $300 instead of $200; landing on
+    Holiday skips the player's next turn (arriving on doubles only cancels
+    the extra roll); on Income Tax the player chooses $200 or 10% of their
+    income this round. Separate icons for the two taxes; a drawn jail
+    for the Jail corner.
+  - How: engine first (`shared/src/rules/move.ts`, `tax.ts`, `turn.ts`), then
+    the checker, then the screen. Income is the money received since the end
+    of the player's last turn (one full round, so rent collected in other
+    players' turns counts); mortgage loans don't count. The owner chose this
+    over "income and spending" (which would tax buying) and over cash.
+  - Done: `LAND_ON_START_BONUS` and a `landedOnStart` payment (also from
+    "Advance to Start" cards). `Player.onHoliday`, set by landing on Holiday
+    without doubles (event `wentOnHoliday` with `missesNextTurn`; the turn
+    ends either way), cleared when `endTurn` skips that
+    player (event `turnSkipped`; several in a row are skipped in turn and
+    it can't loop). Income Tax has `percent: 10`: landing waits at the new
+    stage `awaitingTaxChoice` with actions `payTaxFlat` and `payTaxPercent`
+    (10% of `Player.incomeThisRound`, rounded down, counted in `transfer`
+    and reset when the player's turn ends); Luxury Tax stays a flat $100.
+    The game checker knows all of it (amounts written out from the rule
+    table, its own count of each player's income, the holiday facts in
+    `checkState`), and 12 deliberate bugs (wrong amounts, tax on cash, a
+    mortgage counted as income, no skip, a skip after doubles, no choice, …)
+    each failed both the tests and the checker. Screen: "Pay $200" / "Pay 10%
+    of income" buttons. On the owner's wish the screen never shows the
+    amount or the income: players judge from what they remember receiving,
+    and an ⓘ "How is 10% worked out?" panel (`game/TaxInfo.tsx`,
+    `taxInfoLines`) explains what counts and that 10% costs less below
+    $2,000 received. Also an "On holiday · misses next turn" badge, log
+    sentences, tile explanations, captions ("Pass $200 · Land $300",
+    "$200 or 10%"), 🧾 Income Tax, 💎 Luxury Tax and a barred cell window
+    (`board/JailIcon.tsx`) on Jail. Checked in the browser: Red, with $480
+    income this round, paid 10% ($48), ended the turn, Blue's holiday turn
+    was skipped and Green played; no console errors.
+  - Achieve: each rule works in random games (`npm run check:games`) and in
+    the browser.
 
 **Phase done when:**
 - [x] A player can collect a colour set, build up to hotels and charge hotel rent in the browser.
@@ -727,7 +768,9 @@ These are the defaults we plan to use. The ones marked *setting* can be changed 
 | --- | --- |
 | Starting cash | $1500 *(setting)* |
 | Players | 2–6 *(setting)* |
-| Pass Start | +$200 |
+| Pass Start | +$200; landing exactly on Start +$300 |
+| Income Tax | $200 or 10% (rounded down) of the money received since the end of the player's last turn (not mortgage loans), the player's choice; Luxury Tax $100 |
+| Holiday | Ends the turn; the player misses their next turn, unless they arrived on doubles (then only the extra roll is lost) |
 | Declined property | Goes to auction *(setting)* |
 | Full colour set | Double base rent *(setting)*; still counts if a tile in the set is mortgaged |
 | Station rent | $25 / $50 / $100 / $200 for 1 / 2 / 3 / 4 stations owned (mortgaged ones count) |

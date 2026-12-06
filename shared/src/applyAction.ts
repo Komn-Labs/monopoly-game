@@ -23,6 +23,7 @@ import { buy, checkBuy, decline, pendingPurchase } from "./rules/buying.js";
 import { checkMortgage, checkUnmortgage, mortgage, unmortgage } from "./rules/mortgage.js";
 import { payJailFine, useJailCard } from "./rules/jail.js";
 import { roll } from "./rules/roll.js";
+import { payChosenTax, pendingTax } from "./rules/tax.js";
 import { endTurn } from "./rules/turn.js";
 import type { GameState, Player, PlayerId, TurnStage } from "./types.js";
 
@@ -76,6 +77,16 @@ const RULES: ActionRules = {
     stages: ["awaitingEndTurn"],
     run: (draft) => endTurn(draft),
   },
+  payTaxFlat: {
+    stages: ["awaitingTaxChoice"],
+    check: (state) => (pendingTax(state) ? null : "There is no tax to pay"),
+    run: (draft, player) => payChosenTax(draft, player, "flat"),
+  },
+  payTaxPercent: {
+    stages: ["awaitingTaxChoice"],
+    check: (state) => (pendingTax(state)?.percent !== undefined ? null : "This tax has no percent to choose"),
+    run: (draft, player) => payChosenTax(draft, player, "percent"),
+  },
   build: {
     stages: ["awaitingRoll", "awaitingEndTurn"],
     check: (state, player, action) => checkBuild(state, player, action.tileIndex),
@@ -105,6 +116,8 @@ const ACTION_LABELS: Record<GameActionType, string> = {
   payJailFine: "pay the jail fine",
   useJailCard: "use a jail card",
   endTurn: "end your turn",
+  payTaxFlat: "pay the flat tax",
+  payTaxPercent: "pay the tax as a percent",
   build: "build",
   sellBuilding: "sell a building",
   mortgage: "mortgage",
@@ -114,6 +127,7 @@ const ACTION_LABELS: Record<GameActionType, string> = {
 const STAGE_LABELS: Record<StageType, string> = {
   awaitingRoll: "the dice to be rolled",
   awaitingBuyDecision: "a decision to buy or decline",
+  awaitingTaxChoice: "a choice of how to pay the tax",
   awaitingEndTurn: "the turn to end",
 };
 

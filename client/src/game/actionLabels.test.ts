@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createGame, tileNamed, type GameState } from "@game/shared";
-import { actionLabel, jailAttempt, jailPrompt, nextStep, shortcutAction } from "./actionLabels.js";
+import { actionLabel, jailAttempt, jailPrompt, nextStep, shortcutAction, taxInfoLines } from "./actionLabels.js";
 
 const game = createGame({
   players: [
@@ -77,6 +77,37 @@ describe("nextStep", () => {
   it("says the move is done, or that the player is now in jail", () => {
     expect(nextStep(at({ stage: { type: "awaitingEndTurn" } }))).toBe("Your move is done. End your turn.");
     expect(nextStep(at({ stage: { type: "awaitingEndTurn" } }, jailed(0)))).toBe("You're in jail now. End your turn.");
+  });
+
+  it("explains the Income Tax choice without giving the amount away", () => {
+    const onTax = (incomeThisRound: number) =>
+      at({ stage: { type: "awaitingTaxChoice", tileIndex: tileNamed("Income Tax") } }, {
+        ...game,
+        players: game.players.map((p) => (p.id === "a" ? { ...p, incomeThisRound } : p)),
+      });
+    const line = "Income Tax: pay $200, or 10% of what you received since your last turn. Think back: which costs less?";
+    expect(nextStep(onTax(480))).toBe(line);
+    expect(nextStep(onTax(2500))).toBe(line);
+    expect(actionLabel("payTaxFlat", onTax(480))).toBe("Pay $200");
+    expect(actionLabel("payTaxPercent", onTax(480))).toBe("Pay 10% of income");
+    const info = taxInfoLines(200, 10).map((l) => l.text);
+    expect(info[0]).toBe("10% of all the money you received since the end of your last turn.");
+    expect(info.at(-1)).toBe("10% costs less than $200 if you received less than $2,000.");
+    expect(info.join(" ")).not.toContain("$480");
+  });
+
+  it("says a player on holiday misses their next turn", () => {
+    const away = { ...game, players: game.players.map((p) => (p.id === "a" ? { ...p, onHoliday: true } : p)) };
+    expect(nextStep(at({ stage: { type: "awaitingEndTurn" } }, away))).toBe(
+      "You're on holiday: your next turn is skipped. End your turn.",
+    );
+  });
+
+  it("says doubles onto Holiday only cost the extra roll", () => {
+    const beach = { ...game, players: game.players.map((p) => (p.id === "a" ? { ...p, position: tileNamed("Holiday") } : p)) };
+    expect(nextStep(at({ stage: { type: "awaitingEndTurn" }, lastRoll: [3, 3] }, beach))).toBe(
+      "Holiday: your doubles are cancelled, but you don't miss a turn. End your turn.",
+    );
   });
 
   it("names the tile waiting to be bought", () => {

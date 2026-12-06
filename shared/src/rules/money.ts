@@ -18,6 +18,8 @@ export function transfer(
   if (amount === 0) return [];
   adjust(draft, from, -amount);
   adjust(draft, to, amount);
+  // A mortgage is a loan, not income.
+  if (reason !== "mortgage") countIncome(draft, to, amount);
   return [{ type: "payment", from, to, amount, reason, ...(tileIndex !== undefined && { tileIndex }) }];
 }
 
@@ -31,6 +33,13 @@ export function payFee(
 ): GameEvent[] {
   const to = draft.settings.holidayPot ? "pot" : "bank";
   return transfer(draft, player.id, to, amount, reason, tileIndex);
+}
+
+/** Add money received to the player's income this round (for Income Tax). */
+function countIncome(draft: GameState, account: Account, amount: number): void {
+  const player = draft.players.find((p) => p.id === account);
+  // Games saved before 3.7 have no income count yet.
+  if (player) player.incomeThisRound = (player.incomeThisRound ?? 0) + amount;
 }
 
 function adjust(draft: GameState, account: Account, delta: number): void {

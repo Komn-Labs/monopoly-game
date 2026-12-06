@@ -24,6 +24,14 @@ export interface Player {
   jailTurns: number;
   /** "Get out of jail" cards the player is holding, by the deck each came from. */
   jailCards: CardDeck[];
+  /** Landed on Holiday: their next turn is skipped (then this goes back to false). */
+  onHoliday: boolean;
+  /**
+   * Money received since the end of the player's last turn (one full round):
+   * Start bonuses, rent, cards, the Holiday pot, building sales; not mortgage
+   * loans. Income Tax can be 10% of it.
+   */
+  incomeThisRound: number;
   bankrupt: boolean;
 }
 
@@ -39,6 +47,8 @@ export interface PropertyState {
 export type TurnStage =
   | { type: "awaitingRoll" }
   | { type: "awaitingBuyDecision"; tileIndex: number }
+  /** On a tax tile with a choice (Income Tax): pay the flat amount or the percent. */
+  | { type: "awaitingTaxChoice"; tileIndex: number }
   | { type: "awaitingEndTurn" };
 
 export interface TurnState {

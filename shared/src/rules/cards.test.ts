@@ -5,6 +5,7 @@ import {
   CARD_DECKS,
   JAIL_CARD_ID,
   JAIL_INDEX,
+  LAND_ON_START_BONUS,
   PASS_START_BONUS,
   availableActions,
   type CardDeck,
@@ -115,10 +116,11 @@ describe("card effects", () => {
     expect(state.holidayPot).toBe(15);
   });
 
-  it("moveTo: advance to Start collects the bonus", () => {
+  it("moveTo: advance to Start collects the bonus for landing on it", () => {
     const { state, events } = draw("chance", byText("chance", "Advance to Start"));
 
-    expect(state.players[0]).toMatchObject({ position: 0, cash: 1500 + PASS_START_BONUS });
+    expect(state.players[0]).toMatchObject({ position: 0, cash: 1500 + LAND_ON_START_BONUS });
+    expect(events).toContainEqual({ type: "payment", from: "bank", to: "p1", amount: LAND_ON_START_BONUS, reason: "landedOnStart" });
     expect(events).toContainEqual({ type: "moved", playerId: "p1", from: 7, to: 0, steps: 33 });
   });
 
@@ -153,10 +155,11 @@ describe("card effects", () => {
   });
 
   it("moveBack: goes back without the Start bonus and applies the new tile", () => {
-    // Surprise at 7 → back 3 → Income Tax at 4 ($200).
+    // Surprise at 7 → back 3 → Income Tax at 4, where the player chooses how to pay.
     const { state, events } = draw("chance", byText("chance", "Go back 3"));
 
-    expect(state.players[0]).toMatchObject({ position: 4, cash: 1300 });
+    expect(state.players[0]).toMatchObject({ position: 4, cash: 1500 });
+    expect(state.turn.stage).toEqual({ type: "awaitingTaxChoice", tileIndex: 4 });
     expect(events).toContainEqual({ type: "moved", playerId: "p1", from: 7, to: 4, steps: -3 });
   });
 

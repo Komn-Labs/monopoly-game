@@ -22,7 +22,7 @@ export function JailControls({ state, available, onAct }: JailControlsProps) {
   return (
     <div className="jail-panel" role="group" aria-labelledby="jail-panel-title">
       <p className="jail-panel__title" id="jail-panel-title">
-        <span aria-hidden>🔒 </span>
+        <span aria-hidden>⛓️ </span>
         <strong>{player.name}</strong> is in jail
       </p>
       <p className="jail-panel__prompt">{jailPrompt(player)}</p>

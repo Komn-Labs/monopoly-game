@@ -47,7 +47,10 @@ export interface UtilityTile extends TileBase {
 
 export interface TaxTile extends TileBase {
   type: "tax";
+  /** The flat amount. */
   amount: number;
+  /** When set, the player chooses: pay `amount`, or this percent of their income this round. */
+  percent?: number;
 }
 
 export interface CardTile extends TileBase {
@@ -77,7 +80,10 @@ export function isOwnable(tile: Tile): tile is OwnableTile {
 }
 
 export const BOARD_SIZE = 40;
+/** Collected for passing Start. */
 export const PASS_START_BONUS = 200;
+/** Collected instead of `PASS_START_BONUS` for landing exactly on Start. */
+export const LAND_ON_START_BONUS = 300;
 
 type WithoutIndex<T> = T extends unknown ? Omit<T, "index"> : never;
 
@@ -99,7 +105,7 @@ const TILES: WithoutIndex<Tile>[] = [
   property("Mudbrook", "brown", 60, 50, [2, 10, 30, 90, 160, 250]),
   treasure,
   property("Clayton Row", "brown", 60, 50, [4, 20, 60, 180, 320, 450]),
-  { type: "tax", name: "Income Tax", amount: 200 },
+  { type: "tax", name: "Income Tax", amount: 200, percent: 10 },
   station("North Station"),
   property("Seabreeze", "lightBlue", 100, 50, [6, 30, 90, 270, 400, 550]),
   surprise,

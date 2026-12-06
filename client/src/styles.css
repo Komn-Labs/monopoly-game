@@ -268,6 +268,12 @@ body {
   font-size: 3.2em;
 }
 
+/* Drawn icons (the Jail bars) sit like the emoji ones. */
+.tile__icon--svg {
+  display: block;
+  margin: 0 auto 0.1em;
+}
+
 .tile--corner .tile__name {
   font-size: 1.4em;
   text-transform: uppercase;
@@ -1440,4 +1446,69 @@ button.chip:focus-visible {
   font-size: 0.72em;
   color: #5b6275;
   text-align: center;
+}
+
+/* ---------- Income Tax: how the percent is worked out ---------- */
+
+.tax-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4em;
+  margin-top: 0.5em;
+}
+
+.tax-info__button {
+  font: inherit;
+  font-size: 0.95em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.25em 0.8em 0.25em 0.3em;
+  color: #2f5bd3;
+  background: #fff;
+  border: 1px solid #c9d3ea;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.tax-info__button:hover {
+  background: #f2f5fc;
+}
+
+.tax-info__button:focus-visible {
+  outline: 3px solid #2f5bd3;
+  outline-offset: 2px;
+}
+
+.tax-info__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 1.3em;
+  height: 1.3em;
+  font-weight: 800;
+  font-style: italic;
+  font-family: Georgia, serif;
+  color: #fff;
+  background: #2f5bd3;
+  border-radius: 50%;
+}
+
+.tax-info__panel {
+  max-width: 26em;
+  margin: 0;
+  padding: 0.6em 0.9em;
+  list-style: none;
+  font-size: 0.9em;
+  line-height: 1.35;
+  text-align: left;
+  color: #3b4256;
+  background: #fff;
+  border: 1px solid #dde1ea;
+  border-radius: 10px;
+  box-shadow: 0 0.3em 1em rgb(0 0 0 / 0.12);
+}
+
+.tax-info__panel li + li {
+  margin-top: 0.35em;
 }

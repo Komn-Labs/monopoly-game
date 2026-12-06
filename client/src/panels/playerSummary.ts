@@ -24,6 +24,7 @@ export function playerBadges(player: Player): string[] {
   if (player.bankrupt) return ["Bankrupt"];
   const badges: string[] = [];
   if (player.inJail) badges.push(`In jail · attempt ${jailAttempt(player)} of ${MAX_JAIL_ROLLS}`);
+  if (player.onHoliday) badges.push("On holiday · misses next turn");
   const cards = player.jailCards.length;
   if (cards > 0) badges.push(cards === 1 ? "1 jail card" : `${cards} jail cards`);
   return badges;

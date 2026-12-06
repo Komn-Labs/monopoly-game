@@ -8,6 +8,7 @@ import {
   BOARD,
   DECK_NAMES,
   JAIL_FINE,
+  LAND_ON_START_BONUS,
   MAX_JAIL_ROLLS,
   PASS_START_BONUS,
   STATION_RENT,
@@ -54,7 +55,10 @@ export function tileExplanation(tile: Tile, view: GameState): string {
   const fees = view.settings.holidayPot ? "into the Holiday pot" : "to the bank";
   switch (tile.type) {
     case "start":
-      return `Collect ${formatMoney(PASS_START_BONUS)} every time you pass or land on Start.`;
+      return (
+        `Collect ${formatMoney(PASS_START_BONUS)} every time you pass Start, ` +
+        `or ${formatMoney(LAND_ON_START_BONUS)} when you land exactly on it.`
+      );
     case "jail":
       return (
         "Landing here by dice is just visiting. Players sent to jail wait here: " +
@@ -63,12 +67,15 @@ export function tileExplanation(tile: Tile, view: GameState): string {
       );
     case "holiday":
       return view.settings.holidayPot
-        ? `Land here to collect the Holiday pot: every tax, fine and card fee paid so far. It holds ${formatMoney(view.holidayPot)} now.`
-        : "A free rest: nothing happens here.";
+        ? `Land here to collect the Holiday pot: every tax, fine and card fee paid so far. It holds ${formatMoney(view.holidayPot)} now. ` +
+            "Your turn ends there and you miss your next turn (on doubles, you only lose the extra roll)."
+        : "Time off: landing here ends your turn and you miss your next turn. On doubles, you only lose the extra roll.";
     case "goToJail":
       return `Go straight to jail. You don't pass Start, so you don't collect ${formatMoney(PASS_START_BONUS)}.`;
     case "tax":
-      return `Pay ${formatMoney(tile.amount)} ${fees}.`;
+      return tile.percent !== undefined
+        ? `Pay ${formatMoney(tile.amount)}, or ${tile.percent}% of the money you received since your last turn, ${fees}: you choose.`
+        : `Pay ${formatMoney(tile.amount)} ${fees}.`;
     case "chance":
     case "chest":
       return `Draw a ${DECK_NAMES[tile.type]} card and do what it says.`;

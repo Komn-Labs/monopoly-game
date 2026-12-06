@@ -9,6 +9,7 @@ import {
   MAX_JAIL_ROLLS,
   getCurrentPlayer,
   isOwnable,
+  taxChoices,
   type GameState,
   type Player,
   type TurnActionType,
@@ -39,6 +40,15 @@ export function actionLabel(type: TurnActionType, state: GameState): string {
       return "Use jail card";
     case "endTurn":
       return "End turn";
+    case "payTaxFlat": {
+      const choices = taxChoices(state, getCurrentPlayer(state));
+      return choices ? `Pay ${formatMoney(choices.flat)}` : "Pay the tax";
+    }
+    case "payTaxPercent": {
+      const choices = taxChoices(state, getCurrentPlayer(state));
+      // No amount: players judge from what they remember receiving (see TaxInfo).
+      return choices ? `Pay ${choices.rate}% of income` : "Pay the percent";
+    }
   }
 }
 
@@ -73,9 +83,44 @@ export function nextStep(state: GameState): string {
       }
       if (doublesCount > 0) return "Doubles! Roll again.";
       return "Roll the dice to move.";
+    case "awaitingTaxChoice": {
+      const tile = BOARD[stage.tileIndex];
+      const choices = taxChoices(state, player);
+      if (!tile || tile.type !== "tax" || !choices) return "Pay the tax.";
+      return (
+        `${tile.name}: pay ${formatMoney(choices.flat)}, or ${choices.rate}% of what you received ` +
+        "since your last turn. Think back: which costs less?"
+      );
+    }
     case "awaitingEndTurn":
-      return player.inJail ? "You're in jail now. End your turn." : "Your move is done. End your turn.";
+      if (player.inJail) return "You're in jail now. End your turn.";
+      if (player.onHoliday) return "You're on holiday: your next turn is skipped. End your turn.";
+      const roll = state.turn.lastRoll;
+      if (BOARD[player.position]?.type === "holiday" && roll && roll[0] === roll[1]) {
+        return "Holiday: your doubles are cancelled, but you don't miss a turn. End your turn.";
+      }
+      return "Your move is done. End your turn.";
   }
+}
+
+/**
+ * How the Income Tax percent is worked out, for the ⓘ panel. It never gives
+ * the player's own income or the amount: they judge from memory.
+ */
+export function taxInfoLines(flat: number, rate: number): { icon: string; text: string }[] {
+  const breakEven = Math.round((flat * 100) / rate);
+  return [
+    { icon: "🧮", text: `${rate}% of all the money you received since the end of your last turn.` },
+    {
+      icon: "➕",
+      text: "Counts: the Start bonus, rent paid to you (also during other players' turns), card money, the Holiday pot and houses you sold.",
+    },
+    { icon: "➖", text: "Doesn't count: mortgage money, and anything you spent." },
+    {
+      icon: "⚖️",
+      text: `${rate}% costs less than ${formatMoney(flat)} if you received less than ${formatMoney(breakEven)}.`,
+    },
+  ];
 }
 
 const ordinal = (n: number) => (n === 2 ? "second" : n === 3 ? "third" : `${n}th`);
