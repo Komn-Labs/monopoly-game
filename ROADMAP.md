@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **33 of 68 steps done.**
+*Updated 6 December 2026.* **34 of 68 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -79,15 +79,15 @@ How we get from today's board demo to a finished online multiplayer game.
   runs auctions (declining a tile starts one when the `auctions` setting is
   on): any player still in the game can bid, the highest bidder pays and gets
   the tile when `closeAuction` arrives, and with no bids the bank keeps it.
-  The screen keeps auctions switched off until **4.2** builds the auction
-  panel, so playing in the browser is unchanged. 308 engine and 144 screen
-  tests pass.
-- 🔜 **Next: 4.2 Auction screen.**
+  **4.2** done: the browser shows an auction window (the tile, who leads, a
+  row of quick-bid buttons for every player, a countdown bar) and closes the
+  auction 8 seconds after the last bid. 308 engine and 156 screen tests pass.
+- 🔜 **Next: 4.3 Trading (engine).** Before starting it, write its "How" notes.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
 rolling, moving, buying, rent, tax, cards and jail, with one button per allowed
-action. A panel beside the board
+action. Declining a tile opens an auction (see below). A panel beside the board
 shows every player's cash (with a brief "+$200" / "−$14" as it changes), their
 jail status, jail cards and holiday, and whose turn it is. Landing on an
 unowned tile opens a Buy dialog with the tile's card (price, rent table, house
@@ -110,6 +110,12 @@ the turn); Income Tax offers $200 or 10% of the money received since the
 player's last turn, with an ⓘ explaining it but no amount. Prisoners sit
 behind bars on the Jail corner, visitors outside; landing on Go to Jail sends
 a police van with lights and a siren (switch sound off in the footer).
+In an auction every player has a row of bid buttons (+$10, +$50, +$100 on
+top of the highest bid); a button the engine refuses is greyed out, with its
+reason as the tooltip. The highest bid is shown with its bidder, a bar runs
+down 8 seconds and starts again on every new bid, and when it ends (or when
+someone clicks "End the auction now") the highest bidder pays and gets the
+tile; with no bids the tile stays unsold.
 Under the buttons a line says what to do next ("Doubles! Roll again."), and
 Space rolls or ends the turn. A game log of every event is kept (newest
 first, a heading per turn, the last 200 entries) but not shown during play:
@@ -125,7 +131,7 @@ with the same players filled in.
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
-| 4 | Auctions and trading | L | 1 / 5 | Players can bid and trade |
+| 4 | Auctions and trading | L | 2 / 5 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
 | 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
@@ -707,7 +713,7 @@ with the same players filled in.
     checker; the lost extra roll first slipped past the checker, which now
     checks the stage after an auction. Deep run (10 rounds): no problems.
   - Achieve: tested, including no bids and bids above a player's cash.
-- [ ] **4.2 Auction screen**
+- [x] **4.2 Auction screen**
   - Build: auction panel with the current bid, the leader, bid buttons and a countdown.
   - How:
     - `dialogs/AuctionDialog.tsx`, open while the stage is `auction` and no
@@ -721,6 +727,26 @@ with the same players filled in.
       then it sends `closeAuction`. Pausing it when a tab is hidden is for 8.x.
     - Remove `SCREEN_SETTINGS` (auctions on), check a saved game from before.
     - Sentences for the log already exist from 4.1.
+  - Done: `dialogs/AuctionDialog.tsx` (over the middle of the board, like the
+    Buy dialog) with `dialogs/auctionInfo.ts` (tested: the status, each
+    player's quick bids with the engine's refusal reasons, the "Highest bid"
+    or reason note under a player's name). Quick bids are +$10, +$50 and +$100
+    on the highest bid; there is no typed amount, because 8 seconds is too
+    short to type one. A "Sold! End the auction now" button closes it early.
+    The countdown is in `useLocalGame` (`AUCTION_MS`, 8 s): a timer keyed on
+    the stage's highest bid and bidder, so each bid restarts it, and it asks
+    the engine for `closeAuction`. `act(action, playerId)` can now act for
+    another player, which the bids need. The window stays up while a bid
+    plays (its buttons wait), and the action bar shows nothing during an
+    auction. `SCREEN_SETTINGS` is gone, so new games have auctions on. A game
+    saved under 4.1 keeps its auctions off: start a "New game" for them.
+    Checked in the browser on a fresh build: declined a tile, Player 2 bid
+    $50 (the leader line and the highlight changed, Player 2's own buttons
+    went grey), Player 1 bid $60 4½ s later, the window was still open 5 s
+    after that and gone at 9½ s; Player 1 owned the tile, paid $60, the turn
+    went on; no console errors. Breaking the helpers on purpose (wrong
+    amounts, ignored reasons, no leader, replay ignoring a won tile) fails
+    the tests.
   - Achieve: a full auction can be played in the browser.
 - [ ] **4.3 Trading (engine)**
   - Build: an offer of properties, cash and jail cards both ways; accept,

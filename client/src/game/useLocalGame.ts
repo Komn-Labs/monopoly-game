@@ -36,9 +36,6 @@ const STORAGE_KEY = "boardGame.localGame";
 const LOG_KEY = "boardGame.localGame.log";
 const SAVE_VERSION = 1;
 
-/** Settings the screen forces until step 4.2 (the auction panel). */
-const SCREEN_SETTINGS = { auctions: false };
-
 const ROLL_MS = 600;
 const FLICKER_MS = 80;
 const STEP_MS = 160;
@@ -47,6 +44,8 @@ const MAX_MOVE_MS = 2400;
 /** The police van drives a tile this fast, and waits this long to load the player. */
 const VAN_STEP_MS = 85;
 const VAN_PICKUP_MS = 600;
+/** An auction ends this long after the last bid (or its start) unless someone ends it sooner. */
+export const AUCTION_MS = 8000;
 /** A drawn card stays up this long unless the player clicks OK first. */
 export const CARD_MS = 6000;
 
@@ -108,8 +107,7 @@ function urlSeed(): string | null {
 /** A new game for these players. Throws `GameSetupError` if the engine refuses them. */
 function newGame(players: NewPlayer[]): SavedGame {
   const seed = urlSeed() ?? randomSeed();
-  // Auctions are off on screen until step 4.2 builds the auction panel: declining leaves the tile unsold.
-  return { version: SAVE_VERSION, seed, state: createGame({ players, seed, settings: SCREEN_SETTINGS }) };
+  return { version: SAVE_VERSION, seed, state: createGame({ players, seed }) };
 }
 
 /** The saved game, if there is one this version can use and it matches any seed in the URL. */
@@ -129,8 +127,7 @@ function loadSavedGame(): SavedGame | null {
     if (!usable) throw new Error("unexpected format");
     const seed = urlSeed();
     if (seed && seed !== saved.seed) return null;
-    // A game saved before auctions existed has them switched on by default; the screen can't show one yet.
-    return { ...(saved as SavedGame), state: { ...state!, settings: { ...state!.settings, ...SCREEN_SETTINGS } } };
+    return saved as SavedGame;
   } catch (error) {
     console.warn("Discarding a saved game that can't be loaded:", error);
     localStorage.removeItem(STORAGE_KEY);
@@ -185,8 +182,11 @@ export interface LocalGamePlaying {
   /** The police van, while it fetches a player from the Go to Jail tile. */
   van: VanState | null;
   dismissCard: () => void;
-  /** Take an action as the current player: a turn action by name ("roll") or a whole action. */
-  act: (action: TurnActionType | GameAction) => Promise<void>;
+  /**
+   * Take an action as the current player: a turn action by name ("roll") or a
+   * whole action. In an auction anyone may bid: pass the bidder as `playerId`.
+   */
+  act: (action: TurnActionType | GameAction, playerId?: string) => Promise<void>;
   /** Leave this game and go back to the setup screen. */
   leaveGame: () => void;
 }
@@ -314,12 +314,12 @@ export function useLocalGame(): LocalGame {
   );
 
   const act = useCallback(
-    async (request: TurnActionType | GameAction) => {
+    async (request: TurnActionType | GameAction, actingPlayerId?: string) => {
       const action: GameAction = typeof request === "string" ? { type: request } : request;
       const current = gameRef.current;
       if (busyRef.current || !current) return;
       const before = current.state;
-      const playerId = getCurrentPlayer(before).id;
+      const playerId = actingPlayerId ?? getCurrentPlayer(before).id;
 
       let result;
       try {
@@ -350,6 +350,21 @@ export function useLocalGame(): LocalGame {
     },
     [play],
   );
+
+  // The auction countdown: AUCTION_MS after the auction opens or the last bid, the auction closes.
+  // The engine has no clock; it only closes when it is told to. Events playing (a bid) restart it.
+  const actRef = useRef(act);
+  actRef.current = act;
+  const auctionStage = game?.state.turn.stage;
+  const auctionKey =
+    auctionStage?.type === "auction" && !busy
+      ? `${auctionStage.tileIndex}:${auctionStage.highBid}:${auctionStage.highBidderId}`
+      : null;
+  useEffect(() => {
+    if (!auctionKey) return;
+    const timer = setTimeout(() => void actRef.current({ type: "closeAuction" }), AUCTION_MS);
+    return () => clearTimeout(timer);
+  }, [auctionKey]);
 
   /** Show `next` (or the setup screen for null) with nothing playing and a fresh log. */
   const switchTo = useCallback((next: SavedGame | null) => {
