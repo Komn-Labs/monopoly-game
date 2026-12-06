@@ -1,0 +1,47 @@
+import { actionRejection, getCurrentPlayer, type GameActionType, type GameState } from "@game/shared";
+import { actionLabel, jailPrompt } from "./actionLabels.js";
+
+interface JailControlsProps {
+  /** The engine's state, with the current player in jail and about to roll. */
+  state: GameState;
+  available: GameActionType[];
+  onAct: (type: GameActionType) => void;
+}
+
+/**
+ * A jailed player's choices: roll for doubles, pay the fine, or use a card.
+ * The buttons come from `available`; paying the fine stays visible when it
+ * isn't allowed, with the engine's reason.
+ */
+export function JailControls({ state, available, onAct }: JailControlsProps) {
+  const player = getCurrentPlayer(state);
+  const canPay = available.includes("payJailFine");
+  const whyNotPay = canPay ? null : actionRejection(state, player.id, { type: "payJailFine" })?.reason;
+  const choices: GameActionType[] = ["roll", "payJailFine", "useJailCard"];
+
+  return (
+    <div className="jail-panel" role="group" aria-labelledby="jail-panel-title">
+      <p className="jail-panel__title" id="jail-panel-title">
+        <span aria-hidden>🔒 </span>
+        <strong>{player.name}</strong> is in jail
+      </p>
+      <p className="jail-panel__prompt">{jailPrompt(player)}</p>
+      <div className="actions">
+        {choices
+          .filter((type) => available.includes(type) || type === "payJailFine")
+          .map((type) => (
+            <button
+              key={type}
+              className="roll-button"
+              style={{ background: player.color }}
+              disabled={!available.includes(type)}
+              onClick={() => onAct(type)}
+            >
+              {actionLabel(type, state)}
+            </button>
+          ))}
+      </div>
+      {whyNotPay && <p className="jail-panel__reason">{whyNotPay}</p>}
+    </div>
+  );
+}
