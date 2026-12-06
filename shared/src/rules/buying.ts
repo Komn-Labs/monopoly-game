@@ -1,0 +1,60 @@
+import type { GameEvent } from "../actions.js";
+import { BOARD, isOwnable, type OwnableTile } from "../board.js";
+import type { GameState, Player, PropertyState } from "../types.js";
+import { transfer } from "./money.js";
+import { stageAfterMove } from "./stage.js";
+
+interface PendingPurchase {
+  tile: OwnableTile;
+  property: PropertyState;
+}
+
+/** The tile the current player is deciding whether to buy, if any. */
+export function pendingPurchase(state: GameState): PendingPurchase | null {
+  const { stage } = state.turn;
+  if (stage.type !== "awaitingBuyDecision") return null;
+  const tile = BOARD[stage.tileIndex];
+  const property = state.properties[stage.tileIndex];
+  if (!tile || !isOwnable(tile) || !property) return null;
+  return { tile, property };
+}
+
+/**
+ * On landing on an ownable tile: if nobody owns it, wait for the player to
+ * buy or decline. Changes `draft` in place.
+ */
+export function offerPurchase(draft: GameState, tile: OwnableTile): void {
+  if (draft.properties[tile.index]?.owner === null) {
+    draft.turn.stage = { type: "awaitingBuyDecision", tileIndex: tile.index };
+  }
+}
+
+/** Why `player` can't buy the pending tile, or null if they can. */
+export function checkBuy(state: GameState, player: Player): string | null {
+  const pending = pendingPurchase(state);
+  if (!pending) return "There is nothing to buy";
+  const { tile, property } = pending;
+  if (property.owner !== null) return `${tile.name} is already owned`;
+  if (player.cash < tile.price) {
+    return `You need $${tile.price} to buy ${tile.name} and you have $${player.cash}`;
+  }
+  return null;
+}
+
+/** Buy the pending tile. Call only after `checkBuy` passes. Changes `draft` and `player` in place. */
+export function buy(draft: GameState, player: Player): GameEvent[] {
+  const { tile, property } = pendingPurchase(draft)!;
+  const events: GameEvent[] = [{ type: "bought", playerId: player.id, tileIndex: tile.index, price: tile.price }];
+  events.push(...transfer(draft, player.id, "bank", tile.price, "purchase", tile.index));
+  property.owner = player.id;
+  draft.turn.stage = stageAfterMove(draft, player);
+  return events;
+}
+
+/** Decline the pending tile; it stays unowned. Changes `draft` in place. */
+export function decline(draft: GameState, player: Player): GameEvent[] {
+  const { tile } = pendingPurchase(draft)!;
+  // Phase 4: start an auction here when the `auctions` setting is on.
+  draft.turn.stage = stageAfterMove(draft, player);
+  return [{ type: "declined", playerId: player.id, tileIndex: tile.index }];
+}
