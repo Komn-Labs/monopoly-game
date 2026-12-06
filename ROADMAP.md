@@ -43,14 +43,15 @@ How we get from today's board demo to a finished online multiplayer game.
   tested in `shared/`: dice, moving, doubles, buying, rent, tax, the Holiday
   pot, jail and cards. 176 tests pass, including a 500-turn random-game check.
 - ✅ **3.4** (rent with houses, hotels and mortgages) was done early, as part of 1.6.
-- 🔜 **Phase 2, Local game screen**: all 9 steps done (the real engine runs
+- ✅ **Phase 2, Local game screen**: done. The real engine runs
   in the browser; players are chosen on a setup screen; a side panel shows
   everyone's cash and properties; a Buy dialog shows the tile card; owned
   tiles are marked and any tile can be clicked for details; drawn cards pop
   up before their effect; jailed players get their choices; the action bar
-  says what to do next; a game log tells every event). Left before the phase
-  is done: a playtest by 2–4 people (see "Phase done when"). **Next: Phase 3,
-  building and mortgages.**
+  says what to do next; a game log tells every event. 187 engine and 100
+  screen tests pass.
+- 🔜 **Next: Phase 3, building and mortgages.** Before starting it, add "How"
+  notes to its steps.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -79,7 +80,7 @@ game" goes back to the setup screen with the same players filled in.
 | --- | --- | --- | --- | --- |
 | 0 | Foundation | – | 6 / 6 ✅ | Board and dice demo in the browser ✅ |
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
-| 2 | Local game screen | M | 9 / 9 🔜 | Basic game playable in one browser |
+| 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
 | 3 | Building and mortgages | M | 1 / 6 | Houses, hotels, mortgages work |
 | 4 | Auctions and trading | L | 0 / 5 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
@@ -168,7 +169,7 @@ game" goes back to the setup screen with the same players filled in.
       and money is accounted for (nothing is created or lost by mistake).
       (`shared/src/simulation.test.ts`: checks money and state after every action.)
 
-## Phase 2: Local game screen · M
+## Phase 2: Local game screen · M ✅
 
 **Goal:** play the Phase 1 rules in one browser, taking turns.
 **Where:** `client/src/`
@@ -330,7 +331,8 @@ game" goes back to the setup screen with the same players filled in.
   - Achieve: you can follow what happened without watching every move.
 
 **Phase done when:**
-- [ ] 2–4 people can play a basic game on one screen without help.
+- [x] 2–4 people can play a basic game on one screen without help.
+  *(Signed off by the project owner, 6 December 2026.)*
 - [x] No errors in the browser console during a game. *(Checked: 400 actions,
   4 players, on the dev server, which also warns when the screen and the
   engine disagree: no errors, no warnings.)*
