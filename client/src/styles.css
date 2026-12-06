@@ -476,3 +476,188 @@ body {
   margin-top: 0.4em;
   background: #1a7f37;
 }
+
+/* ---------- Game layout: board left, side panel right ---------- */
+
+.game {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2vmin;
+}
+
+.game .board {
+  flex: none;
+  width: min(96vh, 100vw - 24rem, 960px);
+}
+
+.panel {
+  width: 20rem;
+  max-height: 96vh;
+  overflow-y: auto;
+  /* Room for the current player's ring, which the scroll area would clip. */
+  padding: 4px;
+}
+
+/* ---------- Player panel ---------- */
+
+.players {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.player {
+  padding: 0.7rem 0.8rem;
+  background: #eef1f6;
+  border-radius: 10px;
+  border-left: 0.35rem solid var(--player-color);
+  transition: box-shadow 0.2s;
+}
+
+.player--current {
+  background: #fff;
+  box-shadow: 0 0 0 3px var(--player-color);
+}
+
+.player--bankrupt {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+.player__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.player__token {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--player-color);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+}
+
+.player__name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player__turn {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #fff;
+  background: var(--player-color);
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+}
+
+.player__cash {
+  position: relative;
+  margin-left: auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.player__cash--negative {
+  color: #c62828;
+}
+
+/* "+$200" / "−$14" floating above the cash for a moment after it changes. */
+.cash-change {
+  position: absolute;
+  right: 100%;
+  top: 0.15rem;
+  margin-right: 0.4rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: cash-change 1.6s ease-out forwards;
+}
+
+.cash-change--up {
+  color: #1a7f37;
+}
+
+.cash-change--down {
+  color: #c62828;
+}
+
+@keyframes cash-change {
+  0% { opacity: 0; transform: translateX(0.4rem); }
+  15% { opacity: 1; transform: translateX(0); }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.player__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.45rem;
+}
+
+.badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: #fdf1e3;
+  color: #8a4b0f;
+}
+
+.player--bankrupt .badge {
+  background: #e2e6ee;
+  color: #3b4256;
+}
+
+.chips {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.chip {
+  font-size: 0.72rem;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid #c3c9d6;
+  border-left-width: 0.3rem;
+  border-radius: 4px;
+  background: #fff;
+  white-space: nowrap;
+}
+
+.chip--mortgaged {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.player__none {
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
+  color: #6b7285;
+}
+
+@keyframes cash-change-fade {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cash-change {
+    animation-name: cash-change-fade;
+  }
+}

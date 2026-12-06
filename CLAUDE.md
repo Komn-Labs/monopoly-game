@@ -79,6 +79,9 @@ server/  @game/server  Express + Socket.IO (port 3001); online play comes in Pha
   instead (`npx vite build --outDir <scratch>/dist` in `client/`, then
   `npx vite preview --outDir <scratch>/dist --port 5174`). Vite refuses a second
   dev server for the same project.
+  This also happens to `client/` files changed with the editing tools: before a
+  browser check, compare what Vite serves (`curl http://localhost:5173/src/...`)
+  with the file on disk, and `touch` any file that differs.
 - The user usually has `npm run dev` running in a VS Code terminal. Don't start
   a second copy: ports 3001 and 5173 will clash. Check with `ss -ltnp`.
 - `withRolls()` finds a seed by search: ask for at most ~3 exact rolls at once.

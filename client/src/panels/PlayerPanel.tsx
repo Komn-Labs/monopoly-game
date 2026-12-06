@@ -1,0 +1,92 @@
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { GameState, Player } from "@game/shared";
+import { formatChange, formatMoney } from "../game/format.js";
+import { playerBadges, propertyChips } from "./playerSummary.js";
+
+/** Everyone in turn order: cash, badges and properties. Reads the view, so cash moves with each payment. */
+export function PlayerPanel({ view }: { view: GameState }) {
+  const currentId = view.players[view.currentPlayerIndex]?.id;
+  return (
+    <section className="panel" aria-label="Players">
+      <ol className="players">
+        {view.players.map((player) => (
+          <PlayerCard key={player.id} player={player} view={view} current={player.id === currentId} />
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function PlayerCard({ player, view, current }: { player: Player; view: GameState; current: boolean }) {
+  const change = useCashChange(player.cash);
+  const badges = playerBadges(player);
+  const chips = propertyChips(view, player.id);
+  const classes = ["player", current && "player--current", player.bankrupt && "player--bankrupt"];
+
+  return (
+    <li
+      className={classes.filter(Boolean).join(" ")}
+      style={{ "--player-color": player.color } as CSSProperties}
+      aria-current={current ? "step" : undefined}
+    >
+      <div className="player__head">
+        <span className="player__token" aria-hidden />
+        <span className="player__name">{player.name}</span>
+        {current && <span className="player__turn">Turn</span>}
+        <span className={`player__cash ${player.cash < 0 ? "player__cash--negative" : ""}`}>
+          {change && (
+            <span
+              key={change.id}
+              className={`cash-change ${change.amount > 0 ? "cash-change--up" : "cash-change--down"}`}
+              aria-hidden
+            >
+              {formatChange(change.amount)}
+            </span>
+          )}
+          {formatMoney(player.cash)}
+        </span>
+      </div>
+
+      {badges.length > 0 && (
+        <div className="player__badges">
+          {badges.map((badge) => (
+            <span key={badge} className="badge">
+              {badge}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {chips.length > 0 ? (
+        <ul className="chips" aria-label={`${player.name}'s properties`}>
+          {chips.map((chip) => (
+            <li
+              key={chip.tileIndex}
+              className={`chip ${chip.mortgaged ? "chip--mortgaged" : ""}`}
+              style={chip.color ? { borderColor: chip.color, background: `${chip.color}26` } : undefined}
+              title={chip.mortgaged ? `${chip.name} (mortgaged)` : chip.name}
+            >
+              {chip.icon && <span aria-hidden>{chip.icon} </span>}
+              {chip.name}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        !player.bankrupt && <p className="player__none">No properties yet</p>
+      )}
+    </li>
+  );
+}
+
+/** The last change in `cash`, shown briefly as "+$200" or "−$14". */
+function useCashChange(cash: number): { amount: number; id: number } | null {
+  const previous = useRef(cash);
+  const nextId = useRef(0);
+  const [change, setChange] = useState<{ amount: number; id: number } | null>(null);
+  useEffect(() => {
+    const amount = cash - previous.current;
+    previous.current = cash;
+    if (amount !== 0) setChange({ amount, id: ++nextId.current });
+  }, [cash]);
+  return change;
+}

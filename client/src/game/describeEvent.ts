@@ -9,14 +9,13 @@ import {
   type GameState,
   type PlayerId,
 } from "@game/shared";
+import { formatMoney as money } from "./format.js";
 
 export interface EventDescription {
   text: string;
   /** The player the entry is about, for its colour dot. */
   playerId: PlayerId | null;
 }
-
-const money = (amount: number) => `$${amount}`;
 
 /**
  * A sentence for the log, or null for events another event already describes
