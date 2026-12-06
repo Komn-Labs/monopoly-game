@@ -133,6 +133,21 @@ export function applyAction(state: GameState, playerId: PlayerId, action: GameAc
   return { ok: true, state: draft, events };
 }
 
+/**
+ * Why `playerId` can't take `action` right now, or null if they can. Runs the
+ * same checks as `applyAction` without applying anything, so a screen can
+ * explain a disabled button in the engine's own words.
+ */
+export function actionRejection(
+  state: GameState,
+  playerId: PlayerId,
+  action: GameAction,
+): { code: RejectionCode; reason: string } | null {
+  if (!isGameAction(action)) return { code: "invalidAction", reason: "Unknown action" };
+  const rejection = validate(state, playerId, action);
+  return rejection && { code: rejection.code, reason: rejection.reason };
+}
+
 /** The actions `playerId` could take right now, e.g. to decide which buttons to show. */
 export function availableActions(state: GameState, playerId: PlayerId): GameActionType[] {
   return (Object.keys(RULES) as GameActionType[]).filter(

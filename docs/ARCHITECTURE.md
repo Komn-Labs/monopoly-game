@@ -39,6 +39,7 @@ Entry points (all exported from `@game/shared`):
 | `createGame({ players, settings?, seed? })` | New game; throws `GameSetupError` with a readable message for bad setups |
 | `applyAction(state, playerId, action)` | The only way to change a game |
 | `availableActions(state, playerId)` | Which actions that player may take now: use it to choose which buttons to show |
+| `actionRejection(state, playerId, action)` | Why an action isn't allowed now (`{ code, reason }`), or null: the same checks as `applyAction`, to explain a disabled button |
 | `getCurrentPlayer`, `getPlayer`, `getProperty`, `ownedTiles`, `activePlayers` | Lookups (`shared/src/selectors.ts`) |
 | `MAX_JAIL_ROLLS` | Failed rolls allowed in jail (3), for "attempt n of 3" |
 | `rentFor(state, tile)`, `ownsWholeGroup(state, ownerId, tileIndex)` | Current rent of an owned tile, for tile details |
@@ -92,7 +93,8 @@ first failure is the rejection:
 5. `wrongStage`: e.g. buying when nothing is for sale
 6. `notAllowed`: the rule's own check, e.g. not enough cash, not in jail
 
-`availableActions` runs the same checks, so buttons and rules always agree.
+`availableActions` and `actionRejection` run the same checks, so buttons,
+their explanations and the rules always agree.
 
 ## Where each rule lives
 
@@ -162,6 +164,10 @@ setup form's pure helpers and the player colours.
 `client/src/panels/`: `PlayerPanel.tsx` (beside the board: each player's cash,
 badges and property chips, read from the view) with its pure helpers in
 `playerSummary.ts`. `client/src/game/format.ts` formats money (`$1,500`, `−$40`).
+
+`client/src/dialogs/`: `BuyDialog.tsx` (opens when the engine waits for a buy
+decision and no events are playing), `TileCard.tsx` (a tile's price and rent
+table) and `tileInfo.ts` (the card's rows, tested).
 
 - **Truth and view.** The engine's state is the truth and is saved straight
   away. The screen draws a separate *view*: the old state with the events
