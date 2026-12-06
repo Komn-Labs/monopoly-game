@@ -85,6 +85,13 @@ describe("applyEventToView", () => {
     expect(view.properties[1]?.buildings).toBe(5);
   });
 
+  it("marks a tile mortgaged and paid off", () => {
+    let view = applyEventToView(game, { type: "mortgaged", playerId: "a", tileIndex: 5, amount: 100 });
+    expect(view.properties[5]?.mortgaged).toBe(true);
+    view = applyEventToView(view, { type: "unmortgaged", playerId: "a", tileIndex: 5, cost: 110 });
+    expect(view.properties[5]?.mortgaged).toBe(false);
+  });
+
   it("takes down a sold building", () => {
     let view = applyEventToView(game, { type: "built", playerId: "a", tileIndex: 1, buildings: 5, cost: 50 });
     view = applyEventToView(view, { type: "soldBuilding", playerId: "a", tileIndex: 1, buildings: 4, amount: 25 });
@@ -113,6 +120,13 @@ describe("viewDifferences", () => {
     const truth = clonePlain(game);
     truth.properties[1]!.buildings = 2;
     expect(viewDifferences(game, truth)).toEqual(["buildings on tile 1: view 0, engine 2"]);
+  });
+
+  it("reports a mortgage the view is missing", () => {
+    const game = createGame({ players, seed: "diff" });
+    const truth = clonePlain(game);
+    truth.properties[5]!.mortgaged = true;
+    expect(viewDifferences(game, truth)).toEqual(["mortgage on tile 5: view false, engine true"]);
   });
 });
 
@@ -174,5 +188,7 @@ describe("replaying events gives the engine's state", () => {
 
     expect(seen).toContain("built");
     expect(seen).toContain("soldBuilding");
+    expect(seen).toContain("mortgaged");
+    expect(seen).toContain("unmortgaged");
   });
 });

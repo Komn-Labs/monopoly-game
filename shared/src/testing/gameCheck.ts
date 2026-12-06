@@ -26,7 +26,6 @@ import {
   BOARD_SIZE,
   HOTEL,
   JAIL_INDEX,
-  buildingSaleValue,
   groupTiles,
   isOwnable,
   type ColorGroup,
@@ -52,6 +51,8 @@ const EVENTS: Record<GameEvent["type"], string> = {
   declined: "a tile is declined",
   built: "a house is built",
   soldBuilding: "a house is sold back",
+  mortgaged: "a tile is mortgaged",
+  unmortgaged: "a mortgage is paid off",
   rentWaived: "rent is waived",
   drewCard: "a card is drawn",
   wentToJail: "a player goes to jail",
@@ -69,6 +70,8 @@ const PAYMENTS: Record<PaymentReason, string> = {
   holidayPot: "collecting the Holiday pot",
   building: "paying for a house or hotel",
   buildingSale: "selling a house or hotel back",
+  mortgage: "getting cash for a mortgage",
+  unmortgage: "paying off a mortgage",
 };
 
 const JAIL_REASONS: Record<JailReason, string> = {
@@ -104,6 +107,7 @@ export const FEATURES: ReadonlyMap<string, string> = new Map([
   ...Object.entries(DECKS).map(([k, v]) => [`drewCard:${k}`, v] as const),
   ["built:hotel", "a hotel is built"],
   ["soldBuilding:hotel", "a hotel is sold back to 4 houses"],
+  ["mortgaged:station", "a station or utility is mortgaged"],
   ["rent:withHouses", "rent with houses or a hotel"],
   ["card:repairs", "a repairs card charging for buildings"],
 ]);
@@ -113,9 +117,7 @@ export const FEATURES: ReadonlyMap<string, string> = new Map([
  * possible. They are reported but don't fail the check. Remove the entry in
  * that step: from then on the games must show the feature.
  */
-export const NOT_YET_POSSIBLE: ReadonlyMap<string, string> = new Map([
-  ["rentWaived:mortgaged", "step 3.3 adds mortgaging"],
-]);
+export const NOT_YET_POSSIBLE: ReadonlyMap<string, string> = new Map<string, string>([]);
 
 /** The feature keys one event shows. */
 function featuresOf(event: GameEvent): string[] {
@@ -142,9 +144,27 @@ function featuresOf(event: GameEvent): string[] {
     case "soldBuilding":
       if (event.buildings === HOTEL - 1) keys.push("soldBuilding:hotel");
       break;
+    case "mortgaged":
+      if (BOARD[event.tileIndex]?.type !== "property") keys.push("mortgaged:station");
+      break;
   }
   return keys;
 }
+
+// ---------------------------------------------------------------------------
+// Amounts, written out here from ROADMAP.md "Rule decisions" rather than taken
+// from the engine, so a wrong formula in the engine can't agree with itself.
+// ---------------------------------------------------------------------------
+
+/** Mortgage: get 50% of the price. */
+const expectedMortgage = (price: number) => Math.floor(price / 2);
+/** Unmortgage: pay back 55% of the price, rounded up. */
+const expectedUnmortgage = (price: number) => Math.ceil((price * 55) / 100);
+/** Selling a building: half the house cost. */
+const expectedSale = (houseCost: number) => Math.floor(houseCost / 2);
+
+/** Actions where a player chooses to spend: each needs the cash, so it never leaves them below $0. */
+const SPENDING: ReadonlySet<string> = new Set(["buy", "build", "unmortgage", "payJailFine"]);
 
 // ---------------------------------------------------------------------------
 // Games to play.
@@ -472,17 +492,29 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
   const problems: string[] = [];
   const ids = new Set(after.players.map((p) => p.id));
 
+  const actor = after.players.find((p) => p.id === step.playerId);
+  if (SPENDING.has(step.action.type) && actor && actor.cash < 0) {
+    problems.push(`${step.playerId} chose ${step.action.type} and was left with $${actor.cash}`);
+  }
+
   events.forEach((event, i) => {
     if ("playerId" in event && !ids.has(event.playerId)) problems.push(`${event.type} names unknown ${event.playerId}`);
     const next = events[i + 1];
 
-    // Only the owner, on their own action, can build on or sell from a tile.
-    if (event.type === "built" || event.type === "soldBuilding") {
+    // Only the owner, on their own action, can build, sell, mortgage or unmortgage, and with that same action.
+    if (
+      event.type === "built" ||
+      event.type === "soldBuilding" ||
+      event.type === "mortgaged" ||
+      event.type === "unmortgaged"
+    ) {
       const owner = before.properties[event.tileIndex]?.owner;
       if (owner !== event.playerId || step.playerId !== event.playerId) {
-        problems.push(
-          `${step.playerId} ${event.type === "built" ? "built on" : "sold from"} ${BOARD[event.tileIndex]?.name}, owned by ${owner}`,
-        );
+        problems.push(`${step.playerId}: ${event.type} on ${BOARD[event.tileIndex]?.name}, owned by ${owner}`);
+      }
+      const actionFor = { built: "build", soldBuilding: "sellBuilding", mortgaged: "mortgage", unmortgaged: "unmortgage" };
+      if (step.action.type !== actionFor[event.type] || !("tileIndex" in step.action) || step.action.tileIndex !== event.tileIndex) {
+        problems.push(`${event.type} on ${BOARD[event.tileIndex]?.name} came from ${JSON.stringify(step.action)}`);
       }
     }
 
@@ -516,9 +548,6 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         ) {
           problems.push(`Building on ${tile.name} wasn't followed by its payment`);
         }
-        if (step.action.type !== "build" || step.action.tileIndex !== event.tileIndex) {
-          problems.push(`${tile.name} was built on by ${JSON.stringify(step.action)}`);
-        }
         break;
       }
       case "soldBuilding": {
@@ -532,7 +561,7 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         if (now !== event.buildings || now !== was - 1) {
           problems.push(`Sold on ${tile.name}: it had ${was}, the event says ${event.buildings}, it has ${now}`);
         }
-        const value = buildingSaleValue(tile);
+        const value = expectedSale(tile.houseCost);
         if (event.amount !== value) problems.push(`A building on ${tile.name} sold for $${event.amount}, not $${value}`);
         if (
           next?.type !== "payment" ||
@@ -543,8 +572,31 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         ) {
           problems.push(`Selling on ${tile.name} wasn't followed by its payment`);
         }
-        if (step.action.type !== "sellBuilding" || step.action.tileIndex !== event.tileIndex) {
-          problems.push(`${tile.name} lost a building to ${JSON.stringify(step.action)}`);
+        break;
+      }
+      case "mortgaged":
+      case "unmortgaged": {
+        const tile = BOARD[event.tileIndex];
+        if (!tile || !isOwnable(tile)) {
+          problems.push(`${event.type} on ${tile?.name}, which can't be owned`);
+          break;
+        }
+        const mortgaging = event.type === "mortgaged";
+        if (before.properties[tile.index]?.mortgaged !== !mortgaging || after.properties[tile.index]?.mortgaged !== mortgaging) {
+          problems.push(`${event.type} on ${tile.name}, but it went from ${before.properties[tile.index]?.mortgaged} to ${after.properties[tile.index]?.mortgaged}`);
+        }
+        const amount = mortgaging ? event.amount : event.cost;
+        const expected = mortgaging ? expectedMortgage(tile.price) : expectedUnmortgage(tile.price);
+        if (amount !== expected) problems.push(`${event.type} on ${tile.name} for $${amount}, not $${expected}`);
+        const [from, to] = mortgaging ? ["bank", event.playerId] : [event.playerId, "bank"];
+        if (
+          next?.type !== "payment" ||
+          next.reason !== (mortgaging ? "mortgage" : "unmortgage") ||
+          next.from !== from ||
+          next.to !== to ||
+          next.amount !== expected
+        ) {
+          problems.push(`${event.type} on ${tile.name} wasn't followed by its payment`);
         }
         break;
       }

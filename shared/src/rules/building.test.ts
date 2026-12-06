@@ -227,9 +227,9 @@ describe("building is rejected", () => {
 
 describe("available building", () => {
   it("is offered only when some tile can take a house", () => {
-    expect(availableActions(withSets(), "p1")).toEqual(["endTurn", "build"]);
+    expect(availableActions(withSets(), "p1")).toEqual(["endTurn", "build", "mortgage"]);
     expect(availableActions(atStage(newGame(3), { type: "awaitingEndTurn" }), "p1")).toEqual(["endTurn"]);
-    expect(availableActions(withSets((g) => (g.players[0]!.cash = 0)), "p1")).toEqual(["endTurn"]);
+    expect(availableActions(withSets((g) => (g.players[0]!.cash = 0)), "p1")).toEqual(["endTurn", "mortgage"]);
   });
 
   it("lists every tile of the player's whole sets", () => {
@@ -405,8 +405,8 @@ describe("selling is rejected", () => {
 
 describe("available selling", () => {
   it("is offered only when the player has a building", () => {
-    expect(availableActions(withSets(), "p1")).toEqual(["endTurn", "build"]);
+    expect(availableActions(withSets(), "p1")).toEqual(["endTurn", "build", "mortgage"]);
     const built = withSets((g) => (g.properties[MUDBROOK]!.buildings = 1));
-    expect(availableActions(built, "p1")).toEqual(["endTurn", "build", "sellBuilding"]);
+    expect(availableActions(built, "p1")).toEqual(["endTurn", "build", "sellBuilding", "mortgage"]);
   });
 });

@@ -26,8 +26,8 @@ applyAction(state, playerId, action)
 - **state** (`GameState`) is the whole game as plain JSON-safe data.
 - **action** (`GameAction`) is what a player asks for. *Turn actions* are just
   a type: `roll`, `buy`, `decline`, `payJailFine`, `useJailCard`, `endTurn`.
-  *Tile actions* also name a tile: `{ type: "build", tileIndex }`,
-  `{ type: "sellBuilding", tileIndex }` (step 3.3 adds mortgages the same way).
+  *Tile actions* also name a tile: `build`, `sellBuilding`, `mortgage` and
+  `unmortgage`, e.g. `{ type: "mortgage", tileIndex: 5 }`.
 - **events** (`GameEvent[]`) say what happened, in order. Screens animate them
   and write the log from them.
 - The input state is never changed. Rules run on a deep copy (`draft`), so a
@@ -42,7 +42,7 @@ Entry points (all exported from `@game/shared`):
 | `createGame({ players, settings?, seed? })` | New game; throws `GameSetupError` with a readable message for bad setups |
 | `applyAction(state, playerId, action)` | The only way to change a game |
 | `availableActions(state, playerId)` | Which actions that player may take now: use it to choose which buttons to show. A tile action is listed when it is allowed on at least one tile |
-| `actionTiles(state, playerId, type)` | The tiles a tile action (`build`, `sellBuilding`) is allowed on now, from the same checks |
+| `actionTiles(state, playerId, type)` | The tiles a tile action (`build`, `sellBuilding`, `mortgage`, `unmortgage`) is allowed on now, from the same checks |
 | `isTileActionType`, `isTurnActionType` | Tell the two kinds of action apart (`TILE_ACTION_TYPES`, `TURN_ACTION_TYPES`) |
 | `actionRejection(state, playerId, action)` | Why an action isn't allowed now (`{ code, reason }`), or null: the same checks as `applyAction`, to explain a disabled button |
 | `getCurrentPlayer`, `getPlayer`, `getProperty`, `ownedTiles`, `activePlayers` | Lookups (`shared/src/selectors.ts`) |
@@ -50,6 +50,7 @@ Entry points (all exported from `@game/shared`):
 | `rentQuote(state, tile)` | What landing on an owned tile costs now and why (waived and why, doubled, houses, stations or utilities owned), or null if unowned. `chargeRent` uses the same answer, so tile details always match the rules |
 | `ownsWholeGroup(state, ownerId, tileIndex)` | Whether a player owns a whole colour group |
 | `mortgageValue(tile)` | What mortgaging a tile pays: half its price |
+| `unmortgageCost(tile)` | What paying off a mortgage costs: 55% of the price, rounded up |
 | `HOTEL` | The building count for a hotel (5); 0–4 are houses |
 | `buildingSaleValue(tile)` | What selling a house or hotel pays: half the house cost |
 | `BOARD`, `CARDS`, `DECK_NAMES`, `STATION_RENT`, `UTILITY_MULTIPLIER`, `JAIL_FINE`, `PASS_START_BONUS` | Static game data |
@@ -117,6 +118,7 @@ their explanations and the rules always agree.
 | `landing.ts` | `resolveLanding`: what the tile landed on does |
 | `buying.ts` | Offer, buy, decline |
 | `building.ts` | Building houses and hotels (whole set, nothing mortgaged, evenly, cash for the house cost) and selling them back (evenly, half the house cost) |
+| `mortgage.ts` | Mortgaging an owned tile with no buildings in its set (50% of the price, any cash) and paying it off (55%, needs the cash) |
 | `rent.ts` | Rent for properties (full set, houses, hotel), stations, utilities; waivers |
 | `tax.ts` | Tax tiles; the Holiday pot |
 | `jail.ts` | Going to jail, paying the fine, using a jail card |
@@ -135,10 +137,11 @@ cards), `config.ts` (settings and constants).
 | `turnStarted` | Next player's turn | Highlight that player |
 | `diceRolled` | Dice result, and whether it was doubles | Dice animation |
 | `moved` | From → to; `steps` is negative when moving back | Move the piece tile by tile |
-| `payment` | `from` → `to`, `amount`, `reason` (`passedStart`, `purchase`, `rent`, `tax`, `jailFine`, `card`, `holidayPot`, `building`, `buildingSale`); accounts are player ids, `"bank"` or `"pot"` | Update cash; floating "+$200" / "−$4" |
+| `payment` | `from` → `to`, `amount`, `reason` (`passedStart`, `purchase`, `rent`, `tax`, `jailFine`, `card`, `holidayPot`, `building`, `buildingSale`, `mortgage`, `unmortgage`); accounts are player ids, `"bank"` or `"pot"` | Update cash; floating "+$200" / "−$4" |
 | `bought` / `declined` | Ownership decision | Owner marker on the tile |
 | `built` | A house or hotel went up: the tile's new `buildings` (5 = hotel) and the `cost` | Log; buildings drawn in 3.6 |
 | `soldBuilding` | A house or hotel was sold back: the tile's new `buildings` (a hotel leaves 4) and the `amount` paid | Log; buildings drawn in 3.6 |
+| `mortgaged` / `unmortgaged` | A tile was mortgaged (`amount` paid out) or paid off (`cost`) | Log; greyed out in 3.6 |
 | `rentWaived` | No rent: tile mortgaged or owner in jail | Log only |
 | `drewCard` | `deck` and `cardId` (text in `CARDS[deck][cardId]`) | Card pop-up **before** the events that follow it |
 | `wentToJail` | `reason`: `threeDoubles`, `goToJailTile`, `card` | Move the piece to Jail; jail badge |
@@ -226,8 +229,10 @@ tile or a property chip), `CardPopup.tsx` (the card being drawn), `TileCard.tsx`
   colour sets, since random play rarely completes one) and checks every
   action: money against payment events, the state's rules (`checkState`:
   positions, jail, decks, pot, buildings even and on whole unmortgaged sets),
-  each event against what changed (`checkEvents`: owners, building counts and
-  costs, rent equal to `rentQuote`, repairs cards), and that the current
+  each event against what changed (`checkEvents`: owners, building counts,
+  mortgages, rent equal to `rentQuote`, repairs cards; sale, mortgage and
+  payoff amounts worked out from "Rule decisions", not by the engine's own
+  functions), that a player's own spending never leaves them below $0, and that the current
   player, and only they, can act. `FEATURES` lists everything the games must
   show; it is keyed by the event and payment types, so a new one doesn't
   compile until listed. `NOT_YET_POSSIBLE` holds features a later step makes
@@ -244,6 +249,5 @@ tile or a property chip), `CardPopup.tsx` (the card being drawn), `TileCard.tsx`
 
 - Cash can go below $0; Phase 5 adds raising money and bankruptcy.
 - Declining doesn't start an auction yet (Phase 4).
-- Building and selling work in the engine (3.1, 3.2) but have no screen
-  controls until 3.5. No mortgaging actions yet (3.3); rent already handles
-  houses, hotels and mortgages.
+- Building, selling and mortgages work in the engine (3.1–3.3) but have no
+  screen controls until 3.5.

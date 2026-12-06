@@ -175,3 +175,8 @@ export function buildingSaleValue(tile: PropertyTile): number {
 export function mortgageValue(tile: OwnableTile): number {
   return Math.floor(tile.price / 2);
 }
+
+/** What paying off a tile's mortgage costs: 55% of its price (rounded up), e.g. $33 for a $60 tile. */
+export function unmortgageCost(tile: OwnableTile): number {
+  return Math.ceil((tile.price * 55) / 100);
+}
