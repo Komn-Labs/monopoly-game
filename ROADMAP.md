@@ -576,8 +576,8 @@ with the same players filled in.
     sends a police van (siren, flashing red and blue lights) from the Jail,
     past Holiday, to the player, and back to the Jail with them. After the
     next playtest: player cards show only name, cash and turn; the
-    properties panel shows cards without set headings; a set shines once
-    when it is completed, with a word that houses can be built now.
+    properties panel shows compact cards without set headings; a set shines
+    once when it is completed.
   - How: screen only; the engine already sends the player to jail
     (`wentToJail`, reason `goToJailTile`). The van plays before that event is
     applied to the view, like a card pause. Not for three doubles or a jail
@@ -609,17 +609,18 @@ with the same players filled in.
     hotel as a bigger blue house with a white "H".
     Side column, from the next playtest: the player cards show only name,
     cash, "Turn" and badges (jail, holiday, jail cards); the property chips
-    went. "Blue's properties" shows small cards (the set's colour on top, or
-    the station's or utility's icon, the name, and the houses, hotel or
-    "Mortgaged"), each set on its own line in board order, with no "Brown
-    set" headings; a whole set sits on a soft gold background and a green
-    "+🏠" tag marks a card that can be built on now. When a player completes
-    a set (`game/fullSets.ts`, tested; `game/useNewFullSets.ts`), its board
-    tiles and cards shine twice, and the panel says "Full set! You can build
-    houses now" until something is built there or the turn passes. Checked
-    in the browser: Blue bought Scarlet Square, the three red tiles and cards
-    shone with the message, and after building a house on Ember Road its
-    card showed the house and the message went; no console errors.
+    went. "Blue's properties" shows compact cards (a thin band of the set's
+    colour, or the station's or utility's icon, and the name; a card grows
+    a line only for its houses, hotel or "Mortgaged"), each set on its own
+    line in board order, with no "Brown set" headings; a whole set has a
+    soft gold frame and a green "+🏠" tag marks a card that can be built on
+    now. When a player completes a set (`game/fullSets.ts`, tested;
+    `game/useNewFullSets.ts`), its board tiles and cards shine once (a first
+    version shone twice with a "Full set!" message; the owner found that not
+    professional). Checked in the browser: Blue bought Scarlet Square and
+    the three red tiles and cards shone once; plain cards are 33 px tall and
+    grow with houses; after building a house on Ember Road its card showed
+    it; no console errors.
   - Achieve: being sent to jail from the Go to Jail tile is something to watch.
 
 **Phase done when:**
