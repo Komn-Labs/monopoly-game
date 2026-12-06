@@ -1,0 +1,85 @@
+# Project guide for Claude
+
+A multiplayer, browser-based property-trading board game (genre: dice, buying,
+rent, trading). Our own game: invent names, wording and art; never copy an
+existing game's names, cards or look. The final game name isn't chosen yet
+("Board Game" is a placeholder).
+
+## Read first
+
+- **[ROADMAP.md](ROADMAP.md)**: the plan. "Where we are now" says what's done
+  and what's next. Work one step at a time; each step has **Build** (what to
+  write), **How** (notes, where written) and **Achieve** (how we check it).
+- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**: how the system works
+  (state, actions, events, rules, randomness, tests). Read before changing code.
+
+## Layout and commands
+
+```
+shared/  @game/shared  Game engine: all rules, pure TypeScript, no UI or network
+client/  @game/client  React + Vite screen (http://localhost:5173)
+server/  @game/server  Express + Socket.IO (port 3001); online play comes in Phase 6
+```
+
+`npm run dev` (server and client) · `npm test` · `npm run typecheck` · `npm run build`
+
+## Rules that keep the design sound
+
+1. **All game rules live in `shared/`.** The client and server never decide
+   rules themselves: buttons come from `availableActions()`, changes come from
+   `applyAction(state, playerId, action)`.
+2. **The engine never changes the state it is given.** Rules run on a copy
+   (`draft`) inside `applyAction`.
+3. **Every cash change goes through `transfer()` / `payFee()`** in
+   `shared/src/rules/money.ts`, which records a `payment` event. Never write
+   `player.cash +=` anywhere else.
+4. **All randomness comes from the game's own generator** (`state.rng`, via
+   `rollGameDice`, `nextRandom`, `shuffle`). Never use `Math.random()` in rules.
+5. **`state.rng` and `state.decks` are secret** (they predict dice and cards).
+   The server must strip them before sending state to players (step 6.3).
+6. Keep `shared/` free of browser and Node APIs (its tsconfig has no DOM or
+   Node types; e.g. use `clonePlain`, not `structuredClone`).
+
+## How we finish a step
+
+1. Build it; write tests (engine: unit tests next to the rule; see
+   `shared/src/testUtils.ts` for `newGame`, `withRolls`, `play`, `atStage`,
+   `ownEverything`, `deepFreeze`).
+2. **Prove the tests catch bugs**: break the rule on purpose, check tests fail,
+   restore.
+3. `npm test`, `npm run typecheck` and `npm run build` pass. For screen work,
+   check it in a real browser too (see "Checking the page" below).
+4. Tick the step in ROADMAP.md and update "Where we are now".
+5. Commit and open a pull request (see "Git and pull requests").
+
+## Git and pull requests
+
+- **One branch and one PR per roadmap step**, e.g. branch `step-2.1-connect-engine`,
+  PR title "2.1 Connect the engine". Branch from an up-to-date `main`.
+- **The user reviews and merges each PR on GitHub before the next step starts.**
+  Never merge PRs yourself. Before starting a step, `git pull` on `main` and
+  check the previous step's PR is merged; if it isn't, ask.
+- **No Claude attribution**: no `Co-Authored-By` trailer in commits and no
+  "Generated with Claude Code" line in PR descriptions.
+- The repository is private: `RanaweeraYHGR/monopoly-game`. The git author is set
+  for this repository only (GitHub noreply email).
+
+## Pitfalls we have hit
+
+- **Vite can serve an out-of-date `shared/` file** after many quick edits
+  (symptom: blank page, e.g. `randomSeed is not defined`). Fix: `touch` the file
+  or restart `npm run dev`. Check the browser console (F12) first.
+- The user usually has `npm run dev` running in a VS Code terminal. Don't start
+  a second copy: ports 3001 and 5173 will clash. Check with `ss -ltnp`.
+- `withRolls()` finds a seed by search: ask for at most ~3 exact rolls at once.
+  For longer sequences, call `withRolls` again before each roll.
+- Tests about movement should land on "quiet" tiles (see `rules/roll.test.ts`):
+  tax, card and Go to Jail tiles now have effects.
+
+## Checking the page
+
+A headless Chromium is cached at `~/.cache/ms-playwright/chromium_headless_shell-*/`.
+Drive it over the DevTools protocol (Node's built-in `WebSocket`) to load
+http://localhost:5173, read console errors and take screenshots. Its
+`--screenshot` flag can hang because of the open Socket.IO connection; use a
+time limit or the DevTools protocol instead.

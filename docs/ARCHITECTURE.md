@@ -1,0 +1,164 @@
+# How the system works
+
+The state of the code at the end of Phase 1 (game engine done, screen not yet
+connected). Update this file when the design changes.
+
+## The three parts
+
+| Package | Folder | Job | Status |
+| --- | --- | --- | --- |
+| `@game/shared` | `shared/` | The game engine: every rule, plus types shared by client and server | Phase 1 done |
+| `@game/client` | `client/` | The screen (React + Vite) | Board and an old dice demo; Phase 2 connects it to the engine |
+| `@game/server` | `server/` | Online play (Express + Socket.IO) | Only a connection check; Phase 6 runs games |
+
+Rules are written once, in `shared/`. The browser (local play) and the server
+(online play) both run the same engine, so they can't disagree.
+
+## The core idea: state + action → new state + events
+
+```ts
+applyAction(state, playerId, action)
+  → { ok: true,  state: newState, events: GameEvent[] }
+  → { ok: false, code: RejectionCode, reason: string }
+```
+
+- **state** (`GameState`) is the whole game as plain JSON-safe data.
+- **action** (`GameAction`) is what a player asks for: `roll`, `buy`,
+  `decline`, `payJailFine`, `useJailCard`, `endTurn`.
+- **events** (`GameEvent[]`) say what happened, in order. Screens animate them
+  and write the log from them.
+- The input state is never changed. Rules run on a deep copy (`draft`), so a
+  rejected or failing action can't damage the game.
+- `playerId` is a separate argument: online, the server fills it in from the
+  player's connection, so nobody can act as someone else.
+
+Entry points (all exported from `@game/shared`):
+
+| Function | Use |
+| --- | --- |
+| `createGame({ players, settings?, seed? })` | New game; throws `GameSetupError` with a readable message for bad setups |
+| `applyAction(state, playerId, action)` | The only way to change a game |
+| `availableActions(state, playerId)` | Which actions that player may take now: use it to choose which buttons to show |
+| `getCurrentPlayer`, `getPlayer`, `getProperty`, `ownedTiles`, `activePlayers` | Lookups (`shared/src/selectors.ts`) |
+| `rentFor(state, tile)`, `ownsWholeGroup(state, ownerId, tileIndex)` | Current rent of an owned tile, for tile details |
+| `BOARD`, `CARDS`, `DECK_NAMES`, `STATION_RENT`, `UTILITY_MULTIPLIER`, `JAIL_FINE`, `PASS_START_BONUS` | Static game data |
+| `isGameAction(value)` | Check untrusted input from the network |
+
+## The game state
+
+`shared/src/types.ts`
+
+```
+GameState
+├── status               "playing" | "finished"
+├── settings             starting cash, max players, auctions, doubleRentOnFullSet,
+│                        holidayPot, collectRentInJail
+├── players[]            id, name, color, cash (can go below 0 until Phase 5),
+│                        position (0–39), inJail, jailTurns (failed rolls, 0–2),
+│                        jailCards (decks the held cards came from), bankrupt
+├── currentPlayerIndex   whose turn it is
+├── turn                 number, doublesCount, lastRoll, rollAgain, stage
+├── properties{}         per ownable tile index: owner, buildings (0–4 houses, 5 = hotel), mortgaged
+├── holidayPot           money waiting on the Holiday tile
+├── winnerId             (used from Phase 5)
+├── rng      SECRET      random generator state (dice and shuffles)
+└── decks    SECRET      card ids in draw order, per deck
+```
+
+`turn.stage` is what the game is waiting for:
+
+```
+awaitingRoll ──roll──► move and land
+                          ├─ unowned ownable tile ─► awaitingBuyDecision ─buy/decline─┐
+                          └─ anything else ───────────────────────────────────────────┤
+                                                                                      ▼
+                               rollAgain (doubles, not out of jail)? ─yes─► awaitingRoll
+                                                                     └─no──► awaitingEndTurn ─endTurn─► next player
+```
+
+Going to jail always sets `awaitingEndTurn`.
+
+## How an action is checked
+
+`shared/src/applyAction.ts` has one table entry per action: the stages it's
+allowed in, extra checks, and the rule that runs. Checks run in this order; the
+first failure is the rejection:
+
+1. `invalidAction`: not a known action
+2. `gameOver`
+3. `unknownPlayer`, `bankrupt`
+4. `notYourTurn`
+5. `wrongStage`: e.g. buying when nothing is for sale
+6. `notAllowed`: the rule's own check, e.g. not enough cash, not in jail
+
+`availableActions` runs the same checks, so buttons and rules always agree.
+
+## Where each rule lives
+
+`shared/src/rules/`
+
+| File | Rule |
+| --- | --- |
+| `roll.ts` | Rolling: normal roll, doubles, three doubles → jail, rolling in jail |
+| `dice.ts` | `rollGameDice`: dice from the game's generator |
+| `move.ts` | Moving forward (with the $200 Start bonus), moving to a tile, moving back |
+| `landing.ts` | `resolveLanding`: what the tile landed on does |
+| `buying.ts` | Offer, buy, decline |
+| `rent.ts` | Rent for properties (full set, houses, hotel), stations, utilities; waivers |
+| `tax.ts` | Tax tiles; the Holiday pot |
+| `jail.ts` | Going to jail, paying the fine, using a jail card |
+| `drawCard.ts` | Drawing a card and applying its effect |
+| `money.ts` | `transfer` and `payFee`: **every cash change goes through here** |
+| `stage.ts` | What the turn waits for after a move |
+| `turn.ts` | Ending the turn |
+
+Static data: `board.ts` (40 tiles), `cards.ts` (16 Surprise and 16 Treasure
+cards), `config.ts` (settings and constants).
+
+## Events: what the screen does with each one
+
+| Event | Meaning | Screen (Phase 2) |
+| --- | --- | --- |
+| `turnStarted` | Next player's turn | Highlight that player |
+| `diceRolled` | Dice result, and whether it was doubles | Dice animation |
+| `moved` | From → to; `steps` is negative when moving back | Move the piece tile by tile |
+| `payment` | `from` → `to`, `amount`, `reason` (`passedStart`, `purchase`, `rent`, `tax`, `jailFine`, `card`, `holidayPot`); accounts are player ids, `"bank"` or `"pot"` | Update cash; floating "+$200" / "−$4" |
+| `bought` / `declined` | Ownership decision | Owner marker on the tile |
+| `rentWaived` | No rent: tile mortgaged or owner in jail | Log only |
+| `drewCard` | `deck` and `cardId` (text in `CARDS[deck][cardId]`) | Card pop-up **before** the events that follow it |
+| `wentToJail` | `reason`: `threeDoubles`, `goToJailTile`, `card` | Move the piece to Jail; jail badge |
+| `stayedInJail` | Failed roll for doubles (`failedRolls`) | Log; "attempt 2 of 3" |
+| `leftJail` | `how`: `rolledDoubles`, `paidFine`, `usedCard`, `thirdFailedRoll` | Remove the jail badge |
+
+Every change to a player's cash or the pot has exactly one `payment` event, so
+replaying the payments on the old state always gives the new cash. The
+simulation test checks this after every action.
+
+## Randomness
+
+- `createGame({ seed })` seeds the generator (`shared/src/rng.ts`, sfc32,
+  128-bit state). Creating the game shuffles both card decks with it; after
+  that it rolls every dice.
+- Same seed + same actions = the same game, exactly. Without a seed, a random one is used.
+- Drawn cards go to the bottom of their deck. A held jail card is out of its
+  deck until used, then goes to the bottom.
+
+## Tests
+
+- One test file per rule, next to it (`shared/src/rules/*.test.ts`).
+- `shared/src/testUtils.ts`: `newGame` (fixed seed), `withRolls(state, [3,4], …)`
+  (the next dice will be exactly these; at most about 3 at once), `play(state,
+  "roll", "buy", …)` (fails the test on any rejection), `atStage`,
+  `ownEverything`, `deepFreeze`.
+- `shared/src/simulation.test.ts`: random 500-turn games; after every action
+  checks money against payment events, checks the state still makes sense,
+  checks nobody is stuck, and that every rule occurred.
+- Every rule has been checked by breaking it on purpose and seeing tests fail.
+
+## Known gaps (planned)
+
+- Cash can go below $0; Phase 5 adds raising money and bankruptcy.
+- Declining doesn't start an auction yet (Phase 4).
+- No building, selling or mortgaging actions yet (Phase 3); rent already
+  handles houses, hotels and mortgages.
+- The client still uses `client/src/game/useDemoGame.ts`; Phase 2 replaces it.
