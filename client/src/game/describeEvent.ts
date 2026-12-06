@@ -156,7 +156,7 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
 }
 
 /** What one side of a trade hands over: "Mudbrook, Clayton Row and $30", or "nothing". */
-function sideText(side: TradeSide, tile: (index: number) => string): string {
+export function sideText(side: TradeSide, tile: (index: number) => string): string {
   const parts = [
     ...side.tiles.map(tile),
     ...(side.cash > 0 ? [money(side.cash)] : []),
