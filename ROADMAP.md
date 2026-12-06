@@ -557,8 +557,11 @@ with the same players filled in.
     `checkState`), and 12 deliberate bugs (wrong amounts, tax on cash, a
     mortgage counted as income, no skip, a skip after doubles, no choice, …)
     each failed both the tests and the checker. Screen: "Pay $200" / "Pay 10%
-    of income ($48)" buttons with a line
-    saying which is cheaper, an "On holiday · misses next turn" badge, log
+    of income" buttons. On the owner's wish the screen never shows the
+    amount or the income: players judge from what they remember receiving,
+    and an ⓘ "How is 10% worked out?" panel (`game/TaxInfo.tsx`,
+    `taxInfoLines`) explains what counts and that 10% costs less below
+    $2,000 received. Also an "On holiday · misses next turn" badge, log
     sentences, tile explanations, captions ("Pass $200 · Land $300",
     "$200 or 10%"), 🧾 Income Tax, 💎 Luxury Tax and a barred cell window
     (`board/JailIcon.tsx`) on Jail. Checked in the browser: Red, with $480

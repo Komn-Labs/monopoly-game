@@ -1,7 +1,8 @@
 import { useEffect } from "react";
-import { getCurrentPlayer, type TurnActionType, type GameState } from "@game/shared";
+import { getCurrentPlayer, taxChoices, type TurnActionType, type GameState } from "@game/shared";
 import { actionLabel, nextStep, shortcutAction } from "./actionLabels.js";
 import { JailControls } from "./JailControls.js";
+import { TaxInfo } from "./TaxInfo.js";
 
 interface ActionBarProps {
   /** The engine's state (the truth). */
@@ -76,6 +77,7 @@ export function ActionBar({
     );
   }
 
+  const tax = taxChoices(state, getCurrentPlayer(state));
   return (
     <div className="action-bar">
       <div className="actions">
@@ -90,6 +92,7 @@ export function ActionBar({
           </button>
         ))}
       </div>
+      {tax && <TaxInfo flat={tax.flat} rate={tax.rate} />}
       <p className="next-step" aria-live="polite">
         {nextStep(state)}
       </p>

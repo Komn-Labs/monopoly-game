@@ -46,7 +46,8 @@ export function actionLabel(type: TurnActionType, state: GameState): string {
     }
     case "payTaxPercent": {
       const choices = taxChoices(state, getCurrentPlayer(state));
-      return choices ? `Pay ${choices.rate}% of income (${formatMoney(choices.percent)})` : "Pay the percent";
+      // No amount: players judge from what they remember receiving (see TaxInfo).
+      return choices ? `Pay ${choices.rate}% of income` : "Pay the percent";
     }
   }
 }
@@ -86,15 +87,9 @@ export function nextStep(state: GameState): string {
       const tile = BOARD[stage.tileIndex];
       const choices = taxChoices(state, player);
       if (!tile || tile.type !== "tax" || !choices) return "Pay the tax.";
-      const cheaper =
-        choices.percent < choices.flat
-          ? `${choices.rate}% is cheaper`
-          : choices.percent > choices.flat
-            ? `${formatMoney(choices.flat)} is cheaper`
-            : "both cost the same";
       return (
-        `${tile.name}: pay ${formatMoney(choices.flat)}, or ${choices.rate}% of the ${formatMoney(choices.income)} ` +
-        `you received since your last turn (${formatMoney(choices.percent)}); ${cheaper}.`
+        `${tile.name}: pay ${formatMoney(choices.flat)}, or ${choices.rate}% of what you received ` +
+        "since your last turn. Think back: which costs less?"
       );
     }
     case "awaitingEndTurn":
@@ -106,6 +101,26 @@ export function nextStep(state: GameState): string {
       }
       return "Your move is done. End your turn.";
   }
+}
+
+/**
+ * How the Income Tax percent is worked out, for the ⓘ panel. It never gives
+ * the player's own income or the amount: they judge from memory.
+ */
+export function taxInfoLines(flat: number, rate: number): { icon: string; text: string }[] {
+  const breakEven = Math.round((flat * 100) / rate);
+  return [
+    { icon: "🧮", text: `${rate}% of all the money you received since the end of your last turn.` },
+    {
+      icon: "➕",
+      text: "Counts: the Start bonus, rent paid to you (also during other players' turns), card money, the Holiday pot and houses you sold.",
+    },
+    { icon: "➖", text: "Doesn't count: mortgage money, and anything you spent." },
+    {
+      icon: "⚖️",
+      text: `${rate}% costs less than ${formatMoney(flat)} if you received less than ${formatMoney(breakEven)}.`,
+    },
+  ];
 }
 
 const ordinal = (n: number) => (n === 2 ? "second" : n === 3 ? "third" : `${n}th`);
