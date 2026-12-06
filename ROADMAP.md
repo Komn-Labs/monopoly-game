@@ -49,8 +49,8 @@ How we get from today's board demo to a finished online multiplayer game.
   tiles are marked and any tile can be clicked for details; drawn cards pop
   up before their effect; jailed players get their choices; the action bar
   says what to do next; a game log tells every event). Left before the phase
-  is done: a playtest by 2–4 people, and moving the "rent now" reasons into
-  the engine (see "Phase done when"). **Next: Phase 3, building and mortgages.**
+  is done: a playtest by 2–4 people (see "Phase done when"). **Next: Phase 3,
+  building and mortgages.**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -270,7 +270,8 @@ game" goes back to the setup screen with the same players filled in.
     outside and returns the focus. Facts and explanations come from
     `tileFacts` and `tileExplanation` in `dialogs/tileInfo.ts` (tested);
     amounts come from the engine: `rentFor` and a new `mortgageValue(tile)` in
-    `shared/src/board.ts`, ready for Phase 3.
+    `shared/src/board.ts`, ready for Phase 3. *(After 2.9, `rentFor` became
+    `rentQuote`, which also gives the reason; see "Phase done when".)*
   - Achieve: anyone can see who owns what and what rent it charges.
 - [x] **2.6 Card pop-up**
   - Build: shows the drawn Surprise or Treasure card and its effect.
@@ -333,11 +334,11 @@ game" goes back to the setup screen with the same players filled in.
 - [x] No errors in the browser console during a game. *(Checked: 400 actions,
   4 players, on the dev server, which also warns when the screen and the
   engine disagree: no errors, no warnings.)*
-- [ ] No game rules in `client/`: every decision comes from `availableActions` or `applyAction`.
-  *(Buttons, amounts and outcomes all come from the engine. One gap: the "Rent
-  now" line in `dialogs/tileInfo.ts` repeats the engine's reasons for no rent
-  (mortgaged, owner in jail) and doubled rent (whole colour set). To fix: an
-  engine function that returns the rent with its reason.)*
+- [x] No game rules in `client/`: every decision comes from `availableActions` or `applyAction`.
+  *(Buttons, amounts and outcomes all come from the engine. The "Rent now" line
+  in the tile details used to work out its own reasons (mortgaged, owner in
+  jail, whole colour set); it now words the engine's `rentQuote`, the same
+  answer `chargeRent` uses.)*
 
 ## Phase 3: Building and mortgages · M
 

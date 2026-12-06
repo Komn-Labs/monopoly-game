@@ -33,6 +33,9 @@ export type PaymentReason = "passedStart" | "purchase" | "rent" | "tax" | "jailF
 
 export type JailReason = "threeDoubles" | "goToJailTile" | "card";
 
+/** Why no rent was charged: the tile is mortgaged, or its owner is in jail (with that setting off). */
+export type RentWaivedReason = "mortgaged" | "ownerInJail";
+
 export type LeftJailHow = "rolledDoubles" | "paidFine" | "usedCard" | "thirdFailedRoll";
 
 /**
@@ -47,7 +50,7 @@ export type GameEvent =
   | { type: "payment"; from: Account; to: Account; amount: number; reason: PaymentReason; tileIndex?: number }
   | { type: "bought"; playerId: PlayerId; tileIndex: number; price: number }
   | { type: "declined"; playerId: PlayerId; tileIndex: number }
-  | { type: "rentWaived"; playerId: PlayerId; ownerId: PlayerId; tileIndex: number; reason: "mortgaged" | "ownerInJail" }
+  | { type: "rentWaived"; playerId: PlayerId; ownerId: PlayerId; tileIndex: number; reason: RentWaivedReason }
   | { type: "drewCard"; playerId: PlayerId; deck: CardDeck; cardId: number }
   | { type: "wentToJail"; playerId: PlayerId; reason: JailReason }
   | { type: "stayedInJail"; playerId: PlayerId; failedRolls: number }
