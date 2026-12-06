@@ -159,6 +159,10 @@ no game) and `GameScreen.tsx` (the game). `App.tsx` picks one from
 `useLocalGame().status` (`"setup"` or `"playing"`). `setupRows.ts` holds the
 setup form's pure helpers and the player colours.
 
+`client/src/panels/`: `PlayerPanel.tsx` (beside the board: each player's cash,
+badges and property chips, read from the view) with its pure helpers in
+`playerSummary.ts`. `client/src/game/format.ts` formats money (`$1,500`, `−$40`).
+
 - **Truth and view.** The engine's state is the truth and is saved straight
   away. The screen draws a separate *view*: the old state with the events
   applied one by one, in step with the animation (dice shake, tile-by-tile

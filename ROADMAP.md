@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **18 of 66 steps done.**
+*Updated 6 December 2026.* **19 of 66 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -43,17 +43,19 @@ How we get from today's board demo to a finished online multiplayer game.
   tested in `shared/`: dice, moving, doubles, buying, rent, tax, the Holiday
   pot, jail and cards. 176 tests pass, including a 500-turn random-game check.
 - ✅ **3.4** (rent with houses, hotels and mortgages) was done early, as part of 1.6.
-- 🔜 **Phase 2, Local game screen**: 2.1 and 2.2 done (the real engine runs in
-  the browser; players are chosen on a setup screen). **Next: 2.3, the player panel.**
+- 🔜 **Phase 2, Local game screen**: 2.1–2.3 done (the real engine runs in
+  the browser; players are chosen on a setup screen; a side panel shows
+  everyone's cash and properties). **Next: 2.4, the Buy dialog.**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
 rolling, moving, buying, rent, tax, cards and jail, with one button per allowed
-action and a short log in the middle of the board. The game is saved in the
+action and a short log in the middle of the board. A panel beside the board
+shows every player's cash (with a brief "+$200" / "−$14" as it changes), their
+properties, jail status and jail cards, and whose turn it is. The game is saved in the
 browser, so a refresh keeps it; "New game" goes back to the setup screen with
 the same players filled in.
-Only the current player's cash is shown (2.3 adds the player panel), owners
-aren't marked on the board yet (2.5), and cards appear only in the log (2.6).
+Owners aren't marked on the board yet (2.5), and cards appear only in the log (2.6).
 
 ## Overview
 
@@ -61,7 +63,7 @@ aren't marked on the board yet (2.5), and cards appear only in the log (2.6).
 | --- | --- | --- | --- | --- |
 | 0 | Foundation | – | 6 / 6 ✅ | Board and dice demo in the browser ✅ |
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
-| 2 | Local game screen | M | 2 / 9 🔜 | Basic game playable in one browser |
+| 2 | Local game screen | M | 3 / 9 🔜 | Basic game playable in one browser |
 | 3 | Building and mortgages | M | 1 / 6 | Houses, hotels, mortgages work |
 | 4 | Auctions and trading | L | 0 / 5 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
@@ -211,13 +213,18 @@ aren't marked on the board yet (2.5), and cards appear only in the log (2.6).
     `screens/GameScreen.tsx`; `useLocalGame` now returns `status: "setup"` or
     `"playing"`.
   - Achieve: a game starts with the chosen players.
-- [ ] **2.3 Player panel**
+- [x] **2.3 Player panel**
   - Build: each player's name, colour, cash and owned properties; whose turn it is.
   - How: players in turn order; the current one highlighted. Cash below $0 in
     red. Owned tiles from `ownedTiles()`, shown as small chips in their group
     colour. Badges for "in jail (attempt n of 3)" and held jail cards. Bankrupt
     players greyed out. Cash follows the view, so it changes as `payment`
     events play.
+  - Done: `panels/PlayerPanel.tsx` to the right of the board; badges and chips
+    from `panels/playerSummary.ts` and money as `$1,500` / `−$40` from
+    `game/format.ts` (both unit-tested; the log uses the same format). A brief
+    "+$200" / "−$14" appears beside the cash when it changes. Checked in the
+    browser over 300 actions: every card matched the engine's state.
   - Achieve: cash updates straight away after every payment.
 - [ ] **2.4 Buy dialog**
   - Build: pop-up with the tile, price and Buy or Decline buttons.

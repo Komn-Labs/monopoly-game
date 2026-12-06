@@ -2,6 +2,7 @@ import { BOARD, JAIL_FINE, type GameActionType, type GameState } from "@game/sha
 import { Board } from "../board/Board.js";
 import { Dice } from "../game/Dice.js";
 import type { LocalGamePlaying } from "../game/useLocalGame.js";
+import { PlayerPanel } from "../panels/PlayerPanel.js";
 import { useServerConnected } from "../socket.js";
 
 /** Button text for each action. Step 2.8 turns these into the full action bar. */
@@ -31,7 +32,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
   const current = view.players[view.currentPlayerIndex];
 
   return (
-    <main className="app">
+    <main className="app game">
       <Board players={view.players} currentPlayerId={current?.id}>
         <h1 className="board__title">Board Game</h1>
 
@@ -39,8 +40,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           <p className="turn">
             <span className="turn__dot" style={{ background: current.color }} />
             <span>
-              <strong>{current.name}</strong>’s turn · ${current.cash}
-              {current.inJail && " · in jail"}
+              <strong>{current.name}</strong>’s turn
             </span>
           </p>
         )}
@@ -98,6 +98,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           </button>
         </p>
       </Board>
+      <PlayerPanel view={view} />
     </main>
   );
 }
