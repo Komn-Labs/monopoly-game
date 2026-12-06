@@ -1,4 +1,4 @@
-import type { ColorGroup, Tile } from "@game/shared";
+import { HOTEL, type ColorGroup, type PropertyState, type Tile } from "@game/shared";
 
 export const GROUP_COLORS: Record<ColorGroup, string> = {
   brown: "#9a6538",
@@ -52,4 +52,13 @@ export function tileCaption(tile: Tile): string | null {
     default:
       return null;
   }
+}
+
+/** What stands on an owned tile, in words: "2 houses", "a hotel", "mortgaged"; null for nothing. */
+export function propertyStatus(property: PropertyState | undefined): string | null {
+  if (!property) return null;
+  if (property.mortgaged) return "mortgaged";
+  if (property.buildings >= HOTEL) return "a hotel";
+  if (property.buildings > 0) return `${property.buildings} house${property.buildings === 1 ? "" : "s"}`;
+  return null;
 }

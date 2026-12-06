@@ -3,7 +3,7 @@
  * Pure, so it can be tested; it reads the state and decides no rules.
  */
 import { BOARD, MAX_JAIL_ROLLS, ownedTiles, type GameState, type Player } from "@game/shared";
-import { GROUP_COLORS, tileIcon } from "../board/theme.js";
+import { GROUP_COLORS, propertyStatus, tileIcon } from "../board/theme.js";
 import { jailAttempt } from "../game/actionLabels.js";
 
 export interface PropertyChip {
@@ -13,6 +13,10 @@ export interface PropertyChip {
   color: string | null;
   icon: string | null;
   mortgaged: boolean;
+  /** 0–4 houses, 5 for a hotel. */
+  buildings: number;
+  /** For the tooltip: "Mudbrook (2 houses)", "North Station (mortgaged)". */
+  title: string;
 }
 
 /** Small labels under a player's name. */
@@ -30,13 +34,17 @@ export function propertyChips(view: GameState, playerId: string): PropertyChip[]
   return ownedTiles(view, playerId).flatMap((index) => {
     const tile = BOARD[index];
     if (!tile) return [];
+    const property = view.properties[index];
+    const status = propertyStatus(property);
     return [
       {
         tileIndex: index,
         name: tile.name,
         color: tile.type === "property" ? GROUP_COLORS[tile.group] : null,
         icon: tile.type === "property" ? null : tileIcon(tile),
-        mortgaged: view.properties[index]?.mortgaged ?? false,
+        mortgaged: property?.mortgaged ?? false,
+        buildings: property?.buildings ?? 0,
+        title: status ? `${tile.name} (${status})` : tile.name,
       },
     ];
   });

@@ -1,6 +1,7 @@
 /**
- * What the Manage properties dialog shows: the player's tiles grouped by
- * colour set, each with its buildings or mortgage and its buttons. Whether a
+ * The current player's tiles: grouped by colour set for the properties panel
+ * (`manageGroups`), and one tile's build, sell and mortgage buttons for the
+ * tile details window (`manageRow`). Whether a
  * button works, and why not, comes from the engine (`actionTiles`,
  * `actionRejection`); this only words and arranges it.
  */
@@ -68,19 +69,71 @@ export function buildingsText(buildings: number): string {
   return `${buildings} house${buildings === 1 ? "" : "s"}`;
 }
 
-/** The player's tiles, grouped: colour sets in board order, then stations, then utilities. */
-export function manageGroups(state: GameState, playerId: PlayerId): ManageGroup[] {
+type AllowedTiles = Record<TileActionType, Set<number>>;
+
+/** For each tile action, the tiles the engine allows it on now. */
+function allowedTiles(state: GameState, playerId: PlayerId): AllowedTiles {
   const allowed = (type: TileActionType) => new Set(actionTiles(state, playerId, type));
-  const allowedTiles: Record<TileActionType, Set<number>> = {
+  return {
     build: allowed("build"),
     sellBuilding: allowed("sellBuilding"),
     mortgage: allowed("mortgage"),
     unmortgage: allowed("unmortgage"),
   };
+}
+
+/**
+ * One tile's status and buttons for `playerId`, or null if they don't own it.
+ */
+export function manageRow(state: GameState, playerId: PlayerId, tileIndex: number): ManageRow | null {
+  const tile = BOARD[tileIndex];
+  if (!tile || !isOwnable(tile) || state.properties[tileIndex]?.owner !== playerId) return null;
+  return rowFor(state, playerId, tile, allowedTiles(state, playerId));
+}
+
+function rowFor(state: GameState, playerId: PlayerId, tile: OwnableTile, allowed: AllowedTiles): ManageRow {
   const button = (action: ManageButton["action"], label: string): ManageButton => {
-    const enabled = allowedTiles[action.type].has(action.tileIndex);
+    const enabled = allowed[action.type].has(action.tileIndex);
     return { action, label, enabled, reason: enabled ? null : (actionRejection(state, playerId, action)?.reason ?? null) };
   };
+  const property = state.properties[tile.index]!;
+  const tileIndex = tile.index;
+  const money = property.mortgaged
+    ? button({ type: "unmortgage", tileIndex }, `Unmortgage ${formatMoney(unmortgageCost(tile))}`)
+    : button({ type: "mortgage", tileIndex }, `Mortgage +${formatMoney(mortgageValue(tile))}`);
+
+  if (tile.type !== "property") {
+    return {
+      tileIndex,
+      name: tile.name,
+      status: property.mortgaged ? "Mortgaged" : "Earning rent",
+      mortgaged: property.mortgaged,
+      buttons: [money],
+      hint: money.reason,
+    };
+  }
+  const { buildings } = property;
+  const build = button(
+    { type: "build", tileIndex },
+    `Build ${buildings === HOTEL - 1 ? "hotel" : "house"} ${formatMoney(tile.houseCost)}`,
+  );
+  const sell = button(
+    { type: "sellBuilding", tileIndex },
+    `Sell ${buildings >= HOTEL ? "hotel" : "house"} +${formatMoney(buildingSaleValue(tile))}`,
+  );
+  return {
+    tileIndex,
+    name: tile.name,
+    status: property.mortgaged ? "Mortgaged" : buildingsText(buildings),
+    mortgaged: property.mortgaged,
+    buttons: [build, sell, money],
+    hint: build.reason ?? money.reason,
+  };
+}
+
+/** The player's tiles, grouped: colour sets in board order, then stations, then utilities. */
+export function manageGroups(state: GameState, playerId: PlayerId): ManageGroup[] {
+  const allowed = allowedTiles(state, playerId);
 
   const groups: ManageGroup[] = [];
   const groupFor = (title: string, color: string | null) => {
@@ -100,40 +153,10 @@ export function manageGroups(state: GameState, playerId: PlayerId): ManageGroup[
   tiles.sort((a, b) => kindOrder[a.type] - kindOrder[b.type] || a.index - b.index);
 
   for (const tile of tiles) {
-    const property = state.properties[tile.index]!;
-    const tileIndex = tile.index;
-    const money = property.mortgaged
-      ? button({ type: "unmortgage", tileIndex }, `Unmortgage ${formatMoney(unmortgageCost(tile))}`)
-      : button({ type: "mortgage", tileIndex }, `Mortgage +${formatMoney(mortgageValue(tile))}`);
-
-    if (tile.type === "property") {
-      const { buildings } = property;
-      const build = button(
-        { type: "build", tileIndex },
-        `Build ${buildings === HOTEL - 1 ? "hotel" : "house"} ${formatMoney(tile.houseCost)}`,
-      );
-      const sell = button(
-        { type: "sellBuilding", tileIndex },
-        `Sell ${buildings >= HOTEL ? "hotel" : "house"} +${formatMoney(buildingSaleValue(tile))}`,
-      );
-      groupFor(`${GROUP_NAMES[tile.group]} set`, GROUP_COLORS[tile.group]).rows.push({
-        tileIndex,
-        name: tile.name,
-        status: property.mortgaged ? "Mortgaged" : buildingsText(buildings),
-        mortgaged: property.mortgaged,
-        buttons: [build, sell, money],
-        hint: build.reason ?? money.reason,
-      });
-    } else {
-      groupFor(tile.type === "station" ? "Stations" : "Utilities", null).rows.push({
-        tileIndex,
-        name: tile.name,
-        status: property.mortgaged ? "Mortgaged" : "Earning rent",
-        mortgaged: property.mortgaged,
-        buttons: [money],
-        hint: money.reason,
-      });
-    }
+    const title =
+      tile.type === "property" ? `${GROUP_NAMES[tile.group]} set` : tile.type === "station" ? "Stations" : "Utilities";
+    const color = tile.type === "property" ? GROUP_COLORS[tile.group] : null;
+    groupFor(title, color).rows.push(rowFor(state, playerId, tile, allowed));
   }
   return groups;
 }

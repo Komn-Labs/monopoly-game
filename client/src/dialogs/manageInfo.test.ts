@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HOTEL, createGame, groupTiles, tileNamed, type GameState } from "@game/shared";
-import { buildingsText, manageGroups } from "./manageInfo.js";
+import { buildingsText, manageGroups, manageRow } from "./manageInfo.js";
 
 const players = [
   { id: "r", name: "Red", color: "#f00" },
@@ -100,5 +100,26 @@ describe("manageGroups", () => {
     const state = game(BROWN, (s) => (s.turn.stage = { type: "awaitingBuyDecision", tileIndex: tileNamed("Rosewood") }));
 
     expect(manageGroups(state, "r").flatMap((g) => g.rows.flatMap((r) => r.buttons)).some((b) => b.enabled)).toBe(false);
+  });
+});
+
+describe("manageRow", () => {
+  it("gives one tile's status and buttons, the same as in the dialog", () => {
+    const state = game(BROWN, (s) => (s.properties[tileNamed("Mudbrook")]!.buildings = 1));
+
+    expect(manageRow(state, "r", tileNamed("Clayton Row"))).toEqual(row(state, "Clayton Row"));
+    expect(manageRow(state, "r", tileNamed("Clayton Row"))?.buttons.map((b) => b.label)).toEqual([
+      "Build house $50",
+      "Sell house +$25",
+      "Mortgage +$30",
+    ]);
+  });
+
+  it("is null for someone else's tile, an unowned tile or a tile nobody can own", () => {
+    const state = game(BROWN);
+
+    expect(manageRow(state, "b", tileNamed("Mudbrook"))).toBeNull();
+    expect(manageRow(state, "r", tileNamed("Rosewood"))).toBeNull();
+    expect(manageRow(state, "r", tileNamed("Start"))).toBeNull();
   });
 });

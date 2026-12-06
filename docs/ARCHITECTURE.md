@@ -182,15 +182,22 @@ setup form's pure helpers and the player colours.
 
 `client/src/panels/`: `PlayerPanel.tsx` (beside the board: each player's cash,
 badges and property chips, read from the view) with its pure helpers in
-`playerSummary.ts`, and `GameLog.tsx` under it (newest first, a heading per
-turn). `client/src/game/format.ts` formats money (`$1,500`, `−$40`).
+`playerSummary.ts`, and `PropertiesPanel.tsx` under it (the current
+player's tiles by colour set, from `manageGroups`; a click opens the tile).
+`GameLog.tsx` (newest first, a heading per turn) is not shown during play; the
+log is kept and saved for the winner screen (step 5.4). `client/src/game/format.ts` formats money (`$1,500`, `−$40`).
 
 `client/src/dialogs/`: `BuyDialog.tsx` (opens when the engine waits for a buy
-decision and no events are playing), `ManageDialog.tsx` and `manageInfo.ts`
-(build, sell, mortgage and unmortgage the current player's tiles), `TileDetails.tsx` (opens on a click on a
-tile or a property chip), `CardPopup.tsx` (the card being drawn), `TileCard.tsx` (a tile's price and rent table) and
+decision and no events are playing), `manageInfo.ts`
+(the current player's tiles and their build, sell and mortgage buttons), `TileDetails.tsx` (opens on a click on a
+tile or a property chip; on the current player's own tile it also shows that
+tile's build, sell and mortgage buttons from `manageRow`, and the rent row
+charged now is highlighted from `currentRentRow`), `CardPopup.tsx` (the card being drawn), `TileCard.tsx` (a tile's price and rent table) and
 `tileInfo.ts` (the rows and sentences these show, tested). The board takes
-`properties` (owner bands) and `onTileClick` (tiles become buttons).
+`properties` (owner bands, houses and hotels in the colour strip, mortgaged
+tiles greyed out, all drawn by `board/Tile.tsx` from the view) and
+`onTileClick` (tiles become buttons). `propertyStatus` in `board/theme.ts`
+words what stands on a tile for labels and tooltips.
 
 - **Truth and view.** The engine's state is the truth and is saved straight
   away. The screen draws a separate *view*: the old state with the events
@@ -201,10 +208,9 @@ tile or a property chip), `CardPopup.tsx` (the card being drawn), `TileCard.tsx`
   logs a console warning if they differ. A client test replays thousands of
   random engine actions and requires no difference.
 - Buttons come from `availableActions` and are hidden while events play.
-  The action bar shows the turn actions (`available`); when any tile action
-  is allowed (`canManage`), a "Manage properties" button opens
-  `dialogs/ManageDialog.tsx`, whose buttons come from `actionTiles` and whose
-  reasons come from `actionRejection` (worded in `dialogs/manageInfo.ts`).
+  The action bar shows the turn actions (`available`). Tile actions are
+  buttons in the tile details window; they come from `actionTiles` and their
+  reasons from `actionRejection` (worded in `dialogs/manageInfo.ts`).
   `act` takes a turn action by name or a whole action.
 - **Cards pause playback.** After a `drewCard` event the hook shows the card
   (`card`, `dismissCard`) and waits (`game/pause.ts`: OK, Escape or
@@ -253,5 +259,3 @@ tile or a property chip), `CardPopup.tsx` (the card being drawn), `TileCard.tsx`
 
 - Cash can go below $0; Phase 5 adds raising money and bankruptcy.
 - Declining doesn't start an auction yet (Phase 4).
-- Houses, hotels and mortgages are not drawn on the board yet (3.6); the
-  Manage dialog, tile details and the log show them.

@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **29 of 66 steps done.**
+*Updated 6 December 2026.* **30 of 66 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -50,19 +50,24 @@ How we get from today's board demo to a finished online multiplayer game.
   up before their effect; jailed players get their choices; the action bar
   says what to do next; a game log tells every event. 187 engine and 100
   screen tests pass.
-- 🚧 **Phase 3, building and mortgages**: in progress. "How" notes added to
-  every step. **3.1** done: the engine builds houses and hotels (whole set,
+- ✅ **Phase 3, building and mortgages**: done. **3.1** done: the engine builds houses and hotels (whole set,
   nothing mortgaged, evenly, paying the house cost), with tile actions
   (`{ type: "build", tileIndex }`) and `actionTiles`. **3.2** done: selling
   houses and hotels back for half the house cost, evenly. **3.3** done:
   mortgaging any owned tile without buildings in its set (50% of the price)
   and paying it off (55%). **3.5** done: a Manage properties dialog builds,
-  sells, mortgages and unmortgages from the screen.
+  sells, mortgages and unmortgages from the screen. **3.6** done: houses,
+  hotels and mortgages are drawn on the board. After playtests, building,
+  selling and mortgaging moved into the tile's details window (which
+  highlights the rent charged now), a "Red's properties" panel took the game
+  log's place, and the Manage dialog went. 262 engine and 130 screen tests
+  pass.
 - 🧪 **Game checker** (added between 3.1 and 3.2): `npm run check:games`
   plays whole random games and checks every action and that every feature
   happens; a pre-commit hook and CI run it with the tests. Each step from now
   on also teaches it the step's new events (see CLAUDE.md).
-- 🔜 **Next: 3.6, board visuals** (houses, hotels and mortgages drawn on the tiles).
+- 🔜 **Next: Phase 4, auctions and trading.** Before starting it, add "How"
+  notes to its steps.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -73,17 +78,22 @@ properties, jail status and jail cards, and whose turn it is. Landing on an
 unowned tile opens a Buy dialog with the tile's card (price, rent table, house
 cost); without enough cash, Buy is disabled and the engine says why. Owned
 tiles have a band in the owner's colour; clicking a tile (or a property in the
-panel) shows its card, owner, rent now and mortgage value, or what the tile
-does. A drawn Surprise or Treasure card pops up first; its effect (moving,
+panel) shows its card (the rent charged now highlighted) and owner, or what
+the tile does. A drawn Surprise or Treasure card pops up first; its effect (moving,
 paying) plays after OK, or by itself after 6 seconds. A player starting their
 turn in jail sees the attempt number and Roll for doubles, Pay $50 fine and
-Use jail card. Under the buttons a line says what to do next ("Doubles! Roll
-again."), and Space rolls or ends the turn. Under the players, a game log
-tells everything that happened, newest first, with a "Turn 12 · Red's turn"
-heading for each turn and a dot in each player's colour ("Red paid $14 rent
-to Blue for North Station"); it keeps the last 200 entries and scrolls. The
-game and its log are saved in the browser, so a refresh keeps them; "New
-game" goes back to the setup screen with the same players filled in.
+Use jail card. On their turn, clicking one of their own tiles adds buttons
+to build houses and hotels (evenly), sell them back, and mortgage or
+unmortgage it, with each button's price and, when it can't be used, the
+reason; the board shows houses, hotels and greyed-out mortgaged tiles. Under
+the players, "Red's properties" lists the current player's tiles by colour
+set with what stands on each and a "Can build" mark; a click opens the tile.
+Under the buttons a line says what to do next ("Doubles! Roll again."), and
+Space rolls or ends the turn. A game log of every event is kept (newest
+first, a heading per turn, the last 200 entries) but not shown during play:
+it appears on the winner screen (5.4). The game and its log are saved in the
+browser, so a refresh keeps them; "New game" goes back to the setup screen
+with the same players filled in.
 
 ## Overview
 
@@ -92,7 +102,7 @@ game" goes back to the setup screen with the same players filled in.
 | 0 | Foundation | – | 6 / 6 ✅ | Board and dice demo in the browser ✅ |
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
-| 3 | Building and mortgages | M | 5 / 6 | Houses, hotels, mortgages work |
+| 3 | Building and mortgages | M | 6 / 6 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 0 / 5 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
 | 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
@@ -482,16 +492,44 @@ game" goes back to the setup screen with the same players filled in.
     log and the saved game all matched; no console errors. For 8.5: a
     keyboard shortcut to open it.
   - Achieve: every action from 3.1–3.3 works from the screen.
-- [ ] **3.6 Board visuals**
+- [x] **3.6 Board visuals**
   - Build: houses and hotels drawn on tiles; mortgaged tiles greyed out.
   - How: up to 4 small house marks, or one hotel mark, on the tile's inner
     edge; a mortgaged tile greyed with a "Mortgaged" stripe. Drawn from the
     view, so they change as events play. Tile details and the player panel's
     chips show the same.
+  - Done: `board/Tile.tsx` draws up to 4 white houses or one dark hotel
+    (outlined, so they show on every set's colour) in the colour strip, and
+    greys out and hatches a mortgaged tile with "Mortgaged" in place of its
+    price. The tile's label says it too ("Ember Road, owned by Red, a hotel"),
+    from `propertyStatus` in `board/theme.ts` (tested). Player panel chips
+    show "🏠2" or "🏨"; tile details have a Buildings row. Checked in the
+    browser: every owned tile matched the state; a house built from the
+    Manage dialog appeared on the board straight away; no console errors.
+    Added after a playtest: clicking one of your own tiles on your turn opens
+    its details with the same Build / Sell / Mortgage (or Unmortgage) buttons
+    as the Manage dialog (`manageRow` in `dialogs/manageInfo.ts`), with the
+    engine's reason when a button is off. The rent row charged now is
+    highlighted ("· now", from `currentRentRow` in `dialogs/tileInfo.ts`,
+    which follows `rentQuote`). Other players' and unowned tiles show no
+    buttons. Checked in the browser: built 4 houses evenly and mortgaged a
+    station from tile windows; the highlight, board, log and saved cash
+    ($1,200) all matched; no console errors.
+    Second playtest round: the "Manage properties" button and dialog are
+    gone; the side column shows "Red's properties" (`panels/PropertiesPanel.tsx`,
+    from `manageGroups`) in place of the game log, which is still kept and
+    saved for the winner screen (5.4). The tile window is smaller (also the
+    Buy dialog's card), shows only the owner under the card (plus "Rent now:
+    None…" when no rent is charged), and its buttons use emoji icons (🏠/🏨
+    build, 💰 sell, 🏦 mortgage, 🔑 unmortgage) because arrow symbols were
+    missing from some fonts. Rechecked in the browser, no console errors.
   - Achieve: the state of every property can be seen from the board.
 
 **Phase done when:**
-- [ ] A player can collect a colour set, build up to hotels and charge hotel rent in the browser.
+- [x] A player can collect a colour set, build up to hotels and charge hotel rent in the browser.
+  *(Checked in the browser: Red built through the Manage dialog, and Blue,
+  landing on Fern Gully with a hotel, paid $1,275, the hotel rent in its
+  table. Needs the project owner's playtest sign-off, as Phase 2 had.)*
 
 ## Phase 4: Auctions and trading · L
 
@@ -538,7 +576,8 @@ game" goes back to the setup screen with the same players filled in.
   - Achieve: tested.
 - [ ] **5.4 Debt and winner screens**
   - Build: "raise $X" warning with sell and mortgage shortcuts; a winner screen
-    with a Play again button.
+    with a Play again button and the game log (kept during play but hidden
+    since 3.6: `panels/GameLog.tsx`, `log` from `useLocalGame`).
   - Achieve: a game can be played from start to finish in the browser.
 - [ ] **5.5 Full game simulation**
   - Build: a test that plays random full games until someone wins.

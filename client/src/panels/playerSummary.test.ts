@@ -81,6 +81,17 @@ describe("propertyChips", () => {
     expect(chips.map((c) => c.mortgaged)).toEqual([false, true]);
   });
 
+  it("counts houses and hotels and says so in the tooltip", () => {
+    const view = own(game, "a", ["Mudbrook", "Clayton Row", "North Station"], ["North Station"]);
+    view.properties[tileNamed("Mudbrook")]!.buildings = 2;
+    view.properties[tileNamed("Clayton Row")]!.buildings = 5;
+    expect(propertyChips(view, "a").map((c) => [c.buildings, c.title])).toEqual([
+      [2, "Mudbrook (2 houses)"],
+      [5, "Clayton Row (a hotel)"],
+      [0, "North Station (mortgaged)"],
+    ]);
+  });
+
   it("is empty when the player owns nothing", () => {
     expect(propertyChips(game, "a")).toEqual([]);
   });

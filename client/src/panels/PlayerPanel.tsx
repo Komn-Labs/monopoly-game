@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { GameState, Player } from "@game/shared";
+import { HOTEL, type GameState, type Player } from "@game/shared";
 import { formatChange, formatMoney } from "../game/format.js";
 import { playerBadges, propertyChips } from "./playerSummary.js";
 
@@ -78,11 +78,17 @@ function PlayerCard({ player, view, current, onTileClick }: PlayerCardProps) {
                 type="button"
                 className={`chip ${chip.mortgaged ? "chip--mortgaged" : ""}`}
                 style={chip.color ? { borderColor: chip.color, background: `${chip.color}26` } : undefined}
-                title={chip.mortgaged ? `${chip.name} (mortgaged)` : chip.name}
+                title={chip.title}
+                aria-label={chip.title}
                 onClick={() => onTileClick?.(chip.tileIndex)}
               >
                 {chip.icon && <span aria-hidden>{chip.icon} </span>}
                 {chip.name}
+                {chip.buildings > 0 && (
+                  <span className="chip__buildings" aria-hidden>
+                    {chip.buildings >= HOTEL ? " 🏨" : ` 🏠${chip.buildings}`}
+                  </span>
+                )}
               </button>
             </li>
           ))}
