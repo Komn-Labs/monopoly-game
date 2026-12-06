@@ -1,4 +1,4 @@
-import type { GameEvent } from "../actions.js";
+import type { GameEvent, RentWaivedReason } from "../actions.js";
 import { BOARD, STATION_RENT, UTILITY_MULTIPLIER, groupTiles, type OwnableTile } from "../board.js";
 import { diceTotal } from "../movement.js";
 import type { GameState, Player, PlayerId } from "../types.js";
@@ -17,26 +17,48 @@ export function ownsWholeGroup(state: GameState, ownerId: PlayerId, tileIndex: n
 }
 
 /**
- * The rent for landing on an owned tile, ignoring who lands there and whether
- * the owner is in jail. Mortgaged tiles charge nothing. Utilities use the
- * current roll.
+ * What landing on an owned tile costs right now, and why. The same answer
+ * drives `chargeRent` and the screen's "rent now", so the two can't differ.
  */
-export function rentFor(state: GameState, tile: OwnableTile): number {
+export type RentQuote =
+  /** No rent: the tile is mortgaged, or its owner is in jail with that setting off. */
+  | { type: "waived"; amount: 0; reason: RentWaivedReason }
+  /** `buildings` 1–4 houses, 5 a hotel; `doubled` for a whole colour set without buildings. */
+  | { type: "property"; amount: number; buildings: number; doubled: boolean }
+  /** `owned`: how many stations the owner has. */
+  | { type: "station"; amount: number; owned: number }
+  /** `multiplier` × the dice total; `amount` uses the current roll (0 before any roll). */
+  | { type: "utility"; amount: number; multiplier: number; owned: number };
+
+/**
+ * The rent for landing on `tile` now (for anyone but its owner), with the
+ * reason; null when nobody owns it. Utilities use the current roll.
+ */
+export function rentQuote(state: GameState, tile: OwnableTile): RentQuote | null {
   const property = state.properties[tile.index];
-  const owner = property?.owner;
-  if (!property || !owner || property.mortgaged) return 0;
+  const ownerId = property?.owner;
+  if (!property || !ownerId) return null;
+
+  if (property.mortgaged) return { type: "waived", amount: 0, reason: "mortgaged" };
+  const owner = state.players.find((p) => p.id === ownerId);
+  if (owner?.inJail && !state.settings.collectRentInJail) return { type: "waived", amount: 0, reason: "ownerInJail" };
 
   switch (tile.type) {
     case "property": {
-      if (property.buildings > 0) return tile.rent[property.buildings] ?? 0;
-      const base = tile.rent[0];
-      return state.settings.doubleRentOnFullSet && ownsWholeGroup(state, owner, tile.index) ? base * 2 : base;
+      const buildings = property.buildings;
+      if (buildings > 0) return { type: "property", amount: tile.rent[buildings] ?? 0, buildings, doubled: false };
+      const doubled = state.settings.doubleRentOnFullSet && ownsWholeGroup(state, ownerId, tile.index);
+      return { type: "property", amount: doubled ? tile.rent[0] * 2 : tile.rent[0], buildings: 0, doubled };
     }
-    case "station":
-      return STATION_RENT[countOwned(state, owner, "station") - 1] ?? 0;
+    case "station": {
+      const owned = countOwned(state, ownerId, "station");
+      return { type: "station", amount: STATION_RENT[owned - 1] ?? 0, owned };
+    }
     case "utility": {
-      const multiplier = UTILITY_MULTIPLIER[countOwned(state, owner, "utility") - 1] ?? 0;
-      return state.turn.lastRoll ? multiplier * diceTotal(state.turn.lastRoll) : 0;
+      const owned = countOwned(state, ownerId, "utility");
+      const multiplier = UTILITY_MULTIPLIER[owned - 1] ?? 0;
+      const amount = state.turn.lastRoll ? multiplier * diceTotal(state.turn.lastRoll) : 0;
+      return { type: "utility", amount, multiplier, owned };
     }
   }
 }
@@ -52,11 +74,10 @@ export function chargeRent(draft: GameState, player: Player, tile: OwnableTile):
   const owner = draft.players.find((p) => p.id === ownerId);
   if (!owner || owner.bankrupt) return [];
 
-  const waived = (reason: "mortgaged" | "ownerInJail"): GameEvent[] => [
-    { type: "rentWaived", playerId: player.id, ownerId, tileIndex: tile.index, reason },
-  ];
-  if (draft.properties[tile.index]!.mortgaged) return waived("mortgaged");
-  if (owner.inJail && !draft.settings.collectRentInJail) return waived("ownerInJail");
-
-  return transfer(draft, player.id, ownerId, rentFor(draft, tile), "rent", tile.index);
+  const quote = rentQuote(draft, tile);
+  if (!quote) return [];
+  if (quote.type === "waived") {
+    return [{ type: "rentWaived", playerId: player.id, ownerId, tileIndex: tile.index, reason: quote.reason }];
+  }
+  return transfer(draft, player.id, ownerId, quote.amount, "rent", tile.index);
 }

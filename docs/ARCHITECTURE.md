@@ -42,7 +42,8 @@ Entry points (all exported from `@game/shared`):
 | `actionRejection(state, playerId, action)` | Why an action isn't allowed now (`{ code, reason }`), or null: the same checks as `applyAction`, to explain a disabled button |
 | `getCurrentPlayer`, `getPlayer`, `getProperty`, `ownedTiles`, `activePlayers` | Lookups (`shared/src/selectors.ts`) |
 | `MAX_JAIL_ROLLS`, `MAX_DOUBLES` | Failed rolls allowed in jail (3); doubles in a row that send you to jail (3) |
-| `rentFor(state, tile)`, `ownsWholeGroup(state, ownerId, tileIndex)` | Current rent of an owned tile, for tile details |
+| `rentQuote(state, tile)` | What landing on an owned tile costs now and why (waived and why, doubled, houses, stations or utilities owned), or null if unowned. `chargeRent` uses the same answer, so tile details always match the rules |
+| `ownsWholeGroup(state, ownerId, tileIndex)` | Whether a player owns a whole colour group |
 | `mortgageValue(tile)` | What mortgaging a tile pays: half its price |
 | `BOARD`, `CARDS`, `DECK_NAMES`, `STATION_RENT`, `UTILITY_MULTIPLIER`, `JAIL_FINE`, `PASS_START_BONUS` | Static game data |
 | `isGameAction(value)` | Check untrusted input from the network |

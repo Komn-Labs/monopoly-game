@@ -7,7 +7,7 @@ export * from "./createGame.js";
 export * from "./selectors.js";
 export * from "./actions.js";
 export * from "./applyAction.js";
-export { ownsWholeGroup, rentFor } from "./rules/rent.js";
+export { ownsWholeGroup, rentQuote, type RentQuote } from "./rules/rent.js";
 export { MAX_JAIL_ROLLS } from "./rules/jail.js";
 export { MAX_DOUBLES } from "./rules/roll.js";
 export * from "./clone.js";

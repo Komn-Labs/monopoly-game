@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOARD, rentFor, type DiceRoll, type GameState, type OwnableTile } from "../index.js";
+import { BOARD, rentQuote, type DiceRoll, type GameState, type OwnableTile } from "../index.js";
 import { newGame, play, withRolls } from "../testUtils.js";
 
 const MUDBROOK = 1; // brown, with Clayton Row
@@ -162,8 +162,64 @@ describe("utility rent", () => {
   });
 });
 
-describe("rentFor", () => {
-  it("is 0 for unowned tiles", () => {
-    expect(rentFor(newGame(3), BOARD[CLAYTON_ROW] as OwnableTile)).toBe(0);
+describe("rentQuote", () => {
+  const quote = (game: GameState, index: number) => rentQuote(game, BOARD[index] as OwnableTile);
+
+  it("is null for unowned tiles", () => {
+    expect(quote(newGame(3), CLAYTON_ROW)).toBeNull();
+  });
+
+  it("gives a property's base rent, doubled for the whole colour group", () => {
+    expect(quote(own(newGame(3), "p2", CLAYTON_ROW), CLAYTON_ROW)).toEqual({
+      type: "property",
+      amount: 4,
+      buildings: 0,
+      doubled: false,
+    });
+    expect(quote(own(newGame(3), "p2", MUDBROOK, CLAYTON_ROW), CLAYTON_ROW)).toEqual({
+      type: "property",
+      amount: 8,
+      buildings: 0,
+      doubled: true,
+    });
+    const settingOff = own(newGame(3, { doubleRentOnFullSet: false }), "p2", MUDBROOK, CLAYTON_ROW);
+    expect(quote(settingOff, CLAYTON_ROW)).toMatchObject({ amount: 4, doubled: false });
+  });
+
+  it("uses the rent for the buildings, never doubled", () => {
+    const game = own(newGame(3), "p2", MUDBROOK, CLAYTON_ROW);
+    game.properties[CLAYTON_ROW]!.buildings = 2;
+    expect(quote(game, CLAYTON_ROW)).toEqual({ type: "property", amount: 60, buildings: 2, doubled: false });
+    game.properties[CLAYTON_ROW]!.buildings = 5;
+    expect(quote(game, CLAYTON_ROW)).toMatchObject({ amount: 450, buildings: 5 });
+  });
+
+  it("counts the owner's stations", () => {
+    expect(quote(own(newGame(3), "p2", ...STATIONS.slice(0, 3)), NORTH_STATION)).toEqual({
+      type: "station",
+      amount: 100,
+      owned: 3,
+    });
+  });
+
+  it("gives a utility's multiplier, and the amount for the current roll", () => {
+    const game = own(newGame(3), "p2", POWER_COMPANY, WATER_WORKS);
+    expect(quote(game, WATER_WORKS)).toEqual({ type: "utility", amount: 0, multiplier: 10, owned: 2 });
+    game.turn.lastRoll = [3, 4];
+    expect(quote(game, WATER_WORKS)).toMatchObject({ amount: 70, multiplier: 10 });
+  });
+
+  it("is waived on a mortgaged tile", () => {
+    const game = own(newGame(3), "p2", CLAYTON_ROW);
+    game.properties[CLAYTON_ROW]!.mortgaged = true;
+    expect(quote(game, CLAYTON_ROW)).toEqual({ type: "waived", amount: 0, reason: "mortgaged" });
+  });
+
+  it("is waived while the owner is in jail only when that setting is off", () => {
+    const game = own(newGame(3), "p2", CLAYTON_ROW);
+    game.players[1]!.inJail = true;
+    expect(quote(game, CLAYTON_ROW)).toMatchObject({ type: "property", amount: 4 });
+    game.settings.collectRentInJail = false;
+    expect(quote(game, CLAYTON_ROW)).toEqual({ type: "waived", amount: 0, reason: "ownerInJail" });
   });
 });

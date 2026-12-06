@@ -1,7 +1,7 @@
 /**
  * The facts printed on a tile card (rent table, house cost) and in the tile
  * details (owner, rent now), from the board data and the game state.
- * Pure, so it can be tested. Amounts come from the engine (`rentFor`,
+ * Pure, so it can be tested. Amounts and reasons come from the engine (`rentQuote`,
  * `mortgageValue`); this file only words them.
  */
 import {
@@ -14,11 +14,11 @@ import {
   UTILITY_MULTIPLIER,
   getPlayer,
   mortgageValue,
-  ownsWholeGroup,
-  rentFor,
+  rentQuote,
   type GameSettings,
   type GameState,
   type OwnableTile,
+  type RentQuote,
   type Tile,
 } from "@game/shared";
 import { formatMoney } from "../game/format.js";
@@ -32,6 +32,25 @@ export interface InfoRow {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** The engine's rent quote in words, e.g. "$4 (whole colour set: doubled)". */
+function describeRent(quote: RentQuote | null, ownerName: string): string {
+  if (!quote) return "None";
+  switch (quote.type) {
+    case "waived":
+      return quote.reason === "mortgaged" ? "None: it's mortgaged" : `None while ${ownerName} is in jail`;
+    case "utility":
+      return `${quote.multiplier} × dice total (${quote.owned === 1 ? "1 utility" : "both utilities"} owned)`;
+    case "station":
+      return `${formatMoney(quote.amount)} (${plural(quote.owned, "station", "stations")} owned)`;
+    case "property": {
+      const amount = formatMoney(quote.amount);
+      if (quote.buildings === 5) return `${amount} (with a hotel)`;
+      if (quote.buildings > 0) return `${amount} (with ${plural(quote.buildings, "house", "houses")})`;
+      return quote.doubled ? `${amount} (whole colour set: doubled)` : amount;
+    }
+  }
+}
+
 /** Who owns the tile and what landing on it costs right now. */
 export function tileFacts(view: GameState, tile: OwnableTile): InfoRow[] {
   const property = view.properties[tile.index];
@@ -43,27 +62,7 @@ export function tileFacts(view: GameState, tile: OwnableTile): InfoRow[] {
     ];
   }
 
-  const countOwned = (type: "station" | "utility") =>
-    BOARD.filter((t) => t.type === type && view.properties[t.index]?.owner === owner.id).length;
-
-  let rentNow: string;
-  if (property.mortgaged) {
-    rentNow = "None: it's mortgaged";
-  } else if (owner.inJail && !view.settings.collectRentInJail) {
-    rentNow = `None while ${owner.name} is in jail`;
-  } else if (tile.type === "utility") {
-    const count = countOwned("utility");
-    rentNow = `${UTILITY_MULTIPLIER[count - 1] ?? 0} × dice total (${count === 1 ? "1 utility" : "both utilities"} owned)`;
-  } else if (tile.type === "station") {
-    rentNow = `${formatMoney(rentFor(view, tile))} (${plural(countOwned("station"), "station", "stations")} owned)`;
-  } else {
-    const amount = formatMoney(rentFor(view, tile));
-    if (property.buildings === 5) rentNow = `${amount} (with a hotel)`;
-    else if (property.buildings > 0) rentNow = `${amount} (with ${plural(property.buildings, "house", "houses")})`;
-    else if (view.settings.doubleRentOnFullSet && ownsWholeGroup(view, owner.id, tile.index)) {
-      rentNow = `${amount} (whole colour set: doubled)`;
-    } else rentNow = amount;
-  }
+  const rentNow = describeRent(rentQuote(view, tile), owner.name);
 
   return [
     { label: "Owner", value: owner.name, color: owner.color },
