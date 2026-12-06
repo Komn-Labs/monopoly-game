@@ -156,6 +156,8 @@ simulation test checks this after every action.
 | `useLocalGame.ts` | Holds the game, calls `applyAction`, plays the events back, saves to `localStorage` |
 | `eventQueue.ts` | Pure helpers: `applyEventToView` (one event onto the view), `hopPath`, `viewDifferences` |
 | `describeEvent.ts` | One log sentence per event (or none, e.g. a purchase's payment) |
+| `actionLabels.ts` | Button text for each action, and the jail prompt |
+| `JailControls.tsx` | A jailed player's choices, in place of the plain buttons |
 
 `client/src/screens/`: `SetupScreen.tsx` (choose players; shown when there's
 no game) and `GameScreen.tsx` (the game). `App.tsx` picks one from

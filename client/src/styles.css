@@ -991,3 +991,33 @@ button.chip:focus-visible {
     animation: none;
   }
 }
+
+/* ---------- Jail controls ---------- */
+
+.jail-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.9em 1.4em 1.1em;
+  background: #fdf1e3;
+  border: 2px solid #e8c9a0;
+  border-radius: 12px;
+}
+
+.jail-panel__title {
+  margin: 0;
+  font-size: 1.6em;
+}
+
+.jail-panel__prompt {
+  margin: 0;
+  font-size: 1.2em;
+  color: #5c3a10;
+}
+
+.jail-panel__reason {
+  margin: 0;
+  font-size: 1.1em;
+  color: #8a1c1c;
+}

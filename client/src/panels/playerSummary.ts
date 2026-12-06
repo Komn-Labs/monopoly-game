@@ -4,6 +4,7 @@
  */
 import { BOARD, MAX_JAIL_ROLLS, ownedTiles, type GameState, type Player } from "@game/shared";
 import { GROUP_COLORS, tileIcon } from "../board/theme.js";
+import { jailAttempt } from "../game/actionLabels.js";
 
 export interface PropertyChip {
   tileIndex: number;
@@ -18,11 +19,7 @@ export interface PropertyChip {
 export function playerBadges(player: Player): string[] {
   if (player.bankrupt) return ["Bankrupt"];
   const badges: string[] = [];
-  if (player.inJail) {
-    // jailTurns counts failed rolls, so the next roll is attempt jailTurns + 1.
-    const attempt = Math.min(player.jailTurns + 1, MAX_JAIL_ROLLS);
-    badges.push(`In jail · attempt ${attempt} of ${MAX_JAIL_ROLLS}`);
-  }
+  if (player.inJail) badges.push(`In jail · attempt ${jailAttempt(player)} of ${MAX_JAIL_ROLLS}`);
   const cards = player.jailCards.length;
   if (cards > 0) badges.push(cards === 1 ? "1 jail card" : `${cards} jail cards`);
   return badges;

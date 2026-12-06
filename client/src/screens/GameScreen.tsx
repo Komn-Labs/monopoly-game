@@ -1,34 +1,15 @@
 import { useState } from "react";
-import { BOARD, JAIL_FINE, type GameActionType, type GameState } from "@game/shared";
+import { getCurrentPlayer } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { BuyDialog } from "../dialogs/BuyDialog.js";
 import { CardPopup } from "../dialogs/CardPopup.js";
 import { TileDetails } from "../dialogs/TileDetails.js";
+import { actionLabel } from "../game/actionLabels.js";
 import { Dice } from "../game/Dice.js";
+import { JailControls } from "../game/JailControls.js";
 import { CARD_MS, type LocalGamePlaying } from "../game/useLocalGame.js";
 import { PlayerPanel } from "../panels/PlayerPanel.js";
 import { useServerConnected } from "../socket.js";
-
-/** Button text for each action. Step 2.8 turns these into the full action bar. */
-function actionLabel(type: GameActionType, state: GameState): string {
-  switch (type) {
-    case "roll":
-      return "Roll dice";
-    case "buy": {
-      const stage = state.turn.stage;
-      const tile = stage.type === "awaitingBuyDecision" ? BOARD[stage.tileIndex] : undefined;
-      return tile && "price" in tile ? `Buy for $${tile.price}` : "Buy";
-    }
-    case "decline":
-      return "Don't buy";
-    case "payJailFine":
-      return `Pay $${JAIL_FINE} fine`;
-    case "useJailCard":
-      return "Use jail card";
-    case "endTurn":
-      return "End turn";
-  }
-}
 
 export function GameScreen({ game }: { game: LocalGamePlaying }) {
   const connected = useServerConnected();
@@ -36,6 +17,8 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
   const current = view.players[view.currentPlayerIndex];
   // The Buy dialog takes over the buy and decline buttons once the piece has arrived.
   const buyDialogOpen = !busy && state.turn.stage.type === "awaitingBuyDecision";
+  // A jailed player about to roll gets the jail choices instead of the plain buttons.
+  const jailChoice = !busy && state.turn.stage.type === "awaitingRoll" && getCurrentPlayer(state).inJail;
   const [detailsTile, setDetailsTile] = useState<number | null>(null);
 
   return (
@@ -64,7 +47,9 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
             <button className="roll-button" disabled style={{ background: current?.color }}>
               {rolling ? "Rolling…" : "…"}
             </button>
-          ) : buyDialogOpen ? null : (
+          ) : buyDialogOpen ? null : jailChoice ? (
+            <JailControls state={state} available={available} onAct={(type) => void act(type)} />
+          ) : (
             available.map((type) => (
               <button
                 key={type}
