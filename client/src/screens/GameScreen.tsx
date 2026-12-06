@@ -88,7 +88,14 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
         )}
 
         {detailsTile !== null && (
-          <TileDetails tileIndex={detailsTile} view={view} onClose={() => setDetailsTile(null)} />
+          <TileDetails
+            tileIndex={detailsTile}
+            view={view}
+            onClose={() => setDetailsTile(null)}
+            actingPlayerId={current?.id}
+            busy={busy}
+            onAct={onManageAct}
+          />
         )}
 
         <p className="footer">

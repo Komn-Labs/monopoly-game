@@ -1,18 +1,31 @@
 import { useEffect, useState } from "react";
-import { BOARD, isOwnable, type GameState } from "@game/shared";
+import { BOARD, isOwnable, type GameAction, type GameState, type PlayerId, type TileActionType } from "@game/shared";
 import { tileIcon } from "../board/theme.js";
+import { manageRow } from "./manageInfo.js";
 import { TileCard } from "./TileCard.js";
-import { tileExplanation, tileFacts } from "./tileInfo.js";
+import { currentRentRow, tileExplanation, tileFacts } from "./tileInfo.js";
+
+const CONTROL_ICONS: Record<TileActionType, string> = {
+  build: "▲",
+  sellBuilding: "▼",
+  mortgage: "⇩",
+  unmortgage: "⇧",
+};
 
 interface TileDetailsProps {
   tileIndex: number;
   /** What the players see now (owners, cash). */
   view: GameState;
   onClose: () => void;
+  /** Whose turn it is: on their own tiles they get build, sell and mortgage buttons. */
+  actingPlayerId?: PlayerId;
+  /** Events are playing: the buttons wait. */
+  busy?: boolean;
+  onAct?: (action: GameAction) => void;
 }
 
 /** Everything about one tile: its card, owner and current rent, or what it does. */
-export function TileDetails({ tileIndex, view, onClose }: TileDetailsProps) {
+export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = false, onAct }: TileDetailsProps) {
   // The tile or chip that opened this, read before Close takes the focus, so
   // closing can put the focus back there.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
@@ -32,6 +45,8 @@ export function TileDetails({ tileIndex, view, onClose }: TileDetailsProps) {
   const tile = BOARD[tileIndex];
   if (!tile) return null;
   const titleId = "tile-details-title";
+  // The current player's own tile: what they can do with it, from the engine.
+  const controls = actingPlayerId && onAct ? manageRow(view, actingPlayerId, tileIndex) : null;
 
   return (
     <div className="dialog-backdrop" onClick={close}>
@@ -44,7 +59,7 @@ export function TileDetails({ tileIndex, view, onClose }: TileDetailsProps) {
       >
         {isOwnable(tile) ? (
           <>
-            <TileCard tile={tile} settings={view.settings} titleId={titleId} />
+            <TileCard tile={tile} settings={view.settings} titleId={titleId} currentRow={currentRentRow(view, tile)} />
             <table className="tile-facts">
               <tbody>
                 {tileFacts(view, tile).map((row) => (
@@ -58,6 +73,27 @@ export function TileDetails({ tileIndex, view, onClose }: TileDetailsProps) {
                 ))}
               </tbody>
             </table>
+            {controls && onAct && (
+              <div className="tile-controls" role="group" aria-label={`Manage ${tile.name}`}>
+                <div className="tile-controls__buttons">
+                  {controls.buttons.map((button) => (
+                    <button
+                      key={button.action.type}
+                      className={`tile-controls__button tile-controls__button--${button.action.type}`}
+                      disabled={busy || !button.enabled}
+                      title={button.reason ?? undefined}
+                      onClick={() => onAct(button.action)}
+                    >
+                      <span aria-hidden className="tile-controls__icon">
+                        {CONTROL_ICONS[button.action.type]}
+                      </span>
+                      {button.label}
+                    </button>
+                  ))}
+                </div>
+                {controls.hint && <p className="tile-controls__hint">{controls.hint}</p>}
+              </div>
+            )}
           </>
         ) : (
           <div className="tile-card">

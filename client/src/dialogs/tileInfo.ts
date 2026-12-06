@@ -140,3 +140,24 @@ export function rentRows(tile: OwnableTile, settings: GameSettings): InfoRow[] {
 export function tileFootnote(tile: OwnableTile): string | null {
   return tile.type === "property" ? `Houses and hotels cost ${formatMoney(tile.houseCost)} each` : null;
 }
+
+/**
+ * Which row of `rentRows(tile, settings)` landing on the tile costs now, from
+ * the engine's `rentQuote`; null when nobody owns it or no rent is charged.
+ */
+export function currentRentRow(view: GameState, tile: OwnableTile): number | null {
+  const quote = rentQuote(view, tile);
+  if (!quote) return null;
+  switch (quote.type) {
+    case "waived":
+      return null;
+    case "property": {
+      const fullSetRow = view.settings.doubleRentOnFullSet ? 1 : 0;
+      if (quote.buildings > 0) return fullSetRow + quote.buildings;
+      return quote.doubled ? 1 : 0;
+    }
+    case "station":
+    case "utility":
+      return quote.owned - 1;
+  }
+}

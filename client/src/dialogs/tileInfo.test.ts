@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOARD, DEFAULT_SETTINGS, createGame, isOwnable, tileNamed, type GameState, type OwnableTile } from "@game/shared";
-import { rentRows, tileExplanation, tileFacts, tileFootnote } from "./tileInfo.js";
+import { currentRentRow, rentRows, tileExplanation, tileFacts, tileFootnote } from "./tileInfo.js";
 
 const tile = (name: string): OwnableTile => {
   const found = BOARD[tileNamed(name)];
@@ -158,5 +158,44 @@ describe("tileExplanation", () => {
     expect(explain("Holiday")).toBe("A free rest: nothing happens here.");
     expect(explain("Holiday", withPot)).toContain("It holds $350 now.");
     expect(explain("Income Tax", withPot)).toBe("Pay $200 into the Holiday pot.");
+  });
+});
+
+describe("currentRentRow", () => {
+  const base = createGame({
+    players: [
+      { id: "a", name: "Ann", color: "#f00" },
+      { id: "b", name: "Bob", color: "#00f" },
+    ],
+    seed: "rent-row",
+  });
+  const owning = (names: string[], buildings = 0, mortgaged = false): GameState => {
+    const properties = { ...base.properties };
+    for (const name of names) properties[tileNamed(name)] = { owner: "a", buildings, mortgaged };
+    return { ...base, properties };
+  };
+  /** The label of the highlighted row. */
+  const now = (view: GameState, name: string) => {
+    const row = currentRentRow(view, tile(name));
+    return row === null ? null : rentRows(tile(name), view.settings)[row]?.label;
+  };
+
+  it("points at the row the engine charges", () => {
+    expect(now(owning(["Mudbrook"]), "Mudbrook")).toBe("Rent");
+    expect(now(owning(["Mudbrook", "Clayton Row"]), "Mudbrook")).toBe("With the whole colour set");
+    expect(now(owning(["Mudbrook", "Clayton Row"], 2), "Mudbrook")).toBe("With 2 houses");
+    expect(now(owning(["Mudbrook", "Clayton Row"], 5), "Mudbrook")).toBe("With a hotel");
+    expect(now(owning(["North Station", "South Station"]), "North Station")).toBe("2 stations owned");
+    expect(now(owning(["Water Works"]), "Water Works")).toBe("1 utility owned");
+  });
+
+  it("matches the rent table without the full-set row when that setting is off", () => {
+    const view = { ...owning(["Mudbrook", "Clayton Row"], 1), settings: { ...base.settings, doubleRentOnFullSet: false } };
+    expect(now(view, "Mudbrook")).toBe("With 1 house");
+  });
+
+  it("points nowhere when nobody owns it or it is mortgaged", () => {
+    expect(now(base, "Mudbrook")).toBeNull();
+    expect(now(owning(["Mudbrook"], 0, true), "Mudbrook")).toBeNull();
   });
 });

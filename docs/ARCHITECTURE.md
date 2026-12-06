@@ -188,7 +188,9 @@ turn). `client/src/game/format.ts` formats money (`$1,500`, `−$40`).
 `client/src/dialogs/`: `BuyDialog.tsx` (opens when the engine waits for a buy
 decision and no events are playing), `ManageDialog.tsx` and `manageInfo.ts`
 (build, sell, mortgage and unmortgage the current player's tiles), `TileDetails.tsx` (opens on a click on a
-tile or a property chip), `CardPopup.tsx` (the card being drawn), `TileCard.tsx` (a tile's price and rent table) and
+tile or a property chip; on the current player's own tile it also shows that
+tile's build, sell and mortgage buttons from `manageRow`, and the rent row
+charged now is highlighted from `currentRentRow`), `CardPopup.tsx` (the card being drawn), `TileCard.tsx` (a tile's price and rent table) and
 `tileInfo.ts` (the rows and sentences these show, tested). The board takes
 `properties` (owner bands, houses and hotels in the colour strip, mortgaged
 tiles greyed out, all drawn by `board/Tile.tsx` from the view) and

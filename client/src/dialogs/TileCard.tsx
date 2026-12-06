@@ -16,8 +16,16 @@ function textOn(hex: string): string {
   return luminance > 0.55 ? "#1f2330" : "#fff";
 }
 
+interface TileCardProps {
+  tile: OwnableTile;
+  settings: GameSettings;
+  titleId?: string;
+  /** The rent row that applies now (see `currentRentRow`), highlighted. */
+  currentRow?: number | null;
+}
+
 /** A tile's card: name, group colour, price and rent table. */
-export function TileCard({ tile, settings, titleId }: { tile: OwnableTile; settings: GameSettings; titleId?: string }) {
+export function TileCard({ tile, settings, titleId, currentRow = null }: TileCardProps) {
   const groupColor = tile.type === "property" ? GROUP_COLORS[tile.group] : null;
   const icon = tile.type === "property" ? null : tileIcon(tile);
   const footnote = tileFootnote(tile);
@@ -39,9 +47,16 @@ export function TileCard({ tile, settings, titleId }: { tile: OwnableTile; setti
       </p>
       <table className="tile-card__rent">
         <tbody>
-          {rentRows(tile, settings).map((row) => (
-            <tr key={row.label}>
-              <th scope="row">{row.label}</th>
+          {rentRows(tile, settings).map((row, i) => (
+            <tr
+              key={row.label}
+              className={i === currentRow ? "tile-card__rent-now" : undefined}
+              aria-current={i === currentRow ? "true" : undefined}
+            >
+              <th scope="row">
+                {row.label}
+                {i === currentRow && <span className="tile-card__now"> · now</span>}
+              </th>
               <td>{row.value}</td>
             </tr>
           ))}

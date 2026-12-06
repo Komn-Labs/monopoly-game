@@ -57,8 +57,9 @@ How we get from today's board demo to a finished online multiplayer game.
   mortgaging any owned tile without buildings in its set (50% of the price)
   and paying it off (55%). **3.5** done: a Manage properties dialog builds,
   sells, mortgages and unmortgages from the screen. **3.6** done: houses,
-  hotels and mortgages are drawn on the board. 262 engine and 130 screen
-  tests pass.
+  hotels and mortgages are drawn on the board, and a tile's details window
+  builds, sells and mortgages it and highlights the rent charged now. 262
+  engine and 135 screen tests pass.
 - 🧪 **Game checker** (added between 3.1 and 3.2): `npm run check:games`
   plays whole random games and checks every action and that every feature
   happens; a pre-commit hook and CI run it with the tests. Each step from now
@@ -502,6 +503,15 @@ game" goes back to the setup screen with the same players filled in.
     show "🏠2" or "🏨"; tile details have a Buildings row. Checked in the
     browser: every owned tile matched the state; a house built from the
     Manage dialog appeared on the board straight away; no console errors.
+    Added after a playtest: clicking one of your own tiles on your turn opens
+    its details with the same Build / Sell / Mortgage (or Unmortgage) buttons
+    as the Manage dialog (`manageRow` in `dialogs/manageInfo.ts`), with the
+    engine's reason when a button is off. The rent row charged now is
+    highlighted ("· now", from `currentRentRow` in `dialogs/tileInfo.ts`,
+    which follows `rentQuote`). Other players' and unowned tiles show no
+    buttons. Checked in the browser: built 4 houses evenly and mortgaged a
+    station from tile windows; the highlight, board, log and saved cash
+    ($1,200) all matched; no console errors.
   - Achieve: the state of every property can be seen from the board.
 
 **Phase done when:**
