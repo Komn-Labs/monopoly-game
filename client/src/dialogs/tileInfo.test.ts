@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BOARD, DEFAULT_SETTINGS, isOwnable, tileNamed, type OwnableTile } from "@game/shared";
-import { rentRows, tileFootnote } from "./tileInfo.js";
+import { BOARD, DEFAULT_SETTINGS, createGame, isOwnable, tileNamed, type GameState, type OwnableTile } from "@game/shared";
+import { rentRows, tileExplanation, tileFacts, tileFootnote } from "./tileInfo.js";
 
 const tile = (name: string): OwnableTile => {
   const found = BOARD[tileNamed(name)];
@@ -48,5 +48,107 @@ describe("tileFootnote", () => {
   it("gives the house cost for properties only", () => {
     expect(tileFootnote(tile("Royal Heights"))).toBe("Houses and hotels cost $200 each");
     expect(tileFootnote(tile("North Station"))).toBeNull();
+  });
+});
+
+describe("tileFacts", () => {
+  const base = createGame({
+    players: [
+      { id: "a", name: "Ann", color: "#f00" },
+      { id: "b", name: "Bob", color: "#00f" },
+    ],
+    seed: "facts",
+  });
+
+  /** `base` with tiles owned by `owner`, optionally with buildings or mortgaged. */
+  const owning = (owner: string, names: string[], change: { buildings?: number; mortgaged?: boolean } = {}): GameState => {
+    const properties = { ...base.properties };
+    for (const name of names) {
+      properties[tileNamed(name)] = { owner, buildings: change.buildings ?? 0, mortgaged: change.mortgaged ?? false };
+    }
+    return { ...base, properties };
+  };
+  const facts = (view: GameState, name: string) =>
+    Object.fromEntries(tileFacts(view, tile(name)).map((row) => [row.label, row.value]));
+
+  it("shows an unowned tile as for sale, with its mortgage value", () => {
+    expect(facts(base, "Mudbrook")).toEqual({ Owner: "Nobody: for sale", "Mortgage value": "$30" });
+  });
+
+  it("shows the owner in their colour and the base rent", () => {
+    const rows = tileFacts(owning("a", ["Mudbrook"]), tile("Mudbrook"));
+    expect(rows[0]).toEqual({ label: "Owner", value: "Ann", color: "#f00" });
+    expect(facts(owning("a", ["Mudbrook"]), "Mudbrook")["Rent now"]).toBe("$2");
+  });
+
+  it("explains doubled rent for a whole colour set", () => {
+    expect(facts(owning("a", ["Mudbrook", "Clayton Row"]), "Mudbrook")["Rent now"]).toBe("$4 (whole colour set: doubled)");
+  });
+
+  it("shows rent with houses or a hotel", () => {
+    expect(facts(owning("a", ["Mudbrook", "Clayton Row"], { buildings: 2 }), "Mudbrook")["Rent now"]).toBe(
+      "$30 (with 2 houses)",
+    );
+    expect(facts(owning("a", ["Mudbrook", "Clayton Row"], { buildings: 1 }), "Mudbrook")["Rent now"]).toBe(
+      "$10 (with 1 house)",
+    );
+    expect(facts(owning("a", ["Mudbrook", "Clayton Row"], { buildings: 5 }), "Mudbrook")["Rent now"]).toBe(
+      "$250 (with a hotel)",
+    );
+  });
+
+  it("counts the owner's stations", () => {
+    expect(facts(owning("b", ["North Station"]), "North Station")["Rent now"]).toBe("$25 (1 station owned)");
+    expect(facts(owning("b", ["North Station", "East Station", "West Station"]), "North Station")["Rent now"]).toBe(
+      "$100 (3 stations owned)",
+    );
+  });
+
+  it("explains utility rent with the dice", () => {
+    expect(facts(owning("b", ["Water Works"]), "Water Works")["Rent now"]).toBe("4 × dice total (1 utility owned)");
+    expect(facts(owning("b", ["Water Works", "Power Company"]), "Water Works")["Rent now"]).toBe(
+      "10 × dice total (both utilities owned)",
+    );
+  });
+
+  it("shows no rent on a mortgaged tile", () => {
+    const view = owning("a", ["Mudbrook"], { mortgaged: true });
+    expect(facts(view, "Mudbrook")).toMatchObject({ "Rent now": "None: it's mortgaged", "Mortgage value": "$30 (mortgaged)" });
+  });
+
+  it("shows no rent while the owner is in jail only when that setting is off", () => {
+    const view = owning("a", ["Mudbrook"]);
+    const jailed = { ...view, players: view.players.map((p) => (p.id === "a" ? { ...p, inJail: true } : p)) };
+    expect(facts(jailed, "Mudbrook")["Rent now"]).toBe("$2");
+    const noRentInJail = { ...jailed, settings: { ...jailed.settings, collectRentInJail: false } };
+    expect(facts(noRentInJail, "Mudbrook")["Rent now"]).toBe("None while Ann is in jail");
+  });
+});
+
+describe("tileExplanation", () => {
+  const game = createGame({
+    players: [
+      { id: "a", name: "Ann", color: "#f00" },
+      { id: "b", name: "Bob", color: "#00f" },
+    ],
+    seed: "explain",
+  });
+  const explain = (name: string, view: GameState = game) => tileExplanation(BOARD[tileNamed(name)]!, view);
+  const withPot = { ...game, settings: { ...game.settings, holidayPot: true }, holidayPot: 350 };
+
+  it("explains every tile that can't be owned", () => {
+    expect(explain("Start")).toBe("Collect $200 every time you pass or land on Start.");
+    expect(explain("Jail")).toContain("pay the $50 fine");
+    expect(explain("Jail")).toContain("After 3 failed rolls");
+    expect(explain("Go to Jail")).toContain("Go straight to jail");
+    expect(explain("Income Tax")).toBe("Pay $200 to the bank.");
+    expect(tileExplanation(BOARD.find((t) => t.type === "chance")!, game)).toBe("Draw a Surprise card and do what it says.");
+    expect(tileExplanation(BOARD.find((t) => t.type === "chest")!, game)).toBe("Draw a Treasure card and do what it says.");
+  });
+
+  it("follows the Holiday pot setting", () => {
+    expect(explain("Holiday")).toBe("A free rest: nothing happens here.");
+    expect(explain("Holiday", withPot)).toContain("It holds $350 now.");
+    expect(explain("Income Tax", withPot)).toBe("Pay $200 into the Holiday pot.");
   });
 });

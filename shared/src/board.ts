@@ -162,3 +162,8 @@ export const STATION_RENT = [25, 50, 100, 200] as const;
 
 /** Utility rent is the dice total times this, by how many utilities the owner has (1–2). */
 export const UTILITY_MULTIPLIER = [4, 10] as const;
+
+/** What mortgaging a tile pays its owner: half its price (rounded down). */
+export function mortgageValue(tile: OwnableTile): number {
+  return Math.floor(tile.price / 2);
+}

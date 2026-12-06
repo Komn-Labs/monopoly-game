@@ -817,3 +817,107 @@ body {
     animation: none;
   }
 }
+
+/* ---------- Owned tiles and tile details ---------- */
+
+/* A band in the owner's colour along the tile's outer edge. */
+.tile__owner {
+  position: absolute;
+}
+
+.tile--bottom .tile__owner,
+.tile--top .tile__owner {
+  left: 0;
+  right: 0;
+  height: 0.6em;
+}
+
+.tile--bottom .tile__owner {
+  bottom: 0;
+}
+
+.tile--top .tile__owner {
+  top: 0;
+}
+
+.tile--left .tile__owner,
+.tile--right .tile__owner {
+  top: 0;
+  bottom: 0;
+  width: 0.6em;
+}
+
+.tile--left .tile__owner {
+  left: 0;
+}
+
+.tile--right .tile__owner {
+  right: 0;
+}
+
+.tile--clickable {
+  cursor: pointer;
+}
+
+.tile--clickable:hover {
+  filter: brightness(0.96);
+}
+
+.tile--clickable:focus-visible {
+  outline: 3px solid #2f5bd3;
+  outline-offset: -3px;
+}
+
+.tile-facts {
+  width: 19em;
+  border-collapse: collapse;
+}
+
+.tile-facts th,
+.tile-facts td {
+  padding: 0.25em 0.2em;
+  border-bottom: 1px solid #e2e6ee;
+}
+
+.tile-facts th {
+  font-weight: 400;
+  text-align: left;
+  color: #3b4256;
+  white-space: nowrap;
+}
+
+.tile-facts td {
+  text-align: right;
+  font-weight: 600;
+}
+
+.tile-facts .turn__dot {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.35em;
+  vertical-align: baseline;
+}
+
+.tile-card__explain {
+  margin: 0;
+  padding: 0.8em 1em 1em;
+  line-height: 1.4;
+  text-align: left;
+}
+
+button.chip {
+  font: inherit;
+  font-size: 0.72rem;
+  color: inherit;
+  cursor: pointer;
+}
+
+button.chip:hover {
+  filter: brightness(0.95);
+}
+
+button.chip:focus-visible {
+  outline: 2px solid #2f5bd3;
+  outline-offset: 1px;
+}
