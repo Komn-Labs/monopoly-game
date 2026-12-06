@@ -1,39 +1,28 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { HOTEL, type GameState, type Player } from "@game/shared";
+import type { GameState, Player } from "@game/shared";
 import { formatChange, formatMoney } from "../game/format.js";
-import { playerBadges, propertyChips } from "./playerSummary.js";
+import { playerBadges } from "./playerSummary.js";
 
-/** Everyone in turn order: cash, badges and properties. Reads the view, so cash moves with each payment. */
-export function PlayerPanel({ view, onTileClick }: { view: GameState; onTileClick?: (tileIndex: number) => void }) {
+/**
+ * Everyone in turn order: name, cash and whose turn it is (their properties are
+ * in the panel below). Reads the view, so cash moves with each payment.
+ */
+export function PlayerPanel({ view }: { view: GameState }) {
   const currentId = view.players[view.currentPlayerIndex]?.id;
   return (
     <section className="panel" aria-label="Players">
       <ol className="players">
         {view.players.map((player) => (
-          <PlayerCard
-            key={player.id}
-            player={player}
-            view={view}
-            current={player.id === currentId}
-            onTileClick={onTileClick}
-          />
+          <PlayerCard key={player.id} player={player} current={player.id === currentId} />
         ))}
       </ol>
     </section>
   );
 }
 
-interface PlayerCardProps {
-  player: Player;
-  view: GameState;
-  current: boolean;
-  onTileClick?: (tileIndex: number) => void;
-}
-
-function PlayerCard({ player, view, current, onTileClick }: PlayerCardProps) {
+function PlayerCard({ player, current }: { player: Player; current: boolean }) {
   const change = useCashChange(player.cash);
   const badges = playerBadges(player);
-  const chips = propertyChips(view, player.id);
   const classes = ["player", current && "player--current", player.bankrupt && "player--bankrupt"];
 
   return (
@@ -68,33 +57,6 @@ function PlayerCard({ player, view, current, onTileClick }: PlayerCardProps) {
             </span>
           ))}
         </div>
-      )}
-
-      {chips.length > 0 ? (
-        <ul className="chips" aria-label={`${player.name}'s properties`}>
-          {chips.map((chip) => (
-            <li key={chip.tileIndex}>
-              <button
-                type="button"
-                className={`chip ${chip.mortgaged ? "chip--mortgaged" : ""}`}
-                style={chip.color ? { borderColor: chip.color, background: `${chip.color}26` } : undefined}
-                title={chip.title}
-                aria-label={chip.title}
-                onClick={() => onTileClick?.(chip.tileIndex)}
-              >
-                {chip.icon && <span aria-hidden>{chip.icon} </span>}
-                {chip.name}
-                {chip.buildings > 0 && (
-                  <span className="chip__buildings" aria-hidden>
-                    {chip.buildings >= HOTEL ? " 🏨" : ` 🏠${chip.buildings}`}
-                  </span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        !player.bankrupt && <p className="player__none">No properties yet</p>
       )}
     </li>
   );

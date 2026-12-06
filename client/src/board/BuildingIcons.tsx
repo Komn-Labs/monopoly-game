@@ -1,26 +1,24 @@
-/** A little house with a roof, a door and a window, for the colour strip. */
-export function HouseIcon() {
+/**
+ * Simple, bold buildings that read at a glance even when small: a house is a
+ * white box under a red roof; a hotel is a bigger blue house with a white "H".
+ * Both have a dark outline, so they show on every set's colour.
+ */
+export function HouseIcon({ className = "tile__house" }: { className?: string }) {
   return (
-    <svg className="tile__house" viewBox="0 0 20 20" aria-hidden>
-      <path d="M10 1.8 L18.6 9.6 H16.4 V18.4 H3.6 V9.6 H1.4 Z" fill="#fff" stroke="#1f2330" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M10 1.8 L18.6 9.6 H1.4 Z" fill="#3b4256" stroke="#1f2330" strokeWidth="1.5" strokeLinejoin="round" />
-      <rect x="8.4" y="12.6" width="3.2" height="5.8" fill="#8a5a2b" />
-      <rect x="4.8" y="11.2" width="2.6" height="2.6" fill="#9cc9f5" stroke="#1f2330" strokeWidth="0.6" />
+    <svg className={className} viewBox="0 0 20 20" aria-hidden>
+      <path d="M3.5 9.5 H16.5 V18.5 H3.5 Z" fill="#fff" stroke="#1f2330" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M10 1.5 L19 10 H1 Z" fill="#e5383b" stroke="#1f2330" strokeWidth="1.6" strokeLinejoin="round" />
+      <rect x="8.2" y="12.5" width="3.6" height="6" fill="#1f2330" />
     </svg>
   );
 }
 
-/** A hotel: a taller building with lit windows and an H sign. */
-export function HotelIcon() {
+export function HotelIcon({ className = "tile__hotel" }: { className?: string }) {
   return (
-    <svg className="tile__hotel" viewBox="0 0 24 28" aria-hidden>
-      <rect x="2" y="4" width="20" height="22.5" rx="1.5" fill="#1f2330" stroke="#fff" strokeWidth="1.6" />
-      <rect x="8" y="0.8" width="8" height="5" rx="1" fill="#e5383b" stroke="#fff" strokeWidth="1" />
-      <text x="12" y="4.9" textAnchor="middle" fontSize="4.6" fontWeight="800" fill="#fff">H</text>
-      {[8, 13, 18].flatMap((y) =>
-        [5.5, 10.5, 15.5].map((x) => <rect key={`${x}-${y}`} x={x} y={y} width="3" height="3" rx="0.4" fill="#ffd54a" />),
-      )}
-      <rect x="10" y="22" width="4" height="4.5" fill="#9cc9f5" />
+    <svg className={className} viewBox="0 0 26 24" aria-hidden>
+      <path d="M3 10 H23 V22.8 H3 Z" fill="#2f5bd3" stroke="#1f2330" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M13 1.2 L25 10.5 H1 Z" fill="#e5383b" stroke="#1f2330" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M8.8 13.3 V20.2 M17.2 13.3 V20.2 M8.8 16.8 H17.2" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
     </svg>
   );
 }

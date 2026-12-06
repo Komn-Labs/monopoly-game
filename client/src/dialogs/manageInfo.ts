@@ -14,6 +14,7 @@ import {
   isOwnable,
   mortgageValue,
   ownedTiles,
+  ownsWholeGroup,
   unmortgageCost,
   type ColorGroup,
   type GameAction,
@@ -39,6 +40,8 @@ export interface ManageRow {
   /** "No houses", "2 houses", "Hotel", "Mortgaged", "Earning rent". */
   status: string;
   mortgaged: boolean;
+  /** 0–4 houses, 5 a hotel; 0 for stations and utilities. */
+  buildings: number;
   buttons: ManageButton[];
   /** The most useful reason a Build or (un)mortgage button doesn't work, shown under the row. */
   hint: string | null;
@@ -48,6 +51,10 @@ export interface ManageGroup {
   title: string;
   /** The colour set's colour; null for stations and utilities. */
   color: string | null;
+  /** The colour set ("orange"); null for stations and utilities. */
+  group: ColorGroup | null;
+  /** The player owns the whole colour set (they can build on it). */
+  complete: boolean;
   rows: ManageRow[];
 }
 
@@ -108,6 +115,7 @@ function rowFor(state: GameState, playerId: PlayerId, tile: OwnableTile, allowed
       name: tile.name,
       status: property.mortgaged ? "Mortgaged" : "Earning rent",
       mortgaged: property.mortgaged,
+      buildings: 0,
       buttons: [money],
       hint: money.reason,
     };
@@ -126,6 +134,7 @@ function rowFor(state: GameState, playerId: PlayerId, tile: OwnableTile, allowed
     name: tile.name,
     status: property.mortgaged ? "Mortgaged" : buildingsText(buildings),
     mortgaged: property.mortgaged,
+    buildings,
     buttons: [build, sell, money],
     hint: build.reason ?? money.reason,
   };
@@ -136,10 +145,17 @@ export function manageGroups(state: GameState, playerId: PlayerId): ManageGroup[
   const allowed = allowedTiles(state, playerId);
 
   const groups: ManageGroup[] = [];
-  const groupFor = (title: string, color: string | null) => {
+  const groupFor = (title: string, tile: OwnableTile) => {
     let group = groups.find((g) => g.title === title);
     if (!group) {
-      group = { title, color, rows: [] };
+      const colorGroup = tile.type === "property" ? tile.group : null;
+      group = {
+        title,
+        color: colorGroup ? GROUP_COLORS[colorGroup] : null,
+        group: colorGroup,
+        complete: colorGroup !== null && ownsWholeGroup(state, playerId, tile.index),
+        rows: [],
+      };
       groups.push(group);
     }
     return group;
@@ -155,8 +171,7 @@ export function manageGroups(state: GameState, playerId: PlayerId): ManageGroup[
   for (const tile of tiles) {
     const title =
       tile.type === "property" ? `${GROUP_NAMES[tile.group]} set` : tile.type === "station" ? "Stations" : "Utilities";
-    const color = tile.type === "property" ? GROUP_COLORS[tile.group] : null;
-    groupFor(title, color).rows.push(rowFor(state, playerId, tile, allowed));
+    groupFor(title, tile).rows.push(rowFor(state, playerId, tile, allowed));
   }
   return groups;
 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { BOARD, type GameState, type Player } from "@game/shared";
+import { setKey } from "../game/fullSets.js";
 import type { VanState } from "../game/policeVan.js";
 import { Tile } from "./Tile.js";
 
@@ -13,11 +14,13 @@ interface BoardProps {
   onTileClick?: (tileIndex: number) => void;
   /** The police van on its way to or from the Go to Jail tile, if it is out. */
   van?: VanState | null;
+  /** Colour sets just completed ("orange:p2"): their tiles shine once. */
+  newSets?: Set<string>;
   /** Content for the middle of the board (dice, log, actions…). */
   children?: ReactNode;
 }
 
-export function Board({ players, currentPlayerId, properties, onTileClick, van, children }: BoardProps) {
+export function Board({ players, currentPlayerId, properties, onTileClick, van, newSets, children }: BoardProps) {
   const carried = van?.carrying ? players.find((p) => p.id === van.carrying) : undefined;
   return (
     <div className="board">
@@ -35,6 +38,7 @@ export function Board({ players, currentPlayerId, properties, onTileClick, van, 
             property={property}
             onClick={onTileClick}
             van={van?.position === tile.index ? { heading: van.heading, carrying: carried } : undefined}
+            newSet={tile.type === "property" && !!ownerId && !!newSets?.has(setKey(tile.group, ownerId))}
           />
         );
       })}

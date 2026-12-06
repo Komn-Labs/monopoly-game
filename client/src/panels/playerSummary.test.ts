@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createGame, tileNamed, type GameState } from "@game/shared";
+import { createGame } from "@game/shared";
 import { formatChange, formatMoney } from "../game/format.js";
-import { playerBadges, propertyChips } from "./playerSummary.js";
+import { playerBadges } from "./playerSummary.js";
 
 const game = createGame({
   players: [
@@ -54,49 +54,5 @@ describe("playerBadges", () => {
 
   it("shows only Bankrupt for a bankrupt player", () => {
     expect(playerBadges({ ...ann, bankrupt: true, inJail: true })).toEqual(["Bankrupt"]);
-  });
-});
-
-describe("propertyChips", () => {
-  const own = (state: GameState, owner: string, names: string[], mortgaged: string[] = []): GameState => {
-    const properties = { ...state.properties };
-    for (const name of names) {
-      const index = tileNamed(name);
-      properties[index] = { owner, buildings: 0, mortgaged: mortgaged.includes(name) };
-    }
-    return { ...state, properties };
-  };
-
-  it("lists only the player's tiles, in board order", () => {
-    const view = own(own(game, "a", ["Royal Heights", "Mudbrook", "North Station"]), "b", ["Seabreeze"]);
-    expect(propertyChips(view, "a").map((c) => c.name)).toEqual(["Mudbrook", "North Station", "Royal Heights"]);
-    expect(propertyChips(view, "b").map((c) => c.name)).toEqual(["Seabreeze"]);
-  });
-
-  it("colours properties by group and gives stations and utilities an icon", () => {
-    const [mud, station, water] = propertyChips(own(game, "a", ["Mudbrook", "North Station", "Water Works"]), "a");
-    expect(mud).toMatchObject({ color: "#9a6538", icon: null });
-    expect(station).toMatchObject({ color: null, icon: "🚆" });
-    expect(water).toMatchObject({ color: null, icon: "💧" });
-  });
-
-  it("marks mortgaged tiles", () => {
-    const chips = propertyChips(own(game, "a", ["Mudbrook", "Clayton Row"], ["Clayton Row"]), "a");
-    expect(chips.map((c) => c.mortgaged)).toEqual([false, true]);
-  });
-
-  it("counts houses and hotels and says so in the tooltip", () => {
-    const view = own(game, "a", ["Mudbrook", "Clayton Row", "North Station"], ["North Station"]);
-    view.properties[tileNamed("Mudbrook")]!.buildings = 2;
-    view.properties[tileNamed("Clayton Row")]!.buildings = 5;
-    expect(propertyChips(view, "a").map((c) => [c.buildings, c.title])).toEqual([
-      [2, "Mudbrook (2 houses)"],
-      [5, "Clayton Row (a hotel)"],
-      [0, "North Station (mortgaged)"],
-    ]);
-  });
-
-  it("is empty when the player owns nothing", () => {
-    expect(propertyChips(game, "a")).toEqual([]);
   });
 });

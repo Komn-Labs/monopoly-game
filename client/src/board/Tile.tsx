@@ -20,9 +20,11 @@ interface TileProps {
   onClick?: (tileIndex: number) => void;
   /** The police van, when it is on this tile. */
   van?: { heading: Heading; carrying?: Player };
+  /** Its colour set was just completed: it shines once. */
+  newSet?: boolean;
 }
 
-export function Tile({ tile, players, currentPlayerId, owner, property, onClick, van }: TileProps) {
+export function Tile({ tile, players, currentPlayerId, owner, property, onClick, van, newSet = false }: TileProps) {
   const { row, col, side } = tilePlacement(tile.index);
   const icon = tileIcon(tile);
   const mortgaged = property?.mortgaged ?? false;
@@ -52,7 +54,7 @@ export function Tile({ tile, players, currentPlayerId, owner, property, onClick,
 
   return (
     <div
-      className={`tile tile--${side} tile--${tile.type} ${onClick ? "tile--clickable" : ""} ${mortgaged ? "tile--mortgaged" : ""}`}
+      className={`tile tile--${side} tile--${tile.type} ${onClick ? "tile--clickable" : ""} ${mortgaged ? "tile--mortgaged" : ""} ${newSet ? "tile--new-set" : ""}`}
       style={{ gridRow: row, gridColumn: col }}
       title={label}
       {...button}

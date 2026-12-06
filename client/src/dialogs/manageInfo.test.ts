@@ -43,6 +43,18 @@ describe("manageGroups", () => {
     expect(manageGroups(state, "b")).toEqual([]);
   });
 
+  it("says which sets are whole, and what stands on each tile", () => {
+    const state = game(["North Station", "Royal Heights", ...BROWN], (s) => {
+      s.properties[tileNamed("Mudbrook")]!.buildings = 2;
+    });
+
+    expect(manageGroups(state, "r").map((g) => [g.group, g.complete, g.rows.map((r) => r.buildings)])).toEqual([
+      ["brown", true, [2, 0]],
+      ["darkBlue", false, [0]],
+      [null, false, [0]],
+    ]);
+  });
+
   it("offers building on a whole set, with the engine's prices", () => {
     const state = game(BROWN);
 

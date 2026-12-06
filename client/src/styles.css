@@ -780,36 +780,6 @@ body {
   color: #3b4256;
 }
 
-.chips {
-  list-style: none;
-  margin: 0.5rem 0 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-
-.chip {
-  font-size: 0.72rem;
-  padding: 0.1rem 0.4rem;
-  border: 1px solid #c3c9d6;
-  border-left-width: 0.3rem;
-  border-radius: 4px;
-  background: #fff;
-  white-space: nowrap;
-}
-
-.chip--mortgaged {
-  opacity: 0.45;
-  text-decoration: line-through;
-}
-
-.player__none {
-  margin: 0.4rem 0 0;
-  font-size: 0.8rem;
-  color: #6b7285;
-}
-
 @keyframes cash-change-fade {
   0%, 70% { opacity: 1; }
   100% { opacity: 0; }
@@ -1303,102 +1273,189 @@ button.chip:focus-visible {
   border-bottom: 1px solid #dde1ea;
 }
 
-.props__groups {
+.props__sets {
   flex: 1;
   margin: 0;
-  padding: 0.4rem 0.6rem 0.6rem;
+  padding: 0.5rem 0.6rem 0.7rem;
   list-style: none;
   overflow-y: auto;
 }
 
-.props__group + .props__group {
-  margin-top: 0.5rem;
+/* One set per line, its cards side by side (stations wrap after three). */
+.props__set {
+  padding: 0.25rem;
+  border-radius: 9px;
 }
 
-.props__group-title {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0 0 0.2rem 0.2rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #3b4256;
+.props__set + .props__set {
+  margin-top: 0.3rem;
 }
 
-.props__swatch {
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 3px;
+/* A whole set sits on a soft gold background: it can be built on. */
+.props__set--full {
+  background: #fbf1cf;
+  box-shadow: inset 0 0 0 1px #ecd590;
 }
 
-.props__rows {
+.props__cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.3rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.props__row {
+.deed {
   font: inherit;
+  position: relative;
   width: 100%;
+  height: 100%;
+  min-height: 4.4rem;
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.35rem 0.5rem;
-  font-size: 0.85rem;
-  text-align: left;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
   color: #1f2330;
   background: #fff;
-  border: 1px solid #dde1ea;
-  border-left: 0.3rem solid var(--group-color, #9aa1b3);
+  border: 1px solid #cfd5e1;
   border-radius: 6px;
+  overflow: hidden;
   cursor: pointer;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
 }
 
-.props__rows li + li {
-  margin-top: 0.25rem;
+.deed:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.15);
 }
 
-.props__row:hover {
-  background: #f6f8fc;
-}
-
-.props__row:focus-visible {
+.deed:focus-visible {
   outline: 3px solid #2f5bd3;
   outline-offset: 1px;
 }
 
-.props__name {
+/* The set's colour along the top; stations and utilities show their icon there. */
+.deed__band {
+  height: 0.85rem;
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+  background: var(--group-color, #e6e9ef);
+  border-bottom: 1px solid rgb(0 0 0 / 0.15);
+}
+
+.deed:not([style]) .deed__band {
+  height: 1.3rem;
+}
+
+.deed__name {
   flex: 1;
-  font-weight: 600;
+  padding: 0.25rem 0.3rem 0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
 }
 
-.props__status {
-  font-size: 0.78rem;
-  color: #5b6275;
-  white-space: nowrap;
+.deed__foot {
+  min-height: 1.3rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  padding: 0 0.2rem 0.25rem;
 }
 
-.props__row--mortgaged {
+.deed__house {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+}
+
+.deed__hotel {
+  width: 1.5rem;
+  height: 1.4rem;
+  flex: none;
+}
+
+/* "You can build here": a green tag on the card's top corner. */
+.deed__can-build {
+  position: absolute;
+  top: 0.1rem;
+  right: 0.15rem;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.2rem 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #1c7c3c;
+  background: #e3f6e9;
+  border: 1px solid #9fd8b2;
+  border-radius: 999px;
+}
+
+.deed--mortgaged {
   background: repeating-linear-gradient(135deg, #f1f3f7 0 0.45em, #e6e9ef 0.45em 0.9em);
 }
 
-.props__row--mortgaged .props__name {
-  color: #6b7285;
+.deed--mortgaged .deed__band,
+.deed--mortgaged .deed__name {
+  filter: grayscale(1);
+  opacity: 0.55;
 }
 
-.props__row--mortgaged .props__status {
+.deed__mortgaged {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: #8a1c1c;
-  font-weight: 700;
 }
 
-.props__can-build {
-  font-size: 0.7rem;
+.props__new-set {
+  margin: 0.35rem 0.2rem 0.1rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  padding: 0.1rem 0.4rem;
-  color: #fff;
-  background: #2f5bd3;
-  border-radius: 999px;
-  white-space: nowrap;
+  color: #7a5a00;
+}
+
+/* ---------- A set just completed shines once ---------- */
+
+.props__set--new .deed,
+.tile--new-set {
+  animation: set-shine 1.1s ease-in-out 2;
+}
+
+.props__set--new .deed::after,
+.tile--new-set::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.9) 50%, transparent 70%);
+  background-size: 250% 100%;
+  background-position: 150% 0;
+  animation: set-sweep 1.1s ease-in-out 2;
+}
+
+@keyframes set-shine {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(245 196 40 / 0); }
+  50% { box-shadow: 0 0 0 3px #f5c428, 0 0 14px 4px rgb(245 196 40 / 0.8); }
+}
+
+@keyframes set-sweep {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .props__set--new .deed,
+  .tile--new-set,
+  .props__set--new .deed::after,
+  .tile--new-set::after {
+    animation: none;
+  }
 }
 
 .props__empty {
@@ -1423,7 +1480,6 @@ button.chip:focus-visible {
   flex-direction: column;
 }
 
-/* White houses and dark hotels, outlined, so they stand out on every set's colour. */
 /* Drawn houses and hotels, outlined so they show on every set's colour. */
 .tile__house,
 .tile__hotel {
@@ -1438,8 +1494,8 @@ button.chip:focus-visible {
 }
 
 .tile__hotel {
-  width: 1.7em;
-  height: 2em;
+  width: 1.8em;
+  height: 1.7em;
 }
 
 /* A mortgaged tile is greyed out and hatched, with "Mortgaged" in place of its price. */
@@ -1460,11 +1516,6 @@ button.chip:focus-visible {
   text-transform: uppercase;
   font-size: 0.8em;
   letter-spacing: 0.04em;
-}
-
-.chip__buildings {
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 /* ---------- Build, sell and mortgage in the tile details ---------- */

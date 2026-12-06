@@ -9,6 +9,7 @@ import { ActionBar } from "../game/ActionBar.js";
 import { CARD_MS, type LocalGamePlaying } from "../game/useLocalGame.js";
 import { PlayerPanel } from "../panels/PlayerPanel.js";
 import { PropertiesPanel } from "../panels/PropertiesPanel.js";
+import { useNewFullSets } from "../game/useNewFullSets.js";
 import { setSoundOn, soundOn } from "../game/sound.js";
 import { useServerConnected } from "../socket.js";
 
@@ -16,6 +17,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
   const connected = useServerConnected();
   const { state, view, dice, rolling, busy, available, error, seed, card, van, dismissCard, act, leaveGame } = game;
   const [sound, setSound] = useState(soundOn);
+  const newSets = useNewFullSets(view);
   const current = view.players[view.currentPlayerIndex];
   // The Buy dialog takes over the buy and decline buttons once the piece has arrived.
   const buyDialogOpen = !busy && state.turn.stage.type === "awaitingBuyDecision";
@@ -31,6 +33,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
         properties={view.properties}
         onTileClick={setDetailsTile}
         van={van}
+        newSets={newSets}
       >
         <h1 className="board__title">Board Game</h1>
 
@@ -114,9 +117,9 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
         </p>
       </Board>
       <aside className="side">
-        <PlayerPanel view={view} onTileClick={setDetailsTile} />
+        <PlayerPanel view={view} />
         {/* The game log is kept (and saved) but shown only when the game ends (step 5.4). */}
-        {current && <PropertiesPanel view={view} player={current} busy={busy} onTileClick={setDetailsTile} />}
+        {current && <PropertiesPanel view={view} player={current} busy={busy} newSets={newSets} onTileClick={setDetailsTile} />}
       </aside>
     </main>
   );

@@ -574,7 +574,10 @@ with the same players filled in.
   - Build: prisoners drawn inside a barred cell on the Jail corner, visitors
     outside it; a simple Go to Jail tile with a robbery feel; landing on Go to Jail
     sends a police van (siren, flashing red and blue lights) from the Jail,
-    past Holiday, to the player, and back to the Jail with them.
+    past Holiday, to the player, and back to the Jail with them. After the
+    next playtest: player cards show only name, cash and turn; the
+    properties panel shows cards without set headings; a set shines once
+    when it is completed, with a word that houses can be built now.
   - How: screen only; the engine already sends the player to jail
     (`wentToJail`, reason `goToJailTile`). The van plays before that event is
     applied to the view, like a card pause. Not for three doubles or a jail
@@ -601,9 +604,22 @@ with the same players filled in.
     to Go to Jail, picked Red up, faced each way it drove, and brought Red
     back behind bars next to Green while Blue stayed visiting; the saved
     game had Red in jail; no console errors.
-    Houses and hotels in the colour strip are now drawn buildings
-    (`board/BuildingIcons.tsx`): a house with a roof, door and window, and a
-    taller hotel with lit windows and an "H" sign.
+    Houses and hotels are simple drawn buildings (`board/BuildingIcons.tsx`),
+    on the board and in the panel: a white house under a red roof, and a
+    hotel as a bigger blue house with a white "H".
+    Side column, from the next playtest: the player cards show only name,
+    cash, "Turn" and badges (jail, holiday, jail cards); the property chips
+    went. "Blue's properties" shows small cards (the set's colour on top, or
+    the station's or utility's icon, the name, and the houses, hotel or
+    "Mortgaged"), each set on its own line in board order, with no "Brown
+    set" headings; a whole set sits on a soft gold background and a green
+    "+🏠" tag marks a card that can be built on now. When a player completes
+    a set (`game/fullSets.ts`, tested; `game/useNewFullSets.ts`), its board
+    tiles and cards shine twice, and the panel says "Full set! You can build
+    houses now" until something is built there or the turn passes. Checked
+    in the browser: Blue bought Scarlet Square, the three red tiles and cards
+    shone with the message, and after building a house on Ember Road its
+    card showed the house and the message went; no console errors.
   - Achieve: being sent to jail from the Go to Jail tile is something to watch.
 
 **Phase done when:**
