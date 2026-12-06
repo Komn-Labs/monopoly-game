@@ -141,3 +141,24 @@ const TILES: WithoutIndex<Tile>[] = [
 ];
 
 export const BOARD: readonly Tile[] = TILES.map((tile, index) => ({ ...tile, index }) as Tile);
+
+/** Where players are put when sent to jail. */
+export const JAIL_INDEX = BOARD.findIndex((tile) => tile.type === "jail");
+
+/** Index of the tile with this exact name. Throws if there is none (e.g. after a rename). */
+export function tileNamed(name: string): number {
+  const index = BOARD.findIndex((tile) => tile.name === name);
+  if (index < 0) throw new Error(`No tile is named "${name}"`);
+  return index;
+}
+
+/** Tile indexes of every property in a colour group. */
+export function groupTiles(group: ColorGroup): number[] {
+  return BOARD.filter((tile) => tile.type === "property" && tile.group === group).map((tile) => tile.index);
+}
+
+/** Rent for landing on a station, by how many stations the owner has (1–4). */
+export const STATION_RENT = [25, 50, 100, 200] as const;
+
+/** Utility rent is the dice total times this, by how many utilities the owner has (1–2). */
+export const UTILITY_MULTIPLIER = [4, 10] as const;

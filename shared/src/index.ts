@@ -1,5 +1,13 @@
 export * from "./config.js";
 export * from "./board.js";
+export * from "./cards.js";
 export * from "./movement.js";
 export * from "./types.js";
-export * from "./events.js";
+export * from "./createGame.js";
+export * from "./selectors.js";
+export * from "./actions.js";
+export * from "./applyAction.js";
+export { ownsWholeGroup, rentFor } from "./rules/rent.js";
+export * from "./clone.js";
+export * from "./rng.js";
+export * from "./protocol.js";

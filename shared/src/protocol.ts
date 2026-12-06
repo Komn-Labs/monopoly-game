@@ -5,7 +5,7 @@
 import type { GameState } from "./types.js";
 
 export interface ServerToClientEvents {
-  "room:state": (state: GameState) => void;
+  "game:state": (state: GameState) => void;
   "error": (message: string) => void;
   "pong": (serverTime: number) => void;
 }
