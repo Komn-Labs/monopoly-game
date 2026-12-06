@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **17 of 66 steps done.**
+*Updated 6 December 2026.* **18 of 66 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -43,13 +43,15 @@ How we get from today's board demo to a finished online multiplayer game.
   tested in `shared/`: dice, moving, doubles, buying, rent, tax, the Holiday
   pot, jail and cards. 176 tests pass, including a 500-turn random-game check.
 - ✅ **3.4** (rent with houses, hotels and mortgages) was done early, as part of 1.6.
-- 🔜 **Phase 2, Local game screen**: 2.1 done (the real engine runs in the
-  browser). **Next: 2.2, the new local game screen.**
+- 🔜 **Phase 2, Local game screen**: 2.1 and 2.2 done (the real engine runs in
+  the browser; players are chosen on a setup screen). **Next: 2.3, the player panel.**
 
-**What you see in the browser today:** a two-player hot-seat game (Red and Blue)
-played by the real rules: rolling, moving, buying, rent, tax, cards and jail,
-with one button per allowed action and a short log in the middle of the board.
-The game is saved in the browser, so a refresh keeps it; "New game" starts over.
+**What you see in the browser today:** a setup screen where you choose 2–6
+players (names and colours), then a hot-seat game played by the real rules:
+rolling, moving, buying, rent, tax, cards and jail, with one button per allowed
+action and a short log in the middle of the board. The game is saved in the
+browser, so a refresh keeps it; "New game" goes back to the setup screen with
+the same players filled in.
 Only the current player's cash is shown (2.3 adds the player panel), owners
 aren't marked on the board yet (2.5), and cards appear only in the log (2.6).
 
@@ -59,7 +61,7 @@ aren't marked on the board yet (2.5), and cards appear only in the log (2.6).
 | --- | --- | --- | --- | --- |
 | 0 | Foundation | – | 6 / 6 ✅ | Board and dice demo in the browser ✅ |
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
-| 2 | Local game screen | M | 1 / 9 🔜 | Basic game playable in one browser |
+| 2 | Local game screen | M | 2 / 9 🔜 | Basic game playable in one browser |
 | 3 | Building and mortgages | M | 1 / 6 | Houses, hotels, mortgages work |
 | 4 | Auctions and trading | L | 0 / 5 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
@@ -195,13 +197,19 @@ aren't marked on the board yet (2.5), and cards appear only in the log (2.6).
     from 2.9). Two default players until 2.2. Temporary buttons in `App.tsx`
     until 2.8. Long moves (cards) hop faster, at most 2.4 s.
   - Achieve: moves, rent and jail in the browser follow the real rules.
-- [ ] **2.2 New local game screen**
+- [x] **2.2 New local game screen**
   - Build: choose 2–6 players with names and colours, then start.
   - How: a list of player rows (name, pick from about 8 distinct colours), add
     and remove rows, and a Start button. Call `createGame`; show a
     `GameSetupError` message as it is (it's already readable). Use default
     settings for now; the settings screen comes in 7.4. Shown when there's no
     saved game.
+  - Done: `screens/SetupScreen.tsx` on the empty board; the row helpers
+    (`screens/setupRows.ts`: 8 colours, add, remove, "Player n" names) are
+    unit-tested. A colour another player has is greyed out. "New game" returns
+    here with the last players filled in. The game view moved to
+    `screens/GameScreen.tsx`; `useLocalGame` now returns `status: "setup"` or
+    `"playing"`.
   - Achieve: a game starts with the chosen players.
 - [ ] **2.3 Player panel**
   - Build: each player's name, colour, cash and owned properties; whose turn it is.

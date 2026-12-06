@@ -30,12 +30,6 @@ export interface LogEntry {
   color: string;
 }
 
-/** Used until the setup screen (step 2.2) lets players choose. */
-const DEFAULT_PLAYERS: NewPlayer[] = [
-  { id: "p1", name: "Red", color: "#ef4444" },
-  { id: "p2", name: "Blue", color: "#3b82f6" },
-];
-
 const STORAGE_KEY = "boardGame.localGame";
 const SAVE_VERSION = 1;
 
@@ -60,9 +54,10 @@ function urlSeed(): string | null {
   return new URLSearchParams(window.location.search).get("seed") || null;
 }
 
-function newGame(): SavedGame {
+/** A new game for these players. Throws `GameSetupError` if the engine refuses them. */
+function newGame(players: NewPlayer[]): SavedGame {
   const seed = urlSeed() ?? randomSeed();
-  return { version: SAVE_VERSION, seed, state: createGame({ players: DEFAULT_PLAYERS, seed }) };
+  return { version: SAVE_VERSION, seed, state: createGame({ players, seed }) };
 }
 
 /** The saved game, if there is one this version can use and it matches any seed in the URL. */
@@ -98,14 +93,43 @@ function saveGame(game: SavedGame): void {
   }
 }
 
-function loadOrCreate(): SavedGame {
-  return loadSavedGame() ?? newGame();
+/** What the setup screen needs: no game yet. */
+export interface LocalGameSetup {
+  status: "setup";
+  /** Players of the game just left, to fill in the form again. */
+  lastPlayers: NewPlayer[];
+  /** Start a game. Throws `GameSetupError` (with a readable message) if the engine refuses the players. */
+  startGame: (players: NewPlayer[]) => void;
 }
 
-export function useLocalGame() {
-  const [game, setGame] = useState<SavedGame>(loadOrCreate);
-  const [view, setView] = useState<GameState>(game.state);
-  const [dice, setDice] = useState<DiceRoll>(game.state.turn.lastRoll ?? [1, 1]);
+/** What the game screen needs: a game in progress. */
+export interface LocalGamePlaying {
+  status: "playing";
+  /** The engine's state (the truth). */
+  state: GameState;
+  /** What the players see now; catches up with `state` as events play. */
+  view: GameState;
+  dice: DiceRoll;
+  rolling: boolean;
+  /** Events are playing: no actions until they finish. */
+  busy: boolean;
+  /** Actions the current player can take now (none while busy). */
+  available: GameActionType[];
+  log: LogEntry[];
+  error: string | null;
+  seed: string;
+  act: (type: GameActionType) => Promise<void>;
+  /** Leave this game and go back to the setup screen. */
+  leaveGame: () => void;
+}
+
+export type LocalGame = LocalGameSetup | LocalGamePlaying;
+
+export function useLocalGame(): LocalGame {
+  const [game, setGame] = useState<SavedGame | null>(loadSavedGame);
+  const [view, setView] = useState<GameState | null>(game?.state ?? null);
+  const [lastPlayers, setLastPlayers] = useState<NewPlayer[]>([]);
+  const [dice, setDice] = useState<DiceRoll>(game?.state.turn.lastRoll ?? [1, 1]);
   const [rolling, setRolling] = useState(false);
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<LogEntry[]>([]);
@@ -113,19 +137,20 @@ export function useLocalGame() {
 
   // Refs give the async playback current values. `playback` changes whenever
   // playback must stop (new game, page closed); a running loop then exits.
-  const gameRef = useRef(game);
+  const gameRef = useRef<SavedGame | null>(game);
   gameRef.current = game;
   const busyRef = useRef(false);
   const playback = useRef(0);
   const logId = useRef(0);
 
   useEffect(() => {
-    console.info(`Game seed: ${game.seed} (add ?seed=${game.seed} to the address to replay it)`);
-  }, [game.seed]);
+    if (game) console.info(`Game seed: ${game.seed} (add ?seed=${game.seed} to the address to replay it)`);
+  }, [game?.seed]);
 
   // Saved after every action, so a refresh doesn't lose the game.
   useEffect(() => {
-    saveGame(game);
+    if (game) saveGame(game);
+    else localStorage.removeItem(STORAGE_KEY);
   }, [game]);
 
   useEffect(
@@ -190,8 +215,9 @@ export function useLocalGame() {
 
   const act = useCallback(
     async (type: GameActionType) => {
-      if (busyRef.current) return;
-      const before = gameRef.current.state;
+      const current = gameRef.current;
+      if (busyRef.current || !current) return;
+      const before = current.state;
       const playerId = getCurrentPlayer(before).id;
 
       let result;
@@ -209,7 +235,7 @@ export function useLocalGame() {
       }
 
       setError(null);
-      const next = { ...gameRef.current, state: result.state };
+      const next = { ...current, state: result.state };
       gameRef.current = next;
       setGame(next);
 
@@ -224,14 +250,13 @@ export function useLocalGame() {
     [play],
   );
 
-  const startNewGame = useCallback(() => {
+  /** Show `next` (or the setup screen for null) with nothing playing and a clear log. */
+  const switchTo = useCallback((next: SavedGame | null) => {
     playback.current++; // stop any playback in progress
-    localStorage.removeItem(STORAGE_KEY);
-    const fresh = newGame();
-    gameRef.current = fresh;
+    gameRef.current = next;
     busyRef.current = false;
-    setGame(fresh);
-    setView(fresh.state);
+    setGame(next);
+    setView(next?.state ?? null);
     setDice([1, 1]);
     setRolling(false);
     setBusy(false);
@@ -239,8 +264,30 @@ export function useLocalGame() {
     setError(null);
   }, []);
 
+  const startGame = useCallback((players: NewPlayer[]) => switchTo(newGame(players)), [switchTo]);
+
+  const leaveGame = useCallback(() => {
+    const players = gameRef.current?.state.players ?? [];
+    setLastPlayers(players.map(({ id, name, color }) => ({ id, name, color })));
+    switchTo(null);
+  }, [switchTo]);
+
+  if (!game || !view) return { status: "setup", lastPlayers, startGame };
+
   const state = game.state;
   const available = busy ? [] : availableActions(state, getCurrentPlayer(state).id);
-
-  return { state, view, dice, rolling, busy, available, log, error, seed: game.seed, act, startNewGame };
+  return {
+    status: "playing",
+    state,
+    view,
+    dice,
+    rolling,
+    busy,
+    available,
+    log,
+    error,
+    seed: game.seed,
+    act,
+    leaveGame,
+  };
 }

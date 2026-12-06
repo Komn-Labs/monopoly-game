@@ -71,9 +71,14 @@ server/  @game/server  Express + Socket.IO (port 3001); online play comes in Pha
 
 ## Pitfalls we have hit
 
-- **Vite can serve an out-of-date `shared/` file** after many quick edits
-  (symptom: blank page, e.g. `randomSeed is not defined`). Fix: `touch` the file
-  or restart `npm run dev`. Check the browser console (F12) first.
+- **Vite can serve an out-of-date `shared/` file** after many quick edits or a
+  branch switch (symptom: blank page, e.g. `randomSeed is not defined` or "does
+  not provide an export named …"). Fix: `touch` the file or restart `npm run dev`.
+  Check the browser console (F12) first. If `touch` doesn't help and the user's
+  dev server is running, don't restart it yourself: check against a fresh build
+  instead (`npx vite build --outDir <scratch>/dist` in `client/`, then
+  `npx vite preview --outDir <scratch>/dist --port 5174`). Vite refuses a second
+  dev server for the same project.
 - The user usually has `npm run dev` running in a VS Code terminal. Don't start
   a second copy: ports 3001 and 5173 will clash. Check with `ss -ltnp`.
 - `withRolls()` finds a seed by search: ask for at most ~3 exact rolls at once.
