@@ -152,7 +152,7 @@ describe("applyAction never changes the state it is given", () => {
 
 describe("availableActions", () => {
   it("lists only what the current player can do now", () => {
-    expect(availableActions(readyToEnd(), "p1")).toEqual(["endTurn"]);
+    expect(availableActions(readyToEnd(), "p1")).toEqual(["endTurn", "offerTrade"]);
   });
 
   it("lists nothing for other players or once the game is over", () => {

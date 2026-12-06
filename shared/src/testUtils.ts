@@ -1,5 +1,5 @@
 /** Helpers for engine tests. Not exported from the package. */
-import { isTileActionType, type GameAction, type GameEvent, type TurnActionType } from "./actions.js";
+import { isTradeActionType, isTurnActionType, type GameAction, type GameEvent, type TurnActionType } from "./actions.js";
 import { applyAction, availableActions } from "./applyAction.js";
 import { createGame, type CreateGameOptions, type NewPlayer } from "./createGame.js";
 import { rollDice, type DiceRoll } from "./movement.js";
@@ -106,7 +106,12 @@ export function playAs(
 
 /** `availableActions` without tile actions (build, …), for tests about the turn's own choices. */
 export function turnActions(state: GameState, playerId: PlayerId): string[] {
-  return availableActions(state, playerId).filter((type) => !isTileActionType(type));
+  return availableActions(state, playerId).filter(isTurnActionType);
+}
+
+/** Everything the player can do now except trade actions: tests of other rules needn't list `offerTrade`. */
+export function actionsExceptTrade(state: GameState, playerId: PlayerId): string[] {
+  return availableActions(state, playerId).filter((type) => !isTradeActionType(type));
 }
 
 /**

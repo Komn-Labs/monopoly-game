@@ -43,6 +43,24 @@ export interface PropertyState {
   mortgaged: boolean;
 }
 
+/** What one player puts into a trade. */
+export interface TradeSide {
+  /** Cash handed over (0 or more). */
+  cash: number;
+  /** Tile indexes handed over: properties, stations and utilities the giver owns. */
+  tiles: number[];
+  /** How many "get out of jail" cards are handed over. */
+  jailCards: number;
+}
+
+/** A trade offer: `from` gives `give` and gets `get` from `to`. */
+export interface TradeOffer {
+  from: PlayerId;
+  to: PlayerId;
+  give: TradeSide;
+  get: TradeSide;
+}
+
 /** What the game is waiting for from the current player. Later steps add more. */
 export type TurnStage =
   | { type: "awaitingRoll" }
@@ -55,6 +73,12 @@ export type TurnStage =
    * until the first bid.
    */
   | { type: "auction"; tileIndex: number; highBid: number; highBidderId: PlayerId | null }
+  /**
+   * A trade offer is open: the player it is made to answers (accept, decline or
+   * counter) and the player who made it may cancel. Nothing else happens until
+   * then, so the offer can't go stale. Afterwards the turn waits for `resume`.
+   */
+  | { type: "trade"; offer: TradeOffer; resume: "awaitingRoll" | "awaitingEndTurn" }
   | { type: "awaitingEndTurn" };
 
 export interface TurnState {

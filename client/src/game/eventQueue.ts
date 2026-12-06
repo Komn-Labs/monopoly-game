@@ -7,7 +7,7 @@
  * These helpers only copy what each event says happened: they make no rule
  * decisions. When playback ends, the view is replaced with the engine's state.
  */
-import { BOARD_SIZE, JAIL_INDEX, clonePlain, type Account, type GameEvent, type GameState } from "@game/shared";
+import { BOARD_SIZE, CARDS, JAIL_INDEX, clonePlain, type Account, type GameEvent, type GameState } from "@game/shared";
 
 /** The view after one event. Doesn't change `view`. */
 export function applyEventToView(view: GameState, event: GameEvent): GameState {
@@ -37,6 +37,20 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
     case "auctionWon": {
       const property = next.properties[event.tileIndex];
       if (property) property.owner = event.playerId;
+      break;
+    }
+    case "tradeAccepted": {
+      // Tiles change owner; the first jail cards held change hands (the cash follows as payments).
+      for (const index of event.give.tiles) if (next.properties[index]) next.properties[index].owner = event.to;
+      for (const index of event.get.tiles) if (next.properties[index]) next.properties[index].owner = event.from;
+      const from = player(event.from);
+      const to = player(event.to);
+      if (from && to) {
+        const fromCards = from.jailCards.splice(0, event.give.jailCards);
+        const toCards = to.jailCards.splice(0, event.get.jailCards);
+        from.jailCards.push(...toCards);
+        to.jailCards.push(...fromCards);
+      }
       break;
     }
     case "built":
@@ -70,7 +84,14 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
       if (p) {
         p.inJail = false;
         p.jailTurns = 0;
+        if (event.how === "usedCard") p.jailCards.shift();
       }
+      break;
+    }
+    case "drewCard": {
+      // A "get out of jail" card is kept until it is used.
+      const p = player(event.playerId);
+      if (p && CARDS[event.deck][event.cardId]?.effect.kind === "jailCard") p.jailCards.push(event.deck);
       break;
     }
     case "wentOnHoliday":
@@ -83,8 +104,11 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
     case "auctionStarted":
     case "bidPlaced":
     case "auctionUnsold":
+    case "tradeOffered":
+    case "tradeCountered":
+    case "tradeDeclined":
+    case "tradeCancelled":
     case "rentWaived":
-    case "drewCard":
       break;
   }
   return next;
@@ -142,6 +166,7 @@ export function viewDifferences(view: GameState, truth: GameState): string[] {
     note(`${real.name} jail turns`, seen.jailTurns, real.jailTurns);
     // Saved before 3.7, players have no onHoliday: read it as false.
     note(`${real.name} on holiday`, seen.onHoliday ?? false, real.onHoliday ?? false);
+    note(`${real.name} jail cards`, seen.jailCards.join(), real.jailCards.join());
   }
   for (const [index, real] of Object.entries(truth.properties)) {
     note(`owner of tile ${index}`, view.properties[Number(index)]?.owner, real.owner);

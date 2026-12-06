@@ -7,13 +7,12 @@ import {
   JAIL_INDEX,
   LAND_ON_START_BONUS,
   PASS_START_BONUS,
-  availableActions,
   type CardDeck,
   type CardEffect,
   type DiceRoll,
   type GameState,
 } from "../index.js";
-import { atStage, newGame, play, withRolls } from "../testUtils.js";
+import { atStage, newGame, play, withRolls, turnActions } from "../testUtils.js";
 
 const SURPRISE_AT_7 = 7; // reached from Start with [3, 4]
 const TREASURE_AT_17 = 17; // reached from 10 with [3, 4]
@@ -177,7 +176,7 @@ describe("card effects", () => {
 
     expect(state.players[0]).toMatchObject({ position: JAIL_INDEX, inJail: true, cash: 1500 });
     expect(events.at(-1)).toEqual({ type: "wentToJail", playerId: "p1", reason: "card" });
-    expect(availableActions(state, "p1")).toEqual(["endTurn"]);
+    expect(turnActions(state, "p1")).toEqual(["endTurn"]);
   });
 
   it("goToJail: cancels the extra roll from doubles", () => {

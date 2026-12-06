@@ -19,6 +19,22 @@ import { BOARD } from "./board.js";
 import { clonePlain } from "./clone.js";
 import { JAIL_FINE } from "./config.js";
 import { bid, checkBid, closeAuction, minimumBid, pendingAuction } from "./rules/auction.js";
+import {
+  acceptTrade,
+  cancelTrade,
+  checkAccept,
+  checkAnswer,
+  checkCancel,
+  checkCounter,
+  checkOffer,
+  counterTrade,
+  declineTrade,
+  emptySide,
+  offerTrade,
+  pendingTrade,
+  probeOffer,
+  tradePartners,
+} from "./rules/trade.js";
 import { build, checkBuild, checkSellBuilding, sellBuilding } from "./rules/building.js";
 import { buy, checkBuy, decline, pendingPurchase } from "./rules/buying.js";
 import { checkMortgage, checkUnmortgage, mortgage, unmortgage } from "./rules/mortgage.js";
@@ -122,6 +138,35 @@ const RULES: ActionRules = {
     check: (state) => (pendingAuction(state) ? null : "There is no auction to close"),
     run: (draft) => closeAuction(draft),
   },
+  offerTrade: {
+    stages: ["awaitingRoll", "awaitingEndTurn"],
+    check: (state, player, action) => checkOffer(state, player.id, action.to, action.give, action.get),
+    run: (draft, player, action) => offerTrade(draft, player, action.to, action.give, action.get),
+  },
+  acceptTrade: {
+    stages: ["trade"],
+    anyPlayer: true,
+    check: (state, player) => checkAccept(state, player),
+    run: (draft) => acceptTrade(draft),
+  },
+  declineTrade: {
+    stages: ["trade"],
+    anyPlayer: true,
+    check: (state, player) => checkAnswer(state, player),
+    run: (draft) => declineTrade(draft),
+  },
+  cancelTrade: {
+    stages: ["trade"],
+    anyPlayer: true,
+    check: (state, player) => checkCancel(state, player),
+    run: (draft) => cancelTrade(draft),
+  },
+  counterTrade: {
+    stages: ["trade"],
+    anyPlayer: true,
+    check: (state, player, action) => checkCounter(state, player, action.give, action.get),
+    run: (draft, player, action) => counterTrade(draft, player, action.give, action.get),
+  },
 };
 
 const ACTION_LABELS: Record<GameActionType, string> = {
@@ -139,6 +184,11 @@ const ACTION_LABELS: Record<GameActionType, string> = {
   unmortgage: "unmortgage",
   bid: "bid",
   closeAuction: "close the auction",
+  offerTrade: "offer a trade",
+  acceptTrade: "accept the trade",
+  declineTrade: "decline the trade",
+  cancelTrade: "cancel the trade",
+  counterTrade: "answer the trade with an offer of your own",
 };
 
 const STAGE_LABELS: Record<StageType, string> = {
@@ -146,6 +196,7 @@ const STAGE_LABELS: Record<StageType, string> = {
   awaitingBuyDecision: "a decision to buy or decline",
   awaitingTaxChoice: "a choice of how to pay the tax",
   auction: "the auction to finish",
+  trade: "an answer to a trade offer",
   awaitingEndTurn: "the turn to end",
 };
 
@@ -220,13 +271,31 @@ export function availableActions(state: GameState, playerId: PlayerId): GameActi
   return (Object.keys(RULES) as GameActionType[]).filter((type) =>
     isTileActionType(type)
       ? actionTiles(state, playerId, type).length > 0
-      : validate(state, playerId, probe(state, type)) === null,
+      : validate(state, playerId, probe(state, playerId, type)) === null,
   );
 }
 
-/** An action of this type to test with `validate`: a bid is tried at the lowest amount allowed. */
-function probe(state: GameState, type: GameActionType): GameAction {
-  return type === "bid" ? { type, amount: minimumBid(state) ?? 0 } : ({ type } as GameAction);
+/**
+ * An action of this type to test with `validate`: a bid is tried at the lowest
+ * amount allowed; an offer or counter-offer is the smallest one that could be
+ * made to the next player (or the player being answered).
+ */
+function probe(state: GameState, playerId: PlayerId, type: GameActionType): GameAction {
+  if (type === "bid") return { type, amount: minimumBid(state) ?? 0 };
+  if (type === "offerTrade") {
+    const candidates = tradePartners(state, playerId).map((p) => ({
+      type: "offerTrade" as const,
+      to: p.id,
+      ...probeOffer(state, playerId, p.id),
+    }));
+    const valid = candidates.find((c) => checkOffer(state, playerId, c.to, c.give, c.get) === null);
+    return valid ?? candidates[0] ?? { type: "offerTrade", to: "", give: emptySide(), get: emptySide() };
+  }
+  if (type === "counterTrade") {
+    const to = pendingTrade(state)?.offer.from ?? "";
+    return { type, ...probeOffer(state, playerId, to) };
+  }
+  return { type } as GameAction;
 }
 
 /** The tiles on which `playerId` could take a tile action (such as `build`) right now, in board order. */

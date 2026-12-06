@@ -5,7 +5,7 @@
 import { BOARD_SIZE } from "./board.js";
 import type { CardDeck } from "./cards.js";
 import type { DiceRoll } from "./movement.js";
-import type { GameState, PlayerId } from "./types.js";
+import type { GameState, PlayerId, TradeSide } from "./types.js";
 
 /** Everything a player can ask the game to do. Later phases add more. */
 export type GameAction =
@@ -29,6 +29,16 @@ export type GameAction =
   | { type: "unmortgage"; tileIndex: number }
   /** Bid `amount` for the tile being auctioned. Any player still in the game may bid, on or off their turn. */
   | { type: "bid"; amount: number }
+  /** Offer a trade to another player: you give `give` and get `get`. Only on your own turn, before rolling or after moving. */
+  | { type: "offerTrade"; to: PlayerId; give: TradeSide; get: TradeSide }
+  /** Accept the open offer: both sides are handed over at once. */
+  | { type: "acceptTrade" }
+  /** Turn the open offer down. */
+  | { type: "declineTrade" }
+  /** Withdraw the offer you made. */
+  | { type: "cancelTrade" }
+  /** Answer the open offer with a new one the other way round: you give `give` and get `get`. */
+  | { type: "counterTrade"; give: TradeSide; get: TradeSide }
   /**
    * End the auction: the highest bidder pays and gets the tile, or with no bids
    * the bank keeps it. The engine has no clock, so whoever runs the countdown
@@ -44,8 +54,11 @@ export type TileActionType = Extract<GameAction, { tileIndex: number }>["type"];
 /** Actions in an auction, open to every player still in the game, not just the current one. */
 export type AuctionActionType = "bid" | "closeAuction";
 
+/** Actions about a trade offer: making, answering and withdrawing one. */
+export type TradeActionType = "offerTrade" | "acceptTrade" | "declineTrade" | "cancelTrade" | "counterTrade";
+
 /** Actions that move the turn along (roll, buy, …): just `{ type }`. */
-export type TurnActionType = Exclude<GameActionType, TileActionType | AuctionActionType>;
+export type TurnActionType = Exclude<GameActionType, TileActionType | AuctionActionType | TradeActionType>;
 
 export const TURN_ACTION_TYPES: readonly TurnActionType[] = [
   "roll",
@@ -62,10 +75,19 @@ export const TILE_ACTION_TYPES: readonly TileActionType[] = ["build", "sellBuild
 
 export const AUCTION_ACTION_TYPES: readonly AuctionActionType[] = ["bid", "closeAuction"];
 
+export const TRADE_ACTION_TYPES: readonly TradeActionType[] = [
+  "offerTrade",
+  "acceptTrade",
+  "declineTrade",
+  "cancelTrade",
+  "counterTrade",
+];
+
 export const GAME_ACTION_TYPES: readonly GameActionType[] = [
   ...TURN_ACTION_TYPES,
   ...TILE_ACTION_TYPES,
   ...AUCTION_ACTION_TYPES,
+  ...TRADE_ACTION_TYPES,
 ];
 
 export function isTileActionType(type: GameActionType): type is TileActionType {
@@ -76,8 +98,12 @@ export function isAuctionActionType(type: GameActionType): type is AuctionAction
   return (AUCTION_ACTION_TYPES as readonly string[]).includes(type);
 }
 
+export function isTradeActionType(type: GameActionType): type is TradeActionType {
+  return (TRADE_ACTION_TYPES as readonly string[]).includes(type);
+}
+
 export function isTurnActionType(type: GameActionType): type is TurnActionType {
-  return !isTileActionType(type) && !isAuctionActionType(type);
+  return !isTileActionType(type) && !isAuctionActionType(type) && !isTradeActionType(type);
 }
 
 /** Where money comes from or goes to: a player, the bank, or the Holiday pot. */
@@ -97,7 +123,9 @@ export type PaymentReason =
   | "mortgage"
   | "unmortgage"
   /** The winner of an auction paying the bank their bid. */
-  | "auction";
+  | "auction"
+  /** Cash handed over in an accepted trade (not income for Income Tax). */
+  | "trade";
 
 export type JailReason = "threeDoubles" | "goToJailTile" | "card";
 
@@ -126,6 +154,16 @@ export type GameEvent =
   | { type: "auctionWon"; playerId: PlayerId; tileIndex: number; price: number }
   /** The auction ended with no bids: the tile stays with the bank. */
   | { type: "auctionUnsold"; tileIndex: number }
+  /** `from` offered `to` a trade: `from` gives `give` and gets `get`. */
+  | { type: "tradeOffered"; from: PlayerId; to: PlayerId; give: TradeSide; get: TradeSide }
+  /** `from` answered the open offer with a new one the other way round: `from` gives `give` and gets `get` from `to`. */
+  | { type: "tradeCountered"; from: PlayerId; to: PlayerId; give: TradeSide; get: TradeSide }
+  /** The offer was accepted: everything changed hands at once (the cash payments follow). */
+  | { type: "tradeAccepted"; from: PlayerId; to: PlayerId; give: TradeSide; get: TradeSide }
+  /** `to` turned `from`'s offer down. */
+  | { type: "tradeDeclined"; from: PlayerId; to: PlayerId }
+  /** `from` withdrew their offer to `to`. */
+  | { type: "tradeCancelled"; from: PlayerId; to: PlayerId }
   /** A house or hotel went up: `buildings` is the tile's new count (1–4 houses, 5 a hotel). */
   | { type: "built"; playerId: PlayerId; tileIndex: number; buildings: number; cost: number }
   /** A house or hotel was sold back: `buildings` is the tile's new count (a hotel leaves 4 houses). */
@@ -161,15 +199,39 @@ export type ActionResult =
   | { ok: true; state: GameState; events: GameEvent[] }
   | { ok: false; code: RejectionCode; reason: string };
 
+/** Whether `value` looks like a trade side: whole numbers, and tiles that are on the board. */
+function isTradeSide(value: unknown): value is TradeSide {
+  if (typeof value !== "object" || value === null) return false;
+  const { cash, tiles, jailCards } = value as { cash?: unknown; tiles?: unknown; jailCards?: unknown };
+  return (
+    typeof cash === "number" &&
+    Number.isSafeInteger(cash) &&
+    Array.isArray(tiles) &&
+    tiles.length <= BOARD_SIZE &&
+    tiles.every((t) => typeof t === "number" && Number.isInteger(t) && t >= 0 && t < BOARD_SIZE) &&
+    typeof jailCards === "number" &&
+    Number.isSafeInteger(jailCards)
+  );
+}
+
 /**
  * Checks untrusted input (e.g. from the network) is a known action, that
- * a tile action names a tile on the board, and that a bid is a whole number.
+ * a tile action names a tile on the board, that a bid is a whole number, and
+ * that a trade has whole amounts and tiles on the board.
  */
 export function isGameAction(value: unknown): value is GameAction {
   if (typeof value !== "object" || value === null) return false;
   const { type, tileIndex, amount } = value as { type?: unknown; tileIndex?: unknown; amount?: unknown };
   if (typeof type !== "string" || !(GAME_ACTION_TYPES as readonly string[]).includes(type)) return false;
   if (type === "bid") return typeof amount === "number" && Number.isSafeInteger(amount);
+  if (type === "offerTrade") {
+    const { to, give, get } = value as { to?: unknown; give?: unknown; get?: unknown };
+    return typeof to === "string" && isTradeSide(give) && isTradeSide(get);
+  }
+  if (type === "counterTrade") {
+    const { give, get } = value as { give?: unknown; get?: unknown };
+    return isTradeSide(give) && isTradeSide(get);
+  }
   if (!isTileActionType(type as GameActionType)) return true;
   return typeof tileIndex === "number" && Number.isInteger(tileIndex) && tileIndex >= 0 && tileIndex < BOARD_SIZE;
 }

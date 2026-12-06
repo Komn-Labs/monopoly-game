@@ -12,7 +12,7 @@ import {
   type GameState,
   type OwnableTile,
 } from "../index.js";
-import { atStage, deepFreeze, giveSet, newGame, play, withRolls } from "../testUtils.js";
+import { atStage, deepFreeze, giveSet, newGame, play, withRolls, actionsExceptTrade } from "../testUtils.js";
 
 const MUDBROOK = 1; // $60
 const CLAYTON_ROW = 3; // $60, reached from Start with a roll of [1, 2]
@@ -259,13 +259,13 @@ describe("available mortgage actions", () => {
   it("offer mortgaging any owned tile without buildings, and unmortgaging mortgaged ones", () => {
     const state = owning((g) => (g.properties[NORTH_STATION]!.mortgaged = true));
 
-    expect(availableActions(state, "p1")).toEqual(["endTurn", "build", "mortgage", "unmortgage"]);
+    expect(actionsExceptTrade(state, "p1")).toEqual(["endTurn", "build", "mortgage", "unmortgage"]);
     expect(actionTiles(state, "p1", "mortgage")).toEqual([...BROWN, POWER_COMPANY]);
     expect(actionTiles(state, "p1", "unmortgage")).toEqual([NORTH_STATION]);
     expect(availableActions(state, "p2")).toEqual([]);
   });
 
   it("offer nothing to a player with no tiles", () => {
-    expect(availableActions(atStage(newGame(3), { type: "awaitingEndTurn" }), "p1")).toEqual(["endTurn"]);
+    expect(actionsExceptTrade(atStage(newGame(3), { type: "awaitingEndTurn" }), "p1")).toEqual(["endTurn"]);
   });
 });

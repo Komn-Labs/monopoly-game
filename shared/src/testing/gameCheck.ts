@@ -20,7 +20,7 @@ import {
   type RentWaivedReason,
   TILE_ACTION_TYPES,
 } from "../actions.js";
-import { actionTiles, applyAction, availableActions } from "../applyAction.js";
+import { actionRejection, actionTiles, applyAction, availableActions } from "../applyAction.js";
 import {
   BOARD,
   BOARD_SIZE,
@@ -37,7 +37,7 @@ import { nextRandom, seedRng } from "../rng.js";
 import { minimumBid } from "../rules/auction.js";
 import { rentQuote } from "../rules/rent.js";
 import { MAX_DOUBLES } from "../rules/roll.js";
-import type { GameState, PlayerId } from "../types.js";
+import type { GameState, PlayerId, TradeSide } from "../types.js";
 
 // ---------------------------------------------------------------------------
 // Features: everything the engine can do, as seen in its events.
@@ -54,6 +54,11 @@ const EVENTS: Record<GameEvent["type"], string> = {
   bidPlaced: "a bid is placed",
   auctionWon: "an auction is won",
   auctionUnsold: "an auction ends with no bids",
+  tradeOffered: "a trade is offered",
+  tradeCountered: "a trade offer is answered with a counter-offer",
+  tradeAccepted: "a trade is accepted",
+  tradeDeclined: "a trade is declined",
+  tradeCancelled: "a trade offer is cancelled",
   built: "a house is built",
   soldBuilding: "a house is sold back",
   mortgaged: "a tile is mortgaged",
@@ -81,6 +86,7 @@ const PAYMENTS: Record<PaymentReason, string> = {
   mortgage: "getting cash for a mortgage",
   unmortgage: "paying off a mortgage",
   auction: "paying for a tile won at auction",
+  trade: "handing over cash in a trade",
 };
 
 const JAIL_REASONS: Record<JailReason, string> = {
@@ -126,6 +132,13 @@ export const FEATURES: ReadonlyMap<string, string> = new Map([
   ["bidPlaced:outbid", "a bid that beats an earlier bid"],
   ["bidPlaced:byDecliner", "the player who declined bidding at the auction"],
   ["auctionWon:byOther", "someone else winning the auction"],
+  ["tradeAccepted:tiles", "a trade that moves tiles"],
+  ["tradeAccepted:cash", "a trade that moves cash"],
+  ["tradeAccepted:jailCard", "a trade that moves a jail card"],
+  ["tradeAccepted:bothWays", "a trade where both sides give something"],
+  ["tradeAccepted:mortgaged", "a trade that moves a mortgaged tile"],
+  ["tradeAccepted:completesSet", "a trade that gives someone a whole colour set"],
+  ["trade:refused", "an offer that breaks the trade rules being refused"],
 ]);
 
 /**
@@ -189,12 +202,66 @@ const LAND_ON_START = 300;
  * of the player's last turn (not mortgage loans), the player's choice. Luxury Tax: $100.
  */
 const INCOME_TAX = { flat: 200, percent: (income: number) => Math.max(0, Math.floor(income / 10)) };
-const NOT_INCOME: ReadonlySet<PaymentReason> = new Set(["mortgage"]);
+const NOT_INCOME: ReadonlySet<PaymentReason> = new Set(["mortgage", "trade"]);
 const LUXURY_TAX = 100;
 const HOLIDAY_INDEX = BOARD.findIndex((tile) => tile.type === "holiday");
 
 /** Auctions: the first bid is at least $2, each next bid at least $2 more. */
 const AUCTION = { minBid: 2, minRaise: 2 };
+
+/** How often a player who could offer a trade actually does (otherwise trades would swamp the games). */
+const TRADE_CHANCE = 0.06;
+
+const isEmptySide = (side: TradeSide) => side.cash === 0 && side.tiles.length === 0 && side.jailCards === 0;
+
+/** Whether any tile of this tile's colour set has a house or a hotel. */
+function setHasBuildings(state: GameState, tileIndex: number): boolean {
+  const tile = BOARD[tileIndex];
+  return tile?.type === "property" && groupTiles(tile.group).some((i) => (state.properties[i]?.buildings ?? 0) > 0);
+}
+
+/**
+ * Everything wrong with `fromId` offering `give` for `get` to `toId`, by the
+ * trade rules written out here: both are in the game and different; something
+ * changes hands; each side gives only cash, jail cards and tiles it holds; tiles
+ * are properties, stations or utilities with no buildings in their colour set
+ * (mortgaged ones are fine).
+ */
+function tradeProblems(state: GameState, fromId: PlayerId, toId: PlayerId, give: TradeSide, get: TradeSide): string[] {
+  const from = state.players.find((p) => p.id === fromId);
+  const to = state.players.find((p) => p.id === toId);
+  const problems: string[] = [];
+  if (!from || from.bankrupt || !to || to.bankrupt) return ["someone isn't in the game"];
+  if (from.id === to.id) problems.push("trading with yourself");
+  if (isEmptySide(give) && isEmptySide(get)) problems.push("nothing is traded");
+  for (const [giver, side] of [
+    [from, give],
+    [to, get],
+  ] as const) {
+    if (side.cash < 0 || side.jailCards < 0) problems.push(`${giver.id} gives a negative amount`);
+    if (side.cash > giver.cash) problems.push(`${giver.id} gives $${side.cash} with $${giver.cash}`);
+    if (side.jailCards > giver.jailCards.length) problems.push(`${giver.id} gives ${side.jailCards} jail cards with ${giver.jailCards.length}`);
+    if (new Set(side.tiles).size !== side.tiles.length) problems.push(`${giver.id} gives a tile twice`);
+    for (const index of side.tiles) {
+      const tile = BOARD[index];
+      if (!tile || !isOwnable(tile)) problems.push(`${giver.id} gives ${tile?.name}, which can't be owned`);
+      else if (state.properties[index]?.owner !== giver.id) problems.push(`${giver.id} gives ${tile.name}, which they don't own`);
+      else if (setHasBuildings(state, index)) problems.push(`${giver.id} gives ${tile.name}, in a set with buildings`);
+    }
+  }
+  return problems;
+}
+
+/** What is wrong with the offer or counter-offer a step makes, by `tradeProblems`. */
+function ownTradeProblems(state: GameState, step: Step): string[] {
+  const { action, playerId } = step;
+  const stage = state.turn.stage;
+  if (action.type === "offerTrade") return tradeProblems(state, playerId, action.to, action.give, action.get);
+  if (action.type === "counterTrade" && stage.type === "trade") {
+    return tradeProblems(state, playerId, stage.offer.from, action.give, action.get);
+  }
+  return [];
+}
 
 /** Actions where a player chooses to spend: each needs the cash, so it never leaves them below $0. */
 const SPENDING: ReadonlySet<string> = new Set(["buy", "build", "unmortgage", "payJailFine"]);
@@ -260,6 +327,44 @@ export function startGame(plan: GamePlan): GameState {
   return state;
 }
 
+/** Some of what a player holds, to put into a trade: tiles they can trade, cash, a jail card. */
+function randomSide(state: GameState, playerId: PlayerId, random: () => number): TradeSide {
+  const player = state.players.find((p) => p.id === playerId);
+  const tiles: number[] = [];
+  for (const tile of BOARD) {
+    // Now and then a tile in a built-on set is offered too: the engine must refuse it.
+    const mine =
+      isOwnable(tile) &&
+      state.properties[tile.index]?.owner === playerId &&
+      (!setHasBuildings(state, tile.index) || random() < 0.1);
+    if (mine && tiles.length < 3 && random() < 0.25) tiles.push(tile.index);
+  }
+  const cash = player && player.cash > 0 && random() < 0.6 ? Math.floor(random() * Math.min(player.cash, 500)) : 0;
+  const jailCards = player && player.jailCards.length > 0 && random() < 0.7 ? 1 : 0;
+  return { cash, tiles, jailCards };
+}
+
+/**
+ * An offer between two players: mostly one that is allowed, sometimes one that
+ * breaks a rule (too much cash, a tile the giver doesn't own), so refusals are
+ * checked too.
+ */
+function randomOffer(state: GameState, fromId: PlayerId, toId: PlayerId, random: () => number): { give: TradeSide; get: TradeSide } {
+  let give = randomSide(state, fromId, random);
+  let get = randomSide(state, toId, random);
+  // An empty offer is mostly padded out, but now and then sent as it is: the engine must refuse it.
+  if (isEmptySide(give) && isEmptySide(get) && random() < 0.7) {
+    give = { ...give, cash: Math.min(1, state.players.find((p) => p.id === fromId)?.cash ?? 0) };
+  }
+  const roll = random();
+  if (roll < 0.08) {
+    give = { ...give, cash: give.cash + 5000 }; // more than anyone has
+  } else if (roll < 0.16) {
+    get = { ...get, tiles: [...get.tiles, Math.floor(random() * BOARD_SIZE)] }; // maybe not theirs, maybe not even a property
+  }
+  return { give, get };
+}
+
 /**
  * An allowed action for `playerId`, chosen with `random` (0 ≤ r < 1): first a
  * type from `availableActions`, then, for a tile action, one of its tiles.
@@ -267,9 +372,22 @@ export function startGame(plan: GamePlan): GameState {
  */
 export function randomAction(state: GameState, playerId: PlayerId, random: () => number): GameAction | null {
   const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
-  const types = availableActions(state, playerId);
+  let types = availableActions(state, playerId);
   if (types.length === 0) return null;
+  // Offers and counter-offers are rarer than other choices, or trades would swamp the games.
+  if (types.length > 1 && types.includes("offerTrade") && random() >= TRADE_CHANCE) types = types.filter((t) => t !== "offerTrade");
+  if (types.length > 1 && types.includes("counterTrade") && random() >= 0.3) types = types.filter((t) => t !== "counterTrade");
   const type = pick(types);
+  if (type === "offerTrade") {
+    const partners = state.players.filter((p) => p.id !== playerId && !p.bankrupt);
+    // Now and then the offer is to oneself: the engine must refuse it.
+    const to = random() < 0.03 ? state.players.find((p) => p.id === playerId)! : pick(partners);
+    return { type, to: to.id, ...randomOffer(state, playerId, to.id, random) };
+  }
+  if (type === "counterTrade") {
+    const stage = state.turn.stage;
+    return { type, ...randomOffer(state, playerId, stage.type === "trade" ? stage.offer.from : "", random) };
+  }
   if (type === "bid") {
     // Any amount from the least allowed up to the player's cash (at most $120 above the least).
     const least = minimumBid(state)!;
@@ -281,15 +399,23 @@ export function randomAction(state: GameState, playerId: PlayerId, random: () =>
 
 /**
  * Who acts next, with what: the current player, except in an auction, where
- * any player still in the game may bid or close it. Null when nobody can act.
+ * any player still in the game may bid or close it, and while a trade offer is
+ * open, when its two players answer or cancel. Null when nobody can act.
  */
 export function randomStep(state: GameState, random: () => number): Step | null {
   const current = state.players[state.currentPlayerIndex]!;
+  const stage = state.turn.stage;
   const candidates =
-    state.turn.stage.type === "auction" ? state.players.filter((p) => !p.bankrupt) : [current];
+    stage.type === "auction"
+      ? state.players.filter((p) => !p.bankrupt)
+      : stage.type === "trade"
+        ? state.players.filter((p) => p.id === stage.offer.to || p.id === stage.offer.from)
+        : [current];
   const actors = candidates.filter((p) => availableActions(state, p.id).length > 0);
   if (actors.length === 0) return null;
-  const actor = actors[Math.floor(random() * actors.length)]!;
+  // In a trade the player answering acts far more often than the one who made the offer (who could only cancel).
+  const answering = stage.type === "trade" ? actors.find((p) => p.id === stage.offer.to) : undefined;
+  const actor = answering && random() < 0.85 ? answering : actors[Math.floor(random() * actors.length)]!;
   const action = randomAction(state, actor.id, random);
   return action && { playerId: actor.id, action };
 }
@@ -332,6 +458,7 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
   // The checker's own count of each player's income this round, from the payments.
   const income = new Map(state.players.map((p) => [p.id, 0]));
   const run: GameRun = { plan, state, steps: [], seen: new Map(), problems: [] };
+  let refusedInARow = 0;
   const fail = (step: Step | null, message: string) =>
     run.problems.push({ actionNumber: run.steps.length, turn: state.turn.number, step, message });
 
@@ -349,6 +476,26 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
       break;
     }
     const { playerId, action } = step;
+    // An offer is checked against the trade rules written out here: the engine must agree.
+    if (action.type === "offerTrade" || action.type === "counterTrade") {
+      const mine = ownTradeProblems(state, step);
+      const engine = actionRejection(state, playerId, action);
+      if ((mine.length === 0) !== (engine === null)) {
+        run.steps.push(step);
+        const verdict = mine.length === 0 ? "allowed" : `not allowed (${mine.join("; ")})`;
+        fail(step, `The engine ${engine ? `refuses (${engine.reason})` : "allows"} ${JSON.stringify(action)}; by the trade rules it is ${verdict}`);
+        break;
+      }
+      if (mine.length > 0) {
+        run.seen.set("trade:refused", (run.seen.get("trade:refused") ?? 0) + 1);
+        if (++refusedInARow > 200) {
+          fail(step, "Every trade offer tried was refused");
+          break;
+        }
+        continue;
+      }
+    }
+    refusedInARow = 0;
     run.steps.push(step);
 
     const snapshot = JSON.stringify(state);
@@ -409,6 +556,27 @@ function stepFeatures(before: GameState, step: Step, events: GameEvent[]): strin
   const keys: string[] = [];
   if (step.action.type === "payTaxFlat") keys.push("tax:flat");
   if (step.action.type === "payTaxPercent") keys.push("tax:percent");
+  const accepted = events.find((e) => e.type === "tradeAccepted");
+  if (accepted?.type === "tradeAccepted") {
+    const sides = [accepted.give, accepted.get];
+    const moved = [
+      ...accepted.give.tiles.map((index) => [index, accepted.to] as const),
+      ...accepted.get.tiles.map((index) => [index, accepted.from] as const),
+    ];
+    if (moved.length > 0) keys.push("tradeAccepted:tiles");
+    if (sides.some((side) => side.cash > 0)) keys.push("tradeAccepted:cash");
+    if (sides.some((side) => side.jailCards > 0)) keys.push("tradeAccepted:jailCard");
+    if (sides.every((side) => !isEmptySide(side))) keys.push("tradeAccepted:bothWays");
+    if (moved.some(([index]) => before.properties[index]?.mortgaged)) keys.push("tradeAccepted:mortgaged");
+    const ownerAfter = (index: number) => moved.find(([i]) => i === index)?.[1] ?? before.properties[index]?.owner;
+    const completes = moved.some(([index, receiver]) => {
+      const tile = BOARD[index];
+      if (tile?.type !== "property") return false;
+      const set = groupTiles(tile.group);
+      return set.every((i) => ownerAfter(i) === receiver) && !set.every((i) => before.properties[i]?.owner === receiver);
+    });
+    if (completes) keys.push("tradeAccepted:completesSet");
+  }
   const stage = before.turn.stage;
   if (step.action.type === "decline" && !events.some((e) => e.type === "auctionStarted")) keys.push("declined:noAuction");
   if (stage.type === "auction") {
@@ -556,12 +724,22 @@ export function checkState(state: GameState): string[] {
   const { stage, doublesCount, number } = state.turn;
   if (!Number.isInteger(number) || number < 1) problems.push(`Turn number ${number}`);
   // The count reaches MAX_DOUBLES only on the roll that sends the player to jail; ending the turn resets it.
-  const jailedForDoubles = doublesCount === MAX_DOUBLES && current?.inJail && stage.type === "awaitingEndTurn";
+  // During a trade offer or an auction the turn is paused; `waitingFor` is what it goes back to.
+  const waitingFor = stage.type === "trade" ? stage.resume : stage.type;
+  const jailedForDoubles = doublesCount === MAX_DOUBLES && current?.inJail && waitingFor === "awaitingEndTurn";
   if (doublesCount < 0 || (doublesCount >= MAX_DOUBLES && !jailedForDoubles)) {
     problems.push(`${doublesCount} doubles in a row (stage ${stage.type}, in jail: ${current?.inJail})`);
   }
-  if (current?.onHoliday && stage.type !== "awaitingEndTurn") {
+  if (current?.onHoliday && waitingFor !== "awaitingEndTurn") {
     problems.push(`${current.id} is on holiday but the game waits for ${stage.type}`);
+  }
+  if (stage.type === "trade") {
+    const { offer } = stage;
+    if (current?.id !== offer.from && current?.id !== offer.to) problems.push(`A trade between ${offer.from} and ${offer.to} on ${current?.id}'s turn`);
+    // Nothing can change while the offer is open, so it must still be a valid one.
+    for (const problem of tradeProblems(state, offer.from, offer.to, offer.give, offer.get)) {
+      problems.push(`The open trade offer is not valid: ${problem}`);
+    }
   }
   if (stage.type === "awaitingTaxChoice") {
     const tile = BOARD[stage.tileIndex];
@@ -635,6 +813,100 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
     }
 
     switch (event.type) {
+      case "tradeOffered":
+      case "tradeCountered": {
+        const was = before.turn.stage;
+        const now = after.turn.stage;
+        const offering = event.type === "tradeOffered";
+        const wantedAction = offering ? "offerTrade" : "counterTrade";
+        if (step.action.type !== wantedAction || step.playerId !== event.from) {
+          problems.push(`${event.type} by ${event.from} came from ${JSON.stringify(step)}`);
+        }
+        if (offering) {
+          if (was.type !== "awaitingRoll" && was.type !== "awaitingEndTurn") problems.push(`A trade was offered while waiting for ${was.type}`);
+          if (before.players[before.currentPlayerIndex]?.id !== event.from) problems.push(`${event.from} offered a trade on someone else's turn`);
+        } else if (was.type !== "trade" || was.offer.to !== event.from || was.offer.from !== event.to) {
+          problems.push(`${event.from} countered ${JSON.stringify(was)}`);
+        }
+        for (const problem of tradeProblems(before, event.from, event.to, event.give, event.get)) {
+          problems.push(`${event.type} is against the rules: ${problem}`);
+        }
+        const resume = was.type === "trade" ? was.resume : was.type;
+        if (
+          now.type !== "trade" ||
+          now.resume !== resume ||
+          JSON.stringify(now.offer) !== JSON.stringify({ from: event.from, to: event.to, give: event.give, get: event.get })
+        ) {
+          problems.push(`After ${event.type} the game waits for ${JSON.stringify(now)}`);
+        }
+        // Offering and countering move nothing.
+        if (JSON.stringify(before.players) !== JSON.stringify(after.players) || JSON.stringify(before.properties) !== JSON.stringify(after.properties)) {
+          problems.push(`${event.type} changed players or properties`);
+        }
+        break;
+      }
+      case "tradeDeclined":
+      case "tradeCancelled": {
+        const was = before.turn.stage;
+        const wantedAction = event.type === "tradeDeclined" ? "declineTrade" : "cancelTrade";
+        const actor = event.type === "tradeDeclined" ? event.to : event.from;
+        if (was.type !== "trade" || was.offer.from !== event.from || was.offer.to !== event.to) {
+          problems.push(`${event.type} with ${JSON.stringify(was)} open`);
+        }
+        if (step.action.type !== wantedAction || step.playerId !== actor) problems.push(`${event.type} came from ${JSON.stringify(step)}`);
+        if (after.turn.stage.type !== (was.type === "trade" ? was.resume : "?")) problems.push(`After ${event.type} the game waits for ${after.turn.stage.type}`);
+        if (JSON.stringify(before.players) !== JSON.stringify(after.players) || JSON.stringify(before.properties) !== JSON.stringify(after.properties)) {
+          problems.push(`${event.type} changed players or properties`);
+        }
+        break;
+      }
+      case "tradeAccepted": {
+        const was = before.turn.stage;
+        if (was.type !== "trade" || JSON.stringify(was.offer) !== JSON.stringify({ from: event.from, to: event.to, give: event.give, get: event.get })) {
+          problems.push(`tradeAccepted for ${JSON.stringify(event)} with ${JSON.stringify(was)} open`);
+          break;
+        }
+        if (step.action.type !== "acceptTrade" || step.playerId !== event.to) problems.push(`tradeAccepted came from ${JSON.stringify(step)}`);
+        for (const problem of tradeProblems(before, event.from, event.to, event.give, event.get)) {
+          problems.push(`An accepted trade is against the rules: ${problem}`);
+        }
+        if (after.turn.stage.type !== was.resume) problems.push(`After a trade the game waits for ${after.turn.stage.type}, not ${was.resume}`);
+        // Tiles: exactly the traded ones changed owner; buildings and mortgages stayed as they were.
+        const newOwner = new Map<number, PlayerId>([
+          ...event.give.tiles.map((i) => [i, event.to] as const),
+          ...event.get.tiles.map((i) => [i, event.from] as const),
+        ]);
+        for (const [index, now] of Object.entries(after.properties)) {
+          const was2 = before.properties[Number(index)]!;
+          const expectedOwner = newOwner.get(Number(index)) ?? was2.owner;
+          if (now.owner !== expectedOwner || now.buildings !== was2.buildings || now.mortgaged !== was2.mortgaged) {
+            problems.push(`After the trade ${BOARD[Number(index)]?.name} is ${JSON.stringify(now)}, expected owner ${expectedOwner} and ${JSON.stringify({ buildings: was2.buildings, mortgaged: was2.mortgaged })}`);
+          }
+        }
+        // Jail cards: the first ones held change hands.
+        const a = before.players.find((p) => p.id === event.from)!;
+        const b = before.players.find((p) => p.id === event.to)!;
+        const wantA = [...a.jailCards.slice(event.give.jailCards), ...b.jailCards.slice(0, event.get.jailCards)];
+        const wantB = [...b.jailCards.slice(event.get.jailCards), ...a.jailCards.slice(0, event.give.jailCards)];
+        const gotA = after.players.find((p) => p.id === event.from)!.jailCards;
+        const gotB = after.players.find((p) => p.id === event.to)!.jailCards;
+        if (JSON.stringify(gotA) !== JSON.stringify(wantA) || JSON.stringify(gotB) !== JSON.stringify(wantB)) {
+          problems.push(`Jail cards after the trade: ${JSON.stringify([gotA, gotB])}, expected ${JSON.stringify([wantA, wantB])}`);
+        }
+        // Cash: exactly the two payments (if any) follow.
+        const expectedPayments = [
+          ...(event.give.cash > 0 ? [{ from: event.from, to: event.to, amount: event.give.cash }] : []),
+          ...(event.get.cash > 0 ? [{ from: event.to, to: event.from, amount: event.get.cash }] : []),
+        ];
+        const payments = events.filter((e) => e.type === "payment");
+        if (
+          payments.length !== expectedPayments.length ||
+          payments.some((e, k) => e.type !== "payment" || e.reason !== "trade" || e.from !== expectedPayments[k]!.from || e.to !== expectedPayments[k]!.to || e.amount !== expectedPayments[k]!.amount)
+        ) {
+          problems.push(`A trade's payments were ${JSON.stringify(payments)}, expected ${JSON.stringify(expectedPayments)}`);
+        }
+        break;
+      }
       case "declined": {
         // With auctions on the declined tile goes up for auction at once; with them off it stays with the bank.
         const started = next?.type === "auctionStarted" && next.tileIndex === event.tileIndex;
@@ -902,10 +1174,25 @@ function checkOptions(state: GameState): string[] {
       problems.push(`${type} is listed or not, but its tiles say otherwise`);
     }
   }
-  const auction = state.turn.stage.type === "auction" ? state.turn.stage : null;
+  const stage = state.turn.stage;
+  const auction = stage.type === "auction" ? stage : null;
+  const trade = stage.type === "trade" ? stage : null;
   for (const other of state.players) {
-    if (other.id === current.id && !auction) continue;
+    if (other.id === current.id && !auction && !trade) continue;
     const actions = availableActions(state, other.id);
+    if (trade) {
+      // While an offer is open: the player it is made to may accept, decline or counter; the one who made it may cancel; nobody else does anything.
+      const answering = other.id === trade.offer.to;
+      const offering = other.id === trade.offer.from;
+      for (const type of ["acceptTrade", "declineTrade"] as const) {
+        if (actions.includes(type) !== answering) problems.push(`${other.id}: ${type} is ${actions.includes(type)} for ${answering ? "the player answering" : "someone else"}`);
+      }
+      if (actions.includes("counterTrade") && !answering) problems.push(`${other.id} can counter an offer made to someone else`);
+      if (actions.includes("cancelTrade") !== offering) problems.push(`${other.id}: cancelTrade is ${actions.includes("cancelTrade")} for ${offering ? "the player who offered" : "someone else"}`);
+      const allowed = answering ? ["acceptTrade", "declineTrade", "counterTrade"] : offering ? ["cancelTrade"] : [];
+      if (actions.some((a) => !allowed.includes(a))) problems.push(`${other.id} can do more than answer or cancel during a trade offer: ${actions}`);
+      continue;
+    }
     if (!auction) {
       if (actions.length > 0) problems.push(`${other.id} can act during ${current.id}'s turn`);
       continue;
@@ -918,6 +1205,11 @@ function checkOptions(state: GameState): string[] {
     if (other.id !== current.id && actions.some((a) => a !== "bid" && a !== "closeAuction")) {
       problems.push(`${other.id} can do more than bid or close during an auction: ${actions}`);
     }
+  }
+  // On their own turn, with nothing open, a player who could trade with someone can offer one.
+  if (!auction && !trade && (stage.type === "awaitingRoll" || stage.type === "awaitingEndTurn")) {
+    const someone = state.players.some((p) => p.id !== current.id && !p.bankrupt);
+    if (available.includes("offerTrade") && !someone) problems.push("offerTrade is listed with no other players in the game");
   }
   return problems;
 }

@@ -9,6 +9,7 @@ import {
   type GameEvent,
   type GameState,
   type PlayerId,
+  type TradeSide,
 } from "@game/shared";
 import { formatMoney as money } from "./format.js";
 
@@ -60,6 +61,25 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
       );
     case "auctionUnsold":
       return { text: `Nobody bid: ${tile(event.tileIndex)} stays with the bank`, playerId: null };
+    case "tradeOffered":
+      return about(
+        event.from,
+        `${name(event.from)} offers ${name(event.to)} a trade: ${sideText(event.give, tile)} for ${sideText(event.get, tile)}`,
+      );
+    case "tradeCountered":
+      return about(
+        event.from,
+        `${name(event.from)} answers with an offer of their own: ${sideText(event.give, tile)} for ${sideText(event.get, tile)}`,
+      );
+    case "tradeAccepted":
+      return about(
+        event.to,
+        `${name(event.to)} accepted: ${name(event.from)} gave ${sideText(event.give, tile)} and got ${sideText(event.get, tile)}`,
+      );
+    case "tradeDeclined":
+      return about(event.to, `${name(event.to)} turned down ${name(event.from)}'s offer`);
+    case "tradeCancelled":
+      return about(event.from, `${name(event.from)} withdrew the offer to ${name(event.to)}`);
     case "built": {
       const { buildings } = event;
       const what = buildings === HOTEL ? "a hotel" : "a house";
@@ -135,6 +155,17 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
   }
 }
 
+/** What one side of a trade hands over: "Mudbrook, Clayton Row and $30", or "nothing". */
+function sideText(side: TradeSide, tile: (index: number) => string): string {
+  const parts = [
+    ...side.tiles.map(tile),
+    ...(side.cash > 0 ? [money(side.cash)] : []),
+    ...(side.jailCards > 0 ? [side.jailCards === 1 ? "a jail card" : `${side.jailCards} jail cards`] : []),
+  ];
+  if (parts.length === 0) return "nothing";
+  return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
 function describePayment(
   event: Extract<GameEvent, { type: "payment" }>,
   name: (id: PlayerId) => string,
@@ -149,6 +180,7 @@ function describePayment(
   switch (reason) {
     case "purchase":
     case "auction":
+    case "trade":
     case "building":
     case "buildingSale":
     case "mortgage":
