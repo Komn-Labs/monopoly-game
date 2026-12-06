@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOARD, BOARD_SIZE, type ColorGroup, type PropertyTile } from "./index.js";
+import { BOARD, BOARD_SIZE, isOwnable, mortgageValue, tileNamed, type ColorGroup, type PropertyTile } from "./index.js";
 
 describe("board", () => {
   it("has 40 tiles with matching indexes", () => {
@@ -48,5 +48,23 @@ describe("board", () => {
       (t) => t.name,
     );
     expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe("mortgageValue", () => {
+  it("is half the price", () => {
+    const tile = (name: string) => {
+      const found = BOARD[tileNamed(name)]!;
+      if (!isOwnable(found)) throw new Error(`${name} can't be owned`);
+      return found;
+    };
+    expect(mortgageValue(tile("Mudbrook"))).toBe(30);
+    expect(mortgageValue(tile("North Station"))).toBe(100);
+    expect(mortgageValue(tile("Water Works"))).toBe(75);
+    expect(mortgageValue(tile("Royal Heights"))).toBe(200);
+  });
+
+  it("is a whole number for every ownable tile", () => {
+    for (const tile of BOARD.filter(isOwnable)) expect(Number.isInteger(mortgageValue(tile))).toBe(true);
   });
 });

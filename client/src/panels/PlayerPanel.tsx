@@ -4,20 +4,33 @@ import { formatChange, formatMoney } from "../game/format.js";
 import { playerBadges, propertyChips } from "./playerSummary.js";
 
 /** Everyone in turn order: cash, badges and properties. Reads the view, so cash moves with each payment. */
-export function PlayerPanel({ view }: { view: GameState }) {
+export function PlayerPanel({ view, onTileClick }: { view: GameState; onTileClick?: (tileIndex: number) => void }) {
   const currentId = view.players[view.currentPlayerIndex]?.id;
   return (
     <section className="panel" aria-label="Players">
       <ol className="players">
         {view.players.map((player) => (
-          <PlayerCard key={player.id} player={player} view={view} current={player.id === currentId} />
+          <PlayerCard
+            key={player.id}
+            player={player}
+            view={view}
+            current={player.id === currentId}
+            onTileClick={onTileClick}
+          />
         ))}
       </ol>
     </section>
   );
 }
 
-function PlayerCard({ player, view, current }: { player: Player; view: GameState; current: boolean }) {
+interface PlayerCardProps {
+  player: Player;
+  view: GameState;
+  current: boolean;
+  onTileClick?: (tileIndex: number) => void;
+}
+
+function PlayerCard({ player, view, current, onTileClick }: PlayerCardProps) {
   const change = useCashChange(player.cash);
   const badges = playerBadges(player);
   const chips = propertyChips(view, player.id);
@@ -60,14 +73,17 @@ function PlayerCard({ player, view, current }: { player: Player; view: GameState
       {chips.length > 0 ? (
         <ul className="chips" aria-label={`${player.name}'s properties`}>
           {chips.map((chip) => (
-            <li
-              key={chip.tileIndex}
-              className={`chip ${chip.mortgaged ? "chip--mortgaged" : ""}`}
-              style={chip.color ? { borderColor: chip.color, background: `${chip.color}26` } : undefined}
-              title={chip.mortgaged ? `${chip.name} (mortgaged)` : chip.name}
-            >
-              {chip.icon && <span aria-hidden>{chip.icon} </span>}
-              {chip.name}
+            <li key={chip.tileIndex}>
+              <button
+                type="button"
+                className={`chip ${chip.mortgaged ? "chip--mortgaged" : ""}`}
+                style={chip.color ? { borderColor: chip.color, background: `${chip.color}26` } : undefined}
+                title={chip.mortgaged ? `${chip.name} (mortgaged)` : chip.name}
+                onClick={() => onTileClick?.(chip.tileIndex)}
+              >
+                {chip.icon && <span aria-hidden>{chip.icon} </span>}
+                {chip.name}
+              </button>
             </li>
           ))}
         </ul>

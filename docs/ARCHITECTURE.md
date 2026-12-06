@@ -43,6 +43,7 @@ Entry points (all exported from `@game/shared`):
 | `getCurrentPlayer`, `getPlayer`, `getProperty`, `ownedTiles`, `activePlayers` | Lookups (`shared/src/selectors.ts`) |
 | `MAX_JAIL_ROLLS` | Failed rolls allowed in jail (3), for "attempt n of 3" |
 | `rentFor(state, tile)`, `ownsWholeGroup(state, ownerId, tileIndex)` | Current rent of an owned tile, for tile details |
+| `mortgageValue(tile)` | What mortgaging a tile pays: half its price |
 | `BOARD`, `CARDS`, `DECK_NAMES`, `STATION_RENT`, `UTILITY_MULTIPLIER`, `JAIL_FINE`, `PASS_START_BONUS` | Static game data |
 | `isGameAction(value)` | Check untrusted input from the network |
 
@@ -166,8 +167,10 @@ badges and property chips, read from the view) with its pure helpers in
 `playerSummary.ts`. `client/src/game/format.ts` formats money (`$1,500`, `−$40`).
 
 `client/src/dialogs/`: `BuyDialog.tsx` (opens when the engine waits for a buy
-decision and no events are playing), `TileCard.tsx` (a tile's price and rent
-table) and `tileInfo.ts` (the card's rows, tested).
+decision and no events are playing), `TileDetails.tsx` (opens on a click on a
+tile or a property chip), `TileCard.tsx` (a tile's price and rent table) and
+`tileInfo.ts` (the rows and sentences these show, tested). The board takes
+`properties` (owner bands) and `onTileClick` (tiles become buttons).
 
 - **Truth and view.** The engine's state is the truth and is saved straight
   away. The screen draws a separate *view*: the old state with the events

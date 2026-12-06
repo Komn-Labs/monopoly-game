@@ -81,7 +81,10 @@ server/  @game/server  Express + Socket.IO (port 3001); online play comes in Pha
   dev server for the same project.
   This also happens to `client/` files changed with the editing tools: before a
   browser check, compare what Vite serves (`curl http://localhost:5173/src/...`)
-  with the file on disk, and `touch` any file that differs.
+  with the file on disk, and `touch` any file that differs. A `git pull` or branch
+  switch can also leave it stale, and sometimes `touch` doesn't help: then use
+  the fresh-build check above. To compare the page with the engine there, run
+  the check script with `npx tsx` and import `shared/src/index.ts` in Node.
 - The user usually has `npm run dev` running in a VS Code terminal. Don't start
   a second copy: ports 3001 and 5173 will clash. Check with `ss -ltnp`.
 - `withRolls()` finds a seed by search: ask for at most ~3 exact rolls at once.
@@ -95,4 +98,6 @@ A headless Chromium is cached at `~/.cache/ms-playwright/chromium_headless_shell
 Drive it over the DevTools protocol (Node's built-in `WebSocket`) to load
 http://localhost:5173, read console errors and take screenshots. Its
 `--screenshot` flag can hang because of the open Socket.IO connection; use a
-time limit or the DevTools protocol instead.
+time limit or the DevTools protocol instead. Write the script's output to a file rather than
+a pipe (a time limit that kills the script loses piped output), and stop the
+browser it starts: a leftover one keeps its debugging port busy.
