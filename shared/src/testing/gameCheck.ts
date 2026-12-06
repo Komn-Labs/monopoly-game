@@ -1,0 +1,560 @@
+/**
+ * The game checker: plays whole random games through the real engine and
+ * checks every action. Used by `npm run check:games` (scripts/check-games.ts)
+ * and by `simulation.test.ts`. Not exported from the package.
+ *
+ * After every action it checks money, the state's own rules, what each event
+ * claims, and that the next player has something to do. Over all the games it
+ * checks every feature happened at least once: the feature lists below are
+ * keyed by the engine's own types, so a new event or payment reason doesn't
+ * compile until it is listed here, and then fails the check until random
+ * games actually produce it.
+ */
+import {
+  isTileActionType,
+  type GameAction,
+  type GameEvent,
+  type JailReason,
+  type LeftJailHow,
+  type PaymentReason,
+  type RentWaivedReason,
+  TILE_ACTION_TYPES,
+} from "../actions.js";
+import { actionTiles, applyAction, availableActions } from "../applyAction.js";
+import { BOARD, BOARD_SIZE, HOTEL, JAIL_INDEX, groupTiles, isOwnable, type ColorGroup } from "../board.js";
+import { CARDS, CARD_DECKS, JAIL_CARD_ID, type CardDeck } from "../cards.js";
+import type { GameSettings } from "../config.js";
+import { createGame } from "../createGame.js";
+import { nextRandom, seedRng } from "../rng.js";
+import { rentQuote } from "../rules/rent.js";
+import { MAX_DOUBLES } from "../rules/roll.js";
+import type { GameState, PlayerId } from "../types.js";
+
+// ---------------------------------------------------------------------------
+// Features: everything the engine can do, as seen in its events.
+// ---------------------------------------------------------------------------
+
+const EVENTS: Record<GameEvent["type"], string> = {
+  turnStarted: "the turn passes to the next player",
+  diceRolled: "dice are rolled",
+  moved: "a piece moves",
+  payment: "money changes hands",
+  bought: "a tile is bought",
+  declined: "a tile is declined",
+  built: "a house is built",
+  rentWaived: "rent is waived",
+  drewCard: "a card is drawn",
+  wentToJail: "a player goes to jail",
+  stayedInJail: "a player fails to roll doubles in jail",
+  leftJail: "a player leaves jail",
+};
+
+const PAYMENTS: Record<PaymentReason, string> = {
+  passedStart: "collecting for passing Start",
+  purchase: "paying for a tile",
+  rent: "paying rent",
+  tax: "paying tax",
+  jailFine: "paying the jail fine",
+  card: "paying or collecting for a card",
+  holidayPot: "collecting the Holiday pot",
+  building: "paying for a house or hotel",
+};
+
+const JAIL_REASONS: Record<JailReason, string> = {
+  threeDoubles: "jail for three doubles",
+  goToJailTile: "jail from the Go to Jail tile",
+  card: "jail from a card",
+};
+
+const LEFT_JAIL: Record<LeftJailHow, string> = {
+  rolledDoubles: "out of jail by rolling doubles",
+  paidFine: "out of jail by paying the fine",
+  usedCard: "out of jail with a card",
+  thirdFailedRoll: "out of jail after a third failed roll",
+};
+
+const RENT_WAIVED: Record<RentWaivedReason, string> = {
+  mortgaged: "no rent on a mortgaged tile",
+  ownerInJail: "no rent while the owner is in jail",
+};
+
+const DECKS: Record<CardDeck, string> = {
+  chance: "drawing a Surprise card",
+  chest: "drawing a Treasure card",
+};
+
+/** Every feature the games must show, with what it means. */
+export const FEATURES: ReadonlyMap<string, string> = new Map([
+  ...Object.entries(EVENTS),
+  ...Object.entries(PAYMENTS).map(([k, v]) => [`payment:${k}`, v] as const),
+  ...Object.entries(JAIL_REASONS).map(([k, v]) => [`wentToJail:${k}`, v] as const),
+  ...Object.entries(LEFT_JAIL).map(([k, v]) => [`leftJail:${k}`, v] as const),
+  ...Object.entries(RENT_WAIVED).map(([k, v]) => [`rentWaived:${k}`, v] as const),
+  ...Object.entries(DECKS).map(([k, v]) => [`drewCard:${k}`, v] as const),
+  ["built:hotel", "a hotel is built"],
+  ["rent:withHouses", "rent with houses or a hotel"],
+  ["card:repairs", "a repairs card charging for buildings"],
+]);
+
+/**
+ * Features no action can reach yet, with the roadmap step that makes them
+ * possible. They are reported but don't fail the check. Remove the entry in
+ * that step: from then on the games must show the feature.
+ */
+export const NOT_YET_POSSIBLE: ReadonlyMap<string, string> = new Map([
+  ["rentWaived:mortgaged", "step 3.3 adds mortgaging"],
+]);
+
+/** The feature keys one event shows. */
+function featuresOf(event: GameEvent): string[] {
+  const keys: string[] = [event.type];
+  switch (event.type) {
+    case "payment":
+      keys.push(`payment:${event.reason}`);
+      break;
+    case "wentToJail":
+      keys.push(`wentToJail:${event.reason}`);
+      break;
+    case "leftJail":
+      keys.push(`leftJail:${event.how}`);
+      break;
+    case "rentWaived":
+      keys.push(`rentWaived:${event.reason}`);
+      break;
+    case "drewCard":
+      keys.push(`drewCard:${event.deck}`);
+      break;
+    case "built":
+      if (event.buildings === HOTEL) keys.push("built:hotel");
+      break;
+  }
+  return keys;
+}
+
+// ---------------------------------------------------------------------------
+// Games to play.
+// ---------------------------------------------------------------------------
+
+export interface GamePlan {
+  /** Shown in the report, e.g. "4 players · house rules". */
+  name: string;
+  seed: string;
+  players: number;
+  turns: number;
+  settings?: Partial<GameSettings>;
+  /** Colour sets given out at the start (player n gets the nth), so building happens. */
+  sets?: ColorGroup[];
+}
+
+const HOUSE_RULES: Partial<GameSettings> = { holidayPot: true, collectRentInJail: false, doubleRentOnFullSet: false };
+
+/**
+ * The standard games: every player count, both rule sets, and games that
+ * start with colour sets (random play rarely completes one before trading).
+ * `seed` changes every game's dice and choices.
+ */
+export function standardPlans(seed: string, turns = 400): GamePlan[] {
+  const plans: GamePlan[] = [];
+  for (const players of [2, 3, 4, 5, 6]) plans.push({ name: `${players} players`, seed, players, turns });
+  plans.push({ name: "4 players · house rules", seed, players: 4, turns, settings: HOUSE_RULES });
+  plans.push({ name: "3 players · colour sets", seed, players: 3, turns, sets: ["brown", "lightBlue", "pink"] });
+  plans.push({
+    name: "4 players · colour sets",
+    seed,
+    players: 4,
+    turns,
+    sets: ["orange", "red", "yellow", "green"],
+  });
+  plans.push({
+    name: "5 players · colour sets · house rules",
+    seed,
+    players: 5,
+    turns,
+    settings: HOUSE_RULES,
+    sets: ["brown", "lightBlue", "pink", "orange", "darkBlue"],
+  });
+  return plans.map((plan) => ({ ...plan, seed: `${seed}/${plan.name}` }));
+}
+
+/** The plan's game before its first action. */
+export function startGame(plan: GamePlan): GameState {
+  const players = Array.from({ length: plan.players }, (_, i) => ({
+    id: `p${i + 1}`,
+    name: `Player ${i + 1}`,
+    color: `#${(i + 1).toString(16).repeat(6)}`,
+  }));
+  const state = createGame({ players, settings: plan.settings, seed: plan.seed });
+  plan.sets?.forEach((group, i) => {
+    const owner = state.players[i]?.id ?? null;
+    for (const index of groupTiles(group)) state.properties[index] = { owner, buildings: 0, mortgaged: false };
+  });
+  return state;
+}
+
+/**
+ * An allowed action for `playerId`, chosen with `random` (0 ≤ r < 1): first a
+ * type from `availableActions`, then, for a tile action, one of its tiles.
+ * Null when nothing is allowed.
+ */
+export function randomAction(state: GameState, playerId: PlayerId, random: () => number): GameAction | null {
+  const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
+  const types = availableActions(state, playerId);
+  if (types.length === 0) return null;
+  const type = pick(types);
+  return isTileActionType(type) ? { type, tileIndex: pick(actionTiles(state, playerId, type)) } : { type };
+}
+
+// ---------------------------------------------------------------------------
+// Playing and checking.
+// ---------------------------------------------------------------------------
+
+export interface Step {
+  playerId: PlayerId;
+  action: GameAction;
+}
+
+export interface Problem {
+  /** 1 for the first action of the game. */
+  actionNumber: number;
+  turn: number;
+  step: Step | null;
+  message: string;
+}
+
+export interface GameRun {
+  plan: GamePlan;
+  state: GameState;
+  /** Every action taken, in order: replaying them from `startGame(plan)` gives `state`. */
+  steps: Step[];
+  /** Feature keys seen, with how often. */
+  seen: Map<string, number>;
+  /** The first problem found (the game stops there), or none. */
+  problems: Problem[];
+}
+
+/** Extra checks for each action (the screen's playback, for example). Returns problems found. */
+export type ExtraCheck = (before: GameState, step: Step, after: GameState, events: GameEvent[]) => string[];
+
+/** Play `plan` with random choices, checking every action. Stops at the first problem. */
+export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
+  let state = startGame(plan);
+  const choices = { rng: seedRng(`${plan.seed}/choices`) };
+  const run: GameRun = { plan, state, steps: [], seen: new Map(), problems: [] };
+  const fail = (step: Step | null, message: string) =>
+    run.problems.push({ actionNumber: run.steps.length, turn: state.turn.number, step, message });
+
+  const startProblems = checkState(state);
+  if (startProblems.length > 0) {
+    fail(null, `The starting state is wrong: ${startProblems.join("; ")}`);
+    return run;
+  }
+
+  while (state.turn.number <= plan.turns) {
+    const playerId = state.players[state.currentPlayerIndex]!.id;
+    const action = randomAction(state, playerId, () => nextRandom(choices));
+    if (!action) {
+      fail(null, `${playerId} has nothing to do while the game waits for ${state.turn.stage.type}`);
+      break;
+    }
+    const step = { playerId, action };
+    run.steps.push(step);
+
+    const snapshot = JSON.stringify(state);
+    let result;
+    try {
+      result = applyAction(state, playerId, action);
+    } catch (error) {
+      fail(step, `The engine crashed: ${error instanceof Error ? error.message : String(error)}`);
+      break;
+    }
+    if (!result.ok) {
+      fail(step, `The action was offered but rejected (${result.code}): ${result.reason}`);
+      break;
+    }
+    const problems = [
+      ...(JSON.stringify(state) !== snapshot ? ["applyAction changed the state it was given"] : []),
+      ...checkStep(state, step, result.state, result.events),
+      ...(extraCheck?.(state, step, result.state, result.events) ?? []),
+    ];
+    for (const event of result.events) {
+      for (const key of featuresOf(event)) run.seen.set(key, (run.seen.get(key) ?? 0) + 1);
+    }
+    for (const key of stepFeatures(state, result.events)) run.seen.set(key, (run.seen.get(key) ?? 0) + 1);
+
+    state = result.state;
+    run.state = state;
+    if (problems.length > 0) {
+      for (const message of problems) fail(step, message);
+      break;
+    }
+  }
+  return run;
+}
+
+/** Replay a game's steps from the start: the result must be the same state. */
+export function replayGame(plan: GamePlan, steps: readonly Step[]): GameState {
+  let state = startGame(plan);
+  for (const { playerId, action } of steps) {
+    const result = applyAction(state, playerId, action);
+    if (!result.ok) throw new Error(`Replay rejected ${JSON.stringify(action)}: ${result.reason}`);
+    state = result.state;
+  }
+  return state;
+}
+
+/** Features that need more than one event to see (rent with houses, repairs cards). */
+function stepFeatures(before: GameState, events: GameEvent[]): string[] {
+  const keys: string[] = [];
+  events.forEach((event, i) => {
+    if (event.type === "payment" && event.reason === "rent" && event.tileIndex !== undefined) {
+      if ((before.properties[event.tileIndex]?.buildings ?? 0) > 0) keys.push("rent:withHouses");
+    }
+    if (event.type === "drewCard" && CARDS[event.deck][event.cardId]?.effect.kind === "repairs") {
+      const next = events[i + 1];
+      if (next?.type === "payment" && next.reason === "card") keys.push("card:repairs");
+    }
+  });
+  return keys;
+}
+
+/** Features no game in `runs` showed (leaving out those `NOT_YET_POSSIBLE`). */
+export function missingFeatures(runs: readonly GameRun[]): string[] {
+  return [...FEATURES.keys()].filter((key) => !NOT_YET_POSSIBLE.has(key) && !runs.some((run) => run.seen.has(key)));
+}
+
+/** Everything wrong with one action's result. */
+export function checkStep(before: GameState, step: Step, after: GameState, events: GameEvent[]): string[] {
+  return [
+    ...checkPlainData(after),
+    ...checkMoney(before, after, events),
+    ...checkState(after),
+    ...checkEvents(before, step, after, events),
+    ...checkOptions(after),
+  ];
+}
+
+/** The state must be plain JSON data: it is saved and sent over the network. */
+function checkPlainData(value: unknown, path = "state"): string[] {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return [];
+  if (typeof value === "number") return Number.isFinite(value) ? [] : [`${path} is ${value}`];
+  if (Array.isArray(value)) return value.flatMap((item, i) => checkPlainData(item, `${path}[${i}]`));
+  if (typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.entries(value).flatMap(([key, item]) => checkPlainData(item, `${path}.${key}`));
+  }
+  return [`${path} is not plain data (${typeof value})`];
+}
+
+/** Every player's cash and the pot change by exactly the payments recorded. */
+function checkMoney(before: GameState, after: GameState, events: GameEvent[]): string[] {
+  const problems: string[] = [];
+  const ids = new Set(before.players.map((p) => p.id));
+  const expected = new Map(before.players.map((p) => [p.id, p.cash]));
+  let pot = before.holidayPot;
+  for (const event of events) {
+    if (event.type !== "payment") continue;
+    if (!Number.isInteger(event.amount) || event.amount <= 0) problems.push(`A payment of ${event.amount}`);
+    if (event.from === event.to) problems.push(`A payment from ${event.from} to itself`);
+    for (const [account, delta] of [
+      [event.from, -event.amount],
+      [event.to, event.amount],
+    ] as const) {
+      if (account === "pot") pot += delta;
+      else if (account === "bank") continue;
+      else if (!ids.has(account)) problems.push(`A payment involving unknown player ${account}`);
+      else expected.set(account, expected.get(account)! + delta);
+    }
+  }
+  for (const player of after.players) {
+    if (player.cash !== expected.get(player.id)) {
+      problems.push(`${player.id} has $${player.cash} but the payments explain $${expected.get(player.id)}`);
+    }
+  }
+  if (after.holidayPot !== pot) problems.push(`The pot is $${after.holidayPot} but the payments explain $${pot}`);
+  return problems;
+}
+
+/** Facts that must hold in every state. */
+export function checkState(state: GameState): string[] {
+  const problems: string[] = [];
+  const ids = new Set(state.players.map((p) => p.id));
+
+  if (state.status !== "playing") problems.push(`Status is ${state.status}`);
+  const current = state.players[state.currentPlayerIndex];
+  if (!current || current.bankrupt) problems.push("The current player is missing or bankrupt");
+
+  for (const p of state.players) {
+    if (!Number.isInteger(p.position) || p.position < 0 || p.position >= BOARD_SIZE) {
+      problems.push(`${p.id} is on tile ${p.position}`);
+    }
+    if (!Number.isInteger(p.cash)) problems.push(`${p.id} has $${p.cash}`);
+    if (p.inJail && p.position !== JAIL_INDEX) problems.push(`${p.id} is in jail but not on the Jail tile`);
+    if (p.jailTurns < 0 || p.jailTurns > 2 || (!p.inJail && p.jailTurns !== 0)) {
+      problems.push(`${p.id} has ${p.jailTurns} jail turns (in jail: ${p.inJail})`);
+    }
+  }
+
+  for (const deck of CARD_DECKS) {
+    const held = state.players.flatMap((p) => p.jailCards).filter((d) => d === deck).length;
+    const pile = state.decks[deck];
+    if (new Set(pile).size !== pile.length) problems.push(`A card is twice in the ${deck} deck`);
+    if (pile.length + held !== CARDS[deck].length) problems.push(`Cards are missing from the ${deck} deck`);
+    if (held > 0 && pile.includes(JAIL_CARD_ID[deck])) problems.push(`A held jail card is still in the ${deck} deck`);
+  }
+
+  if (state.holidayPot < 0) problems.push(`The pot is $${state.holidayPot}`);
+  if (!state.settings.holidayPot && state.holidayPot !== 0) problems.push("Money in the pot with the pot off");
+
+  for (const tile of BOARD) {
+    const property = state.properties[tile.index];
+    if (!isOwnable(tile)) {
+      if (property) problems.push(`${tile.name} can't be owned but has an entry`);
+      continue;
+    }
+    if (!property) {
+      problems.push(`${tile.name} has no entry`);
+      continue;
+    }
+    if (property.owner !== null && !ids.has(property.owner)) problems.push(`${tile.name} is owned by a stranger`);
+    if (property.owner === null && (property.buildings > 0 || property.mortgaged)) {
+      problems.push(`${tile.name} has no owner but has buildings or a mortgage`);
+    }
+    if (!Number.isInteger(property.buildings) || property.buildings < 0 || property.buildings > HOTEL) {
+      problems.push(`${tile.name} has ${property.buildings} buildings`);
+    }
+    if (property.buildings > 0) {
+      if (tile.type !== "property") {
+        problems.push(`${tile.name} has buildings but isn't a colour property`);
+        continue;
+      }
+      const set = groupTiles(tile.group).map((i) => state.properties[i]!);
+      if (set.some((p) => p.owner !== property.owner)) problems.push(`${tile.name} has buildings without its whole set`);
+      if (set.some((p) => p.mortgaged)) problems.push(`${tile.group} has buildings and a mortgaged tile`);
+      const counts = set.map((p) => p.buildings);
+      if (Math.max(...counts) - Math.min(...counts) > 1) problems.push(`${tile.group} is built unevenly: ${counts}`);
+    }
+  }
+
+  const { stage, doublesCount, number } = state.turn;
+  if (!Number.isInteger(number) || number < 1) problems.push(`Turn number ${number}`);
+  // The count reaches MAX_DOUBLES only on the roll that sends the player to jail; ending the turn resets it.
+  const jailedForDoubles = doublesCount === MAX_DOUBLES && current?.inJail && stage.type === "awaitingEndTurn";
+  if (doublesCount < 0 || (doublesCount >= MAX_DOUBLES && !jailedForDoubles)) {
+    problems.push(`${doublesCount} doubles in a row (stage ${stage.type}, in jail: ${current?.inJail})`);
+  }
+  if (stage.type === "awaitingBuyDecision") {
+    const tile = BOARD[stage.tileIndex];
+    if (!tile || !isOwnable(tile) || state.properties[tile.index]?.owner !== null) {
+      problems.push(`Offering ${tile?.name ?? stage.tileIndex}, which isn't for sale`);
+    } else if (current && current.position !== tile.index) {
+      problems.push(`Offering ${tile.name} to ${current.id}, who is on tile ${current.position}`);
+    }
+  }
+  return problems;
+}
+
+/** Each event must match the change it describes. */
+function checkEvents(before: GameState, step: Step, after: GameState, events: GameEvent[]): string[] {
+  const problems: string[] = [];
+  const ids = new Set(after.players.map((p) => p.id));
+
+  events.forEach((event, i) => {
+    if ("playerId" in event && !ids.has(event.playerId)) problems.push(`${event.type} names unknown ${event.playerId}`);
+    const next = events[i + 1];
+
+    switch (event.type) {
+      case "bought": {
+        const tile = BOARD[event.tileIndex];
+        if (after.properties[event.tileIndex]?.owner !== event.playerId) {
+          problems.push(`${event.playerId} bought ${tile?.name} but doesn't own it`);
+        }
+        if (!tile || !isOwnable(tile) || event.price !== tile.price) problems.push(`Bought ${tile?.name} at $${event.price}`);
+        break;
+      }
+      case "built": {
+        const tile = BOARD[event.tileIndex];
+        const was = before.properties[event.tileIndex]?.buildings ?? 0;
+        const now = after.properties[event.tileIndex]?.buildings;
+        if (tile?.type !== "property") {
+          problems.push(`Built on ${tile?.name}, which isn't a colour property`);
+          break;
+        }
+        if (now !== event.buildings || now !== was + 1) {
+          problems.push(`Built on ${tile.name}: it had ${was}, the event says ${event.buildings}, it has ${now}`);
+        }
+        if (event.cost !== tile.houseCost) problems.push(`Building on ${tile.name} cost $${event.cost}, not $${tile.houseCost}`);
+        if (
+          next?.type !== "payment" ||
+          next.reason !== "building" ||
+          next.from !== event.playerId ||
+          next.to !== "bank" ||
+          next.amount !== tile.houseCost
+        ) {
+          problems.push(`Building on ${tile.name} wasn't followed by its payment`);
+        }
+        if (step.action.type !== "build" || step.action.tileIndex !== event.tileIndex) {
+          problems.push(`${tile.name} was built on by ${JSON.stringify(step.action)}`);
+        }
+        break;
+      }
+      case "payment": {
+        // Rent is the engine's own quote: landing changes no buildings, owners or jail stays of owners.
+        if (event.reason === "rent" && event.tileIndex !== undefined) {
+          const tile = BOARD[event.tileIndex];
+          const quote = tile && isOwnable(tile) ? rentQuote(after, tile) : null;
+          if (!quote || quote.amount !== event.amount) {
+            problems.push(`Rent on ${tile?.name} was $${event.amount}, the quote says $${quote?.amount}`);
+          }
+          if (after.properties[event.tileIndex]?.owner !== event.to) problems.push(`Rent on ${tile?.name} paid to non-owner`);
+        }
+        break;
+      }
+      case "rentWaived": {
+        const tile = BOARD[event.tileIndex];
+        const quote = tile && isOwnable(tile) ? rentQuote(after, tile) : null;
+        if (quote?.type !== "waived" || quote.reason !== event.reason) {
+          problems.push(`Rent on ${tile?.name} waived (${event.reason}) but the quote is ${JSON.stringify(quote)}`);
+        }
+        break;
+      }
+      case "drewCard": {
+        const effect = CARDS[event.deck][event.cardId]?.effect;
+        if (effect?.kind === "repairs") {
+          let cost = 0;
+          for (const property of Object.values(after.properties)) {
+            if (property.owner !== event.playerId) continue;
+            cost += property.buildings === HOTEL ? effect.perHotel : property.buildings * effect.perHouse;
+          }
+          const paid = next?.type === "payment" && next.reason === "card" && next.from === event.playerId ? next.amount : 0;
+          if (paid !== cost) problems.push(`A repairs card charged $${paid} for buildings worth $${cost}`);
+        }
+        break;
+      }
+      case "wentToJail": {
+        const p = after.players.find((pl) => pl.id === event.playerId);
+        if (!p?.inJail) problems.push(`${event.playerId} went to jail but isn't in jail`);
+        break;
+      }
+    }
+  });
+  return problems;
+}
+
+/** The current player must have something to do, and nobody else anything. */
+function checkOptions(state: GameState): string[] {
+  const problems: string[] = [];
+  const current = state.players[state.currentPlayerIndex];
+  if (!current) return problems;
+  const available = availableActions(state, current.id);
+  if (available.length === 0) problems.push(`${current.id} is stuck at ${state.turn.stage.type}`);
+  for (const type of TILE_ACTION_TYPES) {
+    if (available.includes(type) !== actionTiles(state, current.id, type).length > 0) {
+      problems.push(`${type} is listed or not, but its tiles say otherwise`);
+    }
+  }
+  for (const other of state.players) {
+    if (other.id !== current.id && availableActions(state, other.id).length > 0) {
+      problems.push(`${other.id} can act during ${current.id}'s turn`);
+    }
+  }
+  return problems;
+}

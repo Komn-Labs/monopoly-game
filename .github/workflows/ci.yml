@@ -30,6 +30,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - name: Game check (whole random games)
+        run: npm run check:games
       - run: npm run build
 
   rules:
