@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { BOARD, BOARD_SIZE, type ColorGroup, type PropertyTile } from "./index.js";
+
+describe("board", () => {
+  it("has 40 tiles with matching indexes", () => {
+    expect(BOARD).toHaveLength(BOARD_SIZE);
+    BOARD.forEach((tile, i) => expect(tile.index).toBe(i));
+  });
+
+  it("has the four corners in the right places", () => {
+    expect(BOARD[0]?.type).toBe("start");
+    expect(BOARD[10]?.type).toBe("jail");
+    expect(BOARD[20]?.type).toBe("holiday");
+    expect(BOARD[30]?.type).toBe("goToJail");
+  });
+
+  it("has 8 colour groups of 2 or 3 properties", () => {
+    const groups = new Map<ColorGroup, PropertyTile[]>();
+    for (const tile of BOARD) {
+      if (tile.type === "property") {
+        groups.set(tile.group, [...(groups.get(tile.group) ?? []), tile]);
+      }
+    }
+    expect(groups.size).toBe(8);
+    for (const tiles of groups.values()) {
+      expect(tiles.length === 2 || tiles.length === 3).toBe(true);
+      // Every property in a group shares a house cost.
+      expect(new Set(tiles.map((t) => t.houseCost)).size).toBe(1);
+    }
+  });
+
+  it("has 4 stations and 2 utilities", () => {
+    expect(BOARD.filter((t) => t.type === "station")).toHaveLength(4);
+    expect(BOARD.filter((t) => t.type === "utility")).toHaveLength(2);
+  });
+
+  it("has rent that rises with each house", () => {
+    for (const tile of BOARD) {
+      if (tile.type !== "property") continue;
+      for (let i = 1; i < tile.rent.length; i++) {
+        expect(tile.rent[i]).toBeGreaterThan(tile.rent[i - 1]!);
+      }
+    }
+  });
+
+  it("has unique names for every ownable tile", () => {
+    const names = BOARD.filter((t) => t.type === "property" || t.type === "station" || t.type === "utility").map(
+      (t) => t.name,
+    );
+    expect(new Set(names).size).toBe(names.length);
+  });
+});

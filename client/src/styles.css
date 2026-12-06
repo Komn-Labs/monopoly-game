@@ -1,0 +1,328 @@
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #1f2330;
+  background: #1c1f2e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 2vmin;
+}
+
+/* ---------- Board ---------- */
+
+.board {
+  --corner: 1.6fr;
+  --edge: 1fr;
+  width: min(96vmin, 960px);
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: var(--corner) repeat(9, var(--edge)) var(--corner);
+  grid-template-rows: var(--corner) repeat(9, var(--edge)) var(--corner);
+  gap: 2px;
+  padding: 2px;
+  background: #2b3047;
+  border-radius: 12px;
+  /* Lets tile text scale with the board via cqmin units. */
+  container-type: size;
+  font-size: 1.15cqmin;
+}
+
+.board__center {
+  grid-row: 2 / 11;
+  grid-column: 2 / 11;
+  background: #eef1f6;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  text-align: center;
+}
+
+.board__title {
+  margin: 0 0 0.3em;
+  font-size: 3.4em;
+  letter-spacing: 0.02em;
+}
+
+.status {
+  margin: 0.5em 0 0;
+  font-size: 1.1em;
+}
+
+/* ---------- Turn, dice, roll button, log ---------- */
+
+.turn {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 1.6em;
+}
+
+.turn__dot {
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+}
+
+.dice {
+  display: flex;
+  gap: 1.2em;
+  margin: 0.8em 0;
+}
+
+.die {
+  width: 6em;
+  height: 6em;
+  padding: 0.9em;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  place-items: center;
+  background: #fff;
+  border-radius: 1em;
+  box-shadow:
+    0 0.25em 0 #cfd5e2,
+    0 0.4em 0.9em rgb(0 0 0 / 0.15);
+}
+
+.pip {
+  width: 1.05em;
+  height: 1.05em;
+  border-radius: 50%;
+  background: #1f2330;
+}
+
+.die--rolling {
+  animation: shake 0.16s linear infinite;
+}
+
+.die--rolling:nth-child(2) {
+  animation-direction: reverse;
+}
+
+@keyframes shake {
+  0% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(-12deg) translateY(-0.4em); }
+  50% { transform: rotate(0deg) translateY(0); }
+  75% { transform: rotate(12deg) translateY(-0.4em); }
+  100% { transform: rotate(0deg) translateY(0); }
+}
+
+.roll-button {
+  font: inherit;
+  font-size: 1.7em;
+  font-weight: 700;
+  color: #fff;
+  padding: 0.55em 1.8em;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 0.2em 0 rgb(0 0 0 / 0.25);
+  transition:
+    transform 0.1s,
+    filter 0.15s,
+    background 0.3s;
+}
+
+.roll-button:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.roll-button:active:not(:disabled) {
+  transform: translateY(0.1em);
+}
+
+.roll-button:disabled {
+  cursor: default;
+  filter: grayscale(0.4) opacity(0.7);
+}
+
+.roll-button:focus-visible {
+  outline: 3px solid #1f2330;
+  outline-offset: 3px;
+}
+
+.log {
+  list-style: none;
+  margin: 0.8em 0 0;
+  padding: 0;
+  width: 70%;
+  height: 12em;
+  overflow: hidden;
+  font-size: 1.2em;
+  text-align: left;
+  color: #3b4256;
+}
+
+.log li {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.2em 0;
+}
+
+.log li:nth-child(n + 4) {
+  opacity: 0.55;
+}
+
+.log__dot {
+  flex: none;
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+}
+
+.status--ok {
+  color: #1a7f37;
+}
+
+.status--bad {
+  color: #c62828;
+}
+
+/* ---------- Tiles ---------- */
+
+.tile {
+  position: relative;
+  display: flex;
+  background: #fbfcfe;
+  border-radius: 3px;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The colour strip always faces the centre of the board. */
+.tile--bottom {
+  flex-direction: column;
+}
+
+.tile--top {
+  flex-direction: column-reverse;
+}
+
+.tile--left {
+  flex-direction: row-reverse;
+}
+
+.tile--right {
+  flex-direction: row;
+}
+
+.tile__strip {
+  flex: 0 0 22%;
+}
+
+.tile__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25em;
+  padding: 0.3em;
+  text-align: center;
+  line-height: 1.1;
+}
+
+.tile__icon {
+  font-size: 1.8em;
+  line-height: 1;
+}
+
+.tile__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tile__caption {
+  color: #5b6275;
+  font-size: 0.95em;
+}
+
+.tile--corner .tile__icon {
+  font-size: 3.2em;
+}
+
+.tile--corner .tile__name {
+  font-size: 1.4em;
+  text-transform: uppercase;
+}
+
+.tile--start {
+  background: #e8f6ec;
+}
+
+.tile--start .tile__icon {
+  color: #1a7f37;
+}
+
+.tile--jail {
+  background: #fdf1e3;
+}
+
+.tile--holiday {
+  background: #e6f3fb;
+}
+
+.tile--goToJail {
+  background: #fbe9e9;
+}
+
+/* ---------- Player tokens ---------- */
+
+.tile__tokens {
+  position: absolute;
+  right: 0.3em;
+  bottom: 0.3em;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.2em;
+  max-width: 80%;
+  pointer-events: none;
+}
+
+.token {
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+  /* Plays each time a piece lands on a new tile while hopping. */
+  animation: hop 0.16s ease-out;
+}
+
+.token--current {
+  width: 1.9em;
+  height: 1.9em;
+  box-shadow:
+    0 0 0 2px #1f2330,
+    0 1px 4px rgb(0 0 0 / 0.5);
+}
+
+@keyframes hop {
+  from { transform: translateY(-0.6em) scale(1.15); }
+  to { transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .token,
+  .die--rolling {
+    animation: none;
+  }
+}

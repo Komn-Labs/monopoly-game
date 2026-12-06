@@ -1,0 +1,55 @@
+import type { ColorGroup, Tile } from "@game/shared";
+
+export const GROUP_COLORS: Record<ColorGroup, string> = {
+  brown: "#9a6538",
+  lightBlue: "#7cc8f2",
+  pink: "#e26fb3",
+  orange: "#f49a2e",
+  red: "#e5383b",
+  yellow: "#f3d02c",
+  green: "#2ea45a",
+  darkBlue: "#3156c9",
+};
+
+export function tileIcon(tile: Tile): string | null {
+  switch (tile.type) {
+    case "start":
+      return "➜";
+    case "jail":
+      return "🔒";
+    case "holiday":
+      return "🏖️";
+    case "goToJail":
+      return "👮";
+    case "station":
+      return "🚆";
+    case "utility":
+      return tile.kind === "power" ? "⚡" : "💧";
+    case "tax":
+      return "💰";
+    case "chance":
+      return "❓";
+    case "chest":
+      return "🎁";
+    case "property":
+      return null;
+  }
+}
+
+/** Short text under the name: the price, or what the tile does. */
+export function tileCaption(tile: Tile): string | null {
+  switch (tile.type) {
+    case "property":
+    case "station":
+    case "utility":
+      return `$${tile.price}`;
+    case "tax":
+      return `Pay $${tile.amount}`;
+    case "start":
+      return "Collect $200";
+    case "jail":
+      return "Just visiting";
+    default:
+      return null;
+  }
+}

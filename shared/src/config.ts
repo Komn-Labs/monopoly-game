@@ -1,0 +1,24 @@
+/** Default room settings. The room host will be able to change these in the lobby. */
+export interface GameSettings {
+  maxPlayers: number;
+  startingCash: number;
+  /** Put unbought properties up for auction when a player declines to buy. */
+  auctions: boolean;
+  /** Double the base rent when a player owns a full colour set. */
+  doubleRentOnFullSet: boolean;
+  /** Taxes and fees collect on the free-parking-style corner; landing there pays it out. */
+  freeParkingPot: boolean;
+  /** Players in jail still collect rent. */
+  collectRentInJail: boolean;
+}
+
+export const DEFAULT_SETTINGS: GameSettings = {
+  maxPlayers: 6,
+  startingCash: 1500,
+  auctions: true,
+  doubleRentOnFullSet: true,
+  freeParkingPot: false,
+  collectRentInJail: true,
+};
+
+export const MIN_PLAYERS = 2;
