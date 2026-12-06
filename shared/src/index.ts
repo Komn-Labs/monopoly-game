@@ -8,6 +8,7 @@ export * from "./selectors.js";
 export * from "./actions.js";
 export * from "./applyAction.js";
 export { ownsWholeGroup, rentFor } from "./rules/rent.js";
+export { MAX_JAIL_ROLLS } from "./rules/jail.js";
 export * from "./clone.js";
 export * from "./rng.js";
 export * from "./protocol.js";

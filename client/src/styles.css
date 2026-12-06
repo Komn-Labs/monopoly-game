@@ -57,9 +57,48 @@ body {
   letter-spacing: 0.02em;
 }
 
-.status {
+.footer {
   margin: 0.5em 0 0;
+  display: flex;
+  align-items: center;
+  gap: 1.2em;
   font-size: 1.1em;
+  color: #5b6275;
+}
+
+.seed {
+  font-family: ui-monospace, monospace;
+}
+
+.link-button {
+  font: inherit;
+  color: #2f5bd3;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.link-button:focus-visible {
+  outline: 2px solid #1f2330;
+  outline-offset: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8em;
+}
+
+.error {
+  margin: 0.3em 0 0;
+  padding: 0.4em 0.9em;
+  font-size: 1.2em;
+  color: #8a1c1c;
+  background: #fbe9e9;
+  border-radius: 6px;
 }
 
 /* ---------- Turn, dice, roll button, log ---------- */

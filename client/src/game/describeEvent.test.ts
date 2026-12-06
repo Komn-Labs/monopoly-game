@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { CARDS, createGame, tileNamed, type GameEvent } from "@game/shared";
+import { describeEvent } from "./describeEvent.js";
+
+const state = createGame({
+  players: [
+    { id: "r", name: "Red", color: "#f00" },
+    { id: "b", name: "Blue", color: "#00f" },
+  ],
+  seed: "log",
+});
+
+const text = (event: GameEvent) => describeEvent(event, state)?.text;
+const tax = tileNamed("Income Tax");
+
+describe("describeEvent", () => {
+  it.each<[GameEvent, string]>([
+    [{ type: "turnStarted", playerId: "b", turnNumber: 2 }, "Blue's turn"],
+    [{ type: "diceRolled", playerId: "r", dice: [3, 4], doubles: false }, "Red rolled 3 + 4"],
+    [{ type: "diceRolled", playerId: "r", dice: [2, 2], doubles: true }, "Red rolled 2 + 2 (doubles!)"],
+    [{ type: "moved", playerId: "r", from: 0, to: 5, steps: 5 }, "Red moved to North Station"],
+    [{ type: "moved", playerId: "r", from: 7, to: 4, steps: -3 }, "Red moved back 3 to Income Tax"],
+    [{ type: "bought", playerId: "r", tileIndex: 5, price: 200 }, "Red bought North Station for $200"],
+    [{ type: "declined", playerId: "b", tileIndex: 5 }, "Blue didn't buy North Station"],
+    [
+      { type: "rentWaived", playerId: "r", ownerId: "b", tileIndex: 5, reason: "mortgaged" },
+      "No rent on North Station: it's mortgaged",
+    ],
+    [
+      { type: "rentWaived", playerId: "r", ownerId: "b", tileIndex: 5, reason: "ownerInJail" },
+      "No rent on North Station: Blue is in jail",
+    ],
+    [
+      { type: "drewCard", playerId: "r", deck: "chance", cardId: 0 },
+      `Red drew a Surprise card: "${CARDS.chance[0]?.text}"`,
+    ],
+    [
+      { type: "wentToJail", playerId: "r", reason: "threeDoubles" },
+      "Red rolled three doubles in a row and went to jail",
+    ],
+    [{ type: "wentToJail", playerId: "r", reason: "goToJailTile" }, "Red was sent to jail"],
+    [{ type: "wentToJail", playerId: "r", reason: "card" }, "Red went to jail"],
+    [
+      { type: "stayedInJail", playerId: "r", failedRolls: 2 },
+      "Red didn't roll doubles and stays in jail (attempt 2 of 3)",
+    ],
+    [{ type: "leftJail", playerId: "r", how: "rolledDoubles" }, "Red rolled doubles and is out of jail"],
+    [{ type: "leftJail", playerId: "r", how: "paidFine" }, "Red is out of jail"],
+    [{ type: "leftJail", playerId: "r", how: "usedCard" }, "Red used a get out of jail card and is out of jail"],
+    [
+      { type: "leftJail", playerId: "r", how: "thirdFailedRoll" },
+      "Red had to pay after a third failed roll and is out of jail",
+    ],
+  ])("%o", (event, expected) => {
+    expect(text(event)).toBe(expected);
+  });
+
+  describe("payments", () => {
+    it.each<[GameEvent, string]>([
+      [
+        { type: "payment", from: "bank", to: "r", amount: 200, reason: "passedStart" },
+        "Red passed Start and collected $200",
+      ],
+      [
+        { type: "payment", from: "r", to: "b", amount: 14, reason: "rent", tileIndex: 5 },
+        "Red paid $14 rent to Blue for North Station",
+      ],
+      [{ type: "payment", from: "r", to: "bank", amount: 200, reason: "tax", tileIndex: tax }, "Red paid $200 Income Tax"],
+      [
+        { type: "payment", from: "r", to: "pot", amount: 200, reason: "tax", tileIndex: tax },
+        "Red paid $200 Income Tax into the Holiday pot",
+      ],
+      [{ type: "payment", from: "r", to: "bank", amount: 50, reason: "jailFine" }, "Red paid the $50 jail fine"],
+      [
+        { type: "payment", from: "pot", to: "b", amount: 350, reason: "holidayPot" },
+        "Blue collected $350 from the Holiday pot",
+      ],
+      [{ type: "payment", from: "bank", to: "r", amount: 50, reason: "card" }, "Red collected $50"],
+      [{ type: "payment", from: "r", to: "bank", amount: 15, reason: "card" }, "Red paid $15"],
+      [{ type: "payment", from: "b", to: "r", amount: 10, reason: "card" }, "Blue paid Red $10"],
+    ])("%o", (event, expected) => {
+      expect(text(event)).toBe(expected);
+    });
+
+    it("leaves purchases to the bought event", () => {
+      expect(describeEvent({ type: "payment", from: "r", to: "bank", amount: 60, reason: "purchase" }, state)).toBeNull();
+    });
+
+    it("colours the entry by the player who paid, or who received from the bank or pot", () => {
+      const of = (event: GameEvent) => describeEvent(event, state)?.playerId;
+      expect(of({ type: "payment", from: "r", to: "b", amount: 14, reason: "rent" })).toBe("r");
+      expect(of({ type: "payment", from: "bank", to: "b", amount: 200, reason: "passedStart" })).toBe("b");
+      expect(of({ type: "payment", from: "pot", to: "r", amount: 5, reason: "holidayPot" })).toBe("r");
+    });
+  });
+});

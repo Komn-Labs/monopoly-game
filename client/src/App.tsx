@@ -1,12 +1,35 @@
 import { useEffect, useState } from "react";
+import { BOARD, JAIL_FINE, type GameActionType, type GameState } from "@game/shared";
 import { Board } from "./board/Board.js";
 import { Dice } from "./game/Dice.js";
-import { useDemoGame } from "./game/useDemoGame.js";
+import { useLocalGame } from "./game/useLocalGame.js";
 import { socket } from "./socket.js";
+
+/** Button text for each action. Step 2.8 turns these into the full action bar. */
+function actionLabel(type: GameActionType, state: GameState): string {
+  switch (type) {
+    case "roll":
+      return "Roll dice";
+    case "buy": {
+      const stage = state.turn.stage;
+      const tile = stage.type === "awaitingBuyDecision" ? BOARD[stage.tileIndex] : undefined;
+      return tile && "price" in tile ? `Buy for $${tile.price}` : "Buy";
+    }
+    case "decline":
+      return "Don't buy";
+    case "payJailFine":
+      return `Pay $${JAIL_FINE} fine`;
+    case "useJailCard":
+      return "Use jail card";
+    case "endTurn":
+      return "End turn";
+  }
+}
 
 export function App() {
   const [connected, setConnected] = useState(socket.connected);
-  const { players, currentPlayer, dice, phase, log, roll } = useDemoGame();
+  const { state, view, dice, rolling, busy, available, log, error, seed, act, startNewGame } = useLocalGame();
+  const current = view.players[view.currentPlayerIndex];
 
   useEffect(() => {
     const onConnect = () => setConnected(true);
@@ -23,28 +46,45 @@ export function App() {
 
   return (
     <main className="app">
-      <Board players={players} currentPlayerId={currentPlayer?.id}>
+      <Board players={view.players} currentPlayerId={current?.id}>
         <h1 className="board__title">Board Game</h1>
 
-        {currentPlayer && (
+        {current && (
           <p className="turn">
-            <span className="turn__dot" style={{ background: currentPlayer.color }} />
+            <span className="turn__dot" style={{ background: current.color }} />
             <span>
-              <strong>{currentPlayer.name}</strong>’s turn · ${currentPlayer.cash}
+              <strong>{current.name}</strong>’s turn · ${current.cash}
+              {current.inJail && " · in jail"}
             </span>
           </p>
         )}
 
-        <Dice dice={dice} rolling={phase === "rolling"} />
+        <Dice dice={dice} rolling={rolling} />
 
-        <button
-          className="roll-button"
-          onClick={roll}
-          disabled={phase !== "idle"}
-          style={{ background: currentPlayer?.color }}
-        >
-          {phase === "idle" ? "Roll dice" : phase === "rolling" ? "Rolling…" : "Moving…"}
-        </button>
+        <div className="actions">
+          {busy ? (
+            <button className="roll-button" disabled style={{ background: current?.color }}>
+              {rolling ? "Rolling…" : "…"}
+            </button>
+          ) : (
+            available.map((type) => (
+              <button
+                key={type}
+                className="roll-button"
+                onClick={() => void act(type)}
+                style={{ background: current?.color }}
+              >
+                {actionLabel(type, state)}
+              </button>
+            ))
+          )}
+        </div>
+
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
 
         <ol className="log" aria-live="polite">
           {log.map((entry) => (
@@ -55,8 +95,21 @@ export function App() {
           ))}
         </ol>
 
-        <p className={`status ${connected ? "status--ok" : "status--bad"}`}>
-          ● Server {connected ? "connected" : "disconnected"}
+        <p className="footer">
+          <span className={`status ${connected ? "status--ok" : "status--bad"}`}>
+            ● Server {connected ? "connected" : "disconnected"}
+          </span>
+          <span className="seed" title="Add ?seed=… to the address to replay this game">
+            Seed {seed}
+          </span>
+          <button
+            className="link-button"
+            onClick={() => {
+              if (window.confirm("Start a new game? The current game will be lost.")) startNewGame();
+            }}
+          >
+            New game
+          </button>
         </p>
       </Board>
     </main>
