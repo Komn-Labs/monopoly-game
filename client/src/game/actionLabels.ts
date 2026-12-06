@@ -5,6 +5,7 @@
 import {
   BOARD,
   JAIL_FINE,
+  MAX_DOUBLES,
   MAX_JAIL_ROLLS,
   getCurrentPlayer,
   isOwnable,
@@ -51,4 +52,41 @@ export function jailPrompt(player: Player): string {
     `Last try (${attempt} of ${MAX_JAIL_ROLLS}): if it isn't doubles, ` +
     `you pay the ${formatMoney(JAIL_FINE)} fine and move anyway.`
   );
+}
+
+/**
+ * One line saying what the current player should do next, read from the
+ * engine's state (what it is waiting for). Shown under the action buttons.
+ */
+export function nextStep(state: GameState): string {
+  const player = getCurrentPlayer(state);
+  const { stage, doublesCount } = state.turn;
+  switch (stage.type) {
+    case "awaitingBuyDecision": {
+      const tile = BOARD[stage.tileIndex];
+      return `Buy ${tile?.name ?? "this tile"}, or leave it.`;
+    }
+    case "awaitingRoll":
+      if (player.inJail) return jailPrompt(player);
+      if (doublesCount === MAX_DOUBLES - 1) {
+        return `Doubles again! Roll again. A ${ordinal(MAX_DOUBLES)} double in a row sends you to jail.`;
+      }
+      if (doublesCount > 0) return "Doubles! Roll again.";
+      return "Roll the dice to move.";
+    case "awaitingEndTurn":
+      return player.inJail ? "You're in jail now. End your turn." : "Your move is done. End your turn.";
+  }
+}
+
+const ordinal = (n: number) => (n === 2 ? "second" : n === 3 ? "third" : `${n}th`);
+
+/**
+ * The action the Space key takes: rolling or ending the turn, when that is
+ * on offer. Never in jail, where the player should choose deliberately.
+ */
+export function shortcutAction(state: GameState, available: readonly GameActionType[]): GameActionType | null {
+  if (getCurrentPlayer(state).inJail && state.turn.stage.type === "awaitingRoll") return null;
+  if (available.includes("roll")) return "roll";
+  if (available.includes("endTurn")) return "endTurn";
+  return null;
 }

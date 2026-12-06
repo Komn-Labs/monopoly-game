@@ -1021,3 +1021,31 @@ button.chip:focus-visible {
   font-size: 1.1em;
   color: #8a1c1c;
 }
+
+/* ---------- Action bar ---------- */
+
+.action-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5em;
+  min-height: 5.5em;
+}
+
+.next-step {
+  margin: 0;
+  font-size: 1.2em;
+  color: #3b4256;
+}
+
+.shortcut {
+  margin-left: 0.6em;
+  padding: 0.05em 0.45em;
+  font: inherit;
+  font-size: 0.55em;
+  font-weight: 600;
+  vertical-align: middle;
+  border: 1px solid rgb(255 255 255 / 0.7);
+  border-radius: 4px;
+  opacity: 0.85;
+}
