@@ -16,7 +16,9 @@ export type GameAction =
   | { type: "useJailCard" }
   | { type: "endTurn" }
   /** Build one house on a tile (or a hotel, on a tile with 4 houses). */
-  | { type: "build"; tileIndex: number };
+  | { type: "build"; tileIndex: number }
+  /** Sell one house back to the bank (a hotel goes back to 4 houses). */
+  | { type: "sellBuilding"; tileIndex: number };
 
 export type GameActionType = GameAction["type"];
 
@@ -35,7 +37,7 @@ export const TURN_ACTION_TYPES: readonly TurnActionType[] = [
   "endTurn",
 ];
 
-export const TILE_ACTION_TYPES: readonly TileActionType[] = ["build"];
+export const TILE_ACTION_TYPES: readonly TileActionType[] = ["build", "sellBuilding"];
 
 export const GAME_ACTION_TYPES: readonly GameActionType[] = [...TURN_ACTION_TYPES, ...TILE_ACTION_TYPES];
 
@@ -58,7 +60,8 @@ export type PaymentReason =
   | "jailFine"
   | "card"
   | "holidayPot"
-  | "building";
+  | "building"
+  | "buildingSale";
 
 export type JailReason = "threeDoubles" | "goToJailTile" | "card";
 
@@ -81,6 +84,8 @@ export type GameEvent =
   | { type: "declined"; playerId: PlayerId; tileIndex: number }
   /** A house or hotel went up: `buildings` is the tile's new count (1–4 houses, 5 a hotel). */
   | { type: "built"; playerId: PlayerId; tileIndex: number; buildings: number; cost: number }
+  /** A house or hotel was sold back: `buildings` is the tile's new count (a hotel leaves 4 houses). */
+  | { type: "soldBuilding"; playerId: PlayerId; tileIndex: number; buildings: number; amount: number }
   | { type: "rentWaived"; playerId: PlayerId; ownerId: PlayerId; tileIndex: number; reason: RentWaivedReason }
   | { type: "drewCard"; playerId: PlayerId; deck: CardDeck; cardId: number }
   | { type: "wentToJail"; playerId: PlayerId; reason: JailReason }

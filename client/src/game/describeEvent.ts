@@ -20,8 +20,8 @@ export interface EventDescription {
 
 /**
  * A sentence for the log, or null for events another event already describes
- * (a purchase's payment is told by "bought", a building's by "built"). `state`
- * supplies player names.
+ * (a purchase's payment is told by "bought", a building's by "built" or
+ * "soldBuilding"). `state` supplies player names.
  */
 export function describeEvent(event: GameEvent, state: GameState): EventDescription | null {
   const name = (id: PlayerId) => state.players.find((p) => p.id === id)?.name ?? "Someone";
@@ -55,6 +55,15 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
       return about(
         event.playerId,
         `${name(event.playerId)} built ${what} on ${tile(event.tileIndex)} for ${money(event.cost)}${count}`,
+      );
+    }
+    case "soldBuilding": {
+      const { buildings } = event;
+      const what = buildings === HOTEL - 1 ? "the hotel" : "a house";
+      const left = buildings === 0 ? "no houses left" : `${buildings} house${buildings === 1 ? "" : "s"} left`;
+      return about(
+        event.playerId,
+        `${name(event.playerId)} sold ${what} on ${tile(event.tileIndex)} for ${money(event.amount)} (${left})`,
       );
     }
     case "rentWaived":
@@ -109,6 +118,7 @@ function describePayment(
   switch (reason) {
     case "purchase":
     case "building":
+    case "buildingSale":
       return null;
     case "passedStart":
       return { text: `${name(to)} passed Start and collected ${money(amount)}`, playerId: payee };

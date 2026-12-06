@@ -29,6 +29,22 @@ describe("describeEvent", () => {
     ],
     [{ type: "built", playerId: "r", tileIndex: 1, buildings: 5, cost: 50 }, "Red built a hotel on Mudbrook for $50"],
     [
+      { type: "soldBuilding", playerId: "r", tileIndex: 1, buildings: 2, amount: 25 },
+      "Red sold a house on Mudbrook for $25 (2 houses left)",
+    ],
+    [
+      { type: "soldBuilding", playerId: "r", tileIndex: 1, buildings: 1, amount: 25 },
+      "Red sold a house on Mudbrook for $25 (1 house left)",
+    ],
+    [
+      { type: "soldBuilding", playerId: "r", tileIndex: 1, buildings: 0, amount: 25 },
+      "Red sold a house on Mudbrook for $25 (no houses left)",
+    ],
+    [
+      { type: "soldBuilding", playerId: "r", tileIndex: 1, buildings: 4, amount: 25 },
+      "Red sold the hotel on Mudbrook for $25 (4 houses left)",
+    ],
+    [
       { type: "rentWaived", playerId: "r", ownerId: "b", tileIndex: 5, reason: "mortgaged" },
       "No rent on North Station: it's mortgaged",
     ],
@@ -94,6 +110,12 @@ describe("describeEvent", () => {
 
     it("leaves building costs to the built event", () => {
       expect(describeEvent({ type: "payment", from: "r", to: "bank", amount: 50, reason: "building" }, state)).toBeNull();
+    });
+
+    it("leaves building sales to the soldBuilding event", () => {
+      expect(
+        describeEvent({ type: "payment", from: "bank", to: "r", amount: 25, reason: "buildingSale" }, state),
+      ).toBeNull();
     });
 
     it("colours the entry by the player who paid, or who received from the bank or pot", () => {

@@ -1,6 +1,6 @@
-/** Building houses and hotels on a whole colour set. */
+/** Building houses and hotels on a whole colour set, and selling them back. */
 import type { GameEvent } from "../actions.js";
-import { BOARD, HOTEL, groupTiles, type PropertyTile } from "../board.js";
+import { BOARD, HOTEL, buildingSaleValue, groupTiles, type PropertyTile } from "../board.js";
 import type { GameState, Player } from "../types.js";
 import { transfer } from "./money.js";
 
@@ -55,5 +55,41 @@ export function build(draft: GameState, player: Player, tileIndex: number): Game
   return [
     { type: "built", playerId: player.id, tileIndex, buildings: property.buildings, cost: tile.houseCost },
     ...transfer(draft, player.id, "bank", tile.houseCost, "building", tileIndex),
+  ];
+}
+
+/** Why `player` can't sell a building from `tileIndex` now, or null if they can. Any cash will do. */
+export function checkSellBuilding(state: GameState, player: Player, tileIndex: number): string | null {
+  const tile = BOARD[tileIndex];
+  const property = state.properties[tileIndex];
+  if (tile?.type !== "property" || !property) {
+    return `${tile?.name ?? "That tile"} can't have houses: only colour properties can`;
+  }
+  if (property.owner !== player.id) return `You don't own ${tile.name}`;
+  if (property.buildings === 0) return `${tile.name} has no houses to sell`;
+
+  // Even selling: a tile may only come down when no tile in its set has more buildings.
+  const set = groupTiles(tile.group);
+  const most = Math.max(...set.map((index) => state.properties[index]!.buildings));
+  if (property.buildings < most) {
+    const ahead = set.filter((index) => state.properties[index]!.buildings === most);
+    return `Sell from ${listNames(ahead.map(tileName))} first: houses come down evenly across a set`;
+  }
+  return null;
+}
+
+/**
+ * Sell one house on `tileIndex` back to the bank for half the house cost; a
+ * hotel goes back to 4 houses. Call only after `checkSellBuilding` passes.
+ * Changes `draft` and `player` in place.
+ */
+export function sellBuilding(draft: GameState, player: Player, tileIndex: number): GameEvent[] {
+  const tile = BOARD[tileIndex] as PropertyTile;
+  const property = draft.properties[tileIndex]!;
+  const amount = buildingSaleValue(tile);
+  property.buildings -= 1;
+  return [
+    { type: "soldBuilding", playerId: player.id, tileIndex, buildings: property.buildings, amount },
+    ...transfer(draft, "bank", player.id, amount, "buildingSale", tileIndex),
   ];
 }

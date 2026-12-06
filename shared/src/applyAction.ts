@@ -18,7 +18,7 @@ import {
 import { BOARD } from "./board.js";
 import { clonePlain } from "./clone.js";
 import { JAIL_FINE } from "./config.js";
-import { build, checkBuild } from "./rules/building.js";
+import { build, checkBuild, checkSellBuilding, sellBuilding } from "./rules/building.js";
 import { buy, checkBuy, decline, pendingPurchase } from "./rules/buying.js";
 import { payJailFine, useJailCard } from "./rules/jail.js";
 import { roll } from "./rules/roll.js";
@@ -80,6 +80,11 @@ const RULES: ActionRules = {
     check: (state, player, action) => checkBuild(state, player, action.tileIndex),
     run: (draft, player, action) => build(draft, player, action.tileIndex),
   },
+  sellBuilding: {
+    stages: ["awaitingRoll", "awaitingEndTurn"],
+    check: (state, player, action) => checkSellBuilding(state, player, action.tileIndex),
+    run: (draft, player, action) => sellBuilding(draft, player, action.tileIndex),
+  },
 };
 
 const ACTION_LABELS: Record<GameActionType, string> = {
@@ -90,6 +95,7 @@ const ACTION_LABELS: Record<GameActionType, string> = {
   useJailCard: "use a jail card",
   endTurn: "end your turn",
   build: "build",
+  sellBuilding: "sell a building",
 };
 
 const STAGE_LABELS: Record<StageType, string> = {
