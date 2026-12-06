@@ -1,14 +1,15 @@
 # How the system works
 
-The state of the code during Phase 2 (game engine done, the browser runs it
-for local play). Update this file when the design changes.
+The state of the code during Phase 3 (game engine done, the browser runs it
+for local play; building, selling and mortgages being added). Update this file
+when the design changes.
 
 ## The three parts
 
 | Package | Folder | Job | Status |
 | --- | --- | --- | --- |
-| `@game/shared` | `shared/` | The game engine: every rule, plus types shared by client and server | Phase 1 done |
-| `@game/client` | `client/` | The screen (React + Vite) | Local hot-seat game on the real engine (Phase 2 in progress) |
+| `@game/shared` | `shared/` | The game engine: every rule, plus types shared by client and server | Phase 1 done; building from 3.1 |
+| `@game/client` | `client/` | The screen (React + Vite) | Local hot-seat game on the real engine (Phase 2 done) |
 | `@game/server` | `server/` | Online play (Express + Socket.IO) | Only a connection check; Phase 6 runs games |
 
 Rules are written once, in `shared/`. The browser (local play) and the server
@@ -23,8 +24,10 @@ applyAction(state, playerId, action)
 ```
 
 - **state** (`GameState`) is the whole game as plain JSON-safe data.
-- **action** (`GameAction`) is what a player asks for: `roll`, `buy`,
-  `decline`, `payJailFine`, `useJailCard`, `endTurn`.
+- **action** (`GameAction`) is what a player asks for. *Turn actions* are just
+  a type: `roll`, `buy`, `decline`, `payJailFine`, `useJailCard`, `endTurn`.
+  *Tile actions* also name a tile: `{ type: "build", tileIndex }` (Phase 3 adds
+  selling and mortgages the same way).
 - **events** (`GameEvent[]`) say what happened, in order. Screens animate them
   and write the log from them.
 - The input state is never changed. Rules run on a deep copy (`draft`), so a
@@ -38,15 +41,18 @@ Entry points (all exported from `@game/shared`):
 | --- | --- |
 | `createGame({ players, settings?, seed? })` | New game; throws `GameSetupError` with a readable message for bad setups |
 | `applyAction(state, playerId, action)` | The only way to change a game |
-| `availableActions(state, playerId)` | Which actions that player may take now: use it to choose which buttons to show |
+| `availableActions(state, playerId)` | Which actions that player may take now: use it to choose which buttons to show. A tile action is listed when it is allowed on at least one tile |
+| `actionTiles(state, playerId, type)` | The tiles a tile action (`build`) is allowed on now, from the same checks |
+| `isTileActionType`, `isTurnActionType` | Tell the two kinds of action apart (`TILE_ACTION_TYPES`, `TURN_ACTION_TYPES`) |
 | `actionRejection(state, playerId, action)` | Why an action isn't allowed now (`{ code, reason }`), or null: the same checks as `applyAction`, to explain a disabled button |
 | `getCurrentPlayer`, `getPlayer`, `getProperty`, `ownedTiles`, `activePlayers` | Lookups (`shared/src/selectors.ts`) |
 | `MAX_JAIL_ROLLS`, `MAX_DOUBLES` | Failed rolls allowed in jail (3); doubles in a row that send you to jail (3) |
 | `rentQuote(state, tile)` | What landing on an owned tile costs now and why (waived and why, doubled, houses, stations or utilities owned), or null if unowned. `chargeRent` uses the same answer, so tile details always match the rules |
 | `ownsWholeGroup(state, ownerId, tileIndex)` | Whether a player owns a whole colour group |
 | `mortgageValue(tile)` | What mortgaging a tile pays: half its price |
+| `HOTEL` | The building count for a hotel (5); 0–4 are houses |
 | `BOARD`, `CARDS`, `DECK_NAMES`, `STATION_RENT`, `UTILITY_MULTIPLIER`, `JAIL_FINE`, `PASS_START_BONUS` | Static game data |
-| `isGameAction(value)` | Check untrusted input from the network |
+| `isGameAction(value)` | Check untrusted input from the network, including that a tile action names a tile on the board |
 
 ## The game state
 
@@ -109,6 +115,7 @@ their explanations and the rules always agree.
 | `move.ts` | Moving forward (with the $200 Start bonus), moving to a tile, moving back |
 | `landing.ts` | `resolveLanding`: what the tile landed on does |
 | `buying.ts` | Offer, buy, decline |
+| `building.ts` | Building houses and hotels: whole set, nothing mortgaged, evenly, cash for the house cost |
 | `rent.ts` | Rent for properties (full set, houses, hotel), stations, utilities; waivers |
 | `tax.ts` | Tax tiles; the Holiday pot |
 | `jail.ts` | Going to jail, paying the fine, using a jail card |
@@ -127,8 +134,9 @@ cards), `config.ts` (settings and constants).
 | `turnStarted` | Next player's turn | Highlight that player |
 | `diceRolled` | Dice result, and whether it was doubles | Dice animation |
 | `moved` | From → to; `steps` is negative when moving back | Move the piece tile by tile |
-| `payment` | `from` → `to`, `amount`, `reason` (`passedStart`, `purchase`, `rent`, `tax`, `jailFine`, `card`, `holidayPot`); accounts are player ids, `"bank"` or `"pot"` | Update cash; floating "+$200" / "−$4" |
+| `payment` | `from` → `to`, `amount`, `reason` (`passedStart`, `purchase`, `rent`, `tax`, `jailFine`, `card`, `holidayPot`, `building`); accounts are player ids, `"bank"` or `"pot"` | Update cash; floating "+$200" / "−$4" |
 | `bought` / `declined` | Ownership decision | Owner marker on the tile |
+| `built` | A house or hotel went up: the tile's new `buildings` (5 = hotel) and the `cost` | Log; buildings drawn in 3.6 |
 | `rentWaived` | No rent: tile mortgaged or owner in jail | Log only |
 | `drewCard` | `deck` and `cardId` (text in `CARDS[deck][cardId]`) | Card pop-up **before** the events that follow it |
 | `wentToJail` | `reason`: `threeDoubles`, `goToJailTile`, `card` | Move the piece to Jail; jail badge |
@@ -187,6 +195,8 @@ tile or a property chip), `CardPopup.tsx` (the card being drawn), `TileCard.tsx`
   logs a console warning if they differ. A client test replays thousands of
   random engine actions and requires no difference.
 - Buttons come from `availableActions` and are hidden while events play.
+  Until step 3.5 the screen shows only turn actions; building has no controls
+  yet.
 - **Cards pause playback.** After a `drewCard` event the hook shows the card
   (`card`, `dismissCard`) and waits (`game/pause.ts`: OK, Escape or
   `CARD_MS`) before playing the events after it, so the card is read before
@@ -204,18 +214,22 @@ tile or a property chip), `CardPopup.tsx` (the card being drawn), `TileCard.tsx`
 - One test file per rule, next to it (`shared/src/rules/*.test.ts`).
 - `shared/src/testUtils.ts`: `newGame` (fixed seed), `withRolls(state, [3,4], …)`
   (the next dice will be exactly these; at most about 3 at once), `play(state,
-  "roll", "buy", …)` (fails the test on any rejection), `atStage`,
-  `ownEverything`, `deepFreeze`.
+  "roll", { type: "build", tileIndex: 1 }, …)` (fails the test on any
+  rejection), `atStage`, `ownEverything`, `giveSet`, `turnActions` (available
+  actions without tile actions), `randomAction`, `deepFreeze`.
 - `client/src/game/*.test.ts`: the replay helpers and log sentences
   (`npm test` runs both packages).
 - `shared/src/simulation.test.ts`: random 500-turn games; after every action
-  checks money against payment events, checks the state still makes sense,
-  checks nobody is stuck, and that every rule occurred.
+  checks money against payment events, checks the state still makes sense
+  (including buildings only on whole, unmortgaged sets, built evenly), checks
+  nobody is stuck, and that every rule occurred. Random games rarely complete
+  a set, so one game gives each player a colour set at the start.
 - Every rule has been checked by breaking it on purpose and seeing tests fail.
 
 ## Known gaps (planned)
 
 - Cash can go below $0; Phase 5 adds raising money and bankruptcy.
 - Declining doesn't start an auction yet (Phase 4).
-- No building, selling or mortgaging actions yet (Phase 3); rent already
-  handles houses, hotels and mortgages.
+- Building works in the engine (3.1) but has no screen controls until 3.5.
+  No selling or mortgaging actions yet (3.2, 3.3); rent already handles
+  houses, hotels and mortgages.

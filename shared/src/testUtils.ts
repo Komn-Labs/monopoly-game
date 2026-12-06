@@ -1,10 +1,10 @@
 /** Helpers for engine tests. Not exported from the package. */
-import type { GameAction, GameEvent } from "./actions.js";
-import { applyAction } from "./applyAction.js";
+import { isTileActionType, type GameAction, type GameEvent, type TurnActionType } from "./actions.js";
+import { actionTiles, applyAction, availableActions } from "./applyAction.js";
 import { createGame, type CreateGameOptions, type NewPlayer } from "./createGame.js";
 import { rollDice, type DiceRoll } from "./movement.js";
 import { nextRandom, seedRng } from "./rng.js";
-import type { GameState, TurnStage } from "./types.js";
+import type { GameState, PlayerId, TurnStage } from "./types.js";
 
 const COLORS = ["#ef4444", "#3b82f6", "#22c55e", "#a855f7", "#f97316", "#eab308", "#14b8a6"];
 
@@ -67,18 +67,55 @@ export function withRolls(state: GameState, ...rolls: DiceRoll[]): GameState {
   return { ...state, rng: seedRng(seedForRolls(...rolls)) };
 }
 
-/** Apply a series of actions by the current player, failing the test on any rejection. */
-export function play(state: GameState, ...types: GameAction["type"][]): { state: GameState; events: GameEvent[] } {
+/**
+ * Apply a series of actions by the current player, failing the test on any
+ * rejection. Give turn actions by name ("roll") and tile actions whole
+ * (`{ type: "build", tileIndex: 1 }`).
+ */
+export function play(
+  state: GameState,
+  ...actions: (TurnActionType | GameAction)[]
+): { state: GameState; events: GameEvent[] } {
   let current = state;
   const events: GameEvent[] = [];
-  for (const type of types) {
+  for (const item of actions) {
+    const action: GameAction = typeof item === "string" ? { type: item } : item;
     const playerId = current.players[current.currentPlayerIndex]!.id;
-    const result = applyAction(current, playerId, { type } as GameAction);
-    if (!result.ok) throw new Error(`${type} by ${playerId} was rejected (${result.code}): ${result.reason}`);
+    const result = applyAction(current, playerId, action);
+    if (!result.ok) {
+      throw new Error(`${JSON.stringify(action)} by ${playerId} was rejected (${result.code}): ${result.reason}`);
+    }
     current = result.state;
     events.push(...result.events);
   }
   return { state: current, events };
+}
+
+/** `availableActions` without tile actions (build, …), for tests about the turn's own choices. */
+export function turnActions(state: GameState, playerId: PlayerId): string[] {
+  return availableActions(state, playerId).filter((type) => !isTileActionType(type));
+}
+
+/**
+ * An allowed action for `playerId`, chosen with `random` (0 ≤ r < 1): first a
+ * type from `availableActions`, then, for a tile action, one of its tiles.
+ * Null when nothing is allowed. For random games.
+ */
+export function randomAction(state: GameState, playerId: PlayerId, random: () => number): GameAction | null {
+  const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
+  const types = availableActions(state, playerId);
+  if (types.length === 0) return null;
+  const type = pick(types);
+  return isTileActionType(type) ? { type, tileIndex: pick(actionTiles(state, playerId, type)) } : { type };
+}
+
+/**
+ * Give `playerId` every tile of a colour set (taking them from whoever had
+ * them, with no buildings or mortgages). Changes `state`.
+ */
+export function giveSet(state: GameState, playerId: PlayerId, tileIndexes: number[]): GameState {
+  for (const index of tileIndexes) state.properties[index] = { owner: playerId, buildings: 0, mortgaged: false };
+  return state;
 }
 
 /** Freeze an object and everything inside it, so any attempt to change it throws. */

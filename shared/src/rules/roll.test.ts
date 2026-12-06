@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { JAIL_INDEX, PASS_START_BONUS, applyAction, availableActions, type GameState } from "../index.js";
-import { newGame, ownEverything, play, seedForRolls, withRolls } from "../testUtils.js";
+import {
+  JAIL_INDEX,
+  PASS_START_BONUS,
+  applyAction,
+  availableActions,
+  isTileActionType,
+  type GameState,
+} from "../index.js";
+import { newGame, ownEverything, play, seedForRolls, turnActions, withRolls } from "../testUtils.js";
 import { MAX_DOUBLES } from "./roll.js";
 
 /**
@@ -38,7 +45,7 @@ describe("a normal turn", () => {
 
     expect(state.currentPlayerIndex).toBe(1);
     expect(state.turn).toMatchObject({ number: 2, lastRoll: null, stage: { type: "awaitingRoll" } });
-    expect(availableActions(state, "p2")).toEqual(["roll"]);
+    expect(turnActions(state, "p2")).toEqual(["roll"]);
   });
 
   it("only lets the current player roll, once", () => {
@@ -64,7 +71,7 @@ describe("doubles", () => {
     expect(state.currentPlayerIndex).toBe(0);
     expect(state.turn).toMatchObject({ doublesCount: 1, rollAgain: true, stage: { type: "awaitingRoll" } });
     expect(events[0]).toEqual({ type: "diceRolled", playerId: "p1", dice: [3, 3], doubles: true });
-    expect(availableActions(state, "p1")).toEqual(["roll"]);
+    expect(turnActions(state, "p1")).toEqual(["roll"]);
   });
 
   it("then a normal roll ends the moving", () => {
@@ -108,7 +115,7 @@ describe(`${MAX_DOUBLES} doubles in a row`, () => {
     const { state } = threeDoubles();
 
     expect(state.turn).toMatchObject({ rollAgain: false, stage: { type: "awaitingEndTurn" } });
-    expect(availableActions(state, "p1")).toEqual(["endTurn"]);
+    expect(turnActions(state, "p1")).toEqual(["endTurn"]);
 
     const next = play(state, "endTurn").state;
     expect(next.currentPlayerIndex).toBe(1);
@@ -169,9 +176,9 @@ describe("dice come from the game's generator", () => {
       const log: string[] = [];
       for (let i = 0; i < 300; i++) {
         const playerId = state.players[state.currentPlayerIndex]!.id;
-        const [action] = availableActions(state, playerId);
-        if (!action) throw new Error("No action available");
-        const result = applyAction(state, playerId, { type: action });
+        const [type] = availableActions(state, playerId);
+        if (!type || isTileActionType(type)) throw new Error("No turn action available");
+        const result = applyAction(state, playerId, { type });
         if (!result.ok) throw new Error(result.reason);
         state = result.state;
         log.push(...result.events.map((e) => JSON.stringify(e)));

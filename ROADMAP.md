@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **25 of 66 steps done.**
+*Updated 6 December 2026.* **26 of 66 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -50,8 +50,12 @@ How we get from today's board demo to a finished online multiplayer game.
   up before their effect; jailed players get their choices; the action bar
   says what to do next; a game log tells every event. 187 engine and 100
   screen tests pass.
-- 🔜 **Next: Phase 3, building and mortgages.** Before starting it, add "How"
-  notes to its steps.
+- 🚧 **Phase 3, building and mortgages**: in progress. "How" notes added to
+  every step. **3.1** done: the engine builds houses and hotels (whole set,
+  nothing mortgaged, evenly, paying the house cost), with tile actions
+  (`{ type: "build", tileIndex }`) and `actionTiles`. No building controls on
+  screen until 3.5.
+- 🔜 **Next: 3.2, sell buildings (engine).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -81,7 +85,7 @@ game" goes back to the setup screen with the same players filled in.
 | 0 | Foundation | – | 6 / 6 ✅ | Board and dice demo in the browser ✅ |
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
-| 3 | Building and mortgages | M | 1 / 6 | Houses, hotels, mortgages work |
+| 3 | Building and mortgages | M | 2 / 6 | Houses, hotels, mortgages work |
 | 4 | Auctions and trading | L | 0 / 5 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
 | 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
@@ -345,26 +349,101 @@ game" goes back to the setup screen with the same players filled in.
 ## Phase 3: Building and mortgages · M
 
 **Goal:** players can develop their properties and raise money.
+**Where:** `shared/src/rules/` (3.1–3.3), then `client/src/` (3.5, 3.6)
 
-- [ ] **3.1 Build houses and hotels (engine)**
+**Design decisions for this phase:**
+- **Tile actions.** Building, selling, mortgaging and unmortgaging name a tile:
+  `{ type: "build", tileIndex }` (3.1), `sellBuilding` (3.2), `mortgage` and
+  `unmortgage` (3.3). `isGameAction` checks that `tileIndex` is a whole number
+  on the board. `availableActions` lists a tile action when it is allowed on at
+  least one tile; a new `actionTiles(state, playerId, type)` says which tiles,
+  from the same checks, so buttons and rules can't disagree.
+- **When:** on your own turn, while the game waits for a roll (in jail too) or
+  for the turn to end; not while a buy decision is open. Phase 5 adds raising
+  money when a player can't pay.
+- **Events:** `built`, `soldBuilding`, `mortgaged`, `unmortgaged`, each naming
+  the tile; the money moves in a `payment` event as always.
+- **Buildings:** `PropertyState.buildings` is 0–4 houses or 5 for a hotel
+  (`HOTEL`). A hotel costs one more house cost and replaces the 4 houses. No
+  limit on the number of houses (see "Rule decisions").
+- **The screen until 3.5:** the action bar shows only the turn actions (roll,
+  buy, …); tile actions get their own controls in 3.5. The log and the
+  played-back view follow the new events from the step that adds them.
+
+- [x] **3.1 Build houses and hotels (engine)**
   - Build: needs the full colour set with no mortgages; build evenly across the
     set; pay the house cost; a hotel replaces 4 houses.
+  - How:
+    - `rules/building.ts`: `checkBuild(state, player, tileIndex)` and
+      `build(draft, player, tileIndex)`. Checks, in order: a colour property;
+      you own it; you own the whole set; nothing in the set is mortgaged; not
+      already a hotel; even building (the tile has the fewest buildings in its
+      set, so a hotel needs 4 houses on every tile of the set); cash for the
+      house cost. Each rejection says what to do ("Build on Coral Bay first:
+      houses go up evenly across a set").
+    - Event `built` (tile, new building count, cost) and a `payment` with
+      reason `building`.
+    - The tile-action machinery from the design decisions: `tileIndex` in
+      actions, `actionTiles`, `isGameAction`. `play()` in `testUtils.ts` also
+      takes whole actions.
+    - The simulation checks after every action that buildings stand only on
+      whole, unmortgaged sets and stay even; a new random game gives each
+      player a colour set at the start, so building happens often.
+    - Client: a log sentence, the view applies `built`, `viewDifferences`
+      compares buildings.
+  - Done: `rules/building.ts` with 21 tests in `building.test.ts` (each check
+    and its message, hotels, stages, rent after building); `actionTiles`,
+    `isTileActionType` and `isTurnActionType` in the engine; `HOTEL` in
+    `board.ts`. Test helpers: `play()` takes whole actions, plus `giveSet`,
+    `turnActions` and `randomAction`. A new 300-turn random game starts each
+    player with a colour set and builds up to hotels; every random game checks
+    buildings stay even and on whole, unmortgaged sets. Ordinary random games
+    never complete a set (no trading yet). On screen: the log says "Red built
+    a house on Mudbrook for $50 (3 houses now)" or "… built a hotel …"; the
+    action bar keeps showing only turn actions (`available` is filtered with
+    `isTurnActionType`). Checked in the browser with a set owned: only Roll
+    shows, no console errors.
   - Achieve: uneven building and building without the set are rejected; tested.
 - [ ] **3.2 Sell buildings (engine)**
   - Build: sell back for half the house cost, evenly across the set.
+  - How: `sellBuilding` in `rules/building.ts`. Checks: your tile has a
+    building; even selling (the tile has the most buildings in its set).
+    Selling a hotel leaves 4 houses. Pays half the house cost, rounded down
+    (`buildingSaleValue(tile)` in `board.ts`). Allowed with any cash, since it
+    raises money. Event `soldBuilding`, payment reason `buildingSale`; log
+    sentence and view as in 3.1.
   - Achieve: cash and building counts are correct; tested.
 - [ ] **3.3 Mortgage and unmortgage (engine)**
   - Build: mortgage only with no buildings in the set; get 50% of the price;
     pay back 55% to unmortgage.
+  - How: `rules/mortgage.ts`. `mortgage`: a tile you own (stations and
+    utilities too), not mortgaged, with no buildings anywhere in its colour
+    set; pays `mortgageValue(tile)`. `unmortgage`: pays the bank
+    `unmortgageCost(tile)`, 55% of the price rounded up (e.g. $33 for a $60
+    tile); needs the cash. Events `mortgaged` and `unmortgaged`, payment
+    reasons `mortgage` and `unmortgage`. Rent is already waived on mortgaged
+    tiles (3.4), and a whole set still doubles rent with one tile mortgaged.
+    `viewDifferences` compares `mortgaged`.
   - Achieve: tested, including "can't mortgage with buildings".
 - [x] **3.4 Rent with buildings (engine)** (done early, in step 1.6)
   - Build: rent from the rent table by building count; no rent on mortgaged tiles.
   - Achieve: tests for 0–4 houses, a hotel and a mortgaged tile.
 - [ ] **3.5 Manage properties screen**
   - Build: build, sell, mortgage and unmortgage controls for your own tiles.
+  - How: a "Manage properties" button for the current player (in the action
+    bar, when any tile action is available) opens `dialogs/ManageDialog.tsx`:
+    their tiles grouped by colour set, each with its buildings, mortgage state
+    and Build $X / Sell +$X / Mortgage +$X / Unmortgage $X buttons. A button
+    is enabled when `actionTiles` includes the tile; otherwise it shows the
+    reason from `actionRejection`. `act` takes a whole `GameAction`. The
+    dialog stays open between actions so a player can build several houses.
   - Achieve: every action from 3.1–3.3 works from the screen.
 - [ ] **3.6 Board visuals**
   - Build: houses and hotels drawn on tiles; mortgaged tiles greyed out.
+  - How: up to 4 small house marks, or one hotel mark, on the tile's inner
+    edge; a mortgaged tile greyed with a "Mortgaged" stripe. Drawn from the
+    view, so they change as events play. Tile details and the player panel's
+    chips show the same.
   - Achieve: the state of every property can be seen from the board.
 
 **Phase done when:**

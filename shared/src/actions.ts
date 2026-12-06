@@ -2,6 +2,7 @@
  * Actions (what a player asks for), events (what happened) and the result of
  * applying an action.
  */
+import { BOARD_SIZE } from "./board.js";
 import type { CardDeck } from "./cards.js";
 import type { DiceRoll } from "./movement.js";
 import type { GameState, PlayerId } from "./types.js";
@@ -13,11 +14,19 @@ export type GameAction =
   | { type: "decline" }
   | { type: "payJailFine" }
   | { type: "useJailCard" }
-  | { type: "endTurn" };
+  | { type: "endTurn" }
+  /** Build one house on a tile (or a hotel, on a tile with 4 houses). */
+  | { type: "build"; tileIndex: number };
 
 export type GameActionType = GameAction["type"];
 
-export const GAME_ACTION_TYPES: readonly GameActionType[] = [
+/** Actions that name a tile: `{ type, tileIndex }`. */
+export type TileActionType = Extract<GameAction, { tileIndex: number }>["type"];
+
+/** Actions that move the turn along (roll, buy, …): just `{ type }`. */
+export type TurnActionType = Exclude<GameActionType, TileActionType>;
+
+export const TURN_ACTION_TYPES: readonly TurnActionType[] = [
   "roll",
   "buy",
   "decline",
@@ -26,10 +35,30 @@ export const GAME_ACTION_TYPES: readonly GameActionType[] = [
   "endTurn",
 ];
 
+export const TILE_ACTION_TYPES: readonly TileActionType[] = ["build"];
+
+export const GAME_ACTION_TYPES: readonly GameActionType[] = [...TURN_ACTION_TYPES, ...TILE_ACTION_TYPES];
+
+export function isTileActionType(type: GameActionType): type is TileActionType {
+  return (TILE_ACTION_TYPES as readonly string[]).includes(type);
+}
+
+export function isTurnActionType(type: GameActionType): type is TurnActionType {
+  return !isTileActionType(type);
+}
+
 /** Where money comes from or goes to: a player, the bank, or the Holiday pot. */
 export type Account = PlayerId | "bank" | "pot";
 
-export type PaymentReason = "passedStart" | "purchase" | "rent" | "tax" | "jailFine" | "card" | "holidayPot";
+export type PaymentReason =
+  | "passedStart"
+  | "purchase"
+  | "rent"
+  | "tax"
+  | "jailFine"
+  | "card"
+  | "holidayPot"
+  | "building";
 
 export type JailReason = "threeDoubles" | "goToJailTile" | "card";
 
@@ -50,6 +79,8 @@ export type GameEvent =
   | { type: "payment"; from: Account; to: Account; amount: number; reason: PaymentReason; tileIndex?: number }
   | { type: "bought"; playerId: PlayerId; tileIndex: number; price: number }
   | { type: "declined"; playerId: PlayerId; tileIndex: number }
+  /** A house or hotel went up: `buildings` is the tile's new count (1–4 houses, 5 a hotel). */
+  | { type: "built"; playerId: PlayerId; tileIndex: number; buildings: number; cost: number }
   | { type: "rentWaived"; playerId: PlayerId; ownerId: PlayerId; tileIndex: number; reason: RentWaivedReason }
   | { type: "drewCard"; playerId: PlayerId; deck: CardDeck; cardId: number }
   | { type: "wentToJail"; playerId: PlayerId; reason: JailReason }
@@ -73,9 +104,14 @@ export type ActionResult =
   | { ok: true; state: GameState; events: GameEvent[] }
   | { ok: false; code: RejectionCode; reason: string };
 
-/** Checks untrusted input (e.g. from the network) is a known action. */
+/**
+ * Checks untrusted input (e.g. from the network) is a known action, and that
+ * a tile action names a tile on the board.
+ */
 export function isGameAction(value: unknown): value is GameAction {
   if (typeof value !== "object" || value === null) return false;
-  const { type } = value as { type?: unknown };
-  return typeof type === "string" && (GAME_ACTION_TYPES as readonly string[]).includes(type);
+  const { type, tileIndex } = value as { type?: unknown; tileIndex?: unknown };
+  if (typeof type !== "string" || !(GAME_ACTION_TYPES as readonly string[]).includes(type)) return false;
+  if (!isTileActionType(type as GameActionType)) return true;
+  return typeof tileIndex === "number" && Number.isInteger(tileIndex) && tileIndex >= 0 && tileIndex < BOARD_SIZE;
 }
