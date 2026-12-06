@@ -22,6 +22,7 @@ server/  @game/server  Express + Socket.IO (port 3001); online play comes in Pha
 ```
 
 `npm run dev` (server and client) · `npm test` · `npm run typecheck` · `npm run build`
+· `npm run check:rules` · `npm run check:games` (the game checker, below)
 
 ## Rules that keep the design sound
 
@@ -44,14 +45,39 @@ server/  @game/server  Express + Socket.IO (port 3001); online play comes in Pha
 
 1. Build it; write tests (engine: unit tests next to the rule; see
    `shared/src/testUtils.ts` for `newGame`, `withRolls`, `play`, `atStage`,
-   `ownEverything`, `deepFreeze`).
-2. **Prove the tests catch bugs**: break the rule on purpose, check tests fail,
-   restore.
-3. `npm test`, `npm run typecheck`, `npm run build` and `npm run check:rules`
-   pass. For screen work,
+   `ownEverything`, `giveSet`, `turnActions`, `deepFreeze`).
+2. **Teach the game checker the new feature** (`shared/src/testing/gameCheck.ts`):
+   - A new event or payment reason won't typecheck until it is added to the
+     feature lists there; then the check fails until random games produce it.
+   - Add a check in `checkEvents` that the event matches what changed (as for
+     `built`), and any new fact about the state to `checkState`.
+   - If no action can reach it yet, list it in `NOT_YET_POSSIBLE` with the step
+     that makes it possible; remove it in that step.
+   - If random games rarely reach it, add a game to `standardPlans` that does.
+3. **Prove the tests catch bugs**: break the rule on purpose, check that tests
+   and `npm run check:games` fail, restore.
+4. `npm test`, `npm run typecheck`, `npm run build`, `npm run check:rules` and
+   `npm run check:games` pass. For screen work,
    check it in a real browser too (see "Checking the page" below).
-4. Tick the step in ROADMAP.md and update "Where we are now".
-5. Commit and open a pull request (see "Git and pull requests").
+5. Tick the step in ROADMAP.md and update "Where we are now".
+6. Commit and open a pull request (see "Git and pull requests").
+
+## The game checker and the pre-commit hook
+
+`npm run check:games` plays whole random games (2–6 players, house rules, games
+that start with colour sets) and checks every action: money against `payment`
+events, the state's rules (buildings even and on whole sets, jail, decks, …),
+that each event matches what changed, that rent equals `rentQuote`, that nobody
+is stuck, that the screen's playback ends on the engine's state, and that a
+game replays exactly from its seed. It takes about a second and prints a
+report; on a problem it names the game, the action and a command to repeat it.
+`--rounds 30` plays 30 times as many games (about 40 s), `--verbose` lists
+every feature, `--only "colour sets"` runs some games.
+
+A **pre-commit hook** (`.githooks/pre-commit`) runs the project rules,
+typecheck, tests and the game check, about 4 s, and stops the commit if any
+fails. `npm install` turns it on (`git config core.hooksPath .githooks`). CI
+runs the same checks, so `--no-verify` doesn't get a change merged.
 
 ## Git and pull requests
 

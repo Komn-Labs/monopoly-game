@@ -219,11 +219,23 @@ tile or a property chip), `CardPopup.tsx` (the card being drawn), `TileCard.tsx`
   actions without tile actions), `randomAction`, `deepFreeze`.
 - `client/src/game/*.test.ts`: the replay helpers and log sentences
   (`npm test` runs both packages).
-- `shared/src/simulation.test.ts`: random 500-turn games; after every action
-  checks money against payment events, checks the state still makes sense
-  (including buildings only on whole, unmortgaged sets, built evenly), checks
-  nobody is stuck, and that every rule occurred. Random games rarely complete
-  a set, so one game gives each player a colour set at the start.
+- **The game checker**, `shared/src/testing/gameCheck.ts`: plays whole random
+  games (`standardPlans`: 2–6 players, house rules, games that start with
+  colour sets, since random play rarely completes one) and checks every
+  action: money against payment events, the state's rules (`checkState`:
+  positions, jail, decks, pot, buildings even and on whole unmortgaged sets),
+  each event against what changed (`checkEvents`: owners, building counts and
+  costs, rent equal to `rentQuote`, repairs cards), and that the current
+  player, and only they, can act. `FEATURES` lists everything the games must
+  show; it is keyed by the event and payment types, so a new one doesn't
+  compile until listed. `NOT_YET_POSSIBLE` holds features a later step makes
+  reachable.
+- `npm run check:games` (`scripts/check-games.ts`) runs the checker, also
+  replays every action through the screen's `applyEventToView` and checks a
+  game replays exactly from its seed, and prints a report. The pre-commit
+  hook (`.githooks/pre-commit`) and CI run it.
+- `shared/src/simulation.test.ts` runs the same games inside `npm test`, plus
+  tests of the checker itself.
 - Every rule has been checked by breaking it on purpose and seeing tests fail.
 
 ## Known gaps (planned)

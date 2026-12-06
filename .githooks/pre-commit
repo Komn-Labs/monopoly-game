@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Runs before every commit and stops it if any check fails.
+# Set up by `npm install` (the "prepare" script runs: git config core.hooksPath .githooks).
+# It checks the files as they are in the working folder, staged or not.
+# Skipping it (git commit --no-verify) doesn't help: CI runs the same checks on every pull request.
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+echo "Checking before the commit…"
+check() {
+  local name=$1
+  shift
+  local started=$SECONDS output
+  if output=$("$@" 2>&1); then
+    echo "  ✓ $name ($((SECONDS - started)) s)"
+  else
+    echo "  ✗ $name"
+    echo
+    printf '%s\n' "$output" | tail -n 60
+    echo
+    echo "Commit stopped: fix the problem above, then commit again."
+    exit 1
+  fi
+}
+
+check "Project rules" npm run -s check:rules
+check "Typecheck" npm run -s typecheck
+check "Tests" npm test --silent
+check "Game check (whole random games)" npm run -s check:games

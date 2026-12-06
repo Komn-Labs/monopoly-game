@@ -55,6 +55,10 @@ How we get from today's board demo to a finished online multiplayer game.
   nothing mortgaged, evenly, paying the house cost), with tile actions
   (`{ type: "build", tileIndex }`) and `actionTiles`. No building controls on
   screen until 3.5.
+- 🧪 **Game checker** (added between 3.1 and 3.2): `npm run check:games`
+  plays whole random games and checks every action and that every feature
+  happens; a pre-commit hook and CI run it with the tests. Each step from now
+  on also teaches it the step's new events (see CLAUDE.md).
 - 🔜 **Next: 3.2, sell buildings (engine).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
@@ -498,6 +502,8 @@ game" goes back to the setup screen with the same players filled in.
   - Achieve: a game can be played from start to finish in the browser.
 - [ ] **5.5 Full game simulation**
   - Build: a test that plays random full games until someone wins.
+  - How: extend the game checker (`npm run check:games`): games play until
+    someone wins instead of to a turn limit, and the report counts winners.
   - Achieve: 100 random games finish with a winner and no errors.
 
 **Phase done when:**

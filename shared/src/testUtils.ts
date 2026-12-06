@@ -1,6 +1,6 @@
 /** Helpers for engine tests. Not exported from the package. */
 import { isTileActionType, type GameAction, type GameEvent, type TurnActionType } from "./actions.js";
-import { actionTiles, applyAction, availableActions } from "./applyAction.js";
+import { applyAction, availableActions } from "./applyAction.js";
 import { createGame, type CreateGameOptions, type NewPlayer } from "./createGame.js";
 import { rollDice, type DiceRoll } from "./movement.js";
 import { nextRandom, seedRng } from "./rng.js";
@@ -94,19 +94,6 @@ export function play(
 /** `availableActions` without tile actions (build, …), for tests about the turn's own choices. */
 export function turnActions(state: GameState, playerId: PlayerId): string[] {
   return availableActions(state, playerId).filter((type) => !isTileActionType(type));
-}
-
-/**
- * An allowed action for `playerId`, chosen with `random` (0 ≤ r < 1): first a
- * type from `availableActions`, then, for a tile action, one of its tiles.
- * Null when nothing is allowed. For random games.
- */
-export function randomAction(state: GameState, playerId: PlayerId, random: () => number): GameAction | null {
-  const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
-  const types = availableActions(state, playerId);
-  if (types.length === 0) return null;
-  const type = pick(types);
-  return isTileActionType(type) ? { type, tileIndex: pick(actionTiles(state, playerId, type)) } : { type };
 }
 
 /**
