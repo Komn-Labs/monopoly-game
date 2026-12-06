@@ -1,7 +1,7 @@
 # How the system works
 
 The state of the code during Phase 4 (game engine done, the browser runs it
-for local play; auctions are in the engine, trading is next). Update this file
+for local play; auctions work in the engine and on screen, trading is next). Update this file
 when the design changes.
 
 ## The three parts
@@ -154,8 +154,8 @@ cards), `config.ts` (settings and constants).
 | `moved` | From → to; `steps` is negative when moving back | Move the piece tile by tile |
 | `payment` | `from` → `to`, `amount`, `reason` (`passedStart`, `landedOnStart`, `purchase`, `rent`, `tax`, `jailFine`, `card`, `holidayPot`, `building`, `buildingSale`, `mortgage`, `unmortgage`, `auction`); accounts are player ids, `"bank"` or `"pot"` | Update cash; floating "+$200" / "−$4" |
 | `bought` / `declined` | Ownership decision | Owner marker on the tile |
-| `auctionStarted` | A declined tile goes up for auction (follows `declined`) | Log (the auction panel arrives in 4.2) |
-| `bidPlaced` | `playerId` leads with `amount` | Log; restarts the countdown (4.2) |
+| `auctionStarted` | A declined tile goes up for auction (follows `declined`) | Auction window opens; log |
+| `bidPlaced` | `playerId` leads with `amount` | Log; the countdown restarts |
 | `auctionWon` | `playerId` owns the tile and pays `price` (a `payment` follows) | Owner marker; log |
 | `auctionUnsold` | No bids: the tile stays with the bank | Log |
 | `built` | A house or hotel went up: the tile's new `buildings` (5 = hotel) and the `cost` | Log; buildings drawn in 3.6 |
@@ -188,7 +188,7 @@ simulation test checks this after every action.
 
 | File | Job |
 | --- | --- |
-| `useLocalGame.ts` | Holds the game, calls `applyAction`, plays the events back, saves to `localStorage` |
+| `useLocalGame.ts` | Holds the game, calls `applyAction`, plays the events back, runs the auction countdown, saves to `localStorage` |
 | `eventQueue.ts` | Pure helpers: `applyEventToView` (one event onto the view), `hopPath`, `viewDifferences` |
 | `describeEvent.ts` | One log sentence per event (or none, e.g. a purchase's payment) |
 | `log.ts` | Log entries from events (sentence, player colour, turn heading), the 200-entry limit, reading a saved log |
@@ -210,7 +210,7 @@ board and in the panel (`game/fullSets.ts`, `game/useNewFullSets.ts`).
 `GameLog.tsx` (newest first, a heading per turn) is not shown during play; the
 log is kept and saved for the winner screen (step 5.4). `client/src/game/format.ts` formats money (`$1,500`, `−$40`).
 
-`client/src/dialogs/`: `BuyDialog.tsx` (opens when the engine waits for a buy
+`client/src/dialogs/`: `AuctionDialog.tsx` (the auction: tile, leader, a row of quick-bid buttons per player, a countdown bar; amounts and refusals from `auctionInfo.ts`), `BuyDialog.tsx` (opens when the engine waits for a buy
 decision and no events are playing), `manageInfo.ts`
 (the current player's tiles and their build, sell and mortgage buttons), `TileDetails.tsx` (opens on a click on a
 tile or a property card; on the current player's own tile it also shows that
@@ -239,6 +239,11 @@ words what stands on a tile for labels and tooltips.
   (`card`, `dismissCard`) and waits (`game/pause.ts`: OK, Escape or
   `CARD_MS`) before playing the events after it, so the card is read before
   its effect.
+- **The auction countdown.** While the stage is `auction` the hook runs a timer
+  (`AUCTION_MS`, 8 s) keyed on the stage's highest bid and bidder: each new
+  bid restarts it, and when it ends the hook sends `closeAuction`. The engine
+  has no clock. `act(action, playerId)` lets anyone bid, because on one screen
+  every player has their own bid buttons.
 - **The police van.** Before a `wentToJail` event from the Go to Jail tile is
   applied, the hook drives a van (`van`, route from `game/policeVan.ts`) from
   the Jail to the player and back, with a siren (`game/sound.ts`); the board
@@ -285,5 +290,4 @@ words what stands on a tile for labels and tooltips.
 ## Known gaps (planned)
 
 - Cash can go below $0; Phase 5 adds raising money and bankruptcy.
-- The screen keeps auctions switched off until step 4.2 builds the auction panel.
 - Until the server runs the auction countdown (Phase 6), any player may send `closeAuction`.

@@ -1,12 +1,13 @@
 import { useCallback, useState } from "react";
 import type { GameAction, TurnActionType } from "@game/shared";
 import { Board } from "../board/Board.js";
+import { AuctionDialog } from "../dialogs/AuctionDialog.js";
 import { BuyDialog } from "../dialogs/BuyDialog.js";
 import { CardPopup } from "../dialogs/CardPopup.js";
 import { TileDetails } from "../dialogs/TileDetails.js";
 import { Dice } from "../game/Dice.js";
 import { ActionBar } from "../game/ActionBar.js";
-import { CARD_MS, type LocalGamePlaying } from "../game/useLocalGame.js";
+import { AUCTION_MS, CARD_MS, type LocalGamePlaying } from "../game/useLocalGame.js";
 import { PlayerPanel } from "../panels/PlayerPanel.js";
 import { PropertiesPanel } from "../panels/PropertiesPanel.js";
 import { useNewFullSets } from "../game/useNewFullSets.js";
@@ -21,6 +22,8 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
   const current = view.players[view.currentPlayerIndex];
   // The Buy dialog takes over the buy and decline buttons once the piece has arrived.
   const buyDialogOpen = !busy && state.turn.stage.type === "awaitingBuyDecision";
+  // Any player may bid, so the auction window stays up while a bid plays (its buttons wait).
+  const auctionOpen = state.turn.stage.type === "auction";
   const onAct = useCallback((type: TurnActionType) => void act(type), [act]);
   const [detailsTile, setDetailsTile] = useState<number | null>(null);
   const onTileAct = useCallback((action: GameAction) => void act(action), [act]);
@@ -55,7 +58,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           rolling={rolling}
           readingCard={card !== null}
           policeComing={van !== null}
-          dialogOpen={buyDialogOpen || card !== null || detailsTile !== null}
+          dialogOpen={buyDialogOpen || auctionOpen || card !== null || detailsTile !== null}
           color={current?.color}
           onAct={onAct}
         />
@@ -67,6 +70,16 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
         )}
 
         {buyDialogOpen && <BuyDialog state={state} available={available} onAct={onAct} />}
+
+        {auctionOpen && (
+          <AuctionDialog
+            state={state}
+            busy={busy}
+            countdownMs={AUCTION_MS}
+            onBid={(playerId, amount) => void act({ type: "bid", amount }, playerId)}
+            onClose={() => void act({ type: "closeAuction" })}
+          />
+        )}
 
         {card && (
           <CardPopup
