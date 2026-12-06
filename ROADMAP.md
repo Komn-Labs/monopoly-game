@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 6 December 2026.* **34 of 68 steps done.**
+*Updated 6 December 2026.* **35 of 69 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -81,7 +81,12 @@ How we get from today's board demo to a finished online multiplayer game.
   the tile when `closeAuction` arrives, and with no bids the bank keeps it.
   **4.2** done: the browser shows an auction window (the tile, who leads, a
   row of quick-bid buttons for every player, a countdown bar) and closes the
-  auction 8 seconds after the last bid. 308 engine and 156 screen tests pass.
+  auction 8 seconds after the last bid. **4.2b** (added after a playtest)
+  done: declining a tile is now "🔨 Auction it" (a tile nobody buys always goes
+  to auction), bids start at $2 and go up in $2, and the auction window
+  shows only the player in front with the price, three bid buttons (+$2,
+  +$10, +$100) and the tile's rent card. 308 engine and 161 screen tests
+  pass.
 - 🔜 **Next: 4.3 Trading (engine).** Before starting it, write its "How" notes.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
@@ -110,12 +115,17 @@ the turn); Income Tax offers $200 or 10% of the money received since the
 player's last turn, with an ⓘ explaining it but no amount. Prisoners sit
 behind bars on the Jail corner, visitors outside; landing on Go to Jail sends
 a police van with lights and a siren (switch sound off in the footer).
-In an auction every player has a row of bid buttons (+$10, +$50, +$100 on
-top of the highest bid); a button the engine refuses is greyed out, with its
-reason as the tooltip. The highest bid is shown with its bidder, a bar runs
-down 8 seconds and starts again on every new bid, and when it ends (or when
-someone clicks "End the auction now") the highest bidder pays and gets the
-tile; with no bids the tile stays unsold.
+Landing on a tile nobody owns offers Buy or "🔨 Auction it" (no "don't buy":
+a tile that isn't bought goes to auction). The auction window shows the tile
+and its rent card, the player in front with the price (and the last raise,
+"+$10"), a countdown bar with "Closing in 7…", whose bid it is (the next
+player in line, with a "Pass ›" link that hands it to the next one) and three
+buttons that show the price they would make over the raise: $112 / +$2,
+$120 / +$10, $210 / +$100. A button the engine refuses is greyed out, with
+its reason as the tooltip. The bar runs 10 seconds and starts again on every
+new bid, and nothing else ends the auction (no end button): when it runs out
+the highest bidder pays and gets the tile, and with no bid nobody does: the
+tile stays unsold.
 Under the buttons a line says what to do next ("Doubles! Roll again."), and
 Space rolls or ends the turn. A game log of every event is kept (newest
 first, a heading per turn, the last 200 entries) but not shown during play:
@@ -131,7 +141,7 @@ with the same players filled in.
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
-| 4 | Auctions and trading | L | 2 / 5 | Players can bid and trade |
+| 4 | Auctions and trading | L | 3 / 6 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
 | 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
@@ -665,8 +675,8 @@ with the same players filled in.
   runs out; every new `bidPlaced` event restarts it. Until the server owns the
   clock, any player may send `closeAuction`; 6.3 must accept it only from the
   server's own timer, or one player could close an auction early.
-- **Bidding rules** (`AUCTION_MIN_BID` $10, `AUCTION_MIN_RAISE` $10, in
-  `config.ts`): the first bid is at least $10, each next one at least $10 more
+- **Bidding rules** (`AUCTION_MIN_BID` $2, `AUCTION_MIN_RAISE` $2, in
+  `config.ts`; $10 until 4.2b): the first bid is at least $2, each next one at least $2 more
   than the highest; a bid can't be more than the bidder's cash (no bidding into
   debt); the highest bidder can't bid against themselves; the player who
   declined may bid too. Money moves only when the auction closes. Players can't
@@ -732,8 +742,9 @@ with the same players filled in.
     player's quick bids with the engine's refusal reasons, the "Highest bid"
     or reason note under a player's name). Quick bids are +$10, +$50 and +$100
     on the highest bid; there is no typed amount, because 8 seconds is too
-    short to type one. A "Sold! End the auction now" button closes it early.
-    The countdown is in `useLocalGame` (`AUCTION_MS`, 8 s): a timer keyed on
+    short to type one. (4.2b below changed the bid amounts, the layout, the
+    end button and the countdown to 10 s.)
+    The countdown is in `useLocalGame` (`AUCTION_MS`): a timer keyed on
     the stage's highest bid and bidder, so each bid restarts it, and it asks
     the engine for `closeAuction`. `act(action, playerId)` can now act for
     another player, which the bids need. The window stays up while a bid
@@ -748,6 +759,48 @@ with the same players filled in.
     amounts, ignored reasons, no leader, replay ignoring a won tile) fails
     the tests.
   - Achieve: a full auction can be played in the browser.
+- [x] **4.2b Auction polish** *(added after a playtest)*
+  - Build: no "don't buy": a tile that isn't bought goes to auction; a
+    more attractive auction window that shows only the player in front with
+    the price, with bids of 2, 10 and 100. Second playtest round: no
+    "end the auction" button (only the time ends it), no "I'm bidding"
+    choice of player.
+  - How: engine: `AUCTION_MIN_BID` and `AUCTION_MIN_RAISE` go from $10 to $2
+    (the game checker's own copy too). Screen: with auctions on, the decline
+    button says "🔨 Auction it" (`actionLabel`, also the "what next" line);
+    with them off it stays "Don't buy". The window is laid out in two
+    columns after a picture of another game's auction the owner showed (the
+    idea only: our own colours and wording): left the price and the leader
+    and the countdown and the bid buttons, right the tile card.
+  - Done: `dialogs/AuctionDialog.tsx` rebuilt. The tile's name with a chip in
+    its colour; "Current bid" with the leader's round token, the price
+    (popping in on each bid) and the last raise in green beside it; the
+    countdown bar and "Closing in 7… 🔨" (`AUCTION_MS` is now 10 s); a line
+    saying whose bid it is (a round token in their colour, "P1", "MT":
+    `initial()`, and "Player 2's bid"): the next player in line after the
+    leader, or after the player who declined before the first bid
+    (`defaultBidder`); the three buttons bid for them. A small "Pass ›" hands
+    the bid to the next player who can bid (`nextBidder`, screen only: no
+    engine action), so one player who doesn't want to bid can't hold the
+    others up; it is hidden when nobody else can bid. Three buttons show the
+    new price over the raise ($112 / +$2, $120 / +$10, $210 / +$100); a
+    "Player 1 bids $110" line; the tile's own `TileCard` on the right. No
+    player list, no chooser of who bids and no end button: only the countdown
+    closes the auction (`closeAuction` is still sent by the hook). The
+    engine's reason shows under the buttons when nobody can bid. The helper
+    tests (`auctionInfo.test.ts`) were rewritten; deliberate bugs in the
+    screen helpers (wrong raises, ignored reasons, a bidder order that
+    doesn't go round the table or allows the leader, token names) and the
+    engine minimum each failed the tests (and, for the engine one, the
+    checker). Checked in the browser at 1280×800 on a fresh build, with 2
+    and 3 players: "🔨 Auction it" opened the window with no end button or
+    chooser; +$10 by Player 2 and then +$100 by Player 1 (the bidder moved on
+    by itself); in a 3-player game Pass went Player 2 → 3 → 1; the window
+    closed 10 s after the last bid and the leader owned the tile for their
+    bid; with no bid at all the window closed after 10 s and the tile had no
+    owner; no console errors.
+  - Achieve: playing a declined tile into an auction takes no extra
+    decision, the time alone ends it, and the window is easy to read.
 - [ ] **4.3 Trading (engine)**
   - Build: an offer of properties, cash and jail cards both ways; accept,
     decline, counter-offer, cancel. Not allowed: properties in a set with buildings,
@@ -945,7 +998,7 @@ These are the defaults we plan to use. The ones marked *setting* can be changed 
 | Pass Start | +$200; landing exactly on Start +$300 |
 | Income Tax | $200 or 10% (rounded down) of the money received since the end of the player's last turn (not mortgage loans), the player's choice; Luxury Tax $100 |
 | Holiday | Ends the turn; the player misses their next turn, unless they arrived on doubles (then only the extra roll is lost) |
-| Declined property | Goes to auction *(setting)*: bids of at least $10, then at least $10 more than the highest; no bids means the bank keeps it |
+| Declined property | Goes to auction *(setting)*: bids of at least $2, then at least $2 more than the highest; no bids means the bank keeps it; with auctions on there is no "don't buy" |
 | Full colour set | Double base rent *(setting)*; still counts if a tile in the set is mortgaged |
 | Station rent | $25 / $50 / $100 / $200 for 1 / 2 / 3 / 4 stations owned (mortgaged ones count) |
 | Utility rent | 4× dice total with one utility, 10× with both |

@@ -145,15 +145,16 @@ describe("bidding", () => {
 
   it("needs each bid to beat the highest by the minimum raise", () => {
     const { state } = playAs(auctionOnClaytonRow(), "p2", bid(100));
+    const least = 100 + AUCTION_MIN_RAISE;
 
-    expect(minimumBid(state)).toBe(100 + AUCTION_MIN_RAISE);
-    for (const amount of [1, 100, 100 + AUCTION_MIN_RAISE - 1]) {
+    expect(minimumBid(state)).toBe(least);
+    for (const amount of [1, 100, least - 1]) {
       expect(actionRejection(state, "p3", bid(amount))).toEqual({
         code: "notAllowed",
-        reason: `Bid at least $110: $${AUCTION_MIN_RAISE} more than the highest bid`,
+        reason: `Bid at least $${least}: $${AUCTION_MIN_RAISE} more than the highest bid`,
       });
     }
-    expect(playAs(state, "p3", bid(110)).state.turn.stage).toMatchObject({ highBid: 110, highBidderId: "p3" });
+    expect(playAs(state, "p3", bid(least)).state.turn.stage).toMatchObject({ highBid: least, highBidderId: "p3" });
   });
 
   it("allows any amount above the minimum, not just round ones", () => {
@@ -186,10 +187,10 @@ describe("bidding", () => {
 
   it("works out who can still bid from the current highest bid", () => {
     const game = auctionOnClaytonRow();
-    game.players[1]!.cash = 100;
-    const { state } = playAs(game, "p3", bid(95));
+    game.players[1]!.cash = 99;
+    const { state } = playAs(game, "p3", bid(98));
 
-    // p2 has $100 but must bid at least $105 now.
+    // p2 has $99 but must bid at least 98 + AUCTION_MIN_RAISE now.
     expect(availableActions(state, "p2")).toEqual(["closeAuction"]);
     expect(availableActions(state, "p1")).toEqual(["bid", "closeAuction"]);
   });

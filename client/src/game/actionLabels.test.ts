@@ -18,7 +18,8 @@ const jailed = (jailTurns: number): GameState => ({
 describe("actionLabel", () => {
   it("names each action", () => {
     expect(actionLabel("roll", game)).toBe("Roll dice");
-    expect(actionLabel("decline", game)).toBe("Don’t buy");
+    expect(actionLabel("decline", game)).toBe("🔨 Auction it");
+    expect(actionLabel("decline", { ...game, settings: { ...game.settings, auctions: false } })).toBe("Don’t buy");
     expect(actionLabel("payJailFine", game)).toBe("Pay $50 fine");
     expect(actionLabel("useJailCard", game)).toBe("Use jail card");
     expect(actionLabel("endTurn", game)).toBe("End turn");
@@ -112,8 +113,11 @@ describe("nextStep", () => {
 
   it("names the tile waiting to be bought", () => {
     expect(nextStep(at({ stage: { type: "awaitingBuyDecision", tileIndex: tileNamed("Mudbrook") } }))).toBe(
-      "Buy Mudbrook, or leave it.",
+      "Buy Mudbrook, or put it up for auction.",
     );
+    const noAuctions = { ...at({ stage: { type: "awaitingBuyDecision", tileIndex: tileNamed("Mudbrook") } }) };
+    noAuctions.settings = { ...noAuctions.settings, auctions: false };
+    expect(nextStep(noAuctions)).toBe("Buy Mudbrook, or leave it.");
   });
 });
 

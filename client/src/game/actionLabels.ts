@@ -33,7 +33,8 @@ export function actionLabel(type: TurnActionType, state: GameState): string {
       return tile && isOwnable(tile) ? `Buy for ${formatMoney(tile.price)}` : "Buy";
     }
     case "decline":
-      return "Don’t buy";
+      // With auctions on, a tile nobody buys is auctioned: there is no "leave it".
+      return state.settings.auctions ? "🔨 Auction it" : "Don’t buy";
     case "payJailFine":
       return `Pay ${formatMoney(JAIL_FINE)} fine`;
     case "useJailCard":
@@ -74,7 +75,9 @@ export function nextStep(state: GameState): string {
   switch (stage.type) {
     case "awaitingBuyDecision": {
       const tile = BOARD[stage.tileIndex];
-      return `Buy ${tile?.name ?? "this tile"}, or leave it.`;
+      return state.settings.auctions
+        ? `Buy ${tile?.name ?? "this tile"}, or put it up for auction.`
+        : `Buy ${tile?.name ?? "this tile"}, or leave it.`;
     }
     case "auction": {
       const tile = BOARD[stage.tileIndex]?.name ?? "this tile";

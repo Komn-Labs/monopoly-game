@@ -45,7 +45,7 @@ const MAX_MOVE_MS = 2400;
 const VAN_STEP_MS = 85;
 const VAN_PICKUP_MS = 600;
 /** An auction ends this long after the last bid (or its start) unless someone ends it sooner. */
-export const AUCTION_MS = 8000;
+export const AUCTION_MS = 10000;
 /** A drawn card stays up this long unless the player clicks OK first. */
 export const CARD_MS = 6000;
 

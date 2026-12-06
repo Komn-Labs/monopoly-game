@@ -47,7 +47,7 @@ Entry points (all exported from `@game/shared`):
 | `actionTiles(state, playerId, type)` | The tiles a tile action (`build`, `sellBuilding`, `mortgage`, `unmortgage`) is allowed on now, from the same checks |
 | `isTileActionType`, `isAuctionActionType`, `isTurnActionType` | Tell the three kinds of action apart (`TILE_ACTION_TYPES`, `AUCTION_ACTION_TYPES`, `TURN_ACTION_TYPES`) |
 | `minimumBid(state)`, `pendingAuction(state)` | The least the next bid can be, and the auction in progress (tile, highest bid, leader), or null |
-| `AUCTION_MIN_BID`, `AUCTION_MIN_RAISE` | $10 for the first bid; each next bid at least $10 more than the highest |
+| `AUCTION_MIN_BID`, `AUCTION_MIN_RAISE` | $2 for the first bid; each next bid at least $2 more than the highest |
 | `actionRejection(state, playerId, action)` | Why an action isn't allowed now (`{ code, reason }`), or null: the same checks as `applyAction`, to explain a disabled button |
 | `getCurrentPlayer`, `getPlayer`, `getProperty`, `ownedTiles`, `activePlayers` | Lookups (`shared/src/selectors.ts`) |
 | `MAX_JAIL_ROLLS`, `MAX_DOUBLES` | Failed rolls allowed in jail (3); doubles in a row that send you to jail (3) |
@@ -210,7 +210,7 @@ board and in the panel (`game/fullSets.ts`, `game/useNewFullSets.ts`).
 `GameLog.tsx` (newest first, a heading per turn) is not shown during play; the
 log is kept and saved for the winner screen (step 5.4). `client/src/game/format.ts` formats money (`$1,500`, `−$40`).
 
-`client/src/dialogs/`: `AuctionDialog.tsx` (the auction: tile, leader, a row of quick-bid buttons per player, a countdown bar; amounts and refusals from `auctionInfo.ts`), `BuyDialog.tsx` (opens when the engine waits for a buy
+`client/src/dialogs/`: `AuctionDialog.tsx` (the auction: the player in front with the price, a countdown, whose bid it is with a Pass link, three raise buttons, the tile card; amounts, refusals and the next bidder from `auctionInfo.ts`; only the countdown ends it, there is no end button), `BuyDialog.tsx` (opens when the engine waits for a buy
 decision and no events are playing), `manageInfo.ts`
 (the current player's tiles and their build, sell and mortgage buttons), `TileDetails.tsx` (opens on a click on a
 tile or a property card; on the current player's own tile it also shows that
@@ -240,7 +240,7 @@ words what stands on a tile for labels and tooltips.
   `CARD_MS`) before playing the events after it, so the card is read before
   its effect.
 - **The auction countdown.** While the stage is `auction` the hook runs a timer
-  (`AUCTION_MS`, 8 s) keyed on the stage's highest bid and bidder: each new
+  (`AUCTION_MS`, 10 s) keyed on the stage's highest bid and bidder: each new
   bid restarts it, and when it ends the hook sends `closeAuction`. The engine
   has no clock. `act(action, playerId)` lets anyone bid, because on one screen
   every player has their own bid buttons.

@@ -77,7 +77,6 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
             busy={busy}
             countdownMs={AUCTION_MS}
             onBid={(playerId, amount) => void act({ type: "bid", amount }, playerId)}
-            onClose={() => void act({ type: "closeAuction" })}
           />
         )}
 
