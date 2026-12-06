@@ -3,6 +3,7 @@ import { HOTEL, type Player, type PropertyState, type Tile as TileData } from "@
 import type { Heading } from "../game/policeVan.js";
 import { tilePlacement } from "./layout.js";
 import { PoliceVan } from "./PoliceVan.js";
+import { RobberIcon } from "./RobberIcon.js";
 import { GROUP_COLORS, propertyStatus, tileCaption, tileIcon } from "./theme.js";
 
 interface TileProps {
@@ -78,7 +79,7 @@ export function Tile({ tile, players, currentPlayerId, owner, property, onClick,
             </div>
           )}
           <div className="tile__body">
-            {icon && <span className="tile__icon">{icon}</span>}
+            {tile.type === "goToJail" ? <RobberIcon /> : icon && <span className="tile__icon">{icon}</span>}
             <span className="tile__name">{tile.name}</span>
             {caption && <span className={`tile__caption ${mortgaged ? "tile__caption--mortgaged" : ""}`}>{caption}</span>}
           </div>

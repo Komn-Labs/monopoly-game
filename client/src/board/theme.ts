@@ -20,7 +20,7 @@ export function tileIcon(tile: Tile): string | null {
     case "holiday":
       return "🏖️";
     case "goToJail":
-      return "🚨";
+      return "🚓"; // The board draws a robber instead (RobberIcon); this is for text.
     case "station":
       return "🚆";
     case "utility":

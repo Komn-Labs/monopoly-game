@@ -289,33 +289,21 @@ body {
   background: #e6f3fb;
 }
 
-/* Go to Jail: a dark, dangerous-looking tile inside warning tape. */
+/* Go to Jail: a plain corner with a drawn robber. */
 .tile--goToJail {
-  background: radial-gradient(circle at 50% 40%, #6b1414, #1c0909 75%);
-  color: #fff;
-}
-
-.tile--goToJail::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 0.45em solid transparent;
-  border-image: repeating-linear-gradient(45deg, #f3d02c 0 0.5em, #1f2330 0.5em 1em) 12;
-  pointer-events: none;
+  background: #eef0f4;
 }
 
 .tile--goToJail .tile__name {
-  color: #ffd54a;
-  text-shadow: 0 2px 0 #000;
+  color: #8a1c1c;
 }
 
-.tile--goToJail .tile__caption {
-  color: #ffb4b4;
-  font-weight: 700;
-}
-
-.tile--goToJail .tile__icon {
-  filter: drop-shadow(0 0 0.25em rgb(255 60 60 / 0.9));
+/* Drawn icons sit like the emoji ones. */
+.tile__icon--drawn {
+  display: block;
+  margin: 0 auto;
+  width: 1.25em;
+  height: 1.25em;
 }
 
 /* ---------- The Jail corner: a barred cell for prisoners, "just visiting" outside it ---------- */

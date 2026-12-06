@@ -67,7 +67,7 @@ How we get from today's board demo to a finished online multiplayer game.
   they received since their last turn, and the two taxes and the Jail corner
   have their own icons. **3.8** (also from the playtest) done: the Jail
   corner has a barred cell for prisoners with visitors outside it, the Go to
-  Jail tile looks dangerous, and landing on it sends a police van with
+  Jail tile shows a drawn robber, and landing on it sends a police van with
   flashing lights and a siren to fetch the player. 273 engine and 144 screen
   tests pass.
 - 🧪 **Game checker** (added between 3.1 and 3.2): `npm run check:games`
@@ -568,7 +568,7 @@ with the same players filled in.
     the browser.
 - [x] **3.8 Jail corner and police van** *(added after a playtest)*
   - Build: prisoners drawn inside a barred cell on the Jail corner, visitors
-    outside it; a Go to Jail tile that looks dangerous; landing on Go to Jail
+    outside it; a simple Go to Jail tile with a robbery feel; landing on Go to Jail
     sends a police van (siren, flashing red and blue lights) from the Jail,
     past Holiday, to the player, and back to the Jail with them.
   - How: screen only; the engine already sends the player to jail
@@ -578,8 +578,10 @@ with the same players filled in.
   - Done: `board/Tile.tsx` draws the Jail corner as a cell (64% of the tile,
     in the corner nearest the centre) with bars in front of the prisoners'
     pieces, "Just visiting" outside with the visitors' pieces, and a label
-    such as "Jail: Green in jail, Blue just visiting". Go to Jail: dark red,
-    inside yellow and black warning tape, 🚨, "Straight to jail".
+    such as "Jail: Green in jail, Blue just visiting". Go to Jail: a plain
+    light corner with a drawn masked robber holding a bag of money
+    (`board/RobberIcon.tsx`) and "Straight to jail" (a first dark, taped
+    look was too much for the owner).
     `board/PoliceVan.tsx` is a drawn van (blinking red and blue light bar,
     barred back window showing the prisoner's colour) turned to the way it
     drives; `game/policeVan.ts` works out the route and headings (tested);
