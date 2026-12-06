@@ -36,6 +36,9 @@ const STORAGE_KEY = "boardGame.localGame";
 const LOG_KEY = "boardGame.localGame.log";
 const SAVE_VERSION = 1;
 
+/** Settings the screen forces until step 4.2 (the auction panel). */
+const SCREEN_SETTINGS = { auctions: false };
+
 const ROLL_MS = 600;
 const FLICKER_MS = 80;
 const STEP_MS = 160;
@@ -105,7 +108,8 @@ function urlSeed(): string | null {
 /** A new game for these players. Throws `GameSetupError` if the engine refuses them. */
 function newGame(players: NewPlayer[]): SavedGame {
   const seed = urlSeed() ?? randomSeed();
-  return { version: SAVE_VERSION, seed, state: createGame({ players, seed }) };
+  // Auctions are off on screen until step 4.2 builds the auction panel: declining leaves the tile unsold.
+  return { version: SAVE_VERSION, seed, state: createGame({ players, seed, settings: SCREEN_SETTINGS }) };
 }
 
 /** The saved game, if there is one this version can use and it matches any seed in the URL. */
@@ -125,7 +129,8 @@ function loadSavedGame(): SavedGame | null {
     if (!usable) throw new Error("unexpected format");
     const seed = urlSeed();
     if (seed && seed !== saved.seed) return null;
-    return saved as SavedGame;
+    // A game saved before auctions existed has them switched on by default; the screen can't show one yet.
+    return { ...(saved as SavedGame), state: { ...state!, settings: { ...state!.settings, ...SCREEN_SETTINGS } } };
   } catch (error) {
     console.warn("Discarding a saved game that can't be loaded:", error);
     localStorage.removeItem(STORAGE_KEY);

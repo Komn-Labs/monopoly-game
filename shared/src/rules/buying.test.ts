@@ -12,8 +12,8 @@ const POWER_COMPANY = 12; // utility, $150 — roll [6, 6] (doubles)
 const tile = (index: number) => BOARD[index] as OwnableTile;
 
 /** p1 has rolled [1, 2] from Start and landed on Clayton Row. */
-function onClaytonRow(setup?: (game: GameState) => void): GameState {
-  const game = withRolls(newGame(3), [1, 2]);
+function onClaytonRow(setup?: (game: GameState) => void, settings?: Parameters<typeof newGame>[1]): GameState {
+  const game = withRolls(newGame(3, settings), [1, 2]);
   setup?.(game);
   return play(game, "roll").state;
 }
@@ -97,9 +97,11 @@ describe("buying", () => {
   });
 });
 
-describe("declining", () => {
+describe("declining with auctions off", () => {
+  const noAuctions = { auctions: false };
+
   it("leaves the tile unowned and the cash unchanged", () => {
-    const { state, events } = play(onClaytonRow(), "decline");
+    const { state, events } = play(onClaytonRow(undefined, noAuctions), "decline");
 
     expect(state.players[0]!.cash).toBe(1500);
     expect(state.properties[CLAYTON_ROW]!.owner).toBeNull();
@@ -108,14 +110,14 @@ describe("declining", () => {
   });
 
   it("lets the player roll again after doubles", () => {
-    const { state } = play(withRolls(newGame(3), [3, 3]), "roll", "decline");
+    const { state } = play(withRolls(newGame(3, noAuctions), [3, 3]), "roll", "decline");
 
     expect(state.turn.stage).toEqual({ type: "awaitingRoll" });
   });
 
   it("means the next player to land there is offered it", () => {
     // p1 lands on Clayton Row and declines; p2 rolls [1, 2] to the same tile.
-    const game = withRolls(newGame(3), [1, 2], [1, 2]);
+    const game = withRolls(newGame(3, noAuctions), [1, 2], [1, 2]);
     const { state } = play(game, "roll", "decline", "endTurn", "roll");
 
     expect(state.currentPlayerIndex).toBe(1);

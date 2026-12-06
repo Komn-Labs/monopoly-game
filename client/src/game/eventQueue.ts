@@ -33,7 +33,8 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
       changeBalance(next, event.from, -event.amount);
       changeBalance(next, event.to, event.amount);
       break;
-    case "bought": {
+    case "bought":
+    case "auctionWon": {
       const property = next.properties[event.tileIndex];
       if (property) property.owner = event.playerId;
       break;
@@ -79,6 +80,9 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
       break;
     }
     case "declined":
+    case "auctionStarted":
+    case "bidPlaced":
+    case "auctionUnsold":
     case "rentWaived":
     case "drewCard":
       break;

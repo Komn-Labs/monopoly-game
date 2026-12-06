@@ -76,6 +76,13 @@ export function nextStep(state: GameState): string {
       const tile = BOARD[stage.tileIndex];
       return `Buy ${tile?.name ?? "this tile"}, or leave it.`;
     }
+    case "auction": {
+      const tile = BOARD[stage.tileIndex]?.name ?? "this tile";
+      const leader = state.players.find((p) => p.id === stage.highBidderId);
+      return leader
+        ? `Auction for ${tile}: ${leader.name} leads with ${formatMoney(stage.highBid)}.`
+        : `Auction for ${tile}: no bids yet.`;
+    }
     case "awaitingRoll":
       if (player.inJail) return jailPrompt(player);
       if (doublesCount === MAX_DOUBLES - 1) {

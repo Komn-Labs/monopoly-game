@@ -8,6 +8,7 @@ export * from "./selectors.js";
 export * from "./actions.js";
 export * from "./applyAction.js";
 export { ownsWholeGroup, rentQuote, type RentQuote } from "./rules/rent.js";
+export { minimumBid, pendingAuction, type PendingAuction } from "./rules/auction.js";
 export { MAX_JAIL_ROLLS } from "./rules/jail.js";
 export { MAX_DOUBLES } from "./rules/roll.js";
 export { percentTax, taxChoices } from "./rules/tax.js";

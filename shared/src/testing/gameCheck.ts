@@ -34,6 +34,7 @@ import { CARDS, CARD_DECKS, JAIL_CARD_ID, type CardDeck } from "../cards.js";
 import type { GameSettings } from "../config.js";
 import { createGame } from "../createGame.js";
 import { nextRandom, seedRng } from "../rng.js";
+import { minimumBid } from "../rules/auction.js";
 import { rentQuote } from "../rules/rent.js";
 import { MAX_DOUBLES } from "../rules/roll.js";
 import type { GameState, PlayerId } from "../types.js";
@@ -49,6 +50,10 @@ const EVENTS: Record<GameEvent["type"], string> = {
   payment: "money changes hands",
   bought: "a tile is bought",
   declined: "a tile is declined",
+  auctionStarted: "a declined tile goes up for auction",
+  bidPlaced: "a bid is placed",
+  auctionWon: "an auction is won",
+  auctionUnsold: "an auction ends with no bids",
   built: "a house is built",
   soldBuilding: "a house is sold back",
   mortgaged: "a tile is mortgaged",
@@ -75,6 +80,7 @@ const PAYMENTS: Record<PaymentReason, string> = {
   buildingSale: "selling a house or hotel back",
   mortgage: "getting cash for a mortgage",
   unmortgage: "paying off a mortgage",
+  auction: "paying for a tile won at auction",
 };
 
 const JAIL_REASONS: Record<JailReason, string> = {
@@ -116,6 +122,10 @@ export const FEATURES: ReadonlyMap<string, string> = new Map([
   ["tax:flat", "choosing the flat Income Tax"],
   ["tax:percent", "choosing the percent Income Tax"],
   ["wentOnHoliday:doubles", "landing on Holiday with doubles (no turn missed)"],
+  ["declined:noAuction", "declining a tile with auctions off (it stays with the bank)"],
+  ["bidPlaced:outbid", "a bid that beats an earlier bid"],
+  ["bidPlaced:byDecliner", "the player who declined bidding at the auction"],
+  ["auctionWon:byOther", "someone else winning the auction"],
 ]);
 
 /**
@@ -183,6 +193,9 @@ const NOT_INCOME: ReadonlySet<PaymentReason> = new Set(["mortgage"]);
 const LUXURY_TAX = 100;
 const HOLIDAY_INDEX = BOARD.findIndex((tile) => tile.type === "holiday");
 
+/** Auctions: the first bid is at least $10, each next bid at least $10 more. */
+const AUCTION = { minBid: 10, minRaise: 10 };
+
 /** Actions where a player chooses to spend: each needs the cash, so it never leaves them below $0. */
 const SPENDING: ReadonlySet<string> = new Set(["buy", "build", "unmortgage", "payJailFine"]);
 
@@ -212,6 +225,7 @@ export function standardPlans(seed: string, turns = 400): GamePlan[] {
   const plans: GamePlan[] = [];
   for (const players of [2, 3, 4, 5, 6]) plans.push({ name: `${players} players`, seed, players, turns });
   plans.push({ name: "4 players · house rules", seed, players: 4, turns, settings: HOUSE_RULES });
+  plans.push({ name: "3 players · no auctions", seed, players: 3, turns, settings: { auctions: false } });
   plans.push({ name: "3 players · colour sets", seed, players: 3, turns, sets: ["brown", "lightBlue", "pink"] });
   plans.push({
     name: "4 players · colour sets",
@@ -256,7 +270,28 @@ export function randomAction(state: GameState, playerId: PlayerId, random: () =>
   const types = availableActions(state, playerId);
   if (types.length === 0) return null;
   const type = pick(types);
-  return isTileActionType(type) ? { type, tileIndex: pick(actionTiles(state, playerId, type)) } : { type };
+  if (type === "bid") {
+    // Any amount from the least allowed up to the player's cash (at most $120 above the least).
+    const least = minimumBid(state)!;
+    const most = Math.min(state.players.find((p) => p.id === playerId)!.cash, least + 120);
+    return { type, amount: least + Math.floor(random() * (most - least + 1)) };
+  }
+  return isTileActionType(type) ? { type, tileIndex: pick(actionTiles(state, playerId, type)) } : ({ type } as GameAction);
+}
+
+/**
+ * Who acts next, with what: the current player, except in an auction, where
+ * any player still in the game may bid or close it. Null when nobody can act.
+ */
+export function randomStep(state: GameState, random: () => number): Step | null {
+  const current = state.players[state.currentPlayerIndex]!;
+  const candidates =
+    state.turn.stage.type === "auction" ? state.players.filter((p) => !p.bankrupt) : [current];
+  const actors = candidates.filter((p) => availableActions(state, p.id).length > 0);
+  if (actors.length === 0) return null;
+  const actor = actors[Math.floor(random() * actors.length)]!;
+  const action = randomAction(state, actor.id, random);
+  return action && { playerId: actor.id, action };
 }
 
 // ---------------------------------------------------------------------------
@@ -307,13 +342,13 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
   }
 
   while (state.turn.number <= plan.turns) {
-    const playerId = state.players[state.currentPlayerIndex]!.id;
-    const action = randomAction(state, playerId, () => nextRandom(choices));
-    if (!action) {
-      fail(null, `${playerId} has nothing to do while the game waits for ${state.turn.stage.type}`);
+    const step = randomStep(state, () => nextRandom(choices));
+    if (!step) {
+      const current = state.players[state.currentPlayerIndex]!.id;
+      fail(null, `${current} has nothing to do while the game waits for ${state.turn.stage.type}`);
       break;
     }
-    const step = { playerId, action };
+    const { playerId, action } = step;
     run.steps.push(step);
 
     const snapshot = JSON.stringify(state);
@@ -374,6 +409,17 @@ function stepFeatures(before: GameState, step: Step, events: GameEvent[]): strin
   const keys: string[] = [];
   if (step.action.type === "payTaxFlat") keys.push("tax:flat");
   if (step.action.type === "payTaxPercent") keys.push("tax:percent");
+  const stage = before.turn.stage;
+  if (step.action.type === "decline" && !events.some((e) => e.type === "auctionStarted")) keys.push("declined:noAuction");
+  if (stage.type === "auction") {
+    if (step.action.type === "bid") {
+      if (stage.highBidderId !== null) keys.push("bidPlaced:outbid");
+      if (step.playerId === before.players[before.currentPlayerIndex]!.id) keys.push("bidPlaced:byDecliner");
+    }
+    if (events.some((e) => e.type === "auctionWon" && e.playerId !== before.players[before.currentPlayerIndex]!.id)) {
+      keys.push("auctionWon:byOther");
+    }
+  }
   events.forEach((event, i) => {
     if (event.type === "payment" && event.reason === "rent" && event.tileIndex !== undefined) {
       if ((before.properties[event.tileIndex]?.buildings ?? 0) > 0) keys.push("rent:withHouses");
@@ -523,6 +569,21 @@ export function checkState(state: GameState): string[] {
       problems.push(`Waiting for a tax choice on ${tile?.name} with ${current?.id} on tile ${current?.position}`);
     }
   }
+  if (stage.type === "auction") {
+    const tile = BOARD[stage.tileIndex];
+    const leader = state.players.find((p) => p.id === stage.highBidderId);
+    if (!tile || !isOwnable(tile) || state.properties[tile.index]?.owner !== null) {
+      problems.push(`Auctioning ${tile?.name ?? stage.tileIndex}, which isn't for sale`);
+    }
+    if (!state.settings.auctions) problems.push("An auction is running with auctions off");
+    if (stage.highBidderId === null) {
+      if (stage.highBid !== 0) problems.push(`No bidder, but a highest bid of $${stage.highBid}`);
+    } else if (!leader || leader.bankrupt) {
+      problems.push(`The highest bidder ${stage.highBidderId} isn't in the game`);
+    } else if (!Number.isInteger(stage.highBid) || stage.highBid < AUCTION.minBid || stage.highBid > leader.cash) {
+      problems.push(`${leader.id} leads at $${stage.highBid} with $${leader.cash}`);
+    }
+  }
   if (stage.type === "awaitingBuyDecision") {
     const tile = BOARD[stage.tileIndex];
     if (!tile || !isOwnable(tile) || state.properties[tile.index]?.owner !== null) {
@@ -574,6 +635,82 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
     }
 
     switch (event.type) {
+      case "declined": {
+        // With auctions on the declined tile goes up for auction at once; with them off it stays with the bank.
+        const started = next?.type === "auctionStarted" && next.tileIndex === event.tileIndex;
+        if (started !== after.settings.auctions) {
+          problems.push(`A tile was declined with auctions ${after.settings.auctions ? "on" : "off"}, auction started: ${started}`);
+        }
+        if (started && (after.turn.stage.type !== "auction" || after.turn.stage.tileIndex !== event.tileIndex)) {
+          problems.push(`An auction started on ${BOARD[event.tileIndex]?.name} but the game doesn't wait for one`);
+        }
+        break;
+      }
+      case "auctionStarted": {
+        const stage = after.turn.stage;
+        if (step.action.type !== "decline") problems.push(`An auction started after ${step.action.type}`);
+        if (stage.type !== "auction" || stage.highBid !== 0 || stage.highBidderId !== null) {
+          problems.push(`A new auction on ${BOARD[event.tileIndex]?.name} isn't empty: ${JSON.stringify(stage)}`);
+        }
+        break;
+      }
+      case "bidPlaced": {
+        const was = before.turn.stage;
+        const now = after.turn.stage;
+        const bidder = before.players.find((p) => p.id === event.playerId);
+        if (was.type !== "auction" || now.type !== "auction") {
+          problems.push("A bid outside an auction");
+          break;
+        }
+        const least = was.highBidderId === null ? AUCTION.minBid : was.highBid + AUCTION.minRaise;
+        if (event.amount < least) problems.push(`A bid of $${event.amount}, below the least ($${least})`);
+        if (event.amount > (bidder?.cash ?? 0)) problems.push(`${event.playerId} bid $${event.amount} with $${bidder?.cash}`);
+        if (was.highBidderId === event.playerId) problems.push(`${event.playerId} outbid themselves`);
+        if (step.action.type !== "bid" || step.action.amount !== event.amount || step.playerId !== event.playerId) {
+          problems.push(`A bid of $${event.amount} by ${event.playerId} came from ${JSON.stringify(step)}`);
+        }
+        if (now.highBid !== event.amount || now.highBidderId !== event.playerId || now.tileIndex !== was.tileIndex) {
+          problems.push(`After a bid of $${event.amount} by ${event.playerId} the auction says ${JSON.stringify(now)}`);
+        }
+        break;
+      }
+      case "auctionWon": {
+        const was = before.turn.stage;
+        const tile = BOARD[event.tileIndex];
+        if (was.type !== "auction" || step.action.type !== "closeAuction") {
+          problems.push(`An auction was won on ${step.action.type}`);
+          break;
+        }
+        if (was.highBidderId !== event.playerId || was.highBid !== event.price || was.tileIndex !== event.tileIndex) {
+          problems.push(`${event.playerId} won ${tile?.name} at $${event.price}, but the auction said ${JSON.stringify(was)}`);
+        }
+        if (before.properties[event.tileIndex]?.owner !== null || after.properties[event.tileIndex]?.owner !== event.playerId) {
+          problems.push(`${event.playerId} won ${tile?.name} but owns it: ${after.properties[event.tileIndex]?.owner}`);
+        }
+        const winner = after.players.find((p) => p.id === event.playerId);
+        if (winner && winner.cash < 0) problems.push(`${event.playerId} won an auction and was left with $${winner.cash}`);
+        if (
+          next?.type !== "payment" ||
+          next.reason !== "auction" ||
+          next.from !== event.playerId ||
+          next.to !== "bank" ||
+          next.amount !== event.price ||
+          next.tileIndex !== event.tileIndex
+        ) {
+          problems.push(`Winning ${tile?.name} wasn't followed by its payment`);
+        }
+        problems.push(...checkAfterAuction(before, after));
+        break;
+      }
+      case "auctionUnsold": {
+        const was = before.turn.stage;
+        if (was.type !== "auction" || was.highBidderId !== null || step.action.type !== "closeAuction") {
+          problems.push(`An auction ended unsold after ${JSON.stringify(step.action)} with ${JSON.stringify(was)}`);
+        }
+        if (after.properties[event.tileIndex]?.owner !== null) problems.push(`${BOARD[event.tileIndex]?.name} has an owner after an unsold auction`);
+        problems.push(...checkAfterAuction(before, after));
+        break;
+      }
       case "bought": {
         const tile = BOARD[event.tileIndex];
         if (after.properties[event.tileIndex]?.owner !== event.playerId) {
@@ -666,6 +803,9 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
           }
           if (event.amount !== expected) problems.push(`${event.reason} paid $${event.amount}, not $${expected}`);
         }
+        if (event.reason === "auction" && step.action.type !== "closeAuction") {
+          problems.push(`An auction payment after ${step.action.type}`);
+        }
         // Taxes: Income Tax only once the player chose how, at the amount chosen.
         if (event.reason === "tax") {
           const tile = event.tileIndex === undefined ? undefined : BOARD[event.tileIndex];
@@ -741,6 +881,15 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
   return problems;
 }
 
+/** When an auction ends the turn goes on as it would have after a plain decline: a roll after doubles, else the end of the turn. */
+function checkAfterAuction(before: GameState, after: GameState): string[] {
+  const current = before.players[before.currentPlayerIndex]!;
+  const expected = before.turn.rollAgain && !current.inJail ? "awaitingRoll" : "awaitingEndTurn";
+  return after.turn.stage.type === expected
+    ? []
+    : [`After an auction the game waits for ${after.turn.stage.type}, not ${expected} (roll again: ${before.turn.rollAgain})`];
+}
+
 /** The current player must have something to do, and nobody else anything. */
 function checkOptions(state: GameState): string[] {
   const problems: string[] = [];
@@ -753,9 +902,21 @@ function checkOptions(state: GameState): string[] {
       problems.push(`${type} is listed or not, but its tiles say otherwise`);
     }
   }
+  const auction = state.turn.stage.type === "auction" ? state.turn.stage : null;
   for (const other of state.players) {
-    if (other.id !== current.id && availableActions(state, other.id).length > 0) {
-      problems.push(`${other.id} can act during ${current.id}'s turn`);
+    if (other.id === current.id && !auction) continue;
+    const actions = availableActions(state, other.id);
+    if (!auction) {
+      if (actions.length > 0) problems.push(`${other.id} can act during ${current.id}'s turn`);
+      continue;
+    }
+    // In an auction every player still in the game may close it, and bid unless they lead or can't afford the least.
+    const least = auction.highBidderId === null ? AUCTION.minBid : auction.highBid + AUCTION.minRaise;
+    const mayBid = !other.bankrupt && other.id !== auction.highBidderId && other.cash >= least;
+    if (actions.includes("closeAuction") === other.bankrupt) problems.push(`${other.id}: closing the auction is ${actions.includes("closeAuction")}`);
+    if (actions.includes("bid") !== mayBid) problems.push(`${other.id} with $${other.cash} may bid: ${mayBid}, the engine says ${actions.includes("bid")}`);
+    if (other.id !== current.id && actions.some((a) => a !== "bid" && a !== "closeAuction")) {
+      problems.push(`${other.id} can do more than bid or close during an auction: ${actions}`);
     }
   }
   return problems;

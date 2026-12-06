@@ -1,7 +1,7 @@
 # How the system works
 
-The state of the code during Phase 3 (game engine done, the browser runs it
-for local play; building, selling and mortgages being added). Update this file
+The state of the code during Phase 4 (game engine done, the browser runs it
+for local play; auctions are in the engine, trading is next). Update this file
 when the design changes.
 
 ## The three parts
@@ -27,7 +27,9 @@ applyAction(state, playerId, action)
 - **action** (`GameAction`) is what a player asks for. *Turn actions* are just
   a type: `roll`, `buy`, `decline`, `payJailFine`, `useJailCard`, `endTurn`.
   *Tile actions* also name a tile: `build`, `sellBuilding`, `mortgage` and
-  `unmortgage`, e.g. `{ type: "mortgage", tileIndex: 5 }`.
+  `unmortgage`, e.g. `{ type: "mortgage", tileIndex: 5 }`. *Auction actions*
+  are `{ type: "bid", amount }` and `closeAuction`; any player still in the
+  game may take them, on or off their turn (`AuctionActionType`).
 - **events** (`GameEvent[]`) say what happened, in order. Screens animate them
   and write the log from them.
 - The input state is never changed. Rules run on a deep copy (`draft`), so a
@@ -43,7 +45,9 @@ Entry points (all exported from `@game/shared`):
 | `applyAction(state, playerId, action)` | The only way to change a game |
 | `availableActions(state, playerId)` | Which actions that player may take now: use it to choose which buttons to show. A tile action is listed when it is allowed on at least one tile |
 | `actionTiles(state, playerId, type)` | The tiles a tile action (`build`, `sellBuilding`, `mortgage`, `unmortgage`) is allowed on now, from the same checks |
-| `isTileActionType`, `isTurnActionType` | Tell the two kinds of action apart (`TILE_ACTION_TYPES`, `TURN_ACTION_TYPES`) |
+| `isTileActionType`, `isAuctionActionType`, `isTurnActionType` | Tell the three kinds of action apart (`TILE_ACTION_TYPES`, `AUCTION_ACTION_TYPES`, `TURN_ACTION_TYPES`) |
+| `minimumBid(state)`, `pendingAuction(state)` | The least the next bid can be, and the auction in progress (tile, highest bid, leader), or null |
+| `AUCTION_MIN_BID`, `AUCTION_MIN_RAISE` | $10 for the first bid; each next bid at least $10 more than the highest |
 | `actionRejection(state, playerId, action)` | Why an action isn't allowed now (`{ code, reason }`), or null: the same checks as `applyAction`, to explain a disabled button |
 | `getCurrentPlayer`, `getPlayer`, `getProperty`, `ownedTiles`, `activePlayers` | Lookups (`shared/src/selectors.ts`) |
 | `MAX_JAIL_ROLLS`, `MAX_DOUBLES` | Failed rolls allowed in jail (3); doubles in a row that send you to jail (3) |
@@ -81,13 +85,20 @@ GameState
 
 ```
 awaitingRoll ──roll──► move and land
-                          ├─ unowned ownable tile ─► awaitingBuyDecision ─buy/decline─┐
+                          ├─ unowned ownable tile ─► awaitingBuyDecision ─buy─────────┐
+                          │                                      └─decline─► (auctions on) auction ─closeAuction─┤
+                          │                                                  (auctions off) ──────────────────────┤
                           ├─ Income Tax ─► awaitingTaxChoice ─payTaxFlat/payTaxPercent─┤
                           └─ anything else ───────────────────────────────────────────┤
                                                                                       ▼
                                rollAgain (doubles, not out of jail)? ─yes─► awaitingRoll
                                                                      └─no──► awaitingEndTurn ─endTurn─► next player
 ```
+
+During the `auction` stage (`{ tileIndex, highBid, highBidderId }`) nobody
+rolls, buys or builds; any player still in the game may `bid` or `closeAuction`.
+The engine has no clock: whoever runs the countdown (the screen now, the server
+later) sends `closeAuction` when it runs out.
 
 Going to jail and landing on Holiday always set `awaitingEndTurn`. A player
 who landed on Holiday without doubles has `onHoliday` set; `endTurn` skips them once (a
@@ -102,7 +113,7 @@ first failure is the rejection:
 1. `invalidAction`: not a known action
 2. `gameOver`
 3. `unknownPlayer`, `bankrupt`
-4. `notYourTurn`
+4. `notYourTurn` (skipped for auction actions, which any player may take)
 5. `wrongStage`: e.g. buying when nothing is for sale
 6. `notAllowed`: the rule's own check, e.g. not enough cash, not in jail
 
@@ -121,6 +132,7 @@ their explanations and the rules always agree.
 | `landing.ts` | `resolveLanding`: what the tile landed on does |
 | `buying.ts` | Offer, buy, decline |
 | `building.ts` | Building houses and hotels (whole set, nothing mortgaged, evenly, cash for the house cost) and selling them back (evenly, half the house cost) |
+| `auction.ts` | Auctions: starting one when a tile is declined, bids (minimum, raise, cash limit), closing it (winner pays the bank and gets the tile, or the bank keeps it) |
 | `mortgage.ts` | Mortgaging an owned tile with no buildings in its set (50% of the price, any cash) and paying it off (55%, needs the cash) |
 | `rent.ts` | Rent for properties (full set, houses, hotel), stations, utilities; waivers |
 | `tax.ts` | Tax tiles (a flat tax, or Income Tax's choice of $200 or 10% of `incomeThisRound`); Holiday (the pot, and missing the next turn unless on doubles) |
@@ -140,8 +152,12 @@ cards), `config.ts` (settings and constants).
 | `turnStarted` | Next player's turn | Highlight that player |
 | `diceRolled` | Dice result, and whether it was doubles | Dice animation |
 | `moved` | From → to; `steps` is negative when moving back | Move the piece tile by tile |
-| `payment` | `from` → `to`, `amount`, `reason` (`passedStart`, `landedOnStart`, `purchase`, `rent`, `tax`, `jailFine`, `card`, `holidayPot`, `building`, `buildingSale`, `mortgage`, `unmortgage`); accounts are player ids, `"bank"` or `"pot"` | Update cash; floating "+$200" / "−$4" |
+| `payment` | `from` → `to`, `amount`, `reason` (`passedStart`, `landedOnStart`, `purchase`, `rent`, `tax`, `jailFine`, `card`, `holidayPot`, `building`, `buildingSale`, `mortgage`, `unmortgage`, `auction`); accounts are player ids, `"bank"` or `"pot"` | Update cash; floating "+$200" / "−$4" |
 | `bought` / `declined` | Ownership decision | Owner marker on the tile |
+| `auctionStarted` | A declined tile goes up for auction (follows `declined`) | Log (the auction panel arrives in 4.2) |
+| `bidPlaced` | `playerId` leads with `amount` | Log; restarts the countdown (4.2) |
+| `auctionWon` | `playerId` owns the tile and pays `price` (a `payment` follows) | Owner marker; log |
+| `auctionUnsold` | No bids: the tile stays with the bank | Log |
 | `built` | A house or hotel went up: the tile's new `buildings` (5 = hotel) and the `cost` | Log; buildings drawn in 3.6 |
 | `soldBuilding` | A house or hotel was sold back: the tile's new `buildings` (a hotel leaves 4) and the `amount` paid | Log; buildings drawn in 3.6 |
 | `mortgaged` / `unmortgaged` | A tile was mortgaged (`amount` paid out) or paid off (`cost`) | Log; greyed out in 3.6 |
@@ -269,4 +285,5 @@ words what stands on a tile for labels and tooltips.
 ## Known gaps (planned)
 
 - Cash can go below $0; Phase 5 adds raising money and bankruptcy.
-- Declining doesn't start an auction yet (Phase 4).
+- The screen keeps auctions switched off until step 4.2 builds the auction panel.
+- Until the server runs the auction countdown (Phase 6), any player may send `closeAuction`.

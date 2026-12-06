@@ -20,7 +20,7 @@ export interface EventDescription {
 
 /**
  * A sentence for the log, or null for events another event already describes
- * (a purchase's payment is told by "bought", a building's by "built" or
+ * (a purchase's payment is told by "bought", an auction's by "auctionWon", a building's by "built" or
  * "soldBuilding", a mortgage's by "mortgaged" or "unmortgaged"). `state`
  * supplies player names.
  */
@@ -49,6 +49,17 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
       return about(event.playerId, `${name(event.playerId)} bought ${tile(event.tileIndex)} for ${money(event.price)}`);
     case "declined":
       return about(event.playerId, `${name(event.playerId)} didn't buy ${tile(event.tileIndex)}`);
+    case "auctionStarted":
+      return { text: `${tile(event.tileIndex)} goes up for auction`, playerId: null };
+    case "bidPlaced":
+      return about(event.playerId, `${name(event.playerId)} bid ${money(event.amount)} for ${tile(event.tileIndex)}`);
+    case "auctionWon":
+      return about(
+        event.playerId,
+        `${name(event.playerId)} won ${tile(event.tileIndex)} at auction for ${money(event.price)}`,
+      );
+    case "auctionUnsold":
+      return { text: `Nobody bid: ${tile(event.tileIndex)} stays with the bank`, playerId: null };
     case "built": {
       const { buildings } = event;
       const what = buildings === HOTEL ? "a hotel" : "a house";
@@ -137,6 +148,7 @@ function describePayment(
 
   switch (reason) {
     case "purchase":
+    case "auction":
     case "building":
     case "buildingSale":
     case "mortgage":
