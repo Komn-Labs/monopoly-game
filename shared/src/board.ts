@@ -49,7 +49,7 @@ export interface TaxTile extends TileBase {
   type: "tax";
   /** The flat amount. */
   amount: number;
-  /** When set, the player chooses: pay `amount`, or this percent of their cash. */
+  /** When set, the player chooses: pay `amount`, or this percent of their income this round. */
   percent?: number;
 }
 

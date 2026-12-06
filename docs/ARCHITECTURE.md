@@ -90,7 +90,7 @@ awaitingRoll ──roll──► move and land
 ```
 
 Going to jail and landing on Holiday always set `awaitingEndTurn`. A player
-who landed on Holiday has `onHoliday` set; `endTurn` skips them once (a
+who landed on Holiday without doubles has `onHoliday` set; `endTurn` skips them once (a
 `turnSkipped` event) and clears it.
 
 ## How an action is checked
@@ -123,10 +123,10 @@ their explanations and the rules always agree.
 | `building.ts` | Building houses and hotels (whole set, nothing mortgaged, evenly, cash for the house cost) and selling them back (evenly, half the house cost) |
 | `mortgage.ts` | Mortgaging an owned tile with no buildings in its set (50% of the price, any cash) and paying it off (55%, needs the cash) |
 | `rent.ts` | Rent for properties (full set, houses, hotel), stations, utilities; waivers |
-| `tax.ts` | Tax tiles (a flat tax, or Income Tax's choice of $200 or 10%); Holiday (the pot, and missing the next turn) |
+| `tax.ts` | Tax tiles (a flat tax, or Income Tax's choice of $200 or 10% of `incomeThisRound`); Holiday (the pot, and missing the next turn unless on doubles) |
 | `jail.ts` | Going to jail, paying the fine, using a jail card |
 | `drawCard.ts` | Drawing a card and applying its effect |
-| `money.ts` | `transfer` and `payFee`: **every cash change goes through here** |
+| `money.ts` | `transfer` and `payFee`: **every cash change goes through here**; also counts each player's `incomeThisRound` |
 | `stage.ts` | What the turn waits for after a move |
 | `turn.ts` | Ending the turn, skipping players on holiday |
 
@@ -146,7 +146,7 @@ cards), `config.ts` (settings and constants).
 | `soldBuilding` | A house or hotel was sold back: the tile's new `buildings` (a hotel leaves 4) and the `amount` paid | Log; buildings drawn in 3.6 |
 | `mortgaged` / `unmortgaged` | A tile was mortgaged (`amount` paid out) or paid off (`cost`) | Log; greyed out in 3.6 |
 | `rentWaived` | No rent: tile mortgaged or owner in jail | Log only |
-| `wentOnHoliday` | Landed on Holiday: the next turn will be skipped | Badge on the player; log |
+| `wentOnHoliday` | Landed on Holiday; `missesNextTurn` (false on doubles) | Badge on the player; log |
 | `turnSkipped` | A player's turn was skipped (back from holiday) | Badge goes; log |
 | `drewCard` | `deck` and `cardId` (text in `CARDS[deck][cardId]`) | Card pop-up **before** the events that follow it |
 | `wentToJail` | `reason`: `threeDoubles`, `goToJailTile`, `card` | Move the piece to Jail; jail badge |

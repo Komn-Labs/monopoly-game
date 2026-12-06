@@ -115,6 +115,7 @@ export const FEATURES: ReadonlyMap<string, string> = new Map([
   ["card:repairs", "a repairs card charging for buildings"],
   ["tax:flat", "choosing the flat Income Tax"],
   ["tax:percent", "choosing the percent Income Tax"],
+  ["wentOnHoliday:doubles", "landing on Holiday with doubles (no turn missed)"],
 ]);
 
 /**
@@ -152,6 +153,9 @@ function featuresOf(event: GameEvent): string[] {
     case "mortgaged":
       if (BOARD[event.tileIndex]?.type !== "property") keys.push("mortgaged:station");
       break;
+    case "wentOnHoliday":
+      if (!event.missesNextTurn) keys.push("wentOnHoliday:doubles");
+      break;
   }
   return keys;
 }
@@ -170,8 +174,12 @@ const expectedSale = (houseCost: number) => Math.floor(houseCost / 2);
 /** Start: $200 for passing it, $300 for landing exactly on it. */
 const PASS_START = 200;
 const LAND_ON_START = 300;
-/** Income Tax: $200, or 10% of cash (rounded down), the player's choice. Luxury Tax: $100. */
-const INCOME_TAX = { flat: 200, percent: (cash: number) => Math.max(0, Math.floor(cash / 10)) };
+/**
+ * Income Tax: $200, or 10% (rounded down) of the money received since the end
+ * of the player's last turn (not mortgage loans), the player's choice. Luxury Tax: $100.
+ */
+const INCOME_TAX = { flat: 200, percent: (income: number) => Math.max(0, Math.floor(income / 10)) };
+const NOT_INCOME: ReadonlySet<PaymentReason> = new Set(["mortgage"]);
 const LUXURY_TAX = 100;
 const HOLIDAY_INDEX = BOARD.findIndex((tile) => tile.type === "holiday");
 
@@ -286,6 +294,8 @@ export type ExtraCheck = (before: GameState, step: Step, after: GameState, event
 export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
   let state = startGame(plan);
   const choices = { rng: seedRng(`${plan.seed}/choices`) };
+  // The checker's own count of each player's income this round, from the payments.
+  const income = new Map(state.players.map((p) => [p.id, 0]));
   const run: GameRun = { plan, state, steps: [], seen: new Map(), problems: [] };
   const fail = (step: Step | null, message: string) =>
     run.problems.push({ actionNumber: run.steps.length, turn: state.turn.number, step, message });
@@ -318,8 +328,18 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
       fail(step, `The action was offered but rejected (${result.code}): ${result.reason}`);
       break;
     }
+    if (action.type === "endTurn") income.set(playerId, 0);
+    for (const event of result.events) {
+      if (event.type === "payment" && income.has(event.to) && !NOT_INCOME.has(event.reason)) {
+        income.set(event.to, income.get(event.to)! + event.amount);
+      }
+    }
+    const incomeProblems = result.state.players
+      .filter((p) => p.incomeThisRound !== income.get(p.id))
+      .map((p) => `${p.id}'s income this round is $${p.incomeThisRound}, the payments say $${income.get(p.id)}`);
     const problems = [
       ...(JSON.stringify(state) !== snapshot ? ["applyAction changed the state it was given"] : []),
+      ...incomeProblems,
       ...checkStep(state, step, result.state, result.events),
       ...(extraCheck?.(state, step, result.state, result.events) ?? []),
     ];
@@ -526,10 +546,10 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
 
   // Choosing how to pay Income Tax pays it (nothing on 10% of $0 or less).
   if (step.action.type === "payTaxFlat" || step.action.type === "payTaxPercent") {
-    const cash = before.players.find((p) => p.id === step.playerId)?.cash ?? 0;
-    const owed = step.action.type === "payTaxFlat" ? INCOME_TAX.flat : INCOME_TAX.percent(cash);
+    const earned = before.players.find((p) => p.id === step.playerId)?.incomeThisRound ?? 0;
+    const owed = step.action.type === "payTaxFlat" ? INCOME_TAX.flat : INCOME_TAX.percent(earned);
     const paid = events.filter((e) => e.type === "payment" && e.reason === "tax").length;
-    if (paid !== (owed > 0 ? 1 : 0)) problems.push(`${step.action.type} with $${cash} made ${paid} tax payments`);
+    if (paid !== (owed > 0 ? 1 : 0)) problems.push(`${step.action.type} on $${earned} income made ${paid} tax payments`);
   }
 
   events.forEach((event, i) => {
@@ -653,7 +673,9 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
           let expected: number | undefined;
           if (tile?.name === "Luxury Tax") expected = LUXURY_TAX;
           else if (tile?.name === "Income Tax" && step.action.type === "payTaxFlat") expected = INCOME_TAX.flat;
-          else if (tile?.name === "Income Tax" && step.action.type === "payTaxPercent") expected = INCOME_TAX.percent(payer?.cash ?? 0);
+          else if (tile?.name === "Income Tax" && step.action.type === "payTaxPercent") {
+            expected = INCOME_TAX.percent(payer?.incomeThisRound ?? 0);
+          }
           if (event.amount !== expected) {
             problems.push(`Tax on ${tile?.name} was $${event.amount} after ${step.action.type}, expected $${expected}`);
           }
@@ -692,7 +714,13 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
       }
       case "wentOnHoliday": {
         const p = after.players.find((pl) => pl.id === event.playerId);
-        if (!p?.onHoliday || p.position !== HOLIDAY_INDEX) problems.push(`${event.playerId} went on holiday but isn't`);
+        if (p?.position !== HOLIDAY_INDEX) problems.push(`${event.playerId} went on holiday on tile ${p?.position}`);
+        // Doubles only cancel the extra roll; any other roll also costs the next turn.
+        const roll = after.turn.lastRoll;
+        const doubles = roll !== null && roll[0] === roll[1];
+        if (event.missesNextTurn === doubles || p?.onHoliday !== event.missesNextTurn) {
+          problems.push(`Holiday after ${JSON.stringify(roll)}: misses next turn ${event.missesNextTurn}, on holiday ${p?.onHoliday}`);
+        }
         if (after.turn.stage.type !== "awaitingEndTurn") problems.push(`A holiday didn't end ${event.playerId}'s turn`);
         break;
       }

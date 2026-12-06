@@ -68,13 +68,13 @@ export function tileExplanation(tile: Tile, view: GameState): string {
     case "holiday":
       return view.settings.holidayPot
         ? `Land here to collect the Holiday pot: every tax, fine and card fee paid so far. It holds ${formatMoney(view.holidayPot)} now. ` +
-            "Your turn ends there and you miss your next turn."
-        : "Time off: landing here ends your turn and you miss your next turn.";
+            "Your turn ends there and you miss your next turn (on doubles, you only lose the extra roll)."
+        : "Time off: landing here ends your turn and you miss your next turn. On doubles, you only lose the extra roll.";
     case "goToJail":
       return `Go straight to jail. You don't pass Start, so you don't collect ${formatMoney(PASS_START_BONUS)}.`;
     case "tax":
       return tile.percent !== undefined
-        ? `Pay ${formatMoney(tile.amount)} or ${tile.percent}% of your cash ${fees}: you choose.`
+        ? `Pay ${formatMoney(tile.amount)}, or ${tile.percent}% of the money you received since your last turn, ${fees}: you choose.`
         : `Pay ${formatMoney(tile.amount)} ${fees}.`;
     case "chance":
     case "chest":

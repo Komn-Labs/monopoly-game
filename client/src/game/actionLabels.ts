@@ -46,7 +46,7 @@ export function actionLabel(type: TurnActionType, state: GameState): string {
     }
     case "payTaxPercent": {
       const choices = taxChoices(state, getCurrentPlayer(state));
-      return choices ? `Pay 10% (${formatMoney(choices.percent)})` : "Pay 10%";
+      return choices ? `Pay ${choices.rate}% of income (${formatMoney(choices.percent)})` : "Pay the percent";
     }
   }
 }
@@ -86,12 +86,24 @@ export function nextStep(state: GameState): string {
       const tile = BOARD[stage.tileIndex];
       const choices = taxChoices(state, player);
       if (!tile || tile.type !== "tax" || !choices) return "Pay the tax.";
-      const cheaper = choices.percent < choices.flat ? "10% is cheaper" : choices.percent > choices.flat ? `${formatMoney(choices.flat)} is cheaper` : "both cost the same";
-      return `${tile.name}: pay ${formatMoney(choices.flat)} or ${tile.percent}% of your cash (${formatMoney(choices.percent)}); ${cheaper}.`;
+      const cheaper =
+        choices.percent < choices.flat
+          ? `${choices.rate}% is cheaper`
+          : choices.percent > choices.flat
+            ? `${formatMoney(choices.flat)} is cheaper`
+            : "both cost the same";
+      return (
+        `${tile.name}: pay ${formatMoney(choices.flat)}, or ${choices.rate}% of the ${formatMoney(choices.income)} ` +
+        `you received since your last turn (${formatMoney(choices.percent)}); ${cheaper}.`
+      );
     }
     case "awaitingEndTurn":
       if (player.inJail) return "You're in jail now. End your turn.";
       if (player.onHoliday) return "You're on holiday: your next turn is skipped. End your turn.";
+      const roll = state.turn.lastRoll;
+      if (BOARD[player.position]?.type === "holiday" && roll && roll[0] === roll[1]) {
+        return "Holiday: your doubles are cancelled, but you don't miss a turn. End your turn.";
+      }
       return "Your move is done. End your turn.";
   }
 }

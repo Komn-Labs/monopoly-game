@@ -1,5 +1,6 @@
 import type { GameEvent } from "../actions.js";
 import { BOARD, type TaxTile } from "../board.js";
+import { isDoubles } from "../movement.js";
 import type { GameState, Player } from "../types.js";
 import { payFee, transfer } from "./money.js";
 import { stageAfterMove } from "./stage.js";
@@ -22,36 +23,43 @@ export function pendingTax(state: GameState): TaxTile | null {
   return tile?.type === "tax" ? tile : null;
 }
 
-/** `percent` of `cash`, rounded down; nothing on $0 or less. */
-export function percentTax(cash: number, percent: number): number {
-  return Math.max(0, Math.floor((cash * percent) / 100));
+/** `percent` of `income`, rounded down; nothing on $0 or less. */
+export function percentTax(income: number, percent: number): number {
+  return Math.max(0, Math.floor((income * percent) / 100));
 }
 
-/** The two amounts the player can choose between on a tax tile with a percent. */
-export function taxChoices(state: GameState, player: Player): { flat: number; percent: number } | null {
+/** The choice on a tax tile with a percent: the flat amount, or the percent of the player's income this round. */
+export function taxChoices(
+  state: GameState,
+  player: Player,
+): { flat: number; percent: number; rate: number; income: number } | null {
   const tile = pendingTax(state);
   if (!tile || tile.percent === undefined) return null;
-  return { flat: tile.amount, percent: percentTax(player.cash, tile.percent) };
+  const income = player.incomeThisRound ?? 0;
+  return { flat: tile.amount, percent: percentTax(income, tile.percent), rate: tile.percent, income };
 }
 
 /** Pay the pending tax the chosen way. Changes `draft` and `player` in place. */
 export function payChosenTax(draft: GameState, player: Player, choice: "flat" | "percent"): GameEvent[] {
   const tile = pendingTax(draft)!;
-  const amount = choice === "flat" ? tile.amount : percentTax(player.cash, tile.percent ?? 0);
+  const amount = choice === "flat" ? tile.amount : percentTax(player.incomeThisRound ?? 0, tile.percent ?? 0);
   draft.turn.stage = stageAfterMove(draft, player);
   return payFee(draft, player, amount, "tax", tile.index);
 }
 
 /**
- * On landing on Holiday: collect the pot (when that setting is on), and the
- * player's next turn is skipped. A holiday ends the turn, even after doubles.
+ * On landing on Holiday: collect the pot (when that setting is on) and the
+ * turn ends. Arriving with doubles only cancels the extra roll; otherwise the
+ * player also misses their next turn.
  */
 export function landOnHoliday(draft: GameState, player: Player, tileIndex: number): GameEvent[] {
   const events = draft.settings.holidayPot
     ? transfer(draft, "pot", player.id, draft.holidayPot, "holidayPot", tileIndex)
     : [];
-  player.onHoliday = true;
+  const { lastRoll } = draft.turn;
+  const missesNextTurn = !(lastRoll && isDoubles(lastRoll));
+  player.onHoliday = missesNextTurn;
   draft.turn.rollAgain = false;
   draft.turn.stage = { type: "awaitingEndTurn" };
-  return [...events, { type: "wentOnHoliday", playerId: player.id }];
+  return [...events, { type: "wentOnHoliday", playerId: player.id, missesNextTurn }];
 }

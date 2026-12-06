@@ -16,7 +16,11 @@ const tax = tileNamed("Income Tax");
 describe("describeEvent", () => {
   it.each<[GameEvent, string]>([
     [{ type: "turnStarted", playerId: "b", turnNumber: 2 }, "Blue's turn"],
-    [{ type: "wentOnHoliday", playerId: "r" }, "Red is on holiday and misses their next turn"],
+    [{ type: "wentOnHoliday", playerId: "r", missesNextTurn: true }, "Red is on holiday and misses their next turn"],
+    [
+      { type: "wentOnHoliday", playerId: "r", missesNextTurn: false },
+      "Red reached Holiday on doubles: no extra roll, but no turn missed",
+    ],
     [{ type: "turnSkipped", playerId: "r" }, "Red's turn is skipped: back from holiday"],
     [{ type: "diceRolled", playerId: "r", dice: [3, 4], doubles: false }, "Red rolled 3 + 4"],
     [{ type: "diceRolled", playerId: "r", dice: [2, 2], doubles: true }, "Red rolled 2 + 2 (doubles!)"],

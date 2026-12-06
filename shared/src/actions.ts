@@ -17,7 +17,7 @@ export type GameAction =
   | { type: "endTurn" }
   /** On Income Tax: pay the flat amount. */
   | { type: "payTaxFlat" }
-  /** On Income Tax: pay the percent of your cash. */
+  /** On Income Tax: pay the percent of your income this round. */
   | { type: "payTaxPercent" }
   /** Build one house on a tile (or a hotel, on a tile with 4 houses). */
   | { type: "build"; tileIndex: number }
@@ -108,8 +108,8 @@ export type GameEvent =
   | { type: "wentToJail"; playerId: PlayerId; reason: JailReason }
   | { type: "stayedInJail"; playerId: PlayerId; failedRolls: number }
   | { type: "leftJail"; playerId: PlayerId; how: LeftJailHow }
-  /** Landed on Holiday: the player's next turn will be skipped. */
-  | { type: "wentOnHoliday"; playerId: PlayerId }
+  /** Landed on Holiday: the turn ends; without doubles the player's next turn will be skipped too. */
+  | { type: "wentOnHoliday"; playerId: PlayerId; missesNextTurn: boolean }
   /** The player's turn was skipped (they were on holiday). */
   | { type: "turnSkipped"; playerId: PlayerId };
 

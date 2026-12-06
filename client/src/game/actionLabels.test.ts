@@ -80,21 +80,32 @@ describe("nextStep", () => {
   });
 
   it("explains the Income Tax choice and which is cheaper", () => {
-    const onTax = (cash: number) =>
+    const onTax = (incomeThisRound: number) =>
       at({ stage: { type: "awaitingTaxChoice", tileIndex: tileNamed("Income Tax") } }, {
         ...game,
-        players: game.players.map((p) => (p.id === "a" ? { ...p, cash } : p)),
+        players: game.players.map((p) => (p.id === "a" ? { ...p, incomeThisRound } : p)),
       });
-    expect(nextStep(onTax(1480))).toBe("Income Tax: pay $200 or 10% of your cash ($148); 10% is cheaper.");
-    expect(nextStep(onTax(2500))).toBe("Income Tax: pay $200 or 10% of your cash ($250); $200 is cheaper.");
-    expect(actionLabel("payTaxFlat", onTax(1480))).toBe("Pay $200");
-    expect(actionLabel("payTaxPercent", onTax(1480))).toBe("Pay 10% ($148)");
+    expect(nextStep(onTax(480))).toBe(
+      "Income Tax: pay $200, or 10% of the $480 you received since your last turn ($48); 10% is cheaper.",
+    );
+    expect(nextStep(onTax(2500))).toBe(
+      "Income Tax: pay $200, or 10% of the $2,500 you received since your last turn ($250); $200 is cheaper.",
+    );
+    expect(actionLabel("payTaxFlat", onTax(480))).toBe("Pay $200");
+    expect(actionLabel("payTaxPercent", onTax(480))).toBe("Pay 10% of income ($48)");
   });
 
   it("says a player on holiday misses their next turn", () => {
     const away = { ...game, players: game.players.map((p) => (p.id === "a" ? { ...p, onHoliday: true } : p)) };
     expect(nextStep(at({ stage: { type: "awaitingEndTurn" } }, away))).toBe(
       "You're on holiday: your next turn is skipped. End your turn.",
+    );
+  });
+
+  it("says doubles onto Holiday only cost the extra roll", () => {
+    const beach = { ...game, players: game.players.map((p) => (p.id === "a" ? { ...p, position: tileNamed("Holiday") } : p)) };
+    expect(nextStep(at({ stage: { type: "awaitingEndTurn" }, lastRoll: [3, 3] }, beach))).toBe(
+      "Holiday: your doubles are cancelled, but you don't miss a turn. End your turn.",
     );
   });
 

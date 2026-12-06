@@ -111,16 +111,20 @@ describe("tileExplanation", () => {
     expect(explain("Jail")).toContain("pay the $50 fine");
     expect(explain("Jail")).toContain("After 3 failed rolls");
     expect(explain("Go to Jail")).toContain("Go straight to jail");
-    expect(explain("Income Tax")).toBe("Pay $200 or 10% of your cash to the bank: you choose.");
+    expect(explain("Income Tax")).toBe("Pay $200, or 10% of the money you received since your last turn, to the bank: you choose.");
     expect(explain("Luxury Tax")).toBe("Pay $100 to the bank.");
     expect(tileExplanation(BOARD.find((t) => t.type === "chance")!, game)).toBe("Draw a Surprise card and do what it says.");
     expect(tileExplanation(BOARD.find((t) => t.type === "chest")!, game)).toBe("Draw a Treasure card and do what it says.");
   });
 
   it("follows the Holiday pot setting", () => {
-    expect(explain("Holiday")).toBe("Time off: landing here ends your turn and you miss your next turn.");
+    expect(explain("Holiday")).toBe(
+      "Time off: landing here ends your turn and you miss your next turn. On doubles, you only lose the extra roll.",
+    );
     expect(explain("Holiday", withPot)).toContain("It holds $350 now.");
-    expect(explain("Income Tax", withPot)).toBe("Pay $200 or 10% of your cash into the Holiday pot: you choose.");
+    expect(explain("Income Tax", withPot)).toBe(
+      "Pay $200, or 10% of the money you received since your last turn, into the Holiday pot: you choose.",
+    );
     expect(explain("Holiday", withPot)).toContain("you miss your next turn");
   });
 });

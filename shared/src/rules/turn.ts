@@ -13,10 +13,13 @@ export function nextActivePlayerIndex(state: GameState): number {
 
 /**
  * Pass the turn to the next player still in the game, skipping (once) anyone
- * on holiday. Changes `state` in place.
+ * on holiday, and start a new round of income for the player whose turn
+ * ended. Changes `state` in place.
  */
 export function endTurn(state: GameState): GameEvent[] {
   const events: GameEvent[] = [];
+  // A new round of income starts for the player whose turn ends.
+  state.players[state.currentPlayerIndex]!.incomeThisRound = 0;
   state.currentPlayerIndex = nextActivePlayerIndex(state);
   // Each skip clears a flag, so this ends.
   for (let player = state.players[state.currentPlayerIndex]!; player.onHoliday; ) {

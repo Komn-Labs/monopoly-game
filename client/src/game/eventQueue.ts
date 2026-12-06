@@ -75,7 +75,7 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
     case "wentOnHoliday":
     case "turnSkipped": {
       const p = player(event.playerId);
-      if (p) p.onHoliday = event.type === "wentOnHoliday";
+      if (p) p.onHoliday = event.type === "wentOnHoliday" && event.missesNextTurn;
       break;
     }
     case "declined":

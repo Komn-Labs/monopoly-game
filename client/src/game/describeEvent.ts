@@ -113,7 +113,12 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
       return about(event.playerId, how[event.how]);
     }
     case "wentOnHoliday":
-      return about(event.playerId, `${name(event.playerId)} is on holiday and misses their next turn`);
+      return about(
+        event.playerId,
+        event.missesNextTurn
+          ? `${name(event.playerId)} is on holiday and misses their next turn`
+          : `${name(event.playerId)} reached Holiday on doubles: no extra roll, but no turn missed`,
+      );
     case "turnSkipped":
       return about(event.playerId, `${name(event.playerId)}'s turn is skipped: back from holiday`);
   }
