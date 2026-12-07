@@ -1,26 +1,47 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { GameState, Player } from "@game/shared";
+import type { GameState, Player, PlayerId } from "@game/shared";
 import { formatChange, formatMoney } from "../game/format.js";
 import { playerBadges } from "./playerSummary.js";
 
+interface PlayerPanelProps {
+  view: GameState;
+  /** The other players' "Trade" buttons: whether they work now, and what they open. Left out, there are none. */
+  trade?: { enabled: boolean; onOpen: (playerId: PlayerId) => void };
+}
+
 /**
  * Everyone in turn order: name, cash and whose turn it is (their properties are
- * in the panel below). Reads the view, so cash moves with each payment.
+ * in the panel below). Reads the view, so cash moves with each payment. Each
+ * other player's card has a Trade button for the player whose turn it is.
  */
-export function PlayerPanel({ view }: { view: GameState }) {
+export function PlayerPanel({ view, trade }: PlayerPanelProps) {
   const currentId = view.players[view.currentPlayerIndex]?.id;
   return (
     <section className="panel" aria-label="Players">
       <ol className="players">
         {view.players.map((player) => (
-          <PlayerCard key={player.id} player={player} current={player.id === currentId} />
+          <PlayerCard
+            key={player.id}
+            player={player}
+            current={player.id === currentId}
+            onTrade={trade && !player.bankrupt && player.id !== currentId ? () => trade.onOpen(player.id) : undefined}
+            tradeEnabled={trade?.enabled ?? false}
+          />
         ))}
       </ol>
     </section>
   );
 }
 
-function PlayerCard({ player, current }: { player: Player; current: boolean }) {
+interface PlayerCardProps {
+  player: Player;
+  current: boolean;
+  /** Opens the trade window with this player; undefined when there is no Trade button on this card. */
+  onTrade?: () => void;
+  tradeEnabled: boolean;
+}
+
+function PlayerCard({ player, current, onTrade, tradeEnabled }: PlayerCardProps) {
   const change = useCashChange(player.cash);
   const badges = playerBadges(player);
   const classes = ["player", current && "player--current", player.bankrupt && "player--bankrupt"];
@@ -48,6 +69,19 @@ function PlayerCard({ player, current }: { player: Player; current: boolean }) {
           {formatMoney(player.cash)}
         </span>
       </div>
+
+      {onTrade && (
+        <button
+          type="button"
+          className="player__trade"
+          disabled={!tradeEnabled}
+          title={tradeEnabled ? `Offer ${player.name} a trade` : "You can offer a trade before you roll or at the end of your turn"}
+          aria-label={`Trade with ${player.name}`}
+          onClick={onTrade}
+        >
+          ⇄ Trade
+        </button>
+      )}
 
       {badges.length > 0 && (
         <div className="player__badges">

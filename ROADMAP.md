@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 7 December 2026.* **36 of 69 steps done.**
+*Updated 7 December 2026.* **37 of 69 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -90,9 +90,13 @@ How we get from today's board demo to a finished online multiplayer game.
   jail cards for tiles, cash and jail cards (before rolling or at the end of
   the turn); the game then waits for the answer: accept, decline, answer with
   an offer of their own, or (for the one who offered) cancel. Accepting moves
-  everything at once. The log tells each step. 348 engine and 176 screen
-  tests pass.
-- 🔜 **Next: 4.4 Trade builder screen.**
+  everything at once. The log tells each step. **4.4** done: every other
+  player's card has a "⇄ Trade" button that opens the trade builder: pick
+  the partner, tick what you give and what you ask for (tiles, cash, jail
+  cards) and send the offer; the engine's reason shows when it can't be
+  sent. An offer sent waits with a Withdraw button until 4.5. 348 engine and
+  194 screen tests pass.
+- 🔜 **Next: 4.5 Incoming offer screen.**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -858,11 +862,60 @@ with the same players filled in.
     checker was removing the re-check on accepting, which can't change
     anything while the offer blocks every other action.
   - Achieve: accepting moves everything at once; invalid offers rejected; tested.
-- [ ] **4.4 Trade builder screen**
+- [x] **4.4 Trade builder screen**
   - Build: pick a player, choose what to give and what to get, send the offer.
-  - How: `dialogs/TradeDialog.tsx`, opened from a player's card in the player
-    panel; two columns of the players' tiles, cash and jail cards; the engine's
-    reason shown when the offer can't be sent.
+  - How (written before building):
+    - **Opening it.** Every other player's card in the player panel gets a
+      "⇄ Trade" button. It works when the engine lists `offerTrade` for the
+      player whose turn it is (before rolling or at the end of the turn, not
+      while events play); otherwise it is greyed and says when trading is
+      possible. Only the current player can offer, so the dialog is always
+      "the current player and someone else".
+    - **The dialog** (`dialogs/TradeDialog.tsx`, helpers in
+      `dialogs/tradeInfo.ts` with tests, as for the auction): a row of the
+      other players to pick the partner (the one clicked is chosen; picking
+      another clears what is asked for), then two columns, "Ann gives" and
+      "Ann gets from Bob". Each has a cash box (with +$10, +$50, +$100 and
+      Clear), a jail-card stepper (only for a player holding some) and the
+      player's tiles as small cards grouped like the properties panel, each a
+      toggle. A tile the engine won't allow (a built-on set) is greyed with the
+      engine's own reason as its tooltip.
+    - **Nothing is decided on the screen.** The offer being built is checked by
+      the engine every time it changes (`actionRejection` on the `offerTrade`
+      action) and its reason shows under the columns; "Send offer" stays
+      greyed until there is none. The screen only keeps the draft (which tiles
+      are ticked, the amounts) and words the summary: "Ann gives Mudbrook and
+      $30 and gets North Station".
+    - **Sending** calls `act({ type: "offerTrade", to, give, get })` and closes
+      the dialog. Escape and Cancel close it without sending; a click outside
+      doesn't, so a half-built offer isn't lost.
+    - **After sending** the game waits for the answer screen of 4.5. Until
+      then a small window names the offer and has "Withdraw offer"
+      (`cancelTrade`), so a game is never stuck; 4.5 replaces it.
+  - Done: `dialogs/TradeDialog.tsx`, `dialogs/tradeInfo.ts` (with 18 tests),
+    `dialogs/TradePending.tsx`, a Trade button in `PlayerPanel.tsx` and the
+    wiring in `GameScreen.tsx`. The dialog is sized like the board's other
+    windows (the text had been tiny at first) and the Send button takes the
+    player's colour. `sideText` in `describeEvent.ts` is shared with the
+    window's summary. Deliberate bugs in the helpers (no engine reason, the
+    Trade button always on, a partner switch that keeps what was asked for or
+    clears what is given, unsorted tiles, negative cash, jail cards above
+    what is held, the lock looked up on the wrong side, mortgaged tiles
+    locked, a bankrupt partner listed, a summary with the sides swapped, jail
+    cards ignored by "empty") each failed the tests; the only one that
+    survived was dropping a filter on the player themself, which the list's
+    construction already does. Checked in the browser at 1280×800 on a fresh
+    build, 3 players: the buttons showed on the two other cards; the window
+    opened with Send greyed and "Offer or ask for something"; ticking
+    Mudbrook, North Station (mortgaged), $30 and a jail card gave "Player 1
+    gives Mudbrook, $30 and a jail card and gets North Station" with Send
+    working; $99999 showed the engine's "Player 1 has $1500 and can't give
+    $99999" and greyed Send; switching partner cleared what was asked for;
+    Escape closed it and a reopened window was empty; Send offer closed it,
+    the game saved the offer as a `trade` stage and the Withdraw window
+    brought it back to rolling; with a house on Mudbrook both brown tiles
+    were greyed with the engine's reason; the Trade buttons greyed while
+    the dice rolled; no console errors.
   - Achieve: any valid trade can be put together without mistakes.
 - [ ] **4.5 Incoming offer screen**
   - Build: pop-up showing the offer with Accept, Decline and Counter buttons.
