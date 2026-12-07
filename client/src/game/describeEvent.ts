@@ -79,7 +79,12 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
     case "tradeDeclined":
       return about(event.to, `${name(event.to)} turned down ${name(event.from)}'s offer`);
     case "tradeCancelled":
-      return about(event.from, `${name(event.from)} withdrew the offer to ${name(event.to)}`);
+      return about(
+        event.from,
+        event.reason
+          ? `${name(event.from)}'s offer to ${name(event.to)} was cancelled: ${event.reason}`
+          : `${name(event.from)} withdrew the offer to ${name(event.to)}`,
+      );
     case "built": {
       const { buildings } = event;
       const what = buildings === HOTEL ? "a hotel" : "a house";

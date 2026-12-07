@@ -86,11 +86,6 @@ export function nextStep(state: GameState): string {
         ? `Auction for ${tile}: ${leader.name} leads with ${formatMoney(stage.highBid)}.`
         : `Auction for ${tile}: no bids yet.`;
     }
-    case "trade": {
-      const from = state.players.find((p) => p.id === stage.offer.from)?.name ?? "Someone";
-      const to = state.players.find((p) => p.id === stage.offer.to)?.name ?? "the other player";
-      return `${from} offered ${to} a trade. ${to}: accept, decline or answer with an offer.`;
-    }
     case "awaitingRoll":
       if (player.inJail) return jailPrompt(player);
       if (doublesCount === MAX_DOUBLES - 1) {

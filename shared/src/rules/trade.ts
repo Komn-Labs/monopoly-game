@@ -1,9 +1,10 @@
 /**
  * Trading: one player offers another a swap of tiles, cash and jail cards.
  *
- * An offer is a stage of its own (`trade`), so while it is open nothing else
- * can happen and nothing in it can go stale. The player it is made to accepts,
- * declines or counters; the player who made it may cancel.
+ * An offer waits in `state.offers` while the game carries on; several can wait
+ * at once. The player it is made to accepts, declines or counters; the player
+ * who made it may cancel. After every action, an offer that could no longer be
+ * made is cancelled, so a waiting offer is always one that can be accepted.
  */
 import type { GameEvent } from "../actions.js";
 import { BOARD, groupTiles, isOwnable } from "../board.js";
@@ -11,16 +12,9 @@ import { clonePlain } from "../clone.js";
 import type { GameState, Player, PlayerId, TradeOffer, TradeSide } from "../types.js";
 import { transfer } from "./money.js";
 
-export interface PendingTrade {
-  offer: TradeOffer;
-  /** What the turn goes back to waiting for once the offer is dealt with. */
-  resume: "awaitingRoll" | "awaitingEndTurn";
-}
-
-/** The open offer, if the game is waiting on one. */
-export function pendingTrade(state: GameState): PendingTrade | null {
-  const { stage } = state.turn;
-  return stage.type === "trade" ? { offer: stage.offer, resume: stage.resume } : null;
+/** The waiting offer with this id, or undefined once it is gone. */
+export function findOffer(state: GameState, offerId: number): TradeOffer | undefined {
+  return state.offers.find((offer) => offer.id === offerId);
 }
 
 /** A side with nothing in it. */
@@ -31,7 +25,7 @@ const isEmpty = (side: TradeSide) => side.cash === 0 && side.tiles.length === 0 
 /** Why `giver` can't hand over everything in `side`, or null if they can. */
 function checkSide(state: GameState, giver: Player, side: TradeSide): string | null {
   if (side.cash < 0 || side.jailCards < 0) return "A trade can't contain a negative amount";
-  if (side.cash > giver.cash) return `${giver.name} has $${giver.cash} and can't give $${side.cash}`;
+  if (side.cash > 0 && side.cash > giver.cash) return `${giver.name} has $${giver.cash} and can't give $${side.cash}`;
   if (side.jailCards > giver.jailCards.length) {
     return `${giver.name} has ${giver.jailCards.length} jail card${giver.jailCards.length === 1 ? "" : "s"} and can't give ${side.jailCards}`;
   }
@@ -49,8 +43,9 @@ function checkSide(state: GameState, giver: Player, side: TradeSide): string | n
 }
 
 /**
- * Why `fromId` can't offer `give` for `get` to `toId` now, or null if they can.
- * Checks the people and what each side holds; the turn's stage is checked elsewhere.
+ * Why `fromId` can't offer `give` for `get` to `toId`, or null if they can.
+ * Checks the people and what each side holds; whose turn it is and the turn's
+ * stage are checked elsewhere.
  */
 export function checkOffer(state: GameState, fromId: PlayerId, toId: PlayerId, give: TradeSide, get: TradeSide): string | null {
   const from = state.players.find((p) => p.id === fromId);
@@ -89,47 +84,61 @@ export function tradePartners(state: GameState, playerId: PlayerId): Player[] {
   return ordered.filter((p) => p.id !== playerId && !p.bankrupt);
 }
 
-/** Make the offer: the game now waits for the answer. Changes `draft` in place. */
-export function offerTrade(draft: GameState, player: Player, to: PlayerId, give: TradeSide, get: TradeSide): GameEvent[] {
-  const resume = draft.turn.stage.type === "awaitingRoll" ? "awaitingRoll" : "awaitingEndTurn";
-  const offer: TradeOffer = { from: player.id, to, give: clonePlain(give), get: clonePlain(get) };
-  draft.turn.stage = { type: "trade", offer, resume };
-  return [{ type: "tradeOffered", from: player.id, to, give: clonePlain(give), get: clonePlain(get) }];
+/** Put a new offer on the waiting list. Ids count up, so one is never used twice. Changes `draft` in place. */
+function addOffer(draft: GameState, from: PlayerId, to: PlayerId, give: TradeSide, get: TradeSide): TradeOffer {
+  const offer: TradeOffer = { id: draft.nextOfferId, from, to, give: clonePlain(give), get: clonePlain(get) };
+  draft.nextOfferId += 1;
+  draft.offers.push(offer);
+  return offer;
 }
 
-/** Why `player` can't answer the open offer (accept, decline or counter), or null if they can. */
-export function checkAnswer(state: GameState, player: Player): string | null {
-  const pending = pendingTrade(state);
-  if (!pending) return "There is no trade offer";
-  if (player.id !== pending.offer.to) {
-    const to = state.players.find((p) => p.id === pending.offer.to);
+/** Take an offer off the waiting list. Changes `draft` in place. */
+function removeOffer(draft: GameState, offerId: number): TradeOffer {
+  const offer = findOffer(draft, offerId)!;
+  draft.offers = draft.offers.filter((o) => o !== offer);
+  return offer;
+}
+
+/** Send an offer: it waits for its answer while the game goes on. Changes `draft` in place. */
+export function offerTrade(draft: GameState, player: Player, to: PlayerId, give: TradeSide, get: TradeSide): GameEvent[] {
+  const offer = addOffer(draft, player.id, to, give, get);
+  return [{ type: "tradeOffered", offerId: offer.id, from: player.id, to, give: clonePlain(give), get: clonePlain(get) }];
+}
+
+const GONE = "That offer is no longer waiting";
+
+/** Why `player` can't answer this offer (accept, decline or counter), or null if they can. */
+export function checkAnswer(state: GameState, player: Player, offerId: number): string | null {
+  const offer = findOffer(state, offerId);
+  if (!offer) return GONE;
+  if (player.id !== offer.to) {
+    const to = state.players.find((p) => p.id === offer.to);
     return `Waiting for ${to?.name ?? "the other player"} to answer`;
   }
   return null;
 }
 
 /** Why `player` can't accept: they can't answer, or something in the offer no longer holds. */
-export function checkAccept(state: GameState, player: Player): string | null {
-  const problem = checkAnswer(state, player);
+export function checkAccept(state: GameState, player: Player, offerId: number): string | null {
+  const problem = checkAnswer(state, player, offerId);
   if (problem) return problem;
-  const { offer } = pendingTrade(state)!;
+  const offer = findOffer(state, offerId)!;
   return checkOffer(state, offer.from, offer.to, offer.give, offer.get);
 }
 
-/** Why `player` can't withdraw the open offer, or null if they can. */
-export function checkCancel(state: GameState, player: Player): string | null {
-  const pending = pendingTrade(state);
-  if (!pending) return "There is no trade offer";
-  if (player.id !== pending.offer.from) return "Only the player who made the offer can cancel it";
+/** Why `player` can't withdraw this offer, or null if they can. */
+export function checkCancel(state: GameState, player: Player, offerId: number): string | null {
+  const offer = findOffer(state, offerId);
+  if (!offer) return GONE;
+  if (player.id !== offer.from) return "Only the player who made the offer can cancel it";
   return null;
 }
 
-/** Why `player` can't answer with this counter-offer, or null if they can. */
-export function checkCounter(state: GameState, player: Player, give: TradeSide, get: TradeSide): string | null {
-  const problem = checkAnswer(state, player);
+/** Why `player` can't answer this offer with a counter-offer, or null if they can. */
+export function checkCounter(state: GameState, player: Player, offerId: number, give: TradeSide, get: TradeSide): string | null {
+  const problem = checkAnswer(state, player, offerId);
   if (problem) return problem;
-  const { offer } = pendingTrade(state)!;
-  return checkOffer(state, player.id, offer.from, give, get);
+  return checkOffer(state, player.id, findOffer(state, offerId)!.from, give, get);
 }
 
 /** Hand `side` from `giver` to `receiver`: tiles, jail cards (the first ones held). Changes `draft` in place. */
@@ -138,40 +147,65 @@ function handOver(draft: GameState, giver: Player, receiver: Player, side: Trade
   receiver.jailCards.push(...giver.jailCards.splice(0, side.jailCards));
 }
 
-/** Accept the open offer: everything changes hands at once. Call only after `checkAccept` passes. */
-export function acceptTrade(draft: GameState): GameEvent[] {
-  const { offer, resume } = pendingTrade(draft)!;
+/** Accept an offer: everything changes hands at once. Call only after `checkAccept` passes. */
+export function acceptTrade(draft: GameState, offerId: number): GameEvent[] {
+  const offer = removeOffer(draft, offerId);
   const from = draft.players.find((p) => p.id === offer.from)!;
   const to = draft.players.find((p) => p.id === offer.to)!;
   const events: GameEvent[] = [
-    { type: "tradeAccepted", from: from.id, to: to.id, give: clonePlain(offer.give), get: clonePlain(offer.get) },
+    { type: "tradeAccepted", offerId, from: from.id, to: to.id, give: clonePlain(offer.give), get: clonePlain(offer.get) },
   ];
   events.push(...transfer(draft, from.id, to.id, offer.give.cash, "trade"));
   events.push(...transfer(draft, to.id, from.id, offer.get.cash, "trade"));
   handOver(draft, from, to, offer.give);
   handOver(draft, to, from, offer.get);
-  draft.turn.stage = { type: resume };
   return events;
 }
 
-/** Turn the open offer down. Changes `draft` in place. */
-export function declineTrade(draft: GameState): GameEvent[] {
-  const { offer, resume } = pendingTrade(draft)!;
-  draft.turn.stage = { type: resume };
-  return [{ type: "tradeDeclined", from: offer.from, to: offer.to }];
+/** Turn an offer down. Changes `draft` in place. */
+export function declineTrade(draft: GameState, offerId: number): GameEvent[] {
+  const offer = removeOffer(draft, offerId);
+  return [{ type: "tradeDeclined", offerId, from: offer.from, to: offer.to }];
 }
 
-/** Withdraw the open offer. Changes `draft` in place. */
-export function cancelTrade(draft: GameState): GameEvent[] {
-  const { offer, resume } = pendingTrade(draft)!;
-  draft.turn.stage = { type: resume };
-  return [{ type: "tradeCancelled", from: offer.from, to: offer.to }];
+/** Withdraw an offer. Changes `draft` in place. */
+export function cancelTrade(draft: GameState, offerId: number): GameEvent[] {
+  const offer = removeOffer(draft, offerId);
+  return [{ type: "tradeCancelled", offerId, from: offer.from, to: offer.to }];
 }
 
-/** Answer with a new offer the other way round: the answering player now offers, and the first one answers. */
-export function counterTrade(draft: GameState, player: Player, give: TradeSide, get: TradeSide): GameEvent[] {
-  const { offer, resume } = pendingTrade(draft)!;
-  const counter: TradeOffer = { from: player.id, to: offer.from, give: clonePlain(give), get: clonePlain(get) };
-  draft.turn.stage = { type: "trade", offer: counter, resume };
-  return [{ type: "tradeCountered", from: player.id, to: offer.from, give: clonePlain(give), get: clonePlain(get) }];
+/**
+ * Answer with a new offer the other way round: the answering player now offers,
+ * and the first one answers. The new offer has its own id, so an answer meant
+ * for the old one can't land on it. Changes `draft` in place.
+ */
+export function counterTrade(draft: GameState, offerId: number, give: TradeSide, get: TradeSide): GameEvent[] {
+  const old = removeOffer(draft, offerId);
+  const offer = addOffer(draft, old.to, old.from, give, get);
+  return [
+    {
+      type: "tradeCountered",
+      offerId: offer.id,
+      replaces: old.id,
+      from: offer.from,
+      to: offer.to,
+      give: clonePlain(give),
+      get: clonePlain(get),
+    },
+  ];
+}
+
+/**
+ * Cancel every waiting offer that could no longer be made, with the reason in
+ * the event. `applyAction` runs this after every action. Changes `draft` in place.
+ */
+export function cancelImpossibleOffers(draft: GameState): GameEvent[] {
+  const events: GameEvent[] = [];
+  draft.offers = draft.offers.filter((offer) => {
+    const reason = checkOffer(draft, offer.from, offer.to, offer.give, offer.get);
+    if (reason === null) return true;
+    events.push({ type: "tradeCancelled", offerId: offer.id, from: offer.from, to: offer.to, reason });
+    return false;
+  });
+  return events;
 }

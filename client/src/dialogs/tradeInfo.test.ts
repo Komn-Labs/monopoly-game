@@ -108,14 +108,14 @@ describe("what the engine says", () => {
     expect(tradePartnerList(state, "a").map((p) => p.id)).toEqual(["c"]);
   });
 
-  it("allows the Trade button before rolling, and not in the middle of a buy decision or an open offer", () => {
+  it("allows the Trade button before rolling, also with an offer waiting, and not in the middle of a buy decision", () => {
     const state = game();
     expect(canOfferTrade(state, "a")).toBe(true);
     expect(canOfferTrade(state, "b")).toBe(false);
     const buying = { ...state, turn: { ...state.turn, stage: { type: "awaitingBuyDecision" as const, tileIndex: tileNamed("East Station") } } };
     expect(canOfferTrade(buying, "a")).toBe(false);
     const offered = applyAction(state, "a", { type: "offerTrade", to: "b", give: { cash: 5, tiles: [], jailCards: 0 }, get: { cash: 0, tiles: [], jailCards: 0 } });
-    expect(offered.ok && canOfferTrade(offered.state, "a")).toBe(false);
+    expect(offered.ok && canOfferTrade(offered.state, "a")).toBe(true);
   });
 
   it("gives the engine's reason for an empty offer, too much cash and a tile that isn't theirs", () => {
@@ -187,8 +187,8 @@ describe("the words", () => {
     expect(draftSummary(state, "a", newDraft("b"))).toBe("Ann gives nothing and gets nothing");
   });
 
-  it("tells an open offer", () => {
-    const offer = { from: "a", to: "b", give: { cash: 10, tiles: [], jailCards: 0 }, get: { cash: 0, tiles: [north], jailCards: 0 } };
+  it("tells a waiting offer", () => {
+    const offer = { id: 1, from: "a", to: "b", give: { cash: 10, tiles: [], jailCards: 0 }, get: { cash: 0, tiles: [north], jailCards: 0 } };
     expect(offerText(game(), offer)).toBe("Ann offered Bob a trade: $10 for North Station");
   });
 });

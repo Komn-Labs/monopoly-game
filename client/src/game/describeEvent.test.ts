@@ -155,27 +155,31 @@ describe("describeEvent", () => {
 
     it.each<[GameEvent, string]>([
       [
-        { type: "tradeOffered", from: "r", to: "b", give: side({ tiles: [mud], cash: 30 }), get: side({ tiles: [north] }) },
+        { type: "tradeOffered", offerId: 1, from: "r", to: "b", give: side({ tiles: [mud], cash: 30 }), get: side({ tiles: [north] }) },
         "Red offers Blue a trade: Mudbrook and $30 for North Station",
       ],
       [
-        { type: "tradeOffered", from: "r", to: "b", give: side({ tiles: [mud, north], cash: 5 }), get: side() },
+        { type: "tradeOffered", offerId: 1, from: "r", to: "b", give: side({ tiles: [mud, north], cash: 5 }), get: side() },
         "Red offers Blue a trade: Mudbrook, North Station and $5 for nothing",
       ],
       [
-        { type: "tradeOffered", from: "r", to: "b", give: side({ jailCards: 1 }), get: side({ jailCards: 2 }) },
+        { type: "tradeOffered", offerId: 1, from: "r", to: "b", give: side({ jailCards: 1 }), get: side({ jailCards: 2 }) },
         "Red offers Blue a trade: a jail card for 2 jail cards",
       ],
       [
-        { type: "tradeCountered", from: "b", to: "r", give: side({ cash: 10 }), get: side({ tiles: [mud] }) },
+        { type: "tradeCountered", offerId: 2, replaces: 1, from: "b", to: "r", give: side({ cash: 10 }), get: side({ tiles: [mud] }) },
         "Blue answers with an offer of their own: $10 for Mudbrook",
       ],
       [
-        { type: "tradeAccepted", from: "r", to: "b", give: side({ tiles: [mud] }), get: side({ cash: 80 }) },
+        { type: "tradeAccepted", offerId: 1, from: "r", to: "b", give: side({ tiles: [mud] }), get: side({ cash: 80 }) },
         "Blue accepted: Red gave Mudbrook and got $80",
       ],
-      [{ type: "tradeDeclined", from: "r", to: "b" }, "Blue turned down Red's offer"],
-      [{ type: "tradeCancelled", from: "r", to: "b" }, "Red withdrew the offer to Blue"],
+      [{ type: "tradeDeclined", offerId: 1, from: "r", to: "b" }, "Blue turned down Red's offer"],
+      [{ type: "tradeCancelled", offerId: 1, from: "r", to: "b" }, "Red withdrew the offer to Blue"],
+      [
+        { type: "tradeCancelled", offerId: 1, from: "r", to: "b", reason: "Red doesn't own Mudbrook" },
+        "Red's offer to Blue was cancelled: Red doesn't own Mudbrook",
+      ],
     ])("%j", (event, expected) => {
       expect(text(event)).toBe(expected);
     });
@@ -186,10 +190,10 @@ describe("describeEvent", () => {
 
     it("colours each entry by the player who acted", () => {
       const of = (event: GameEvent) => describeEvent(event, state)?.playerId;
-      expect(of({ type: "tradeOffered", from: "r", to: "b", give: side({ cash: 1 }), get: side() })).toBe("r");
-      expect(of({ type: "tradeAccepted", from: "r", to: "b", give: side({ cash: 1 }), get: side() })).toBe("b");
-      expect(of({ type: "tradeDeclined", from: "r", to: "b" })).toBe("b");
-      expect(of({ type: "tradeCancelled", from: "r", to: "b" })).toBe("r");
+      expect(of({ type: "tradeOffered", offerId: 1, from: "r", to: "b", give: side({ cash: 1 }), get: side() })).toBe("r");
+      expect(of({ type: "tradeAccepted", offerId: 1, from: "r", to: "b", give: side({ cash: 1 }), get: side() })).toBe("b");
+      expect(of({ type: "tradeDeclined", offerId: 1, from: "r", to: "b" })).toBe("b");
+      expect(of({ type: "tradeCancelled", offerId: 1, from: "r", to: "b" })).toBe("r");
     });
   });
 });

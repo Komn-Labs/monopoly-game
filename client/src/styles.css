@@ -2268,7 +2268,81 @@ button.chip:focus-visible {
   color: #6b7285;
 }
 
-.trade-pending {
-  max-width: 28rem;
-  text-align: center;
+/* Waiting offers, between the players and the properties. */
+
+.offers {
+  /* Gives way (and scrolls) before the properties below it are pushed out. */
+  flex: 0 1 auto;
+  min-height: 6rem;
+  max-height: 14rem;
+  display: flex;
+  flex-direction: column;
+  margin: 0 4px;
+  padding: 0.5rem 0.6rem;
+  background: #eef1f6;
+  border-radius: 10px;
+}
+
+.offers__title {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+}
+
+.offers__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  overflow-y: auto;
+}
+
+.offers__item {
+  padding: 0.4rem 0.55rem;
+  background: #fff;
+  border-radius: 8px;
+  border-left: 0.3rem solid var(--player-color);
+  font-size: 0.78rem;
+}
+
+.offers__text {
+  margin: 0;
+}
+
+.offers__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.3rem;
+}
+
+.offers__waiting {
+  color: #6b7285;
+}
+
+.offers__withdraw {
+  font: inherit;
+  font-weight: 700;
+  padding: 0.15rem 0.6rem;
+  color: #1f2330;
+  background: #fff;
+  border: 1.5px solid #6b7285;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.offers__withdraw:hover:not(:disabled) {
+  background: #eef1f6;
+}
+
+.offers__withdraw:focus-visible {
+  outline: 3px solid #2f5bd3;
+  outline-offset: 1px;
+}
+
+.offers__withdraw:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }

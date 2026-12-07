@@ -6,11 +6,11 @@ import { BuyDialog } from "../dialogs/BuyDialog.js";
 import { CardPopup } from "../dialogs/CardPopup.js";
 import { TileDetails } from "../dialogs/TileDetails.js";
 import { TradeDialog } from "../dialogs/TradeDialog.js";
-import { TradePending } from "../dialogs/TradePending.js";
 import { canOfferTrade } from "../dialogs/tradeInfo.js";
 import { Dice } from "../game/Dice.js";
 import { ActionBar } from "../game/ActionBar.js";
 import { AUCTION_MS, CARD_MS, type LocalGamePlaying } from "../game/useLocalGame.js";
+import { OffersPanel } from "../panels/OffersPanel.js";
 import { PlayerPanel } from "../panels/PlayerPanel.js";
 import { PropertiesPanel } from "../panels/PropertiesPanel.js";
 import { useNewFullSets } from "../game/useNewFullSets.js";
@@ -31,9 +31,8 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
   const [detailsTile, setDetailsTile] = useState<number | null>(null);
   // The trade builder: who the Trade button was clicked on, while it is open.
   const [tradeWith, setTradeWith] = useState<PlayerId | null>(null);
-  const tradeStage = state.turn.stage.type === "trade" ? state.turn.stage : null;
   const canTrade = !busy && current !== undefined && canOfferTrade(state, current.id);
-  // The window closes by itself once the engine can't take an offer (say, after one is sent).
+  // The window closes by itself once the engine can't take an offer (say, when the turn moves on).
   const tradeOpen = tradeWith !== null && canTrade && current !== undefined;
   const onTileAct = useCallback((action: GameAction) => void act(action), [act]);
 
@@ -67,7 +66,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           rolling={rolling}
           readingCard={card !== null}
           policeComing={van !== null}
-          dialogOpen={buyDialogOpen || auctionOpen || card !== null || detailsTile !== null || tradeOpen || tradeStage !== null}
+          dialogOpen={buyDialogOpen || auctionOpen || card !== null || detailsTile !== null || tradeOpen}
           color={current?.color}
           onAct={onAct}
         />
@@ -100,15 +99,6 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
               void act(action);
             }}
             onClose={() => setTradeWith(null)}
-          />
-        )}
-
-        {tradeStage && !busy && (
-          <TradePending
-            state={state}
-            offer={tradeStage.offer}
-            busy={busy}
-            onCancel={(playerId) => void act({ type: "cancelTrade" }, playerId)}
           />
         )}
 
@@ -162,6 +152,12 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
       </Board>
       <aside className="side">
         <PlayerPanel view={view} trade={{ enabled: canTrade, onOpen: setTradeWith }} />
+        {/* Withdrawing waits for an auction to end, so its countdown isn't restarted. */}
+        <OffersPanel
+          view={view}
+          waitReason={auctionOpen ? "Wait for the auction to end" : busy ? "Wait for the move to finish" : null}
+          onWithdraw={(offerId, fromId) => void act({ type: "cancelTrade", offerId }, fromId)}
+        />
         {/* The game log is kept (and saved) but shown only when the game ends (step 5.4). */}
         {current && <PropertiesPanel view={view} player={current} busy={busy} newSets={newSets} onTileClick={setDetailsTile} />}
       </aside>

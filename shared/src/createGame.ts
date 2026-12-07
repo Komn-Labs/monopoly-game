@@ -75,6 +75,8 @@ export function createGame({ players, settings: overrides, seed = randomSeed() }
     turn: { number: 1, doublesCount: 0, lastRoll: null, rollAgain: false, stage: { type: "awaitingRoll" } },
     properties,
     holidayPot: 0,
+    offers: [],
+    nextOfferId: 1,
     winnerId: null,
     rng: random.rng,
     decks,
