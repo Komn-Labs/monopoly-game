@@ -1,9 +1,11 @@
-import { useCallback, useState } from "react";
-import type { GameAction, PlayerId, TurnActionType } from "@game/shared";
+import { useCallback, useEffect, useState } from "react";
+import { findOffer, type GameAction, type PlayerId, type TurnActionType } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { AuctionDialog } from "../dialogs/AuctionDialog.js";
 import { BuyDialog } from "../dialogs/BuyDialog.js";
 import { CardPopup } from "../dialogs/CardPopup.js";
+import { OfferDialog } from "../dialogs/OfferDialog.js";
+import { nextPopup } from "../dialogs/offerInfo.js";
 import { TileDetails } from "../dialogs/TileDetails.js";
 import { TradeDialog } from "../dialogs/TradeDialog.js";
 import { canOfferTrade } from "../dialogs/tradeInfo.js";
@@ -19,7 +21,8 @@ import { useServerConnected } from "../socket.js";
 
 export function GameScreen({ game }: { game: LocalGamePlaying }) {
   const connected = useServerConnected();
-  const { state, view, dice, rolling, busy, available, error, seed, card, van, dismissCard, act, leaveGame } = game;
+  const { state, view, dice, rolling, busy, available, error, seed, card, van, dismissCard, news, dismissNews } = game;
+  const { act, leaveGame } = game;
   const [sound, setSound] = useState(soundOn);
   const newSets = useNewFullSets(view);
   const current = view.players[view.currentPlayerIndex];
@@ -35,6 +38,32 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
   // The window closes by itself once the engine can't take an offer (say, when the turn moves on).
   const tradeOpen = tradeWith !== null && canTrade && current !== undefined;
   const onTileAct = useCallback((action: GameAction) => void act(action), [act]);
+
+  // The offer window: which waiting offer it shows, and whether its builder is changing it.
+  const [offerWindow, setOfferWindow] = useState<{ offerId: number; changing: boolean } | null>(null);
+  // Offers already waiting when the screen opens (after a reload) stay in the list; only new ones pop up.
+  const [poppedUpTo, setPoppedUpTo] = useState(() => state.nextOfferId - 1);
+  // Gone from the state (answered, withdrawn or cancelled) means gone from the screen.
+  const openOffer = offerWindow && !auctionOpen ? findOffer(state, offerWindow.offerId) : undefined;
+  const boardClear =
+    !busy && !auctionOpen && !buyDialogOpen && card === null && van === null && detailsTile === null && !tradeOpen && !openOffer;
+
+  const showOffer = useCallback((offerId: number) => {
+    setTradeWith(null);
+    setOfferWindow({ offerId, changing: false });
+    setPoppedUpTo((upTo) => Math.max(upTo, offerId));
+  }, []);
+  const closeOffer = () => setOfferWindow(null);
+  const openBuilder = (playerId: PlayerId) => {
+    closeOffer();
+    setTradeWith(playerId);
+  };
+
+  // A new or changed offer pops up for the player who must answer, once nothing else is in the way.
+  useEffect(() => {
+    const offer = boardClear ? nextPopup(state.offers, poppedUpTo) : undefined;
+    if (offer) showOffer(offer.id);
+  }, [boardClear, state.offers, poppedUpTo, showOffer]);
 
   return (
     <main className="app game">
@@ -66,7 +95,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           rolling={rolling}
           readingCard={card !== null}
           policeComing={van !== null}
-          dialogOpen={buyDialogOpen || auctionOpen || card !== null || detailsTile !== null || tradeOpen}
+          dialogOpen={buyDialogOpen || auctionOpen || card !== null || detailsTile !== null || tradeOpen || openOffer !== undefined}
           color={current?.color}
           onAct={onAct}
         />
@@ -99,6 +128,39 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
               void act(action);
             }}
             onClose={() => setTradeWith(null)}
+          />
+        )}
+
+        {openOffer && !offerWindow?.changing && (
+          <OfferDialog
+            key={openOffer.id}
+            state={state}
+            offer={openOffer}
+            busy={busy}
+            escapeCloses={detailsTile === null}
+            onAnswer={(type, playerId) => {
+              closeOffer();
+              void act({ type, offerId: openOffer.id }, playerId);
+            }}
+            onChange={() => setOfferWindow({ offerId: openOffer.id, changing: true })}
+            onClose={closeOffer}
+          />
+        )}
+
+        {openOffer && offerWindow?.changing && (
+          <TradeDialog
+            key={openOffer.id}
+            state={state}
+            fromId={openOffer.to}
+            initialPartnerId={openOffer.from}
+            answering={openOffer}
+            escapeCloses={detailsTile === null}
+            busy={busy}
+            onSend={(action) => {
+              closeOffer();
+              void act(action, openOffer.to);
+            }}
+            onClose={() => setOfferWindow({ offerId: openOffer.id, changing: false })}
           />
         )}
 
@@ -151,10 +213,13 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
         </p>
       </Board>
       <aside className="side">
-        <PlayerPanel view={view} trade={{ enabled: canTrade, onOpen: setTradeWith }} />
-        {/* Withdrawing waits for an auction to end, so its countdown isn't restarted. */}
+        <PlayerPanel view={view} trade={{ enabled: canTrade, onOpen: openBuilder }} />
+        {/* Offers wait for an auction to end, so no answer restarts its countdown. */}
         <OffersPanel
           view={view}
+          news={news}
+          onDismissNews={dismissNews}
+          onOpen={showOffer}
           waitReason={auctionOpen ? "Wait for the auction to end" : busy ? "Wait for the move to finish" : null}
           onWithdraw={(offerId, fromId) => void act({ type: "cancelTrade", offerId }, fromId)}
         />

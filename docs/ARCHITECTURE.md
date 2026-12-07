@@ -1,7 +1,7 @@
 # How the system works
 
-The state of the code during Phase 4 (game engine done, the browser runs it
-for local play; auctions work in the engine and on screen, trading works in the engine, and on screen an offer can be sent and withdrawn; answering one is next). Update this file
+The state of the code after Phase 4 (game engine done, the browser runs it
+for local play; auctions and trading work in the engine and on screen; debt, bankruptcy and winning are next). Update this file
 when the design changes.
 
 ## The three parts
@@ -243,7 +243,7 @@ setup form's pure helpers and the player colours.
 `client/src/panels/`: `PlayerPanel.tsx` (beside the board: each player's name,
 cash, turn and badges, read from the view) with its pure helpers in
 `playerSummary.ts` (each other player's card has a "⇄ Trade" button, working
-when the engine lists `offerTrade` for the current player), `OffersPanel.tsx` (the waiting offers, each with who must answer and a Withdraw button until the offers screen of 4.6), and `PropertiesPanel.tsx` under them (the current
+when the engine lists `offerTrade` for the current player), `OffersPanel.tsx` (the waiting offers, each with who must answer, Open and Withdraw, and the news of offers that just ended), and `PropertiesPanel.tsx` under them (the current
 player's tiles as small cards, a line per colour set, from `manageGroups`;
 a click opens the tile). A set completed during play shines once on the
 board and in the panel (`game/fullSets.ts`, `game/useNewFullSets.ts`).
@@ -284,6 +284,15 @@ words what stands on a tile for labels and tooltips.
   bid restarts it, and when it ends the hook sends `closeAuction`. The engine
   has no clock. `act(action, playerId)` lets anyone bid, because on one screen
   every player has their own bid buttons.
+- **Trade offers.** `OfferDialog.tsx` shows one waiting offer: what each side
+  gives, Accept, Change offer and Decline for the player asked, and the
+  sender's cancel. Change offer is the trade builder (`TradeDialog` with
+  `answering`) and sends `counterTrade`. A new or changed offer pops up by
+  itself, once (`nextPopup`: ids only go up, and offers already waiting when
+  the screen opens don't count), when no other window is in the way; closing
+  it sends nothing. Offers can't be opened during an auction, because any
+  action would restart the countdown. How offers ended is told beside the
+  board (`newsAfter`). The logic is in `dialogs/offerInfo.ts`.
 - **The police van.** Before a `wentToJail` event from the Go to Jail tile is
   applied, the hook drives a van (`van`, route from `game/policeVan.ts`) from
   the Jail to the player and back, with a siren (`game/sound.ts`); the board

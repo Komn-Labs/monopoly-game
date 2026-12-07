@@ -1,8 +1,17 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { BOARD, type GameAction, type GameState, type Player, type PlayerId, type TradeSide } from "@game/shared";
+import {
+  BOARD,
+  type GameAction,
+  type GameState,
+  type Player,
+  type PlayerId,
+  type TradeOffer,
+  type TradeSide,
+} from "@game/shared";
 import { tileIcon } from "../board/theme.js";
 import { formatMoney } from "../game/format.js";
 import { initial } from "./auctionInfo.js";
+import { counterDraft, sameTrade } from "./offerInfo.js";
 import {
   draftSummary,
   isEmptyDraft,
@@ -20,12 +29,15 @@ import {
 } from "./tradeInfo.js";
 
 interface TradeDialogProps {
-  /** The engine's state, waiting for the current player's turn to go on. */
   state: GameState;
-  /** The current player: the one who makes the offer. */
+  /** The one who makes the offer: the current player, or the player changing an offer made to them. */
   fromId: PlayerId;
-  /** The player whose card's Trade button was clicked. */
+  /** The player whose card's Trade button was clicked, or who sent the offer being changed. */
   initialPartnerId: PlayerId;
+  /** The offer being changed: the builder starts filled with it and sends a counter-offer. */
+  answering?: TradeOffer;
+  /** False while another window is open on top, so Escape closes only that one. */
+  escapeCloses?: boolean;
   /** Events are playing: Send waits. */
   busy: boolean;
   onSend: (action: GameAction) => void;
@@ -36,15 +48,25 @@ interface TradeDialogProps {
 const CASH_STEPS = [10, 50, 100];
 
 /**
- * The trade builder: the player whose turn it is picks who to trade with and
+ * The trade builder: the player whose turn it is picks who to trade with (or,
+ * changing an offer made to them, the other player is already set) and
  * puts together what they give and what they ask for, from their own tiles,
  * cash and jail cards on the left and the other player's on the right. The
  * screen only keeps the draft. Whether the offer can be sent is the engine's
  * answer every time it changes, and its reason shows under the columns.
  * Escape and Cancel close it; a click outside doesn't, so work isn't lost.
  */
-export function TradeDialog({ state, fromId, initialPartnerId, busy, onSend, onClose }: TradeDialogProps) {
-  const [draft, setDraft] = useState<TradeDraft>(() => newDraft(initialPartnerId));
+export function TradeDialog({
+  state,
+  fromId,
+  initialPartnerId,
+  answering,
+  escapeCloses = true,
+  busy,
+  onSend,
+  onClose,
+}: TradeDialogProps) {
+  const [draft, setDraft] = useState<TradeDraft>(() => (answering ? counterDraft(answering) : newDraft(initialPartnerId)));
   // The Trade button that opened this, so closing can put the focus back there.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const close = () => {
@@ -53,6 +75,7 @@ export function TradeDialog({ state, fromId, initialPartnerId, busy, onSend, onC
   };
 
   useEffect(() => {
+    if (!escapeCloses) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
     };
@@ -65,18 +88,20 @@ export function TradeDialog({ state, fromId, initialPartnerId, busy, onSend, onC
   const partners = tradePartnerList(state, fromId);
   if (!from || !to) return null;
 
-  const problem = offerProblem(state, fromId, draft);
+  const problem = offerProblem(state, fromId, draft, answering?.id);
   const empty = isEmptyDraft(draft);
-  const canSend = !busy && problem === null;
+  // Sending back the very same trade would only be a roundabout way of accepting it.
+  const unchanged = answering !== undefined && sameTrade(draft, counterDraft(answering));
+  const canSend = !busy && problem === null && !unchanged;
 
   return (
     <div className="dialog-backdrop">
       <div className="dialog trade" role="dialog" aria-modal="true" aria-labelledby="trade-title">
         <h2 className="trade__title" id="trade-title">
-          Trade
+          {answering ? `${from.name}, change the offer from ${to.name}` : "Trade"}
         </h2>
 
-        <div className="trade__partners" role="group" aria-label="Trade with">
+        <div className="trade__partners" role="group" aria-label="Trade with" hidden={answering !== undefined}>
           {partners.map((player) => (
             <button
               key={player.id}
@@ -119,13 +144,18 @@ export function TradeDialog({ state, fromId, initialPartnerId, busy, onSend, onC
             {problem}
           </p>
         )}
+        {!problem && unchanged && (
+          <p className="trade__hint" role="note">
+            Change something to send it back
+          </p>
+        )}
 
         <div className="dialog__actions">
-          <button className="roll-button" style={{ background: from.color }} disabled={!canSend} onClick={() => canSend && onSend(offerAction(draft))}>
-            Send offer
+          <button className="roll-button" style={{ background: from.color }} disabled={!canSend} onClick={() => canSend && onSend(offerAction(draft, answering?.id))}>
+            {answering ? "Send back" : "Send offer"}
           </button>
           <button className="secondary-button" onClick={close}>
-            Cancel
+            {answering ? "Back" : "Cancel"}
           </button>
         </div>
       </div>

@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 7 December 2026.* **38 of 70 steps done.**
+*Updated 7 December 2026.* **39 of 70 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -75,7 +75,7 @@ How we get from today's board demo to a finished online multiplayer game.
   plays whole random games and checks every action and that every feature
   happens; a pre-commit hook and CI run it with the tests. Each step from now
   on also teaches it the step's new events (see CLAUDE.md).
-- 🚧 **Phase 4, auctions and trading**: in progress. **4.1** done: the engine
+- ✅ **Phase 4, auctions and trading**: done. **4.1** done: the engine
   runs auctions (declining a tile starts one when the `auctions` setting is
   on): any player still in the game can bid, the highest bidder pays and gets
   the tile when `closeAuction` arrives, and with no bids the bank keeps it.
@@ -97,10 +97,11 @@ How we get from today's board demo to a finished online multiplayer game.
   sent. After trying 4.4 the owner decided that a waiting offer must not stop
   the game. **4.5** done: sent offers wait in a list while play goes on, can be
   answered or withdrawn on anyone's turn (not accepted during an auction), and
-  one that stops being possible is cancelled by itself. The screen lists them
-  with a Withdraw button; answering them on screen is 4.6. 358 engine and 194
-  screen tests pass.
-- 🔜 **Next: 4.6 Offers screen.**
+  one that stops being possible is cancelled by itself. **4.6** done: a sent
+  offer pops up for the player it is made to, who can accept, decline, or
+  change it and send it back, back and forth; a closed window is opened again
+  from the list of waiting offers. 358 engine and 206 screen tests pass.
+- 🔜 **Next: 5.1 Debt (engine).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -139,6 +140,10 @@ its reason as the tooltip. The bar runs 10 seconds and starts again on every
 new bid, and nothing else ends the auction (no end button): when it runs out
 the highest bidder pays and gets the tile, and with no bid nobody does: the
 tile stays unsold.
+Trading: on your turn, "⇄ Trade" on another player's card opens the trade
+builder; the offer sent pops up for that player (Accept, Change offer,
+Decline, or close it to answer later) while play goes on, and waits in a list
+under the players, where it can be opened again or withdrawn.
 Under the buttons a line says what to do next ("Doubles! Roll again."), and
 Space rolls or ends the turn. A game log of every event is kept (newest
 first, a heading per turn, the last 200 entries) but not shown during play:
@@ -154,7 +159,7 @@ with the same players filled in.
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
-| 4 | Auctions and trading | L | 6 / 7 | Players can bid and trade |
+| 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
 | 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
@@ -671,7 +676,7 @@ with the same players filled in.
   landing on Fern Gully with a hotel, paid $1,275, the hotel rent in its
   table. Signed off by the project owner after their playtest, 6 December 2026.)*
 
-## Phase 4: Auctions and trading · L
+## Phase 4: Auctions and trading ✅
 
 **Goal:** players can bid on property and trade with each other.
 **Where:** `shared/src/rules/` (4.1, 4.3, 4.5), then `client/src/` (4.2, 4.4, 4.6)
@@ -979,7 +984,7 @@ with the same players filled in.
   - Achieve: a turn can be played to the end with offers waiting; accepting
     still moves everything at once; no impossible offer is ever left waiting;
     tested.
-- [ ] **4.6 Offers screen**
+- [x] **4.6 Offers screen**
   - Build: the negotiation between two players. For example, Red clicks
     "⇄ Trade" on Blue, picks what to give and get, and sends it:
     1. Red's window closes. Red can open the sent offer again, and cancel it.
@@ -1005,12 +1010,30 @@ with the same players filled in.
       which player they act for. Online (Phase 6) it pops up only for the
       player who must answer.
     - An open window whose offer is cancelled closes and says why.
+  - Done: `dialogs/OfferDialog.tsx`, `dialogs/offerInfo.ts` (with tests), the
+    builder's changing mode, Open in `panels/OffersPanel.tsx` and the pop-up in
+    `GameScreen.tsx`. Offers can't be opened during an auction. Added beyond
+    the notes: "Send back" waits until something is changed; the window takes
+    the focus, not a button, so a stray key can't accept; and the list shows
+    how offers ended (accepted, declined, cancelled by itself), which also
+    covers the "says why" above. Deliberate bugs in the screen logic (popping
+    up again, a draft not turned round, a counter sent as a new offer, the
+    engine's reason ignored, …) each failed the tests. Checked in the browser
+    at 1280×800 on a fresh build: Red sent, the window popped up for Blue,
+    Space didn't roll, Blue closed it, a reload didn't pop it up, Blue opened
+    it again, added $100 and sent it back, it popped up for Red, who closed,
+    reopened and accepted (tiles and cash moved); decline and cancel worked; a
+    changed offer sent during a buy decision popped up after Red bought; an
+    open offer went with its reason when its cash was spent; during an auction
+    Open was off. No console errors.
   - Achieve: in the browser, Red sends an offer, Blue closes it, opens it
     again, changes it and sends it back, and Red accepts; play can go on while
     an offer waits.
 
 **Phase done when:**
-- [ ] Auctions and trades work end-to-end and are covered by tests.
+- [x] Auctions and trades work end-to-end and are covered by tests.
+  *(The owner's own check of trading as two players waits for online play,
+  Phase 6.)*
 
 ## Phase 5: Debt, bankruptcy and winning · M
 

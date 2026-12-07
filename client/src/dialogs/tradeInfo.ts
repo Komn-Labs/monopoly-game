@@ -55,13 +55,11 @@ export const withJailCards = (side: TradeSide, count: number, most: number): Tra
   jailCards: Math.min(Math.max(0, count), Math.max(0, most)),
 });
 
-/** What `offerTrade` is sent as. */
-export const offerAction = (draft: TradeDraft): GameAction => ({
-  type: "offerTrade",
-  to: draft.to,
-  give: draft.give,
-  get: draft.get,
-});
+/** What the draft is sent as: a new offer, or the answer to offer `answering` (a counter). */
+export const offerAction = (draft: TradeDraft, answering?: number): GameAction =>
+  answering === undefined
+    ? { type: "offerTrade", to: draft.to, give: draft.give, get: draft.get }
+    : { type: "counterTrade", offerId: answering, give: draft.give, get: draft.get };
 
 /** The players the current player can trade with, in turn order after them. */
 export function tradePartnerList(state: GameState, playerId: PlayerId): Player[] {
@@ -76,8 +74,8 @@ export function canOfferTrade(state: GameState, playerId: PlayerId): boolean {
 }
 
 /** Why the engine won't take this draft now, in its words, or null when it will (even an empty one: "Offer or ask for something"). */
-export function offerProblem(state: GameState, fromId: PlayerId, draft: TradeDraft): string | null {
-  return actionRejection(state, fromId, offerAction(draft))?.reason ?? null;
+export function offerProblem(state: GameState, fromId: PlayerId, draft: TradeDraft, answering?: number): string | null {
+  return actionRejection(state, fromId, offerAction(draft, answering))?.reason ?? null;
 }
 
 /** Nothing is ticked or typed yet. */
