@@ -1,8 +1,8 @@
 # How the system works
 
-The state of the code after Phase 4 (game engine done, the browser runs it
-for local play; auctions and trading work in the engine and on screen; debt, bankruptcy and winning are next). Update this file
-when the design changes.
+The state of the code during Phase 5 (game engine done, the browser runs it
+for local play; auctions, trading and debts work; bankruptcy and winning are
+next). Update this file when the design changes.
 
 ## The three parts
 
@@ -53,6 +53,7 @@ Entry points (all exported from `@game/shared`):
 | `minimumBid(state)`, `pendingAuction(state)` | The least the next bid can be, and the auction in progress (tile, highest bid, leader), or null |
 | `AUCTION_MIN_BID`, `AUCTION_MIN_RAISE` | $2 for the first bid; each next bid at least $2 more than the highest |
 | `findOffer(state, offerId)`, `checkOffer(state, from, to, give, get)`, `emptySide()` | The waiting offer with that id, if still there; why an offer can't be made (or null); a `TradeSide` with nothing in it |
+| `amountOwed(state, playerId)`, `mustPayFirst(state, playerId)` | What a player still owes; whether the turn waits for them to raise money |
 | `actionRejection(state, playerId, action)` | Why an action isn't allowed now (`{ code, reason }`), or null: the same checks as `applyAction`, to explain a disabled button |
 | `getCurrentPlayer`, `getPlayer`, `getProperty`, `ownedTiles`, `activePlayers` | Lookups (`shared/src/selectors.ts`) |
 | `MAX_JAIL_ROLLS`, `MAX_DOUBLES` | Failed rolls allowed in jail (3); doubles in a row that send you to jail (3) |
@@ -74,7 +75,7 @@ GameState
 ├── status               "playing" | "finished"
 ├── settings             starting cash, max players, auctions, doubleRentOnFullSet,
 │                        holidayPot, collectRentInJail
-├── players[]            id, name, color, cash (can go below 0 until Phase 5),
+├── players[]            id, name, color, cash (never below 0),
 │                        position (0–39), inJail, jailTurns (failed rolls, 0–2),
 │                        jailCards (decks the held cards came from), bankrupt
 ├── currentPlayerIndex   whose turn it is
@@ -83,6 +84,7 @@ GameState
 ├── holidayPot           money waiting on the Holiday tile
 ├── offers[]             trade offers waiting for an answer, oldest first: id, from, to, give, get
 ├── nextOfferId          the id the next offer gets (never reused)
+├── debts[]              unpaid money, oldest first: from, to (player, bank or pot), amount, reason
 ├── winnerId             (used from Phase 5)
 ├── rng      SECRET      random generator state (dice and shuffles)
 └── decks    SECRET      card ids in draw order, per deck
@@ -134,6 +136,21 @@ Tax. The game checker holds the rules in its own words (`tradeProblems`), tries
 invalid offers on purpose, answers offers at any point of a turn, and keeps its
 own account of the waiting list from the events.
 
+### Debts
+
+`transfer` never takes a player below $0: they pay what they have (a
+`payment`) and the rest joins `state.debts` (a `debtOwed` event). Whatever a
+debtor receives is paid on at once, oldest debt first, as `payment` events with
+`debt: true`; so a player who owes always has $0. "Every player" cards charge
+in turn order after the player who drew, which decides who is paid first.
+
+Debts are not a turn stage. While the player **on turn** owes and has a house
+to sell or a tile to mortgage (`mustPayFirst`), `applyAction` refuses whatever
+plays on or spends (rolling, buying, declining, building, ending the turn, …),
+and `sellBuilding`, `mortgage` and `offerTrade` are allowed even while a buy or
+tax choice waits. A debtor with nothing to sell or mortgage plays on, still
+owing, until bankruptcy arrives (5.2). Other players' debts stop nobody.
+
 Going to jail and landing on Holiday always set `awaitingEndTurn`. A player
 who landed on Holiday without doubles has `onHoliday` set; `endTurn` skips them once (a
 `turnSkipped` event) and clears it.
@@ -150,7 +167,8 @@ first failure is the rejection:
 4. `notYourTurn` (skipped for auction actions, which any player may take, and for
    answering or withdrawing a trade offer, which is for that offer's players)
 5. `wrongStage`: e.g. buying when nothing is for sale
-6. `notAllowed`: the rule's own check, e.g. not enough cash, not in jail
+6. `notAllowed`: money owed first (see Debts), then the rule's own check, e.g.
+   not enough cash, not in jail
 
 `availableActions` and `actionRejection` run the same checks, so buttons,
 their explanations and the rules always agree.
@@ -174,7 +192,8 @@ their explanations and the rules always agree.
 | `tax.ts` | Tax tiles (a flat tax, or Income Tax's choice of $200 or 10% of `incomeThisRound`); Holiday (the pot, and missing the next turn unless on doubles) |
 | `jail.ts` | Going to jail, paying the fine, using a jail card |
 | `drawCard.ts` | Drawing a card and applying its effect |
-| `money.ts` | `transfer` and `payFee`: **every cash change goes through here**; also counts each player's `incomeThisRound` |
+| `money.ts` | `transfer` and `payFee`: **every cash change goes through here**; records what can't be paid as a debt, pays debts from money received, and counts each player's `incomeThisRound` |
+| `debt.ts` | What a player owes, and when the turn waits for them to raise it |
 | `stage.ts` | What the turn waits for after a move |
 | `turn.ts` | Ending the turn, skipping players on holiday |
 
@@ -189,6 +208,7 @@ cards), `config.ts` (settings and constants).
 | `diceRolled` | Dice result, and whether it was doubles | Dice animation |
 | `moved` | From → to; `steps` is negative when moving back | Move the piece tile by tile |
 | `payment` | `from` → `to`, `amount`, `reason` (`passedStart`, `landedOnStart`, `purchase`, `rent`, `tax`, `jailFine`, `card`, `holidayPot`, `building`, `buildingSale`, `mortgage`, `unmortgage`, `auction`, `trade`); accounts are player ids, `"bank"` or `"pot"` | Update cash; floating "+$200" / "−$4" |
+| `debtOwed` | `from` couldn't pay it all and owes `to` the `amount` (payments of debts carry `debt: true`) | Money shows below $0; badge saying who is owed; log |
 | `bought` / `declined` | Ownership decision | Owner marker on the tile |
 | `auctionStarted` | A declined tile goes up for auction (follows `declined`) | Auction window opens; log |
 | `bidPlaced` | `playerId` leads with `amount` | Log; the countdown restarts |
@@ -303,8 +323,12 @@ words what stands on a tile for labels and tooltips.
   is dropped and the game still loads. A refresh during an animation keeps the
   final state but loses the log lines of the events not yet played.
 - The seed is shown on screen and logged; `?seed=abc` in the address replays a
-  game. A saved game that can't be read, or from an older `SAVE_VERSION` (2
-  since 4.5), is dropped.
+  game. A saved game that can't be read, or from an older `SAVE_VERSION` (3
+  since 5.1), is dropped.
+- **Debts.** The player panel shows cash less what is owed and a badge saying
+  who is owed (`panels/playerSummary.ts`, `game/debtText.ts`). While the
+  player on turn must raise money, the action bar says so and the Buy window
+  waits.
 
 ## Tests
 
@@ -324,7 +348,8 @@ words what stands on a tile for labels and tooltips.
   each event against what changed (`checkEvents`: owners, building counts,
   mortgages, rent equal to `rentQuote`, repairs cards; sale, mortgage and
   payoff amounts worked out from "Rule decisions", not by the engine's own
-  functions), that a player's own spending never leaves them below $0, and that the current
+  functions), that nobody is below $0, that debts change only as the events say,
+  that a player's own spending never leaves them owing, and that the current
   player, and only they, can act. `FEATURES` lists everything the games must
   show; it is keyed by the event and payment types, so a new one doesn't
   compile until listed. `NOT_YET_POSSIBLE` holds features a later step makes
@@ -339,5 +364,5 @@ words what stands on a tile for labels and tooltips.
 
 ## Known gaps (planned)
 
-- Cash can go below $0; Phase 5 adds raising money and bankruptcy.
+- No bankruptcy yet (5.2): a debtor with nothing left to sell or mortgage plays on, still owing.
 - Until the server runs the auction countdown (Phase 6), any player may send `closeAuction`.

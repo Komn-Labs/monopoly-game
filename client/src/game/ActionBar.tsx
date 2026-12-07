@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { getCurrentPlayer, taxChoices, type TurnActionType, type GameState } from "@game/shared";
+import { getCurrentPlayer, mustPayFirst, taxChoices, type TurnActionType, type GameState } from "@game/shared";
 import { actionLabel, nextStep, shortcutAction } from "./actionLabels.js";
 import { JailControls } from "./JailControls.js";
 import { TaxInfo } from "./TaxInfo.js";
@@ -66,10 +66,13 @@ export function ActionBar({
     );
   }
 
-  // The Buy dialog has its own buttons.
-  if (state.turn.stage.type === "awaitingBuyDecision") return <div className="action-bar" />;
+  // A debtor must raise money first: there are no buttons here, only what to do.
+  const paying = mustPayFirst(state, getCurrentPlayer(state).id);
 
-  if (state.turn.stage.type === "awaitingRoll" && getCurrentPlayer(state).inJail) {
+  // The Buy dialog has its own buttons.
+  if (state.turn.stage.type === "awaitingBuyDecision" && !paying) return <div className="action-bar" />;
+
+  if (state.turn.stage.type === "awaitingRoll" && getCurrentPlayer(state).inJail && !paying) {
     return (
       <div className="action-bar">
         <JailControls state={state} available={available} onAct={onAct} />
@@ -92,7 +95,7 @@ export function ActionBar({
           </button>
         ))}
       </div>
-      {tax && <TaxInfo flat={tax.flat} rate={tax.rate} />}
+      {tax && !paying && <TaxInfo flat={tax.flat} rate={tax.rate} />}
       <p className="next-step" aria-live="polite">
         {nextStep(state)}
       </p>

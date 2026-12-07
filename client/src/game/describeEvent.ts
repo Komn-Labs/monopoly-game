@@ -45,7 +45,12 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
           : `${name(event.playerId)} moved to ${tile(event.to)}`,
       );
     case "payment":
+      if (event.debt && event.from !== "bank" && event.from !== "pot") {
+        return about(event.from, `${name(event.from)} paid ${accountName(event.to, name)} ${money(event.amount)} that was owed`);
+      }
       return describePayment(event, name, tile);
+    case "debtOwed":
+      return about(event.from, `${name(event.from)} can't pay it all and owes ${accountName(event.to, name)} ${money(event.amount)}`);
     case "bought":
       return about(event.playerId, `${name(event.playerId)} bought ${tile(event.tileIndex)} for ${money(event.price)}`);
     case "declined":
@@ -158,6 +163,11 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
     case "turnSkipped":
       return about(event.playerId, `${name(event.playerId)}'s turn is skipped: back from holiday`);
   }
+}
+
+/** Who money goes to, in a sentence: a player's name, "the bank" or "the Holiday pot". */
+export function accountName(account: Account, name: (id: PlayerId) => string): string {
+  return account === "bank" ? "the bank" : account === "pot" ? "the Holiday pot" : name(account);
 }
 
 /** What one side of a trade hands over: "Mudbrook, Clayton Row and $30", or "nothing". */

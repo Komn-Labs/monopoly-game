@@ -9,11 +9,13 @@ import {
   MAX_JAIL_ROLLS,
   getCurrentPlayer,
   isOwnable,
+  mustPayFirst,
   taxChoices,
   type GameState,
   type Player,
   type TurnActionType,
 } from "@game/shared";
+import { owedText } from "./debtText.js";
 import { formatMoney } from "./format.js";
 
 /** Which roll for doubles a jailed player is on next (1 to MAX_JAIL_ROLLS). */
@@ -72,6 +74,9 @@ export function jailPrompt(player: Player): string {
 export function nextStep(state: GameState): string {
   const player = getCurrentPlayer(state);
   const { stage, doublesCount } = state.turn;
+  if (mustPayFirst(state, player.id)) {
+    return `You owe ${owedText(state, player.id)}. Click your properties to sell houses or mortgage, or trade, before you play on.`;
+  }
   switch (stage.type) {
     case "awaitingBuyDecision": {
       const tile = BOARD[stage.tileIndex];

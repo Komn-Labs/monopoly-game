@@ -121,6 +121,26 @@ describe("nextStep", () => {
   });
 });
 
+describe("nextStep for a player who owes", () => {
+  const owing = (owner: boolean): GameState => {
+    const state: GameState = JSON.parse(JSON.stringify(game));
+    state.players[0]!.cash = 0;
+    state.debts = [{ from: ann.id, to: state.players[1]!.id, amount: 30, reason: "card" }];
+    if (owner) state.properties[tileNamed("Mudbrook")]!.owner = ann.id;
+    return state;
+  };
+
+  it("says to raise the money first", () => {
+    expect(nextStep(owing(true))).toBe(
+      `You owe $30 to ${game.players[1]!.name}. Click your properties to sell houses or mortgage, or trade, before you play on.`,
+    );
+  });
+
+  it("goes on as usual when there is nothing to raise it from", () => {
+    expect(nextStep(owing(false))).toBe("Roll the dice to move.");
+  });
+});
+
 describe("shortcutAction", () => {
   it("rolls when rolling is on offer, else ends the turn", () => {
     expect(shortcutAction(game, ["roll"])).toBe("roll");

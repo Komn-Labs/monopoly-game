@@ -5,6 +5,7 @@
  * sent over the network and saved as JSON. Rules never change a state in
  * place; they return a new one.
  */
+import type { Account, PaymentReason } from "./actions.js";
 import type { CardDeck } from "./cards.js";
 import type { GameSettings } from "./config.js";
 import type { DiceRoll } from "./movement.js";
@@ -63,6 +64,18 @@ export interface TradeOffer {
   get: TradeSide;
 }
 
+/** Money a player couldn't pay in full: what `from` still owes `to`. */
+export interface Debt {
+  from: PlayerId;
+  /** The player who is owed, or the bank or Holiday pot. */
+  to: Account;
+  /** What is still to be paid (above 0). */
+  amount: number;
+  /** What the charge was for; the payments that settle it carry the same reason. */
+  reason: PaymentReason;
+  tileIndex?: number;
+}
+
 /** What the game is waiting for from the current player. Later steps add more. */
 export type TurnStage =
   | { type: "awaitingRoll" }
@@ -112,6 +125,11 @@ export interface GameState {
   offers: TradeOffer[];
   /** The id the next offer gets. */
   nextOfferId: number;
+  /**
+   * Unpaid money, oldest first. A player who owes has no cash: what they get
+   * goes to their debts at once.
+   */
+  debts: Debt[];
   winnerId: PlayerId | null;
   /**
    * The game's random number generator (dice, card shuffles).

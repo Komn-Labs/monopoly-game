@@ -2,13 +2,19 @@
  * What the player panel shows for each player, worked out from the view.
  * Pure, so it can be tested; it reads the state and decides no rules.
  */
-import { MAX_JAIL_ROLLS, type Player } from "@game/shared";
+import { MAX_JAIL_ROLLS, amountOwed, type GameState, type Player } from "@game/shared";
 import { jailAttempt } from "../game/actionLabels.js";
+import { owedText } from "../game/debtText.js";
+
+/** What a player's money reads: their cash, less anything they still owe (so a debtor shows below $0). */
+export const balance = (view: GameState, player: Player): number => player.cash - amountOwed(view, player.id);
 
 /** Small labels under a player's name. */
-export function playerBadges(player: Player): string[] {
+export function playerBadges(view: GameState, player: Player): string[] {
   if (player.bankrupt) return ["Bankrupt"];
   const badges: string[] = [];
+  const owed = owedText(view, player.id);
+  if (owed) badges.push(`Owes ${owed}`);
   if (player.inJail) badges.push(`In jail · attempt ${jailAttempt(player)} of ${MAX_JAIL_ROLLS}`);
   if (player.onHoliday) badges.push("On holiday · misses next turn");
   const cards = player.jailCards.length;

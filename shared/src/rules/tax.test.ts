@@ -76,12 +76,14 @@ describe("Income Tax", () => {
     expect(events.at(-1)).toMatchObject({ type: "payment", to: "pot", amount: 200 });
   });
 
-  it("can take the player below $0 on the flat choice (debts are settled in Phase 5)", () => {
+  it("leaves the rest owed when the player can't pay the flat choice", () => {
     const game = newGame(3);
     game.players[0]!.cash = 150;
     game.players[0]!.position = 0;
     const state = play(withRolls(game, [1, 3]), "roll").state;
-    expect(play(state, "payTaxFlat").state.players[0]!.cash).toBe(-50);
+    const paid = play(state, "payTaxFlat").state;
+    expect(paid.players[0]!.cash).toBe(0);
+    expect(paid.debts).toMatchObject([{ from: "p1", to: "bank", amount: 50 }]);
   });
 });
 

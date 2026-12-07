@@ -1,5 +1,6 @@
 import type { GameEvent } from "../actions.js";
 import { CARDS, type CardDeck, type CardEffect } from "../cards.js";
+import { othersInTurnOrder } from "../selectors.js";
 import type { GameState, Player } from "../types.js";
 import { sendToJail } from "./jail.js";
 import { payFee, transfer } from "./money.js";
@@ -26,7 +27,8 @@ export function drawCard(draft: GameState, player: Player, deck: CardDeck, land:
 }
 
 function applyCard(draft: GameState, player: Player, deck: CardDeck, effect: CardEffect, land: Land): GameEvent[] {
-  const others = () => draft.players.filter((p) => p.id !== player.id && !p.bankrupt);
+  // In turn order after the player: a payer who runs short pays the first ones first.
+  const others = () => othersInTurnOrder(draft, player.id);
 
   switch (effect.kind) {
     case "gain":

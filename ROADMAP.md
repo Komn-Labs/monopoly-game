@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 7 December 2026.* **39 of 70 steps done.**
+*Updated 7 December 2026.* **40 of 70 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -101,7 +101,12 @@ How we get from today's board demo to a finished online multiplayer game.
   offer pops up for the player it is made to, who can accept, decline, or
   change it and send it back, back and forth; a closed window is opened again
   from the list of waiting offers. 358 engine and 206 screen tests pass.
-- 🔜 **Next: 5.1 Debt (engine).**
+- 🔨 **Phase 5, debt, bankruptcy and winning**: in progress. **5.1** done: a
+  player who can't pay in full pays what they have and owes the rest, shown
+  below $0; they raise it on their own turn before playing on. 383 engine and
+  215 screen tests pass.
+- 🔜 **Next: 5.2 Bankruptcy** (its rules are still to be decided). Phase 6 is
+  built alongside by a second developer.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -149,7 +154,8 @@ Space rolls or ends the turn. A game log of every event is kept (newest
 first, a heading per turn, the last 200 entries) but not shown during play:
 it appears on the winner screen (5.4). The game and its log are saved in the
 browser, so a refresh keeps them; "New game" goes back to the setup screen
-with the same players filled in.
+with the same players filled in. A player who can't pay in full shows below
+$0 and raises the money on their turn before playing on.
 
 ## Overview
 
@@ -160,7 +166,7 @@ with the same players filled in.
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
-| 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
+| 5 | Debt, bankruptcy, winning | M | 1 / 5 | **Full game playable locally** 🎉 |
 | 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
 | 8 | Polish | M | 0 / 6 | Looks and feels finished |
@@ -1039,9 +1045,27 @@ with the same players filled in.
 
 **Goal:** games end properly with a winner.
 
-- [ ] **5.1 Debt (engine)**
+- [x] **5.1 Debt (engine)**
   - Build: a player who can't pay goes into debt: they can only sell, mortgage
     or trade until they can pay, or declare bankruptcy.
+  - How (the owner's rules):
+    - A player pays what they have at once and owes the rest (`state.debts`);
+      cash never goes below $0, and the screen shows cash minus what is owed.
+      Whoever is owed gets the rest only when it is raised.
+    - "Every player" cards charge everyone at the same time. A player who can't
+      pay every other player pays them in turn order.
+    - Money a debtor receives goes to their debts at once, oldest first.
+    - A debtor raises money **on their own turn**: until paid they can't roll,
+      buy, decline, build or end the turn, but can sell houses, mortgage and
+      trade (also while a buy or tax choice waits). Off their turn nothing
+      changes for them.
+    - Temporary, until 5.2: a debtor with nothing left to sell or mortgage
+      plays on, still owing, so the game can't get stuck.
+    - `rules/money.ts` (`transfer`), `rules/debt.ts` (`amountOwed`,
+      `mustPayFirst`), a `debtOwed` event, and `debt` on payments of debts.
+  - Done early for the screen (the rest is 5.4): debtors show below $0 with who
+    they owe, and a line says to raise the money. Saved games from before this
+    step are dropped.
   - Achieve: tested; the game waits for the debt to be settled.
 - [ ] **5.2 Bankruptcy (engine)**
   - Build: owing a player means that player gets their cash and properties;
@@ -1222,7 +1246,7 @@ These are the defaults we plan to use. The ones marked *setting* can be changed 
 | Jail fine | $50; must pay after the 3rd failed roll, even into debt |
 | Doubles in jail | Leave jail and move, but no extra roll |
 | Three doubles in a row | Go to jail |
-| Can't afford a payment | Cash goes below $0 for now; Phase 5 adds raising money and bankruptcy |
+| Can't afford a payment | Pay what you have and owe the rest (shown below $0); raise it on your own turn before playing on, by selling houses, mortgaging or trading. Money you receive goes to the debt first. Bankruptcy comes in 5.2 |
 | Building | Even building across a set; limit on total houses and hotels: off |
 | Mortgage | Get 50% of the price; pay back 55% |
 | Selling buildings | Half the house cost |

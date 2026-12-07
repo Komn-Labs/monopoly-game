@@ -161,7 +161,13 @@ export type GameEvent =
   | { type: "diceRolled"; playerId: PlayerId; dice: DiceRoll; doubles: boolean }
   /** Moved from `from` to `to`; `steps` is negative when moving backwards. */
   | { type: "moved"; playerId: PlayerId; from: number; to: number; steps: number }
-  | { type: "payment"; from: Account; to: Account; amount: number; reason: PaymentReason; tileIndex?: number }
+  /** Money moved. With `debt` it pays off (part of) what `from` already owed `to` for `reason`. */
+  | { type: "payment"; from: Account; to: Account; amount: number; reason: PaymentReason; tileIndex?: number; debt?: true }
+  /**
+   * `from` couldn't pay in full and now owes `to` this much. It follows the
+   * `payment` of what they could pay, if they had anything.
+   */
+  | { type: "debtOwed"; from: PlayerId; to: Account; amount: number; reason: PaymentReason; tileIndex?: number }
   | { type: "bought"; playerId: PlayerId; tileIndex: number; price: number }
   | { type: "declined"; playerId: PlayerId; tileIndex: number }
   /** The declined tile is up for auction (only with the `auctions` setting on); it follows `declined`. */

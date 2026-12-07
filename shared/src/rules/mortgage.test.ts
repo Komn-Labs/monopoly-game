@@ -77,10 +77,10 @@ describe("mortgaging", () => {
     expect(after.players[0]!.cash).toBe(1500 + 100 + 75 + 30);
   });
 
-  it("is allowed with any cash, even below $0, since it raises money", () => {
-    const state = play(owning((g) => (g.players[0]!.cash = -50)), mortgage(NORTH_STATION)).state;
+  it("is allowed with no cash at all, since it raises money", () => {
+    const state = play(owning((g) => (g.players[0]!.cash = 0)), mortgage(NORTH_STATION)).state;
 
-    expect(state.players[0]!.cash).toBe(50);
+    expect(state.players[0]!.cash).toBe(100);
   });
 
   it("is allowed before rolling, in jail too, and after moving", () => {

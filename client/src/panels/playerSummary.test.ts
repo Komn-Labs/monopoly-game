@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createGame } from "@game/shared";
 import { formatChange, formatMoney } from "../game/format.js";
-import { playerBadges } from "./playerSummary.js";
+import { balance, playerBadges } from "./playerSummary.js";
 
 const game = createGame({
   players: [
@@ -32,27 +32,49 @@ describe("formatMoney", () => {
 
 describe("playerBadges", () => {
   it("is empty for a player with nothing to report", () => {
-    expect(playerBadges(ann)).toEqual([]);
+    expect(playerBadges(game, ann)).toEqual([]);
   });
 
   it("shows the next jail attempt", () => {
-    expect(playerBadges({ ...ann, inJail: true, jailTurns: 0 })).toEqual(["In jail · attempt 1 of 3"]);
-    expect(playerBadges({ ...ann, inJail: true, jailTurns: 2 })).toEqual(["In jail · attempt 3 of 3"]);
+    expect(playerBadges(game, { ...ann, inJail: true, jailTurns: 0 })).toEqual(["In jail · attempt 1 of 3"]);
+    expect(playerBadges(game, { ...ann, inJail: true, jailTurns: 2 })).toEqual(["In jail · attempt 3 of 3"]);
   });
 
   it("says who is on holiday", () => {
-    expect(playerBadges({ ...ann, onHoliday: true })).toEqual(["On holiday · misses next turn"]);
+    expect(playerBadges(game, { ...ann, onHoliday: true })).toEqual(["On holiday · misses next turn"]);
   });
 
   it("counts held jail cards", () => {
-    expect(playerBadges({ ...ann, jailCards: ["chance"] })).toEqual(["1 jail card"]);
-    expect(playerBadges({ ...ann, inJail: true, jailCards: ["chance", "chest"] })).toEqual([
+    expect(playerBadges(game, { ...ann, jailCards: ["chance"] })).toEqual(["1 jail card"]);
+    expect(playerBadges(game, { ...ann, inJail: true, jailCards: ["chance", "chest"] })).toEqual([
       "In jail · attempt 1 of 3",
       "2 jail cards",
     ]);
   });
 
   it("shows only Bankrupt for a bankrupt player", () => {
-    expect(playerBadges({ ...ann, bankrupt: true, inJail: true })).toEqual(["Bankrupt"]);
+    expect(playerBadges(game, { ...ann, bankrupt: true, inJail: true })).toEqual(["Bankrupt"]);
+  });
+});
+
+describe("a player who owes", () => {
+  const owing = {
+    ...game,
+    players: game.players.map((p) => (p.id === "a" ? { ...p, cash: 0 } : p)),
+    debts: [
+      { from: "a", to: "b", amount: 20, reason: "card" as const },
+      { from: "a", to: "bank", amount: 100, reason: "tax" as const },
+      { from: "a", to: "b", amount: 10, reason: "rent" as const },
+    ],
+  };
+
+  it("shows money below $0", () => {
+    expect(balance(owing, owing.players[0]!)).toBe(-130);
+    expect(balance(owing, owing.players[1]!)).toBe(1500);
+  });
+
+  it("says how much and to whom, adding up debts to the same one", () => {
+    expect(playerBadges(owing, owing.players[0]!)).toEqual(["Owes $30 to Bob and $100 to the bank"]);
+    expect(playerBadges(owing, owing.players[1]!)).toEqual([]);
   });
 });
