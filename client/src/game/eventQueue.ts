@@ -39,7 +39,20 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
       if (property) property.owner = event.playerId;
       break;
     }
+    case "tradeOffered":
+    case "tradeCountered": {
+      if (event.type === "tradeCountered") next.offers = next.offers.filter((o) => o.id !== event.replaces);
+      const { offerId: id, from, to, give, get } = event;
+      next.offers.push(clonePlain({ id, from, to, give, get }));
+      next.nextOfferId = id + 1;
+      break;
+    }
+    case "tradeDeclined":
+    case "tradeCancelled":
+      next.offers = next.offers.filter((o) => o.id !== event.offerId);
+      break;
     case "tradeAccepted": {
+      next.offers = next.offers.filter((o) => o.id !== event.offerId);
       // Tiles change owner; the first jail cards held change hands (the cash follows as payments).
       for (const index of event.give.tiles) if (next.properties[index]) next.properties[index].owner = event.to;
       for (const index of event.get.tiles) if (next.properties[index]) next.properties[index].owner = event.from;
@@ -104,10 +117,6 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
     case "auctionStarted":
     case "bidPlaced":
     case "auctionUnsold":
-    case "tradeOffered":
-    case "tradeCountered":
-    case "tradeDeclined":
-    case "tradeCancelled":
     case "rentWaived":
       break;
   }
@@ -154,6 +163,7 @@ export function viewDifferences(view: GameState, truth: GameState): string[] {
 
   note("current player", view.currentPlayerIndex, truth.currentPlayerIndex);
   note("Holiday pot", view.holidayPot, truth.holidayPot);
+  note("waiting offers", JSON.stringify(view.offers), JSON.stringify(truth.offers));
   for (const real of truth.players) {
     const seen = view.players.find((p) => p.id === real.id);
     if (!seen) {

@@ -119,14 +119,6 @@ describe("nextStep", () => {
     noAuctions.settings = { ...noAuctions.settings, auctions: false };
     expect(nextStep(noAuctions)).toBe("Buy Mudbrook, or leave it.");
   });
-
-  it("says who must answer an open trade offer", () => {
-    const empty = { cash: 0, tiles: [], jailCards: 0 };
-    const offer = { from: "a", to: "b", give: { ...empty, cash: 10 }, get: empty };
-    expect(nextStep(at({ stage: { type: "trade", offer, resume: "awaitingRoll" } }))).toBe(
-      "Ann offered Bob a trade. Bob: accept, decline or answer with an offer.",
-    );
-  });
 });
 
 describe("shortcutAction", () => {

@@ -1,7 +1,7 @@
 # How the system works
 
 The state of the code during Phase 4 (game engine done, the browser runs it
-for local play; auctions work in the engine and on screen, trading works in the engine and the offer can be built on screen; answering an offer is next). Update this file
+for local play; auctions work in the engine and on screen, trading works in the engine, and on screen an offer can be sent and withdrawn; answering one is next). Update this file
 when the design changes.
 
 ## The three parts
@@ -30,8 +30,9 @@ applyAction(state, playerId, action)
   `unmortgage`, e.g. `{ type: "mortgage", tileIndex: 5 }`. *Auction actions*
   are `{ type: "bid", amount }` and `closeAuction`; any player still in the
   game may take them, on or off their turn (`AuctionActionType`). *Trade
-  actions* are `offerTrade` (`{ to, give, get }`), `counterTrade` (`{ give, get }`),
-  `acceptTrade`, `declineTrade` and `cancelTrade` (`TradeActionType`).
+  actions* are `offerTrade` (`{ to, give, get }`) and the four that name a
+  waiting offer (`OfferActionType`): `acceptTrade`, `declineTrade`,
+  `cancelTrade` (`{ offerId }`) and `counterTrade` (`{ offerId, give, get }`).
 - **events** (`GameEvent[]`) say what happened, in order. Screens animate them
   and write the log from them.
 - The input state is never changed. Rules run on a deep copy (`draft`), so a
@@ -47,10 +48,11 @@ Entry points (all exported from `@game/shared`):
 | `applyAction(state, playerId, action)` | The only way to change a game |
 | `availableActions(state, playerId)` | Which actions that player may take now: use it to choose which buttons to show. A tile action is listed when it is allowed on at least one tile |
 | `actionTiles(state, playerId, type)` | The tiles a tile action (`build`, `sellBuilding`, `mortgage`, `unmortgage`) is allowed on now, from the same checks |
-| `isTileActionType`, `isAuctionActionType`, `isTradeActionType`, `isTurnActionType` | Tell the four kinds of action apart (`TILE_ACTION_TYPES`, `AUCTION_ACTION_TYPES`, `TRADE_ACTION_TYPES`, `TURN_ACTION_TYPES`) |
+| `actionOffers(state, playerId, type)` | The waiting offers (ids) an answer or `cancelTrade` is allowed on now |
+| `isTileActionType`, `isAuctionActionType`, `isTradeActionType`, `isOfferActionType`, `isTurnActionType` | Tell the four kinds of action apart (`TILE_ACTION_TYPES`, `AUCTION_ACTION_TYPES`, `TRADE_ACTION_TYPES`, `TURN_ACTION_TYPES`) |
 | `minimumBid(state)`, `pendingAuction(state)` | The least the next bid can be, and the auction in progress (tile, highest bid, leader), or null |
 | `AUCTION_MIN_BID`, `AUCTION_MIN_RAISE` | $2 for the first bid; each next bid at least $2 more than the highest |
-| `pendingTrade(state)`, `checkOffer(state, from, to, give, get)`, `emptySide()` | The open offer (`offer`, and the stage it returns to) or null; why an offer can't be made (or null); a `TradeSide` with nothing in it |
+| `findOffer(state, offerId)`, `checkOffer(state, from, to, give, get)`, `emptySide()` | The waiting offer with that id, if still there; why an offer can't be made (or null); a `TradeSide` with nothing in it |
 | `actionRejection(state, playerId, action)` | Why an action isn't allowed now (`{ code, reason }`), or null: the same checks as `applyAction`, to explain a disabled button |
 | `getCurrentPlayer`, `getPlayer`, `getProperty`, `ownedTiles`, `activePlayers` | Lookups (`shared/src/selectors.ts`) |
 | `MAX_JAIL_ROLLS`, `MAX_DOUBLES` | Failed rolls allowed in jail (3); doubles in a row that send you to jail (3) |
@@ -79,6 +81,8 @@ GameState
 ├── turn                 number, doublesCount, lastRoll, rollAgain, stage
 ├── properties{}         per ownable tile index: owner, buildings (0–4 houses, 5 = hotel), mortgaged
 ├── holidayPot           money waiting on the Holiday tile
+├── offers[]             trade offers waiting for an answer, oldest first: id, from, to, give, get
+├── nextOfferId          the id the next offer gets (never reused)
 ├── winnerId             (used from Phase 5)
 ├── rng      SECRET      random generator state (dice and shuffles)
 └── decks    SECRET      card ids in draw order, per deck
@@ -103,19 +107,32 @@ rolls, buys or builds; any player still in the game may `bid` or `closeAuction`.
 The engine has no clock: whoever runs the countdown (the screen now, the server
 later) sends `closeAuction` when it runs out.
 
-A player may make an offer (`offerTrade`) on their own turn while the game
-waits for a roll or for the end of the turn, also from jail. That opens a
-`trade` stage (`{ offer: { from, to, give, get }, resume }`): nothing else can
-happen until the offer is dealt with, so nothing in it can go stale. The player
-it is made to may `acceptTrade`, `declineTrade` or `counterTrade` (an offer the
-other way round: the roles swap, and the first player must now answer); the
-player who made it may `cancelTrade`. Whichever way it ends, the stage goes back
-to `resume`, what the turn was waiting for. Accepting hands over everything at
-once: tiles change owner (a mortgaged tile stays mortgaged, no fee), cash moves
+### Trade offers wait beside the turn
+
+A player may send an offer (`offerTrade`) on their own turn while the game
+waits for a roll or for the end of the turn, also from jail. It joins
+`state.offers` and the turn goes on: offers are not a stage, and several can
+wait at once. The player an offer is made to may `acceptTrade`, `declineTrade`
+or `counterTrade`; the player who made it may `cancelTrade`. These work on
+anyone's turn and at any stage, except that nothing is accepted during an
+auction (the highest bidder mustn't trade away the money they bid). A counter
+replaces the offer with one the other way round, under a new id, so an answer
+meant for the old one can't land on it; it is the one way a player sends an
+offer off their turn.
+
+After **every** action `applyAction` runs `cancelImpossibleOffers`: an offer
+that `checkOffer` now refuses (a tile changed hands or its set was built on,
+the cash or jail card is gone) is removed with a `tradeCancelled` event that
+carries the reason. It doesn't come back. Mortgaging a tile doesn't cancel an
+offer. So every waiting offer can be accepted.
+
+Accepting hands over everything at once: tiles change owner (a mortgaged tile stays mortgaged, no fee), cash moves
 as two `trade` payments, and jail cards (a count: the first ones held) change
-hands. Tiles in a colour set with any house or hotel can't be traded, and
-`trade` payments are not income for Income Tax. The game checker holds the
-rules in its own words (`tradeProblems`) and tries invalid offers on purpose.
+hands. Tiles in a colour set with any house or hotel can't be traded, giving
+no cash is fine even below $0, and `trade` payments are not income for Income
+Tax. The game checker holds the rules in its own words (`tradeProblems`), tries
+invalid offers on purpose, answers offers at any point of a turn, and keeps its
+own account of the waiting list from the events.
 
 Going to jail and landing on Holiday always set `awaitingEndTurn`. A player
 who landed on Holiday without doubles has `onHoliday` set; `endTurn` skips them once (a
@@ -131,7 +148,7 @@ first failure is the rejection:
 2. `gameOver`
 3. `unknownPlayer`, `bankrupt`
 4. `notYourTurn` (skipped for auction actions, which any player may take, and for
-   answering a trade offer, which is for the player it was made to)
+   answering or withdrawing a trade offer, which is for that offer's players)
 5. `wrongStage`: e.g. buying when nothing is for sale
 6. `notAllowed`: the rule's own check, e.g. not enough cash, not in jail
 
@@ -151,7 +168,7 @@ their explanations and the rules always agree.
 | `buying.ts` | Offer, buy, decline |
 | `building.ts` | Building houses and hotels (whole set, nothing mortgaged, evenly, cash for the house cost) and selling them back (evenly, half the house cost) |
 | `auction.ts` | Auctions: starting one when a tile is declined, bids (minimum, raise, cash limit), closing it (winner pays the bank and gets the tile, or the bank keeps it) |
-| `trade.ts` | Trades: the offer's checks (people, cash, jail cards, tiles owned and not in a built-on set), making, accepting, declining, cancelling and countering an offer |
+| `trade.ts` | Trades: the offer's checks (people, cash, jail cards, tiles owned and not in a built-on set), making, accepting, declining, cancelling and countering an offer, and cancelling the ones that stop being possible |
 | `mortgage.ts` | Mortgaging an owned tile with no buildings in its set (50% of the price, any cash) and paying it off (55%, needs the cash) |
 | `rent.ts` | Rent for properties (full set, houses, hotel), stations, utilities; waivers |
 | `tax.ts` | Tax tiles (a flat tax, or Income Tax's choice of $200 or 10% of `incomeThisRound`); Holiday (the pot, and missing the next turn unless on doubles) |
@@ -177,9 +194,9 @@ cards), `config.ts` (settings and constants).
 | `bidPlaced` | `playerId` leads with `amount` | Log; the countdown restarts |
 | `auctionWon` | `playerId` owns the tile and pays `price` (a `payment` follows) | Owner marker; log |
 | `auctionUnsold` | No bids: the tile stays with the bank | Log |
-| `tradeOffered` / `tradeCountered` | `from` offers `to` what is in `give` (theirs) for `get` (the other's); a counter is the same, from the answering player | Log |
+| `tradeOffered` / `tradeCountered` | `from` offers `to` what is in `give` (theirs) for `get` (the other's), waiting as `offerId`; a counter is the same from the answering player, and removes offer `replaces` | The list of waiting offers; log |
 | `tradeAccepted` | The same offer was accepted: tiles and jail cards change hands (the cash follows as `trade` payments) | Owner markers; log |
-| `tradeDeclined` / `tradeCancelled` | The offer's `to` turned it down; its `from` withdrew it | Log |
+| `tradeDeclined` / `tradeCancelled` | The offer's `to` turned it down; its `from` withdrew it, or (with a `reason`) it was cancelled automatically | The offer leaves the list; log |
 | `built` | A house or hotel went up: the tile's new `buildings` (5 = hotel) and the `cost` | Log; buildings drawn in 3.6 |
 | `soldBuilding` | A house or hotel was sold back: the tile's new `buildings` (a hotel leaves 4) and the `amount` paid | Log; buildings drawn in 3.6 |
 | `mortgaged` / `unmortgaged` | A tile was mortgaged (`amount` paid out) or paid off (`cost`) | Log; greyed out in 3.6 |
@@ -226,14 +243,14 @@ setup form's pure helpers and the player colours.
 `client/src/panels/`: `PlayerPanel.tsx` (beside the board: each player's name,
 cash, turn and badges, read from the view) with its pure helpers in
 `playerSummary.ts` (each other player's card has a "⇄ Trade" button, working
-when the engine lists `offerTrade` for the current player), and `PropertiesPanel.tsx` under it (the current
+when the engine lists `offerTrade` for the current player), `OffersPanel.tsx` (the waiting offers, each with who must answer and a Withdraw button until the offers screen of 4.6), and `PropertiesPanel.tsx` under them (the current
 player's tiles as small cards, a line per colour set, from `manageGroups`;
 a click opens the tile). A set completed during play shines once on the
 board and in the panel (`game/fullSets.ts`, `game/useNewFullSets.ts`).
 `GameLog.tsx` (newest first, a heading per turn) is not shown during play; the
 log is kept and saved for the winner screen (step 5.4). `client/src/game/format.ts` formats money (`$1,500`, `−$40`).
 
-`client/src/dialogs/`: `TradeDialog.tsx` (the trade builder: pick the partner, then two columns, what the current player gives and what they get, each with a cash box, a jail-card stepper and the owner's tiles to tick; it keeps only the draft: whether the offer can be sent is `actionRejection` on `offerTrade` every time it changes, its reason shows under the columns, and a tile the engine won't allow is greyed with its reason; the draft, the tile lists and the sentences are in `tradeInfo.ts`), `TradePending.tsx` (an open offer, with a Withdraw button until the answer screen of 4.5), `AuctionDialog.tsx` (the auction: the player in front with the price, a countdown, whose bid it is with a Pass link, three raise buttons, the tile card; amounts, refusals and the next bidder from `auctionInfo.ts`; only the countdown ends it, there is no end button), `BuyDialog.tsx` (opens when the engine waits for a buy
+`client/src/dialogs/`: `TradeDialog.tsx` (the trade builder: pick the partner, then two columns, what the current player gives and what they get, each with a cash box, a jail-card stepper and the owner's tiles to tick; it keeps only the draft: whether the offer can be sent is `actionRejection` on `offerTrade` every time it changes, its reason shows under the columns, and a tile the engine won't allow is greyed with its reason; the draft, the tile lists and the sentences are in `tradeInfo.ts`), `AuctionDialog.tsx` (the auction: the player in front with the price, a countdown, whose bid it is with a Pass link, three raise buttons, the tile card; amounts, refusals and the next bidder from `auctionInfo.ts`; only the countdown ends it, there is no end button), `BuyDialog.tsx` (opens when the engine waits for a buy
 decision and no events are playing), `manageInfo.ts`
 (the current player's tiles and their build, sell and mortgage buttons), `TileDetails.tsx` (opens on a click on a
 tile or a property card; on the current player's own tile it also shows that
@@ -277,7 +294,8 @@ words what stands on a tile for labels and tooltips.
   is dropped and the game still loads. A refresh during an animation keeps the
   final state but loses the log lines of the events not yet played.
 - The seed is shown on screen and logged; `?seed=abc` in the address replays a
-  game. A saved game that can't be read (e.g. after a state change) is dropped.
+  game. A saved game that can't be read, or from an older `SAVE_VERSION` (2
+  since 4.5), is dropped.
 
 ## Tests
 

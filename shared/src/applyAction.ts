@@ -7,11 +7,13 @@
  */
 import {
   isGameAction,
+  isOfferActionType,
   isTileActionType,
   type ActionResult,
   type GameAction,
   type GameActionType,
   type GameEvent,
+  type OfferActionType,
   type RejectionCode,
   type TileActionType,
 } from "./actions.js";
@@ -21,6 +23,7 @@ import { JAIL_FINE } from "./config.js";
 import { bid, checkBid, closeAuction, minimumBid, pendingAuction } from "./rules/auction.js";
 import {
   acceptTrade,
+  cancelImpossibleOffers,
   cancelTrade,
   checkAccept,
   checkAnswer,
@@ -31,7 +34,6 @@ import {
   declineTrade,
   emptySide,
   offerTrade,
-  pendingTrade,
   probeOffer,
   tradePartners,
 } from "./rules/trade.js";
@@ -56,6 +58,15 @@ interface ActionRule<A extends GameAction> {
   /** Applies the action to `draft` (a private copy, safe to change) and returns what happened. */
   run: (draft: GameState, player: Player, action: A) => GameEvent[];
 }
+
+/** Every stage: answering a waiting offer needn't wait for the turn. */
+const ANY_STAGE: readonly StageType[] = [
+  "awaitingRoll",
+  "awaitingBuyDecision",
+  "awaitingTaxChoice",
+  "auction",
+  "awaitingEndTurn",
+];
 
 type ActionRules = { [K in GameActionType]: ActionRule<Extract<GameAction, { type: K }>> };
 
@@ -144,28 +155,29 @@ const RULES: ActionRules = {
     run: (draft, player, action) => offerTrade(draft, player, action.to, action.give, action.get),
   },
   acceptTrade: {
-    stages: ["trade"],
+    // Not during an auction: the highest bidder mustn't trade away the money they bid.
+    stages: ANY_STAGE.filter((stage) => stage !== "auction"),
     anyPlayer: true,
-    check: (state, player) => checkAccept(state, player),
-    run: (draft) => acceptTrade(draft),
+    check: (state, player, action) => checkAccept(state, player, action.offerId),
+    run: (draft, _player, action) => acceptTrade(draft, action.offerId),
   },
   declineTrade: {
-    stages: ["trade"],
+    stages: ANY_STAGE,
     anyPlayer: true,
-    check: (state, player) => checkAnswer(state, player),
-    run: (draft) => declineTrade(draft),
+    check: (state, player, action) => checkAnswer(state, player, action.offerId),
+    run: (draft, _player, action) => declineTrade(draft, action.offerId),
   },
   cancelTrade: {
-    stages: ["trade"],
+    stages: ANY_STAGE,
     anyPlayer: true,
-    check: (state, player) => checkCancel(state, player),
-    run: (draft) => cancelTrade(draft),
+    check: (state, player, action) => checkCancel(state, player, action.offerId),
+    run: (draft, _player, action) => cancelTrade(draft, action.offerId),
   },
   counterTrade: {
-    stages: ["trade"],
+    stages: ANY_STAGE,
     anyPlayer: true,
-    check: (state, player, action) => checkCounter(state, player, action.give, action.get),
-    run: (draft, player, action) => counterTrade(draft, player, action.give, action.get),
+    check: (state, player, action) => checkCounter(state, player, action.offerId, action.give, action.get),
+    run: (draft, _player, action) => counterTrade(draft, action.offerId, action.give, action.get),
   },
 };
 
@@ -196,7 +208,6 @@ const STAGE_LABELS: Record<StageType, string> = {
   awaitingBuyDecision: "a decision to buy or decline",
   awaitingTaxChoice: "a choice of how to pay the tax",
   auction: "the auction to finish",
-  trade: "an answer to a trade offer",
   awaitingEndTurn: "the turn to end",
 };
 
@@ -243,7 +254,8 @@ export function applyAction(state: GameState, playerId: PlayerId, action: GameAc
   const draft = clonePlain(state);
   const player = draft.players.find((p) => p.id === playerId)!;
   const rule = RULES[action.type] as ActionRule<GameAction>;
-  const events = rule.run(draft, player, action);
+  // Whatever the action changed, no offer that became impossible is left waiting.
+  const events = [...rule.run(draft, player, action), ...cancelImpossibleOffers(draft)];
   return { ok: true, state: draft, events };
 }
 
@@ -265,22 +277,24 @@ export function actionRejection(
 /**
  * The actions `playerId` could take right now, e.g. to decide which buttons to
  * show. A tile action (such as `build`) is listed when it is allowed on at
- * least one tile; `actionTiles` says which.
+ * least one tile; `actionTiles` says which. An answer to a trade offer (such as
+ * `acceptTrade`) is listed when it is allowed on at least one waiting offer;
+ * `actionOffers` says which.
  */
 export function availableActions(state: GameState, playerId: PlayerId): GameActionType[] {
-  return (Object.keys(RULES) as GameActionType[]).filter((type) =>
-    isTileActionType(type)
-      ? actionTiles(state, playerId, type).length > 0
-      : validate(state, playerId, probe(state, playerId, type)) === null,
-  );
+  return (Object.keys(RULES) as GameActionType[]).filter((type) => {
+    if (isTileActionType(type)) return actionTiles(state, playerId, type).length > 0;
+    if (isOfferActionType(type)) return actionOffers(state, playerId, type).length > 0;
+    return validate(state, playerId, probe(state, playerId, type)) === null;
+  });
 }
 
 /**
  * An action of this type to test with `validate`: a bid is tried at the lowest
- * amount allowed; an offer or counter-offer is the smallest one that could be
- * made to the next player (or the player being answered).
+ * amount allowed; an offer is the smallest one that could be made to the next
+ * player.
  */
-function probe(state: GameState, playerId: PlayerId, type: GameActionType): GameAction {
+function probe(state: GameState, playerId: PlayerId, type: Exclude<GameActionType, OfferActionType>): GameAction {
   if (type === "bid") return { type, amount: minimumBid(state) ?? 0 };
   if (type === "offerTrade") {
     const candidates = tradePartners(state, playerId).map((p) => ({
@@ -291,11 +305,21 @@ function probe(state: GameState, playerId: PlayerId, type: GameActionType): Game
     const valid = candidates.find((c) => checkOffer(state, playerId, c.to, c.give, c.get) === null);
     return valid ?? candidates[0] ?? { type: "offerTrade", to: "", give: emptySide(), get: emptySide() };
   }
-  if (type === "counterTrade") {
-    const to = pendingTrade(state)?.offer.from ?? "";
-    return { type, ...probeOffer(state, playerId, to) };
-  }
   return { type } as GameAction;
+}
+
+/** The waiting offers `playerId` could answer or withdraw with this action right now, oldest first. */
+export function actionOffers(state: GameState, playerId: PlayerId, type: OfferActionType): number[] {
+  return state.offers
+    .filter((offer) => {
+      // A counter is tried with the offer turned round, which holds whenever the offer does.
+      const action: GameAction =
+        type === "counterTrade"
+          ? { type, offerId: offer.id, give: offer.get, get: offer.give }
+          : { type, offerId: offer.id };
+      return validate(state, playerId, action) === null;
+    })
+    .map((offer) => offer.id);
 }
 
 /** The tiles on which `playerId` could take a tile action (such as `build`) right now, in board order. */

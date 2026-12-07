@@ -2,15 +2,18 @@ import { describe, expect, it } from "vitest";
 import {
   BOARD,
   JAIL_INDEX,
+  actionOffers,
   actionTiles,
   applyAction,
   availableActions,
   checkOffer,
+  findOffer,
   clonePlain,
   createGame,
   emptySide,
   getCurrentPlayer,
   groupTiles,
+  isOfferActionType,
   isTileActionType,
   minimumBid,
   nextFloat,
@@ -137,6 +140,7 @@ describe("trade events in the view", () => {
     game.players[1]!.jailCards = ["chance"];
     const view = applyEventToView(game, {
       type: "tradeAccepted",
+      offerId: 1,
       from: "a",
       to: "b",
       give: side({ tiles: [1], jailCards: 1 }),
@@ -148,17 +152,28 @@ describe("trade events in the view", () => {
     expect(view.players[1]!.jailCards).toHaveLength(2);
   });
 
-  it("leaves the view alone for offers, counters, declines and cancels", () => {
+  it("keeps the waiting offers as they are sent, answered and cancelled", () => {
     const game = createGame({ players, seed: "trade" });
-    const before = JSON.stringify(game);
-    for (const event of [
-      { type: "tradeOffered", from: "a", to: "b", give: side({ cash: 5 }), get: side() },
-      { type: "tradeCountered", from: "b", to: "a", give: side(), get: side({ cash: 5 }) },
-      { type: "tradeDeclined", from: "a", to: "b" },
-      { type: "tradeCancelled", from: "a", to: "b" },
-    ] as GameEvent[]) {
-      expect(JSON.stringify(applyEventToView(game, event))).toBe(before);
-    }
+    const sent = { from: "a", to: "b", give: side({ cash: 5 }), get: side() };
+    const reply = { from: "b", to: "a", give: side(), get: side({ cash: 5 }) };
+    const events: GameEvent[] = [
+      { type: "tradeOffered", offerId: 1, ...sent },
+      { type: "tradeOffered", offerId: 2, ...sent },
+      { type: "tradeCountered", offerId: 3, replaces: 1, ...reply },
+    ];
+    let view = events.reduce(applyEventToView, game);
+    expect(view.offers).toEqual([
+      { id: 2, ...sent },
+      { id: 3, ...reply },
+    ]);
+    expect(view.nextOfferId).toBe(4);
+    expect(game.offers).toEqual([]);
+
+    view = applyEventToView(view, { type: "tradeDeclined", offerId: 2, from: "a", to: "b" });
+    expect(view.offers.map((o) => o.id)).toEqual([3]);
+    view = applyEventToView(view, { type: "tradeCancelled", offerId: 3, from: "b", to: "a" });
+    expect(view.offers).toEqual([]);
+    expect(viewDifferences(view, game)).toEqual([]);
   });
 });
 
@@ -184,17 +199,14 @@ describe("viewDifferences", () => {
   });
 });
 
-/** A small offer between the player and someone else (for a counter, the other way round from the open offer). */
-function randomTrade(state: GameState, playerId: string, type: "offerTrade" | "counterTrade", random: () => number): GameAction {
-  const open = state.turn.stage.type === "trade" ? state.turn.stage.offer : null;
-  const others = state.players.filter((p) => p.id !== playerId && !p.bankrupt);
-  const to = open ? open.from : others[Math.floor(random() * others.length)]!.id;
+/** A small offer from the player to `to`. */
+function randomTrade(state: GameState, playerId: string, to: string, random: () => number): { give: TradeSide; get: TradeSide } {
   const owned = (id: string) => BOARD.filter((t) => state.properties[t.index]?.owner === id).map((t) => t.index);
   const pick = (id: string): TradeSide => {
     const tiles = owned(id);
     const cash = state.players.find((p) => p.id === id)!.cash;
     return {
-      cash: Math.floor(random() * Math.min(cash, 100)),
+      cash: Math.max(0, Math.floor(random() * Math.min(cash, 100))),
       tiles: tiles.length > 0 && random() < 0.5 ? [tiles[Math.floor(random() * tiles.length)]!] : [],
       jailCards: 0,
     };
@@ -206,7 +218,7 @@ function randomTrade(state: GameState, playerId: string, type: "offerTrade" | "c
     give = { cash: 1, tiles: [], jailCards: 0 };
     get = emptySide();
   }
-  return type === "offerTrade" ? { type, to, give, get } : { type, give, get };
+  return { give, get };
 }
 
 describe("replaying events gives the engine's state", () => {
@@ -222,10 +234,10 @@ describe("replaying events gives the engine's state", () => {
     const seen = new Set<string>();
 
     for (let i = 0; i < actions; i++) {
-      // Anyone still in the game may act in an auction, and the two players of an
-      // open trade offer answer it; otherwise it is the current player.
-      const inAuction = state.turn.stage.type === "auction" || state.turn.stage.type === "trade";
-      const actors = inAuction ? state.players.filter((p) => availableActions(state, p.id).length > 0) : [getCurrentPlayer(state)];
+      // Anyone still in the game may act in an auction, and the players of waiting
+      // offers may answer them at any time; otherwise it is the current player.
+      const anyone = state.turn.stage.type === "auction" || (state.offers.length > 0 && random() < 0.3);
+      const actors = anyone ? state.players.filter((p) => availableActions(state, p.id).length > 0) : [getCurrentPlayer(state)];
       const playerId = actors[Math.floor(random() * actors.length)]!.id;
       const options = availableActions(state, playerId);
       expect(options.length).toBeGreaterThan(0);
@@ -238,8 +250,17 @@ describe("replaying events gives the engine's state", () => {
         const least = minimumBid(state)!;
         const cash = state.players.find((p) => p.id === playerId)!.cash;
         action = { type, amount: least + Math.floor(random() * (Math.min(cash, least + 100) - least + 1)) };
-      } else if (type === "offerTrade" || type === "counterTrade") {
-        action = randomTrade(state, playerId, type, random);
+      } else if (type === "offerTrade") {
+        const others = state.players.filter((p) => p.id !== playerId && !p.bankrupt);
+        const to = others[Math.floor(random() * others.length)]!.id;
+        action = { type, to, ...randomTrade(state, playerId, to, random) };
+      } else if (isOfferActionType(type)) {
+        const ids = actionOffers(state, playerId, type);
+        const offerId = ids[Math.floor(random() * ids.length)]!;
+        action =
+          type === "counterTrade"
+            ? { type, offerId, ...randomTrade(state, playerId, findOffer(state, offerId)!.from, random) }
+            : { type, offerId };
       } else {
         action = { type } as GameAction;
       }
@@ -260,7 +281,7 @@ describe("replaying events gives the engine's state", () => {
     const seen = randomGame(seed, state, 600);
 
     // The games must actually exercise moving, money, buying and jail.
-    for (const type of ["moved", "payment", "bought", "wentToJail", "leftJail", "turnStarted", "auctionWon", "tradeOffered", "tradeAccepted"]) {
+    for (const type of ["moved", "payment", "bought", "wentToJail", "leftJail", "turnStarted", "auctionWon", "tradeOffered", "tradeAccepted", "tradeCancelled"]) {
       expect(seen).toContain(type);
     }
   });

@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 7 December 2026.* **37 of 70 steps done.**
+*Updated 7 December 2026.* **38 of 70 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -94,11 +94,13 @@ How we get from today's board demo to a finished online multiplayer game.
   player's card has a "⇄ Trade" button that opens the trade builder: pick
   the partner, tick what you give and what you ask for (tiles, cash, jail
   cards) and send the offer; the engine's reason shows when it can't be
-  sent. An offer sent waits with a Withdraw button until 4.5. 348 engine and
-  194 screen tests pass. After trying 4.4 the owner decided that a waiting
-  offer must not stop the game: 4.5 changes the engine for that and 4.6 adds
-  the screen for answering.
-- 🔜 **Next: 4.5 Offers that don't stop the game (engine).**
+  sent. After trying 4.4 the owner decided that a waiting offer must not stop
+  the game. **4.5** done: sent offers wait in a list while play goes on, can be
+  answered or withdrawn on anyone's turn (not accepted during an auction), and
+  one that stops being possible is cancelled by itself. The screen lists them
+  with a Withdraw button; answering them on screen is 4.6. 358 engine and 194
+  screen tests pass.
+- 🔜 **Next: 4.6 Offers screen.**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -152,7 +154,7 @@ with the same players filled in.
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
-| 4 | Auctions and trading | L | 5 / 7 | Players can bid and trade |
+| 4 | Auctions and trading | L | 6 / 7 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
 | 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
@@ -927,7 +929,7 @@ with the same players filled in.
     were greyed with the engine's reason; the Trade buttons greyed while
     the dice rolled; no console errors.
   - Achieve: any valid trade can be put together without mistakes.
-- [ ] **4.5 Offers that don't stop the game (engine)**
+- [x] **4.5 Offers that don't stop the game (engine)**
   - Build: sending an offer no longer pauses the turn. Several offers can wait
     at once, each answered or withdrawn later; one that stops being possible is
     cancelled.
@@ -956,6 +958,24 @@ with the same players filled in.
       point of a turn, and checks after every action that each waiting offer is
       valid by `tradeProblems` and that each cancelled one was not.
     - Update the trade section of `docs/ARCHITECTURE.md`.
+  - Done: `state.offers` and `nextOfferId` replace the `trade` stage; answers
+    name an offer (`actionOffers` says which are allowed);
+    `cancelImpossibleOffers` runs after every action. Also fixed: an offer
+    involving a player below $0 was refused even when they gave no cash.
+    `panels/OffersPanel.tsx` replaced the blocking window; its Withdraw waits
+    during an auction, so the screen's countdown isn't restarted. A game saved
+    before this step is dropped (`SAVE_VERSION` 2). The checker has seven new
+    features (withdrawn and automatic cancels, accepting on a third player's
+    turn and mid-move, several waiting, turns and auctions with offers
+    waiting). Sixteen deliberate bugs (nothing cancelled, accepting in an
+    auction, an accepted offer left waiting, a counter keeping its id or roles,
+    one offer at a time, anyone answering or cancelling, mortgaging cancelling,
+    the screen keeping an answered offer, …) each failed both the tests and the
+    checker. Deep run (30 rounds): no problems. Checked in the browser at
+    1280×800 on a fresh build: two offers sent, the dice rolled with both
+    waiting, they survived a reload, Withdraw removed one, an offer went when
+    its cash was spent, an auction ran with an offer waiting, an old save went
+    to the setup screen, and 6 players with 4 offers fit the side column.
   - Achieve: a turn can be played to the end with offers waiting; accepting
     still moves everything at once; no impossible offer is ever left waiting;
     tested.
@@ -978,6 +998,9 @@ with the same players filled in.
     - The opened offer shows both sides, with mortgaged tiles marked as they
       are now. "Change offer" opens the builder filled with the offer, seen
       from the answering player's side, and sends `counterTrade`.
+    - The engine lets an offer be declined or countered during an auction; any
+      action then restarts the screen's countdown (`useLocalGame`), so either
+      keep these waiting too, as 4.5's Withdraw does, or fix the timer.
     - On one screen both players share the window, so its title and buttons say
       which player they act for. Online (Phase 6) it pops up only for the
       player who must answer.
@@ -1064,6 +1087,10 @@ with the same players filled in.
 
 **Phase done when:**
 - [ ] 4 players on at least 2 devices play a full game together.
+- [ ] The owner checks trading with two players in two browsers: send, the
+  pop-up for the other player, close and reopen, change and send back, accept,
+  decline and cancel. *(Left from Phase 4: with one shared screen the owner
+  can't try it as two players.)*
 - [ ] Refreshing mid-game works, and faked actions are rejected.
 
 ## Phase 7: Lobby and room screens · M

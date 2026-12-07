@@ -53,8 +53,10 @@ export interface TradeSide {
   jailCards: number;
 }
 
-/** A trade offer: `from` gives `give` and gets `get` from `to`. */
+/** A trade offer waiting for its answer: `from` gives `give` and gets `get` from `to`. */
 export interface TradeOffer {
+  /** Counts up through the game; answers name the offer by it. */
+  id: number;
   from: PlayerId;
   to: PlayerId;
   give: TradeSide;
@@ -73,12 +75,6 @@ export type TurnStage =
    * until the first bid.
    */
   | { type: "auction"; tileIndex: number; highBid: number; highBidderId: PlayerId | null }
-  /**
-   * A trade offer is open: the player it is made to answers (accept, decline or
-   * counter) and the player who made it may cancel. Nothing else happens until
-   * then, so the offer can't go stale. Afterwards the turn waits for `resume`.
-   */
-  | { type: "trade"; offer: TradeOffer; resume: "awaitingRoll" | "awaitingEndTurn" }
   | { type: "awaitingEndTurn" };
 
 export interface TurnState {
@@ -109,6 +105,13 @@ export interface GameState {
   properties: Record<number, PropertyState>;
   /** Money waiting on the Holiday tile (only used when the `holidayPot` setting is on). */
   holidayPot: number;
+  /**
+   * Trade offers waiting for an answer, oldest first. They don't stop the game;
+   * each one is always possible, because one that stops being so is cancelled.
+   */
+  offers: TradeOffer[];
+  /** The id the next offer gets. */
+  nextOfferId: number;
   winnerId: PlayerId | null;
   /**
    * The game's random number generator (dice, card shuffles).

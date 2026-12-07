@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  actionOffers,
   actionRejection,
   applyAction,
   availableActions,
+  findOffer,
   isGameAction,
-  pendingTrade,
   type GameAction,
   type GameState,
   type TradeSide,
@@ -34,66 +35,72 @@ function trading(): GameState {
   return game;
 }
 
-/** `trading()` with p1's offer of Mudbrook for $100 open, waiting for p2. */
+/** `trading()` with p1's offer of Mudbrook for $100 waiting for p2, as offer 1. */
 function open(): GameState {
   return playAs(trading(), "p1", offer("p2", { tiles: [MUDBROOK] }, { cash: 100 })).state;
 }
 
-describe("making an offer", () => {
-  it("opens the offer and waits for the answer", () => {
-    const { state, events } = playAs(trading(), "p1", offer("p2", { tiles: [MUDBROOK], cash: 20 }, { tiles: [CLAYTON_ROW] }));
+const accept = (offerId = 1): GameAction => ({ type: "acceptTrade", offerId });
+const decline = (offerId = 1): GameAction => ({ type: "declineTrade", offerId });
+const cancel = (offerId = 1): GameAction => ({ type: "cancelTrade", offerId });
+const counter = (give: Partial<TradeSide>, get: Partial<TradeSide>, offerId = 1): GameAction => ({
+  type: "counterTrade",
+  offerId,
+  give: side(give),
+  get: side(get),
+});
 
-    expect(state.turn.stage).toEqual({
-      type: "trade",
-      offer: {
-        from: "p1",
-        to: "p2",
-        give: { cash: 20, tiles: [MUDBROOK], jailCards: 0 },
-        get: { cash: 0, tiles: [CLAYTON_ROW], jailCards: 0 },
-      },
-      resume: "awaitingRoll",
-    });
-    expect(events).toEqual([
-      {
-        type: "tradeOffered",
-        from: "p1",
-        to: "p2",
-        give: { cash: 20, tiles: [MUDBROOK], jailCards: 0 },
-        get: { cash: 0, tiles: [CLAYTON_ROW], jailCards: 0 },
-      },
-    ]);
-    expect(pendingTrade(state)?.resume).toBe("awaitingRoll");
+/** The trade actions in a list of available actions. */
+const answers = (state: GameState, playerId: string) =>
+  availableActions(state, playerId).filter((type) => ["acceptTrade", "declineTrade", "counterTrade", "cancelTrade"].includes(type));
+
+describe("making an offer", () => {
+  it("puts it on the waiting list with its own id", () => {
+    const { state, events } = playAs(trading(), "p1", offer("p2", { tiles: [MUDBROOK], cash: 20 }, { tiles: [CLAYTON_ROW] }));
+    const sent = {
+      from: "p1",
+      to: "p2",
+      give: { cash: 20, tiles: [MUDBROOK], jailCards: 0 },
+      get: { cash: 0, tiles: [CLAYTON_ROW], jailCards: 0 },
+    };
+
+    expect(state.offers).toEqual([{ id: 1, ...sent }]);
+    expect(state.nextOfferId).toBe(2);
+    expect(events).toEqual([{ type: "tradeOffered", offerId: 1, ...sent }]);
+    expect(findOffer(state, 1)).toEqual({ id: 1, ...sent });
+    expect(findOffer(state, 2)).toBeUndefined();
   });
 
-  it("changes nothing else: no cash, owner or turn", () => {
+  it("changes nothing else: no cash, owner, turn or what it waits for", () => {
     const before = trading();
     const { state } = playAs(before, "p1", offer("p2", { tiles: [MUDBROOK] }, { cash: 100 }));
 
     expect(state.players).toEqual(before.players);
     expect(state.properties).toEqual(before.properties);
+    expect(state.turn).toEqual(before.turn);
     expect(state.currentPlayerIndex).toBe(0);
   });
 
-  it("works after moving too, and goes back to waiting to end the turn", () => {
+  it("works after moving too", () => {
     // p1 rolls onto Clayton Row, which p2 owns: p1 pays rent and waits to end the turn.
     let state = play(withRolls(trading(), [1, 2]), "roll").state;
     expect(state.turn.stage).toEqual({ type: "awaitingEndTurn" });
     state = playAs(state, "p1", offer("p2", { cash: 5 })).state;
 
-    expect(pendingTrade(state)?.resume).toBe("awaitingEndTurn");
-    expect(playAs(state, "p2", { type: "declineTrade" }).state.turn.stage).toEqual({ type: "awaitingEndTurn" });
+    expect(state.offers).toHaveLength(1);
+    expect(state.turn.stage).toEqual({ type: "awaitingEndTurn" });
   });
 
   it("works for a player in jail", () => {
     const game = trading();
     Object.assign(game.players[0]!, { inJail: true, position: 10 });
 
-    expect(playAs(game, "p1", offer("p2", { cash: 5 })).state.turn.stage.type).toBe("trade");
+    expect(playAs(game, "p1", offer("p2", { cash: 5 })).state.offers).toHaveLength(1);
   });
 
   it("can be a gift or a request", () => {
-    expect(playAs(trading(), "p1", offer("p2", { cash: 50 })).state.turn.stage.type).toBe("trade");
-    expect(playAs(trading(), "p1", offer("p2", {}, { tiles: [SEABREEZE] })).state.turn.stage.type).toBe("trade");
+    expect(playAs(trading(), "p1", offer("p2", { cash: 50 })).state.offers).toHaveLength(1);
+    expect(playAs(trading(), "p1", offer("p2", {}, { tiles: [SEABREEZE] })).state.offers).toHaveLength(1);
   });
 
   it("is listed for the current player only, and only with someone to trade with", () => {
@@ -180,7 +187,7 @@ describe("offers that are refused", () => {
     const game = trading();
     game.properties[MUDBROOK]!.mortgaged = true;
 
-    expect(playAs(game, "p1", offer("p2", { tiles: [MUDBROOK] })).state.turn.stage.type).toBe("trade");
+    expect(playAs(game, "p1", offer("p2", { tiles: [MUDBROOK] })).state.offers).toHaveLength(1);
   });
 
   it("at the wrong moment", () => {
@@ -200,42 +207,178 @@ describe("offers that are refused", () => {
     expect(applyAction(trading(), "p2", offer("p1", { cash: 5 }))).toMatchObject({ ok: false, code: "notYourTurn" });
   });
 
-  it("while another offer is open", () => {
-    expect(applyAction(open(), "p1", offer("p3", { cash: 5 }))).toMatchObject({ ok: false, code: "wrongStage" });
+  it("with no cash asked of a player who is below $0", () => {
+    const game = trading();
+    game.players[1]!.cash = -20;
+
+    // They can still give a tile or receive money; only cash they don't have is refused.
+    expect(playAs(game, "p1", offer("p2", { cash: 50 }, { tiles: [CLAYTON_ROW] })).state.offers).toHaveLength(1);
+    refused(game, offer("p2", {}, { cash: 1 }), "Player 2 has $-20 and can't give $1");
   });
 });
 
-describe("while an offer is open", () => {
-  it("the game waits: no rolling, ending the turn, building or mortgaging", () => {
-    const state = open();
+describe("while offers wait", () => {
+  it("the turn goes on: rolling, mortgaging and ending it", () => {
+    // p1 rolls onto Lagoon Street (nobody's), declines nothing: buys it and ends the turn.
+    const rolled = play(withRolls(open(), [4, 5]), "roll");
+    const after = play(rolled.state, "buy", { type: "mortgage", tileIndex: NORTH_STATION }, "endTurn").state;
 
-    for (const action of [{ type: "roll" }, { type: "endTurn" }, { type: "mortgage", tileIndex: MUDBROOK }, { type: "build", tileIndex: MUDBROOK }] as GameAction[]) {
-      expect(applyAction(state, "p1", action)).toMatchObject({ ok: false, code: "wrongStage" });
-    }
-    expect(applyAction(state, "p2", { type: "roll" })).toMatchObject({ ok: false, code: "notYourTurn" });
+    expect(after.currentPlayerIndex).toBe(1);
+    expect(after.offers.map((o) => o.id)).toEqual([1]);
+  });
+
+  it("more offers can be sent, to the same player or another", () => {
+    let state = playAs(open(), "p1", offer("p3", { cash: 5 })).state;
+    state = playAs(state, "p1", offer("p2", { cash: 7 })).state;
+
+    expect(state.offers.map((o) => [o.id, o.to])).toEqual([
+      [1, "p2"],
+      [2, "p3"],
+      [3, "p2"],
+    ]);
+    expect(actionOffers(state, "p2", "acceptTrade")).toEqual([1, 3]);
+    expect(actionOffers(state, "p1", "cancelTrade")).toEqual([1, 2, 3]);
+    expect(actionOffers(state, "p3", "acceptTrade")).toEqual([2]);
   });
 
   it("offers answers to the player it is made to, and cancel to the one who made it", () => {
     const state = open();
 
-    expect(availableActions(state, "p2")).toEqual(["acceptTrade", "declineTrade", "counterTrade"]);
-    expect(availableActions(state, "p1")).toEqual(["cancelTrade"]);
-    expect(availableActions(state, "p3")).toEqual([]);
+    expect(answers(state, "p2")).toEqual(["acceptTrade", "declineTrade", "counterTrade"]);
+    expect(answers(state, "p1")).toEqual(["cancelTrade"]);
+    expect(answers(state, "p3")).toEqual([]);
   });
 
   it("lets nobody else answer or cancel", () => {
     const state = open();
 
-    expect(actionRejection(state, "p1", { type: "acceptTrade" })?.reason).toBe("Waiting for Player 2 to answer");
-    expect(actionRejection(state, "p3", { type: "declineTrade" })?.reason).toBe("Waiting for Player 2 to answer");
-    expect(actionRejection(state, "p2", { type: "cancelTrade" })?.reason).toBe("Only the player who made the offer can cancel it");
-    expect(actionRejection(state, "p3", { type: "cancelTrade" })?.reason).toBe("Only the player who made the offer can cancel it");
+    expect(actionRejection(state, "p1", accept())?.reason).toBe("Waiting for Player 2 to answer");
+    expect(actionRejection(state, "p3", decline())?.reason).toBe("Waiting for Player 2 to answer");
+    expect(actionRejection(state, "p2", cancel())?.reason).toBe("Only the player who made the offer can cancel it");
+    expect(actionRejection(state, "p3", cancel())?.reason).toBe("Only the player who made the offer can cancel it");
   });
 
-  it("has no answers when there is no offer", () => {
-    for (const type of ["acceptTrade", "declineTrade", "cancelTrade"] as const) {
-      expect(applyAction(trading(), "p2", { type })).toMatchObject({ ok: false, code: "wrongStage" });
+  it("has no answers for an offer that isn't there", () => {
+    for (const action of [accept(9), decline(9), cancel(9), counter({ cash: 1 }, {}, 9)]) {
+      expect(actionRejection(open(), "p2", action)?.reason).toBe("That offer is no longer waiting");
     }
+    expect(answers(trading(), "p2")).toEqual([]);
+  });
+
+  it("can be answered on another player's turn", () => {
+    // p1 ends the turn with the offer waiting; p2 answers on their own turn, or p3's.
+    for (const turn of [1, 2]) {
+      const state = { ...open(), currentPlayerIndex: turn };
+
+      expect(playAs(state, "p2", accept()).state.properties[MUDBROOK]!.owner).toBe("p2");
+      expect(playAs(state, "p2", decline()).state.offers).toEqual([]);
+      expect(playAs(state, "p1", cancel()).state.offers).toEqual([]);
+    }
+  });
+
+  it("can be answered in the middle of a move, and the move goes on", () => {
+    for (const stage of [
+      { type: "awaitingBuyDecision", tileIndex: 9 },
+      { type: "awaitingTaxChoice", tileIndex: 4 },
+      { type: "awaitingEndTurn" },
+    ] as const) {
+      const { state } = playAs(atStage(open(), stage), "p2", accept());
+
+      expect(state.properties[MUDBROOK]!.owner).toBe("p2");
+      expect(state.turn.stage).toEqual(stage);
+    }
+  });
+
+  it("can't be accepted during an auction, but can be declined, countered or cancelled", () => {
+    const state = atStage(open(), { type: "auction", tileIndex: 9, highBid: 0, highBidderId: null });
+
+    expect(applyAction(state, "p2", accept())).toMatchObject({ ok: false, code: "wrongStage" });
+    expect(actionRejection(state, "p2", accept())?.reason).toBe(
+      "You can't accept the trade now: the game is waiting for the auction to finish",
+    );
+    expect(answers(state, "p2")).toEqual(["declineTrade", "counterTrade"]);
+    expect(playAs(state, "p2", decline()).state.offers).toEqual([]);
+    expect(playAs(state, "p2", counter({ cash: 5 }, {})).state.offers).toHaveLength(1);
+    expect(playAs(state, "p1", cancel()).state.offers).toEqual([]);
+  });
+});
+
+describe("an offer that stops being possible", () => {
+  const cancelled = (reason: string, offerId = 1) => ({ type: "tradeCancelled", offerId, from: "p1", to: "p2", reason });
+
+  it("is cancelled when the cash is spent", () => {
+    // p2 is asked for $100, has $150, and buys Lagoon Street ($120) on their turn.
+    const game = open();
+    game.players[1]!.cash = 150;
+    const state = atStage({ ...game, currentPlayerIndex: 1 }, { type: "awaitingBuyDecision", tileIndex: 9 });
+    const { state: after, events } = playAs(state, "p2", { type: "buy" });
+
+    expect(after.offers).toEqual([]);
+    expect(events.at(-1)).toEqual(cancelled("Player 2 has $30 and can't give $100"));
+  });
+
+  it("is cancelled when a tile in it changes hands, and only that offer", () => {
+    // Two offers of Mudbrook, to p2 and p3, and one of cash: p2 accepts the first.
+    let state = playAs(open(), "p1", offer("p3", { tiles: [MUDBROOK] })).state;
+    state = playAs(state, "p1", offer("p3", { cash: 5 })).state;
+    const { state: after, events } = playAs(state, "p2", accept());
+
+    expect(after.offers.map((o) => o.id)).toEqual([3]);
+    expect(events.at(-1)).toEqual({
+      type: "tradeCancelled",
+      offerId: 2,
+      from: "p1",
+      to: "p3",
+      reason: "Player 1 doesn't own Mudbrook",
+    });
+  });
+
+  it("is cancelled when its colour set is built on", () => {
+    const game = trading();
+    giveSet(game, "p1", [MUDBROOK, CLAYTON_ROW]);
+    const sent = playAs(game, "p1", offer("p2", { tiles: [MUDBROOK] }, { cash: 100 })).state;
+    const { state, events } = play(sent, { type: "build", tileIndex: CLAYTON_ROW });
+
+    expect(state.offers).toEqual([]);
+    expect(events.at(-1)).toEqual(cancelled("Mudbrook can't be traded: sell the buildings on the brown set first"));
+  });
+
+  it("is cancelled when the jail card is used", () => {
+    const game = trading();
+    Object.assign(game.players[0]!, { inJail: true, position: 10, jailCards: ["chance"] });
+    // A held jail card is out of its deck.
+    game.decks.chance = game.decks.chance.filter((id) => id !== game.decks.chance[0]);
+    const sent = playAs(game, "p1", offer("p2", { jailCards: 1 })).state;
+    const { state, events } = play(sent, { type: "useJailCard" });
+
+    expect(state.offers).toEqual([]);
+    expect(events.at(-1)).toEqual(cancelled("Player 1 has 0 jail cards and can't give 1"));
+  });
+
+  it("doesn't come back when it becomes possible again", () => {
+    // p1 offers $50 with $55. Mortgaging Mudbrook (+$30) and paying it off (-$33) leaves $52, then $49.
+    const game = trading();
+    game.players[0]!.cash = 55;
+    const sent = playAs(game, "p1", offer("p2", { cash: 50 })).state;
+    const cycle: GameAction[] = [
+      { type: "mortgage", tileIndex: MUDBROOK },
+      { type: "unmortgage", tileIndex: MUDBROOK },
+    ];
+    const once = play(sent, ...cycle).state;
+    expect(once.offers).toHaveLength(1);
+    const twice = play(once, ...cycle).state;
+    expect(twice.players[0]!.cash).toBe(49);
+    expect(twice.offers).toEqual([]);
+
+    expect(play(twice, { type: "mortgage", tileIndex: MUDBROOK }).state.offers).toEqual([]);
+  });
+
+  it("is not cancelled by mortgaging a tile in it", () => {
+    const { state, events } = play(open(), { type: "mortgage", tileIndex: MUDBROOK });
+
+    expect(state.offers).toHaveLength(1);
+    expect(events.map((e) => e.type)).toEqual(["mortgaged", "payment"]);
+    expect(playAs(state, "p2", accept()).state.properties[MUDBROOK]).toMatchObject({ owner: "p2", mortgaged: true });
   });
 });
 
@@ -246,7 +389,7 @@ describe("accepting", () => {
       "p1",
       offer("p2", { tiles: [MUDBROOK], cash: 30 }, { tiles: [CLAYTON_ROW], cash: 10 }),
     ).state;
-    const { state: after, events } = playAs(state, "p2", { type: "acceptTrade" });
+    const { state: after, events } = playAs(state, "p2", accept());
 
     expect(after.properties[MUDBROOK]!.owner).toBe("p2");
     expect(after.properties[CLAYTON_ROW]!.owner).toBe("p1");
@@ -255,6 +398,7 @@ describe("accepting", () => {
     expect(events).toEqual([
       {
         type: "tradeAccepted",
+        offerId: 1,
         from: "p1",
         to: "p2",
         give: { cash: 30, tiles: [MUDBROOK], jailCards: 0 },
@@ -265,9 +409,10 @@ describe("accepting", () => {
     ]);
   });
 
-  it("goes back to waiting for the roll or the end of the turn, on the same player's turn", () => {
-    const { state } = playAs(open(), "p2", { type: "acceptTrade" });
+  it("takes the offer off the list and leaves the turn as it was", () => {
+    const { state } = playAs(open(), "p2", accept());
 
+    expect(state.offers).toEqual([]);
     expect(state.turn.stage).toEqual({ type: "awaitingRoll" });
     expect(state.currentPlayerIndex).toBe(0);
     expect(availableActions(state, "p1")).toContain("roll");
@@ -277,7 +422,7 @@ describe("accepting", () => {
     const game = trading();
     game.players[0]!.jailCards = ["chance", "chest"];
     const state = playAs(game, "p1", offer("p2", { jailCards: 1 }, { cash: 20 })).state;
-    const { state: after } = playAs(state, "p2", { type: "acceptTrade" });
+    const { state: after } = playAs(state, "p2", accept());
 
     expect(after.players[0]!.jailCards).toEqual(["chest"]);
     expect(after.players[1]!.jailCards).toEqual(["chance"]);
@@ -288,7 +433,7 @@ describe("accepting", () => {
     game.properties[MUDBROOK]!.mortgaged = true;
     const state = playAs(game, "p1", offer("p2", { tiles: [MUDBROOK] })).state;
 
-    expect(playAs(state, "p2", { type: "acceptTrade" }).state.properties[MUDBROOK]).toEqual({
+    expect(playAs(state, "p2", accept()).state.properties[MUDBROOK]).toEqual({
       owner: "p2",
       buildings: 0,
       mortgaged: true,
@@ -296,17 +441,17 @@ describe("accepting", () => {
   });
 
   it("can be a gift, or a request", () => {
-    const gift = playAs(playAs(trading(), "p1", offer("p2", { cash: 50 })).state, "p2", { type: "acceptTrade" }).state;
+    const gift = playAs(playAs(trading(), "p1", offer("p2", { cash: 50 })).state, "p2", accept()).state;
     expect(gift.players.map((p) => p.cash)).toEqual([1450, 1550, 1500]);
 
-    const request = playAs(playAs(trading(), "p1", offer("p2", {}, { tiles: [SEABREEZE] })).state, "p2", { type: "acceptTrade" }).state;
+    const request = playAs(playAs(trading(), "p1", offer("p2", {}, { tiles: [SEABREEZE] })).state, "p2", accept()).state;
     expect(request.properties[SEABREEZE]!.owner).toBe("p1");
   });
 
   it("gives the buyer a whole set, so the rent doubles", () => {
     // p1 has Mudbrook; p2 gives Clayton Row for cash. Mudbrook's base rent is $2, Clayton Row's $4.
     const state = playAs(trading(), "p1", offer("p2", { cash: 100 }, { tiles: [CLAYTON_ROW] })).state;
-    const { state: after } = playAs(state, "p2", { type: "acceptTrade" });
+    const { state: after } = playAs(state, "p2", accept());
     const landing = play(withRolls(atStage({ ...after, currentPlayerIndex: 2 }, { type: "awaitingRoll" }), [1, 2]), "roll");
 
     // p3 lands on Clayton Row: double the $4 base rent, because p1 now owns the brown set.
@@ -315,108 +460,91 @@ describe("accepting", () => {
 
   it("isn't income for Income Tax", () => {
     const state = playAs(trading(), "p1", offer("p2", { cash: 100 })).state;
-    const { state: after } = playAs(state, "p2", { type: "acceptTrade" });
+    const { state: after } = playAs(state, "p2", accept());
 
     expect(after.players.map((p) => p.incomeThisRound)).toEqual([0, 0, 0]);
   });
 
   it("checks the offer again, in case something changed", () => {
     const state = open();
-    state.properties[MUDBROOK]!.owner = "p3"; // not possible in play: the game waits, but accepting still checks
+    state.properties[MUDBROOK]!.owner = "p3"; // not possible in play, where it would have been cancelled
 
-    expect(actionRejection(state, "p2", { type: "acceptTrade" })).toEqual({
+    expect(actionRejection(state, "p2", accept())).toEqual({
       code: "notAllowed",
       reason: "Player 1 doesn't own Mudbrook",
     });
     const poor = open();
     poor.players[1]!.cash = 50;
-    expect(actionRejection(poor, "p2", { type: "acceptTrade" })?.reason).toBe("Player 2 has $50 and can't give $100");
+    expect(actionRejection(poor, "p2", accept())?.reason).toBe("Player 2 has $50 and can't give $100");
   });
 });
 
 describe("declining and cancelling", () => {
-  it("leave everything as it was and go back to waiting for the turn", () => {
+  it("take the offer off the list and change nothing else", () => {
     const before = trading();
-    for (const [playerId, type] of [["p2", "declineTrade"], ["p1", "cancelTrade"]] as const) {
-      const opened = playAs(before, "p1", offer("p2", { tiles: [MUDBROOK] }, { cash: 100 })).state;
-      const { state, events } = playAs(opened, playerId, { type });
+    for (const [playerId, action, type] of [
+      ["p2", decline(), "tradeDeclined"],
+      ["p1", cancel(), "tradeCancelled"],
+    ] as const) {
+      const sent = playAs(before, "p1", offer("p2", { tiles: [MUDBROOK] }, { cash: 100 })).state;
+      const { state, events } = playAs(sent, playerId, action);
 
-      expect(state.turn.stage).toEqual({ type: "awaitingRoll" });
+      expect(state.offers).toEqual([]);
+      expect(state.turn).toEqual(before.turn);
       expect(state.players).toEqual(before.players);
       expect(state.properties).toEqual(before.properties);
-      expect(events).toEqual([{ type: type === "declineTrade" ? "tradeDeclined" : "tradeCancelled", from: "p1", to: "p2" }]);
+      expect(events).toEqual([{ type, offerId: 1, from: "p1", to: "p2" }]);
     }
   });
 
-  it("let the same player offer again", () => {
-    const state = playAs(open(), "p2", { type: "declineTrade" }).state;
+  it("leave the other offers, and never reuse an id", () => {
+    let state = playAs(open(), "p1", offer("p3", { cash: 5 })).state;
+    state = playAs(state, "p2", decline()).state;
+    expect(state.offers.map((o) => o.id)).toEqual([2]);
 
-    expect(availableActions(state, "p1")).toContain("offerTrade");
-    expect(playAs(state, "p1", offer("p3", { cash: 5 })).state.turn.stage.type).toBe("trade");
+    state = playAs(state, "p1", offer("p2", { cash: 5 })).state;
+    expect(state.offers.map((o) => o.id)).toEqual([2, 3]);
   });
 });
 
 describe("countering", () => {
-  it("turns the offer round: the answering player now offers, and the first one answers", () => {
-    const { state, events } = playAs(open(), "p2", {
-      type: "counterTrade",
-      give: side({ tiles: [CLAYTON_ROW] }),
-      get: side({ tiles: [MUDBROOK], cash: 20 }),
-    });
+  it("replaces the offer with one the other way round, under a new id", () => {
+    const { state, events } = playAs(open(), "p2", counter({ tiles: [CLAYTON_ROW] }, { tiles: [MUDBROOK], cash: 20 }));
+    const reply = {
+      from: "p2",
+      to: "p1",
+      give: { cash: 0, tiles: [CLAYTON_ROW], jailCards: 0 },
+      get: { cash: 20, tiles: [MUDBROOK], jailCards: 0 },
+    };
 
-    expect(state.turn.stage).toEqual({
-      type: "trade",
-      offer: {
-        from: "p2",
-        to: "p1",
-        give: { cash: 0, tiles: [CLAYTON_ROW], jailCards: 0 },
-        get: { cash: 20, tiles: [MUDBROOK], jailCards: 0 },
-      },
-      resume: "awaitingRoll",
-    });
-    expect(events).toEqual([
-      {
-        type: "tradeCountered",
-        from: "p2",
-        to: "p1",
-        give: { cash: 0, tiles: [CLAYTON_ROW], jailCards: 0 },
-        get: { cash: 20, tiles: [MUDBROOK], jailCards: 0 },
-      },
-    ]);
-    expect(availableActions(state, "p1")).toEqual(["acceptTrade", "declineTrade", "counterTrade"]);
-    expect(availableActions(state, "p2")).toEqual(["cancelTrade"]);
+    expect(state.offers).toEqual([{ id: 2, ...reply }]);
+    expect(events).toEqual([{ type: "tradeCountered", offerId: 2, replaces: 1, ...reply }]);
+    expect(answers(state, "p1")).toEqual(["acceptTrade", "declineTrade", "counterTrade"]);
+    expect(answers(state, "p2")).toEqual(["cancelTrade"]);
+    // An answer meant for the old offer can't land on the new one.
+    expect(actionRejection(state, "p1", accept(1))?.reason).toBe("That offer is no longer waiting");
   });
 
   it("can be accepted by the first player: p2 gives and p1 gets", () => {
-    const countered = playAs(open(), "p2", {
-      type: "counterTrade",
-      give: side({ tiles: [CLAYTON_ROW] }),
-      get: side({ tiles: [MUDBROOK] }),
-    }).state;
-    const { state, events } = playAs(countered, "p1", { type: "acceptTrade" });
+    const countered = playAs(open(), "p2", counter({ tiles: [CLAYTON_ROW] }, { tiles: [MUDBROOK] })).state;
+    const { state, events } = playAs(countered, "p1", accept(2));
 
     expect(state.properties[CLAYTON_ROW]!.owner).toBe("p1");
     expect(state.properties[MUDBROOK]!.owner).toBe("p2");
-    expect(events[0]).toMatchObject({ type: "tradeAccepted", from: "p2", to: "p1" });
-    expect(state.turn.stage).toEqual({ type: "awaitingRoll" });
+    expect(events[0]).toMatchObject({ type: "tradeAccepted", offerId: 2, from: "p2", to: "p1" });
     expect(state.currentPlayerIndex).toBe(0);
   });
 
   it("can go back and forth, and the one who countered can cancel", () => {
-    let state = playAs(open(), "p2", { type: "counterTrade", give: side({ cash: 5 }), get: side({ tiles: [MUDBROOK] }) }).state;
-    state = playAs(state, "p1", { type: "counterTrade", give: side({ tiles: [MUDBROOK] }), get: side({ cash: 50 }) }).state;
+    let state = playAs(open(), "p2", counter({ cash: 5 }, { tiles: [MUDBROOK] })).state;
+    state = playAs(state, "p1", counter({ tiles: [MUDBROOK] }, { cash: 50 }, 2)).state;
 
-    expect(pendingTrade(state)?.offer).toMatchObject({ from: "p1", to: "p2" });
-    expect(playAs(state, "p1", { type: "cancelTrade" }).state.turn.stage).toEqual({ type: "awaitingRoll" });
+    expect(state.offers).toMatchObject([{ id: 3, from: "p1", to: "p2" }]);
+    expect(playAs(state, "p1", cancel(3)).state.offers).toEqual([]);
   });
 
   it("must hold up like any offer", () => {
     const state = open();
-    const counter = (give: Partial<TradeSide>, get: Partial<TradeSide>): GameAction => ({
-      type: "counterTrade",
-      give: side(give),
-      get: side(get),
-    });
 
     expect(actionRejection(state, "p2", counter({}, {}))?.reason).toBe("Offer or ask for something");
     expect(actionRejection(state, "p2", counter({ tiles: [MUDBROOK] }, {}))?.reason).toBe("Player 2 doesn't own Mudbrook");
@@ -424,18 +552,21 @@ describe("countering", () => {
   });
 
   it("is for the player the offer is made to only", () => {
-    const counter: GameAction = { type: "counterTrade", give: side({ cash: 5 }), get: side({ cash: 6 }) };
-
-    expect(actionRejection(open(), "p1", counter)?.reason).toBe("Waiting for Player 2 to answer");
-    expect(actionRejection(open(), "p3", counter)?.reason).toBe("Waiting for Player 2 to answer");
+    expect(actionRejection(open(), "p1", counter({ cash: 5 }, { cash: 6 }))?.reason).toBe("Waiting for Player 2 to answer");
+    expect(actionRejection(open(), "p3", counter({ cash: 5 }, { cash: 6 }))?.reason).toBe("Waiting for Player 2 to answer");
   });
 });
 
 describe("network input", () => {
   it("is checked before use", () => {
     expect(isGameAction({ type: "offerTrade", to: "p2", give: side({ cash: 5 }), get: side() })).toBe(true);
-    expect(isGameAction({ type: "counterTrade", give: side(), get: side({ tiles: [3] }) })).toBe(true);
-    for (const type of ["acceptTrade", "declineTrade", "cancelTrade"]) expect(isGameAction({ type })).toBe(true);
+    expect(isGameAction({ type: "counterTrade", offerId: 1, give: side(), get: side({ tiles: [3] }) })).toBe(true);
+    for (const type of ["acceptTrade", "declineTrade", "cancelTrade"]) {
+      expect(isGameAction({ type, offerId: 1 })).toBe(true);
+      expect(isGameAction({ type })).toBe(false);
+      expect(isGameAction({ type, offerId: "1" })).toBe(false);
+      expect(isGameAction({ type, offerId: 1.5 })).toBe(false);
+    }
 
     for (const bad of [
       { type: "offerTrade" },
@@ -445,7 +576,8 @@ describe("network input", () => {
       { type: "offerTrade", to: "p2", give: side({ tiles: [-1] }), get: side() },
       { type: "offerTrade", to: "p2", give: { cash: 1, tiles: "3", jailCards: 0 }, get: side() },
       { type: "offerTrade", to: "p2", give: side(), get: { cash: 1 } },
-      { type: "counterTrade", give: side() },
+      { type: "counterTrade", offerId: 1, give: side() },
+      { type: "counterTrade", give: side(), get: side() },
     ]) {
       expect(isGameAction(bad)).toBe(false);
     }
@@ -463,10 +595,10 @@ describe("the engine keeps the old state safe", () => {
     const result = applyAction(game, "p1", action);
 
     expect(result.ok).toBe(true);
-    if (!result.ok || result.state.turn.stage.type !== "trade") throw new Error("expected an open offer");
-    expect(result.state.turn.stage.offer.give.tiles).not.toBe((action as { give: TradeSide }).give.tiles);
+    if (!result.ok) throw new Error("expected the offer to be sent");
+    expect(result.state.offers[0]!.give.tiles).not.toBe((action as { give: TradeSide }).give.tiles);
     const state = deepFreeze(result.state);
-    expect(() => applyAction(state, "p2", { type: "acceptTrade" })).not.toThrow();
-    expect(() => applyAction(state, "p2", { type: "declineTrade" })).not.toThrow();
+    expect(() => applyAction(state, "p2", accept())).not.toThrow();
+    expect(() => applyAction(state, "p2", decline())).not.toThrow();
   });
 });
