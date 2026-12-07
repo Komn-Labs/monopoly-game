@@ -2319,10 +2319,64 @@ button.chip:focus-visible {
 }
 
 .offers__waiting {
+  flex: 1;
   color: #6b7285;
 }
 
-.offers__withdraw {
+.offers__news {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.55rem;
+  background: #fff6d8;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.offers__dismiss {
+  font: inherit;
+  padding: 0 0.2rem;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+/* The offer window: the trade builder's two columns, read only. */
+
+.offer:focus {
+  outline: none;
+}
+
+.offer__amount {
+  margin: 0;
+  font-weight: 800;
+}
+
+.offer__deed {
+  min-height: 3.2em;
+  cursor: default;
+}
+
+.offer__deed:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.offer__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.5em;
+  font-size: 0.75em;
+}
+
+.trade__partners[hidden] {
+  display: none;
+}
+
+.offers__button {
   font: inherit;
   font-weight: 700;
   padding: 0.15rem 0.6rem;
@@ -2333,16 +2387,16 @@ button.chip:focus-visible {
   cursor: pointer;
 }
 
-.offers__withdraw:hover:not(:disabled) {
+.offers__button:hover:not(:disabled) {
   background: #eef1f6;
 }
 
-.offers__withdraw:focus-visible {
+.offers__button:focus-visible {
   outline: 3px solid #2f5bd3;
   outline-offset: 1px;
 }
 
-.offers__withdraw:disabled {
+.offers__button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }

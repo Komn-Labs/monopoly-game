@@ -23,6 +23,7 @@ import {
   type NewPlayer,
   type TurnActionType,
 } from "@game/shared";
+import { newsAfter } from "../dialogs/offerInfo.js";
 import { applyEventToView, hopPath, viewDifferences, withPosition } from "./eventQueue.js";
 import { addToLog, logEntry, parseLog, startingLog, type LogEntry } from "./log.js";
 import { startPause, type Pause } from "./pause.js";
@@ -183,6 +184,9 @@ export interface LocalGamePlaying {
   /** The police van, while it fetches a player from the Go to Jail tile. */
   van: VanState | null;
   dismissCard: () => void;
+  /** How trade offers just ended, as sentences; cleared by a new offer or when the turn passes. */
+  news: string[];
+  dismissNews: () => void;
   /**
    * Take an action as the current player: a turn action by name ("roll") or a
    * whole action. In an auction anyone may bid: pass the bidder as `playerId`.
@@ -205,6 +209,7 @@ export function useLocalGame(): LocalGame {
   const [error, setError] = useState<string | null>(null);
   const [card, setCard] = useState<DrawnCard | null>(null);
   const [van, setVan] = useState<VanState | null>(null);
+  const [news, setNews] = useState<string[]>([]);
 
   // Refs give the async playback current values. `playback` changes whenever
   // playback must stop (new game, page closed); a running loop then exits.
@@ -345,6 +350,7 @@ export function useLocalGame(): LocalGame {
       setBusy(true);
       const finished = await play(before, result.events, result.state);
       if (finished) {
+        setNews((old) => newsAfter(old, result.events, result.state));
         busyRef.current = false;
         setBusy(false);
       }
@@ -372,6 +378,7 @@ export function useLocalGame(): LocalGame {
     playback.current++; // stop any playback in progress
     cardPause.current?.dismiss();
     setCard(null);
+    setNews([]);
     gameRef.current = next;
     busyRef.current = false;
     setGame(next);
@@ -386,6 +393,7 @@ export function useLocalGame(): LocalGame {
   }, []);
 
   const dismissCard = useCallback(() => cardPause.current?.dismiss(), []);
+  const dismissNews = useCallback(() => setNews([]), []);
 
   const startGame = useCallback((players: NewPlayer[]) => switchTo(newGame(players)), [switchTo]);
 
@@ -413,6 +421,8 @@ export function useLocalGame(): LocalGame {
     card,
     van,
     dismissCard,
+    news,
+    dismissNews,
     act,
     leaveGame,
   };
