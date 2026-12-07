@@ -1087,6 +1087,10 @@ with the same players filled in.
 
 **Phase done when:**
 - [ ] 4 players on at least 2 devices play a full game together.
+- [ ] The owner checks trading with two players in two browsers: send, the
+  pop-up for the other player, close and reopen, change and send back, accept,
+  decline and cancel. *(Left from Phase 4: with one shared screen the owner
+  can't try it as two players.)*
 - [ ] Refreshing mid-game works, and faked actions are rejected.
 
 ## Phase 7: Lobby and room screens · M
