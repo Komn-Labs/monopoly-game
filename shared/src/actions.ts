@@ -19,6 +19,8 @@ export type GameAction =
   | { type: "payTaxFlat" }
   /** On Income Tax: pay the percent of your income this round. */
   | { type: "payTaxPercent" }
+  /** Leave the game, on your own turn. Owing a player, only once nothing is left to sell or mortgage. */
+  | { type: "declareBankruptcy" }
   /** Build one house on a tile (or a hotel, on a tile with 4 houses). */
   | { type: "build"; tileIndex: number }
   /** Sell one house back to the bank (a hotel goes back to 4 houses). */
@@ -76,6 +78,7 @@ export const TURN_ACTION_TYPES: readonly TurnActionType[] = [
   "endTurn",
   "payTaxFlat",
   "payTaxPercent",
+  "declareBankruptcy",
 ];
 
 export const TILE_ACTION_TYPES: readonly TileActionType[] = ["build", "sellBuilding", "mortgage", "unmortgage"];
@@ -143,7 +146,9 @@ export type PaymentReason =
   /** The winner of an auction paying the bank their bid. */
   | "auction"
   /** Cash handed over in an accepted trade (not income for Income Tax). */
-  | "trade";
+  | "trade"
+  /** A player leaving the game hands their cash to the bank. */
+  | "bankruptcy";
 
 export type JailReason = "threeDoubles" | "goToJailTile" | "card";
 
@@ -210,7 +215,13 @@ export type GameEvent =
   /** Landed on Holiday: the turn ends; without doubles the player's next turn will be skipped too. */
   | { type: "wentOnHoliday"; playerId: PlayerId; missesNextTurn: boolean }
   /** The player's turn was skipped (they were on holiday). */
-  | { type: "turnSkipped"; playerId: PlayerId };
+  | { type: "turnSkipped"; playerId: PlayerId }
+  /**
+   * The player left the game. Their `tiles` went to `creditorId` (mortgages
+   * kept), or with null back to the bank, unowned and with no houses. Their
+   * jail cards went back to the decks, and debts from and to them are gone.
+   */
+  | { type: "wentBankrupt"; playerId: PlayerId; creditorId: PlayerId | null; tiles: number[] };
 
 /** Why an action was refused. */
 export type RejectionCode =

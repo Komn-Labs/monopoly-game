@@ -104,14 +104,21 @@ export function playAs(
   return { state: result.state, events: result.events };
 }
 
-/** `availableActions` without tile actions (build, …), for tests about the turn's own choices. */
+/**
+ * `availableActions` without tile actions (build, …), for tests about the
+ * turn's own choices. Declaring bankruptcy, open on almost every turn, is left
+ * out: its own tests use `availableActions`.
+ */
 export function turnActions(state: GameState, playerId: PlayerId): string[] {
-  return availableActions(state, playerId).filter(isTurnActionType);
+  return availableActions(state, playerId).filter((type) => isTurnActionType(type) && type !== "declareBankruptcy");
 }
 
-/** Everything the player can do now except trade actions: tests of other rules needn't list `offerTrade`. */
+/**
+ * Everything the player can do now except trade actions and declaring
+ * bankruptcy: tests of other rules needn't list them.
+ */
 export function actionsExceptTrade(state: GameState, playerId: PlayerId): string[] {
-  return availableActions(state, playerId).filter((type) => !isTradeActionType(type));
+  return availableActions(state, playerId).filter((type) => !isTradeActionType(type) && type !== "declareBankruptcy");
 }
 
 /**

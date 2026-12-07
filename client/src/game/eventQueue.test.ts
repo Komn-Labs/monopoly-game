@@ -204,6 +204,30 @@ describe("debts in the view", () => {
   });
 });
 
+describe("bankruptcy in the view", () => {
+  const game = createGame({ players, seed: "bankrupt" });
+  game.properties[1] = { owner: "a", buildings: 0, mortgaged: true };
+  game.players[0]!.jailCards = ["chance"];
+  game.debts = [
+    { from: "a", to: "b", amount: 30, reason: "card" },
+    { from: "b", to: "a", amount: 5, reason: "card" },
+  ];
+
+  it("hands the tiles to the creditor, mortgage and all, and drops the debts", () => {
+    const view = applyEventToView(game, { type: "wentBankrupt", playerId: "a", creditorId: "b", tiles: [1] });
+
+    expect(view.players[0]).toMatchObject({ bankrupt: true, jailCards: [] });
+    expect(view.properties[1]).toEqual({ owner: "b", buildings: 0, mortgaged: true });
+    expect(view.debts).toEqual([]);
+  });
+
+  it("clears the tiles that go back to the bank", () => {
+    const view = applyEventToView(game, { type: "wentBankrupt", playerId: "a", creditorId: null, tiles: [1] });
+
+    expect(view.properties[1]).toEqual({ owner: null, buildings: 0, mortgaged: false });
+  });
+});
+
 describe("viewDifferences", () => {
   it("reports what the view got wrong", () => {
     const game = createGame({ players, seed: "diff" });
@@ -266,7 +290,12 @@ describe("replaying events gives the engine's state", () => {
       const anyone = state.turn.stage.type === "auction" || (state.offers.length > 0 && random() < 0.3);
       const actors = anyone ? state.players.filter((p) => availableActions(state, p.id).length > 0) : [getCurrentPlayer(state)];
       const playerId = actors[Math.floor(random() * actors.length)]!.id;
-      const options = availableActions(state, playerId);
+      // Bankruptcy only when nothing else is left, or now and then, so the games go on.
+      const all = availableActions(state, playerId);
+      const rest = all.filter((t) => t !== "declareBankruptcy");
+      const options = rest.length > 0 && random() >= 0.001 ? rest : all;
+      // With one player left the game is over (winning arrives in 5.3).
+      if (state.players.filter((p) => !p.bankrupt).length < 2) break;
       expect(options.length).toBeGreaterThan(0);
       const type = options[Math.floor(random() * options.length)]!;
       let action: GameAction;

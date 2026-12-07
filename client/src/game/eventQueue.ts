@@ -119,6 +119,18 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
       if (p && CARDS[event.deck][event.cardId]?.effect.kind === "jailCard") p.jailCards.push(event.deck);
       break;
     }
+    case "wentBankrupt": {
+      const p = player(event.playerId);
+      if (p) Object.assign(p, { bankrupt: true, jailCards: [], inJail: false, jailTurns: 0, onHoliday: false });
+      for (const index of event.tiles) {
+        const property = next.properties[index];
+        if (!property) continue;
+        property.owner = event.creditorId;
+        if (!event.creditorId) Object.assign(property, { buildings: 0, mortgaged: false });
+      }
+      next.debts = next.debts.filter((d) => d.from !== event.playerId && d.to !== event.playerId);
+      break;
+    }
     case "wentOnHoliday":
     case "turnSkipped": {
       const p = player(event.playerId);
@@ -185,6 +197,7 @@ export function viewDifferences(view: GameState, truth: GameState): string[] {
     }
     note(`${real.name} position`, seen.position, real.position);
     note(`${real.name} cash`, seen.cash, real.cash);
+    note(`${real.name} bankrupt`, seen.bankrupt, real.bankrupt);
     note(`${real.name} in jail`, seen.inJail, real.inJail);
     note(`${real.name} jail turns`, seen.jailTurns, real.jailTurns);
     // Saved before 3.7, players have no onHoliday: read it as false.

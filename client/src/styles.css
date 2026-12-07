@@ -2400,3 +2400,9 @@ button.chip:focus-visible {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* Leaving the game: out of the way of the turn's buttons. */
+.bankrupt-link {
+  font-size: 0.8rem;
+  color: #b91c1c;
+}

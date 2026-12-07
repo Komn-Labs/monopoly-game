@@ -162,6 +162,22 @@ describe("describeEvent", () => {
     });
   });
 
+  describe("bankruptcy", () => {
+    it("says where the property went", () => {
+      const [a, b] = [state.players[0]!, state.players[1]!];
+      const gone = (creditorId: string | null, tiles: number[]) => text({ type: "wentBankrupt", playerId: a.id, creditorId, tiles });
+
+      expect(gone(b.id, [1, 3])).toBe(`${a.name} went bankrupt: ${b.name} gets 2 properties`);
+      expect(gone(null, [1])).toBe(`${a.name} went bankrupt: 1 property goes back to the bank`);
+      expect(gone(null, [1, 3])).toBe(`${a.name} went bankrupt: 2 properties go back to the bank`);
+      expect(gone(b.id, [])).toBe(`${a.name} went bankrupt`);
+    });
+
+    it("leaves the cash payment to that sentence", () => {
+      expect(text({ type: "payment", from: state.players[0]!.id, to: "bank", amount: 5, reason: "bankruptcy" })).toBeUndefined();
+    });
+  });
+
   describe("trades", () => {
     const side = (over: Partial<{ cash: number; tiles: number[]; jailCards: number }> = {}) => ({
       cash: 0,

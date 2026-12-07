@@ -24,7 +24,7 @@ describe("landing on an unowned tile", () => {
 
     expect(state.players[0]!.position).toBe(CLAYTON_ROW);
     expect(state.turn.stage).toEqual({ type: "awaitingBuyDecision", tileIndex: CLAYTON_ROW });
-    expect(availableActions(state, "p1")).toEqual(["buy", "decline"]);
+    expect(availableActions(state, "p1")).toEqual(["buy", "decline", "declareBankruptcy"]);
     expect(availableActions(state, "p2")).toEqual([]);
   });
 
@@ -132,7 +132,7 @@ describe("buying is refused", () => {
 
     expect(result).toMatchObject({ ok: false, code: "notAllowed" });
     if (!result.ok) expect(result.reason).toBe("You need $60 to buy Clayton Row and you have $59");
-    expect(availableActions(state, "p1")).toEqual(["decline"]);
+    expect(availableActions(state, "p1")).toEqual(["decline", "declareBankruptcy"]);
     expect(play(state, "decline").state.players[0]!.cash).toBe(59);
   });
 

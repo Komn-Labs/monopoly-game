@@ -1,5 +1,5 @@
-/** Words for what a player owes. The amounts are the engine's (`state.debts`). */
-import type { GameState, PlayerId } from "@game/shared";
+/** Words for what a player owes, and for leaving the game. The facts are the engine's. */
+import { bankruptcyCreditor, type GameState, type PlayerId } from "@game/shared";
 import { formatMoney } from "./format.js";
 
 /** "$30 to Ann", or "$30 to Ann and $50 to the bank"; null when nothing is owed. */
@@ -14,4 +14,14 @@ export function owedText(state: GameState, playerId: PlayerId): string | null {
   });
   if (parts.length === 0) return null;
   return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
+/** The question asked before a player declares bankruptcy: what happens to their property. */
+export function bankruptcyQuestion(state: GameState, playerId: PlayerId): string {
+  const name = (id: PlayerId) => state.players.find((p) => p.id === id)?.name ?? "someone";
+  const creditor = bankruptcyCreditor(state, playerId);
+  const property = creditor
+    ? `${name(creditor)} gets all your properties, mortgages and all.`
+    : "Your properties go back to the bank.";
+  return `Declare bankruptcy? ${name(playerId)} leaves the game. ${property} This can't be undone.`;
 }

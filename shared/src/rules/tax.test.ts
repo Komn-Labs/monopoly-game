@@ -63,7 +63,7 @@ describe("Income Tax", () => {
   it("allows nothing else until the choice is made", () => {
     const state = onIncomeTax();
 
-    expect(availableActions(state, "p1")).toEqual(["payTaxFlat", "payTaxPercent"]);
+    expect(availableActions(state, "p1")).toEqual(["declareBankruptcy", "payTaxFlat", "payTaxPercent"]);
     expect(applyAction(state, "p1", { type: "endTurn" })).toMatchObject({ ok: false, code: "wrongStage" });
     expect(applyAction(state, "p2", { type: "payTaxFlat" })).toMatchObject({ ok: false, code: "notYourTurn" });
   });

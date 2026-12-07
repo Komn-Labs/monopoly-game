@@ -22,7 +22,9 @@ describe("random games", () => {
 
   it.each(runs.map((run) => [run.plan.name, run] as const))("%s: every action passes the checks", (_name, run) => {
     expect(run.problems).toEqual([]);
-    expect(run.state.turn.number).toBeGreaterThan(run.plan.turns);
+    // Each game runs its turns, or ends sooner with one player left.
+    const left = run.state.players.filter((p) => !p.bankrupt).length;
+    expect(run.state.turn.number > run.plan.turns || left === 1).toBe(true);
   });
 
   it("show every feature the engine has", () => {

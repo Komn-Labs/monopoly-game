@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 7 December 2026.* **40 of 70 steps done.**
+*Updated 7 December 2026.* **41 of 70 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -103,10 +103,11 @@ How we get from today's board demo to a finished online multiplayer game.
   from the list of waiting offers. 358 engine and 206 screen tests pass.
 - 🔨 **Phase 5, debt, bankruptcy and winning**: in progress. **5.1** done: a
   player who can't pay in full pays what they have and owes the rest, shown
-  below $0; they raise it on their own turn before playing on. 383 engine and
-  215 screen tests pass.
-- 🔜 **Next: 5.2 Bankruptcy** (its rules are still to be decided). Phase 6 is
-  built alongside by a second developer.
+  below $0; they raise it on their own turn before playing on. **5.2** done: a
+  player can declare bankruptcy and leave the game; their property goes to the
+  player they owe, or back to the bank. 396 engine and 220 screen tests pass.
+- 🔜 **Next: 5.3 Winning (engine).** Phase 6 is built alongside by a second
+  developer.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -155,7 +156,8 @@ first, a heading per turn, the last 200 entries) but not shown during play:
 it appears on the winner screen (5.4). The game and its log are saved in the
 browser, so a refresh keeps them; "New game" goes back to the setup screen
 with the same players filled in. A player who can't pay in full shows below
-$0 and raises the money on their turn before playing on.
+$0 and raises the money on their turn before playing on, or declares
+bankruptcy (a link under the buttons, which asks first) and leaves the game.
 
 ## Overview
 
@@ -166,7 +168,7 @@ $0 and raises the money on their turn before playing on.
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
-| 5 | Debt, bankruptcy, winning | M | 1 / 5 | **Full game playable locally** 🎉 |
+| 5 | Debt, bankruptcy, winning | M | 2 / 5 | **Full game playable locally** 🎉 |
 | 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
 | 8 | Polish | M | 0 / 6 | Looks and feels finished |
@@ -1059,17 +1061,33 @@ $0 and raises the money on their turn before playing on.
       buy, decline, build or end the turn, but can sell houses, mortgage and
       trade (also while a buy or tax choice waits). Off their turn nothing
       changes for them.
-    - Temporary, until 5.2: a debtor with nothing left to sell or mortgage
-      plays on, still owing, so the game can't get stuck.
+    - A debtor with nothing left to sell or mortgage trades for the money or
+      declares bankruptcy (5.2).
     - `rules/money.ts` (`transfer`), `rules/debt.ts` (`amountOwed`,
       `mustPayFirst`), a `debtOwed` event, and `debt` on payments of debts.
   - Done early for the screen (the rest is 5.4): debtors show below $0 with who
     they owe, and a line says to raise the money. Saved games from before this
     step are dropped.
   - Achieve: tested; the game waits for the debt to be settled.
-- [ ] **5.2 Bankruptcy (engine)**
+- [x] **5.2 Bankruptcy (engine)**
   - Build: owing a player means that player gets their cash and properties;
     owing the bank means the properties go back to the bank. The player is out.
+  - How (the owner's rules):
+    - `declareBankruptcy`, on your own turn, not during an auction.
+    - Owing another player: only once nothing is left to sell or mortgage.
+      That player gets every property; mortgaged ones stay mortgaged.
+    - Owing no player (nothing, or only the bank or pot): any time, even with
+      property. The properties become unowned, with no houses or mortgages,
+      free to be bought again. Any cash goes to the bank.
+    - Jail cards are cancelled (back to their decks). The turn passes on.
+    - Chosen while building, for the owner to confirm: with several players
+      owed, the one owed longest gets the property; debts **to** the player
+      who leaves are struck off; the last player left can't declare.
+    - `rules/bankruptcy.ts`, `bankruptcyCreditor` and `canRaiseMoney` in
+      `rules/debt.ts`, a `wentBankrupt` event.
+  - Done early for the screen (the rest is 5.4): a "Declare bankruptcy" link
+    that asks first. It isn't offered from the Buy window.
+  - Until 5.3 the last player left simply keeps playing.
   - Achieve: tested for both cases.
 - [ ] **5.3 Winning (engine)**
   - Build: the last player left wins. Optional turn or time limit: the player
@@ -1246,8 +1264,12 @@ These are the defaults we plan to use. The ones marked *setting* can be changed 
 | Jail fine | $50; must pay after the 3rd failed roll, even into debt |
 | Doubles in jail | Leave jail and move, but no extra roll |
 | Three doubles in a row | Go to jail |
-| Can't afford a payment | Pay what you have and owe the rest (shown below $0); raise it on your own turn before playing on, by selling houses, mortgaging or trading. Money you receive goes to the debt first. Bankruptcy comes in 5.2 |
+| Can't afford a payment | Pay what you have and owe the rest (shown below $0); raise it on your own turn before playing on, by selling houses, mortgaging or trading. Money you receive goes to the debt first. Or declare bankruptcy |
+| Bankruptcy | On your own turn. Owing a player: only with nothing left to sell or mortgage, and that player gets your properties (mortgages stay). Otherwise at any time: properties become unowned. Jail cards are cancelled |
 | Building | Even building across a set; limit on total houses and hotels: off |
 | Mortgage | Get 50% of the price; pay back 55% |
 | Selling buildings | Half the house cost |
 | Trading | Sent on your own turn; waiting offers don't stop play, and an impossible one is cancelled (from 4.5) |
+
+Idea from a playtest, not decided and not built: Income Tax's 10% would also
+count money spent, not only money received. Ask how to combine them first.

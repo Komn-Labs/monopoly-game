@@ -162,6 +162,17 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
       );
     case "turnSkipped":
       return about(event.playerId, `${name(event.playerId)}'s turn is skipped: back from holiday`);
+    case "wentBankrupt": {
+      const count = event.tiles.length;
+      const what = count === 1 ? "1 property" : `${count} properties`;
+      const where =
+        count === 0
+          ? ""
+          : event.creditorId
+            ? `: ${name(event.creditorId)} gets ${what}`
+            : `: ${what} ${count === 1 ? "goes" : "go"} back to the bank`;
+      return about(event.playerId, `${name(event.playerId)} went bankrupt${where}`);
+    }
   }
 }
 
@@ -200,6 +211,7 @@ function describePayment(
     case "buildingSale":
     case "mortgage":
     case "unmortgage":
+    case "bankruptcy":
       return null;
     case "passedStart":
       return { text: `${name(to)} passed Start and collected ${money(amount)}`, playerId: payee };
