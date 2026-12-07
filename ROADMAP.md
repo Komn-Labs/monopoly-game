@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 7 December 2026.* **37 of 69 steps done.**
+*Updated 7 December 2026.* **37 of 70 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -95,8 +95,10 @@ How we get from today's board demo to a finished online multiplayer game.
   the partner, tick what you give and what you ask for (tiles, cash, jail
   cards) and send the offer; the engine's reason shows when it can't be
   sent. An offer sent waits with a Withdraw button until 4.5. 348 engine and
-  194 screen tests pass.
-- 🔜 **Next: 4.5 Incoming offer screen.**
+  194 screen tests pass. After trying 4.4 the owner decided that a waiting
+  offer must not stop the game: 4.5 changes the engine for that and 4.6 adds
+  the screen for answering.
+- 🔜 **Next: 4.5 Offers that don't stop the game (engine).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -150,7 +152,7 @@ with the same players filled in.
 | 1 | Game engine core | L | 9 / 9 ✅ | A full turn works by the rules, in tests ✅ |
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
-| 4 | Auctions and trading | L | 3 / 6 | Players can bid and trade |
+| 4 | Auctions and trading | L | 5 / 7 | Players can bid and trade |
 | 5 | Debt, bankruptcy, winning | M | 0 / 5 | **Full game playable locally** 🎉 |
 | 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
@@ -670,7 +672,7 @@ with the same players filled in.
 ## Phase 4: Auctions and trading · L
 
 **Goal:** players can bid on property and trade with each other.
-**Where:** `shared/src/rules/` (4.1, 4.3), then `client/src/` (4.2, 4.4, 4.5)
+**Where:** `shared/src/rules/` (4.1, 4.3, 4.5), then `client/src/` (4.2, 4.4, 4.6)
 
 **Design decisions for this phase:**
 - **Auctions are not turn-based.** While the game waits at the `auction` stage,
@@ -690,10 +692,18 @@ with the same players filled in.
   debt); the highest bidder can't bid against themselves; the player who
   declined may bid too. Money moves only when the auction closes. Players can't
   build or mortgage during an auction to raise cash (Phase 5 may revisit this).
-- **A trade is a stage too** (4.3): an open offer is part of the state, so
-  the server can send it to everyone and a refresh doesn't lose it. Decided in
-  4.3: only the player whose turn it is makes an offer, and only the player it
-  is made to (or, for a cancel, the one who made it) can answer; see 4.3's How.
+- **Waiting offers don't stop the game** (decided 7 December 2026, after
+  trying 4.4; replaces 4.3's `trade` stage, built in 4.5). A sent offer waits
+  while play goes on, and can be reopened later and withdrawn. Only the player
+  whose turn it is sends one. Several can wait at once; one that stops being
+  possible is cancelled automatically. Each shows who sent it and who must
+  answer. Offers stay part of the state, so the server can send them to
+  everyone and a refresh doesn't lose them.
+- **Negotiating** (the owner's flow, built in 4.6). Sending closes the
+  sender's window, and the offer pops up by itself for the player it is made
+  to, who can accept, decline, or change what is in it and send it back. That
+  can go back and forth. Closing the window answers nothing: either player can
+  open the offer again until it is accepted, declined or cancelled.
 
 - [x] **4.1 Auctions (engine)**
   - Build: when a buyer declines (and auctions are on), everyone still in the
@@ -917,11 +927,64 @@ with the same players filled in.
     were greyed with the engine's reason; the Trade buttons greyed while
     the dice rolled; no console errors.
   - Achieve: any valid trade can be put together without mistakes.
-- [ ] **4.5 Incoming offer screen**
-  - Build: pop-up showing the offer with Accept, Decline and Counter buttons.
-  - How: on one screen the receiver is whoever the offer names, so the pop-up
-    says who must answer; Counter opens the builder with the offer reversed.
-  - Achieve: a full trade round can be played in the browser.
+- [ ] **4.5 Offers that don't stop the game (engine)**
+  - Build: sending an offer no longer pauses the turn. Several offers can wait
+    at once, each answered or withdrawn later; one that stops being possible is
+    cancelled.
+  - How:
+    - **State.** The `trade` stage and its `resume` go. `state.offers` is a
+      list of `{ id, from, to, give, get }`; ids come from a counter in the
+      state, so a game still replays from its seed.
+    - **Sending** stays as in 4.3: the current player, at `awaitingRoll` or
+      `awaitingEndTurn`. The stage doesn't change.
+    - **Answering.** `acceptTrade`, `declineTrade`, `cancelTrade` and
+      `counterTrade` name the offer (`offerId`) and work on anyone's turn, by
+      the same people as in 4.3. Accepting waits while an auction runs, so the
+      highest bidder can't trade away the money they bid.
+    - **Counter-offers** replace the offer with one the other way round, even
+      though its sender isn't the player whose turn it is: the one exception to
+      who may send.
+    - **Automatic cancelling.** After every action, each waiting offer is
+      checked with `checkOffer`; one that fails (a tile changed hands or its
+      set was built on, the cash or jail card is gone) is removed with a
+      `tradeCancelled` event that says it was automatic. It doesn't come back
+      if it becomes possible again. Mortgaging a tile doesn't cancel an offer.
+    - **The screen meanwhile.** The blocking window becomes a small list of
+      waiting offers with Withdraw, until 4.6. A game saved before this step
+      must load or be dropped cleanly (`SAVE_VERSION`).
+    - **The game checker** keeps several offers waiting, answers them at any
+      point of a turn, and checks after every action that each waiting offer is
+      valid by `tradeProblems` and that each cancelled one was not.
+    - Update the trade section of `docs/ARCHITECTURE.md`.
+  - Achieve: a turn can be played to the end with offers waiting; accepting
+    still moves everything at once; no impossible offer is ever left waiting;
+    tested.
+- [ ] **4.6 Offers screen**
+  - Build: the negotiation between two players. For example, Red clicks
+    "⇄ Trade" on Blue, picks what to give and get, and sends it:
+    1. Red's window closes. Red can open the sent offer again, and cancel it.
+    2. The offer pops up by itself for Blue, who can accept, decline, or change
+       the items and send it back.
+    3. A changed offer pops up by itself for Red, with the same choices, and so
+       on until one of them accepts, declines or cancels.
+    4. Whoever is asked can close the window to answer later, and open it again
+       as long as the offer hasn't been cancelled.
+  - How:
+    - A list of waiting offers, each saying who sent it and who must answer, is
+      where a closed offer is opened again.
+    - An offer pops up once, when it is sent or sent back (`tradeOffered`,
+      `tradeCountered`). It waits for events to finish playing and for a buy,
+      card or auction window to close. Closing it sends no action.
+    - The opened offer shows both sides, with mortgaged tiles marked as they
+      are now. "Change offer" opens the builder filled with the offer, seen
+      from the answering player's side, and sends `counterTrade`.
+    - On one screen both players share the window, so its title and buttons say
+      which player they act for. Online (Phase 6) it pops up only for the
+      player who must answer.
+    - An open window whose offer is cancelled closes and says why.
+  - Achieve: in the browser, Red sends an offer, Blue closes it, opens it
+    again, changes it and sends it back, and Red accepts; play can go on while
+    an offer waits.
 
 **Phase done when:**
 - [ ] Auctions and trades work end-to-end and are covered by tests.
@@ -977,7 +1040,8 @@ with the same players filled in.
     no message sent to players contains `rng` or `decks`.
 - [ ] **6.4 Client online mode**
   - Build: a `useOnlineGame` hook that works like `useLocalGame`, so the game
-    screens need no changes.
+    screens need no changes. Online, a trade offer also shows live who is
+    looking at it.
   - Achieve: the same screens work for local and online games.
 - [ ] **6.5 Reconnect**
   - Build: a player token saved in the browser; rejoin your seat after a refresh
@@ -1112,3 +1176,4 @@ These are the defaults we plan to use. The ones marked *setting* can be changed 
 | Building | Even building across a set; limit on total houses and hotels: off |
 | Mortgage | Get 50% of the price; pay back 55% |
 | Selling buildings | Half the house cost |
+| Trading | Sent on your own turn; waiting offers don't stop play, and an impossible one is cancelled (from 4.5) |
