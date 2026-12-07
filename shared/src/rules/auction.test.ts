@@ -178,7 +178,7 @@ describe("bidding", () => {
   it("leaves out the bid button for a player who can't afford the minimum", () => {
     const game = auctionOnClaytonRow();
     game.players[1]!.cash = AUCTION_MIN_BID - 1;
-    game.players[2]!.cash = -30;
+    game.players[2]!.cash = 0;
 
     expect(availableActions(game, "p2")).toEqual(["closeAuction"]);
     expect(availableActions(game, "p3")).toEqual(["closeAuction"]);

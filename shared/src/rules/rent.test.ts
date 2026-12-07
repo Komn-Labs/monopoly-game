@@ -111,11 +111,13 @@ describe("property rent", () => {
     expect(events.map((e) => e.type)).toEqual(["diceRolled", "moved"]);
   });
 
-  it("can take the payer below $0 (debts are settled in Phase 5)", () => {
+  it("pays the owner only what the payer has: the rest is owed", () => {
     const game = own(newGame(3), "p2", CLAYTON_ROW);
     game.players[0]!.cash = 3;
+    const { state } = landOnClaytonRow(game);
 
-    expect(cash(landOnClaytonRow(game).state)).toEqual([-1, 1504, 1500]);
+    expect(cash(state)).toEqual([0, 1503, 1500]);
+    expect(state.debts).toMatchObject([{ from: "p1", to: "p2", amount: 1 }]);
   });
 });
 

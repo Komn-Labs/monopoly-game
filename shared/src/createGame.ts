@@ -77,6 +77,7 @@ export function createGame({ players, settings: overrides, seed = randomSeed() }
     holidayPot: 0,
     offers: [],
     nextOfferId: 1,
+    debts: [],
     winnerId: null,
     rng: random.rng,
     decks,

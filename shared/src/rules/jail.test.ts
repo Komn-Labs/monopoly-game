@@ -144,13 +144,15 @@ describe("rolling in jail", () => {
     expect(events[2]).toEqual({ type: "leftJail", playerId: "p1", how: "thirdFailedRoll" });
   });
 
-  it("forces the fine even into debt (settled in Phase 5)", () => {
+  it("forces the fine even into debt", () => {
     const game = p1InJail((g) => {
       g.players[0]!.jailTurns = MAX_JAIL_ROLLS - 1;
       g.players[0]!.cash = 20;
     });
 
-    expect(play(rolling(game, [1, 2]), "roll").state.players[0]!.cash).toBe(20 - JAIL_FINE);
+    const { state } = play(rolling(game, [1, 2]), "roll");
+    expect(state.players[0]!.cash).toBe(0);
+    expect(state.debts).toMatchObject([{ from: "p1", to: "bank", amount: JAIL_FINE - 20 }]);
   });
 
   it("counts failed rolls across the player's turns", () => {

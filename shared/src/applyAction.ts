@@ -35,15 +35,16 @@ import {
   emptySide,
   offerTrade,
   probeOffer,
-  tradePartners,
 } from "./rules/trade.js";
 import { build, checkBuild, checkSellBuilding, sellBuilding } from "./rules/building.js";
+import { amountOwed, mustPayFirst } from "./rules/debt.js";
 import { buy, checkBuy, decline, pendingPurchase } from "./rules/buying.js";
 import { checkMortgage, checkUnmortgage, mortgage, unmortgage } from "./rules/mortgage.js";
 import { payJailFine, useJailCard } from "./rules/jail.js";
 import { roll } from "./rules/roll.js";
 import { payChosenTax, pendingTax } from "./rules/tax.js";
 import { endTurn } from "./rules/turn.js";
+import { othersInTurnOrder } from "./selectors.js";
 import type { GameState, Player, PlayerId, TurnStage } from "./types.js";
 
 type StageType = TurnStage["type"];
@@ -67,6 +68,23 @@ const ANY_STAGE: readonly StageType[] = [
   "auction",
   "awaitingEndTurn",
 ];
+
+/** What raises money. A debtor on their turn may also do these while a buy or tax choice waits. */
+const RAISING: ReadonlySet<GameActionType> = new Set(["sellBuilding", "mortgage", "offerTrade"]);
+
+/** What a debtor can't do on their turn until they have paid: whatever plays on or spends. */
+const WAITS_FOR_DEBT: ReadonlySet<GameActionType> = new Set([
+  "roll",
+  "buy",
+  "decline",
+  "payJailFine",
+  "useJailCard",
+  "endTurn",
+  "payTaxFlat",
+  "payTaxPercent",
+  "build",
+  "unmortgage",
+]);
 
 type ActionRules = { [K in GameActionType]: ActionRule<Extract<GameAction, { type: K }>> };
 
@@ -229,10 +247,22 @@ function validate(state: GameState, playerId: PlayerId, action: GameAction): Rej
     return reject("notYourTurn", `It's ${current?.name ?? "someone else"}'s turn`);
   }
 
-  if (!rule.stages.includes(state.turn.stage.type)) {
+  const raisingForDebt =
+    RAISING.has(action.type) &&
+    current?.id === playerId &&
+    state.turn.stage.type !== "auction" &&
+    amountOwed(state, playerId) > 0;
+  if (!rule.stages.includes(state.turn.stage.type) && !raisingForDebt) {
     return reject(
       "wrongStage",
       `You can't ${ACTION_LABELS[action.type]} now: the game is waiting for ${STAGE_LABELS[state.turn.stage.type]}`,
+    );
+  }
+
+  if (WAITS_FOR_DEBT.has(action.type) && mustPayFirst(state, playerId)) {
+    return reject(
+      "notAllowed",
+      `You owe $${amountOwed(state, playerId)}: sell houses, mortgage a tile or trade before you play on`,
     );
   }
 
@@ -297,7 +327,7 @@ export function availableActions(state: GameState, playerId: PlayerId): GameActi
 function probe(state: GameState, playerId: PlayerId, type: Exclude<GameActionType, OfferActionType>): GameAction {
   if (type === "bid") return { type, amount: minimumBid(state) ?? 0 };
   if (type === "offerTrade") {
-    const candidates = tradePartners(state, playerId).map((p) => ({
+    const candidates = othersInTurnOrder(state, playerId).map((p) => ({
       type: "offerTrade" as const,
       to: p.id,
       ...probeOffer(state, playerId, p.id),

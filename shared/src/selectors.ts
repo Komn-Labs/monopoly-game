@@ -22,6 +22,13 @@ export function activePlayers(state: GameState): Player[] {
   return state.players.filter((p) => !p.bankrupt);
 }
 
+/** The other players still in the game, in turn order starting after `playerId`. */
+export function othersInTurnOrder(state: GameState, playerId: PlayerId): Player[] {
+  const from = state.players.findIndex((p) => p.id === playerId);
+  const ordered = [...state.players.slice(from + 1), ...state.players.slice(0, Math.max(from, 0))];
+  return ordered.filter((p) => p.id !== playerId && !p.bankrupt);
+}
+
 /** Tile indexes owned by a player, in board order. */
 export function ownedTiles(state: GameState, playerId: PlayerId): number[] {
   return Object.entries(state.properties)

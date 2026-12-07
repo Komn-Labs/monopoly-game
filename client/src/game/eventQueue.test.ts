@@ -177,6 +177,33 @@ describe("trade events in the view", () => {
   });
 });
 
+describe("debts in the view", () => {
+  const game = createGame({ players, seed: "debts" });
+  const owed: GameEvent = { type: "debtOwed", from: "a", to: "b", amount: 30, reason: "card" };
+
+  it("adds a debt, and a payment of it takes it off bit by bit", () => {
+    const owing = applyEventToView(game, owed);
+    expect(owing.debts).toEqual([{ from: "a", to: "b", amount: 30, reason: "card" }]);
+
+    const pay = (view: GameState, amount: number) =>
+      applyEventToView(view, { type: "payment", from: "a", to: "b", amount, reason: "card", debt: true });
+    expect(pay(owing, 10).debts).toMatchObject([{ amount: 20 }]);
+    expect(pay(pay(owing, 10), 20).debts).toEqual([]);
+    expect(owing.debts).toMatchObject([{ amount: 30 }]);
+  });
+
+  it("leaves debts alone for any other payment", () => {
+    const owing = applyEventToView(game, owed);
+    const view = applyEventToView(owing, { type: "payment", from: "a", to: "b", amount: 5, reason: "card" });
+    expect(view.debts).toEqual(owing.debts);
+  });
+
+  it("reports a debt the view is missing", () => {
+    const truth = applyEventToView(game, owed);
+    expect(viewDifferences(game, truth)).toHaveLength(1);
+  });
+});
+
 describe("viewDifferences", () => {
   it("reports what the view got wrong", () => {
     const game = createGame({ players, seed: "diff" });
@@ -284,6 +311,14 @@ describe("replaying events gives the engine's state", () => {
     for (const type of ["moved", "payment", "bought", "wentToJail", "leftJail", "turnStarted", "auctionWon", "tradeOffered", "tradeAccepted", "tradeCancelled"]) {
       expect(seen).toContain(type);
     }
+  });
+
+  it("with players who can't pay, 600 actions", () => {
+    const state = createGame({ players, seed: "broke", settings: { startingCash: 5 } });
+
+    const seen = randomGame("broke", state, 600);
+
+    expect(seen).toContain("debtOwed");
   });
 
   it("with each player holding a colour set from the start, 600 actions", () => {

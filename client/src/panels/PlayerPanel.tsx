@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { GameState, Player, PlayerId } from "@game/shared";
 import { formatChange, formatMoney } from "../game/format.js";
-import { playerBadges } from "./playerSummary.js";
+import { balance, playerBadges } from "./playerSummary.js";
 
 interface PlayerPanelProps {
   view: GameState;
@@ -22,6 +22,7 @@ export function PlayerPanel({ view, trade }: PlayerPanelProps) {
         {view.players.map((player) => (
           <PlayerCard
             key={player.id}
+            view={view}
             player={player}
             current={player.id === currentId}
             onTrade={trade && !player.bankrupt && player.id !== currentId ? () => trade.onOpen(player.id) : undefined}
@@ -34,6 +35,7 @@ export function PlayerPanel({ view, trade }: PlayerPanelProps) {
 }
 
 interface PlayerCardProps {
+  view: GameState;
   player: Player;
   current: boolean;
   /** Opens the trade window with this player; undefined when there is no Trade button on this card. */
@@ -41,9 +43,10 @@ interface PlayerCardProps {
   tradeEnabled: boolean;
 }
 
-function PlayerCard({ player, current, onTrade, tradeEnabled }: PlayerCardProps) {
-  const change = useCashChange(player.cash);
-  const badges = playerBadges(player);
+function PlayerCard({ view, player, current, onTrade, tradeEnabled }: PlayerCardProps) {
+  const money = balance(view, player);
+  const change = useCashChange(money);
+  const badges = playerBadges(view, player);
   const classes = ["player", current && "player--current", player.bankrupt && "player--bankrupt"];
 
   return (
@@ -56,7 +59,7 @@ function PlayerCard({ player, current, onTrade, tradeEnabled }: PlayerCardProps)
         <span className="player__token" aria-hidden />
         <span className="player__name">{player.name}</span>
         {current && <span className="player__turn">Turn</span>}
-        <span className={`player__cash ${player.cash < 0 ? "player__cash--negative" : ""}`}>
+        <span className={`player__cash ${money < 0 ? "player__cash--negative" : ""}`}>
           {change && (
             <span
               key={change.id}
@@ -66,7 +69,7 @@ function PlayerCard({ player, current, onTrade, tradeEnabled }: PlayerCardProps)
               {formatChange(change.amount)}
             </span>
           )}
-          {formatMoney(player.cash)}
+          {formatMoney(money)}
         </span>
       </div>
 

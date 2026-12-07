@@ -207,13 +207,14 @@ describe("offers that are refused", () => {
     expect(applyAction(trading(), "p2", offer("p1", { cash: 5 }))).toMatchObject({ ok: false, code: "notYourTurn" });
   });
 
-  it("with no cash asked of a player who is below $0", () => {
+  it("with no cash asked of a player who owes money", () => {
     const game = trading();
-    game.players[1]!.cash = -20;
+    game.players[1]!.cash = 0;
+    game.debts.push({ from: "p2", to: "bank", amount: 20, reason: "tax" });
 
     // They can still give a tile or receive money; only cash they don't have is refused.
     expect(playAs(game, "p1", offer("p2", { cash: 50 }, { tiles: [CLAYTON_ROW] })).state.offers).toHaveLength(1);
-    refused(game, offer("p2", {}, { cash: 1 }), "Player 2 has $-20 and can't give $1");
+    refused(game, offer("p2", {}, { cash: 1 }), "Player 2 has $0 and can't give $1");
   });
 });
 

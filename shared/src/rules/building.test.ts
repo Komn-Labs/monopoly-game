@@ -291,12 +291,12 @@ describe("selling a building", () => {
     expect(state.properties[MUDBROOK]!.buildings).toBe(0);
   });
 
-  it("is allowed with any cash, even below $0, since it raises money", () => {
-    const state = builtUp([1, 1], undefined, (g) => (g.players[0]!.cash = -120));
+  it("is allowed with no cash at all, since it raises money", () => {
+    const state = builtUp([1, 1], undefined, (g) => (g.players[0]!.cash = 0));
 
     const after = play(state, sell(MUDBROOK)).state;
 
-    expect(after.players[0]!.cash).toBe(-95);
+    expect(after.players[0]!.cash).toBe(25);
   });
 
   it("is allowed before rolling, in jail too, and after moving", () => {

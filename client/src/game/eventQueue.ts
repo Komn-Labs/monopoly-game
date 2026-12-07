@@ -29,10 +29,22 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
       if (p) p.position = event.to;
       break;
     }
-    case "payment":
+    case "payment": {
       changeBalance(next, event.from, -event.amount);
       changeBalance(next, event.to, event.amount);
+      // A payment of a debt takes it off the oldest one the payer has.
+      const debt = event.debt && next.debts.find((d) => d.from === event.from);
+      if (debt) {
+        debt.amount -= event.amount;
+        if (debt.amount <= 0) next.debts.splice(next.debts.indexOf(debt), 1);
+      }
       break;
+    }
+    case "debtOwed": {
+      const { type: _type, ...debt } = event;
+      next.debts.push(debt);
+      break;
+    }
     case "bought":
     case "auctionWon": {
       const property = next.properties[event.tileIndex];
@@ -164,6 +176,7 @@ export function viewDifferences(view: GameState, truth: GameState): string[] {
   note("current player", view.currentPlayerIndex, truth.currentPlayerIndex);
   note("Holiday pot", view.holidayPot, truth.holidayPot);
   note("waiting offers", JSON.stringify(view.offers), JSON.stringify(truth.offers));
+  note("debts", JSON.stringify(view.debts), JSON.stringify(truth.debts));
   for (const real of truth.players) {
     const seen = view.players.find((p) => p.id === real.id);
     if (!seen) {

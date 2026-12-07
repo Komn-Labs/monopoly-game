@@ -22,7 +22,7 @@ describe("random games", () => {
 
   it.each(runs.map((run) => [run.plan.name, run] as const))("%s: every action passes the checks", (_name, run) => {
     expect(run.problems).toEqual([]);
-    expect(run.state.turn.number).toBeGreaterThan(300);
+    expect(run.state.turn.number).toBeGreaterThan(run.plan.turns);
   });
 
   it("show every feature the engine has", () => {

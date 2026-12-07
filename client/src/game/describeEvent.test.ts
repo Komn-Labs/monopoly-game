@@ -143,6 +143,25 @@ describe("describeEvent", () => {
     });
   });
 
+  describe("debts", () => {
+    it("says who owes whom, and when it is paid", () => {
+      const a = state.players[0]!;
+      const b = state.players[1]!;
+      expect(text({ type: "debtOwed", from: a.id, to: b.id, amount: 30, reason: "card" })).toBe(
+        `${a.name} can't pay it all and owes ${b.name} $30`,
+      );
+      expect(text({ type: "debtOwed", from: a.id, to: "bank", amount: 5, reason: "tax" })).toBe(
+        `${a.name} can't pay it all and owes the bank $5`,
+      );
+      expect(text({ type: "payment", from: a.id, to: "pot", amount: 5, reason: "tax", debt: true })).toBe(
+        `${a.name} paid the Holiday pot $5 that was owed`,
+      );
+      expect(text({ type: "payment", from: a.id, to: b.id, amount: 30, reason: "rent", debt: true })).toBe(
+        `${a.name} paid ${b.name} $30 that was owed`,
+      );
+    });
+  });
+
   describe("trades", () => {
     const side = (over: Partial<{ cash: number; tiles: number[]; jailCards: number }> = {}) => ({
       cash: 0,

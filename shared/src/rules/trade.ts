@@ -77,13 +77,6 @@ export function probeOffer(state: GameState, fromId: PlayerId, toId: PlayerId): 
   return candidates.find((c) => checkOffer(state, fromId, toId, c.give, c.get) === null) ?? candidates[0]!;
 }
 
-/** The other players still in the game, in turn order starting after `playerId`. */
-export function tradePartners(state: GameState, playerId: PlayerId): Player[] {
-  const from = state.players.findIndex((p) => p.id === playerId);
-  const ordered = [...state.players.slice(from + 1), ...state.players.slice(0, Math.max(from, 0))];
-  return ordered.filter((p) => p.id !== playerId && !p.bankrupt);
-}
-
 /** Put a new offer on the waiting list. Ids count up, so one is never used twice. Changes `draft` in place. */
 function addOffer(draft: GameState, from: PlayerId, to: PlayerId, give: TradeSide, get: TradeSide): TradeOffer {
   const offer: TradeOffer = { id: draft.nextOfferId, from, to, give: clonePlain(give), get: clonePlain(get) };
