@@ -43,9 +43,22 @@ export function rentQuote(state: GameState, tile: OwnableTile): RentQuote | null
   const owner = state.players.find((p) => p.id === ownerId);
   if (owner?.inJail && !state.settings.collectRentInJail) return { type: "waived", amount: 0, reason: "ownerInJail" };
 
+  return fullRent(state, tile, ownerId, state.turn.lastRoll ? diceTotal(state.turn.lastRoll) : 0);
+}
+
+/**
+ * The rent `ownerId`'s tile asks, leaving aside whether it is waived. `dice` is
+ * the dice total a utility multiplies.
+ */
+export function fullRent(
+  state: GameState,
+  tile: OwnableTile,
+  ownerId: PlayerId,
+  dice: number,
+): Exclude<RentQuote, { type: "waived" }> {
   switch (tile.type) {
     case "property": {
-      const buildings = property.buildings;
+      const buildings = state.properties[tile.index]?.buildings ?? 0;
       if (buildings > 0) return { type: "property", amount: tile.rent[buildings] ?? 0, buildings, doubled: false };
       const doubled = state.settings.doubleRentOnFullSet && ownsWholeGroup(state, ownerId, tile.index);
       return { type: "property", amount: doubled ? tile.rent[0] * 2 : tile.rent[0], buildings: 0, doubled };
@@ -57,8 +70,7 @@ export function rentQuote(state: GameState, tile: OwnableTile): RentQuote | null
     case "utility": {
       const owned = countOwned(state, ownerId, "utility");
       const multiplier = UTILITY_MULTIPLIER[owned - 1] ?? 0;
-      const amount = state.turn.lastRoll ? multiplier * diceTotal(state.turn.lastRoll) : 0;
-      return { type: "utility", amount, multiplier, owned };
+      return { type: "utility", amount: multiplier * dice, multiplier, owned };
     }
   }
 }

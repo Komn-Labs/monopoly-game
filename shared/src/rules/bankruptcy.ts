@@ -1,7 +1,7 @@
 /**
  * Going bankrupt: a player leaves the game. Any player may on their own turn;
  * one who owes another player only once there is nothing left to sell or
- * mortgage.
+ * mortgage. The last player left wins.
  */
 import type { GameEvent } from "../actions.js";
 import { JAIL_CARD_ID } from "../cards.js";
@@ -10,6 +10,7 @@ import type { GameState, Player } from "../types.js";
 import { bankruptcyCreditor, canRaiseMoney } from "./debt.js";
 import { transfer } from "./money.js";
 import { endTurn } from "./turn.js";
+import { endGame } from "./winning.js";
 
 /** Why `player` can't declare bankruptcy now, or null if they can. */
 export function checkBankruptcy(state: GameState, player: Player): string | null {
@@ -27,7 +28,8 @@ export function checkBankruptcy(state: GameState, player: Player): string | null
  * property goes to that player, mortgages and all; otherwise it goes back to
  * the bank, free to be bought again. Their cash goes to the bank, their jail
  * cards back to the decks, and debts from and to them are struck off. Then the
- * turn passes. Call only after `checkBankruptcy` passes. Changes `draft`.
+ * turn passes, or with one player left the game ends. Call only after
+ * `checkBankruptcy` passes. Changes `draft`.
  */
 export function declareBankruptcy(draft: GameState, player: Player): GameEvent[] {
   const creditorId = bankruptcyCreditor(draft, player.id);
@@ -41,9 +43,11 @@ export function declareBankruptcy(draft: GameState, player: Player): GameEvent[]
     if (!creditorId) Object.assign(property, { buildings: 0, mortgaged: false });
   }
   for (const deck of player.jailCards) draft.decks[deck].push(JAIL_CARD_ID[deck]);
-  Object.assign(player, { bankrupt: true, jailCards: [], inJail: false, jailTurns: 0, onHoliday: false });
+  Object.assign(player, { bankrupt: true, jailCards: [], inJail: false, jailTurns: 0, onHoliday: false, incomeThisRound: 0 });
+  draft.outOrder.push(player.id);
   draft.debts = draft.debts.filter((debt) => debt.from !== player.id && debt.to !== player.id);
 
   events.push({ type: "wentBankrupt", playerId: player.id, creditorId, tiles });
-  return [...events, ...endTurn(draft)];
+  const [winner, another] = activePlayers(draft);
+  return [...events, ...(another ? endTurn(draft) : endGame(draft, winner!))];
 }

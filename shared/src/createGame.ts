@@ -8,6 +8,7 @@ import {
 } from "./config.js";
 import { CARDS, type CardDeck } from "./cards.js";
 import { randomSeed, seedRng, shuffle } from "./rng.js";
+import { recordChances } from "./rules/winning.js";
 import type { GameState, PlayerId, PropertyState } from "./types.js";
 
 /** A player joining a new game. Turn order follows the order given. */
@@ -55,7 +56,7 @@ export function createGame({ players, settings: overrides, seed = randomSeed() }
   const cardIds = (deck: CardDeck) => CARDS[deck].map((_, id) => id);
   const decks = { chance: shuffle(cardIds("chance"), random), chest: shuffle(cardIds("chest"), random) };
 
-  return {
+  const game: GameState = {
     status: "playing",
     settings,
     players: players.map((p) => ({
@@ -79,9 +80,13 @@ export function createGame({ players, settings: overrides, seed = randomSeed() }
     nextOfferId: 1,
     debts: [],
     winnerId: null,
+    outOrder: [],
+    history: [],
     rng: random.rng,
     decks,
   };
+  recordChances(game);
+  return game;
 }
 
 function validateSettings(settings: GameSettings): void {

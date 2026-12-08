@@ -280,6 +280,16 @@ function validate(state: GameState, playerId: PlayerId, action: GameAction): Rej
 }
 
 /**
+ * A copy for the rules to change. Points of the history are never changed once
+ * written, so the copy shares them (only the list is new): a long game's
+ * history isn't copied again on every action.
+ */
+function copyOf(state: GameState): GameState {
+  const { history, ...rest } = state;
+  return { ...clonePlain(rest), history: [...history] };
+}
+
+/**
  * Apply one player's action. `action` may come from the network, so it is
  * checked even though its type says GameAction.
  */
@@ -289,7 +299,7 @@ export function applyAction(state: GameState, playerId: PlayerId, action: GameAc
   const rejection = validate(state, playerId, action);
   if (rejection) return rejection;
 
-  const draft = clonePlain(state);
+  const draft = copyOf(state);
   const player = draft.players.find((p) => p.id === playerId)!;
   const rule = RULES[action.type] as ActionRule<GameAction>;
   // Whatever the action changed, no offer that became impossible is left waiting.

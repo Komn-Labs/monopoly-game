@@ -143,6 +143,11 @@ describe("nextStep for a player who owes", () => {
     );
   });
 
+  it("names the winner once the game is over, even one who still owes", () => {
+    const over: GameState = { ...owing(false), status: "finished", winnerId: ann.id };
+    expect(nextStep(over)).toBe(`${ann.name} wins the game! Choose “New game” to play again.`);
+  });
+
   it("asks before bankruptcy, saying who gets the property", () => {
     expect(bankruptcyQuestion(owing(false), ann.id)).toBe(
       `Declare bankruptcy? ${ann.name} leaves the game. ${game.players[1]!.name} gets all your properties, mortgages and all. This can't be undone.`,

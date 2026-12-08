@@ -1,8 +1,8 @@
 # How the system works
 
 The state of the code during Phase 5 (game engine done, the browser runs it
-for local play; auctions, trading, debts and bankruptcy work; winning is
-next). Update this file when the design changes.
+for local play; auctions, trading, debts, bankruptcy and winning work; the end
+screen is next). Update this file when the design changes.
 
 ## The three parts
 
@@ -37,7 +37,8 @@ applyAction(state, playerId, action)
 - **events** (`GameEvent[]`) say what happened, in order. Screens animate them
   and write the log from them.
 - The input state is never changed. Rules run on a deep copy (`draft`), so a
-  rejected or failing action can't damage the game.
+  rejected or failing action can't damage the game. (The one thing shared with
+  the input is the points of `history`, which are never changed once written.)
 - `playerId` is a separate argument: online, the server fills it in from the
   player's connection, so nobody can act as someone else.
 
@@ -56,6 +57,7 @@ Entry points (all exported from `@game/shared`):
 | `findOffer(state, offerId)`, `checkOffer(state, from, to, give, get)`, `emptySide()` | The waiting offer with that id, if still there; why an offer can't be made (or null); a `TradeSide` with nothing in it |
 | `amountOwed(state, playerId)`, `mustPayFirst(state, playerId)` | What a player still owes; whether the turn waits for their debt |
 | `canRaiseMoney(state, player)`, `bankruptcyCreditor(state, playerId)` | Whether a house or tile is left to sell or mortgage; who would get their property in bankruptcy (null: the bank) |
+| `totalValue(state, playerId)`, `winChances(state)`, `finalPlaces(state)` | What a player is worth; each player's estimated chance of winning; 1st to last once finished (else null) |
 | `actionRejection(state, playerId, action)` | Why an action isn't allowed now (`{ code, reason }`), or null: the same checks as `applyAction`, to explain a disabled button |
 | `getCurrentPlayer`, `getPlayer`, `getProperty`, `ownedTiles`, `activePlayers` | Lookups (`shared/src/selectors.ts`) |
 | `MAX_JAIL_ROLLS`, `MAX_DOUBLES` | Failed rolls allowed in jail (3); doubles in a row that send you to jail (3) |
@@ -87,7 +89,9 @@ GameState
 ├── offers[]             trade offers waiting for an answer, oldest first: id, from, to, give, get
 ├── nextOfferId          the id the next offer gets (never reused)
 ├── debts[]              unpaid money, oldest first: from, to (player, bank or pot), amount, reason
-├── winnerId             (used from Phase 5)
+├── winnerId             the last player left, once `status` is "finished" (else null)
+├── outOrder[]           bankrupt players, the first to go out first
+├── history[]            win chances per turn: turn, chances[] (0–1, in player order)
 ├── rng      SECRET      random generator state (dice and shuffles)
 └── decks    SECRET      card ids in draw order, per deck
 ```
@@ -162,6 +166,20 @@ decks, debts from and to the player are struck off, a `wentBankrupt` event
 says so and the turn passes. Bankrupt players stay in `players`, skipped by
 turns, rent, cards, trades and auctions.
 
+### Winning
+
+A bankruptcy that leaves one player ends the game instead of passing the turn:
+`status` is `"finished"`, `winnerId` is that player (who is left as the current
+player, even if they owe), the stage is `awaitingEndTurn` and a `gameOver`
+event follows `wentBankrupt`. Every action is then refused (`gameOver`).
+`finalPlaces` ranks the winner first, then the others from last out to first.
+
+`winChances` is an estimate: each player's share of everyone's strength, where
+strength is `totalValue` plus the rent expected from the other players over
+`RENT_LAPS` laps (never below 0). `history` gets a point of it when the game is
+created, at every turn start (`endTurn`) and when the game ends, so the end
+screen can draw it. No event carries these points: read them from the state.
+
 Going to jail and landing on Holiday always set `awaitingEndTurn`. A player
 who landed on Holiday without doubles has `onHoliday` set; `endTurn` skips them once (a
 `turnSkipped` event) and clears it.
@@ -206,6 +224,7 @@ their explanations and the rules always agree.
 | `money.ts` | `transfer` and `payFee`: **every cash change goes through here**; records what can't be paid as a debt, pays debts from money received, and counts each player's `incomeThisRound` |
 | `debt.ts` | What a player owes, when the turn waits for it, and who a bankrupt player's property would go to |
 | `bankruptcy.ts` | Declaring bankruptcy: who may, where everything goes |
+| `winning.ts` | Ending the game, final places, total value, win chances and their history |
 | `stage.ts` | What the turn waits for after a move |
 | `turn.ts` | Ending the turn, skipping players on holiday |
 
@@ -222,6 +241,7 @@ cards), `config.ts` (settings and constants).
 | `payment` | `from` → `to`, `amount`, `reason` (`passedStart`, `landedOnStart`, `purchase`, `rent`, `tax`, `jailFine`, `card`, `holidayPot`, `building`, `buildingSale`, `mortgage`, `unmortgage`, `auction`, `trade`, `bankruptcy`); accounts are player ids, `"bank"` or `"pot"` | Update cash; floating "+$200" / "−$4" |
 | `debtOwed` | `from` couldn't pay it all and owes `to` the `amount` (payments of debts carry `debt: true`) | Money shows below $0; badge saying who is owed; log |
 | `wentBankrupt` | `playerId` is out; `tiles` go to `creditorId`, or (null) back to the bank, cleared; their jail cards and debts are gone | Piece goes; "Bankrupt" on their card; owner marks change; log |
+| `gameOver` | `winnerId` is the last player left; the game is finished (follows `wentBankrupt`) | The board names the winner; log |
 | `bought` / `declined` | Ownership decision | Owner marker on the tile |
 | `auctionStarted` | A declined tile goes up for auction (follows `declined`) | Auction window opens; log |
 | `bidPlaced` | `playerId` leads with `amount` | Log; the countdown restarts |
@@ -336,8 +356,8 @@ words what stands on a tile for labels and tooltips.
   is dropped and the game still loads. A refresh during an animation keeps the
   final state but loses the log lines of the events not yet played.
 - The seed is shown on screen and logged; `?seed=abc` in the address replays a
-  game. A saved game that can't be read, or from an older `SAVE_VERSION` (3
-  since 5.1), is dropped.
+  game. A saved game that can't be read, or from an older `SAVE_VERSION` (4
+  since 5.3), is dropped.
 - **Debts.** The player panel shows cash less what is owed and a badge saying
   who is owed (`panels/playerSummary.ts`, `game/debtText.ts`). While the
   player on turn owes, the action bar says what to do and the Buy window
@@ -378,5 +398,5 @@ words what stands on a tile for labels and tooltips.
 
 ## Known gaps (planned)
 
-- No winner yet (5.3): the last player left keeps playing, and is stuck if they owe with nothing to sell.
+- No end screen yet (5.4): the board only names the winner.
 - Until the server runs the auction countdown (Phase 6), any player may send `closeAuction`.

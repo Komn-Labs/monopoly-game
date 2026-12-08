@@ -221,6 +221,19 @@ describe("bankruptcy in the view", () => {
     expect(view.debts).toEqual([]);
   });
 
+  it("remembers who went out, and shows the winner", () => {
+    const two = createGame({ players: players.slice(0, 2), seed: "over" });
+    const result = applyAction(two, two.players[0]!.id, { type: "declareBankruptcy" });
+    if (!result.ok) throw new Error(result.reason);
+
+    const view = result.events.reduce(applyEventToView, two);
+
+    expect(view).toMatchObject({ status: "finished", winnerId: two.players[1]!.id, currentPlayerIndex: 1 });
+    expect(view.outOrder).toEqual([two.players[0]!.id]);
+    expect(viewDifferences(view, result.state)).toEqual([]);
+    expect(viewDifferences(two, result.state)).toContain("status: view playing, engine finished");
+  });
+
   it("clears the tiles that go back to the bank", () => {
     const view = applyEventToView(game, { type: "wentBankrupt", playerId: "a", creditorId: null, tiles: [1] });
 
@@ -294,8 +307,7 @@ describe("replaying events gives the engine's state", () => {
       const all = availableActions(state, playerId);
       const rest = all.filter((t) => t !== "declareBankruptcy");
       const options = rest.length > 0 && random() >= 0.001 ? rest : all;
-      // With one player left the game is over (winning arrives in 5.3).
-      if (state.players.filter((p) => !p.bankrupt).length < 2) break;
+      if (state.status === "finished") break;
       expect(options.length).toBeGreaterThan(0);
       const type = options[Math.floor(random() * options.length)]!;
       let action: GameAction;

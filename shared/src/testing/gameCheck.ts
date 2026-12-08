@@ -40,7 +40,8 @@ import { nextRandom, seedRng } from "../rng.js";
 import { minimumBid } from "../rules/auction.js";
 import { rentQuote } from "../rules/rent.js";
 import { MAX_DOUBLES } from "../rules/roll.js";
-import type { GameState, PlayerId, TradeOffer, TradeSide } from "../types.js";
+import { finalPlaces } from "../rules/winning.js";
+import type { ChancePoint, GameState, PlayerId, TradeOffer, TradeSide } from "../types.js";
 
 // ---------------------------------------------------------------------------
 // Features: everything the engine can do, as seen in its events.
@@ -75,6 +76,7 @@ const EVENTS: Record<GameEvent["type"], string> = {
   wentOnHoliday: "a player lands on Holiday",
   turnSkipped: "a turn is skipped for a holiday",
   wentBankrupt: "a player goes bankrupt",
+  gameOver: "a game ends with a winner",
 };
 
 const PAYMENTS: Record<PaymentReason, string> = {
@@ -170,6 +172,10 @@ export const FEATURES: ReadonlyMap<string, string> = new Map([
   ["wentBankrupt:buildings", "houses cleared when a player goes bankrupt"],
   ["wentBankrupt:jailCard", "a bankrupt player's jail card going back"],
   ["wentBankrupt:atChoice", "bankruptcy while a buy or tax choice waits"],
+  ["gameOver:wasOwed", "winning as the player who was owed"],
+  ["gameOver:toBank", "winning when the last opponent's property goes to the bank"],
+  ["gameOver:winnerOwes", "winning while still owing"],
+  ["gameOver:manyPlayers", "a game of more than two players ending"],
   ["debt:chain", "money paid to a debtor going straight on to what they owe"],
   ["debt:raisedAtChoice", "a debtor raising money while a buy or tax choice waits"],
 ]);
@@ -270,6 +276,57 @@ const canRaise = (state: GameState, playerId: PlayerId) =>
 
 /** Debt rule: on their turn a player who owes pays, or goes bankrupt, before anything else. */
 const mustRaise = (state: GameState) => owedBy(state, state.players[state.currentPlayerIndex]!.id) > 0;
+
+/**
+ * Win chances, as SPEC.md writes them: total value (cash, tiles at price or half
+ * if mortgaged, buildings at cost, less debts) plus the rent expected from each
+ * opponent over 5 laps (one landing per 7 laps), as a share of everyone's.
+ */
+function expectedChances(state: GameState): number[] {
+  const inGame = state.players.filter((p) => !p.bankrupt);
+  const strength = state.players.map((p) => {
+    if (p.bankrupt) return 0;
+    const mine = BOARD.filter(isOwnable).filter((tile) => state.properties[tile.index]!.owner === p.id);
+    let value = p.cash - owedBy(state, p.id);
+    let rent = 0;
+    for (const tile of mine) {
+      const { mortgaged, buildings } = state.properties[tile.index]!;
+      value += mortgaged ? expectedMortgage(tile.price) : tile.price;
+      if (tile.type === "property") value += tile.houseCost * buildings;
+      if (mortgaged) continue;
+      const alike = mine.filter((other) => other.type === tile.type).length;
+      if (tile.type === "station") rent += [25, 50, 100, 200][alike - 1]!;
+      else if (tile.type === "utility") rent += [4, 10][alike - 1]! * 7;
+      else {
+        const wholeSet = groupTiles(tile.group).every((i) => state.properties[i]!.owner === p.id);
+        rent += buildings > 0 ? tile.rent[buildings]! : tile.rent[0] * (wholeSet && state.settings.doubleRentOnFullSet ? 2 : 1);
+      }
+    }
+    return Math.max(0, value + (rent * (inGame.length - 1) * 5) / 7);
+  });
+  const total = strength.reduce((sum, s) => sum + s, 0);
+  return state.players.map((p, i) => (total > 0 ? strength[i]! / total : p.bankrupt ? 0 : 1 / inGame.length));
+}
+
+const close = (a: number[], b: number[]) => a.length === b.length && a.every((n, i) => Math.abs(n - b[i]!) < 1e-9);
+
+/** The history gains one point exactly when a turn starts or the game ends, and keeps the old ones. */
+function checkHistory(before: GameState, after: GameState, events: GameEvent[]): string[] {
+  const grows = events.some((e) => e.type === "turnStarted" || e.type === "gameOver");
+  const want = before.history.length + (grows ? 1 : 0);
+  if (after.history.length !== want) return [`The history has ${after.history.length} points, expected ${want}`];
+  const same = (a: ChancePoint, b: ChancePoint) => a.turn === b.turn && a.chances.every((n, i) => n === b.chances[i]);
+  if (!before.history.every((point, i) => same(point, after.history[i]!))) {
+    return ["Old points of the history changed"];
+  }
+  if (!grows) return [];
+  const point = after.history.at(-1)!;
+  const chances = expectedChances(after);
+  if (point.turn !== after.turn.number || !close(point.chances, chances)) {
+    return [`The history says turn ${point.turn}: ${point.chances}, expected turn ${after.turn.number}: ${chances}`];
+  }
+  return [];
+}
 
 /** Bankruptcy: property goes to the player owed longest, or to the bank when no player is owed. */
 const creditorOf = (state: GameState, playerId: PlayerId): string | null =>
@@ -442,6 +499,11 @@ export interface GamePlan {
    * choice); the "collect from every player" card is on top (debts off one's turn).
    */
   broke?: boolean;
+  /**
+   * The end in sight (two players): the first has no cash, nothing to raise and
+   * owes the second, who has no cash either and owes the bank.
+   */
+  lastStand?: boolean;
 }
 
 const HOUSE_RULES: Partial<GameSettings> = { holidayPot: true, collectRentInJail: false, doubleRentOnFullSet: false };
@@ -462,6 +524,7 @@ export function standardPlans(seed: string, turns = 400): GamePlan[] {
   for (let n = 1; n <= BROKE_GAMES; n++) {
     plans.push({ name: `6 players · broke ${n}`, seed, players: 6, turns: Math.min(turns, 50), settings: { holidayPot: true }, broke: true });
   }
+  plans.push({ name: "2 players · last stand", seed, players: 2, turns: Math.min(turns, 20), lastStand: true });
   plans.push({ name: "3 players · colour sets", seed, players: 3, turns, sets: ["brown", "lightBlue", "pink"] });
   plans.push({
     name: "4 players · colour sets",
@@ -506,6 +569,12 @@ export function startGame(plan: GamePlan): GameState {
     state.debts.push({ from: last.id, to: poor.at(-1)!.id, amount: 100, reason: "card" });
     const id = CARDS.chest.findIndex((card) => card.effect.kind === "collectFromEach");
     state.decks.chest = [id, ...state.decks.chest.filter((other) => other !== id)];
+  }
+  if (plan.lastStand) {
+    const [first, second] = state.players;
+    for (const player of state.players) Object.assign(player, { cash: 0 });
+    state.debts.push({ from: first!.id, to: second!.id, amount: 2000, reason: "card" });
+    state.debts.push({ from: second!.id, to: "bank", amount: 50, reason: "card" });
   }
   plan.sets?.forEach((group, i) => {
     const owner = state.players[i]?.id ?? null;
@@ -679,8 +748,7 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
     return run;
   }
 
-  // A game with one player left is over (winning arrives in 5.3).
-  while (state.turn.number <= plan.turns && state.players.filter((p) => !p.bankrupt).length > 1) {
+  while (state.turn.number <= plan.turns && state.status === "playing") {
     const step = randomStep(state, () => nextRandom(choices));
     if (!step) {
       const current = state.players[state.currentPlayerIndex]!.id;
@@ -710,7 +778,9 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
     refusedInARow = 0;
     run.steps.push(step);
 
-    const snapshot = JSON.stringify(state);
+    // Of the history, its length and last point are enough here: `checkHistory` compares the rest.
+    const asText = (s: GameState) => JSON.stringify({ ...s, history: [s.history.length, s.history.at(-1)] });
+    const snapshot = asText(state);
     let result;
     try {
       result = applyAction(state, playerId, action);
@@ -733,7 +803,7 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
       .filter((p) => p.incomeThisRound !== income.get(p.id))
       .map((p) => `${p.id}'s income this round is $${p.incomeThisRound}, the payments say $${income.get(p.id)}`);
     const problems = [
-      ...(JSON.stringify(state) !== snapshot ? ["applyAction changed the state it was given"] : []),
+      ...(asText(state) !== snapshot ? ["applyAction changed the state it was given"] : []),
       ...incomeProblems,
       ...checkStep(state, step, result.state, result.events),
       ...(extraCheck?.(state, step, result.state, result.events) ?? []),
@@ -810,6 +880,12 @@ function stepFeatures(before: GameState, step: Step, events: GameEvent[]): strin
     if ((before.players.find((p) => p.id === event.playerId)?.jailCards.length ?? 0) > 0) keys.push("wentBankrupt:jailCard");
     const was = before.turn.stage.type;
     if (was === "awaitingBuyDecision" || was === "awaitingTaxChoice") keys.push("wentBankrupt:atChoice");
+    const over = events.find((e) => e.type === "gameOver");
+    if (over) {
+      keys.push(event.creditorId === over.winnerId ? "gameOver:wasOwed" : "gameOver:toBank");
+      if (owedBy(before, over.winnerId) > 0) keys.push("gameOver:winnerOwes");
+      if (before.players.length > 2) keys.push("gameOver:manyPlayers");
+    }
   }
   const paysDebt = events.some((e) => e.type === "payment" && e.debt);
   const passedOn = events.some(
@@ -860,9 +936,11 @@ export function missingFeatures(runs: readonly GameRun[]): string[] {
 /** Everything wrong with one action's result. */
 export function checkStep(before: GameState, step: Step, after: GameState, events: GameEvent[]): string[] {
   return [
-    ...checkPlainData(after),
+    // Older points of the history were checked when they were new.
+    ...checkPlainData({ ...after, history: after.history.slice(-1) }),
     ...checkMoney(before, after, events),
     ...checkDebtList(before, after, events),
+    ...checkHistory(before, after, events),
     ...checkState(after),
     ...checkEvents(before, step, after, events),
     ...checkOptions(after),
@@ -914,9 +992,33 @@ export function checkState(state: GameState): string[] {
   const problems: string[] = [];
   const ids = new Set(state.players.map((p) => p.id));
 
-  if (state.status !== "playing") problems.push(`Status is ${state.status}`);
   const current = state.players[state.currentPlayerIndex];
   if (!current || current.bankrupt) problems.push("The current player is missing or bankrupt");
+
+  const inGame = state.players.filter((p) => !p.bankrupt);
+  if (state.status === "playing") {
+    if (inGame.length < 2) problems.push(`The game goes on with ${inGame.length} player left`);
+    if (state.winnerId !== null) problems.push(`There is a winner, ${state.winnerId}, in a game still playing`);
+  } else {
+    if (inGame.length !== 1 || state.winnerId !== inGame[0]!.id || current?.id !== state.winnerId) {
+      problems.push(`Finished with ${inGame.map((p) => p.id)} in, winner ${state.winnerId}, current ${current?.id}`);
+    }
+    if (state.offers.length > 0 || state.turn.stage.type !== "awaitingEndTurn" || state.turn.rollAgain) {
+      problems.push(`A finished game still waits: ${state.offers.length} offers, ${JSON.stringify(state.turn)}`);
+    }
+  }
+  const out = state.players.filter((p) => p.bankrupt).map((p) => p.id);
+  if (JSON.stringify([...state.outOrder].sort()) !== JSON.stringify(out.sort())) {
+    problems.push(`outOrder is ${state.outOrder}, the bankrupt players are ${out}`);
+  }
+  for (const [i, point] of state.history.entries()) {
+    const sum = point.chances.reduce((total, n) => total + n, 0);
+    if (point.chances.length !== state.players.length || point.chances.some((n) => n < 0 || n > 1) || Math.abs(sum - 1) > 1e-9) {
+      problems.push(`History point ${i} is ${point.chances}`);
+    }
+    const earlier = state.history[i - 1]?.turn ?? 0;
+    if (point.turn < earlier || point.turn > state.turn.number) problems.push(`History point ${i} is for turn ${point.turn}`);
+  }
 
   for (const p of state.players) {
     if (!Number.isInteger(p.position) || p.position < 0 || p.position >= BOARD_SIZE) {
@@ -1163,7 +1265,31 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         const wantCash = was.cash > 0 ? [`${event.playerId}>bank:${was.cash}`] : [];
         const gotCash = events.flatMap((e) => (e.type === "payment" ? [`${e.from}>${e.to}:${e.amount}`] : []));
         if (JSON.stringify(gotCash) !== JSON.stringify(wantCash)) problems.push(`Bankruptcy paid ${gotCash}, expected ${wantCash}`);
-        if (after.currentPlayerIndex === index || after.turn.number <= before.turn.number) problems.push("The turn didn't pass on");
+        if (JSON.stringify(after.outOrder) !== JSON.stringify([...before.outOrder, event.playerId])) {
+          problems.push(`outOrder is ${after.outOrder} after ${event.playerId} left`);
+        }
+        const last = before.players.filter((p) => !p.bankrupt).length === 2;
+        if (last !== events.some((e) => e.type === "gameOver")) problems.push(`The game ${last ? "didn't end" : "ended early"}`);
+        if (last) {
+          if (after.turn.number !== before.turn.number) problems.push("The turn passed on in a finished game");
+          if (events.some((e) => e.type === "turnStarted" || e.type === "turnSkipped")) problems.push("A turn started in a finished game");
+        } else if (after.currentPlayerIndex === index || after.turn.number <= before.turn.number) {
+          problems.push("The turn didn't pass on");
+        }
+        break;
+      }
+      case "gameOver": {
+        const stayed = before.players.filter((p) => !p.bankrupt && p.id !== step.playerId).map((p) => p.id);
+        if (before.status !== "playing" || after.status !== "finished") problems.push("gameOver didn't finish a game in play");
+        if (stayed.length !== 1 || event.winnerId !== stayed[0] || after.winnerId !== event.winnerId) {
+          problems.push(`${event.winnerId} won, but ${stayed} stayed in`);
+        }
+        if (events[i - 1]?.type !== "wentBankrupt") problems.push("gameOver didn't follow a bankruptcy");
+        // 1st the winner, 2nd the player who just left, last the first who ever left.
+        const places = finalPlaces(after) ?? [];
+        if (places[0] !== event.winnerId || places[1] !== step.playerId || places.at(-1) !== after.outOrder[0]) {
+          problems.push(`The places are ${places}, after ${after.outOrder} went out`);
+        }
         break;
       }
       case "tradeOffered":
@@ -1546,8 +1672,13 @@ function checkOptions(state: GameState): string[] {
   if (available.includes("declareBankruptcy") !== mayGoBankrupt(state, current.id)) {
     problems.push(`${current.id} may declare bankruptcy: ${available.includes("declareBankruptcy")}, expected ${mayGoBankrupt(state, current.id)}`);
   }
-  // With one player left the game is over; saying so arrives with winning (5.3).
-  if (state.players.filter((p) => !p.bankrupt).length < 2) return problems;
+  if (state.status === "finished") {
+    for (const player of state.players) {
+      const left = availableActions(state, player.id);
+      if (left.length > 0) problems.push(`${player.id} may still ${left} in a finished game`);
+    }
+    return problems;
+  }
   if (!available.some((type) => !isTradeActionType(type))) problems.push(`${current.id} is stuck at ${state.turn.stage.type}`);
   if (mustRaise(state)) {
     const playingOn = available.filter((type) => PLAYS_ON.has(type));

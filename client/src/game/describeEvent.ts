@@ -162,6 +162,8 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
       );
     case "turnSkipped":
       return about(event.playerId, `${name(event.playerId)}'s turn is skipped: back from holiday`);
+    case "gameOver":
+      return about(event.winnerId, `${name(event.winnerId)} wins the game!`);
     case "wentBankrupt": {
       const count = event.tiles.length;
       const what = count === 1 ? "1 property" : `${count} properties`;
