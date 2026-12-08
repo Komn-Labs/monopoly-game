@@ -1,0 +1,367 @@
+# Spec
+
+Two parts: **1. winning and the end screen**, and
+**[2. technology and hosting](#part-2-technology-and-hosting)**.
+
+# Part 1: winning and the end screen
+
+Covers roadmap step **5.3 Winning (engine)** and the winner screen part of
+**5.4**. Written 8 December 2026. Needs step 5.2 (bankruptcy).
+
+Items marked **(proposed)** were not decided by the owner; please check them.
+
+## Summary
+
+The game ends when only one player is left. An end screen then shows the
+winner, everyone's place, a money and property table, a graph of each player's
+estimated chance of winning through the game, and the whole game log.
+
+## Not included
+
+- Turn limit, time limit, or ending by agreement. The roadmap and issue #39
+  mention an optional limit: **this spec drops it**, so both need updating.
+- Seeing the graph during the game.
+- Computer simulation of games to work out chances.
+- The debt warning and sell/mortgage shortcuts (the rest of 5.4).
+- 100 full random games (5.5).
+- Online "play again" (Phases 6 and 7).
+
+## 1. Ending the game (`shared/`)
+
+When a bankruptcy leaves one player:
+
+- `status` becomes `"finished"` and `winnerId` is that player.
+- A new `gameOver` event `{ winnerId }` follows `wentBankrupt`.
+- The turn does **not** pass: no `turnStarted` or `turnSkipped`.
+- Waiting trade offers are cancelled.
+- No action is accepted any more (`applyAction` already rejects them).
+
+The winner wins even if they still owe the bank or the Holiday pot.
+
+**Places.** The winner is 1st. The others are ranked by when they went out:
+the last to go bankrupt is 2nd, the first is last. The state gets
+`outOrder: PlayerId[]`, filled by each bankruptcy.
+
+## 2. A player's total value
+
+```
+total value = cash
+            + price of each tile owned (half if mortgaged)
+            + house cost × buildings on each tile (a hotel counts as 5)
+            − money the player still owes (proposed)
+```
+
+Not counted (proposed): money others owe the player, and jail cards.
+
+## 3. Estimated win chance
+
+No method can know the result of a dice game, so the screen calls this an
+**estimate**.
+
+```
+strength   = total value + rent power            (never below 0)
+win chance = my strength ÷ the strength of all players still in
+```
+
+**Rent power (proposed)** is the rent a player can expect in the next 5 laps:
+
+```
+rent power = sum over unmortgaged tiles of (rent now) × opponents left × 5 ÷ 7
+```
+
+- A player lands on a given tile about once in 7 laps.
+- "Rent now" includes houses, the double rent for a full set (if that setting
+  is on), and how many stations or utilities are owned. Utilities use a dice
+  total of 7. Being in jail is ignored, so the line doesn't jump.
+- The number 5 is one named constant, so it can be tuned after playtests.
+
+Rules: a bankrupt player has 0%; the winner ends at 100%; if every strength is
+0, the players still in share equally.
+
+*Example, two players:* Ann has $500 and a $200 tile with $25 rent: strength
+500 + 200 + 18 = 718. Ben has $1000 and no tiles: strength 1000. Ann 42%,
+Ben 58%.
+
+## 4. History for the graph
+
+The state gets `history: { turn: number; chances: number[] }[]`, with one
+number (0 to 1) per player, in player order. A point is added:
+
+- when the game is created,
+- at the start of every turn,
+- when the game ends.
+
+It is in the engine's state (proposed) so that it survives a refresh and
+replays the same, also for online players (Part 2). It is made only from
+information everyone can see.
+
+## 5. End screen (`client/`)
+
+It opens by itself after the last move has finished playing. From top to bottom:
+
+1. **Winner**: name and colour.
+2. **Places**: 1st, 2nd, 3rd, and so on, for every player.
+3. **Money and property (final result only)**: for the winner, cash, tiles,
+   houses and hotels, and total value. Everyone else shows "Bankrupt".
+4. **Win chance graph**: one line per player in their colour. Across: turn
+   number. Up: 0 to 100%. A bankrupt player's line drops to 0% and stops.
+   Player names are written with the lines, so colour is not the only clue.
+   Pointing at or tapping a turn shows each player's percentage.
+5. **Game log**: every entry from the first turn (`panels/GameLog.tsx`).
+
+Buttons:
+
+| Button | What it does |
+| --- | --- |
+| **Play again** | Starts at once: same players, colours and order, same settings, new dice (a `?seed=` in the address still applies) |
+| **Change players** | Goes to the setup screen with the names filled in |
+| **Look at the board** | Closes the end screen; a **Show results** button opens it again |
+
+After a refresh, a finished game shows the end screen again.
+
+The screen uses only the `LocalGamePlaying` interface, so online play can reuse
+it.
+
+## 6. Changes to what is saved
+
+- **Whole log:** remove the 200-entry limit (`MAX_LOG` in `game/log.ts`). A
+  long game adds a few hundred KB to browser storage, which is fine. A refresh
+  while a move is playing can still lose that move's last entries (proposed:
+  accept this).
+- **Old saved games:** the state has new fields, so raise `SAVE_VERSION` to 4;
+  older saved games are dropped.
+
+## 7. Tests and checks
+
+**Engine**
+
+- The last bankruptcy finishes the game, in both cases (property to a player,
+  property to the bank); nothing is accepted afterwards.
+- Places are correct with 2 players and with more.
+- Total value: mortgaged tile, houses, hotel, debt.
+- Win chances: equal at the start, add up to 100%, the example above, 0 for a
+  bankrupt player, 100 for the winner.
+- History: one point per turn, and the same on replay from the seed.
+
+**Game checker** (`testing/gameCheck.ts`)
+
+- Add the `gameOver` event.
+- `finished` is correct only with exactly one player left and a matching
+  `winnerId`.
+- `outOrder` matches the bankrupt players; each history point adds up to 100%.
+
+**Screen:** places, table rows, graph points and the full log have unit tests;
+a whole two-player game is played to the end in a real browser with no console
+errors.
+
+As for every step, break each new rule on purpose and see the checks fail.
+
+## Done when
+
+- A game can be played from setup to the end screen in the browser.
+- All five parts and all three buttons work, also after a refresh.
+- `npm test`, `typecheck`, `build`, `check:rules` and `check:games` pass.
+
+## Order of work
+
+1. **PR 1, step 5.3:** sections 1 to 4, with their tests and checker changes.
+2. **PR 2, step 5.4:** sections 5 and 6.
+
+## Notes for later
+
+- **Long games:** with only one way to end, a game can go on for hours.
+  "New game" leaves it with no results. Revisit after playtests (9.5).
+- **Host kick (6.7):** removing a player must also end the game if one is left.
+- **Online (6.4, 6.5):** a player who reconnects replays all the moves
+  (Part 2), so the whole log and graph can be rebuilt in their browser.
+
+# Part 2: technology and hosting
+
+For the two developers and anyone who joins later. Written 8 December 2026.
+**Today** describes the code as it is. **Plan** is not built yet. Items marked
+**(proposed)** were not decided by the owner.
+
+## A. In short
+
+| | Where the game runs | Server's job | Hosted online |
+| --- | --- | --- | --- |
+| **Today** | In the browser (one shared screen) | Connection check only | No |
+| **Plan** | In every player's browser, also online | Pass moves, supply random numbers, rooms | Page and server in two places, free |
+
+## B. Technologies (today)
+
+| Part | Folder | Uses |
+| --- | --- | --- |
+| Game rules | `shared/` | TypeScript only: no browser or server code |
+| Web page | `client/` | React, built with Vite |
+| Server | `server/` | Node.js, Express, Socket.IO |
+| Tests | | Vitest, and a checker that plays whole random games |
+| Project | | npm workspaces, Node 24, GitHub, GitHub Actions |
+
+- The browser runs the rules and saves the game in its own storage
+  (`localStorage`). No database and no accounts.
+- The server answers `/health` and a `ping`. One-screen play works without it.
+- Locally: `npm run dev` starts the page (port 5173) and server (port 3001).
+- Every change goes through a pull request; checks must pass before merging.
+
+How the code works inside is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## C. Online play (plan)
+
+### The decision
+
+**Every browser runs the game. The server never runs the rules.**
+
+1. A player's browser sends a move to the server.
+2. The server adds who sent it (from the connection, not from the message), a
+   number giving its order, and a fresh random value.
+3. The server sends it to everyone in the room, including the sender.
+4. Every browser applies the moves in order with `applyAction`. The same moves
+   and random values give the same game everywhere. A move that breaks a rule
+   is rejected by every browser, so it changes nothing.
+
+One-screen play stays, running in one browser as today.
+
+### What this changes in the rules code
+
+- **Dice (proposed):** today they come from a seed stored in the state. Online,
+  every browser would know it and could predict rolls. Instead, each move that
+  needs chance uses the random value the server attached to it.
+- **Cards (decided by the owner):** today the decks are shuffled at the start,
+  so every browser would know the next card. Instead, a card is picked at the
+  moment it is drawn, from the cards not yet drawn in that deck; when all are
+  drawn, start again.
+  - A jail card a player holds can't be drawn. Once used or cancelled it
+    counts as already drawn, so it returns in the next round (proposed).
+  - One-screen play uses the same rule, so there is only one set of rules
+    (proposed). There the pick comes from the game's own seed.
+
+With these two changes the game has no secrets to hide.
+
+### What the server keeps
+
+Only for running rooms, in memory, deleted when the room closes:
+
+- room code, player nicknames and seats,
+- game settings and game version,
+- the list of moves with their random values.
+
+No accounts and no game history. A player who refreshes gets the list and
+replays it. Saved history and other extras may come later as a paid **plus
+plan**; that is not part of this spec.
+
+### If the server restarts
+
+The free server can restart at any time and then forgets everything. So each
+browser also keeps its room's moves (proposed). After a restart, players
+reconnect with the room code, one browser sends the moves back, and the others
+check that they match their own copy. If they don't match, the game ends.
+
+All players in a room must have the same game version; an older page is asked
+to reload.
+
+## D. Hosting (plan)
+
+| Part | Service | Cost |
+| --- | --- | --- |
+| Web page | Cloudflare Pages | Free |
+| Server | Render, free web service | Free |
+
+Region (proposed): Frankfurt, a middle point for players worldwide. Render also
+offers Singapore and three places in the USA. The web address is the free one
+each service gives; a custom domain costs money.
+
+Because the two are separate, the page needs the server's address as a build
+setting, and the server needs `CLIENT_ORIGIN` set to the page's address. The
+page should connect to the server only for online play (proposed), so
+one-screen visitors don't keep it awake.
+
+### Free plan limits (official pages, checked 8 December 2026)
+
+- Render: sleeps after 15 minutes without traffic; waking takes about a minute;
+  750 hours a month, after which free services stop until the next month; may
+  restart at any time; 512 MB memory.
+  **Render says not to use free services for production.** We accept this risk
+  at the start.
+- Cloudflare Pages: 500 builds a month, 20,000 files, 25 MiB per file.
+
+Sources: [Render free](https://render.com/docs/free),
+[Render pricing](https://render.com/pricing),
+[Render regions](https://render.com/docs/regions),
+[Pages limits](https://developers.cloudflare.com/pages/platform/limits/),
+[Pages previews](https://developers.cloudflare.com/pages/configuration/preview-deployments/).
+
+### When to pay
+
+The goal is many players, but how many the free server can hold is **not
+measured**. Do a load test before inviting the public (proposed). Move to a
+paid server ($7 a month) when any of these happens (proposed):
+
+- the 750 hours are close to running out,
+- players often wait for the server to wake,
+- moves are slow or the server restarts under load.
+
+The $7 server does not sleep, but has the same 512 MB memory; if memory is the
+problem, a bigger one is needed.
+
+## E. Testing and releasing (plan)
+
+### Test link before merging
+
+Each pull request gets its own test address for the page (Cloudflare Pages does
+this by itself). Check the changed parts there, then merge.
+
+- These test addresses are **public** to anyone who has them.
+- A test page needs a test server, never the live one. A second free Render
+  service shares the same 750 hours, and a busy live server uses about 744 of
+  them. **Open:** until we pay, test server changes on your own computer
+  (proposed).
+
+### Releasing to players
+
+Merging does **not** update the live game. A developer releases by hand
+(proposed: a "Release" button in GitHub Actions, with automatic live deploys
+turned off in both services):
+
+1. Choose the minutes and write the message, including what is new.
+2. Players online see the message with a countdown.
+3. Online play pauses; no moves and no new rooms.
+4. The new page and server are published.
+5. Players reload and continue the same game.
+
+If the new version can't continue old games (the rules or saved data changed),
+the message must say that running games will end.
+
+Sending a message or pausing needs a secret key kept in the server's settings,
+never in the code. One-screen games are not paused (proposed); a reload gets
+the new version.
+
+## F. What this changes in the project
+
+Nothing below is edited yet.
+
+| Where | Change |
+| --- | --- |
+| Roadmap 6.3 "Server runs the game" | Becomes "Server passes moves" |
+| Roadmap 6.2, 6.5, 6.9 | Move messages; rejoin by replaying moves; server checks message shape, size and rate, browsers check rules |
+| Card rules (`shared/`) | Pick a card when it is drawn instead of keeping a shuffled deck; update tests and the game checker (proposed: before 6.3) |
+| Roadmap 6.7 | Kicking a player must be a move in the list, with a new engine action |
+| Roadmap Phase 9 | Test links, hand release, update message and pause |
+| `CLAUDE.md` rule 5 and `docs/ARCHITECTURE.md` | "The server strips `rng` and `decks`" no longer applies |
+| Issues for Phases 6 and 9 | Same changes. **Tell Ravimal before they start Phase 6** |
+
+## G. Open questions
+
+1. **Timers:** the engine has no clock. Who ends an auction after 10 seconds,
+   or skips an idle player (6.6)? If any browser may send `closeAuction`, a
+   cheater can end an auction early. The server may need to keep the timer.
+2. Is a test server needed before we pay?
+3. What goes in the plus plan, and when?
+
+## H. Done when
+
+- Two or more computers play one whole game, with the server running no rules.
+- All browsers show the same game after every move (an automatic test).
+- A refresh and a server restart both let the game continue.
+- A release shows the message, pauses, and games continue afterwards.
+- A new developer can run and release the game using only the project's files.
