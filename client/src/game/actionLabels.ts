@@ -62,11 +62,11 @@ export function actionLabel(type: TurnActionType, state: GameState): string {
 export function jailPrompt(player: Player): string {
   const attempt = jailAttempt(player);
   if (attempt < MAX_JAIL_ROLLS) {
-    return `Attempt ${attempt} of ${MAX_JAIL_ROLLS}: roll doubles to get out, or pay the fine first.`;
+    return `Attempt ${attempt} of ${MAX_JAIL_ROLLS}: roll doubles to get out, or pay the fine and end your turn.`;
   }
   return (
     `Last try (${attempt} of ${MAX_JAIL_ROLLS}): if it isn't doubles, ` +
-    `you pay the ${formatMoney(JAIL_FINE)} fine and move anyway.`
+    `you must pay the ${formatMoney(JAIL_FINE)} fine, and your turn ends.`
   );
 }
 

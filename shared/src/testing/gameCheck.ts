@@ -177,7 +177,9 @@ export const FEATURES: ReadonlyMap<string, string> = new Map([
   ["gameOver:winnerOwes", "winning while still owing"],
   ["gameOver:manyPlayers", "a game of more than two players ending"],
   ["debt:chain", "money paid to a debtor going straight on to what they owe"],
-  ["debt:raisedAtChoice", "a debtor raising money while a buy or tax choice waits"],
+  ["jail:waitsForFine", "a player kept in jail until the fine is paid"],
+  ["jail:freedByRaising", "a player leaving jail once the money is raised"],
+  ["jail:bankruptWaiting", "a player going bankrupt instead of paying the jail fine"],
 ]);
 
 /**
@@ -247,6 +249,8 @@ const LAND_ON_START = 300;
 const INCOME_TAX = { flat: 200, percent: (income: number) => Math.max(0, Math.floor(income / 10)) };
 const NOT_INCOME: ReadonlySet<PaymentReason> = new Set(["mortgage", "trade"]);
 const LUXURY_TAX = 100;
+/** The third failed roll for doubles is the last: the fine is then due. */
+const JAIL_TRIES = 3;
 /** The jail fine is $50. */
 const FINE = 50;
 const HOLIDAY_INDEX = BOARD.findIndex((tile) => tile.type === "holiday");
@@ -504,6 +508,11 @@ export interface GamePlan {
    * owes the second, who has no cash either and owes the bank.
    */
   lastStand?: boolean;
+  /**
+   * Everyone but the last starts in jail on their last try with $10: the first
+   * two each own a station to mortgage, the third owns nothing.
+   */
+  jailed?: boolean;
 }
 
 const HOUSE_RULES: Partial<GameSettings> = { holidayPot: true, collectRentInJail: false, doubleRentOnFullSet: false };
@@ -524,6 +533,7 @@ export function standardPlans(seed: string, turns = 400): GamePlan[] {
   for (let n = 1; n <= BROKE_GAMES; n++) {
     plans.push({ name: `6 players · broke ${n}`, seed, players: 6, turns: Math.min(turns, 50), settings: { holidayPot: true }, broke: true });
   }
+  for (let n = 1; n <= 3; n++) plans.push({ name: `4 players · jailed ${n}`, seed, players: 4, turns: Math.min(turns, 30), jailed: true });
   plans.push({ name: "2 players · last stand", seed, players: 2, turns: Math.min(turns, 20), lastStand: true });
   plans.push({ name: "3 players · colour sets", seed, players: 3, turns, sets: ["brown", "lightBlue", "pink"] });
   plans.push({
@@ -569,6 +579,13 @@ export function startGame(plan: GamePlan): GameState {
     state.debts.push({ from: last.id, to: poor.at(-1)!.id, amount: 100, reason: "card" });
     const id = CARDS.chest.findIndex((card) => card.effect.kind === "collectFromEach");
     state.decks.chest = [id, ...state.decks.chest.filter((other) => other !== id)];
+  }
+  if (plan.jailed) {
+    const stations = BOARD.filter((tile) => tile.type === "station");
+    state.players.slice(0, -1).forEach((player, i) => {
+      Object.assign(player, { cash: 10, position: JAIL_INDEX, inJail: true, jailTurns: JAIL_TRIES - 1 });
+      if (i < 2) state.properties[stations[i]!.index] = { owner: player.id, buildings: 0, mortgaged: false };
+    });
   }
   if (plan.lastStand) {
     const [first, second] = state.players;
@@ -792,12 +809,14 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
       fail(step, `The action was offered but rejected (${result.code}): ${result.reason}`);
       break;
     }
-    // A turn ends with "end turn", or with the player leaving the game.
-    if (action.type === "endTurn" || action.type === "declareBankruptcy") income.set(playerId, 0);
     for (const event of result.events) {
       if (event.type === "payment" && income.has(event.to) && !NOT_INCOME.has(event.reason)) {
         income.set(event.to, income.get(event.to)! + event.amount);
       }
+    }
+    // A turn that passes (or a player leaving the game) starts a new round of income for whoever had it.
+    if (action.type === "declareBankruptcy" || result.events.some((e) => e.type === "turnStarted")) {
+      income.set(state.players[state.currentPlayerIndex]!.id, 0);
     }
     const incomeProblems = result.state.players
       .filter((p) => p.incomeThisRound !== income.get(p.id))
@@ -892,8 +911,12 @@ function stepFeatures(before: GameState, step: Step, events: GameEvent[]): strin
     (e, i) => e.type === "payment" && e.debt && events.slice(0, i).some((p) => p.type === "payment" && p.debt && p.to === e.from),
   );
   if (passedOn) keys.push("debt:chain");
-  const choosing = before.turn.stage.type === "awaitingBuyDecision" || before.turn.stage.type === "awaitingTaxChoice";
-  if (choosing && (step.action.type === "mortgage" || step.action.type === "sellBuilding")) keys.push("debt:raisedAtChoice");
+  const onTurn = before.players[before.currentPlayerIndex]!;
+  if (events.some((e) => e.type === "stayedInJail" && e.failedRolls === JAIL_TRIES)) keys.push("jail:waitsForFine");
+  if (onTurn.jailTurns === JAIL_TRIES) {
+    if (events.some((e) => e.type === "leftJail")) keys.push("jail:freedByRaising");
+    if (step.action.type === "declareBankruptcy") keys.push("jail:bankruptWaiting");
+  }
   if (paysDebt && step.action.type === "mortgage") keys.push("debt:raisedByMortgage");
   if (paysDebt && step.action.type === "sellBuilding") keys.push("debt:raisedBySale");
   if (paysDebt && step.action.type === "acceptTrade") keys.push("debt:raisedByTrade");
@@ -994,6 +1017,9 @@ export function checkState(state: GameState): string[] {
 
   const current = state.players[state.currentPlayerIndex];
   if (!current || current.bankrupt) problems.push("The current player is missing or bankrupt");
+  // Owing while a choice waits can't happen: a roll is refused to a debtor, and nothing charges before a choice.
+  const choosing = state.turn.stage.type === "awaitingBuyDecision" || state.turn.stage.type === "awaitingTaxChoice";
+  if (choosing && current && owedBy(state, current.id) > 0) problems.push(`${current.id} owes while the game waits for ${state.turn.stage.type}`);
 
   const inGame = state.players.filter((p) => !p.bankrupt);
   if (state.status === "playing") {
@@ -1027,7 +1053,9 @@ export function checkState(state: GameState): string[] {
     if (!Number.isInteger(p.cash) || p.cash < 0) problems.push(`${p.id} has $${p.cash}`);
     if (p.cash !== 0 && owedBy(state, p.id) > 0) problems.push(`${p.id} holds $${p.cash} while owing $${owedBy(state, p.id)}`);
     if (p.inJail && p.position !== JAIL_INDEX) problems.push(`${p.id} is in jail but not on the Jail tile`);
-    if (p.jailTurns < 0 || p.jailTurns > 2 || (!p.inJail && p.jailTurns !== 0)) {
+    // A third failed roll shows only while its fine is still owed, on that player's turn.
+    const waitingToPay = p === current && owedBy(state, p.id) > 0 && state.turn.stage.type === "awaitingEndTurn";
+    if (p.jailTurns < 0 || p.jailTurns > (waitingToPay ? JAIL_TRIES : JAIL_TRIES - 1) || (!p.inJail && p.jailTurns !== 0)) {
       problems.push(`${p.id} has ${p.jailTurns} jail turns (in jail: ${p.inJail})`);
     }
     // On holiday from landing on it until the skipped turn: nothing moves them in between.
@@ -1154,11 +1182,11 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
   if (mustRaise(before) && step.playerId === turnPlayer && PLAYS_ON.has(step.action.type)) {
     problems.push(`${step.playerId} did ${step.action.type} while having to raise $${owedBy(before, turnPlayer)}`);
   }
-  // Raising money is for before the roll and after the move, or any choice that waits while you owe.
+  // Raising money is for before the roll and after the move.
   const waitingFor = before.turn.stage.type;
   const raising = step.action.type === "mortgage" || step.action.type === "sellBuilding" || step.action.type === "offerTrade";
   const quietStage = waitingFor === "awaitingRoll" || waitingFor === "awaitingEndTurn";
-  if (raising && !quietStage && (waitingFor === "auction" || owedBy(before, step.playerId) === 0)) {
+  if (raising && !quietStage) {
     problems.push(`${step.action.type} while the game waits for ${waitingFor}`);
   }
 
@@ -1199,8 +1227,34 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
   }
 
   problems.push(...checkOfferList(before, after, events));
-  // Trading, on whoever's turn, never touches the turn itself.
-  if (isTradeActionType(step.action.type)) {
+  // Jail: leaving by paying, a card or the third roll moves nobody and passes the turn.
+  const out = events.find((e) => e.type === "leftJail" && e.how !== "rolledDoubles");
+  if (out?.type === "leftJail") {
+    const at = before.currentPlayerIndex;
+    const left = after.players.find((p) => p.id === out.playerId)!;
+    if (out.playerId !== before.players[at]!.id || left.inJail || left.position !== JAIL_INDEX) {
+      problems.push(`${out.playerId} left jail (${out.how}) but is ${JSON.stringify(left)}`);
+    }
+    if (events.some((e) => e.type === "moved" || e.type === "bought" || e.type === "drewCard")) {
+      problems.push(`${out.playerId} moved after leaving jail (${out.how})`);
+    }
+    if (!events.some((e) => e.type === "turnStarted") || after.turn.number !== before.turn.number + 1) {
+      problems.push(`The turn didn't pass when ${out.playerId} left jail (${out.how})`);
+    }
+    if (out.how === "paidFine" && step.action.type !== "payJailFine") problems.push(`paidFine from ${step.action.type}`);
+    if (out.how === "usedCard" && step.action.type !== "useJailCard") problems.push(`usedCard from ${step.action.type}`);
+    if (out.how === "thirdFailedRoll") {
+      const was = before.players[at]!;
+      const onTheRoll = step.action.type === "roll" && was.jailTurns === JAIL_TRIES - 1;
+      if (!onTheRoll && was.jailTurns !== JAIL_TRIES) problems.push(`Out after ${was.jailTurns} failed rolls`);
+      if (owedBy(after, out.playerId) > 0) problems.push(`${out.playerId} left jail still owing the fine`);
+    }
+  }
+  if (events.some((e) => e.type === "turnStarted") && !out && step.action.type !== "endTurn" && step.action.type !== "declareBankruptcy") {
+    problems.push(`The turn passed on ${step.action.type}`);
+  }
+  // Trading, on whoever's turn, never touches the turn itself (unless it pays a jail fine).
+  if (isTradeActionType(step.action.type) && !out) {
     if (JSON.stringify(before.turn) !== JSON.stringify(after.turn) || before.currentPlayerIndex !== after.currentPlayerIndex) {
       problems.push(`${step.action.type} changed the turn to ${JSON.stringify(after.turn)}`);
     }
@@ -1299,8 +1353,7 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
           if (step.action.type !== "offerTrade" || step.playerId !== event.from) {
             problems.push(`tradeOffered by ${event.from} came from ${JSON.stringify(step)}`);
           }
-          const forDebt = was !== "auction" && owedBy(before, event.from) > 0;
-          if (was !== "awaitingRoll" && was !== "awaitingEndTurn" && !forDebt) problems.push(`A trade was offered while waiting for ${was}`);
+          if (was !== "awaitingRoll" && was !== "awaitingEndTurn") problems.push(`A trade was offered while waiting for ${was}`);
           if (before.players[before.currentPlayerIndex]?.id !== event.from) problems.push(`${event.from} offered a trade on someone else's turn`);
         } else {
           const old = before.offers.find((o) => o.id === event.replaces);
@@ -1599,9 +1652,7 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         const was = before.players.find((pl) => pl.id === event.playerId);
         const now = after.players.find((pl) => pl.id === event.playerId);
         if (!was?.onHoliday || now?.onHoliday) problems.push(`${event.playerId}'s turn was skipped without a holiday`);
-        if (step.action.type !== "endTurn" && step.action.type !== "declareBankruptcy") {
-          problems.push(`A turn was skipped on ${step.action.type}`);
-        }
+        if (!events.some((e) => e.type === "turnStarted")) problems.push(`A turn was skipped on ${step.action.type}`);
         break;
       }
       case "wentToJail": {

@@ -35,8 +35,8 @@ export type { LogEntry } from "./log.js";
 const STORAGE_KEY = "boardGame.localGame";
 /** The log is saved on its own, so the saved game stays as the engine made it. */
 const LOG_KEY = "boardGame.localGame.log";
-/** 2: trade offers wait in the state (4.5). 3: debts (5.1). 4: winning (5.3). An older saved game is dropped. */
-const SAVE_VERSION = 4;
+/** 2: trade offers wait in the state (4.5). 3: debts (5.1). 4: winning (5.3). 5: jail rules (5.4). An older saved game is dropped. */
+const SAVE_VERSION = 5;
 
 const ROLL_MS = 600;
 const FLICKER_MS = 80;

@@ -80,7 +80,7 @@ GameState
 ├── settings             starting cash, max players, auctions, doubleRentOnFullSet,
 │                        holidayPot, collectRentInJail
 ├── players[]            id, name, color, cash (never below 0),
-│                        position (0–39), inJail, jailTurns (failed rolls, 0–2),
+│                        position (0–39), inJail, jailTurns (failed rolls, 0–2; 3 while the fine is owed),
 │                        jailCards (decks the held cards came from), bankrupt
 ├── currentPlayerIndex   whose turn it is
 ├── turn                 number, doublesCount, lastRoll, rollAgain, stage
@@ -152,9 +152,10 @@ in turn order after the player who drew, which decides who is paid first.
 
 Debts are not a turn stage. While the player **on turn** owes
 (`mustPayFirst`), `applyAction` refuses whatever plays on or spends (rolling,
-buying, declining, building, ending the turn, …), and `sellBuilding`,
-`mortgage` and `offerTrade` are allowed even while a buy or tax choice waits.
-Other players' debts stop nobody.
+buying, declining, building, ending the turn, …); `sellBuilding`, `mortgage`
+and `offerTrade` stay open. A debt never meets a waiting buy or tax choice:
+nothing charges the player on turn before one. Other players' debts stop
+nobody.
 
 ### Bankruptcy
 
@@ -179,6 +180,13 @@ strength is `totalValue` plus the rent expected from the other players over
 `RENT_LAPS` laps (never below 0). `history` gets a point of it when the game is
 created, at every turn start (`endTurn`) and when the game ends, so the end
 screen can draw it. No event carries these points: read them from the state.
+
+**Leaving jail.** Doubles let the player out and move them. `payJailFine` and
+`useJailCard` pass the turn at once, without moving. A third failed roll
+charges the fine: paid in full, the player leaves without moving and the turn
+passes; otherwise they stay (`jailTurns` is 3) and owe the rest. After every
+action `leaveOncePaid` lets them out once nothing is owed, whoever's action
+brought the money, and passes the turn.
 
 Going to jail and landing on Holiday always set `awaitingEndTurn`. A player
 who landed on Holiday without doubles has `onHoliday` set; `endTurn` skips them once (a
@@ -258,7 +266,7 @@ cards), `config.ts` (settings and constants).
 | `turnSkipped` | A player's turn was skipped (back from holiday) | Badge goes; log |
 | `drewCard` | `deck` and `cardId` (text in `CARDS[deck][cardId]`) | Card pop-up **before** the events that follow it |
 | `wentToJail` | `reason`: `threeDoubles`, `goToJailTile`, `card` | Move the piece to Jail; jail badge |
-| `stayedInJail` | Failed roll for doubles (`failedRolls`) | Log; "attempt 2 of 3" |
+| `stayedInJail` | Failed roll for doubles (`failedRolls`; 3 means the fine is still owed) | Log; "attempt 2 of 3" or "fine to pay" |
 | `leftJail` | `how`: `rolledDoubles`, `paidFine`, `usedCard`, `thirdFailedRoll` | Remove the jail badge |
 
 Every change to a player's cash or the pot has exactly one `payment` event, so

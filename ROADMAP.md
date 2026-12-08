@@ -246,6 +246,8 @@ end screen comes in 5.4).
     after the 3rd failed roll, use a "get out of jail" card. Landing on Jail by
     dice is "just visiting".
   - Achieve: tests cover every way into and out of jail.
+  - *Changed in 5.4 after playtests:* paying the fine, using a card and the
+    third failed roll now end the turn without moving (see "Rule decisions").
 - [x] **1.9 Surprise and Treasure cards**
   - Build: 16 cards per deck in our own wording (`shared/src/cards.ts`). Effects:
     get or pay money, move to a tile, move back, go to jail, keep-a-jail-card,
@@ -1064,8 +1066,7 @@ end screen comes in 5.4).
     - Money a debtor receives goes to their debts at once, oldest first.
     - A debtor raises money **on their own turn**: until paid they can't roll,
       buy, decline, build or end the turn, but can sell houses, mortgage and
-      trade (also while a buy or tax choice waits). Off their turn nothing
-      changes for them.
+      trade. Off their turn nothing changes for them.
     - A debtor with nothing left to sell or mortgage trades for the money or
       declares bankruptcy (5.2).
     - `rules/money.ts` (`transfer`), `rules/debt.ts` (`amountOwed`,
@@ -1282,7 +1283,7 @@ These are the defaults we plan to use. The ones marked *setting* can be changed 
 | Mortgaged tile | No rent |
 | Taxes and fees | Tax, jail fine and card payments go to the bank; optional pot on the Holiday tile *(setting)* |
 | Rent while in jail | Owner still collects *(setting)* |
-| Jail fine | $50; must pay after the 3rd failed roll, even into debt |
+| Jail fine | $50. Paying it (or using a card) ends your turn: you roll next turn. After a 3rd failed roll it must be paid; you stay in jail until it is (sell, mortgage, trade, or go bankrupt), then your turn ends without moving |
 | Doubles in jail | Leave jail and move, but no extra roll |
 | Three doubles in a row | Go to jail |
 | Can't afford a payment | Pay what you have and owe the rest (shown below $0); raise it on your own turn before playing on, by selling houses, mortgaging or trading. Money you receive goes to the debt first. Or declare bankruptcy |

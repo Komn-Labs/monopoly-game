@@ -38,6 +38,7 @@ describe("playerBadges", () => {
   it("shows the next jail attempt", () => {
     expect(playerBadges(game, { ...ann, inJail: true, jailTurns: 0 })).toEqual(["In jail · attempt 1 of 3"]);
     expect(playerBadges(game, { ...ann, inJail: true, jailTurns: 2 })).toEqual(["In jail · attempt 3 of 3"]);
+    expect(playerBadges(game, { ...ann, inJail: true, jailTurns: 3 })).toEqual(["In jail · fine to pay"]);
   });
 
   it("says who is on holiday", () => {

@@ -63,7 +63,7 @@ export function tileExplanation(tile: Tile, view: GameState): string {
       return (
         "Landing here by dice is just visiting. Players sent to jail wait here: " +
         `pay the ${formatMoney(JAIL_FINE)} fine, use a get out of jail card, or try to roll doubles. ` +
-        `After ${MAX_JAIL_ROLLS} failed rolls you must pay the fine and move.`
+        `After ${MAX_JAIL_ROLLS} failed rolls you must pay the fine. Paying or using a card ends your turn.`
       );
     case "holiday":
       return view.settings.holidayPot

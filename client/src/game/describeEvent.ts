@@ -4,6 +4,7 @@ import {
   CARDS,
   DECK_NAMES,
   HOTEL,
+  JAIL_FINE,
   MAX_JAIL_ROLLS,
   type Account,
   type GameEvent,
@@ -141,7 +142,9 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
     case "stayedInJail":
       return about(
         event.playerId,
-        `${name(event.playerId)} didn't roll doubles and stays in jail (attempt ${event.failedRolls} of ${MAX_JAIL_ROLLS})`,
+        event.failedRolls < MAX_JAIL_ROLLS
+          ? `${name(event.playerId)} didn't roll doubles and stays in jail (attempt ${event.failedRolls} of ${MAX_JAIL_ROLLS})`
+          : `${name(event.playerId)} stays in jail until the ${money(JAIL_FINE)} fine is paid`,
       );
     case "leftJail": {
       const who = name(event.playerId);
@@ -149,7 +152,7 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
         rolledDoubles: `${who} rolled doubles and is out of jail`,
         paidFine: `${who} is out of jail`,
         usedCard: `${who} used a get out of jail card and is out of jail`,
-        thirdFailedRoll: `${who} had to pay after a third failed roll and is out of jail`,
+        thirdFailedRoll: `${who} paid after a third failed roll and is out of jail`,
       };
       return about(event.playerId, how[event.how]);
     }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { findOffer, mustPayFirst, type GameAction, type PlayerId, type TurnActionType } from "@game/shared";
+import { findOffer, type GameAction, type PlayerId, type TurnActionType } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { AuctionDialog } from "../dialogs/AuctionDialog.js";
 import { BuyDialog } from "../dialogs/BuyDialog.js";
@@ -27,9 +27,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
   const newSets = useNewFullSets(view);
   const current = view.players[view.currentPlayerIndex];
   // The Buy dialog takes over the buy and decline buttons once the piece has arrived.
-  // A player who owes raises the money first, with the board and properties free to click.
-  const buyDialogOpen =
-    !busy && state.turn.stage.type === "awaitingBuyDecision" && !mustPayFirst(state, state.players[state.currentPlayerIndex]!.id);
+  const buyDialogOpen = !busy && state.turn.stage.type === "awaitingBuyDecision";
   // Any player may bid, so the auction window stays up while a bid plays (its buttons wait).
   const auctionOpen = state.turn.stage.type === "auction";
   const onAct = useCallback((type: TurnActionType) => void act(type), [act]);

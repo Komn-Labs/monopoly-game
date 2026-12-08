@@ -47,10 +47,10 @@ describe("jail attempts", () => {
 
   it("explains the choice, and warns on the last try", () => {
     expect(jailPrompt({ ...ann, inJail: true, jailTurns: 1 })).toBe(
-      "Attempt 2 of 3: roll doubles to get out, or pay the fine first.",
+      "Attempt 2 of 3: roll doubles to get out, or pay the fine and end your turn.",
     );
     expect(jailPrompt({ ...ann, inJail: true, jailTurns: 2 })).toBe(
-      "Last try (3 of 3): if it isn't doubles, you pay the $50 fine and move anyway.",
+      "Last try (3 of 3): if it isn't doubles, you must pay the $50 fine, and your turn ends.",
     );
   });
 });
@@ -73,7 +73,7 @@ describe("nextStep", () => {
   });
 
   it("explains the jail choice before a roll in jail", () => {
-    expect(nextStep(jailed(0))).toBe("Attempt 1 of 3: roll doubles to get out, or pay the fine first.");
+    expect(nextStep(jailed(0))).toBe("Attempt 1 of 3: roll doubles to get out, or pay the fine and end your turn.");
   });
 
   it("says the move is done, or that the player is now in jail", () => {

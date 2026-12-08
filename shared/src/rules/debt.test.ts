@@ -177,19 +177,6 @@ describe("raising the money on your turn", () => {
     expect(play(landed, mortgage, "endTurn").state.currentPlayerIndex).toBe(1);
   });
 
-  it("can be done while a buy choice waits, which itself waits for the money", () => {
-    // A third failed roll in jail forces the fine, then moves onto an unowned tile.
-    const game = own(newGame(3), "p1", STATION);
-    Object.assign(game.players[0]!, { position: 10, inJail: true, jailTurns: 2, cash: 20 });
-    const landed = play(withRolls(game, [1, 2]), "roll").state;
-
-    expect(landed.turn.stage.type).toBe("awaitingBuyDecision");
-    expect(amountOwed(landed, "p1")).toBe(JAIL_FINE - 20);
-    expect(actionsExceptTrade(landed, "p1")).toEqual(["mortgage"]);
-    expect(applyAction(landed, "p1", { type: "decline" }).ok).toBe(false);
-    expect(play(landed, mortgage, "decline").state.turn.stage.type).toBe("auction");
-  });
-
   it("is not possible off your turn", () => {
     const state = own(owing(newGame(3), "p2", "p1", 30), "p2", STATION);
 

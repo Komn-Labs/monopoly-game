@@ -2,6 +2,7 @@ import type { GameEvent } from "../actions.js";
 import { JAIL_FINE } from "../config.js";
 import { diceTotal, isDoubles } from "../movement.js";
 import type { GameState, Player } from "../types.js";
+import { amountOwed } from "./debt.js";
 import { rollGameDice } from "./dice.js";
 import { MAX_JAIL_ROLLS, release, sendToJail } from "./jail.js";
 import { resolveLanding } from "./landing.js";
@@ -35,7 +36,8 @@ function rollAndMove(draft: GameState, player: Player): GameEvent[] {
 
 /**
  * In jail: doubles get you out and you move (no extra roll). Otherwise you
- * stay, until the last allowed attempt, when you must pay the fine and move.
+ * stay. On the last allowed attempt the fine is due: once it is paid in full
+ * you leave without moving and the turn passes (`leaveOncePaid`).
  */
 function rollInJail(draft: GameState, player: Player): GameEvent[] {
   const dice = rollGameDice(draft);
@@ -51,16 +53,13 @@ function rollInJail(draft: GameState, player: Player): GameEvent[] {
   }
 
   player.jailTurns += 1;
-  if (player.jailTurns < MAX_JAIL_ROLLS) {
-    draft.turn.stage = { type: "awaitingEndTurn" };
-    return [...events, { type: "stayedInJail", playerId: player.id, failedRolls: player.jailTurns }];
-  }
+  draft.turn.stage = { type: "awaitingEndTurn" };
+  const stayed: GameEvent = { type: "stayedInJail", playerId: player.id, failedRolls: player.jailTurns };
+  if (player.jailTurns < MAX_JAIL_ROLLS) return [...events, stayed];
 
-  // Last attempt failed: the fine must be paid (even into debt) and the player moves.
+  // Last attempt failed: the fine is charged. Unable to pay it all, the player stays and owes the rest.
   events.push(...payFee(draft, player, JAIL_FINE, "jailFine"));
-  release(player);
-  events.push({ type: "leftJail", playerId: player.id, how: "thirdFailedRoll" });
-  return [...events, ...moveAndLand(draft, player, diceTotal(dice))];
+  return amountOwed(draft, player.id) > 0 ? [...events, stayed] : events;
 }
 
 /** Move forward, decide what the turn waits for next, then apply the tile landed on. */
