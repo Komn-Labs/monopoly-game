@@ -7,6 +7,7 @@ import {
   JAIL_FINE,
   MAX_DOUBLES,
   MAX_JAIL_ROLLS,
+  canRaiseMoney,
   getCurrentPlayer,
   isOwnable,
   mustPayFirst,
@@ -43,6 +44,8 @@ export function actionLabel(type: TurnActionType, state: GameState): string {
       return "Use jail card";
     case "endTurn":
       return "End turn";
+    case "declareBankruptcy":
+      return "Declare bankruptcy";
     case "payTaxFlat": {
       const choices = taxChoices(state, getCurrentPlayer(state));
       return choices ? `Pay ${formatMoney(choices.flat)}` : "Pay the tax";
@@ -75,7 +78,9 @@ export function nextStep(state: GameState): string {
   const player = getCurrentPlayer(state);
   const { stage, doublesCount } = state.turn;
   if (mustPayFirst(state, player.id)) {
-    return `You owe ${owedText(state, player.id)}. Click your properties to sell houses or mortgage, or trade, before you play on.`;
+    return canRaiseMoney(state, player)
+      ? `You owe ${owedText(state, player.id)}. Click your properties to sell houses or mortgage, or trade, before you play on.`
+      : `You owe ${owedText(state, player.id)} and have nothing left to sell or mortgage. Trade for the money, or declare bankruptcy.`;
   }
   switch (stage.type) {
     case "awaitingBuyDecision": {

@@ -1,7 +1,7 @@
 # How the system works
 
 The state of the code during Phase 5 (game engine done, the browser runs it
-for local play; auctions, trading and debts work; bankruptcy and winning are
+for local play; auctions, trading, debts and bankruptcy work; winning is
 next). Update this file when the design changes.
 
 ## The three parts
@@ -25,7 +25,8 @@ applyAction(state, playerId, action)
 
 - **state** (`GameState`) is the whole game as plain JSON-safe data.
 - **action** (`GameAction`) is what a player asks for. *Turn actions* are just
-  a type: `roll`, `buy`, `decline`, `payJailFine`, `useJailCard`, `endTurn`.
+  a type: `roll`, `buy`, `decline`, `payJailFine`, `useJailCard`, `endTurn`,
+  `payTaxFlat`, `payTaxPercent`, `declareBankruptcy`.
   *Tile actions* also name a tile: `build`, `sellBuilding`, `mortgage` and
   `unmortgage`, e.g. `{ type: "mortgage", tileIndex: 5 }`. *Auction actions*
   are `{ type: "bid", amount }` and `closeAuction`; any player still in the
@@ -53,7 +54,8 @@ Entry points (all exported from `@game/shared`):
 | `minimumBid(state)`, `pendingAuction(state)` | The least the next bid can be, and the auction in progress (tile, highest bid, leader), or null |
 | `AUCTION_MIN_BID`, `AUCTION_MIN_RAISE` | $2 for the first bid; each next bid at least $2 more than the highest |
 | `findOffer(state, offerId)`, `checkOffer(state, from, to, give, get)`, `emptySide()` | The waiting offer with that id, if still there; why an offer can't be made (or null); a `TradeSide` with nothing in it |
-| `amountOwed(state, playerId)`, `mustPayFirst(state, playerId)` | What a player still owes; whether the turn waits for them to raise money |
+| `amountOwed(state, playerId)`, `mustPayFirst(state, playerId)` | What a player still owes; whether the turn waits for their debt |
+| `canRaiseMoney(state, player)`, `bankruptcyCreditor(state, playerId)` | Whether a house or tile is left to sell or mortgage; who would get their property in bankruptcy (null: the bank) |
 | `actionRejection(state, playerId, action)` | Why an action isn't allowed now (`{ code, reason }`), or null: the same checks as `applyAction`, to explain a disabled button |
 | `getCurrentPlayer`, `getPlayer`, `getProperty`, `ownedTiles`, `activePlayers` | Lookups (`shared/src/selectors.ts`) |
 | `MAX_JAIL_ROLLS`, `MAX_DOUBLES` | Failed rolls allowed in jail (3); doubles in a row that send you to jail (3) |
@@ -144,12 +146,21 @@ debtor receives is paid on at once, oldest debt first, as `payment` events with
 `debt: true`; so a player who owes always has $0. "Every player" cards charge
 in turn order after the player who drew, which decides who is paid first.
 
-Debts are not a turn stage. While the player **on turn** owes and has a house
-to sell or a tile to mortgage (`mustPayFirst`), `applyAction` refuses whatever
-plays on or spends (rolling, buying, declining, building, ending the turn, …),
-and `sellBuilding`, `mortgage` and `offerTrade` are allowed even while a buy or
-tax choice waits. A debtor with nothing to sell or mortgage plays on, still
-owing, until bankruptcy arrives (5.2). Other players' debts stop nobody.
+Debts are not a turn stage. While the player **on turn** owes
+(`mustPayFirst`), `applyAction` refuses whatever plays on or spends (rolling,
+buying, declining, building, ending the turn, …), and `sellBuilding`,
+`mortgage` and `offerTrade` are allowed even while a buy or tax choice waits.
+Other players' debts stop nobody.
+
+### Bankruptcy
+
+`declareBankruptcy` is open to the player on turn, outside auctions, while at
+least two are left; one who owes a player only once `canRaiseMoney` is false.
+The tiles go to `bankruptcyCreditor` (the player owed longest) with their
+mortgages, or to the bank, cleared. Cash goes to the bank, jail cards to the
+decks, debts from and to the player are struck off, a `wentBankrupt` event
+says so and the turn passes. Bankrupt players stay in `players`, skipped by
+turns, rent, cards, trades and auctions.
 
 Going to jail and landing on Holiday always set `awaitingEndTurn`. A player
 who landed on Holiday without doubles has `onHoliday` set; `endTurn` skips them once (a
@@ -193,7 +204,8 @@ their explanations and the rules always agree.
 | `jail.ts` | Going to jail, paying the fine, using a jail card |
 | `drawCard.ts` | Drawing a card and applying its effect |
 | `money.ts` | `transfer` and `payFee`: **every cash change goes through here**; records what can't be paid as a debt, pays debts from money received, and counts each player's `incomeThisRound` |
-| `debt.ts` | What a player owes, and when the turn waits for them to raise it |
+| `debt.ts` | What a player owes, when the turn waits for it, and who a bankrupt player's property would go to |
+| `bankruptcy.ts` | Declaring bankruptcy: who may, where everything goes |
 | `stage.ts` | What the turn waits for after a move |
 | `turn.ts` | Ending the turn, skipping players on holiday |
 
@@ -207,8 +219,9 @@ cards), `config.ts` (settings and constants).
 | `turnStarted` | Next player's turn | Highlight that player |
 | `diceRolled` | Dice result, and whether it was doubles | Dice animation |
 | `moved` | From → to; `steps` is negative when moving back | Move the piece tile by tile |
-| `payment` | `from` → `to`, `amount`, `reason` (`passedStart`, `landedOnStart`, `purchase`, `rent`, `tax`, `jailFine`, `card`, `holidayPot`, `building`, `buildingSale`, `mortgage`, `unmortgage`, `auction`, `trade`); accounts are player ids, `"bank"` or `"pot"` | Update cash; floating "+$200" / "−$4" |
+| `payment` | `from` → `to`, `amount`, `reason` (`passedStart`, `landedOnStart`, `purchase`, `rent`, `tax`, `jailFine`, `card`, `holidayPot`, `building`, `buildingSale`, `mortgage`, `unmortgage`, `auction`, `trade`, `bankruptcy`); accounts are player ids, `"bank"` or `"pot"` | Update cash; floating "+$200" / "−$4" |
 | `debtOwed` | `from` couldn't pay it all and owes `to` the `amount` (payments of debts carry `debt: true`) | Money shows below $0; badge saying who is owed; log |
+| `wentBankrupt` | `playerId` is out; `tiles` go to `creditorId`, or (null) back to the bank, cleared; their jail cards and debts are gone | Piece goes; "Bankrupt" on their card; owner marks change; log |
 | `bought` / `declined` | Ownership decision | Owner marker on the tile |
 | `auctionStarted` | A declined tile goes up for auction (follows `declined`) | Auction window opens; log |
 | `bidPlaced` | `playerId` leads with `amount` | Log; the countdown restarts |
@@ -327,8 +340,9 @@ words what stands on a tile for labels and tooltips.
   since 5.1), is dropped.
 - **Debts.** The player panel shows cash less what is owed and a badge saying
   who is owed (`panels/playerSummary.ts`, `game/debtText.ts`). While the
-  player on turn must raise money, the action bar says so and the Buy window
-  waits.
+  player on turn owes, the action bar says what to do and the Buy window
+  waits. "Declare bankruptcy" is a link under the buttons that asks first
+  (`bankruptcyQuestion`).
 
 ## Tests
 
@@ -364,5 +378,5 @@ words what stands on a tile for labels and tooltips.
 
 ## Known gaps (planned)
 
-- No bankruptcy yet (5.2): a debtor with nothing left to sell or mortgage plays on, still owing.
+- No winner yet (5.3): the last player left keeps playing, and is stuck if they owe with nothing to sell.
 - Until the server runs the auction countdown (Phase 6), any player may send `closeAuction`.

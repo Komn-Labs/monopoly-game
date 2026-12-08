@@ -133,12 +133,15 @@ describe("raising the money on your turn", () => {
     expect(mustPayFirst(state, "p1")).toBe(true);
   });
 
-  it("lets a player with nothing left to sell or mortgage play on, still owing (until 5.2)", () => {
+  it("still holds a player with nothing left to sell or mortgage", () => {
     const state = play(own(owing(newGame(3), "p1", "p2", 250), "p1", STATION), mortgage).state;
 
     expect(amountOwed(state, "p1")).toBe(150);
-    expect(mustPayFirst(state, "p1")).toBe(false);
-    expect(actionsExceptTrade(state, "p1")).toContain("roll");
+    expect(mustPayFirst(state, "p1")).toBe(true);
+    expect(actionsExceptTrade(state, "p1")).toEqual([]);
+    expect(actionRejection(state, "p1", { type: "roll" })?.reason).toBe(
+      "You owe $150: trade for the money or declare bankruptcy",
+    );
   });
 
   it("can be done by selling houses", () => {

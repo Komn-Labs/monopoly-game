@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { getCurrentPlayer, mustPayFirst, taxChoices, type TurnActionType, type GameState } from "@game/shared";
 import { actionLabel, nextStep, shortcutAction } from "./actionLabels.js";
+import { bankruptcyQuestion } from "./debtText.js";
 import { JailControls } from "./JailControls.js";
 import { TaxInfo } from "./TaxInfo.js";
 
@@ -25,7 +26,8 @@ interface ActionBarProps {
 /**
  * What the current player can do now: one button per allowed action, the jail
  * choices, or what is happening while events play, plus a line saying what
- * comes next. Space takes the main action (roll or end turn).
+ * comes next. Space takes the main action (roll or end turn). Declaring
+ * bankruptcy is a quiet link under them, and asks first.
  */
 export function ActionBar({
   state,
@@ -72,10 +74,23 @@ export function ActionBar({
   // The Buy dialog has its own buttons.
   if (state.turn.stage.type === "awaitingBuyDecision" && !paying) return <div className="action-bar" />;
 
+  const bankruptcy = available.includes("declareBankruptcy") && (
+    <button
+      type="button"
+      className="link-button bankrupt-link"
+      onClick={() => {
+        if (window.confirm(bankruptcyQuestion(state, getCurrentPlayer(state).id))) onAct("declareBankruptcy");
+      }}
+    >
+      {actionLabel("declareBankruptcy", state)}
+    </button>
+  );
+
   if (state.turn.stage.type === "awaitingRoll" && getCurrentPlayer(state).inJail && !paying) {
     return (
       <div className="action-bar">
         <JailControls state={state} available={available} onAct={onAct} />
+        {bankruptcy}
       </div>
     );
   }
@@ -84,7 +99,7 @@ export function ActionBar({
   return (
     <div className="action-bar">
       <div className="actions">
-        {available.map((type) => (
+        {available.filter((type) => type !== "declareBankruptcy").map((type) => (
           <button key={type} className="roll-button" style={{ background: color }} onClick={() => onAct(type)}>
             {actionLabel(type, state)}
             {type === shortcut && (
@@ -99,6 +114,7 @@ export function ActionBar({
       <p className="next-step" aria-live="polite">
         {nextStep(state)}
       </p>
+      {bankruptcy}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createGame, tileNamed, type GameState } from "@game/shared";
 import { actionLabel, jailAttempt, jailPrompt, nextStep, shortcutAction, taxInfoLines } from "./actionLabels.js";
+import { bankruptcyQuestion } from "./debtText.js";
 
 const game = createGame({
   players: [
@@ -136,8 +137,17 @@ describe("nextStep for a player who owes", () => {
     );
   });
 
-  it("goes on as usual when there is nothing to raise it from", () => {
-    expect(nextStep(owing(false))).toBe("Roll the dice to move.");
+  it("points to trading or bankruptcy when there is nothing to raise it from", () => {
+    expect(nextStep(owing(false))).toBe(
+      `You owe $30 to ${game.players[1]!.name} and have nothing left to sell or mortgage. Trade for the money, or declare bankruptcy.`,
+    );
+  });
+
+  it("asks before bankruptcy, saying who gets the property", () => {
+    expect(bankruptcyQuestion(owing(false), ann.id)).toBe(
+      `Declare bankruptcy? ${ann.name} leaves the game. ${game.players[1]!.name} gets all your properties, mortgages and all. This can't be undone.`,
+    );
+    expect(bankruptcyQuestion(game, ann.id)).toContain("Your properties go back to the bank.");
   });
 });
 

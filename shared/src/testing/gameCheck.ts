@@ -74,6 +74,7 @@ const EVENTS: Record<GameEvent["type"], string> = {
   leftJail: "a player leaves jail",
   wentOnHoliday: "a player lands on Holiday",
   turnSkipped: "a turn is skipped for a holiday",
+  wentBankrupt: "a player goes bankrupt",
 };
 
 const PAYMENTS: Record<PaymentReason, string> = {
@@ -91,6 +92,7 @@ const PAYMENTS: Record<PaymentReason, string> = {
   unmortgage: "paying off a mortgage",
   auction: "paying for a tile won at auction",
   trade: "handing over cash in a trade",
+  bankruptcy: "a leaving player's cash going to the bank",
 };
 
 const JAIL_REASONS: Record<JailReason, string> = {
@@ -160,7 +162,14 @@ export const FEATURES: ReadonlyMap<string, string> = new Map([
   ["debt:raisedBySale", "a debtor selling a house to pay"],
   ["debt:raisedByTrade", "a trade whose cash pays a debt"],
   ["debt:paidOff", "a debt paid off completely"],
-  ["debt:playedOn", "a debtor with nothing to sell or mortgage playing on"],
+  ["wentBankrupt:toPlayer", "a bankrupt player's property going to the player owed"],
+  ["wentBankrupt:toBank", "a bankrupt player's property going back to the bank"],
+  ["wentBankrupt:withoutDebt", "a player going bankrupt while owing nothing"],
+  ["wentBankrupt:wasOwed", "debts to a bankrupt player being struck off"],
+  ["wentBankrupt:mortgaged", "a mortgaged tile passing to a creditor"],
+  ["wentBankrupt:buildings", "houses cleared when a player goes bankrupt"],
+  ["wentBankrupt:jailCard", "a bankrupt player's jail card going back"],
+  ["wentBankrupt:atChoice", "bankruptcy while a buy or tax choice waits"],
   ["debt:chain", "money paid to a debtor going straight on to what they owe"],
   ["debt:raisedAtChoice", "a debtor raising money while a buy or tax choice waits"],
 ]);
@@ -241,21 +250,38 @@ const AUCTION = { minBid: 2, minRaise: 2 };
 
 /** How often a player who could offer a trade actually does (otherwise trades would swamp the games). */
 const TRADE_CHANCE = 0.1;
+/**
+ * How often a player who could play on goes bankrupt instead (rare, or games
+ * would end at once), more often at a buy or tax choice, which comes up less.
+ */
+const QUIT_CHANCE = 0.002;
+const QUIT_AT_CHOICE_CHANCE = 0.015;
+/** A player with houses quits more often too, so clearing them is seen. */
+const QUIT_WITH_HOUSES_CHANCE = 0.008;
 /** How often, when offers are waiting, the next action answers or withdraws one. */
 const ANSWER_CHANCE = 0.12;
 
 const owedBy = (state: GameState, playerId: PlayerId) =>
   state.debts.filter((d) => d.from === playerId).reduce((sum, d) => sum + d.amount, 0);
 
+/** Whether a player has a house to sell or a tile to mortgage. */
+const canRaise = (state: GameState, playerId: PlayerId) =>
+  Object.values(state.properties).some((p) => p.owner === playerId && (p.buildings > 0 || !p.mortgaged));
+
+/** Debt rule: on their turn a player who owes pays, or goes bankrupt, before anything else. */
+const mustRaise = (state: GameState) => owedBy(state, state.players[state.currentPlayerIndex]!.id) > 0;
+
+/** Bankruptcy: property goes to the player owed longest, or to the bank when no player is owed. */
+const creditorOf = (state: GameState, playerId: PlayerId): string | null =>
+  state.debts.find((d) => d.from === playerId && d.to !== "bank" && d.to !== "pot")?.to ?? null;
+
 /**
- * Debt rule: on their turn a player who owes must raise the money before
- * playing on, as long as they have a house to sell or a tile to mortgage. (Until
- * bankruptcy, step 5.2, one with neither plays on.)
+ * Any player may go bankrupt on their turn (not in an auction), but one owing a
+ * player only once nothing is left to sell or mortgage; and never the last one.
  */
-function mustRaise(state: GameState): boolean {
-  const current = state.players[state.currentPlayerIndex]!;
-  if (owedBy(state, current.id) === 0) return false;
-  return Object.values(state.properties).some((p) => p.owner === current.id && (p.buildings > 0 || !p.mortgaged));
+function mayGoBankrupt(state: GameState, playerId: PlayerId): boolean {
+  if (state.turn.stage.type === "auction" || state.players.filter((p) => !p.bankrupt).length < 2) return false;
+  return creditorOf(state, playerId) === null || !canRaise(state, playerId);
 }
 
 /** What waits for the money: everything that plays on or spends. */
@@ -307,6 +333,12 @@ function checkDebtList(before: GameState, after: GameState, events: GameEvent[])
   const cash = new Map<string, number>(before.players.map((p) => [p.id, p.cash]));
   const debts = before.debts.map((d) => ({ ...d }));
   for (const event of events) {
+    if (event.type === "wentBankrupt") {
+      // Debts from and to the player who left are struck off.
+      for (let i = debts.length - 1; i >= 0; i--) {
+        if (debts[i]!.from === event.playerId || debts[i]!.to === event.playerId) debts.splice(i, 1);
+      }
+    }
     if (event.type === "debtOwed") {
       if (cash.get(event.from) !== 0) problems.push(`${event.from} owes money while holding $${cash.get(event.from)}`);
       if (!Number.isInteger(event.amount) || event.amount <= 0) problems.push(`A debt of ${event.amount}`);
@@ -403,8 +435,10 @@ export interface GamePlan {
   sets?: ColorGroup[];
   /**
    * Start in trouble, so rare debt cases happen: the first half of the players
-   * have no cash, each owes the next player $20, owns a station or utility and
-   * is in jail on their last try (the forced fine leaves a debt just before a
+   * have no cash, each owes the next player $60 (the last of them $2000, so
+   * someone must go bankrupt to a player, while the last player of all owes
+   * them $100, a debt that is then struck off), owns two stations or utilities
+   * and is in jail on their last try (the forced fine leaves a debt just before a
    * choice); the "collect from every player" card is on top (debts off one's turn).
    */
   broke?: boolean;
@@ -457,11 +491,19 @@ export function startGame(plan: GamePlan): GameState {
   const state = createGame({ players, settings: plan.settings, seed: plan.seed });
   if (plan.broke) {
     const places = BOARD.filter((tile) => tile.type === "station" || tile.type === "utility");
-    state.players.slice(0, Math.ceil(plan.players / 2)).forEach((player, i) => {
+    const poor = state.players.slice(0, Math.ceil(plan.players / 2));
+    poor.forEach((player, i) => {
       Object.assign(player, { cash: 0, position: JAIL_INDEX, inJail: true, jailTurns: 2 });
-      state.properties[places[i]!.index] = { owner: player.id, buildings: 0, mortgaged: false };
-      state.debts.push({ from: player.id, to: state.players[(i + 1) % plan.players]!.id, amount: 20, reason: "card" });
+      for (const place of places.slice(2 * i, 2 * i + 2)) {
+        state.properties[place.index] = { owner: player.id, buildings: 0, mortgaged: false };
+      }
+      const amount = i === poor.length - 1 ? 2000 : 60;
+      state.debts.push({ from: player.id, to: state.players[(i + 1) % plan.players]!.id, amount, reason: "card" });
     });
+    // Part of the starting position, like the poor players above (no money moves in play).
+    const last = state.players.at(-1)!;
+    Object.assign(last, { cash: 0 });
+    state.debts.push({ from: last.id, to: poor.at(-1)!.id, amount: 100, reason: "card" });
     const id = CARDS.chest.findIndex((card) => card.effect.kind === "collectFromEach");
     state.decks.chest = [id, ...state.decks.chest.filter((other) => other !== id)];
   }
@@ -528,6 +570,14 @@ export function randomAction(
   // Offers and counter-offers are rarer than other choices, or trades would swamp the games.
   // A player raising money tries trading far more often than usual.
   const raising = state.players[state.currentPlayerIndex]?.id === playerId && mustRaise(state);
+  // Bankruptcy is taken when nothing else moves the game on, and now and then by choice.
+  const others = types.filter((t) => t !== "declareBankruptcy" && !isTradeActionType(t));
+  const choosing = state.turn.stage.type === "awaitingBuyDecision" || state.turn.stage.type === "awaitingTaxChoice";
+  const housed = Object.values(state.properties).some((p) => p.owner === playerId && p.buildings > 0);
+  const quit = choosing ? QUIT_AT_CHOICE_CHANCE : housed ? QUIT_WITH_HOUSES_CHANCE : QUIT_CHANCE;
+  if (others.length > 0 && random() >= quit) {
+    types = types.filter((t) => t !== "declareBankruptcy");
+  }
   if (types.length > 1 && types.includes("offerTrade") && !raising && random() >= TRADE_CHANCE) types = types.filter((t) => t !== "offerTrade");
   if (types.length > 1 && types.includes("counterTrade") && random() >= 0.3) types = types.filter((t) => t !== "counterTrade");
   const type = pick(types);
@@ -629,7 +679,8 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
     return run;
   }
 
-  while (state.turn.number <= plan.turns) {
+  // A game with one player left is over (winning arrives in 5.3).
+  while (state.turn.number <= plan.turns && state.players.filter((p) => !p.bankrupt).length > 1) {
     const step = randomStep(state, () => nextRandom(choices));
     if (!step) {
       const current = state.players[state.currentPlayerIndex]!.id;
@@ -671,7 +722,8 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
       fail(step, `The action was offered but rejected (${result.code}): ${result.reason}`);
       break;
     }
-    if (action.type === "endTurn") income.set(playerId, 0);
+    // A turn ends with "end turn", or with the player leaving the game.
+    if (action.type === "endTurn" || action.type === "declareBankruptcy") income.set(playerId, 0);
     for (const event of result.events) {
       if (event.type === "payment" && income.has(event.to) && !NOT_INCOME.has(event.reason)) {
         income.set(event.to, income.get(event.to)! + event.amount);
@@ -748,7 +800,17 @@ function stepFeatures(before: GameState, step: Step, events: GameEvent[]): strin
   const turnPlayer = before.players[before.currentPlayerIndex]!.id;
   if (events.some((e) => e.type === "debtOwed" && e.from !== turnPlayer)) keys.push("debt:offTurn");
   if (mustRaise(before)) keys.push("debt:blocksTurn");
-  else if (step.playerId === turnPlayer && owedBy(before, turnPlayer) > 0 && PLAYS_ON.has(step.action.type)) keys.push("debt:playedOn");
+  for (const event of events) {
+    if (event.type !== "wentBankrupt") continue;
+    keys.push(event.creditorId ? "wentBankrupt:toPlayer" : "wentBankrupt:toBank");
+    if (owedBy(before, event.playerId) === 0) keys.push("wentBankrupt:withoutDebt");
+    if (before.debts.some((d) => d.to === event.playerId)) keys.push("wentBankrupt:wasOwed");
+    if (event.creditorId && event.tiles.some((i) => before.properties[i]?.mortgaged)) keys.push("wentBankrupt:mortgaged");
+    if (event.tiles.some((i) => (before.properties[i]?.buildings ?? 0) > 0)) keys.push("wentBankrupt:buildings");
+    if ((before.players.find((p) => p.id === event.playerId)?.jailCards.length ?? 0) > 0) keys.push("wentBankrupt:jailCard");
+    const was = before.turn.stage.type;
+    if (was === "awaitingBuyDecision" || was === "awaitingTaxChoice") keys.push("wentBankrupt:atChoice");
+  }
   const paysDebt = events.some((e) => e.type === "payment" && e.debt);
   const passedOn = events.some(
     (e, i) => e.type === "payment" && e.debt && events.slice(0, i).some((p) => p.type === "payment" && p.debt && p.to === e.from),
@@ -878,6 +940,12 @@ export function checkState(state: GameState): string[] {
     if (new Set(pile).size !== pile.length) problems.push(`A card is twice in the ${deck} deck`);
     if (pile.length + held !== CARDS[deck].length) problems.push(`Cards are missing from the ${deck} deck`);
     if (held > 0 && pile.includes(JAIL_CARD_ID[deck])) problems.push(`A held jail card is still in the ${deck} deck`);
+  }
+
+  for (const p of state.players.filter((player) => player.bankrupt)) {
+    if (p.cash !== 0 || p.jailCards.length > 0 || p.inJail || p.onHoliday) problems.push(`Bankrupt ${p.id} still has ${JSON.stringify(p)}`);
+    if (Object.values(state.properties).some((property) => property.owner === p.id)) problems.push(`Bankrupt ${p.id} still owns tiles`);
+    if (state.debts.some((d) => d.from === p.id || d.to === p.id)) problems.push(`Bankrupt ${p.id} is still in a debt`);
   }
 
   for (const debt of state.debts) {
@@ -1064,6 +1132,40 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
     }
 
     switch (event.type) {
+      case "wentBankrupt": {
+        const index = before.players.findIndex((p) => p.id === event.playerId);
+        const was = before.players[index]!;
+        const now = after.players[index]!;
+        if (step.action.type !== "declareBankruptcy" || step.playerId !== event.playerId || index !== before.currentPlayerIndex) {
+          problems.push(`${event.playerId} went bankrupt from ${JSON.stringify(step)}`);
+        }
+        if (!mayGoBankrupt(before, event.playerId)) problems.push(`${event.playerId} went bankrupt when not allowed to`);
+        if (event.creditorId !== creditorOf(before, event.playerId)) {
+          problems.push(`${event.playerId}'s property went to ${event.creditorId}, not ${creditorOf(before, event.playerId)}`);
+        }
+        const owned = Object.keys(before.properties)
+          .map(Number)
+          .filter((i) => before.properties[i]!.owner === event.playerId)
+          .sort((a, b) => a - b);
+        if (JSON.stringify(event.tiles) !== JSON.stringify(owned)) {
+          problems.push(`${event.playerId} left tiles ${event.tiles}, but owned ${owned}`);
+        }
+        for (const [key, property] of Object.entries(after.properties)) {
+          const old = before.properties[Number(key)]!;
+          const want = !owned.includes(Number(key))
+            ? old
+            : { owner: event.creditorId, buildings: 0, mortgaged: event.creditorId !== null && old.mortgaged };
+          if (property.owner !== want.owner || property.buildings !== want.buildings || property.mortgaged !== want.mortgaged) {
+            problems.push(`After ${event.playerId}'s bankruptcy ${BOARD[Number(key)]?.name} is ${JSON.stringify(property)}`);
+          }
+        }
+        if (!now.bankrupt) problems.push(`${event.playerId} went bankrupt but is still in the game`);
+        const wantCash = was.cash > 0 ? [`${event.playerId}>bank:${was.cash}`] : [];
+        const gotCash = events.flatMap((e) => (e.type === "payment" ? [`${e.from}>${e.to}:${e.amount}`] : []));
+        if (JSON.stringify(gotCash) !== JSON.stringify(wantCash)) problems.push(`Bankruptcy paid ${gotCash}, expected ${wantCash}`);
+        if (after.currentPlayerIndex === index || after.turn.number <= before.turn.number) problems.push("The turn didn't pass on");
+        break;
+      }
       case "tradeOffered":
       case "tradeCountered": {
         if (event.type === "tradeOffered") {
@@ -1371,7 +1473,9 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         const was = before.players.find((pl) => pl.id === event.playerId);
         const now = after.players.find((pl) => pl.id === event.playerId);
         if (!was?.onHoliday || now?.onHoliday) problems.push(`${event.playerId}'s turn was skipped without a holiday`);
-        if (step.action.type !== "endTurn") problems.push(`A turn was skipped on ${step.action.type}`);
+        if (step.action.type !== "endTurn" && step.action.type !== "declareBankruptcy") {
+          problems.push(`A turn was skipped on ${step.action.type}`);
+        }
         break;
       }
       case "wentToJail": {
@@ -1439,6 +1543,11 @@ function checkOptions(state: GameState): string[] {
   const current = state.players[state.currentPlayerIndex];
   if (!current) return problems;
   const available = availableActions(state, current.id);
+  if (available.includes("declareBankruptcy") !== mayGoBankrupt(state, current.id)) {
+    problems.push(`${current.id} may declare bankruptcy: ${available.includes("declareBankruptcy")}, expected ${mayGoBankrupt(state, current.id)}`);
+  }
+  // With one player left the game is over; saying so arrives with winning (5.3).
+  if (state.players.filter((p) => !p.bankrupt).length < 2) return problems;
   if (!available.some((type) => !isTradeActionType(type))) problems.push(`${current.id} is stuck at ${state.turn.stage.type}`);
   if (mustRaise(state)) {
     const playingOn = available.filter((type) => PLAYS_ON.has(type));

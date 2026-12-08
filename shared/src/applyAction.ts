@@ -36,8 +36,9 @@ import {
   offerTrade,
   probeOffer,
 } from "./rules/trade.js";
+import { checkBankruptcy, declareBankruptcy } from "./rules/bankruptcy.js";
 import { build, checkBuild, checkSellBuilding, sellBuilding } from "./rules/building.js";
-import { amountOwed, mustPayFirst } from "./rules/debt.js";
+import { amountOwed, canRaiseMoney, mustPayFirst } from "./rules/debt.js";
 import { buy, checkBuy, decline, pendingPurchase } from "./rules/buying.js";
 import { checkMortgage, checkUnmortgage, mortgage, unmortgage } from "./rules/mortgage.js";
 import { payJailFine, useJailCard } from "./rules/jail.js";
@@ -125,6 +126,12 @@ const RULES: ActionRules = {
     stages: ["awaitingEndTurn"],
     run: (draft) => endTurn(draft),
   },
+  declareBankruptcy: {
+    // Not during an auction, which has to finish first.
+    stages: ANY_STAGE.filter((stage) => stage !== "auction"),
+    check: (state, player) => checkBankruptcy(state, player),
+    run: (draft, player) => declareBankruptcy(draft, player),
+  },
   payTaxFlat: {
     stages: ["awaitingTaxChoice"],
     check: (state) => (pendingTax(state) ? null : "There is no tax to pay"),
@@ -208,6 +215,7 @@ const ACTION_LABELS: Record<GameActionType, string> = {
   endTurn: "end your turn",
   payTaxFlat: "pay the flat tax",
   payTaxPercent: "pay the tax as a percent",
+  declareBankruptcy: "declare bankruptcy",
   build: "build",
   sellBuilding: "sell a building",
   mortgage: "mortgage",
@@ -260,10 +268,10 @@ function validate(state: GameState, playerId: PlayerId, action: GameAction): Rej
   }
 
   if (WAITS_FOR_DEBT.has(action.type) && mustPayFirst(state, playerId)) {
-    return reject(
-      "notAllowed",
-      `You owe $${amountOwed(state, playerId)}: sell houses, mortgage a tile or trade before you play on`,
-    );
+    const how = canRaiseMoney(state, player)
+      ? "sell houses, mortgage a tile or trade before you play on"
+      : "trade for the money or declare bankruptcy";
+    return reject("notAllowed", `You owe $${amountOwed(state, playerId)}: ${how}`);
   }
 
   const problem = rule.check?.(state, player, action);
