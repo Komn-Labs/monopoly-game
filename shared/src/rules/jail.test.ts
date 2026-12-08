@@ -7,7 +7,7 @@ import {
   type DiceRoll,
   type GameState,
 } from "../index.js";
-import { newGame, ownEverything, play, turnActions, withRolls } from "../testUtils.js";
+import { newGame, ownEverything, play, playAs, turnActions, withRolls } from "../testUtils.js";
 import { MAX_JAIL_ROLLS } from "./jail.js";
 
 const GO_TO_JAIL = 30;
@@ -68,18 +68,28 @@ describe("choices in jail", () => {
 });
 
 describe("paying the fine", () => {
-  it("frees the player, who then rolls and moves as normal", () => {
+  it("frees the player and passes the turn, without moving", () => {
     const { state, events } = play(p1InJail(), "payJailFine");
 
     expect(state.players[0]).toMatchObject({ inJail: false, cash: 1500 - JAIL_FINE, position: JAIL_INDEX });
-    expect(state.turn.stage).toEqual({ type: "awaitingRoll" });
+    expect(state.currentPlayerIndex).toBe(1);
+    expect(state.turn).toMatchObject({ number: 2, stage: { type: "awaitingRoll" } });
     expect(events).toEqual([
       { type: "payment", from: "p1", to: "bank", amount: JAIL_FINE, reason: "jailFine" },
       { type: "leftJail", playerId: "p1", how: "paidFine" },
+      { type: "turnStarted", playerId: "p2", turnNumber: 2 },
     ]);
+  });
 
-    const moved = play(rolling(state, [4, 5]), "roll").state;
-    expect(moved.players[0]!.position).toBe(19);
+  it("lets the player roll as normal on their next turn, doubles and all", () => {
+    let state = play(p1InJail(), "payJailFine").state;
+    state = play(rolling(state, [4, 5]), "roll", "endTurn").state; // p2
+    state = play(rolling(state, [4, 5]), "roll", "endTurn").state; // p3
+
+    state = play(rolling(state, [1, 1]), "roll").state;
+
+    expect(state.players[0]!.position).toBe(12);
+    expect(state.turn.stage.type).toBe("awaitingRoll");
   });
 
   it("goes into the Holiday pot when that setting is on", () => {
@@ -90,18 +100,21 @@ describe("paying the fine", () => {
 });
 
 describe("using a jail card", () => {
-  it("frees the player and returns the card to the bottom of its deck", () => {
+  it("frees the player, returns the card to the bottom of its deck and passes the turn", () => {
     const game = p1InJail((g) => {
       g.players[0]!.jailCards = ["chest"];
       g.decks.chest = g.decks.chest.filter((id) => id !== JAIL_CARD_ID.chest);
     });
     const { state, events } = play(game, "useJailCard");
 
-    expect(state.players[0]).toMatchObject({ inJail: false, jailCards: [], cash: 1500 });
+    expect(state.players[0]).toMatchObject({ inJail: false, jailCards: [], cash: 1500, position: JAIL_INDEX });
     expect(state.decks.chest).toHaveLength(16);
     expect(state.decks.chest.at(-1)).toBe(JAIL_CARD_ID.chest);
-    expect(state.turn.stage).toEqual({ type: "awaitingRoll" });
-    expect(events).toEqual([{ type: "leftJail", playerId: "p1", how: "usedCard" }]);
+    expect(state.currentPlayerIndex).toBe(1);
+    expect(events).toEqual([
+      { type: "leftJail", playerId: "p1", how: "usedCard" },
+      { type: "turnStarted", playerId: "p2", turnNumber: 2 },
+    ]);
   });
 });
 
@@ -135,27 +148,92 @@ describe("rolling in jail", () => {
     expect(events.at(-1)).toEqual({ type: "stayedInJail", playerId: "p1", failedRolls: 1 });
   });
 
-  it(`forces the fine on the ${MAX_JAIL_ROLLS}rd failed roll, then moves`, () => {
-    const game = p1InJail((g) => (g.players[0]!.jailTurns = MAX_JAIL_ROLLS - 1));
-    const { state, events } = play(rolling(game, [1, 2]), "roll");
+  it("is refused to a player who isn't in jail", () => {
+    expect(applyAction(newGame(3), "p1", { type: "payJailFine" })).toMatchObject({ ok: false, code: "notAllowed" });
+  });
+});
 
-    expect(state.players[0]).toMatchObject({ inJail: false, jailTurns: 0, position: 13, cash: 1500 - JAIL_FINE });
-    expect(events.map((e) => e.type)).toEqual(["diceRolled", "payment", "leftJail", "moved"]);
+describe(`the ${MAX_JAIL_ROLLS}rd failed roll`, () => {
+  const lastTry = (setup?: (game: GameState) => void) =>
+    p1InJail((g) => {
+      g.players[0]!.jailTurns = MAX_JAIL_ROLLS - 1;
+      setup?.(g);
+    });
+  const STATION = 5;
+  const mortgage = { type: "mortgage", tileIndex: STATION } as const;
+  /** p1 failed the third roll holding $20: they owe $30 and stay. */
+  const waiting = (setup?: (game: GameState) => void) =>
+    play(
+      rolling(
+        lastTry((g) => {
+          g.players[0]!.cash = 20;
+          setup?.(g);
+        }),
+        [1, 2],
+      ),
+      "roll",
+    );
+
+  it("takes the fine, frees the player without moving and passes the turn", () => {
+    const { state, events } = play(rolling(lastTry(), [1, 2]), "roll");
+
+    expect(state.players[0]).toMatchObject({ inJail: false, jailTurns: 0, position: JAIL_INDEX, cash: 1500 - JAIL_FINE });
+    expect(state.currentPlayerIndex).toBe(1);
+    expect(events.map((e) => e.type)).toEqual(["diceRolled", "payment", "leftJail", "turnStarted"]);
     expect(events[2]).toEqual({ type: "leftJail", playerId: "p1", how: "thirdFailedRoll" });
   });
 
-  it("forces the fine even into debt", () => {
-    const game = p1InJail((g) => {
-      g.players[0]!.jailTurns = MAX_JAIL_ROLLS - 1;
-      g.players[0]!.cash = 20;
-    });
+  it("keeps a player who can't pay it all in jail, owing the rest", () => {
+    const { state, events } = waiting();
 
-    const { state } = play(rolling(game, [1, 2]), "roll");
-    expect(state.players[0]!.cash).toBe(0);
-    expect(state.debts).toMatchObject([{ from: "p1", to: "bank", amount: JAIL_FINE - 20 }]);
+    expect(state.players[0]).toMatchObject({ inJail: true, jailTurns: MAX_JAIL_ROLLS, cash: 0 });
+    expect(state.debts).toMatchObject([{ from: "p1", to: "bank", amount: 30 }]);
+    expect(state.currentPlayerIndex).toBe(0);
+    expect(events.at(-1)).toEqual({ type: "stayedInJail", playerId: "p1", failedRolls: MAX_JAIL_ROLLS });
+    expect(applyAction(state, "p1", { type: "endTurn" })).toMatchObject({ ok: false, code: "notAllowed" });
   });
 
-  it("counts failed rolls across the player's turns", () => {
+  it("frees them once they raise the money, and passes the turn", () => {
+    const { state, events } = play(waiting().state, mortgage);
+
+    expect(state.players[0]).toMatchObject({ inJail: false, jailTurns: 0, position: JAIL_INDEX, cash: 70 });
+    expect(state.debts).toEqual([]);
+    expect(state.currentPlayerIndex).toBe(1);
+    expect(events.map((e) => e.type)).toEqual(["mortgaged", "payment", "payment", "leftJail", "turnStarted"]);
+  });
+
+  it("keeps them in while part of the fine is still owed", () => {
+    const owing = waiting((g) => (g.players[0]!.cash = 0)).state;
+    owing.debts[0]!.amount = 150; // more than the station's $100 mortgage
+
+    const { state } = play(owing, mortgage);
+
+    expect(state.players[0]!.inJail).toBe(true);
+    expect(state.currentPlayerIndex).toBe(0);
+  });
+
+  it("frees them when another player's trade pays it", () => {
+    const offered = play(waiting().state, {
+      type: "offerTrade",
+      to: "p2",
+      give: { cash: 0, tiles: [STATION], jailCards: 0 },
+      get: { cash: 100, tiles: [], jailCards: 0 },
+    }).state;
+
+    const { state } = playAs(offered, "p2", { type: "acceptTrade", offerId: 1 });
+
+    expect(state.players[0]).toMatchObject({ inJail: false, cash: 70 });
+    expect(state.currentPlayerIndex).toBe(1);
+  });
+
+  it("lets them go bankrupt instead", () => {
+    const { state } = play(waiting().state, "declareBankruptcy");
+
+    expect(state.players[0]).toMatchObject({ bankrupt: true, inJail: false, jailTurns: 0 });
+    expect(state.currentPlayerIndex).toBe(1);
+  });
+
+  it("comes after failed rolls counted across the player's turns", () => {
     // p1 fails three times; p2 and p3 take their turns in between.
     let state = p1InJail();
     const failedRolls: number[] = [];
@@ -169,10 +247,6 @@ describe("rolling in jail", () => {
     }
 
     expect(failedRolls).toEqual([1, 2, 0]);
-    expect(state.players[0]).toMatchObject({ inJail: false, position: 13, cash: expect.any(Number) });
-  });
-
-  it("is refused to a player who isn't in jail", () => {
-    expect(applyAction(newGame(3), "p1", { type: "payJailFine" })).toMatchObject({ ok: false, code: "notAllowed" });
+    expect(state.players[0]).toMatchObject({ inJail: false, position: JAIL_INDEX });
   });
 });

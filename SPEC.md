@@ -1,7 +1,8 @@
 # Spec
 
-Two parts: **1. winning and the end screen**, and
-**[2. technology and hosting](#part-2-technology-and-hosting)**.
+Three parts: **1. winning and the end screen**,
+**[2. technology and hosting](#part-2-technology-and-hosting)**, and
+**[3. the debt warning and end screen](#part-3-step-54-debt-warning-and-end-screen)**.
 
 # Part 1: winning and the end screen
 
@@ -22,7 +23,7 @@ estimated chance of winning through the game, and the whole game log.
   mention an optional limit: **this spec drops it**, so both need updating.
 - Seeing the graph during the game.
 - Computer simulation of games to work out chances.
-- The debt warning and sell/mortgage shortcuts (the rest of 5.4).
+- The debt warning (the rest of 5.4): see Part 3. There are no shortcuts.
 - 100 full random games (5.5).
 - Online "play again" (Phases 6 and 7).
 
@@ -365,3 +366,119 @@ Nothing below is edited yet.
 - A refresh and a server restart both let the game continue.
 - A release shows the message, pauses, and games continue afterwards.
 - A new developer can run and release the game using only the project's files.
+
+# Part 3: step 5.4, debt warning and end screen
+
+Written after 5.3 was built. It adds to Part 1, sections 5 and 6, which stay as
+they are. Items marked **(proposed)** were not decided by the owner.
+
+## A. Summary
+
+Step 5.4 has three pieces:
+
+1. New jail rules from a playtest (the only change to the rules).
+2. A player who owes sees clearly why they can't play on.
+3. A full end screen when the game is won.
+
+## A2. Jail rules (changed after a playtest)
+
+| Situation | Result |
+| --- | --- |
+| Pay $50 or use a card | Leave jail; the turn passes. Roll next turn |
+| Third failed roll, with $50 | Pay, leave; the turn passes without moving |
+| Third failed roll, without $50 | Stay in jail and owe the rest: sell, mortgage, trade, or go bankrupt. Once paid, leave; the turn passes without moving |
+| Roll doubles | Unchanged: leave and move |
+
+Holiday is unchanged: one turn is missed.
+
+## B. Debt warning
+
+### What does not happen
+
+- **No pop-up** when a player starts to owe.
+- **No shortcuts:** no list of things to sell, no "choose for me" button.
+- **No message** when the debt starts on another player's turn. Their money
+  shows below $0 with who they owe, as now.
+
+### On the debtor's turn
+
+The buttons that play on (Roll dice, End turn and the jail buttons) **stay
+visible but faded**. Pressing one, or pressing Space, does not
+play it. Instead:
+
+- the player's negative money flashes and shakes,
+- a line says how much is owed, to whom, and what they can do, for example
+  "You owe $300 to Blue. Sell houses, mortgage, trade, or declare bankruptcy."
+
+The line is also shown before anything is pressed, as now.
+
+### Raising the money
+
+The same way as at any other time:
+
+| Choice | How |
+| --- | --- |
+| Sell a house or hotel | Click the property, then Sell |
+| Mortgage | Click the property, then Mortgage |
+| Sell a property to a player | The Trade button on that player's card |
+| Declare bankruptcy | The button under the action buttons |
+
+The bank does **not** buy properties back. When the money is raised it pays the
+debt at once and the faded buttons work again.
+
+### Declare bankruptcy
+
+- Visible on the debtor's turn even before it is allowed, then **faded**.
+- Pressing it too early shows the engine's reason, for example "You owe Blue:
+  sell your houses and mortgage your tiles first".
+- When allowed, it asks "are you sure?" first, as now.
+
+### Notes for building
+
+- A faded button can still be pressed, so that it can explain itself: mark it
+  `aria-disabled`, not `disabled` (proposed).
+- The screen must not decide rules. Reasons come from `actionRejection`. To
+  know which buttons to fade, ask `availableActions` what would be possible
+  with no debts (proposed).
+- With "reduce motion" set, show a red outline instead of shaking (proposed).
+
+## C. End screen
+
+Contents and buttons are in Part 1, section 5. In addition:
+
+- It is a **full page** that takes the place of the board.
+- It opens after the last move has finished playing.
+- **Confetti and a short winning sound** when the game is won. No sound when
+  Sound is off.
+- Confetti and sound happen once: not after a refresh or when the results are
+  opened again (proposed). No confetti with "reduce motion" (proposed).
+- **Look at the board** shows the board as the game ended, with a **Show
+  results** button.
+- The log is newest first, as the log component does now (proposed).
+- The graph is drawn without a chart library (proposed).
+
+Small fixes that belong here (proposed):
+
+- The winner's card says "Winner" instead of "Turn".
+- "New game" on a finished game doesn't ask "the current game will be lost".
+
+## D. Not included
+
+- Phone layout and other polish (Phase 8).
+- Online "play again" (Phases 6 and 7).
+- 100 full random games (5.5).
+
+## E. Tests and done when
+
+- Unit tests for: which buttons are faded and their reasons, the debt line, the
+  places, the table rows, the graph points, and a log longer than 200 entries.
+- Break each on purpose and see a test fail.
+- In a real browser, with no console errors:
+  - a debtor presses Roll: nothing is rolled and the money flashes;
+  - they raise the money and can roll again;
+  - a game ends on the end screen, and all three buttons work, also after a
+    refresh.
+- `npm test`, `typecheck`, `build`, `check:rules` and `check:games` pass.
+
+When building, update the roadmap's step 5.4 and issue #40: both still mention
+sell and mortgage shortcuts.

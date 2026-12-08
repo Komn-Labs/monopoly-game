@@ -74,12 +74,13 @@ describe("describeEvent", () => {
       { type: "stayedInJail", playerId: "r", failedRolls: 2 },
       "Red didn't roll doubles and stays in jail (attempt 2 of 3)",
     ],
+    [{ type: "stayedInJail", playerId: "r", failedRolls: 3 }, "Red stays in jail until the $50 fine is paid"],
     [{ type: "leftJail", playerId: "r", how: "rolledDoubles" }, "Red rolled doubles and is out of jail"],
     [{ type: "leftJail", playerId: "r", how: "paidFine" }, "Red is out of jail"],
     [{ type: "leftJail", playerId: "r", how: "usedCard" }, "Red used a get out of jail card and is out of jail"],
     [
       { type: "leftJail", playerId: "r", how: "thirdFailedRoll" },
-      "Red had to pay after a third failed roll and is out of jail",
+      "Red paid after a third failed roll and is out of jail",
     ],
   ])("%o", (event, expected) => {
     expect(text(event)).toBe(expected);

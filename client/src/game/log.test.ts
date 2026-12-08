@@ -39,9 +39,12 @@ describe("addToLog", () => {
     expect(addToLog([entry(1)], entry(2)).map((e) => e.id)).toEqual([2, 1]);
   });
 
-  it("keeps at most the given number of entries, dropping the oldest", () => {
-    const log = [3, 2, 1].map(entry);
-    expect(addToLog(log, entry(4), 3).map((e) => e.id)).toEqual([4, 3, 2]);
+  it("keeps the whole game, also after saving and loading", () => {
+    let log: LogEntry[] = [];
+    for (let id = 1; id <= 1000; id++) log = addToLog(log, entry(id));
+    const loaded = parseLog(JSON.parse(JSON.stringify(log)));
+    expect(loaded).toHaveLength(1000);
+    expect(loaded.at(-1)!.id).toBe(1);
   });
 });
 

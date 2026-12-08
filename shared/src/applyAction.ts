@@ -41,7 +41,7 @@ import { build, checkBuild, checkSellBuilding, sellBuilding } from "./rules/buil
 import { amountOwed, canRaiseMoney, mustPayFirst } from "./rules/debt.js";
 import { buy, checkBuy, decline, pendingPurchase } from "./rules/buying.js";
 import { checkMortgage, checkUnmortgage, mortgage, unmortgage } from "./rules/mortgage.js";
-import { payJailFine, useJailCard } from "./rules/jail.js";
+import { leaveOncePaid, payJailFine, useJailCard } from "./rules/jail.js";
 import { roll } from "./rules/roll.js";
 import { payChosenTax, pendingTax } from "./rules/tax.js";
 import { endTurn } from "./rules/turn.js";
@@ -70,8 +70,6 @@ const ANY_STAGE: readonly StageType[] = [
   "awaitingEndTurn",
 ];
 
-/** What raises money. A debtor on their turn may also do these while a buy or tax choice waits. */
-const RAISING: ReadonlySet<GameActionType> = new Set(["sellBuilding", "mortgage", "offerTrade"]);
 
 /** What a debtor can't do on their turn until they have paid: whatever plays on or spends. */
 const WAITS_FOR_DEBT: ReadonlySet<GameActionType> = new Set([
@@ -255,12 +253,7 @@ function validate(state: GameState, playerId: PlayerId, action: GameAction): Rej
     return reject("notYourTurn", `It's ${current?.name ?? "someone else"}'s turn`);
   }
 
-  const raisingForDebt =
-    RAISING.has(action.type) &&
-    current?.id === playerId &&
-    state.turn.stage.type !== "auction" &&
-    amountOwed(state, playerId) > 0;
-  if (!rule.stages.includes(state.turn.stage.type) && !raisingForDebt) {
+  if (!rule.stages.includes(state.turn.stage.type)) {
     return reject(
       "wrongStage",
       `You can't ${ACTION_LABELS[action.type]} now: the game is waiting for ${STAGE_LABELS[state.turn.stage.type]}`,
@@ -302,8 +295,9 @@ export function applyAction(state: GameState, playerId: PlayerId, action: GameAc
   const draft = copyOf(state);
   const player = draft.players.find((p) => p.id === playerId)!;
   const rule = RULES[action.type] as ActionRule<GameAction>;
-  // Whatever the action changed, no offer that became impossible is left waiting.
-  const events = [...rule.run(draft, player, action), ...cancelImpossibleOffers(draft)];
+  // Whatever the action changed, a jail fine now paid lets its player out, and
+  // no offer that became impossible is left waiting.
+  const events = [...rule.run(draft, player, action), ...leaveOncePaid(draft), ...cancelImpossibleOffers(draft)];
   return { ok: true, state: draft, events };
 }
 

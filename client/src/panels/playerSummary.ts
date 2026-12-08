@@ -15,7 +15,10 @@ export function playerBadges(view: GameState, player: Player): string[] {
   const badges: string[] = [];
   const owed = owedText(view, player.id);
   if (owed) badges.push(`Owes ${owed}`);
-  if (player.inJail) badges.push(`In jail · attempt ${jailAttempt(player)} of ${MAX_JAIL_ROLLS}`);
+  if (player.inJail) {
+    const waiting = player.jailTurns >= MAX_JAIL_ROLLS;
+    badges.push(waiting ? "In jail · fine to pay" : `In jail · attempt ${jailAttempt(player)} of ${MAX_JAIL_ROLLS}`);
+  }
   if (player.onHoliday) badges.push("On holiday · misses next turn");
   const cards = player.jailCards.length;
   if (cards > 0) badges.push(cards === 1 ? "1 jail card" : `${cards} jail cards`);

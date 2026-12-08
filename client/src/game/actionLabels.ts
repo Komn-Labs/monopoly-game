@@ -7,6 +7,8 @@ import {
   JAIL_FINE,
   MAX_DOUBLES,
   MAX_JAIL_ROLLS,
+  availableActions,
+  bankruptcyCreditor,
   canRaiseMoney,
   getCurrentPlayer,
   isOwnable,
@@ -62,11 +64,43 @@ export function actionLabel(type: TurnActionType, state: GameState): string {
 export function jailPrompt(player: Player): string {
   const attempt = jailAttempt(player);
   if (attempt < MAX_JAIL_ROLLS) {
-    return `Attempt ${attempt} of ${MAX_JAIL_ROLLS}: roll doubles to get out, or pay the fine first.`;
+    return `Attempt ${attempt} of ${MAX_JAIL_ROLLS}: roll doubles to get out, or pay the fine and end your turn.`;
   }
   return (
     `Last try (${attempt} of ${MAX_JAIL_ROLLS}): if it isn't doubles, ` +
-    `you pay the ${formatMoney(JAIL_FINE)} fine and move anyway.`
+    `you must pay the ${formatMoney(JAIL_FINE)} fine, and your turn ends.`
+  );
+}
+
+/** What a player who owes can do about it, shown while the game waits for the money. */
+function debtStep(state: GameState, player: Player): string {
+  const owed = `You owe ${owedText(state, player.id)}`;
+  // After a third failed roll the fine keeps the player in jail.
+  const jail = player.jailTurns >= MAX_JAIL_ROLLS ? "You stay in jail until the fine is paid. " : "";
+  if (!canRaiseMoney(state, player)) {
+    return `${jail}${owed} and have nothing left to sell or mortgage. Trade for the money, or declare bankruptcy.`;
+  }
+  const how = "Click your properties to sell houses or mortgage";
+  // Owing a player, bankruptcy waits until there is nothing left.
+  return bankruptcyCreditor(state, player.id)
+    ? `${jail}${owed}. ${how}, or trade, before you play on.`
+    : `${jail}${owed}. ${how}, trade, or declare bankruptcy.`;
+}
+
+/**
+ * The turn buttons a player's debt holds back: what the engine would offer them
+ * if they owed nothing, and doesn't now. The screen shows them faded.
+ */
+export function blockedByDebt(state: GameState, available: readonly TurnActionType[]): TurnActionType[] {
+  const player = getCurrentPlayer(state);
+  if (!mustPayFirst(state, player.id)) return [];
+  const free = availableActions({ ...state, debts: [] }, player.id);
+  const jailChoice = player.inJail && state.turn.stage.type === "awaitingRoll";
+  return (["roll", "payJailFine", "useJailCard", "endTurn"] as const).filter(
+    (type) =>
+      !available.includes(type) &&
+      // A debtor has no cash for the fine, but the jail choices are shown whole.
+      (free.includes(type) || (type === "payJailFine" && jailChoice)),
   );
 }
 
@@ -78,12 +112,8 @@ export function nextStep(state: GameState): string {
   const player = getCurrentPlayer(state);
   const { stage, doublesCount } = state.turn;
   // The winner is left as the current player.
-  if (state.status === "finished") return `${player.name} wins the game! Choose “New game” to play again.`;
-  if (mustPayFirst(state, player.id)) {
-    return canRaiseMoney(state, player)
-      ? `You owe ${owedText(state, player.id)}. Click your properties to sell houses or mortgage, or trade, before you play on.`
-      : `You owe ${owedText(state, player.id)} and have nothing left to sell or mortgage. Trade for the money, or declare bankruptcy.`;
-  }
+  if (state.status === "finished") return `${player.name} wins the game!`;
+  if (mustPayFirst(state, player.id)) return debtStep(state, player);
   switch (stage.type) {
     case "awaitingBuyDecision": {
       const tile = BOARD[stage.tileIndex];

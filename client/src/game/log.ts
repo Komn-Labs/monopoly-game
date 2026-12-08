@@ -14,8 +14,6 @@ export interface LogEntry {
   turn?: number;
 }
 
-/** How many entries the log keeps. */
-export const MAX_LOG = 200;
 const NO_PLAYER = "#9aa1b2";
 
 /** The log entry for an event, or null for events another entry already tells. */
@@ -26,9 +24,9 @@ export function logEntry(event: GameEvent, state: GameState, id: number): LogEnt
   return { id, text: described.text, color, ...(event.type === "turnStarted" && { turn: event.turnNumber }) };
 }
 
-/** The log with `entry` added at the top, keeping at most `max` entries. */
-export function addToLog(log: readonly LogEntry[], entry: LogEntry, max = MAX_LOG): LogEntry[] {
-  return [entry, ...log].slice(0, max);
+/** The log with `entry` added at the top. The whole game is kept, for the end screen. */
+export function addToLog(log: readonly LogEntry[], entry: LogEntry): LogEntry[] {
+  return [entry, ...log];
 }
 
 /** A new game's log: the first turn's heading. */
@@ -51,5 +49,5 @@ export function parseLog(value: unknown): LogEntry[] {
       typeof e.color === "string" &&
       (e.turn === undefined || typeof e.turn === "number"),
   );
-  return valid ? (value as LogEntry[]).slice(0, MAX_LOG) : [];
+  return valid ? (value as LogEntry[]) : [];
 }

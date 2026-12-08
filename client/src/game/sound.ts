@@ -1,5 +1,6 @@
 /**
- * Sound: the police siren, and whether sound is on (saved in the browser).
+ * Sound: the police siren, the winning tune, and whether sound is on (saved in
+ * the browser).
  * Sounds are made with the Web Audio API, so there are no sound files.
  * Step 8.3 adds the other sounds.
  */
@@ -63,5 +64,31 @@ export function startSiren(): () => void {
   } catch (error) {
     console.warn("No siren:", error);
     return () => {};
+  }
+}
+
+/** A short rising tune for the winner. Silent when sound is off or the browser has no audio. */
+export function playFanfare(): void {
+  if (!soundOn() || typeof AudioContext === "undefined") return;
+  try {
+    context ??= new AudioContext();
+    void context.resume();
+    const audio = context;
+    // C, E, G, then a longer high C.
+    [523, 659, 784, 1047].forEach((frequency, i) => {
+      const start = audio.currentTime + i * 0.14;
+      const length = i === 3 ? 0.6 : 0.16;
+      const tone = audio.createOscillator();
+      tone.type = "triangle";
+      tone.frequency.value = frequency;
+      const volume = audio.createGain();
+      volume.gain.setValueAtTime(0.09, start);
+      volume.gain.exponentialRampToValueAtTime(0.001, start + length);
+      tone.connect(volume).connect(audio.destination);
+      tone.start(start);
+      tone.stop(start + length);
+    });
+  } catch (error) {
+    console.warn("No fanfare:", error);
   }
 }

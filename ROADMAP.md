@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 7 December 2026.* **42 of 70 steps done.**
+*Updated 8 December 2026.* **43 of 70 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -107,10 +107,12 @@ How we get from today's board demo to a finished online multiplayer game.
   player can declare bankruptcy and leave the game; their property goes to the
   player they owe, or back to the bank. **5.3** done: the last player left
   wins, and the game records each player's estimated win chance turn by turn.
-  419 engine and 223 screen tests pass.
-- 🔜 **Next: 5.4 Debt and winner screens** (the end screen in
-  [SPEC.md](SPEC.md)). Phase 6 is built alongside by a second developer;
-  read SPEC.md Part 2 first, which changes its design.
+  **5.4** done: a player who owes sees the turn buttons faded and their money
+  flashes when they press one, and a won game has a full results page. After a
+  playtest, leaving jail by fine, card or third roll now ends the turn.
+  426 engine and 242 screen tests pass.
+- 🔜 **Next: 5.5 Full game simulation**. Phase 6 is built alongside by a second
+  developer; read SPEC.md Part 2 first, which changes its design.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -155,14 +157,17 @@ Decline, or close it to answer later) while play goes on, and waits in a list
 under the players, where it can be opened again or withdrawn.
 Under the buttons a line says what to do next ("Doubles! Roll again."), and
 Space rolls or ends the turn. A game log of every event is kept (newest
-first, a heading per turn, the last 200 entries) but not shown during play:
-it appears on the winner screen (5.4). The game and its log are saved in the
+first, a heading per turn, the whole game) but not shown during play: it
+appears on the results page. The game and its log are saved in the
 browser, so a refresh keeps them; "New game" goes back to the setup screen
 with the same players filled in. A player who can't pay in full shows below
-$0 and raises the money on their turn before playing on, or declares
-bankruptcy (a link under the buttons, which asks first) and leaves the game.
-When one player is left the game is over and the board says who won (the full
-end screen comes in 5.4).
+$0 and raises the money on their turn before playing on: until then Roll dice,
+End turn and the jail buttons are faded, and pressing one (or Space) flashes
+the money. Or they declare bankruptcy (a link under the buttons, which asks
+first) and leave the game. When one player is left, a results page opens with
+confetti and a short tune: the winner, everyone's place, the winner's money
+and property, a graph of the estimated win chances and the whole game log,
+with Play again, Change players and Look at the board.
 
 ## Overview
 
@@ -173,7 +178,7 @@ end screen comes in 5.4).
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
-| 5 | Debt, bankruptcy, winning | M | 3 / 5 | **Full game playable locally** 🎉 |
+| 5 | Debt, bankruptcy, winning | M | 4 / 5 | **Full game playable locally** 🎉 |
 | 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
 | 8 | Polish | M | 0 / 6 | Looks and feels finished |
@@ -246,6 +251,8 @@ end screen comes in 5.4).
     after the 3rd failed roll, use a "get out of jail" card. Landing on Jail by
     dice is "just visiting".
   - Achieve: tests cover every way into and out of jail.
+  - *Changed in 5.4 after playtests:* paying the fine, using a card and the
+    third failed roll now end the turn without moving (see "Rule decisions").
 - [x] **1.9 Surprise and Treasure cards**
   - Build: 16 cards per deck in our own wording (`shared/src/cards.ts`). Effects:
     get or pay money, move to a tile, move back, go to jail, keep-a-jail-card,
@@ -1064,8 +1071,7 @@ end screen comes in 5.4).
     - Money a debtor receives goes to their debts at once, oldest first.
     - A debtor raises money **on their own turn**: until paid they can't roll,
       buy, decline, build or end the turn, but can sell houses, mortgage and
-      trade (also while a buy or tax choice waits). Off their turn nothing
-      changes for them.
+      trade. Off their turn nothing changes for them.
     - A debtor with nothing left to sell or mortgage trades for the money or
       declares bankruptcy (5.2).
     - `rules/money.ts` (`transfer`), `rules/debt.ts` (`amountOwed`,
@@ -1112,12 +1118,18 @@ end screen comes in 5.4).
   - Done early for the screen (the rest is 5.4): the board and the line under
     it name the winner.
   - Achieve: tested.
-- [ ] **5.4 Debt and winner screens**
-  - Build: "raise $X" warning with sell and mortgage shortcuts; the end screen
-    of [SPEC.md](SPEC.md) Part 1, sections 5 and 6: winner, places, money and
-    property, win chance graph, the whole game log (kept during play but hidden
-    since 3.6: `panels/GameLog.tsx`, `log` from `useLocalGame`), and the
-    buttons Play again, Change players and Look at the board.
+- [x] **5.4 Debt and winner screens**
+  - Build: the debt warning and the end screen of [SPEC.md](SPEC.md) Part 3
+    and Part 1, sections 5 and 6: winner, places, money and property, win
+    chance graph, the whole game log, and the buttons Play again, Change
+    players and Look at the board.
+  - How (the owner's decisions):
+    - No pop-up and no selling shortcuts. The buttons a debt holds back are
+      faded, and pressing one points at the money. Money is raised the usual
+      way (the tile window, the Trade button, or bankruptcy).
+    - New jail rules from a playtest (see "Rule decisions").
+    - `client/src/results/`, `screens/ResultsScreen.tsx`, `blockedByDebt` in
+      `game/actionLabels.ts`. Saved games from before this step are dropped.
   - Achieve: a game can be played from start to finish in the browser.
 - [ ] **5.5 Full game simulation**
   - Build: a test that plays random full games until someone wins.
@@ -1282,7 +1294,7 @@ These are the defaults we plan to use. The ones marked *setting* can be changed 
 | Mortgaged tile | No rent |
 | Taxes and fees | Tax, jail fine and card payments go to the bank; optional pot on the Holiday tile *(setting)* |
 | Rent while in jail | Owner still collects *(setting)* |
-| Jail fine | $50; must pay after the 3rd failed roll, even into debt |
+| Jail fine | $50. Paying it (or using a card) ends your turn: you roll next turn. After a 3rd failed roll it must be paid; you stay in jail until it is (sell, mortgage, trade, or go bankrupt), then your turn ends without moving |
 | Doubles in jail | Leave jail and move, but no extra roll |
 | Three doubles in a row | Go to jail |
 | Can't afford a payment | Pay what you have and owe the rest (shown below $0); raise it on your own turn before playing on, by selling houses, mortgaging or trading. Money you receive goes to the debt first. Or declare bankruptcy |
