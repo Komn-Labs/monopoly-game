@@ -19,6 +19,7 @@ import {
   type DiceRoll,
   type GameAction,
   type GameEvent,
+  type GameSettings,
   type GameState,
   type NewPlayer,
   type TurnActionType,
@@ -28,7 +29,7 @@ import { applyEventToView, hopPath, viewDifferences, withPosition } from "./even
 import { addToLog, logEntry, parseLog, startingLog, type LogEntry } from "./log.js";
 import { startPause, type Pause } from "./pause.js";
 import { vanRoute, type VanState } from "./policeVan.js";
-import { startSiren } from "./sound.js";
+import { playFanfare, startSiren } from "./sound.js";
 
 export type { LogEntry } from "./log.js";
 
@@ -107,9 +108,9 @@ function urlSeed(): string | null {
 }
 
 /** A new game for these players. Throws `GameSetupError` if the engine refuses them. */
-function newGame(players: NewPlayer[]): SavedGame {
+function newGame(players: NewPlayer[], settings?: GameSettings): SavedGame {
   const seed = urlSeed() ?? randomSeed();
-  return { version: SAVE_VERSION, seed, state: createGame({ players, seed }) };
+  return { version: SAVE_VERSION, seed, state: createGame({ players, settings, seed }) };
 }
 
 /** The saved game, if there is one this version can use and it matches any seed in the URL. */
@@ -177,6 +178,13 @@ export interface LocalGamePlaying {
   /** Turn actions (roll, buy, …) the current player can take now (none while busy). */
   available: TurnActionType[];
   log: LogEntry[];
+  /** Goes up with each new game, so the screen starts afresh. */
+  gameNumber: number;
+  /** The game has just been won here: celebrate (not after a refresh). */
+  celebrate: boolean;
+  endCelebration: () => void;
+  /** A new game at once, with the same players and settings. */
+  playAgain: () => void;
   error: string | null;
   seed: string;
   /** A card just drawn: playback waits until it is dismissed (or times out). */
@@ -217,6 +225,8 @@ export function useLocalGame(): LocalGame {
   gameRef.current = game;
   const busyRef = useRef(false);
   const playback = useRef(0);
+  const [gameNumber, setGameNumber] = useState(0);
+  const [celebrate, setCelebrate] = useState(false);
   const logId = useRef(Math.max(0, ...log.map((entry) => entry.id)));
   const cardPause = useRef<Pause | null>(null);
 
@@ -353,6 +363,10 @@ export function useLocalGame(): LocalGame {
         setNews((old) => newsAfter(old, result.events, result.state));
         busyRef.current = false;
         setBusy(false);
+        if (result.events.some((e) => e.type === "gameOver")) {
+          setCelebrate(true);
+          playFanfare();
+        }
       }
     },
     [play],
@@ -379,6 +393,8 @@ export function useLocalGame(): LocalGame {
     cardPause.current?.dismiss();
     setCard(null);
     setNews([]);
+    setCelebrate(false);
+    setGameNumber((n) => n + 1);
     gameRef.current = next;
     busyRef.current = false;
     setGame(next);
@@ -392,6 +408,14 @@ export function useLocalGame(): LocalGame {
     setError(null);
   }, []);
 
+  const playAgain = useCallback(() => {
+    const state = gameRef.current?.state;
+    if (!state) return;
+    const players = state.players.map(({ id, name, color }) => ({ id, name, color }));
+    switchTo(newGame(players, state.settings));
+  }, [switchTo]);
+
+  const endCelebration = useCallback(() => setCelebrate(false), []);
   const dismissCard = useCallback(() => cardPause.current?.dismiss(), []);
   const dismissNews = useCallback(() => setNews([]), []);
 
@@ -416,6 +440,10 @@ export function useLocalGame(): LocalGame {
     busy,
     available,
     log,
+    gameNumber,
+    celebrate,
+    endCelebration,
+    playAgain,
     error,
     seed: game.seed,
     card,

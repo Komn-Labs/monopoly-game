@@ -7,6 +7,8 @@ interface PlayerPanelProps {
   view: GameState;
   /** The other players' "Trade" buttons: whether they work now, and what they open. Left out, there are none. */
   trade?: { enabled: boolean; onOpen: (playerId: PlayerId) => void };
+  /** Above 0 when the current player pressed something their debt holds back: their money flashes. */
+  nudge?: number;
 }
 
 /**
@@ -14,7 +16,7 @@ interface PlayerPanelProps {
  * in the panel below). Reads the view, so cash moves with each payment. Each
  * other player's card has a Trade button for the player whose turn it is.
  */
-export function PlayerPanel({ view, trade }: PlayerPanelProps) {
+export function PlayerPanel({ view, trade, nudge = 0 }: PlayerPanelProps) {
   const currentId = view.players[view.currentPlayerIndex]?.id;
   return (
     <section className="panel" aria-label="Players">
@@ -27,6 +29,7 @@ export function PlayerPanel({ view, trade }: PlayerPanelProps) {
             current={player.id === currentId}
             onTrade={trade && !player.bankrupt && player.id !== currentId ? () => trade.onOpen(player.id) : undefined}
             tradeEnabled={trade?.enabled ?? false}
+            nudge={player.id === currentId ? nudge : 0}
           />
         ))}
       </ol>
@@ -41,9 +44,10 @@ interface PlayerCardProps {
   /** Opens the trade window with this player; undefined when there is no Trade button on this card. */
   onTrade?: () => void;
   tradeEnabled: boolean;
+  nudge: number;
 }
 
-function PlayerCard({ view, player, current, onTrade, tradeEnabled }: PlayerCardProps) {
+function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge }: PlayerCardProps) {
   const money = balance(view, player);
   const change = useCashChange(money);
   const badges = playerBadges(view, player);
@@ -58,8 +62,12 @@ function PlayerCard({ view, player, current, onTrade, tradeEnabled }: PlayerCard
       <div className="player__head">
         <span className="player__token" aria-hidden />
         <span className="player__name">{player.name}</span>
-        {current && <span className="player__turn">Turn</span>}
-        <span className={`player__cash ${money < 0 ? "player__cash--negative" : ""}`}>
+        {current && <span className="player__turn">{view.status === "finished" ? "Winner" : "Turn"}</span>}
+        {/* A new key on each press restarts the flash. */}
+        <span
+          key={nudge}
+          className={`player__cash ${money < 0 ? "player__cash--negative" : ""} ${nudge > 0 ? "player__cash--nudge" : ""}`}
+        >
           {change && (
             <span
               key={change.id}

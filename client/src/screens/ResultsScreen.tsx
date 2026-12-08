@@ -1,0 +1,122 @@
+import { buildingsText } from "../dialogs/manageInfo.js";
+import { formatMoney } from "../game/format.js";
+import type { LocalGamePlaying } from "../game/useLocalGame.js";
+import { GameLog } from "../panels/GameLog.js";
+import { Confetti } from "../results/Confetti.js";
+import { holdings, placeRows } from "../results/resultsInfo.js";
+import { WinGraph } from "../results/WinGraph.js";
+
+const Dot = ({ color }: { color: string }) => <span className="turn__dot" style={{ background: color }} aria-hidden />;
+
+/**
+ * The full page shown when a game is over: the winner, everyone's place, what
+ * the winner holds, the win chance graph and the whole game log.
+ */
+export function ResultsScreen({ game, onLookAtBoard }: { game: LocalGamePlaying; onLookAtBoard: () => void }) {
+  const { state, log, celebrate, playAgain, leaveGame } = game;
+  const places = placeRows(state);
+  const winner = places[0];
+  if (!winner) return null;
+  const won = holdings(state, winner.playerId);
+
+  return (
+    <main className="results">
+      {celebrate && <Confetti />}
+      <header className="results__head">
+        <h1>
+          <Dot color={winner.color} />
+          {winner.name} wins the game!
+        </h1>
+        <div className="results__buttons">
+          <button type="button" className="roll-button results__again" onClick={playAgain}>
+            Play again
+          </button>
+          <button type="button" className="results__button" onClick={leaveGame}>
+            Change players
+          </button>
+          <button type="button" className="results__button" onClick={onLookAtBoard}>
+            Look at the board
+          </button>
+        </div>
+      </header>
+
+      <section className="results__card" aria-labelledby="results-places">
+        <h2 id="results-places">Places</h2>
+        <ol className="results__places">
+          {places.map((row) => (
+            <li key={row.playerId} className={row.winner ? "results__place results__place--winner" : "results__place"}>
+              <strong>{row.place}</strong>
+              <Dot color={row.color} />
+              {row.name}
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="results__card" aria-labelledby="results-money">
+        <h2 id="results-money">Money and property at the end</h2>
+        <div className="results__scroll">
+          <table className="results__table">
+            <thead>
+              <tr>
+                <th scope="col">Player</th>
+                <th scope="col">Cash</th>
+                <th scope="col">Properties</th>
+                <th scope="col">Houses</th>
+                <th scope="col">Hotels</th>
+                <th scope="col">Total value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {places.map((row) => (
+                <tr key={row.playerId}>
+                  <th scope="row">
+                    <Dot color={row.color} />
+                    {row.name}
+                  </th>
+                  {row.winner ? (
+                    <>
+                      <td>{formatMoney(won.cash)}</td>
+                      <td>{won.tiles.length}</td>
+                      <td>{won.houses}</td>
+                      <td>{won.hotels}</td>
+                      <td>
+                        <strong>{formatMoney(won.total)}</strong>
+                      </td>
+                    </>
+                  ) : (
+                    <td colSpan={5} className="results__out">
+                      Bankrupt
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {won.tiles.length > 0 && (
+          <ul className="results__tiles" aria-label={`${winner.name}’s properties`}>
+            {won.tiles.map((tile) => (
+              <li key={tile.index}>
+                {tile.name}
+                {tile.mortgaged ? " · mortgaged" : tile.buildings > 0 ? ` · ${buildingsText(tile.buildings)}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="results__card" aria-labelledby="results-graph">
+        <h2 id="results-graph">Estimated win chance</h2>
+        <p className="results__note">
+          An estimate from each player’s money, property and the rent they could expect. Dice can still surprise.
+        </p>
+        <WinGraph state={state} />
+      </section>
+
+      <section className="results__card results__log">
+        <GameLog log={log} />
+      </section>
+    </main>
+  );
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { findOffer, type GameAction, type PlayerId, type TurnActionType } from "@game/shared";
+import { findOffer, type GameAction, type GameState, type PlayerId, type TurnActionType } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { AuctionDialog } from "../dialogs/AuctionDialog.js";
 import { BuyDialog } from "../dialogs/BuyDialog.js";
@@ -18,11 +18,22 @@ import { PropertiesPanel } from "../panels/PropertiesPanel.js";
 import { useNewFullSets } from "../game/useNewFullSets.js";
 import { setSoundOn, soundOn } from "../game/sound.js";
 import { useServerConnected } from "../socket.js";
+import { ResultsScreen } from "./ResultsScreen.js";
 
 export function GameScreen({ game }: { game: LocalGamePlaying }) {
   const connected = useServerConnected();
   const { state, view, dice, rolling, busy, available, error, seed, card, van, dismissCard, news, dismissNews } = game;
-  const { act, leaveGame } = game;
+  const { act, leaveGame, endCelebration } = game;
+  // Once the game is won the results take the board's place, until "Look at the board".
+  const [lookingAtBoard, setLookingAtBoard] = useState(false);
+  const showResults = state.status === "finished" && !busy && !lookingAtBoard;
+  // Faded buttons pressed by a player who owes, counted until something changes.
+  const [nudged, setNudged] = useState<{ at: GameState; count: number } | null>(null);
+  const nudge = nudged?.at === state ? nudged.count : 0;
+  const onBlocked = useCallback(
+    () => setNudged((last) => ({ at: state, count: last?.at === state ? last.count + 1 : 1 })),
+    [state],
+  );
   const [sound, setSound] = useState(soundOn);
   const newSets = useNewFullSets(view);
   const current = view.players[view.currentPlayerIndex];
@@ -65,6 +76,18 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
     if (offer) showOffer(offer.id);
   }, [boardClear, state.offers, poppedUpTo, showOffer]);
 
+  if (showResults) {
+    return (
+      <ResultsScreen
+        game={game}
+        onLookAtBoard={() => {
+          endCelebration();
+          setLookingAtBoard(true);
+        }}
+      />
+    );
+  }
+
   return (
     <main className="app game">
       <Board
@@ -99,6 +122,9 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           dialogOpen={buyDialogOpen || auctionOpen || card !== null || detailsTile !== null || tradeOpen || openOffer !== undefined}
           color={current?.color}
           onAct={onAct}
+          onBlocked={onBlocked}
+          nudge={nudge}
+          onShowResults={() => setLookingAtBoard(false)}
         />
 
         {error && (
@@ -206,7 +232,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           <button
             className="link-button"
             onClick={() => {
-              if (window.confirm("Start a new game? The current game will be lost.")) leaveGame();
+              if (state.status === "finished" || window.confirm("Start a new game? The current game will be lost.")) leaveGame();
             }}
           >
             New game
@@ -214,7 +240,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
         </p>
       </Board>
       <aside className="side">
-        <PlayerPanel view={view} trade={{ enabled: canTrade, onOpen: openBuilder }} />
+        <PlayerPanel view={view} trade={{ enabled: canTrade, onOpen: openBuilder }} nudge={nudge} />
         {/* Offers wait for an auction to end, so no answer restarts its countdown. */}
         <OffersPanel
           view={view}
@@ -224,7 +250,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           waitReason={auctionOpen ? "Wait for the auction to end" : busy ? "Wait for the move to finish" : null}
           onWithdraw={(offerId, fromId) => void act({ type: "cancelTrade", offerId }, fromId)}
         />
-        {/* The game log is kept (and saved) but shown only when the game ends (step 5.4). */}
+        {/* The game log is kept (and saved) but shown only on the results page. */}
         {current && <PropertiesPanel view={view} player={current} busy={busy} newSets={newSets} onTileClick={setDetailsTile} />}
       </aside>
     </main>

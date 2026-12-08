@@ -291,8 +291,8 @@ simulation test checks this after every action.
 | `useLocalGame.ts` | Holds the game, calls `applyAction`, plays the events back, runs the auction countdown, saves to `localStorage` |
 | `eventQueue.ts` | Pure helpers: `applyEventToView` (one event onto the view), `hopPath`, `viewDifferences` |
 | `describeEvent.ts` | One log sentence per event (or none, e.g. a purchase's payment) |
-| `log.ts` | Log entries from events (sentence, player colour, turn heading), the 200-entry limit, reading a saved log |
-| `actionLabels.ts` | Button text for each action, the jail prompt, the "what next" line, the Space shortcut |
+| `log.ts` | Log entries from events (sentence, player colour, turn heading), reading a saved log (the whole game is kept) |
+| `actionLabels.ts` | Button text for each action, the jail prompt, the "what next" line, the buttons a debt holds back (`blockedByDebt`), the Space shortcut |
 | `ActionBar.tsx` | The buttons under the dice (or the jail choices, or what is playing), the next-step line, Space |
 | `JailControls.tsx` | A jailed player's choices, in place of the plain buttons |
 
@@ -309,7 +309,14 @@ player's tiles as small cards, a line per colour set, from `manageGroups`;
 a click opens the tile). A set completed during play shines once on the
 board and in the panel (`game/fullSets.ts`, `game/useNewFullSets.ts`).
 `GameLog.tsx` (newest first, a heading per turn) is not shown during play; the
-log is kept and saved for the winner screen (step 5.4). `client/src/game/format.ts` formats money (`$1,500`, `−$40`).
+log is kept and saved for the results page.
+
+`client/src/screens/ResultsScreen.tsx`: the full page of a finished game, with
+its pure helpers in `client/src/results/resultsInfo.ts` (places, what the
+winner holds, the graph's lines), the graph itself (`results/WinGraph.tsx`,
+plain SVG; a name at the end of each line, a dash pattern per player and a
+table, so colour is never the only clue) and `results/Confetti.tsx`. Places,
+values and chances all come from the engine. `client/src/game/format.ts` formats money (`$1,500`, `−$40`).
 
 `client/src/dialogs/`: `TradeDialog.tsx` (the trade builder: pick the partner, then two columns, what the current player gives and what they get, each with a cash box, a jail-card stepper and the owner's tiles to tick; it keeps only the draft: whether the offer can be sent is `actionRejection` on `offerTrade` every time it changes, its reason shows under the columns, and a tile the engine won't allow is greyed with its reason; the draft, the tile lists and the sentences are in `tradeInfo.ts`), `AuctionDialog.tsx` (the auction: the player in front with the price, a countdown, whose bid it is with a Pass link, three raise buttons, the tile card; amounts, refusals and the next bidder from `auctionInfo.ts`; only the countdown ends it, there is no end button), `BuyDialog.tsx` (opens when the engine waits for a buy
 decision and no events are playing), `manageInfo.ts`
@@ -364,13 +371,22 @@ words what stands on a tile for labels and tooltips.
   is dropped and the game still loads. A refresh during an animation keeps the
   final state but loses the log lines of the events not yet played.
 - The seed is shown on screen and logged; `?seed=abc` in the address replays a
-  game. A saved game that can't be read, or from an older `SAVE_VERSION` (4
-  since 5.3), is dropped.
+  game. A saved game that can't be read, or from an older `SAVE_VERSION` (5
+  since 5.4), is dropped.
 - **Debts.** The player panel shows cash less what is owed and a badge saying
   who is owed (`panels/playerSummary.ts`, `game/debtText.ts`). While the
-  player on turn owes, the action bar says what to do and the Buy window
-  waits. "Declare bankruptcy" is a link under the buttons that asks first
-  (`bankruptcyQuestion`).
+  player on turn owes, the action bar says what to do and shows the turn
+  buttons their debt holds back, faded (`blockedByDebt`: what the engine would
+  offer with no debts). They stay pressable (`aria-disabled`): pressing one, or
+  Space, plays nothing and flashes the money. "Declare bankruptcy" is a link
+  under the buttons that asks first (`bankruptcyQuestion`); owing a player, it
+  is faded until allowed and shows the engine's reason.
+- **The end of a game.** Once the last move has played, `GameScreen` shows
+  `ResultsScreen` in place of the board; "Look at the board" brings the board
+  back with a "Show results" button. `celebrate` (and the tune) is set only
+  when the game is won on screen, so a refresh shows the results quietly.
+  `playAgain` starts a new game with the same players and settings; `App`
+  keys `GameScreen` by `gameNumber`, so nothing carries over.
 
 ## Tests
 
@@ -380,8 +396,8 @@ words what stands on a tile for labels and tooltips.
   "roll", { type: "build", tileIndex: 1 }, …)` (fails the test on any
   rejection), `atStage`, `ownEverything`, `giveSet`, `turnActions` (available
   actions without tile actions), `randomAction`, `deepFreeze`.
-- `client/src/game/*.test.ts`: the replay helpers and log sentences
-  (`npm test` runs both packages).
+- `client/src/**/*.test.ts(x)`: the replay helpers, log sentences, button
+  states and results page helpers (`npm test` runs both packages).
 - **The game checker**, `shared/src/testing/gameCheck.ts`: plays whole random
   games (`standardPlans`: 2–6 players, house rules, games that start with
   colour sets, since random play rarely completes one) and checks every
@@ -406,5 +422,4 @@ words what stands on a tile for labels and tooltips.
 
 ## Known gaps (planned)
 
-- No end screen yet (5.4): the board only names the winner.
 - Until the server runs the auction countdown (Phase 6), any player may send `closeAuction`.

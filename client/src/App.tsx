@@ -4,5 +4,5 @@ import { SetupScreen } from "./screens/SetupScreen.js";
 
 export function App() {
   const game = useLocalGame();
-  return game.status === "playing" ? <GameScreen game={game} /> : <SetupScreen setup={game} />;
+  return game.status === "playing" ? <GameScreen key={game.gameNumber} game={game} /> : <SetupScreen setup={game} />;
 }

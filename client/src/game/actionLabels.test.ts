@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createGame, tileNamed, type GameState } from "@game/shared";
-import { actionLabel, jailAttempt, jailPrompt, nextStep, shortcutAction, taxInfoLines } from "./actionLabels.js";
+import { availableActions, createGame, isTurnActionType, tileNamed, type GameState } from "@game/shared";
+import { actionLabel, blockedByDebt, jailAttempt, jailPrompt, nextStep, shortcutAction, taxInfoLines } from "./actionLabels.js";
 import { bankruptcyQuestion } from "./debtText.js";
 
 const game = createGame({
@@ -137,6 +137,46 @@ describe("nextStep for a player who owes", () => {
     );
   });
 
+  it("also offers bankruptcy when the money is owed to the bank", () => {
+    const state = owing(true);
+    state.debts = [{ from: ann.id, to: "bank", amount: 30, reason: "card" }];
+
+    expect(nextStep(state)).toBe(
+      "You owe $30 to the bank. Click your properties to sell houses or mortgage, trade, or declare bankruptcy.",
+    );
+  });
+
+  it("says a third failed roll keeps the player in jail until the fine is paid", () => {
+    const state = owing(true);
+    state.players[0] = { ...state.players[0]!, inJail: true, jailTurns: 3 };
+    state.turn.stage = { type: "awaitingEndTurn" };
+    state.debts = [{ from: ann.id, to: "bank", amount: 50, reason: "jailFine" }];
+
+    expect(nextStep(state)).toMatch(/^You stay in jail until the fine is paid\. You owe \$50/);
+  });
+
+  const blocked = (state: GameState) =>
+    blockedByDebt(state, availableActions(state, ann.id).filter(isTurnActionType));
+
+  it("holds back rolling, or ending the turn", () => {
+    const state = owing(true);
+    expect(blocked(state)).toEqual(["roll"]);
+
+    state.turn.stage = { type: "awaitingEndTurn" };
+    expect(blocked(state)).toEqual(["endTurn"]);
+  });
+
+  it("holds back all the jail choices", () => {
+    const state = owing(true);
+    state.players[0] = { ...state.players[0]!, inJail: true, jailCards: ["chance"] };
+
+    expect(blocked(state)).toEqual(["roll", "payJailFine", "useJailCard"]);
+  });
+
+  it("holds back nothing from a player who owes nothing", () => {
+    expect(blocked(game)).toEqual([]);
+  });
+
   it("points to trading or bankruptcy when there is nothing to raise it from", () => {
     expect(nextStep(owing(false))).toBe(
       `You owe $30 to ${game.players[1]!.name} and have nothing left to sell or mortgage. Trade for the money, or declare bankruptcy.`,
@@ -145,7 +185,7 @@ describe("nextStep for a player who owes", () => {
 
   it("names the winner once the game is over, even one who still owes", () => {
     const over: GameState = { ...owing(false), status: "finished", winnerId: ann.id };
-    expect(nextStep(over)).toBe(`${ann.name} wins the game! Choose “New game” to play again.`);
+    expect(nextStep(over)).toBe(`${ann.name} wins the game!`);
   });
 
   it("asks before bankruptcy, saying who gets the property", () => {
