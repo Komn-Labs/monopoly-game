@@ -1,4 +1,6 @@
-# Project guide for Claude
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 A multiplayer, browser-based property-trading board game (genre: dice, buying,
 rent, trading). Our own game: invent names, wording and art; never copy an
@@ -12,17 +14,41 @@ existing game's names, cards or look. The final game name isn't chosen yet
   write), **How** (notes, where written) and **Achieve** (how we check it).
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**: how the system works
   (state, actions, events, rules, randomness, tests). Read before changing code.
+- **[SPEC.md](SPEC.md)**: detailed specs. Read Part 2 (online design and
+  hosting) before any server or online work.
 
 ## Layout and commands
 
 ```
 shared/  @game/shared  Game engine: all rules, pure TypeScript, no UI or network
 client/  @game/client  React + Vite screen (http://localhost:5173)
-server/  @game/server  Express + Socket.IO (port 3001); online play comes in Phase 6
+server/  @game/server  Express + Socket.IO (port 3001); relays moves for online play (Phase 6)
 ```
 
 `npm run dev` (server and client) · `npm test` · `npm run typecheck` · `npm run build`
 · `npm run check:rules` · `npm run check:games` (the game checker, below)
+
+Node 24. There is no linter; `npm run typecheck` is the static check.
+
+- One engine test: `npx -w @game/shared vitest run src/rules/rent.test.ts -t "station"`
+- One screen test file: `npm run test -w @game/client -- src/game/log.test.ts`
+- Watch mode: `npm run test:watch -w @game/shared` (or `@game/client`)
+
+## How it fits together
+
+- `applyAction` returns `{ state, events }`. Each action is an entry in `RULES`
+  (`shared/src/applyAction.ts`): allowed stages, check, run. After every action
+  it also releases prisoners whose fine is now paid and cancels impossible trade
+  offers.
+- A new action also needs a label in `ACTION_LABELS`, and a decision on whether
+  a debt blocks it (`WAITS_FOR_DEBT`; forgetting this is not a type error).
+- The screen keeps the engine's state (the truth) apart from a view that replays
+  events one at a time. A new event needs handling in `client/src/game/`
+  (`eventQueue.ts`, `describeEvent.ts`) as well as in the game checker.
+- A change to the shape of `GameState` needs a higher `SAVE_VERSION`
+  (`client/src/game/useLocalGame.ts`).
+- `shared/` has no build step: the other packages import its TypeScript source,
+  and relative imports end in `.js`.
 
 ## Rules that keep the design sound
 
@@ -36,8 +62,10 @@ server/  @game/server  Express + Socket.IO (port 3001); online play comes in Pha
    `player.cash +=` anywhere else.
 4. **All randomness comes from the game's own generator** (`state.rng`, via
    `rollGameDice`, `nextRandom`, `shuffle`). Never use `Math.random()` in rules.
-5. **`state.rng` and `state.decks` are secret** (they predict dice and cards).
-   The server must strip them before sending state to players (step 6.3).
+5. **Online, every browser runs the game; the server never runs rules**
+   (SPEC.md Part 2; not built yet). The server orders moves, says who sent each
+   one and supplies random values. Today `state.rng` and `state.decks` still
+   predict dice and cards.
 6. Keep `shared/` free of browser and Node APIs (its tsconfig has no DOM or
    Node types; e.g. use `clonePlain`, not `structuredClone`).
 

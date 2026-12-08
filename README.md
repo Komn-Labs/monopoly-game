@@ -14,12 +14,14 @@ npm workspaces monorepo, TypeScript throughout:
 
 ```
 shared/   @game/shared  Game engine: rules, types, board data, socket event types (no UI, no network)
-server/   @game/server  Node + Express + Socket.IO; owns the game state, validates every action
+server/   @game/server  Node + Express + Socket.IO; passes moves between players (online play, not built yet)
 client/   @game/client  React + Vite UI: lobby, room, board
 ```
 
-The server is authoritative: clients send what the player wants to do, the
-server runs it through the shared engine and broadcasts the new state.
+Today a game is played on one shared screen and runs in the browser. The plan
+for online play is that every player's browser runs the shared engine, while the
+server passes the moves around and never runs the rules (see
+[SPEC.md](SPEC.md), Part 2).
 
 ## Commands
 
@@ -29,15 +31,15 @@ Run from the repo root:
 | ------------------- | --------------------------------------------------------------- |
 | `npm install`       | Install all workspaces                                          |
 | `npm run dev`       | Server on :3001 and client on http://localhost:5173 (proxied)   |
-| `npm test`          | Engine unit tests (Vitest)                                      |
+| `npm test`          | Engine and screen tests (Vitest)                                 |
 | `npm run typecheck` | Type-check all packages                                         |
 | `npm run build`     | Build `server/dist` and `client/dist`                           |
 | `npm start`         | Run the built server                                            |
 
 ## Status
 
-Phase 1 (game engine) is done: all the rules for a turn (dice, moving, buying,
-rent, tax, jail, cards) are built and tested in `shared/`. The browser still
-shows the board with a dice demo; Phase 2 connects the screen to the engine.
+A whole game can be played on one screen, from setup to the results page:
+buying, rent, building, mortgages, auctions, trading, debts, bankruptcy and
+winning. Online play is not built yet.
 See [ROADMAP.md](ROADMAP.md) for the full plan and progress, and
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code works.
