@@ -23,12 +23,12 @@ How we get from today's board demo to a finished online multiplayer game.
 1. **Local first.** Build the full game so it can be played in one browser by
    taking turns ("hot-seat"). That gives fast feedback on the interface and the
    rules, with no networking.
-2. **Then online.** Move the same engine onto the server. The server runs the
-   game and checks every move; browsers only send what the player wants to do
-   and show the result.
+2. **Then online.** Every player's browser runs the same engine. The server
+   passes the moves around in order and never runs the rules
+   ([SPEC.md](SPEC.md), Part 2).
 3. **Rules live in one place.** All game rules go in `shared/` as plain
-   functions: `applyAction(state, playerId, action) → new state + events`. The local game
-   and the server both use it, and every rule has a unit test.
+   functions: `applyAction(state, playerId, action) → new state + events`. Local
+   and online games both use it, and every rule has a unit test.
 
 **Sizes:** S = an evening or two · M = about a week · L = more than a week
 
@@ -708,11 +708,11 @@ with Play again, Change players and Look at the board.
   (`anyPlayer` in `applyAction.ts`). The turn's own actions stay locked until
   the auction is closed.
 - **The engine has no clock.** "A few seconds without a new bid" is the
-  caller's job: the screen (4.2) now, the server (6.3, with the turn timer in
-  6.6) later runs the countdown and sends `{ type: "closeAuction" }` when it
-  runs out; every new `bidPlaced` event restarts it. Until the server owns the
-  clock, any player may send `closeAuction`; 6.3 must accept it only from the
-  server's own timer, or one player could close an auction early.
+  caller's job: the screen (4.2) now runs the countdown and sends
+  `{ type: "closeAuction" }` when it runs out; every new `bidPlaced` event
+  restarts it. Any player may send `closeAuction`. Who runs the clock online is
+  an open question (SPEC.md Part 2, G): if any browser may close an auction, one
+  player could close it early.
 - **Bidding rules** (`AUCTION_MIN_BID` $2, `AUCTION_MIN_RAISE` $2, in
   `config.ts`; $10 until 4.2b): the first bid is at least $2, each next one at least $2 more
   than the highest; a bid can't be more than the bidder's cash (no bidding into
@@ -1151,14 +1151,17 @@ with Play again, Change players and Look at the board.
 - [ ] **6.2 Message types**
   - Build: typed Socket.IO events for rooms and game actions in `shared/src/events.ts`.
   - Achieve: client and server can't send each other wrong messages without a type error.
-- [ ] **6.3 Server runs the game**
-  - Build: the client sends an action; the server checks it's that player's turn,
-    runs `applyAction`, and sends the new state and events to everyone in the room.
-    Each game gets a strong random seed (`crypto.randomUUID()`). The state's `rng`
-    and `decks` fields are **removed before sending**: anyone who sees them can
-    predict every roll and every card.
-  - Achieve: actions sent by the wrong player or at the wrong time are rejected;
-    no message sent to players contains `rng` or `decks`.
+- [ ] **6.3 Server passes moves** (see SPEC.md Part 2, C)
+  - Build: a browser sends a move; the server adds who sent it (from the
+    connection), its order number and a fresh random value, and sends it to
+    everyone in the room, including the sender. Every browser applies the moves
+    in order with `applyAction`. The server never runs the rules.
+  - How: dice come from the move's random value (proposed), and a card is picked
+    when it is drawn instead of from a shuffled deck (proposed: change the card
+    rules before this step), so no browser can predict either.
+  - Achieve: all browsers show the same game after every move (an automatic
+    test); a move by the wrong player or at the wrong time is rejected by every
+    browser and changes nothing.
 - [ ] **6.4 Client online mode**
   - Build: a `useOnlineGame` hook that works like `useLocalGame`, so the game
     screens need no changes. Online, a trade offer also shows live who is

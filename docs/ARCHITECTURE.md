@@ -1,19 +1,20 @@
 # How the system works
 
 The state of the code during Phase 5 (game engine done, the browser runs it
-for local play; auctions, trading, debts, bankruptcy and winning work; the end
-screen is next). Update this file when the design changes.
+for local play; auctions, trading, debts, bankruptcy, winning and the results
+page work). Update this file when the design changes.
 
 ## The three parts
 
 | Package | Folder | Job | Status |
 | --- | --- | --- | --- |
-| `@game/shared` | `shared/` | The game engine: every rule, plus types shared by client and server | Phase 1 done; building from 3.1 |
-| `@game/client` | `client/` | The screen (React + Vite) | Local hot-seat game on the real engine (Phase 2 done) |
-| `@game/server` | `server/` | Online play (Express + Socket.IO) | Only a connection check; Phase 6 runs games |
+| `@game/shared` | `shared/` | The game engine: every rule, plus types shared by client and server | In use; grows with each step |
+| `@game/client` | `client/` | The screen (React + Vite) | Local hot-seat game on the real engine |
+| `@game/server` | `server/` | Online play (Express + Socket.IO) | Only a connection check; in Phase 6 it passes moves and runs no rules |
 
-Rules are written once, in `shared/`. The browser (local play) and the server
-(online play) both run the same engine, so they can't disagree.
+Rules are written once, in `shared/`, and run in the browser. Online (planned,
+[SPEC.md](../SPEC.md) Part 2), every player's browser applies the same moves in
+the same order with the same engine, so they agree.
 
 ## The core idea: state + action → new state + events
 
@@ -112,8 +113,8 @@ awaitingRoll ──roll──► move and land
 
 During the `auction` stage (`{ tileIndex, highBid, highBidderId }`) nobody
 rolls, buys or builds; any player still in the game may `bid` or `closeAuction`.
-The engine has no clock: whoever runs the countdown (the screen now, the server
-later) sends `closeAuction` when it runs out.
+The engine has no clock: whoever runs the countdown (the screen now; not yet
+decided for online play) sends `closeAuction` when it runs out.
 
 ### Trade offers wait beside the turn
 
@@ -422,4 +423,4 @@ words what stands on a tile for labels and tooltips.
 
 ## Known gaps (planned)
 
-- Until the server runs the auction countdown (Phase 6), any player may send `closeAuction`.
+- Any player may send `closeAuction`. Who runs the countdown online is an open question (SPEC.md Part 2, G).
