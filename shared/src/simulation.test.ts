@@ -8,6 +8,7 @@ import { groupTiles } from "./index.js";
 import {
   checkState,
   checkStep,
+  fullGamePlans,
   missingFeatures,
   playGame,
   replayGame,
@@ -37,12 +38,37 @@ describe("random games", () => {
   });
 });
 
+describe("full games", () => {
+  // A few of the games `npm run check:full` plays: 2, 3 and 4 players, one of each rule set.
+  const runs = fullGamePlans("vitest", 3).map((plan) => playGame(plan));
+
+  it.each(runs.map((run) => [run.plan.name, run] as const))("%s: ends with a winner", (_name, run) => {
+    expect(run.problems).toEqual([]);
+    expect(run.state.status).toBe("finished");
+    expect(run.state.players.filter((p) => !p.bankrupt).map((p) => p.id)).toEqual([run.state.winnerId]);
+  });
+
+  it("lose players only when they run out of money", () => {
+    for (const run of runs) expect(run.seen.get("wentBankrupt:withoutDebt")).toBeUndefined();
+  });
+
+  it("cover every player count and rule set", () => {
+    const plans = fullGamePlans("vitest", 15);
+    expect(new Set(plans.map((p) => `${p.players} ${JSON.stringify(p.settings)}`)).size).toBe(15);
+  });
+});
+
 describe("the checker", () => {
   const plan = plans.find((p) => p.sets)!;
   const brown = groupTiles("brown");
 
   it("accepts a fresh game", () => {
     expect(checkState(startGame(plan))).toEqual([]);
+  });
+
+  it("reports a full game that has no winner", () => {
+    const run = playGame(fullGamePlans("vitest", 1, 3)[0]!);
+    expect(run.problems.map((p) => p.message)).toEqual(["No winner after 3 turns"]);
   });
 
   it("finds buildings that break the rules", () => {

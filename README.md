@@ -33,6 +33,8 @@ Run from the repo root:
 | `npm run dev`       | Server on :3001 and client on http://localhost:5173 (proxied)   |
 | `npm test`          | Engine and screen tests (Vitest)                                 |
 | `npm run typecheck` | Type-check all packages                                         |
+| `npm run check:games` | Play random games and check every action                     |
+| `npm run check:full` | Play 100 games to a winner (a few minutes)                      |
 | `npm run build`     | Build `server/dist` and `client/dist`                           |
 | `npm start`         | Run the built server                                            |
 

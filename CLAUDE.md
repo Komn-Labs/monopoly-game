@@ -27,6 +27,7 @@ server/  @game/server  Express + Socket.IO (port 3001); relays moves for online 
 
 `npm run dev` (server and client) · `npm test` · `npm run typecheck` · `npm run build`
 · `npm run check:rules` · `npm run check:games` (the game checker, below)
+· `npm run check:full` (100 games to a winner, about 3½ minutes)
 
 Node 24. There is no linter; `npm run typecheck` is the static check.
 
@@ -97,13 +98,18 @@ that start with colour sets) and checks every action: money against `payment`
 events, the state's rules (buildings even and on whole sets, jail, decks, …),
 that each event matches what changed, that rent equals `rentQuote`, that nobody
 is stuck, that the screen's playback ends on the engine's state, and that a
-game replays exactly from its seed. It takes about a second and prints a
+game replays exactly from its seed. It takes about 15 s and prints a
 report; on a problem it names the game, the action and a command to repeat it.
-`--rounds 30` plays 30 times as many games (about 40 s), `--verbose` lists
+`--rounds 30` plays 30 times as many games (several minutes), `--verbose` lists
 every feature, `--only "colour sets"` runs some games.
 
+`npm run check:full` (`--full 100`) plays full games instead, from an ordinary
+start until someone wins; a game with no winner is a problem. Their players play
+to win and never give up. Neither the hook nor CI runs it: run it after changing
+rules about money, rent, building, debts, bankruptcy or winning.
+
 A **pre-commit hook** (`.githooks/pre-commit`) runs the project rules,
-typecheck, tests and the game check, about 4 s, and stops the commit if any
+typecheck, tests and the game check, about 30 s, and stops the commit if any
 fails. `npm install` turns it on (`git config core.hooksPath .githooks`). CI
 runs the same checks, so `--no-verify` doesn't get a change merged.
 

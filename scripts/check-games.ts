@@ -8,10 +8,16 @@
  * from its seed. Then checks every feature happened at least once.
  * Exits with 1 if anything is wrong. The pre-commit hook and CI run it.
  *
+ * With `--full <n>` (`npm run check:full` plays 100) it plays n full games
+ * instead, each from an ordinary start until someone wins, with the same checks
+ * on every action. A game without a winner is a problem. It takes some
+ * minutes, so the pre-commit hook and CI don't run it.
+ *
  * Options:
  *   --seed <text>   different dice and choices (default "check")
  *   --rounds <n>    play the standard games n times, each with its own seed (default 1)
- *   --turns <n>     turns per game (default 400)
+ *   --turns <n>     turns per game (default 400; for full games, the most allowed)
+ *   --full <n>      play n full games to a winner instead of the standard games
  *   --only <text>   only games whose name contains this, e.g. --only "colour sets"
  *   --verbose       list every feature with how often it happened
  */
@@ -20,6 +26,7 @@ import { applyEventToView, viewDifferences } from "../client/src/game/eventQueue
 import {
   FEATURES,
   NOT_YET_POSSIBLE,
+  fullGamePlans,
   missingFeatures,
   playGame,
   replayGame,
@@ -33,15 +40,17 @@ const { values: options } = parseArgs({
   options: {
     seed: { type: "string", default: "check" },
     rounds: { type: "string", default: "1" },
-    turns: { type: "string", default: "400" },
+    turns: { type: "string" },
+    full: { type: "string" },
     only: { type: "string" },
     verbose: { type: "boolean", default: false },
   },
 });
 const rounds = Number(options.rounds);
-const turns = Number(options.turns);
-if (!(rounds >= 1 && turns >= 1)) {
-  console.error("--rounds and --turns must be at least 1");
+const turns = options.turns === undefined ? undefined : Number(options.turns);
+const full = options.full === undefined ? undefined : Number(options.full);
+if (!(rounds >= 1 && (turns ?? 1) >= 1 && (full ?? 1) >= 1)) {
+  console.error("--rounds, --turns and --full must be at least 1");
   process.exit(2);
 }
 
@@ -55,7 +64,7 @@ const started = performance.now();
 const runs: GameRun[] = [];
 for (let round = 1; round <= rounds; round++) {
   const seed = rounds === 1 ? options.seed : `${options.seed}-${round}`;
-  for (const plan of standardPlans(seed, turns)) {
+  for (const plan of full ? fullGamePlans(seed, full, turns) : standardPlans(seed, turns)) {
     if (options.only && !plan.name.includes(options.only)) continue;
     runs.push(playGame(plan, screenPlayback));
   }
@@ -78,30 +87,57 @@ const seconds = ((performance.now() - started) / 1000).toFixed(1);
 const total = (pick: (run: GameRun) => number) => runs.reduce((sum, run) => sum + pick(run), 0);
 const count = (n: number) => n.toLocaleString("en-US");
 const failedRuns = runs.filter((run) => run.problems.length > 0);
-const missing = failedRuns.length > 0 ? [] : missingFeatures(runs);
+// Full games are there to reach a winner; only the standard games must show every feature.
+const missing = full || failedRuns.length > 0 ? [] : missingFeatures(runs);
 
 console.log(
   `Game check: ${runs.length} games, ${count(total((r) => r.steps.length))} actions, ` +
-    `${count(total((r) => Math.min(r.state.turn.number - 1, r.plan.turns)))} turns (${seconds} s)\n`,
+    `${count(total((r) => Math.min(r.state.turn.number - 1, r.plan.turns)))} turns (${seconds} s)`,
 );
 
-for (const run of runs) {
-  const mark = run.problems.length > 0 ? "✗" : "✓";
-  const turnsPlayed = Math.min(run.state.turn.number - 1, run.plan.turns);
-  console.log(`  ${mark} ${run.plan.name.padEnd(38)} ${String(turnsPlayed).padStart(4)} turns ${String(run.steps.length).padStart(6)} actions`);
-}
-
+const turnsPlayed = (run: GameRun) => Math.min(run.state.turn.number - 1, run.plan.turns);
 const problems: string[] = [];
 const seen = new Map<string, number>();
 for (const run of runs) for (const [key, n] of run.seen) seen.set(key, (seen.get(key) ?? 0) + n);
-const featureCount = [...FEATURES.keys()].filter((key) => seen.has(key)).length;
-console.log(`\nFeatures: ${featureCount} of ${FEATURES.size} happened`);
-for (const [key, description] of FEATURES) {
-  const n = seen.get(key) ?? 0;
-  const later = NOT_YET_POSSIBLE.get(key);
-  if (later && n === 0) console.log(`  · ${description} (${key}): not possible yet, ${later}`);
-  else if (options.verbose) console.log(`  ${n > 0 ? "✓" : "✗"} ${description.padEnd(44)} ${String(n).padStart(7)}  (${key})`);
+const won = runs.filter((run) => run.state.status === "finished");
+
+/** Winners of the full games: how long they took, and which seat won. */
+function reportFullGames(): void {
+  console.log("  Players  games  won  turns (middle, longest)  wins by seat");
+  for (const players of [...new Set(runs.map((run) => run.plan.players))].sort()) {
+    const games = runs.filter((run) => run.plan.players === players);
+    const finished = games.filter((run) => run.state.status === "finished");
+    const lengths = finished.map(turnsPlayed).sort((a, b) => a - b);
+    const seats = Array.from({ length: players }, (_, i) => finished.filter((run) => run.state.winnerId === `p${i + 1}`).length);
+    console.log(
+      `  ${String(players).padStart(7)} ${String(games.length).padStart(6)} ${String(finished.length).padStart(4)}` +
+        `  ${String(lengths[Math.floor(lengths.length / 2)] ?? "–").padStart(8)}, ${String(lengths.at(-1) ?? "–").padStart(7)}       ${seats.join(" / ")}`,
+    );
+  }
+  console.log(
+    `\nBankruptcies: ${count(seen.get("wentBankrupt:toPlayer") ?? 0)} to a player, ` +
+      `${count(seen.get("wentBankrupt:toBank") ?? 0)} to the bank (${count(seen.get("wentBankrupt:withoutDebt") ?? 0)} while owing nothing)`,
+  );
 }
+
+function reportStandardGames(): void {
+  for (const run of runs) {
+    const mark = run.problems.length > 0 ? "✗" : "✓";
+    console.log(`  ${mark} ${run.plan.name.padEnd(38)} ${String(turnsPlayed(run)).padStart(4)} turns ${String(run.steps.length).padStart(6)} actions`);
+  }
+  const featureCount = [...FEATURES.keys()].filter((key) => seen.has(key)).length;
+  console.log(`\nFeatures: ${featureCount} of ${FEATURES.size} happened`);
+  for (const [key, description] of FEATURES) {
+    const n = seen.get(key) ?? 0;
+    const later = NOT_YET_POSSIBLE.get(key);
+    if (later && n === 0) console.log(`  · ${description} (${key}): not possible yet, ${later}`);
+    else if (options.verbose) console.log(`  ${n > 0 ? "✓" : "✗"} ${description.padEnd(44)} ${String(n).padStart(7)}  (${key})`);
+  }
+}
+
+console.log(`Winners: ${won.length} of ${runs.length} games ended with one\n`);
+if (full) reportFullGames();
+else reportStandardGames();
 for (const [key, later] of NOT_YET_POSSIBLE) {
   if (seen.has(key)) problems.push(`${key} happened, so it is possible now: remove it from NOT_YET_POSSIBLE (${later})`);
 }
@@ -114,7 +150,8 @@ for (const run of failedRuns) {
       : "before acting";
     problems.push(
       `${run.plan.name}, action ${problem.actionNumber} (turn ${problem.turn}, ${what}):\n      ${problem.message}\n` +
-        `      Again: npm run check:games -- --seed "${options.seed}" --only "${run.plan.name}"${rounds > 1 ? ` --rounds ${rounds}` : ""}`,
+        `      Again: npm run check:games -- --seed "${options.seed}" --only "${run.plan.name}"${rounds > 1 ? ` --rounds ${rounds}` : ""}` +
+        `${full ? ` --full ${full}` : ""}${turns ? ` --turns ${turns}` : ""}`,
     );
   }
 }
