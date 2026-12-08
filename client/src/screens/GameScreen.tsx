@@ -83,7 +83,8 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           <p className="turn">
             <span className="turn__dot" style={{ background: current.color }} />
             <span>
-              <strong>{current.name}</strong>’s turn
+              <strong>{current.name}</strong>
+              {view.status === "finished" ? " wins the game" : "’s turn"}
             </span>
           </p>
         )}

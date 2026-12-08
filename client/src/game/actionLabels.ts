@@ -77,6 +77,8 @@ export function jailPrompt(player: Player): string {
 export function nextStep(state: GameState): string {
   const player = getCurrentPlayer(state);
   const { stage, doublesCount } = state.turn;
+  // The winner is left as the current player.
+  if (state.status === "finished") return `${player.name} wins the game! Choose “New game” to play again.`;
   if (mustPayFirst(state, player.id)) {
     return canRaiseMoney(state, player)
       ? `You owe ${owedText(state, player.id)}. Click your properties to sell houses or mortgage, or trade, before you play on.`

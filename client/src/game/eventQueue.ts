@@ -129,6 +129,15 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
         if (!event.creditorId) Object.assign(property, { buildings: 0, mortgaged: false });
       }
       next.debts = next.debts.filter((d) => d.from !== event.playerId && d.to !== event.playerId);
+      next.outOrder.push(event.playerId);
+      break;
+    }
+    case "gameOver": {
+      next.status = "finished";
+      next.winnerId = event.winnerId;
+      // The winner is left as the current player.
+      const index = next.players.findIndex((p) => p.id === event.winnerId);
+      if (index >= 0) next.currentPlayerIndex = index;
       break;
     }
     case "wentOnHoliday":
@@ -185,6 +194,9 @@ export function viewDifferences(view: GameState, truth: GameState): string[] {
     if (seen !== real) diffs.push(`${what}: view ${String(seen)}, engine ${String(real)}`);
   };
 
+  note("status", view.status, truth.status);
+  note("winner", view.winnerId, truth.winnerId);
+  note("out order", view.outOrder.join(), truth.outOrder.join());
   note("current player", view.currentPlayerIndex, truth.currentPlayerIndex);
   note("Holiday pot", view.holidayPot, truth.holidayPot);
   note("waiting offers", JSON.stringify(view.offers), JSON.stringify(truth.offers));

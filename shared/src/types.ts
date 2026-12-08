@@ -106,6 +106,12 @@ export interface TurnState {
 
 export type GameStatus = "playing" | "finished";
 
+/** Everyone's estimated chance of winning at one moment: one number (0 to 1) per player, in player order. */
+export interface ChancePoint {
+  turn: number;
+  chances: number[];
+}
+
 export interface GameState {
   status: GameStatus;
   settings: GameSettings;
@@ -130,7 +136,12 @@ export interface GameState {
    * goes to their debts at once.
    */
   debts: Debt[];
+  /** Set once the game is finished: the last player left. */
   winnerId: PlayerId | null;
+  /** Players who have gone bankrupt, the first to go out first. */
+  outOrder: PlayerId[];
+  /** One point when the game is created, one at each turn's start and one when it ends. */
+  history: ChancePoint[];
   /**
    * The game's random number generator (dice, card shuffles).
    * SECRET: anyone who sees it can predict every future roll. The server must

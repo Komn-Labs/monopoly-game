@@ -162,7 +162,9 @@ describe("declaring bankruptcy", () => {
   });
 
   it("is refused to the last player left", () => {
-    const state = play(newGame(2), declare).state;
+    const state = newGame(2);
+    state.players[0]!.bankrupt = true;
+    state.currentPlayerIndex = 1;
 
     expect(actionRejection(state, "p2", declare)?.reason).toBe("You are the last player in the game");
   });

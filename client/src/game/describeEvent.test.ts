@@ -173,6 +173,11 @@ describe("describeEvent", () => {
       expect(gone(b.id, [])).toBe(`${a.name} went bankrupt`);
     });
 
+    it("names the winner", () => {
+      const winner = state.players[1]!;
+      expect(text({ type: "gameOver", winnerId: winner.id })).toBe(`${winner.name} wins the game!`);
+    });
+
     it("leaves the cash payment to that sentence", () => {
       expect(text({ type: "payment", from: state.players[0]!.id, to: "bank", amount: 5, reason: "bankruptcy" })).toBeUndefined();
     });

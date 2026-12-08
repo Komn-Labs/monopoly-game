@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 7 December 2026.* **41 of 70 steps done.**
+*Updated 7 December 2026.* **42 of 70 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -105,9 +105,12 @@ How we get from today's board demo to a finished online multiplayer game.
   player who can't pay in full pays what they have and owes the rest, shown
   below $0; they raise it on their own turn before playing on. **5.2** done: a
   player can declare bankruptcy and leave the game; their property goes to the
-  player they owe, or back to the bank. 396 engine and 220 screen tests pass.
-- 🔜 **Next: 5.3 Winning (engine).** Phase 6 is built alongside by a second
-  developer.
+  player they owe, or back to the bank. **5.3** done: the last player left
+  wins, and the game records each player's estimated win chance turn by turn.
+  419 engine and 223 screen tests pass.
+- 🔜 **Next: 5.4 Debt and winner screens** (the end screen in
+  [SPEC.md](SPEC.md)). Phase 6 is built alongside by a second developer;
+  read SPEC.md Part 2 first, which changes its design.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -158,6 +161,8 @@ browser, so a refresh keeps them; "New game" goes back to the setup screen
 with the same players filled in. A player who can't pay in full shows below
 $0 and raises the money on their turn before playing on, or declares
 bankruptcy (a link under the buttons, which asks first) and leaves the game.
+When one player is left the game is over and the board says who won (the full
+end screen comes in 5.4).
 
 ## Overview
 
@@ -168,7 +173,7 @@ bankruptcy (a link under the buttons, which asks first) and leaves the game.
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
-| 5 | Debt, bankruptcy, winning | M | 2 / 5 | **Full game playable locally** 🎉 |
+| 5 | Debt, bankruptcy, winning | M | 3 / 5 | **Full game playable locally** 🎉 |
 | 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
 | 8 | Polish | M | 0 / 6 | Looks and feels finished |
@@ -1089,14 +1094,30 @@ bankruptcy (a link under the buttons, which asks first) and leaves the game.
     that asks first. It isn't offered from the Buy window.
   - Until 5.3 the last player left simply keeps playing.
   - Achieve: tested for both cases.
-- [ ] **5.3 Winning (engine)**
-  - Build: the last player left wins. Optional turn or time limit: the player
-    worth the most wins.
+- [x] **5.3 Winning (engine)**
+  - Build: the last player left wins. There is no turn or time limit (the
+    owner's decision; see [SPEC.md](SPEC.md) Part 1, sections 1 to 4).
+  - How:
+    - The last bankruptcy sets `status: "finished"` and `winnerId`, sends a
+      `gameOver` event and cancels waiting offers. The turn doesn't pass; the
+      winner is left as the current player. The winner may still owe.
+    - `outOrder` records who went out; `finalPlaces` gives 1st to last.
+    - `totalValue`: cash, tiles at price (half if mortgaged), buildings at
+      cost, less debts.
+    - `winChances`: each player's share of total value plus the rent expected
+      from the others over 5 laps (an estimate; `RENT_LAPS` can be tuned).
+    - `history`: one point of win chances at the start, at each turn and at
+      the end, for the graph in 5.4.
+    - `rules/winning.ts`. Saved games from before this step are dropped.
+  - Done early for the screen (the rest is 5.4): the board and the line under
+    it name the winner.
   - Achieve: tested.
 - [ ] **5.4 Debt and winner screens**
-  - Build: "raise $X" warning with sell and mortgage shortcuts; a winner screen
-    with a Play again button and the game log (kept during play but hidden
-    since 3.6: `panels/GameLog.tsx`, `log` from `useLocalGame`).
+  - Build: "raise $X" warning with sell and mortgage shortcuts; the end screen
+    of [SPEC.md](SPEC.md) Part 1, sections 5 and 6: winner, places, money and
+    property, win chance graph, the whole game log (kept during play but hidden
+    since 3.6: `panels/GameLog.tsx`, `log` from `useLocalGame`), and the
+    buttons Play again, Change players and Look at the board.
   - Achieve: a game can be played from start to finish in the browser.
 - [ ] **5.5 Full game simulation**
   - Build: a test that plays random full games until someone wins.
@@ -1266,6 +1287,7 @@ These are the defaults we plan to use. The ones marked *setting* can be changed 
 | Three doubles in a row | Go to jail |
 | Can't afford a payment | Pay what you have and owe the rest (shown below $0); raise it on your own turn before playing on, by selling houses, mortgaging or trading. Money you receive goes to the debt first. Or declare bankruptcy |
 | Bankruptcy | On your own turn. Owing a player: only with nothing left to sell or mortgage, and that player gets your properties (mortgages stay). Otherwise at any time: properties become unowned. Jail cards are cancelled |
+| Winning | The last player left wins, even while owing. No turn or time limit |
 | Building | Even building across a set; limit on total houses and hotels: off |
 | Mortgage | Get 50% of the price; pay back 55% |
 | Selling buildings | Half the house cost |

@@ -1,5 +1,6 @@
 import type { GameEvent } from "../actions.js";
 import type { GameState } from "../types.js";
+import { recordChances } from "./winning.js";
 
 /** Index of the next player still in the game, after the current one. */
 export function nextActivePlayerIndex(state: GameState): number {
@@ -35,6 +36,7 @@ export function endTurn(state: GameState): GameEvent[] {
     rollAgain: false,
     stage: { type: "awaitingRoll" },
   };
+  recordChances(state);
   const next = state.players[state.currentPlayerIndex]!;
   return [...events, { type: "turnStarted", playerId: next.id, turnNumber: state.turn.number }];
 }

@@ -221,7 +221,9 @@ export type GameEvent =
    * kept), or with null back to the bank, unowned and with no houses. Their
    * jail cards went back to the decks, and debts from and to them are gone.
    */
-  | { type: "wentBankrupt"; playerId: PlayerId; creditorId: PlayerId | null; tiles: number[] };
+  | { type: "wentBankrupt"; playerId: PlayerId; creditorId: PlayerId | null; tiles: number[] }
+  /** The last player left won: the game is over. It follows the `wentBankrupt` that ended it. */
+  | { type: "gameOver"; winnerId: PlayerId };
 
 /** Why an action was refused. */
 export type RejectionCode =
