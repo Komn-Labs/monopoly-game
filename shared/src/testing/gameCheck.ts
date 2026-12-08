@@ -513,6 +513,11 @@ export interface GamePlan {
    * two each own a station to mortgage, the third owns nothing.
    */
   jailed?: boolean;
+  /**
+   * A full game, which must end with a winner within `turns`. Its players play
+   * to win (see `randomAction`), so someone leaves only by running out of money.
+   */
+  toWin?: boolean;
 }
 
 const HOUSE_RULES: Partial<GameSettings> = { holidayPot: true, collectRentInJail: false, doubleRentOnFullSet: false };
@@ -552,6 +557,27 @@ export function standardPlans(seed: string, turns = 400): GamePlan[] {
     sets: ["brown", "lightBlue", "pink", "orange", "darkBlue"],
   });
   return plans.map((plan) => ({ ...plan, seed: `${seed}/${plan.name}` }));
+}
+
+/** Far more turns than a full game needs (the longest of the first 100 took about 5,100). */
+const FULL_GAME_TURNS = 10_000;
+
+/**
+ * `games` full games, each from an ordinary start to a winner: 2 to 6 players
+ * in turn, with the standard rules, the house rules and without auctions.
+ */
+export function fullGamePlans(seed: string, games: number, turns = FULL_GAME_TURNS): GamePlan[] {
+  const rules: { name: string; settings?: Partial<GameSettings> }[] = [
+    { name: "" },
+    { name: " · house rules", settings: HOUSE_RULES },
+    { name: " · no auctions", settings: { auctions: false } },
+  ];
+  return Array.from({ length: games }, (_, i) => {
+    const players = 2 + (i % 5);
+    const { name: rule, settings } = rules[i % rules.length]!;
+    const name = `full ${i + 1} · ${players} players${rule}`;
+    return { name, seed: `${seed}/${name}`, players, turns, settings, toWin: true };
+  });
 }
 
 /** The plan's game before its first action. */
@@ -643,16 +669,26 @@ function randomOffer(state: GameState, fromId: PlayerId, toId: PlayerId, random:
  * type from `availableActions` (only those `wanted`), then, for a tile action,
  * one of its tiles, and for an answer, one of its offers. Null when nothing is
  * allowed.
+ *
+ * With `toWin` the player plays to win: they build when they can, sell and
+ * mortgage only while they owe, buy what they can afford and never give up
+ * (bankruptcy only when nothing else is left). Without it, choices are much
+ * wilder, which reaches more of the rules but rarely finishes a game fairly.
  */
 export function randomAction(
   state: GameState,
   playerId: PlayerId,
   random: () => number,
   wanted: (type: GameActionType) => boolean = () => true,
+  toWin = false,
 ): GameAction | null {
   const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
   let types = availableActions(state, playerId).filter(wanted);
   if (types.length === 0) return null;
+  if (toWin && owedBy(state, playerId) === 0) {
+    const sensible = types.filter((t) => t !== "sellBuilding" && t !== "mortgage" && t !== "decline" && t !== "declareBankruptcy");
+    if (sensible.length > 0) types = sensible.includes("build") ? ["build"] : sensible;
+  }
   // Offers and counter-offers are rarer than other choices, or trades would swamp the games.
   // A player raising money tries trading far more often than usual.
   const raising = state.players[state.currentPlayerIndex]?.id === playerId && mustRaise(state);
@@ -660,7 +696,7 @@ export function randomAction(
   const others = types.filter((t) => t !== "declareBankruptcy" && !isTradeActionType(t));
   const choosing = state.turn.stage.type === "awaitingBuyDecision" || state.turn.stage.type === "awaitingTaxChoice";
   const housed = Object.values(state.properties).some((p) => p.owner === playerId && p.buildings > 0);
-  const quit = choosing ? QUIT_AT_CHOICE_CHANCE : housed ? QUIT_WITH_HOUSES_CHANCE : QUIT_CHANCE;
+  const quit = toWin ? 0 : choosing ? QUIT_AT_CHOICE_CHANCE : housed ? QUIT_WITH_HOUSES_CHANCE : QUIT_CHANCE;
   if (others.length > 0 && random() >= quit) {
     types = types.filter((t) => t !== "declareBankruptcy");
   }
@@ -694,7 +730,7 @@ export function randomAction(
  * then one of their two players answers or withdraws instead. Null when the
  * turn can't move on.
  */
-export function randomStep(state: GameState, random: () => number): Step | null {
+export function randomStep(state: GameState, random: () => number, toWin = false): Step | null {
   const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
   const debtorsOffer = mustRaise(state)
     ? state.offers.find((o) => o.from === state.players[state.currentPlayerIndex]!.id)
@@ -704,7 +740,7 @@ export function randomStep(state: GameState, random: () => number): Step | null 
     const offer = debtorsOffer ?? pick(state.offers);
     // The player answering acts far more often than the one who made the offer (who can only cancel).
     const playerId = random() < 0.85 ? offer.to : offer.from;
-    const action = randomAction(state, playerId, random, isOfferActionType);
+    const action = randomAction(state, playerId, random, isOfferActionType, toWin);
     if (action) return { playerId, action };
   }
   const current = state.players[state.currentPlayerIndex]!;
@@ -713,7 +749,7 @@ export function randomStep(state: GameState, random: () => number): Step | null 
   const actors = candidates.filter((p) => availableActions(state, p.id).some(onTurn));
   if (actors.length === 0) return null;
   const actor = pick(actors);
-  const action = randomAction(state, actor.id, random, onTurn);
+  const action = randomAction(state, actor.id, random, onTurn, toWin);
   return action && { playerId: actor.id, action };
 }
 
@@ -766,7 +802,7 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
   }
 
   while (state.turn.number <= plan.turns && state.status === "playing") {
-    const step = randomStep(state, () => nextRandom(choices));
+    const step = randomStep(state, () => nextRandom(choices), plan.toWin);
     if (!step) {
       const current = state.players[state.currentPlayerIndex]!.id;
       fail(null, `${current} has nothing to do while the game waits for ${state.turn.stage.type}`);
@@ -838,6 +874,9 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
       for (const message of problems) fail(step, message);
       break;
     }
+  }
+  if (plan.toWin && run.problems.length === 0 && state.status === "playing") {
+    fail(null, `No winner after ${plan.turns} turns`);
   }
   return run;
 }

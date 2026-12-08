@@ -396,7 +396,7 @@ words what stands on a tile for labels and tooltips.
   (the next dice will be exactly these; at most about 3 at once), `play(state,
   "roll", { type: "build", tileIndex: 1 }, …)` (fails the test on any
   rejection), `atStage`, `ownEverything`, `giveSet`, `turnActions` (available
-  actions without tile actions), `randomAction`, `deepFreeze`.
+  actions without tile actions), `deepFreeze`.
 - `client/src/**/*.test.ts(x)`: the replay helpers, log sentences, button
   states and results page helpers (`npm test` runs both packages).
 - **The game checker**, `shared/src/testing/gameCheck.ts`: plays whole random
@@ -417,8 +417,13 @@ words what stands on a tile for labels and tooltips.
   replays every action through the screen's `applyEventToView` and checks a
   game replays exactly from its seed, and prints a report. The pre-commit
   hook (`.githooks/pre-commit`) and CI run it.
-- `shared/src/simulation.test.ts` runs the same games inside `npm test`, plus
-  tests of the checker itself.
+- `npm run check:full` plays 100 **full games** (`fullGamePlans`) from an
+  ordinary start to a winner, with the same checks on every action. Their
+  players play to win (`randomAction` with `toWin`), so someone leaves only by
+  running out of money; a game with no winner is a problem. It takes minutes, so
+  the hook and CI don't run it.
+- `shared/src/simulation.test.ts` runs the standard games and three full games
+  inside `npm test`, plus tests of the checker itself.
 - Every rule has been checked by breaking it on purpose and seeing tests fail.
 
 ## Known gaps (planned)

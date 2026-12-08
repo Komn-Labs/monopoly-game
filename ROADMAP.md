@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 8 December 2026.* **43 of 70 steps done.**
+*Updated 8 December 2026.* **44 of 70 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -101,7 +101,7 @@ How we get from today's board demo to a finished online multiplayer game.
   offer pops up for the player it is made to, who can accept, decline, or
   change it and send it back, back and forth; a closed window is opened again
   from the list of waiting offers. 358 engine and 206 screen tests pass.
-- 🔨 **Phase 5, debt, bankruptcy and winning**: in progress. **5.1** done: a
+- 🔨 **Phase 5, debt, bankruptcy and winning**: all steps done; the milestone playtest is left. **5.1** done: a
   player who can't pay in full pays what they have and owes the rest, shown
   below $0; they raise it on their own turn before playing on. **5.2** done: a
   player can declare bankruptcy and leave the game; their property goes to the
@@ -110,8 +110,9 @@ How we get from today's board demo to a finished online multiplayer game.
   **5.4** done: a player who owes sees the turn buttons faded and their money
   flashes when they press one, and a won game has a full results page. After a
   playtest, leaving jail by fine, card or third roll now ends the turn.
-  426 engine and 242 screen tests pass.
-- 🔜 **Next: 5.5 Full game simulation**. Phase 6 is built alongside by a second
+  **5.5** done: `npm run check:full` plays 100 whole games to a winner with
+  no errors. 432 engine and 242 screen tests pass.
+- 🔜 **Next: the Phase 5 milestone** (the owner plays a full game). Phase 6 is built alongside by a second
   developer; read SPEC.md Part 2 first, which changes its design.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
@@ -1131,10 +1132,22 @@ with Play again, Change players and Look at the board.
     - `client/src/results/`, `screens/ResultsScreen.tsx`, `blockedByDebt` in
       `game/actionLabels.ts`. Saved games from before this step are dropped.
   - Achieve: a game can be played from start to finish in the browser.
-- [ ] **5.5 Full game simulation**
+- [x] **5.5 Full game simulation**
   - Build: a test that plays random full games until someone wins.
-  - How: extend the game checker (`npm run check:games`): games play until
-    someone wins instead of to a turn limit, and the report counts winners.
+  - How:
+    - `npm run check:full` plays 100 full games (2–6 players, standard and
+      house rules, with and without auctions), each from an ordinary start to
+      a winner, with the checker's checks on every action. The report counts
+      winners by player count and seat.
+    - Their players play to win (build when they can, sell and mortgage only
+      while they owe, never give up), so players leave only by running out of
+      money. The wilder standard games mostly ended because someone quit, and
+      without quitting many ran on past 5,000 turns.
+    - The standard games (`npm run check:games`) are unchanged: they are there
+      to reach every feature.
+    - Chosen while building, for the owner to confirm: it takes about 3½
+      minutes, so the pre-commit hook and CI don't run it. `npm test` plays
+      three full games.
   - Achieve: 100 random games finish with a winner and no errors.
 
 **Phase done when:**
