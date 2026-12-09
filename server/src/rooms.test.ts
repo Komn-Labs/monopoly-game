@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import { MAX_NAME_LENGTH, MAX_PLAYERS } from "@game/shared";
+import {
+  ROOM_CODE_ALPHABET,
+  ROOM_CODE_LENGTH,
+  RoomError,
+  RoomStore,
+  randomRoomCode,
+  type RoomErrorReason,
+} from "./rooms.js";
+
+/** A store with predictable ids (p1, p2, …) and codes (AAAA, BBBB, … unless given). */
+function makeStore(codes?: string[]): RoomStore {
+  let nextId = 1;
+  let nextCode = 0;
+  const defaultCodes = ROOM_CODE_ALPHABET.split("").map((letter) => letter.repeat(ROOM_CODE_LENGTH));
+  const list = codes ?? defaultCodes;
+  return new RoomStore({
+    makeId: () => `p${nextId++}`,
+    makeCode: () => list[nextCode++ % list.length]!,
+  });
+}
+
+function expectRoomError(run: () => unknown, reason: RoomErrorReason): void {
+  try {
+    run();
+  } catch (error) {
+    expect(error).toBeInstanceOf(RoomError);
+    expect((error as RoomError).reason).toBe(reason);
+    return;
+  }
+  expect.fail(`expected a RoomError "${reason}"`);
+}
+
+describe("room codes", () => {
+  it("are short and use only the easy-to-read letters", () => {
+    for (let i = 0; i < 200; i++) {
+      const code = randomRoomCode();
+      expect(code).toHaveLength(ROOM_CODE_LENGTH);
+      for (const char of code) expect(ROOM_CODE_ALPHABET).toContain(char);
+    }
+    expect(ROOM_CODE_ALPHABET).not.toMatch(/[IO0-9]/);
+  });
+
+  it("are never given to a second room while the first is open", () => {
+    const store = makeStore(["AAAA", "AAAA", "AAAA", "BBBB"]);
+    const first = store.create("Ana", 4).room;
+    const second = store.create("Ben", 4).room;
+    expect(first.code).toBe("AAAA");
+    expect(second.code).toBe("BBBB");
+  });
+
+  it("gives up when every code tried is taken", () => {
+    const store = makeStore(["AAAA"]);
+    store.create("Ana", 4);
+    expectRoomError(() => store.create("Ben", 4), "no-free-code");
+    expect(store.size).toBe(1);
+  });
+});
+
+describe("creating a room", () => {
+  it("puts its creator in the first seat", () => {
+    const store = makeStore();
+    const { room, seat } = store.create("  Ana ", 4);
+    expect(seat).toEqual({ id: "p1", name: "Ana" });
+    expect(room).toEqual({ code: "AAAA", maxPlayers: 4, seats: [seat] });
+    expect(store.get("AAAA")).toBe(room);
+  });
+
+  it.each([1, 0, MAX_PLAYERS + 1, 3.5, Number.NaN])("refuses max players %s", (maxPlayers) => {
+    const store = makeStore();
+    expectRoomError(() => store.create("Ana", maxPlayers), "bad-settings");
+    expect(store.size).toBe(0);
+  });
+
+  it("allows from 2 up to MAX_PLAYERS players", () => {
+    const store = makeStore();
+    expect(store.create("Ana", 2).room.maxPlayers).toBe(2);
+    expect(store.create("Ben", MAX_PLAYERS).room.maxPlayers).toBe(MAX_PLAYERS);
+  });
+
+  it.each(["", "   ", "x".repeat(MAX_NAME_LENGTH + 1)])("refuses the name %j", (name) => {
+    const store = makeStore();
+    expectRoomError(() => store.create(name, 4), "bad-name");
+    expect(store.size).toBe(0);
+  });
+});
+
+describe("joining a room", () => {
+  it("takes the next seat", () => {
+    const store = makeStore();
+    const { room } = store.create("Ana", 4);
+    const { room: joined, seat } = store.join("AAAA", "Ben");
+    expect(joined).toBe(room);
+    expect(seat).toEqual({ id: "p2", name: "Ben" });
+    expect(room.seats.map((s) => s.name)).toEqual(["Ana", "Ben"]);
+  });
+
+  it("finds the room whatever the case and spaces of the code", () => {
+    const store = makeStore();
+    store.create("Ana", 4);
+    expect(store.join(" aaaa ", "Ben").room.code).toBe("AAAA");
+  });
+
+  it("refuses a wrong code", () => {
+    const store = makeStore();
+    store.create("Ana", 4);
+    expectRoomError(() => store.join("ZZZZ", "Ben"), "not-found");
+  });
+
+  it("refuses a full room, up to its own max players", () => {
+    const store = makeStore();
+    store.create("Ana", 3);
+    store.join("AAAA", "Ben");
+    store.join("AAAA", "Cy");
+    expectRoomError(() => store.join("AAAA", "Dee"), "full");
+    expect(store.get("AAAA")!.seats).toHaveLength(3);
+  });
+
+  it("refuses a bad name without taking a seat", () => {
+    const store = makeStore();
+    store.create("Ana", 4);
+    expectRoomError(() => store.join("AAAA", " "), "bad-name");
+    expect(store.get("AAAA")!.seats).toHaveLength(1);
+  });
+});
+
+describe("leaving a room", () => {
+  it("frees the seat for someone else", () => {
+    const store = makeStore();
+    store.create("Ana", 2);
+    const { seat } = store.join("AAAA", "Ben");
+    expectRoomError(() => store.join("AAAA", "Cy"), "full");
+
+    const room = store.leave("AAAA", seat.id);
+    expect(room?.seats.map((s) => s.name)).toEqual(["Ana"]);
+    expect(store.join("AAAA", "Cy").seat.name).toBe("Cy");
+  });
+
+  it("does nothing for a player or room that isn't there", () => {
+    const store = makeStore();
+    store.create("Ana", 4);
+    expect(store.leave("AAAA", "nobody")).toBeUndefined();
+    expect(store.leave("ZZZZ", "p1")).toBeUndefined();
+    expect(store.get("AAAA")!.seats).toHaveLength(1);
+  });
+});
