@@ -3,24 +3,7 @@
  * tested. These only help fill in the form; `createGame` still checks the
  * players and its error is shown as it is.
  */
-import type { NewPlayer } from "@game/shared";
-
-export interface PlayerColor {
-  name: string;
-  value: string;
-}
-
-/** Colours players can pick: distinct from each other and from the board's group colours. */
-export const PLAYER_COLORS: readonly PlayerColor[] = [
-  { name: "Red", value: "#ef4444" },
-  { name: "Blue", value: "#3b82f6" },
-  { name: "Green", value: "#22c55e" },
-  { name: "Orange", value: "#f97316" },
-  { name: "Purple", value: "#a855f7" },
-  { name: "Pink", value: "#ec4899" },
-  { name: "Teal", value: "#14b8a6" },
-  { name: "Black", value: "#1f2937" },
-];
+import { PLAYER_COLORS, type NewPlayer } from "@game/shared";
 
 export interface SetupRow {
   /** Stable key for React; not the player id. */

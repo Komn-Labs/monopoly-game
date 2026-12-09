@@ -6,7 +6,7 @@
  * restarts (SPEC.md Part 2, C: "What the server keeps").
  */
 import { randomInt, randomUUID } from "node:crypto";
-import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from "@game/shared";
+import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS } from "@game/shared";
 
 /**
  * Room codes are read aloud and typed by friends, so they leave out letters
@@ -18,7 +18,10 @@ export const ROOM_CODE_LENGTH = 4;
 export interface Seat {
   /** Made by the server; the player's id in the game. */
   id: string;
+  /** Unique in the room, ignoring case. */
   name: string;
+  /** A PLAYER_COLORS value, unique in the room. */
+  color: string;
 }
 
 export interface Room {
@@ -27,9 +30,11 @@ export interface Room {
   maxPlayers: number;
   /** In the order players joined. */
   seats: Seat[];
+  /** The seat that runs the room: its creator, then the longest-seated player. */
+  hostId: string;
 }
 
-export type RoomErrorReason = "bad-settings" | "bad-name" | "not-found" | "full" | "no-free-code";
+export type RoomErrorReason = "bad-settings" | "bad-name" | "name-taken" | "not-found" | "full" | "no-free-code";
 
 /** A request the room can't accept; `message` can be shown to the player. */
 export class RoomError extends Error {
@@ -83,8 +88,8 @@ export class RoomStore {
         `Max players must be a whole number from ${MIN_PLAYERS} to ${MAX_PLAYERS}`,
       );
     }
-    const seat = this.newSeat(name);
-    const room: Room = { code: this.freeCode(), maxPlayers, seats: [seat] };
+    const seat = this.newSeat(name, []);
+    const room: Room = { code: this.freeCode(), maxPlayers, seats: [seat], hostId: seat.id };
     this.rooms.set(room.code, room);
     return { room, seat };
   }
@@ -95,18 +100,29 @@ export class RoomStore {
     if (room.seats.length >= room.maxPlayers) {
       throw new RoomError("full", `Room ${room.code} is full`);
     }
-    const seat = this.newSeat(name);
+    const seat = this.newSeat(name, room.seats);
     room.seats.push(seat);
     return { room, seat };
   }
 
-  /** Frees a player's seat. Returns the room, or undefined if the player wasn't in it. */
+  /**
+   * Frees a player's seat. The last player out closes the room, and its code
+   * can be used again. If the host leaves, the longest-seated player takes over.
+   * Returns the room if it is still open, undefined if it closed or the player
+   * wasn't in it.
+   */
   leave(code: string, playerId: string): Room | undefined {
-    const room = this.rooms.get(normalizeRoomCode(code));
+    const room = this.get(code);
     if (!room) return undefined;
     const index = room.seats.findIndex((seat) => seat.id === playerId);
     if (index === -1) return undefined;
     room.seats.splice(index, 1);
+    const next = room.seats[0];
+    if (!next) {
+      this.rooms.delete(room.code);
+      return undefined;
+    }
+    if (room.hostId === playerId) room.hostId = next.id;
     return room;
   }
 
@@ -125,13 +141,19 @@ export class RoomStore {
     return room;
   }
 
-  private newSeat(rawName: string): Seat {
+  /** A seat with a checked name and the first colour nobody in the room has. */
+  private newSeat(rawName: string, others: readonly Seat[]): Seat {
     const name = rawName.trim();
     if (!name) throw new RoomError("bad-name", "Please enter a name");
     if (name.length > MAX_NAME_LENGTH) {
       throw new RoomError("bad-name", `Names can be at most ${MAX_NAME_LENGTH} characters`);
     }
-    return { id: this.makeId(), name };
+    if (others.some((seat) => seat.name.toLowerCase() === name.toLowerCase())) {
+      throw new RoomError("name-taken", `Someone in this room is already called ${name}`);
+    }
+    // There are more colours than seats, so one is always free.
+    const color = PLAYER_COLORS.find((c) => !others.some((seat) => seat.color === c.value))!.value;
+    return { id: this.makeId(), name, color };
   }
 
   /** A code no open room has, so a code is never shared by two rooms at once. */

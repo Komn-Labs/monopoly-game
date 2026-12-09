@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_NAME_LENGTH, MAX_PLAYERS } from "@game/shared";
+import { MAX_NAME_LENGTH, MAX_PLAYERS, PLAYER_COLORS } from "@game/shared";
 import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
@@ -62,8 +62,8 @@ describe("creating a room", () => {
   it("puts its creator in the first seat", () => {
     const store = makeStore();
     const { room, seat } = store.create("  Ana ", 4);
-    expect(seat).toEqual({ id: "p1", name: "Ana" });
-    expect(room).toEqual({ code: "AAAA", maxPlayers: 4, seats: [seat] });
+    expect(seat).toEqual({ id: "p1", name: "Ana", color: PLAYER_COLORS[0]!.value });
+    expect(room).toEqual({ code: "AAAA", maxPlayers: 4, seats: [seat], hostId: "p1" });
     expect(store.get("AAAA")).toBe(room);
   });
 
@@ -92,7 +92,7 @@ describe("joining a room", () => {
     const { room } = store.create("Ana", 4);
     const { room: joined, seat } = store.join("AAAA", "Ben");
     expect(joined).toBe(room);
-    expect(seat).toEqual({ id: "p2", name: "Ben" });
+    expect(seat).toEqual({ id: "p2", name: "Ben", color: PLAYER_COLORS[1]!.value });
     expect(room.seats.map((s) => s.name)).toEqual(["Ana", "Ben"]);
   });
 
@@ -137,11 +137,74 @@ describe("leaving a room", () => {
     expect(store.join("AAAA", "Cy").seat.name).toBe("Cy");
   });
 
+  it("passes the host to the longest-seated player when the host leaves", () => {
+    const store = makeStore();
+    store.create("Ana", 4);
+    store.join("AAAA", "Ben");
+    store.join("AAAA", "Cy");
+    expect(store.leave("AAAA", "p1")?.hostId).toBe("p2");
+    expect(store.leave("AAAA", "p3")?.hostId).toBe("p2");
+  });
+
+  it("closes the room when the last player leaves, and its code can be used again", () => {
+    const store = makeStore(["AAAA"]);
+    store.create("Ana", 4);
+    store.join("AAAA", "Ben");
+    expect(store.leave("AAAA", "p1")).toBeDefined();
+    expect(store.leave("AAAA", "p2")).toBeUndefined();
+    expect(store.get("AAAA")).toBeUndefined();
+    expect(store.size).toBe(0);
+    expectRoomError(() => store.join("AAAA", "Cy"), "not-found");
+    expect(store.create("Dee", 4).room.code).toBe("AAAA");
+  });
+
   it("does nothing for a player or room that isn't there", () => {
     const store = makeStore();
     store.create("Ana", 4);
     expect(store.leave("AAAA", "nobody")).toBeUndefined();
     expect(store.leave("ZZZZ", "p1")).toBeUndefined();
     expect(store.get("AAAA")!.seats).toHaveLength(1);
+  });
+});
+
+describe("seats", () => {
+  it("have different ids, names and colours", () => {
+    const store = makeStore();
+    store.create("Ana", MAX_PLAYERS);
+    for (let i = 2; i <= MAX_PLAYERS; i++) store.join("AAAA", `Player ${i}`);
+    const seats = store.get("AAAA")!.seats;
+    expect(seats).toHaveLength(MAX_PLAYERS);
+    for (const key of ["id", "name", "color"] as const) {
+      expect(new Set(seats.map((seat) => seat[key])).size).toBe(MAX_PLAYERS);
+    }
+    for (const seat of seats) expect(PLAYER_COLORS.map((c) => c.value)).toContain(seat.color);
+  });
+
+  it("can't share a name, whatever its case and spaces", () => {
+    const store = makeStore();
+    store.create("Ana", 4);
+    expectRoomError(() => store.join("AAAA", "  aNA "), "name-taken");
+    expect(store.get("AAAA")!.seats).toHaveLength(1);
+  });
+
+  it("may use a name that is taken in another room", () => {
+    const store = makeStore();
+    store.create("Ana", 4);
+    store.create("Ben", 4);
+    expect(store.join("BBBB", "Ana").seat.name).toBe("Ana");
+  });
+
+  it("get the first free colour, including one freed by a player who left", () => {
+    const store = makeStore();
+    store.create("Ana", 4);
+    store.join("AAAA", "Ben");
+    store.join("AAAA", "Cy");
+    store.leave("AAAA", "p2");
+    expect(store.join("AAAA", "Dee").seat.color).toBe(PLAYER_COLORS[1]!.value);
+    expect(store.join("AAAA", "Eve").seat.color).toBe(PLAYER_COLORS[3]!.value);
+  });
+
+  it("always find a free colour: there are enough for a full room", () => {
+    expect(PLAYER_COLORS.length).toBeGreaterThanOrEqual(MAX_PLAYERS);
   });
 });
