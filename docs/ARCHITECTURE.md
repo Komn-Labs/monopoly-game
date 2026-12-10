@@ -308,7 +308,10 @@ simulation test checks this after every action.
 
 | File | Job |
 | --- | --- |
-| `useLocalGame.ts` | Holds the game, calls `applyAction`, plays the events back, runs the auction countdown, saves to `localStorage` |
+| `useLocalGame.ts` | The one-screen game: holds it, calls `applyAction`, runs the auction countdown, saves to `localStorage` |
+| `useOnlineGame.ts` | The online game: the room, then the game started from `game:started`; each `game:move` goes through `receiveMove` (`onlineMoves.ts`: `applyMove`, in `seq` order); `act` sends a move for `me`. The host's browser runs the auction countdown |
+| `usePlayback.ts` | Plays each move's events on the view, one move after another (dice, hops, van, cards, log, trade news, celebration); used by both games |
+| `gamePlaying.ts` | `GamePlaying`, what the game screen needs from either game (`me`, `state`, `view`, `act`, …) |
 | `eventQueue.ts` | Pure helpers: `applyEventToView` (one event onto the view), `hopPath`, `viewDifferences` |
 | `describeEvent.ts` | One log sentence per event (or none, e.g. a purchase's payment) |
 | `log.ts` | Log entries from events (sentence, player colour, turn heading), reading a saved log (the whole game is kept) |
@@ -316,6 +319,10 @@ simulation test checks this after every action.
 | `ActionBar.tsx` | The buttons under the dice (or the jail choices, or what is playing), the next-step line, Space |
 | `JailControls.tsx` | A jailed player's choices, in place of the plain buttons |
 | `viewer.ts` | Which player this screen plays (`me`: null on one screen, meaning every player; one seat online) and `actsAs`, which decides whose buttons show |
+
+`client/src/App.tsx` opens online play with `?online` in the address
+(`screens/OnlineScreens.tsx`: create or join a room, then wait for the host;
+a stand-in until the Phase 7 lobby), otherwise the one-screen game.
 
 `client/src/screens/`: `SetupScreen.tsx` (choose players; shown when there's
 no game) and `GameScreen.tsx` (the game). `App.tsx` picks one from

@@ -11,7 +11,8 @@ import { TradeDialog } from "../dialogs/TradeDialog.js";
 import { canOfferTrade } from "../dialogs/tradeInfo.js";
 import { Dice } from "../game/Dice.js";
 import { ActionBar } from "../game/ActionBar.js";
-import { AUCTION_MS, CARD_MS, type LocalGamePlaying } from "../game/useLocalGame.js";
+import { AUCTION_MS, CARD_MS } from "../game/usePlayback.js";
+import type { GamePlaying } from "../game/gamePlaying.js";
 import { OffersPanel } from "../panels/OffersPanel.js";
 import { PlayerPanel } from "../panels/PlayerPanel.js";
 import { PropertiesPanel } from "../panels/PropertiesPanel.js";
@@ -21,7 +22,7 @@ import { useServerConnected } from "../socket.js";
 import { actsAs, offersToAnswer } from "../game/viewer.js";
 import { ResultsScreen } from "./ResultsScreen.js";
 
-export function GameScreen({ game }: { game: LocalGamePlaying }) {
+export function GameScreen({ game }: { game: GamePlaying }) {
   const connected = useServerConnected();
   const { state, view, dice, rolling, busy, error, seed, card, van, dismissCard, news, dismissNews } = game;
   const { me, act, leaveGame, endCelebration } = game;
@@ -224,9 +225,11 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           <span className={`status ${connected ? "status--ok" : "status--bad"}`}>
             ● Server {connected ? "connected" : "disconnected"}
           </span>
-          <span className="seed" title="Add ?seed=… to the address to replay this game">
-            Seed {seed}
-          </span>
+          {seed !== null && (
+            <span className="seed" title="Add ?seed=… to the address to replay this game">
+              Seed {seed}
+            </span>
+          )}
           <button
             className="link-button"
             aria-pressed={sound}
@@ -240,15 +243,16 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           <button
             className="link-button"
             onClick={() => {
-              if (state.status === "finished" || window.confirm("Start a new game? The current game will be lost.")) leaveGame();
+              const question = me === null ? "Start a new game? The current game will be lost." : "Leave this game? You can't come back to it.";
+              if (state.status === "finished" || window.confirm(question)) leaveGame();
             }}
           >
-            New game
+            {me === null ? "New game" : "Leave game"}
           </button>
         </p>
       </Board>
       <aside className="side">
-        <PlayerPanel view={view} trade={{ enabled: canTrade, onOpen: openBuilder }} nudge={nudge} />
+        <PlayerPanel view={view} trade={myTurn ? { enabled: canTrade, onOpen: openBuilder } : undefined} nudge={nudge} />
         {/* Offers wait for an auction to end, so no answer restarts its countdown. */}
         <OffersPanel
           view={view}

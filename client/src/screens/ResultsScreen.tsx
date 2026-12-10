@@ -1,6 +1,6 @@
 import { buildingsText } from "../dialogs/manageInfo.js";
 import { formatMoney } from "../game/format.js";
-import type { LocalGamePlaying } from "../game/useLocalGame.js";
+import type { GamePlaying } from "../game/gamePlaying.js";
 import { GameLog } from "../panels/GameLog.js";
 import { Confetti } from "../results/Confetti.js";
 import { endedAtTurnLimit, holdings, moneyRows, placeRows } from "../results/resultsInfo.js";
@@ -12,7 +12,7 @@ const Dot = ({ color }: { color: string }) => <span className="turn__dot" style=
  * The full page shown when a game is over: the winner, everyone's place, what
  * the winner holds, the win chance graph and the whole game log.
  */
-export function ResultsScreen({ game, onLookAtBoard }: { game: LocalGamePlaying; onLookAtBoard: () => void }) {
+export function ResultsScreen({ game, onLookAtBoard }: { game: GamePlaying; onLookAtBoard: () => void }) {
   const { state, log, celebrate, playAgain, leaveGame } = game;
   const places = placeRows(state);
   const winner = places[0];
@@ -31,11 +31,13 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: LocalGamePlaying;
           <p className="results__reason">The game reached its turn limit, so the richest player wins.</p>
         )}
         <div className="results__buttons">
-          <button type="button" className="roll-button results__again" onClick={playAgain}>
-            Play again
-          </button>
+          {playAgain && (
+            <button type="button" className="roll-button results__again" onClick={playAgain}>
+              Play again
+            </button>
+          )}
           <button type="button" className="results__button" onClick={leaveGame}>
-            Change players
+            {playAgain ? "Change players" : "Leave the room"}
           </button>
           <button type="button" className="results__button" onClick={onLookAtBoard}>
             Look at the board

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { BOARD, CARDS, DECK_NAMES, getPlayer, type GameState } from "@game/shared";
 import { tileIcon } from "../board/theme.js";
-import type { DrawnCard } from "../game/useLocalGame.js";
+import type { DrawnCard } from "../game/usePlayback.js";
 
 interface CardPopupProps {
   card: DrawnCard;

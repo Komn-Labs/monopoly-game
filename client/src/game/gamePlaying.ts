@@ -1,0 +1,53 @@
+/**
+ * What the game screen needs from a game in progress, local or online. The
+ * local game (`useLocalGame`) and the online game (`useOnlineGame`) both give
+ * it, so the same screens play both.
+ */
+import type { DiceRoll, GameAction, GameState, TurnActionType } from "@game/shared";
+import type { LogEntry } from "./log.js";
+import type { DrawnCard } from "./usePlayback.js";
+import type { VanState } from "./policeVan.js";
+import type { Viewer } from "./viewer.js";
+
+export interface GamePlaying {
+  status: "playing";
+  /** The player this screen plays: null on one screen, where it plays every player. */
+  me: Viewer;
+  /** The engine's state (the truth). */
+  state: GameState;
+  /** What the players see now; catches up with `state` as events play. */
+  view: GameState;
+  dice: DiceRoll;
+  rolling: boolean;
+  /** Events are playing: no actions until they finish. */
+  busy: boolean;
+  /** Turn actions (roll, buy, …) the current player can take now (none while busy). */
+  available: TurnActionType[];
+  log: LogEntry[];
+  /** Goes up with each new game, so the screen starts afresh. */
+  gameNumber: number;
+  /** The game has just been won here: celebrate (not after a refresh). */
+  celebrate: boolean;
+  endCelebration: () => void;
+  /** A new game at once, with the same players and settings; not offered online. */
+  playAgain?: () => void;
+  error: string | null;
+  /** The seed that replays a local game; online it replays nothing, so there is none. */
+  seed: string | null;
+  /** A card just drawn: playback waits until it is dismissed (or times out). */
+  card: DrawnCard | null;
+  /** The police van, while it fetches a player from the Go to Jail tile. */
+  van: VanState | null;
+  dismissCard: () => void;
+  /** How trade offers just ended, as sentences; cleared by a new offer or when the turn passes. */
+  news: string[];
+  dismissNews: () => void;
+  /**
+   * Take an action: a turn action by name ("roll") or a whole action. On one
+   * screen it is taken for the current player, or for `playerId` when given
+   * (a bid, an answer to an offer). Online it is always taken for `me`.
+   */
+  act: (action: TurnActionType | GameAction, playerId?: string) => Promise<void>;
+  /** Leave this game: back to the setup screen, or out of the room. */
+  leaveGame: () => void;
+}
