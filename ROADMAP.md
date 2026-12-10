@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 10 December 2026.* **55 of 73 steps done.**
+*Updated 10 December 2026.* **56 of 73 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -166,7 +166,11 @@ How we get from today's board demo to a finished online multiplayer game.
   up to 30 s (recorded with the microphone; the page must be on https or
   localhost). The server keeps the latest 50 messages for players who arrive
   or come back, with the sound of the latest 10 voice messages.
-- 🔜 **Next: Phase 6, online multiplayer**: **6.9** (safety).
+  **6.9** done: the server checks the shape, size and speed of every message
+  and cleans up names; a game restored after a restart is accepted only from
+  copies the server itself signed (needs the `MOVE_KEY` setting on the host).
+- 🔜 **Next: Phase 6 is built; its "Phase done when" checks need people:**
+  4 players on 2 devices, and the owner's two-browser trading check.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -1556,12 +1560,53 @@ with Play again, Change players and Look at the board.
     and watchers get each message, newcomers get the history, a watcher or
     stranger can't send, bad text is refused, bad recordings are refused;
     checked in two real tabs, with a (fake) microphone for the voice.
-- [ ] **6.9 Safety**
+- [x] **6.9 Safety**
   - Build: the server checks the shape, size and rate of every incoming
     message and cleans up names (a non-text name or room code must be refused,
     not crash); it never checks the rules. Browsers check the rules and reject
     a move by the wrong player or at the wrong time. Rooms nobody is in expire.
-  - Achieve: actions faked from the browser dev tools change nothing.
+  - How, as built:
+    - **Rate and size** (`server/src/limits.ts`): every incoming message passes
+      one check first (Socket.IO `socket.use`). Each kind of message has a
+      bucket (a burst, then a steady rate: moves 30 then 10 a second, chat
+      5 then one every 2 s, a voice message 2 then one every 10 s, creating a
+      room 3 then one every 20 s, and so on; unknown messages share one small
+      bucket) and a limit on the size of its arguments. A refused message is
+      answered `too-fast` or `bad-message` and does nothing; 100 refusals in
+      10 s disconnect the connection. Binary is allowed only in a voice
+      message. Socket.IO's own buffer limit is 5 MB.
+    - **Shape:** every handler already checked its arguments; a test now
+      throws every kind of garbage (wrong types, huge, deeply nested,
+      `__proto__`, binary) at every message, with a seat, as a watcher and as
+      a stranger, and sees only refusals, no `server-error`, and no change to
+      any game or room.
+    - **Names and chat** (`server/src/text.ts`): names are normalized (NFC),
+      lose control, invisible and direction-changing characters, have spaces
+      squeezed, and must be non-empty and at most 20 characters (counted as
+      seen, not as halves of an emoji), so a name can't hide in another. Chat
+      loses direction overrides and zero-width characters (emoji joiners stay).
+    - **Rooms:** at most `MAX_ROOMS` (1000) at once (`server-busy`); rooms
+      nobody is in already expire (an unstarted room when its last seat is
+      given up after 30 s, a started one after 10 minutes with every player
+      away).
+    - **Signing** (`server/src/signing.ts`; settles the open question of 6.5):
+      with the secret `MOVE_KEY`, the server signs the start of each game and
+      every move (bound to the room and the game's seed, over the move in a
+      fixed key order) and derives each seat's token from the key. A
+      restore after a restart is accepted only if the start, every move and
+      the token verify (`bad-copy` otherwise), so a browser can't invent,
+      change or splice moves, and a watcher, who has every signed move, can't
+      take a player's seat. A browser can still hold back the end of its copy
+      (a longer copy then wins). Without the key (development) nothing is
+      signed and copies are trusted as in 6.5; the server warns at start.
+    - **Browsers decide the rules** as since 6.2: a move by the wrong player
+      or at the wrong time is refused by every browser; the server only
+      relays. The sender is always the connection's seat.
+  - Achieve: actions faked from the browser dev tools change nothing. ✓ socket
+    tests send every kind of fake move (out of turn, impossible, in another
+    player's name, the server's own moves) and every browser's game is
+    unchanged; flooding is refused and cut off; forged copies are refused after
+    a restart; checked after a real restart with the key set in two tabs.
 
 **Phase done when:**
 - [ ] 4 players on at least 2 devices play a full game together.

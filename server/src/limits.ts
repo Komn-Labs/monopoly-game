@@ -1,0 +1,102 @@
+/**
+ * How fast one connection may send (SPEC.md Part 2: the server checks the
+ * shape, size and rate of every incoming message, and never the rules). Each
+ * kind of message has a bucket that holds a few at once and fills up at a
+ * steady rate; a message that finds its bucket empty is refused with
+ * `too-fast` and does nothing. A connection that keeps sending after being
+ * refused many times is disconnected.
+ */
+
+export interface Limit {
+  /** How many messages may come at once. */
+  burst: number;
+  /** How many more are allowed each second, once the burst is used. */
+  perSecond: number;
+  /** The most JSON text (characters) the message's arguments may take; larger is refused. */
+  maxChars: number;
+}
+
+/** Plenty for a person playing, little for a program flooding. Messages not listed here use `OTHER`. */
+export const LIMITS: Readonly<Record<string, Limit>> = {
+  "ping": { burst: 5, perSecond: 1, maxChars: 100 },
+  "game:move": { burst: 30, perSecond: 10, maxChars: 6_000 },
+  "offer:looking": { burst: 10, perSecond: 5, maxChars: 200 },
+  "chat:send": { burst: 5, perSecond: 0.5, maxChars: 6_000 },
+  // A recording is binary: its size is checked on its own (voice.ts) and by Socket.IO's buffer limit.
+  "chat:voice": { burst: 2, perSecond: 0.1, maxChars: 1_000 },
+  "clock:extend": { burst: 3, perSecond: 0.2, maxChars: 100 },
+  "room:create": { burst: 3, perSecond: 0.05, maxChars: 1_000 },
+  "room:join": { burst: 5, perSecond: 0.5, maxChars: 1_000 },
+  "room:watch": { burst: 5, perSecond: 0.5, maxChars: 1_000 },
+  "room:rejoin": { burst: 5, perSecond: 0.5, maxChars: 1_000 },
+  // A browser's whole copy of a long game.
+  "room:restore": { burst: 3, perSecond: 0.1, maxChars: 4_000_000 },
+  "room:leave": { burst: 5, perSecond: 0.5, maxChars: 100 },
+  "rooms:list": { burst: 5, perSecond: 0.5, maxChars: 100 },
+  "game:start": { burst: 3, perSecond: 0.2, maxChars: 2_000 },
+};
+
+export const OTHER: Limit = { burst: 5, perSecond: 0.5, maxChars: 1_000 };
+
+/** Messages refused this many times within `ABUSE_WINDOW_MS` cost a connection its place. */
+export const ABUSE_REFUSALS = 100;
+export const ABUSE_WINDOW_MS = 10_000;
+
+export type Verdict = "ok" | "too-fast" | "too-big" | "abusive";
+
+/** One connection's buckets. */
+export class RateLimiter {
+  private readonly buckets = new Map<string, { tokens: number; at: number }>();
+  private refusals: number[] = [];
+
+  constructor(private readonly now: () => number = Date.now) {}
+
+  /** Whether the connection may send `event` now, with arguments of `chars` characters of JSON. */
+  check(event: string, chars: number): Verdict {
+    const limit = Object.hasOwn(LIMITS, event) ? LIMITS[event]! : OTHER;
+    if (chars > limit.maxChars) return this.refuse("too-big");
+    const now = this.now();
+    // An unknown event name gets one shared bucket, not a new one each time.
+    const key = Object.hasOwn(LIMITS, event) ? event : "other";
+    const bucket = this.buckets.get(key) ?? { tokens: limit.burst, at: now };
+    bucket.tokens = Math.min(limit.burst, bucket.tokens + ((now - bucket.at) / 1000) * limit.perSecond);
+    bucket.at = now;
+    this.buckets.set(key, bucket);
+    if (bucket.tokens < 1) return this.refuse("too-fast");
+    bucket.tokens -= 1;
+    return "ok";
+  }
+
+  private refuse(verdict: "too-fast" | "too-big"): Verdict {
+    const now = this.now();
+    this.refusals = this.refusals.filter((at) => now - at < ABUSE_WINDOW_MS);
+    this.refusals.push(now);
+    return this.refusals.length >= ABUSE_REFUSALS ? "abusive" : verdict;
+  }
+}
+
+/** What the arguments of a message hold, counted without trusting them: characters of text and numbers, and whether any is binary. */
+export function measure(args: readonly unknown[]): { chars: number; binary: boolean } {
+  let chars = 0;
+  let binary = false;
+  const walk = (value: unknown, depth: number): void => {
+    // Past a size no message may reach, stop counting: it is refused anyway.
+    if (chars > 10_000_000) return;
+    if (typeof value === "string") chars += value.length + 2;
+    else if (typeof value === "number" || typeof value === "boolean" || value === null || value === undefined) chars += 8;
+    else if (typeof value === "function") chars += 0;
+    else if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) binary = true;
+    else if (depth > 20) chars += 10_000_000;
+    else if (Array.isArray(value)) {
+      chars += 2 + value.length;
+      for (const item of value) walk(item, depth + 1);
+    } else if (typeof value === "object") {
+      for (const [key, item] of Object.entries(value)) {
+        chars += key.length + 4;
+        walk(item, depth + 1);
+      }
+    }
+  };
+  for (const arg of args) walk(arg, 0);
+  return { chars, binary };
+}

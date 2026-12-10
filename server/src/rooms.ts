@@ -16,6 +16,8 @@
  * restarts (SPEC.md Part 2, C: "What the server keeps").
  */
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import type { Signer } from "./signing.js";
+import { cleanChat, cleanName } from "./text.js";
 import type { CheckedVoice } from "./voice.js";
 import {
   CHAT_HISTORY,
@@ -88,7 +90,14 @@ export interface RoomStoreOptions {
   makeRandom?: () => number;
   /** Makes a seat's secret token; tests pass their own. */
   makeToken?: () => string;
+  /** Signs moves and derives tokens, so copies of a game can be checked after a restart (signing.ts); none: copies are trusted. */
+  signer?: Signer;
+  /** The most rooms open at once; a new one is refused after that. */
+  maxRooms?: number;
 }
+
+/** Rooms open at once, unless told otherwise: each holds a game, its moves and its chat in memory. */
+export const MAX_ROOMS = 1000;
 
 /** A seat and its secret token: what creating, joining or coming back gives. */
 export interface Seated {
@@ -124,11 +133,6 @@ function followMove(game: Game, move: Move): void {
   if (result.ok) game.state = result.state;
 }
 
-/** A chat text with control characters (line breaks too) turned into spaces, spaces squeezed and the ends trimmed. */
-export function cleanChat(text: string): string {
-  return text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/ {2,}/g, " ").trim();
-}
-
 /** 24 random bytes: guessing a token is hopeless. */
 const randomToken = () => randomBytes(24).toString("base64url");
 
@@ -160,8 +164,12 @@ export class RoomStore {
   private readonly makeSeed: () => string;
   private readonly makeRandom: () => number;
   private readonly makeToken: () => string;
+  private readonly signer: Signer | undefined;
+  private readonly maxRooms: number;
 
   constructor(options: RoomStoreOptions = {}) {
+    this.signer = options.signer;
+    this.maxRooms = options.maxRooms ?? MAX_ROOMS;
     this.makeCode = options.makeCode ?? randomRoomCode;
     this.makeId = options.makeId ?? randomUUID;
     this.makeSeed = options.makeSeed ?? randomUUID;
@@ -179,6 +187,9 @@ export class RoomStore {
         "bad-settings",
         `Max players must be a whole number from ${MIN_PLAYERS} to ${MAX_PLAYERS}`,
       );
+    }
+    if (this.rooms.size >= this.maxRooms) {
+      throw new RoomError("server-busy", "The server has too many rooms open right now; please try again in a while");
     }
     const seat = this.newSeat(name, []);
     const room: Room = {
@@ -259,6 +270,7 @@ export class RoomStore {
   restore(backup: unknown): { rejoined: Rejoined; added: Move[] } {
     const { room: saved, seatId, token, game } = checkBackup(backup);
     const code = normalizeRoomCode(saved.code);
+    this.checkSigned(code, seatId, token, game);
     const room = this.rooms.get(code);
     if (!room) {
       const restored: Room = {
@@ -300,6 +312,22 @@ export class RoomStore {
     tokens.set(seatId, token);
     room.away = room.away.filter((id) => id !== seatId);
     return { rejoined: { room, seatId, token, game: this.gameSoFar(code) }, added };
+  }
+
+  /**
+   * With a key, a copy of a game is accepted only if this server made it: the
+   * start and every move carry its signature, and the token is the seat's own.
+   * Nobody can then restore made-up moves, or take a seat that isn't theirs.
+   */
+  private checkSigned(code: string, seatId: PlayerId, token: string, game: GameSoFar): void {
+    const signer = this.signer;
+    if (!signer) return;
+    const fake = (what: string) => new RoomError("bad-copy", `That copy of the game wasn't made by this server (${what})`);
+    if (!signer.tokenIsValid(code, seatId, token)) throw fake("the seat's token");
+    if (!signer.startIsValid(code, game.start)) throw fake("how the game began");
+    for (const move of game.moves) {
+      if (!signer.moveIsValid(code, game.start.seed, move)) throw fake(`move ${move.seq}`);
+    }
   }
 
   /** Closes a room at once, with its game: nobody can come back to it. */
@@ -436,6 +464,7 @@ export class RoomStore {
     const start: GameStart = { seats: room.seats.map((seat) => ({ ...seat })), settings: { ...settings }, seed: this.makeSeed() };
     const problem = gameStartProblem(start);
     if (problem) throw new RoomError("bad-settings", problem);
+    if (this.signer) start.sig = this.signer.signStart(room.code, start);
     room.started = true;
     this.games.set(room.code, follow(start, []));
     return start;
@@ -496,6 +525,7 @@ export class RoomStore {
     const game = this.games.get(code);
     if (!game) throw new RoomError("game-not-started", "The game hasn't started yet");
     const move: Move = { seq: game.moves.length + 1, playerId, action, random: this.makeRandom() };
+    if (this.signer) move.sig = this.signer.signMove(code, game.start.seed, move);
     followMove(game, move);
     return move;
   }
@@ -516,7 +546,7 @@ export class RoomStore {
   }
 
   private giveToken(room: Room, seatId: PlayerId): string {
-    const token = this.makeToken();
+    const token = this.signer ? this.signer.tokenFor(room.code, seatId) : this.makeToken();
     this.tokens.get(room.code)!.set(seatId, token);
     return token;
   }
@@ -535,9 +565,12 @@ export class RoomStore {
 
   /** A seat with a checked name and the first colour nobody in the room has. */
   private newSeat(rawName: string, others: readonly Seat[]): Seat {
-    const name = rawName.trim();
+    if (typeof rawName !== "string" || rawName.length > MAX_NAME_LENGTH * 8) {
+      throw new RoomError("bad-name", `Names can be at most ${MAX_NAME_LENGTH} characters`);
+    }
+    const name = cleanName(rawName);
     if (!name) throw new RoomError("bad-name", "Please enter a name");
-    if (name.length > MAX_NAME_LENGTH) {
+    if ([...name].length > MAX_NAME_LENGTH) {
       throw new RoomError("bad-name", `Names can be at most ${MAX_NAME_LENGTH} characters`);
     }
     if (others.some((seat) => seat.name.toLowerCase() === name.toLowerCase())) {

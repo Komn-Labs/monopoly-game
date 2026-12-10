@@ -390,6 +390,13 @@ setting, and the server needs `CLIENT_ORIGIN` set to the page's address. The
 page should connect to the server only for online play (proposed), so
 one-screen visitors don't keep it awake.
 
+The server also needs a secret `MOVE_KEY` (any long random text, at least 16
+characters, the same on every start; on Render an environment variable). It
+signs every move and derives each seat's token, so that after a restart a game
+is restored only from copies this server made (ROADMAP 6.9). Without it the
+server starts, and warns that copies are trusted as they are (as in
+development).
+
 ### Free plan limits (official pages, checked 8 December 2026)
 
 - Render: sleeps after 15 minutes without traffic; waking takes about a minute;
