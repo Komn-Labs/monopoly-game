@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 10 December 2026.* **56 of 73 steps done.**
+*Updated 10 December 2026.* **57 of 74 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -240,7 +240,7 @@ with Play again, Change players and Look at the board.
 | 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
-| 8 | Polish | M | 0 / 6 | Looks and feels finished |
+| 8 | Polish | M | 1 / 7 | Looks and feels finished |
 | 9 | Launch | S | 0 / 5 | Live on the internet |
 
 ---
@@ -1649,6 +1649,20 @@ with Play again, Change players and Look at the board.
 
 **Goal:** the game looks and feels finished.
 
+- [x] **8.0 Player tokens and tile icons** *(added 10 December, the owner asked for nicer icons before Phase 7)*
+  - Build: each player's colour dot becomes a round token with a drawn animal
+    (fox, penguin, frog, owl, octopus, rabbit, turtle, panda); the special
+    tiles get drawn icons instead of emoji (Start, Holiday, stations, power,
+    water, both taxes, Surprise, Treasure). All our own art, in the style of
+    the houses: flat colours under a dark outline.
+  - How, as built: the animal follows the player's colour
+    (`animalFor` in `client/src/board/AnimalToken.tsx`), so nothing changes in
+    the game state or the saved game. Tile icons are in `TileIcons.tsx`
+    (`TileGlyph`); `tileIcon()` stays for plain text. Tokens replace the dots
+    on the board, player cards, setup, auction, trade, offers, turn line and
+    results. Colour swatches on the setup screen stay plain colours.
+  - Achieve: ✓ tests for animals and icons (a broken `animalFor` fails them);
+    checked in a real browser with no console errors; `check:browser` passes.
 - [ ] **8.1 Name and branding**
   - Build: final game name, logo, colours and board theme; replace "Board Game".
   - Achieve: our own look, nothing copied from other games.

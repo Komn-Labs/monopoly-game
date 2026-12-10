@@ -22,6 +22,7 @@ import { setSoundOn, soundOn } from "../game/sound.js";
 import { useServerConnected } from "../socket.js";
 import { actsAs, offersToAnswer } from "../game/viewer.js";
 import { ResultsScreen } from "./ResultsScreen.js";
+import { PlayerToken } from "../board/AnimalToken.js";
 
 export function GameScreen({ game }: { game: GamePlaying }) {
   const connected = useServerConnected();
@@ -120,7 +121,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
 
         {current && (
           <p className="turn">
-            <span className="turn__dot" style={{ background: current.color }} />
+            <PlayerToken color={current.color} className="turn__dot" />
             <span>
               <strong>{current.name}</strong>
               {view.status === "finished" ? " wins the game" : "’s turn"}

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { GameSetupError, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS } from "@game/shared";
 import { Board } from "../board/Board.js";
+import { PlayerToken } from "../board/AnimalToken.js";
 import type { LocalGameSetup } from "../game/useLocalGame.js";
 import { addRow, initialRows, removeRow, toNewPlayers, updateRow, type SetupRow } from "./setupRows.js";
 
@@ -36,7 +37,7 @@ export function SetupScreen({ setup }: { setup: LocalGameSetup }) {
           <ol className="setup__rows">
             {rows.map((row, i) => (
               <li key={row.key} className="setup__row">
-                <span className="setup__token" style={{ background: row.color }} aria-hidden />
+                <PlayerToken color={row.color} className="setup__token" />
                 <input
                   className="setup__name"
                   value={row.name}

@@ -8,9 +8,9 @@ import {
   type TradeOffer,
   type TradeSide,
 } from "@game/shared";
-import { tileIcon } from "../board/theme.js";
+import { PlayerToken } from "../board/AnimalToken.js";
+import { TileGlyph } from "../board/TileIcons.js";
 import { formatMoney } from "../game/format.js";
-import { initial } from "./auctionInfo.js";
 import { counterDraft, sameTrade } from "./offerInfo.js";
 import {
   draftSummary,
@@ -111,9 +111,7 @@ export function TradeDialog({
               aria-pressed={player.id === draft.to}
               onClick={() => setDraft(withPartner(draft, player.id))}
             >
-              <span className="trade__token" aria-hidden>
-                {initial(player.name)}
-              </span>
+              <PlayerToken color={player.color} className="trade__token" />
               {player.name}
             </button>
           ))}
@@ -271,7 +269,7 @@ function TradeColumn({ title, owner, side, groups, onChange }: TradeColumnProps)
                         onClick={() => onChange(toggleTile(side, row.tileIndex))}
                       >
                         <span className="deed__band" aria-hidden>
-                          {group.color ? null : tileIcon(tile)}
+                          {group.color ? null : <TileGlyph tile={tile} />}
                         </span>
                         <span className="deed__name">{row.name}</span>
                         {row.mortgaged && <span className="deed__mortgaged">Mortgaged</span>}

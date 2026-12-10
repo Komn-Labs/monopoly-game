@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { BOARD, isOwnable, type GameAction, type GameState, type PlayerId, type TileActionType } from "@game/shared";
-import { tileIcon } from "../board/theme.js";
+import { TileGlyph } from "../board/TileIcons.js";
 import { manageRow, type ManageButton } from "./manageInfo.js";
 import { TileCard } from "./TileCard.js";
 import { currentRentRow, tileExplanation, tileFacts } from "./tileInfo.js";
+import { PlayerToken } from "../board/AnimalToken.js";
 
 /** Emoji, so they show in every browser's font (arrows like ⇩ don't). */
 const CONTROL_ICONS: Record<TileActionType, string> = {
@@ -70,7 +71,7 @@ export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = f
                   <tr key={row.label}>
                     <th scope="row">{row.label}</th>
                     <td>
-                      {row.color && <span className="turn__dot" style={{ background: row.color }} aria-hidden />}
+                      {row.color && <PlayerToken color={row.color} className="turn__dot" />}
                       {row.value}
                     </td>
                   </tr>
@@ -103,7 +104,7 @@ export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = f
           <div className="tile-card">
             <header className="tile-card__head">
               <h2 className="tile-card__name" id={titleId}>
-                {tileIcon(tile) && <span aria-hidden>{tileIcon(tile)} </span>}
+                <TileGlyph tile={tile} />{" "}
                 {tile.name}
               </h2>
             </header>

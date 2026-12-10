@@ -1,5 +1,6 @@
 import type { GameSettings, OwnableTile } from "@game/shared";
-import { GROUP_COLORS, tileIcon } from "../board/theme.js";
+import { GROUP_COLORS } from "../board/theme.js";
+import { TileGlyph } from "../board/TileIcons.js";
 import { formatMoney } from "../game/format.js";
 import { rentRows, tileFootnote } from "./tileInfo.js";
 
@@ -27,7 +28,7 @@ interface TileCardProps {
 /** A tile's card: name, group colour, price and rent table. */
 export function TileCard({ tile, settings, titleId, currentRow = null }: TileCardProps) {
   const groupColor = tile.type === "property" ? GROUP_COLORS[tile.group] : null;
-  const icon = tile.type === "property" ? null : tileIcon(tile);
+  const icon = tile.type === "property" ? null : <TileGlyph tile={tile} />;
   const footnote = tileFootnote(tile);
 
   return (
@@ -38,7 +39,7 @@ export function TileCard({ tile, settings, titleId, currentRow = null }: TileCar
       >
         <span className="tile-card__kind">{KIND_LABELS[tile.type]}</span>
         <h2 className="tile-card__name" id={titleId}>
-          {icon && <span aria-hidden>{icon} </span>}
+          {icon} 
           {tile.name}
         </h2>
       </header>

@@ -5,8 +5,9 @@ import { GameLog } from "../panels/GameLog.js";
 import { Confetti } from "../results/Confetti.js";
 import { endedAtTurnLimit, holdings, moneyRows, placeRows } from "../results/resultsInfo.js";
 import { WinGraph } from "../results/WinGraph.js";
+import { PlayerToken } from "../board/AnimalToken.js";
 
-const Dot = ({ color }: { color: string }) => <span className="turn__dot" style={{ background: color }} aria-hidden />;
+const Dot = ({ color }: { color: string }) => <PlayerToken color={color} className="turn__dot" />;
 
 /**
  * The full page shown when a game is over: the winner, everyone's place, what

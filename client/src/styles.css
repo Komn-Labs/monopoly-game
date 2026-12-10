@@ -113,9 +113,11 @@ body {
 }
 
 .turn__dot {
-  width: 0.8em;
-  height: 0.8em;
-  border-radius: 50%;
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+  vertical-align: middle;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
 }
 
 .dice {
@@ -296,6 +298,16 @@ body {
 
 .tile--goToJail .tile__name {
   color: #8a1c1c;
+}
+
+/* A drawn tile icon (TileIcons.tsx) is 1em, so the text size above sets its size. */
+svg.tile__icon {
+  display: block;
+  margin: 0 auto;
+}
+
+.glyph {
+  vertical-align: -0.14em;
 }
 
 /* Drawn icons sit like the emoji ones. */
@@ -487,21 +499,17 @@ body {
 }
 
 .token {
-  width: 1.5em;
-  height: 1.5em;
-  border-radius: 50%;
-  border: 2px solid #fff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+  width: 1.6em;
+  height: 1.6em;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
   /* Plays each time a piece lands on a new tile while hopping. */
   animation: hop 0.16s ease-out;
 }
 
 .token--current {
-  width: 1.9em;
-  height: 1.9em;
-  box-shadow:
-    0 0 0 2px #1f2330,
-    0 1px 4px rgb(0 0 0 / 0.5);
+  width: 2em;
+  height: 2em;
+  filter: drop-shadow(0 0 1.5px #1f2330) drop-shadow(0 0 1.5px #1f2330) drop-shadow(0 2px 3px rgb(0 0 0 / 0.5));
 }
 
 @keyframes hop {
@@ -553,11 +561,9 @@ body {
 
 .setup__token {
   flex: none;
-  width: 1.3em;
-  height: 1.3em;
-  border-radius: 50%;
-  border: 2px solid #fff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+  width: 1.9em;
+  height: 1.9em;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4));
 }
 
 .setup__name {
@@ -750,12 +756,9 @@ body {
 
 .player__token {
   flex: none;
-  width: 1rem;
-  height: 1rem;
-  border-radius: 50%;
-  background: var(--player-color);
-  border: 2px solid #fff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+  width: 1.7rem;
+  height: 1.7rem;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4));
 }
 
 .player__name {
@@ -1076,10 +1079,10 @@ body {
 
 .tile-facts .turn__dot {
   display: inline-block;
-  width: 0.7em;
-  height: 0.7em;
+  width: 1.2em;
+  height: 1.2em;
   margin-right: 0.35em;
-  vertical-align: baseline;
+  vertical-align: middle;
 }
 
 .tile-card__explain {
@@ -1937,19 +1940,11 @@ button.chip:focus-visible {
 
 /* Round tokens: the player in front, and whose bid it is. */
 .auction__token {
-  display: inline-grid;
-  place-items: center;
+  flex: none;
   width: 2.3em;
   height: 2.3em;
-  padding: 0;
-  font: inherit;
   font-size: 0.8em;
-  font-weight: 800;
-  color: #fff;
-  text-shadow: 0 1px 1px rgb(0 0 0 / 0.45);
-  border: 3px solid #fff;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25);
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4));
 }
 
 .auction__token--big {
@@ -2023,9 +2018,8 @@ button.chip:focus-visible {
 }
 
 .auction__dot {
-  width: 0.75em;
-  height: 0.75em;
-  border-radius: 50%;
+  width: 1.3em;
+  height: 1.3em;
 }
 
 .auction__card {
@@ -2125,16 +2119,10 @@ button.chip:focus-visible {
 }
 
 .trade__token {
-  display: grid;
-  place-items: center;
-  min-width: 1.7em;
-  height: 1.7em;
-  padding: 0 0.25em;
-  font-size: 0.75em;
-  font-weight: 800;
-  color: #fff;
-  background: var(--player-color);
-  border-radius: 999px;
+  flex: none;
+  width: 2em;
+  height: 2em;
+  font-size: 0.85em;
 }
 
 .trade__columns {

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { BOARD, getPlayer, type GameState, type Player, type TradeOffer, type TradeSide } from "@game/shared";
-import { tileIcon } from "../board/theme.js";
+import { TileGlyph } from "../board/TileIcons.js";
 import { formatMoney } from "../game/format.js";
 import { actsAs, type Viewer } from "../game/viewer.js";
 import { actsFor, answerProblem, offerTiles, type AnswerType } from "./offerInfo.js";
+import { PlayerToken } from "../board/AnimalToken.js";
 
 interface OfferDialogProps {
   /** The engine's state, with this offer waiting in it. */
@@ -65,7 +66,7 @@ export function OfferDialog({ state, offer, me = null, busy, escapeCloses = true
     <div className="dialog-backdrop">
       <div className="dialog trade offer" role="dialog" aria-modal="true" aria-labelledby="offer-title" tabIndex={-1} ref={box}>
         <h2 className="trade__title" id="offer-title">
-          <span className="turn__dot" style={{ background: to.color }} aria-hidden /> {to.name}, a trade offer from {from.name}
+          <PlayerToken color={to.color} className="turn__dot" /> {to.name}, a trade offer from {from.name}
         </h2>
 
         <div className="trade__columns">
@@ -155,7 +156,7 @@ function OfferColumn({ state, owner, side }: OfferColumnProps) {
                 style={tile.color ? ({ "--group-color": tile.color } as CSSProperties) : undefined}
               >
                 <span className="deed__band" aria-hidden>
-                  {tile.color ? null : tileIcon(BOARD[tile.tileIndex]!)}
+                  {tile.color ? null : <TileGlyph tile={BOARD[tile.tileIndex]!} />}
                 </span>
                 <span className="deed__name">{tile.name}</span>
                 {tile.mortgaged && <span className="deed__mortgaged">Mortgaged</span>}
