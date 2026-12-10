@@ -7,7 +7,7 @@ import { ChatPanel } from "./ChatPanel.js";
 
 const message = (id: number, from: string, name: string, text: string): ChatMessage => ({ id, from, name, text, at: 1_700_000_000_000 + id });
 const html = (messages: ChatMessage[]) => {
-  const chat: ChatView = { messages, me: "a", send: async () => null };
+  const chat: ChatView = { messages, me: "a", send: async () => null, sendVoice: async () => null };
   return renderToStaticMarkup(<ChatPanel chat={chat} colorOf={(id) => (id === "a" ? "#f00" : undefined)} />);
 };
 
@@ -33,5 +33,17 @@ describe("the chat panel", () => {
     expect(page).not.toContain("<img");
     expect(page).not.toContain("<b>hi");
     expect(page).toContain("&lt;img");
+  });
+
+  it("shows a voice message as something to play, with its length, and notes one whose sound isn't kept", () => {
+    const voice = (audio: Uint8Array | null): ChatMessage => ({
+      ...message(1, "b", "Ben", ""),
+      voice: { mime: "audio/webm", ms: 7000, audio },
+    });
+    // On the server a blob address can't be made, so only the note and the length show here.
+    const gone = html([voice(null)]);
+    expect(gone).toContain("no longer available");
+    expect(gone).toContain("0:07");
+    expect(gone).not.toContain("<audio");
   });
 });

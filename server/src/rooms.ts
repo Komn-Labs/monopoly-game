@@ -16,10 +16,12 @@
  * restarts (SPEC.md Part 2, C: "What the server keeps").
  */
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import type { CheckedVoice } from "./voice.js";
 import {
   CHAT_HISTORY,
   MAX_CHAT_LENGTH,
   MAX_NAME_LENGTH,
+  VOICE_HISTORY,
   MAX_PLAYERS,
   MIN_PLAYERS,
   MOVE_RANDOM_LIMIT,
@@ -325,12 +327,38 @@ export class RoomStore {
     if ([...clean].length > MAX_CHAT_LENGTH) {
       throw new RoomError("bad-message", `Messages can be at most ${MAX_CHAT_LENGTH} characters`);
     }
-    const chat = this.chats.get(room.code) ?? { messages: [], count: 0 };
-    this.chats.set(room.code, chat);
-    const message: ChatMessage = { id: ++chat.count, from: seat.id, name: seat.name, text: clean, at: Date.now() };
+    return this.addChat(room.code, { id: 0, from: seat.id, name: seat.name, text: clean, at: Date.now() });
+  }
+
+  /** Numbers the message and keeps it with the room's latest; the sound of all but the latest VOICE_HISTORY voice messages is let go. */
+  private addChat(code: string, draft: ChatMessage): ChatMessage {
+    const chat = this.chats.get(code) ?? { messages: [], count: 0 };
+    this.chats.set(code, chat);
+    const message = { ...draft, id: ++chat.count };
     chat.messages.push(message);
     if (chat.messages.length > CHAT_HISTORY) chat.messages.splice(0, chat.messages.length - CHAT_HISTORY);
+    let kept = 0;
+    for (let i = chat.messages.length - 1; i >= 0; i--) {
+      const old = chat.messages[i]!;
+      if (!old.voice?.audio) continue;
+      if (++kept > VOICE_HISTORY) chat.messages[i] = { ...old, voice: { ...old.voice, audio: null } };
+    }
     return message;
+  }
+
+  /** A player sends a voice message (already checked by `checkVoice`). Returns the message to send on. */
+  chatVoice(code: string, playerId: PlayerId, voice: CheckedVoice): ChatMessage {
+    const room = this.find(code);
+    const seat = this.seatOf(room, playerId);
+    const message: ChatMessage = {
+      id: 0,
+      from: seat.id,
+      name: seat.name,
+      text: "",
+      voice: { mime: voice.mime, ms: voice.ms, audio: voice.audio },
+      at: Date.now(),
+    };
+    return this.addChat(room.code, message);
   }
 
   /** The room's latest messages, oldest first (empty if none, or no such room). */

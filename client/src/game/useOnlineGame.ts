@@ -364,7 +364,12 @@ export function useOnlineGame(): OnlineGame {
     const reply = await socket.emitWithAck("chat:send", { text });
     return reply.ok ? null : reply.error.message;
   }, []);
-  const chat: ChatView | null = me ? { messages: chatMessages, me, send: sendChat } : null;
+  const sendVoice = useCallback(async (clip: { audio: ArrayBuffer; mime: string; ms: number }) => {
+    if (!socket.connected) return LOST;
+    const reply = await socket.emitWithAck("chat:voice", clip);
+    return reply.ok ? null : reply.error.message;
+  }, []);
+  const chat: ChatView | null = me ? { messages: chatMessages, me, send: sendChat, sendVoice } : null;
 
   if (outdated) return { status: "outdated" };
   if (!room || !me) return { status: "lobby", connected, comingBack, error, create, join };

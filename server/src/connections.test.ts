@@ -12,6 +12,8 @@ import { io as connect, type Socket } from "socket.io-client";
 import {
   CHAT_HISTORY,
   MAX_CHAT_LENGTH,
+  MAX_VOICE_BYTES,
+  VOICE_HISTORY,
   SERVER_ID,
   DEV_VERSION,
   OLD_VERSION,
@@ -978,5 +980,59 @@ describe("chat", () => {
     await until(() => watcher.chat.length === CHAT_HISTORY, "the history");
     expect(watcher.chat[0]).toMatchObject({ id: 6, text: "m6" });
     expect(watcher.chat.at(-1)).toMatchObject({ id: CHAT_HISTORY + 5 });
+  });
+});
+
+describe("voice messages", () => {
+  const clip = (extra = 20) => Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(extra, 7)]);
+  const speak = (from: Browser, audio: unknown, mime: unknown = "audio/webm;codecs=opus", ms: unknown = 1500) =>
+    from.socket.emitWithAck("chat:voice", { audio, mime, ms } as never);
+
+  it("reaches everyone in the room with its sound, and the sender is from the connection", async () => {
+    const browsers = await room("Ana", "Ben", "Cy");
+    const [ana, ben, cy] = browsers;
+    const audio = clip(300);
+    expect(await speak(ben!, audio)).toEqual({ ok: true });
+    await until(() => browsers.every((b) => b.chat.length === 1), "the voice message to reach everyone");
+    const heard = cy!.chat[0]!;
+    expect(heard).toMatchObject({ from: ben!.seatId, name: "Ben", text: "", voice: { mime: "audio/webm", ms: 1500 } });
+    expect(Buffer.compare(Buffer.from(heard.voice!.audio as Uint8Array), audio)).toBe(0);
+    expect(ana!.chat[0]!.id).toBe(1);
+  });
+
+  it("refuses what isn't a recording, and a watcher or stranger can't send one", async () => {
+    const [ana] = await room("Ana", "Ben");
+    for (const [audio, mime, ms] of [
+      ["text", "audio/webm", 100],
+      [clip(), "text/html", 100],
+      [Buffer.from("not audio at all"), "audio/webm", 100],
+      [clip(), "audio/webm", 99_999],
+      [Buffer.alloc(MAX_VOICE_BYTES + 1), "audio/webm", 100],
+    ] as const) {
+      expect(await speak(ana!, audio, mime, ms)).toMatchObject({ ok: false, error: { code: "bad-message" } });
+    }
+    expect(await ana!.socket.emitWithAck("chat:voice", undefined as never)).toMatchObject({ ok: false, error: { code: "bad-message" } });
+    const stranger = await openBrowser();
+    expect(await speak(stranger, clip())).toMatchObject({ ok: false, error: { code: "not-in-room" } });
+    const watcher = await openBrowser();
+    await watcher.socket.emitWithAck("room:watch", { code: ana!.room!.code });
+    expect(await speak(watcher, clip())).toMatchObject({ ok: false, error: { code: "not-in-room" } });
+    expect(ana!.chat).toEqual([]);
+  });
+
+  it("gives newcomers the sound of only the latest VOICE_HISTORY voice messages", async () => {
+    const [ana] = await room("Ana", "Ben");
+    for (let i = 1; i <= VOICE_HISTORY + 2; i++) await speak(ana!, clip(i));
+    await ana!.socket.emitWithAck("chat:send", { text: "and text" });
+    await until(() => ana!.chat.length === VOICE_HISTORY + 3, "all the messages");
+    const watcher = await openBrowser();
+    await watcher.socket.emitWithAck("room:watch", { code: ana!.room!.code });
+    await until(() => watcher.chat.length === VOICE_HISTORY + 3, "the history");
+    const sounds = watcher.chat.map((m) => (m.voice ? m.voice.audio !== null : null));
+    expect(sounds.slice(0, 2)).toEqual([false, false]);
+    expect(sounds.slice(2, -1).every((x) => x === true)).toBe(true);
+    expect(sounds.at(-1)).toBeNull();
+    // Those who were there heard them all.
+    expect(ana!.chat.every((m) => !m.voice || m.voice.audio !== null)).toBe(true);
   });
 });

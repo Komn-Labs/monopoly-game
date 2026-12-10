@@ -114,7 +114,10 @@ export function WaitingScreen({ waiting }: { waiting: OnlineWaiting }) {
   const isHost = room.hostId === me;
   const enough = room.seats.length >= MIN_PLAYERS;
   return (
-    <main className="app">
+    <main className="app game game--chat game--waiting">
+      <aside className="chat-column">
+        <ChatPanel chat={waiting.chat} colorOf={(id) => room.seats.find((seat) => seat.id === id)?.color} />
+      </aside>
       <Board players={[]}>
         <div className="setup online">
           <h1 className="board__title">Board Game</h1>
@@ -144,7 +147,6 @@ export function WaitingScreen({ waiting }: { waiting: OnlineWaiting }) {
           ) : (
             <p className="online__note">Waiting for the host to start the game…</p>
           )}
-          <ChatPanel chat={waiting.chat} colorOf={(id) => room.seats.find((seat) => seat.id === id)?.color} />
           {waiting.error && (
             <p className="error" role="alert">
               {waiting.error}

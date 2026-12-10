@@ -31,6 +31,7 @@ import {
 } from "@game/shared";
 import { TurnClock, type ClockTimes } from "./clock.js";
 import { GuessLimit, RoomError, type RoomStore } from "./rooms.js";
+import { checkVoice } from "./voice.js";
 
 /** What the server remembers about a connection: the seat it holds, or the room it watches. */
 export interface SocketData {
@@ -355,6 +356,17 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         if (!isRecord(request)) throw badMessage("A message needs its text");
         // The sender is the connection's seat: a name or id in the message is ignored.
         io.to(code).emit("chat:message", store.chat(code, id, request.text));
+        return {};
+      });
+    });
+
+    socket.on("chat:voice", (request: unknown, reply) => {
+      answer(reply, () => {
+        const { code, id } = seat();
+        if (!isRecord(request)) throw badMessage("A voice message needs its recording");
+        const voice = checkVoice(request.audio, request.mime, request.ms);
+        if (typeof voice === "string") throw badMessage(voice);
+        io.to(code).emit("chat:message", store.chatVoice(code, id, voice));
         return {};
       });
     });

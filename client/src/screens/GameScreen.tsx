@@ -101,7 +101,13 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   }
 
   return (
-    <main className="app game">
+    <main className={`app game ${game.chat ? "game--chat" : ""}`}>
+      {/* Online: the chat stands to the left of the board, not on it. */}
+      {game.chat && (
+        <aside className="chat-column">
+          <ChatPanel chat={game.chat} colorOf={(id) => view.players.find((p) => p.id === id)?.color} />
+        </aside>
+      )}
       <Board
         players={view.players}
         currentPlayerId={current?.id}
@@ -277,7 +283,6 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           isBeingRead={(offer) => me !== null && me === offer.from && looking?.[offer.to] === offer.id}
           onWithdraw={(offerId, fromId) => void act({ type: "cancelTrade", offerId }, fromId)}
         />
-        {game.chat && <ChatPanel chat={game.chat} colorOf={(id) => view.players.find((p) => p.id === id)?.color} />}
         {/* The game log is kept (and saved) but shown only on the results page. */}
         {current && <PropertiesPanel view={view} player={current} busy={busy} newSets={newSets} onTileClick={setDetailsTile} />}
       </aside>

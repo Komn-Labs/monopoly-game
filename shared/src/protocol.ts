@@ -33,6 +33,16 @@ export type RoomVisibility = "public" | "private";
 
 export const ROOM_VISIBILITIES: readonly RoomVisibility[] = ["public", "private"];
 
+/** A recorded voice message. */
+export interface VoiceClip {
+  /** One of VOICE_MIME_TYPES (no codec part). */
+  mime: string;
+  /** How long it lasts, in milliseconds, at most MAX_VOICE_MS (as its sender's browser measured it). */
+  ms: number;
+  /** The recording; null once it is too old to be kept (it is not sent to players who arrive later). */
+  audio: ArrayBuffer | Uint8Array | null;
+}
+
 /** One line of a room's chat, as the server sends it to everyone in the room. */
 export interface ChatMessage {
   /** 1 for the room's first message, then one more each time. */
@@ -41,8 +51,10 @@ export interface ChatMessage {
   from: PlayerId;
   /** The sender's name when they sent it. */
   name: string;
-  /** Plain text, trimmed, with no line breaks, at most MAX_CHAT_LENGTH characters. */
+  /** Plain text, trimmed, with no line breaks, at most MAX_CHAT_LENGTH characters; empty for a voice message. */
   text: string;
+  /** Set for a voice message. */
+  voice?: VoiceClip;
   /** When the server got it (ms since 1970). */
   at: number;
 }
@@ -247,6 +259,13 @@ export interface ClientToServerEvents {
    * kept only in the server's memory (the latest CHAT_HISTORY).
    */
   "chat:send": (request: { text: string }, reply: ReplyTo) => void;
+  /**
+   * Send a voice message to the room (same rules as `chat:send` about who may).
+   * Refused with `bad-message` unless `audio` is binary of at most
+   * MAX_VOICE_BYTES in one of VOICE_MIME_TYPES (checked by its first bytes),
+   * and `ms` is a whole number of at most MAX_VOICE_MS.
+   */
+  "chat:voice": (request: { audio: ArrayBuffer | Uint8Array; mime: string; ms: number }, reply: ReplyTo) => void;
   /** Give the player whose connection is lost the extra minute (only another player, when `ClockView.canExtend`). */
   "clock:extend": (reply: ReplyTo) => void;
   /** Give up your seat, or stop watching. During a game the server takes you out of it ("left"). */

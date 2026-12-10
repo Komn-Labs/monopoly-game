@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { MAX_CHAT_LENGTH, type ChatMessage, type PlayerId } from "@game/shared";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { MAX_CHAT_LENGTH, type ChatMessage, type PlayerId, type VoiceClip } from "@game/shared";
 import type { ChatView } from "../game/gamePlaying.js";
+import { canRecord, formatDuration, useVoiceRecorder } from "../game/voiceRecorder.js";
 
 interface ChatPanelProps {
   chat: ChatView;
@@ -20,6 +21,11 @@ export function ChatPanel({ chat, colorOf }: ChatPanelProps) {
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const end = useRef<HTMLLIElement>(null);
+  const [voiceProblem, setVoiceProblem] = useState<string | null>(null);
+  const recorder = useVoiceRecorder((clip) => {
+    void chat.sendVoice(clip).then(setVoiceProblem);
+  });
+  const microphone = useMemo(canRecord, []);
 
   // The newest message stays in view.
   const count = chat.messages.length;
@@ -47,7 +53,33 @@ export function ChatPanel({ chat, colorOf }: ChatPanelProps) {
         ))}
         <li ref={end} aria-hidden />
       </ol>
+      {recorder.recording ? (
+        <div className="chat__recording" role="status">
+          <span className="chat__rec-dot" aria-hidden />
+          <span>Recording {formatDuration(recorder.elapsedMs)}</span>
+          <button type="button" className="chat__send" onClick={recorder.stop}>
+            Send
+          </button>
+          <button type="button" className="chat__cancel" onClick={recorder.cancel}>
+            Cancel
+          </button>
+        </div>
+      ) : (
       <form className="chat__form" onSubmit={(event) => void send(event)}>
+        {microphone && (
+          <button
+            type="button"
+            className="chat__mic"
+            onClick={() => {
+              setVoiceProblem(null);
+              void recorder.start();
+            }}
+            aria-label="Record a voice message"
+            title="Record a voice message"
+          >
+            🎤
+          </button>
+        )}
         <input
           className="chat__input"
           type="text"
@@ -62,14 +94,15 @@ export function ChatPanel({ chat, colorOf }: ChatPanelProps) {
           Send
         </button>
       </form>
+      )}
       {text.length >= MAX_CHAT_LENGTH - 20 && (
         <p className="chat__count">
           {text.length} of {MAX_CHAT_LENGTH}
         </p>
       )}
-      {problem && (
+      {(problem ?? voiceProblem ?? recorder.problem) && (
         <p className="chat__problem" role="alert">
-          {problem}
+          {problem ?? voiceProblem ?? recorder.problem}
         </p>
       )}
     </section>
@@ -84,7 +117,25 @@ function Line({ message, mine, color }: { message: ChatMessage; mine: boolean; c
       <time className="chat__time" dateTime={new Date(message.at).toISOString()}>
         {clock(message.at)}
       </time>
-      <span className="chat__text">{message.text}</span>
+      {message.voice ? <Voice clip={message.voice} /> : <span className="chat__text">{message.text}</span>}
     </li>
+  );
+}
+
+/** A voice message to play, or a note that its sound is no longer kept. */
+function Voice({ clip }: { clip: VoiceClip }) {
+  const url = useMemo(
+    () => (clip.audio ? URL.createObjectURL(new Blob([clip.audio as BlobPart], { type: clip.mime })) : null),
+    [clip.audio, clip.mime],
+  );
+  useEffect(() => () => {
+    if (url) URL.revokeObjectURL(url);
+  }, [url]);
+  if (!url) return <span className="chat__text chat__text--gone">🎤 Voice message ({formatDuration(clip.ms)}), no longer available</span>;
+  return (
+    <span className="chat__voice">
+      <span className="chat__text">🎤 Voice message ({formatDuration(clip.ms)})</span>
+      <audio className="chat__audio" controls preload="metadata" src={url} aria-label={`Voice message, ${formatDuration(clip.ms)}`} />
+    </span>
   );
 }

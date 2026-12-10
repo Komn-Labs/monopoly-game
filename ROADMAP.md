@@ -161,9 +161,11 @@ How we get from today's board demo to a finished online multiplayer game.
   removes nobody, and the player playing closes it). The host role passes
   on when the host is removed from the game.
   **6.8** done: room chat for the players, in the waiting room and during
-  the game (a box under the players); watchers can read it. Messages are
-  plain text of at most 200 characters, and the server keeps the latest 50
-  for players who arrive or come back.
+  the game, in a column to the left of the board; watchers can read it.
+  Messages are plain text of at most 200 characters, or voice messages of
+  up to 30 s (recorded with the microphone; the page must be on https or
+  localhost). The server keeps the latest 50 messages for players who arrive
+  or come back, with the sound of the latest 10 voice messages.
 - 🔜 **Next: Phase 6, online multiplayer**: **6.9** (safety).
 
 **What you see in the browser today:** a setup screen where you choose 2–6
@@ -1540,11 +1542,20 @@ with Play again, Change players and Look at the board.
       (50) per room, in memory only, and sends them to a player or watcher
       who arrives or comes back; a restarted server has none, so the tab
       keeps what it had. A rate limit on messages comes with 6.9.
-    - **Screen:** `ChatPanel` in the waiting room and under the players; text
-      is shown as plain text, never as markup.
+    - **Voice** (added at the owner's request): `chat:voice { audio, mime, ms }`.
+      The server takes WebM, Ogg or MP4 audio of at most `MAX_VOICE_BYTES`
+      (400 KB) and `MAX_VOICE_MS` (30 s), checking the kind against the first
+      bytes of the file (`server/src/voice.ts`); it never decodes it. Only the
+      latest `VOICE_HISTORY` (10) keep their sound for newcomers; older ones
+      stay in the list as "no longer available".
+    - **Screen:** `ChatPanel` in a column to the left of the board (also in
+      the waiting room); text is shown as plain text, never as markup. A
+      microphone button records (Send or Cancel, stops itself at 30 s);
+      received voice messages play with an audio control.
   - Achieve: messages reach everyone in the room. ✓ socket tests: players
     and watchers get each message, newcomers get the history, a watcher or
-    stranger can't send, bad text is refused; checked in two real tabs.
+    stranger can't send, bad text is refused, bad recordings are refused;
+    checked in two real tabs, with a (fake) microphone for the voice.
 - [ ] **6.9 Safety**
   - Build: the server checks the shape, size and rate of every incoming
     message and cleans up names (a non-text name or room code must be refused,
