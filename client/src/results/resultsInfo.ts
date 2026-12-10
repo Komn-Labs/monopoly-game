@@ -15,12 +15,30 @@ export interface PlaceRow {
 
 const ORDINALS = ["1st", "2nd", "3rd", "4th", "5th", "6th"];
 
+/** Whether the game ended at its turn limit: the richest won, with others still in the game. */
+export function endedAtTurnLimit(state: GameState): boolean {
+  return state.status === "finished" && state.players.filter((p) => !p.bankrupt).length > 1;
+}
+
 /** Everyone from 1st to last; empty until the game is over. */
 export function placeRows(state: GameState): PlaceRow[] {
   return (finalPlaces(state) ?? []).map((playerId, i) => {
     const player = state.players.find((p) => p.id === playerId)!;
     return { place: ORDINALS[i] ?? `${i + 1}th`, playerId, name: player.name, color: player.color, winner: i === 0 };
   });
+}
+
+/**
+ * The rows of the money and property table: everyone in place order, with what
+ * they hold, or null for a player who went bankrupt. After the turn limit the
+ * players still in hold something too; after a win by the last player left
+ * only the winner does.
+ */
+export function moneyRows(state: GameState): Array<PlaceRow & { held: Holdings | null }> {
+  return placeRows(state).map((row) => ({
+    ...row,
+    held: state.players.find((p) => p.id === row.playerId)!.bankrupt ? null : holdings(state, row.playerId),
+  }));
 }
 
 export interface HeldTile {

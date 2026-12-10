@@ -222,7 +222,15 @@ export type GameEvent =
    * jail cards went back to the decks, and debts from and to them are gone.
    */
   | { type: "wentBankrupt"; playerId: PlayerId; creditorId: PlayerId | null; tiles: number[] }
-  /** The last player left won: the game is over. It follows the `wentBankrupt` that ended it. */
+  /**
+   * The turn limit was reached (`turns` turns were played): the game ends and
+   * the richest player wins. A `gameOver` follows at once.
+   */
+  | { type: "turnLimitReached"; turns: number }
+  /**
+   * The game is over and `winnerId` won: the last player left (it follows the
+   * `wentBankrupt` that ended it) or, after a `turnLimitReached`, the richest.
+   */
   | { type: "gameOver"; winnerId: PlayerId };
 
 /** Why an action was refused. */
