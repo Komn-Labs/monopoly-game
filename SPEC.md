@@ -328,6 +328,24 @@ Examples:
 - Idle 40 s, then the connection is lost: 30 s to return, no extra minute.
 - Connected but idle for 90 s: removed. Kick was visible from 30 s.
 
+### What everyone sees
+
+- **Connection icon:** while a player has a connection problem, their card in
+  the player panel shows a clear "connection lost" icon (for example a wifi
+  symbol with a line through it), and the card is dimmed. It goes away when
+  the player is back. The icon needs a text label for screen readers and a
+  tooltip such as "Red has lost the connection".
+- **Countdown:** next to the icon, the seconds left before the player is
+  removed (the 30 s, or less if the 90 s total comes first). The **+1 minute**
+  button sits there too, for the other players, only when it is allowed.
+- **Idle player:** after 30 s without a move, the card shows the **Kick**
+  button, with how many players have agreed so far.
+- **Removed player:** the log says why (left, not back in time, not playing,
+  kicked).
+- The icon shows the server's view of the connection (proposed): the browser
+  of the player who lost it can't report it, and the others only learn it from
+  the server.
+
 **Open:** a player who is not on turn and loses connection. Proposed: nothing
 happens until their turn, and the same clock then applies (a debtor or a
 player in an auction also needs to answer; see open question 1 in G).
