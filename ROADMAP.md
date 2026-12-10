@@ -1239,7 +1239,9 @@ with Play again, Change players and Look at the board.
     watchers see the game and send no moves. The room tells the host's settings.
   - How: 6.2's protocol has no `watch` message, no public/private choice in
     `room:create` and no room list; this step adds `room:watch`, `rooms:list`
-    and the flag. Private codes are longer than public ones (proposed: 6
+    and the flag. The screen's viewer (`me`, 6.4) is null for one screen,
+    meaning every player; a watcher needs a viewer that acts as nobody, so no
+    buttons appear. Private codes are longer than public ones (proposed: 6
     characters) and wrong guesses are limited per connection. A started public room stays listed
     as "in progress, watch" (proposed). Still plain code with no Socket.IO, in
     `server/src/rooms.ts`.
