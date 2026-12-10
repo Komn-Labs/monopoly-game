@@ -12,7 +12,7 @@
  */
 import type { GameAction } from "./actions.js";
 import type { GameSettings } from "./config.js";
-import type { PlayerId } from "./types.js";
+import type { PlayerId, RemovalReason } from "./types.js";
 
 /** A player's place in a room; the same fields `createGame` takes for a player. */
 export interface Seat {
@@ -76,7 +76,11 @@ export type RoomErrorReason =
   /** Too many wrong room codes from this connection lately; wait and try again. */
   | "too-many-guesses"
   /** Restoring a game after a server restart: this browser's moves differ from the room's, so the game ends. */
-  | "moves-differ";
+  | "moves-differ"
+  /** Only the server sends this move (removing a player, closing an auction). */
+  | "server-only"
+  /** Not allowed now, e.g. the extra minute when it isn't offered. */
+  | "not-allowed";
 
 /** Why the server refused a request: a room reason, or one about the request itself. */
 export type ErrorCode =
@@ -175,11 +179,27 @@ export interface GameStart {
 /** The server's random values are whole numbers from 0 up to (not including) this. */
 export const MOVE_RANDOM_LIMIT = 2 ** 32;
 
+/**
+ * The turn clock, as the server tells everyone in the room (SPEC.md Part 2,
+ * C2): whom the game waits for, and when the server will remove them unless
+ * they play (or come back). Null while the game waits for nobody (an auction,
+ * or the game is over).
+ */
+export interface ClockView {
+  playerId: PlayerId;
+  /** Milliseconds until the server removes them, counted from when this arrives. */
+  removeInMs: number;
+  /** Why they would be removed: the connection is lost, or they aren't playing. */
+  reason: Extract<RemovalReason, "idle" | "disconnected">;
+  /** Whether another player may give them the extra minute now (`clock:extend`). */
+  canExtend: boolean;
+}
+
 /** A move as the server sends it to everyone in the room, the sender included. */
 export interface Move {
   /** The move's place in the game: 1 for the first, then one more each time. */
   seq: number;
-  /** Who sent it, from their connection: never from the message. */
+  /** Who sent it, from their connection: never from the message. SERVER_ID for the server's own moves (removing a player, closing an auction). */
   playerId: PlayerId;
   action: GameAction;
   /** A fresh random whole number, 0 ≤ random < MOVE_RANDOM_LIMIT: `applyMove` seeds the dice and cards this move needs from it. */
@@ -206,7 +226,9 @@ export interface ClientToServerEvents {
    * `moves-differ` if the copies don't match: then the game is over.
    */
   "room:restore": (request: RoomBackup, reply: ReplyTo<Rejoined>) => void;
-  /** Give up your seat, or stop watching. */
+  /** Give the player whose connection is lost the extra minute (only another player, when `ClockView.canExtend`). */
+  "clock:extend": (reply: ReplyTo) => void;
+  /** Give up your seat, or stop watching. During a game the server takes you out of it ("left"). */
   "room:leave": (reply: ReplyTo) => void;
   /** The public rooms: those waiting for players first, then those being played. */
   "rooms:list": (reply: ReplyTo<{ rooms: RoomListing[] }>) => void;
@@ -236,6 +258,8 @@ export interface ServerToClientEvents {
   "room:closed": (closed: { code: string; message: string }) => void;
   /** The same seat was opened in another tab or browser, which has it now. */
   "seat:replaced": () => void;
+  /** The turn clock changed: someone moved, lost or got back the connection, or was given the extra minute. */
+  "room:clock": (clock: ClockView | null) => void;
   /** The host started the game. */
   "game:started": (start: GameStart) => void;
   /** The next move, in order. */

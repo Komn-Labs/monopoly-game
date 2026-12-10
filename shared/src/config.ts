@@ -58,5 +58,7 @@ export const TURN_LIMIT_PER_PLAYER = 200;
 
 /** The lowest first bid in an auction. */
 export const AUCTION_MIN_BID = 2;
+/** An auction ends this long after it opens or after the last bid (the engine has no clock: the screen, or online the server, closes it). */
+export const AUCTION_MS = 10_000;
 /** Each bid must beat the highest bid by at least this much. */
 export const AUCTION_MIN_RAISE = 2;

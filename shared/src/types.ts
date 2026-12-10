@@ -33,8 +33,26 @@ export interface Player {
    * loans. Income Tax can be 10% of it.
    */
   incomeThisRound: number;
+  /** Out of the game: went bankrupt, or was removed (then `removed` says why). */
   bankrupt: boolean;
+  /** Online only: why the server took the player out of the game, or null. */
+  removed: RemovalReason | null;
 }
+
+/**
+ * Why the server takes a player out of an online game (SPEC.md Part 2, C2):
+ * they pressed Leave game, lost the connection and didn't come back in time,
+ * or didn't play on their turn in time.
+ */
+export type RemovalReason = "left" | "disconnected" | "idle";
+
+export const REMOVAL_REASONS: readonly RemovalReason[] = ["left", "disconnected", "idle"];
+
+/**
+ * Who sends the server's own moves online (removing a player, closing an
+ * auction): never a player's id, and only the server can send as it.
+ */
+export const SERVER_ID = "server";
 
 /** State of one ownable tile (property, station or utility). */
 export interface PropertyState {

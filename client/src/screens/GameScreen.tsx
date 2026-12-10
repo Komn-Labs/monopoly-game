@@ -248,7 +248,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           <button
             className="link-button"
             onClick={() => {
-              const question = me === null ? "Start a new game? The current game will be lost." : "Leave this game? You can't come back to it.";
+              const question = me === null ? "Start a new game? The current game will be lost." : "Leave this game? You can't come back to it, and your property goes back to the bank.";
               if (state.status === "finished" || window.confirm(question)) leaveGame();
             }}
           >
@@ -257,7 +257,13 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         </p>
       </Board>
       <aside className="side">
-        <PlayerPanel view={view} trade={myTurn ? { enabled: canTrade, onOpen: openBuilder } : undefined} nudge={nudge} />
+        <PlayerPanel
+          view={view}
+          trade={myTurn ? { enabled: canTrade, onOpen: openBuilder } : undefined}
+          nudge={nudge}
+          connections={game.connections}
+          me={me}
+        />
         {/* Offers wait for an auction to end, so no answer restarts its countdown. */}
         <OffersPanel
           view={view}

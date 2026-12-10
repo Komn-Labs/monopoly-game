@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Server } from "socket.io";
 import { io as connect, type Socket } from "socket.io-client";
 import {
+  SERVER_ID,
   DEV_VERSION,
   OLD_VERSION,
   actionRejection,
@@ -19,6 +20,7 @@ import {
   startOnlineGame,
   type ClientToServerEvents,
   type GameState,
+  type ClockView,
   type GameSoFar,
   type GameStart,
   type Move,
@@ -28,6 +30,7 @@ import {
   type ServerToClientEvents,
 } from "@game/shared";
 import { randomStep } from "../../shared/src/testing/gameCheck.js";
+import type { ClockTimes } from "./clock.js";
 import { handleConnections, type ConnectionOptions, type GameServer } from "./connections.js";
 import { MAX_WRONG_GUESSES, RoomStore } from "./rooms.js";
 
@@ -45,6 +48,8 @@ interface Browser {
   moves: Move[];
   /** Moves the rules refused here. */
   refused: number[];
+  /** The game just before each move arrived, by the move's number. */
+  before: Map<number, GameState>;
 }
 
 let httpServer: HttpServer;
@@ -56,13 +61,20 @@ const sockets: ClientSocket[] = [];
 /** Short waits, so the tests don't take 30 seconds. */
 const GRACE_MS = 150;
 const EMPTY_MS = 250;
+/** Auctions close quickly; nobody is removed for being slow unless a test asks. */
+const AUCTION_CLOSE_MS = 120;
 
 /** Starts a server with a new, empty room store: on any free port, or on `port` (a restart). */
 async function startServer(port = 0, options: ConnectionOptions = {}): Promise<void> {
   httpServer = createServer();
   io = new Server(httpServer);
   store = new RoomStore();
-  handleConnections(io, store, { seatGraceMs: GRACE_MS, emptyRoomMs: EMPTY_MS, ...options });
+  handleConnections(io, store, {
+    seatGraceMs: GRACE_MS,
+    emptyRoomMs: EMPTY_MS,
+    clockTimes: { auctionMs: AUCTION_CLOSE_MS },
+    ...options,
+  });
   await new Promise<void>((resolve) => httpServer.listen(port, resolve));
   url = `http://localhost:${(httpServer.address() as AddressInfo).port}`;
 }
@@ -83,7 +95,7 @@ async function openBrowser(version?: string): Promise<Browser> {
     auth: version === undefined ? {} : { version },
   });
   sockets.push(socket);
-  const browser: Browser = { socket, seatId: "", token: "", moves: [], refused: [] };
+  const browser: Browser = { socket, seatId: "", token: "", moves: [], refused: [], before: new Map() };
   socket.on("room:updated", (room) => {
     browser.room = room;
   });
@@ -94,6 +106,7 @@ async function openBrowser(version?: string): Promise<Browser> {
   // What every browser does with a move: apply it with the engine, in order.
   socket.on("game:move", (move) => {
     browser.moves.push(move);
+    browser.before.set(move.seq, browser.state!);
     const result = applyMove(browser.state!, move);
     if (result.ok) browser.state = result.state;
     else browser.refused.push(move.seq);
@@ -346,6 +359,17 @@ function adopt(browser: Browser, joined: Rejoined): void {
   browser.state = state;
 }
 
+/**
+ * Online only the server closes an auction, when its countdown runs out: a
+ * random player who would close one waits for the server instead.
+ */
+async function serverCloses(browsers: Browser[]): Promise<void> {
+  await until(
+    () => browsers.every((b) => b.state!.turn.stage.type !== "auction") && browsers.every((b) => b.moves.length === browsers[0]!.moves.length),
+    "the server to close the auction",
+  );
+}
+
 /** Plays `count` random allowed moves, each from its player's own browser. */
 async function playRandom(browsers: Browser[], count: number, seed = "moves"): Promise<void> {
   let rng = seedRng(seed);
@@ -357,6 +381,10 @@ async function playRandom(browsers: Browser[], count: number, seed = "moves"): P
   for (let i = 0; i < count; i++) {
     const step = randomStep(browsers[0]!.state!, random, true);
     if (!step) return;
+    if (step.action.type === "closeAuction") {
+      await serverCloses(browsers);
+      continue;
+    }
     await send(browsers.find((b) => b.seatId === step.playerId)!, browsers, step.action);
   }
 }
@@ -456,6 +484,153 @@ describe("coming back during a game", () => {
     await new Promise((resolve) => setTimeout(resolve, EMPTY_MS * 2));
     expect(store.get(code)!.seats).toHaveLength(2);
     expect(store.get(code)!.away).toEqual([browsers[1]!.seatId]);
+  });
+});
+
+/** A game between these players on a server with a short turn clock (in ms). */
+async function timedGame(names: string[], clockTimes: Partial<ClockTimes>): Promise<Browser[]> {
+  await io.close();
+  await startServer(0, { clockTimes: { auctionMs: AUCTION_CLOSE_MS, ...clockTimes } });
+  const browsers = await room(...names);
+  await startGame(browsers);
+  return browsers;
+}
+
+/** The last clock each browser heard. */
+function clocksOf(browsers: Browser[]): Map<Browser, ClockView | null> {
+  const heard = new Map<Browser, ClockView | null>();
+  for (const b of browsers) b.socket.on("room:clock", (clock) => heard.set(b, clock));
+  return heard;
+}
+
+/** The server's removal moves every browser received. */
+const removals = (browser: Browser) =>
+  browser.moves.filter((m) => m.playerId === SERVER_ID && m.action.type === "removePlayer").map((m) => m.action);
+
+describe("leaving and the turn clock", () => {
+  it("a player who leaves a game in play is taken out of it at once, by a move from the server", async () => {
+    const browsers = await room("Ana", "Ben", "Cy");
+    const [ana, ben, cy] = browsers;
+    await startGame(browsers);
+    expect(await ben!.socket.emitWithAck("room:leave")).toEqual({ ok: true });
+    await until(() => removals(ana!).length === 1 && removals(cy!).length === 1, "Ben's removal");
+    expect(removals(ana!)).toEqual([{ type: "removePlayer", playerId: ben!.seatId, reason: "left" }]);
+    expect(ana!.state!.players[1]).toMatchObject({ bankrupt: true, removed: "left" });
+    expect(json(cy!.state)).toEqual(json(ana!.state));
+  });
+
+  it("the last opponent leaving ends the game: the other player wins", async () => {
+    const browsers = await room("Ana", "Ben");
+    const [ana, ben] = browsers;
+    await startGame(browsers);
+    await ana!.socket.emitWithAck("room:leave");
+    await until(() => ben!.state!.status === "finished", "the game to end");
+    expect(ben!.state!.winnerId).toBe(ben!.seatId);
+  });
+
+  it("no player can send the server's moves", async () => {
+    const browsers = await room("Ana", "Ben");
+    await startGame(browsers);
+    for (const action of [{ type: "closeAuction" }, { type: "removePlayer", playerId: browsers[1]!.seatId, reason: "idle" }] as const) {
+      expect(await browsers[0]!.socket.emitWithAck("game:move", { action })).toMatchObject({ ok: false, error: { code: "server-only" } });
+    }
+    expect(browsers[1]!.moves).toEqual([]);
+  });
+
+  it("removes a player who doesn't play in time, and tells everyone the clock", async () => {
+    const browsers = await timedGame(["Ana", "Ben"], { idleMs: 300 });
+    const [ana, ben] = browsers;
+    const heard = clocksOf(browsers);
+    // Ana plays once: her count starts again from that move.
+    await send(ana!, browsers, { type: "roll" });
+    await until(() => heard.get(ben!)?.playerId === ana!.seatId, "Ben to hear the clock");
+    expect(heard.get(ben!)).toMatchObject({ reason: "idle", canExtend: false });
+    await until(() => removals(ben!).length === 1, "Ana's removal");
+    expect(removals(ben!)).toEqual([{ type: "removePlayer", playerId: ana!.seatId, reason: "idle" }]);
+    expect(ben!.state!.status).toBe("finished");
+    await until(() => heard.get(ben!) === null, "the clock to stop");
+  });
+
+  it("removes a player whose connection is lost on their turn and who isn't back in time", async () => {
+    const browsers = await timedGame(["Ana", "Ben", "Cy"], { idleMs: 5000, returnMs: 200 });
+    const [ana, ben, cy] = browsers;
+    const heard = clocksOf([ben!, cy!]);
+    ana!.socket.disconnect();
+    await until(() => heard.get(ben!)?.reason === "disconnected", "Ben to see Ana's connection lost");
+    expect(heard.get(ben!)).toMatchObject({ playerId: ana!.seatId, canExtend: true });
+    expect(heard.get(ben!)!.removeInMs).toBeLessThanOrEqual(200);
+    await until(() => removals(ben!).length === 1, "Ana's removal");
+    expect(removals(ben!)).toEqual([{ type: "removePlayer", playerId: ana!.seatId, reason: "disconnected" }]);
+    // The turn passed to Ben, whose clock now runs.
+    expect(ben!.state!.players[ben!.state!.currentPlayerIndex]!.id).toBe(ben!.seatId);
+    expect(json(cy!.state)).toEqual(json(ben!.state));
+  });
+
+  it("another player may give the extra minute, once; never the player themselves", async () => {
+    const browsers = await timedGame(["Ana", "Ben", "Cy"], { idleMs: 700, returnMs: 150, extraMs: 400, kickAfterMs: 300 });
+    const [ana, ben, cy] = browsers;
+    const heard = clocksOf([ben!, cy!]);
+    ana!.socket.disconnect();
+    await until(() => heard.get(ben!)?.canExtend === true, "the extra minute to be offered");
+
+    expect(await ben!.socket.emitWithAck("clock:extend")).toEqual({ ok: true });
+    expect(await cy!.socket.emitWithAck("clock:extend")).toMatchObject({ ok: false, error: { code: "not-allowed" } });
+    await until(() => heard.get(cy!)?.canExtend === false, "Cy to see the minute given");
+    expect(heard.get(cy!)!.removeInMs).toBeGreaterThan(300);
+    // Past the 150 ms she had without it, Ana is still in.
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(removals(ben!)).toEqual([]);
+    await until(() => removals(ben!).length === 1, "Ana's removal after the extra time");
+  });
+
+  it("a player back in time keeps playing, with the time to move", async () => {
+    const browsers = await timedGame(["Ana", "Ben"], { idleMs: 5000, returnMs: 300 });
+    const [ana, ben] = browsers;
+    const heard = clocksOf([ben!]);
+    ana!.socket.io.engine.close();
+    await until(() => heard.get(ben!)?.reason === "disconnected", "Ben to see Ana's connection lost");
+    await reconnected(ana!);
+    const reply = await ana!.socket.emitWithAck("room:rejoin", { code: ana!.room!.code, token: ana!.token });
+    if (!reply.ok) throw new Error(reply.error.message);
+    adopt(ana!, reply);
+    await until(() => heard.get(ben!)?.reason === "idle", "Ben to see Ana back");
+    expect(heard.get(ben!)!.removeInMs).toBeLessThanOrEqual(300);
+    await send(ana!, browsers, { type: "roll" });
+    expect(removals(ben!)).toEqual([]);
+    expect(heard.get(ben!)!.removeInMs).toBeGreaterThan(1000);
+  });
+
+  it("doesn't time a player who loses the connection off their turn, until their turn comes", async () => {
+    const browsers = await timedGame(["Ana", "Ben"], { idleMs: 5000, returnMs: 150 });
+    const [ana, ben] = browsers;
+    const heard = clocksOf([ana!]);
+    ben!.socket.disconnect();
+    await until(() => ana!.room?.away.includes(ben!.seatId) === true, "Ben to be away");
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(removals(ana!)).toEqual([]);
+    expect(heard.get(ana!)?.playerId).toBe(ana!.seatId);
+  });
+
+  it("closes an auction when its time runs out, as the server", async () => {
+    const browsers = await room("Ana", "Ben");
+    const [ana, ben] = browsers;
+    await startGame(browsers);
+    // Ana rolls until she can decline a tile, which starts an auction.
+    for (let tries = 0; tries < 30 && ana!.state!.turn.stage.type !== "auction"; tries++) {
+      const state = ana!.state!;
+      const playerId = state.players[state.currentPlayerIndex]!.id;
+      const player = browsers.find((b) => b.seatId === playerId)!;
+      const stage = state.turn.stage.type;
+      const action =
+        stage === "awaitingBuyDecision" ? { type: "decline" } : stage === "awaitingRoll" ? { type: "roll" } : stage === "awaitingTaxChoice" ? { type: "payTaxFlat" } : { type: "endTurn" };
+      await send(player, browsers, action);
+    }
+    expect(ana!.state!.turn.stage.type).toBe("auction");
+    await send(ben!, browsers, { type: "bid", amount: 10 });
+    await serverCloses(browsers);
+    const closing = ana!.moves.at(-1)!;
+    expect(closing).toMatchObject({ playerId: SERVER_ID, action: { type: "closeAuction" } });
+    expect(Object.values(ana!.state!.properties).some((p) => p.owner === ben!.seatId)).toBe(true);
   });
 });
 
@@ -633,10 +808,12 @@ describe("a game over sockets", () => {
     };
 
     let wrong = 0;
+    let closed = 0;
+    let auctions = 0;
     for (let i = 0; i < 400; i++) {
       const state = browsers[0]!.state!;
       if (state.status === "finished") break;
-      const before = json(state);
+      if (state.turn.stage.type === "auction") auctions++;
 
       if (i % 25 === 0) {
         // Now and then someone acts out of turn: every browser refuses it, nothing changes.
@@ -645,16 +822,24 @@ describe("a game over sockets", () => {
         if (state.turn.stage.type !== "auction") {
           wrong++;
           expect(browsers.every((b) => b.refused.includes(seq))).toBe(true);
-          expect(browsers.map((b) => json(b.state))).toEqual(Array(3).fill(before));
+          expect(browsers.map((b) => json(b.state))).toEqual(Array(3).fill(json(browsers[0]!.before.get(seq))));
         }
         continue;
       }
 
       const step = randomStep(state, random, true);
       if (!step) break;
+      if (step.action.type === "closeAuction") {
+        await serverCloses(browsers);
+        closed++;
+        continue;
+      }
       // The random players sometimes try what the rules refuse (an offer to themselves): so must every browser.
-      const refusal = actionRejection(state, step.playerId, step.action);
+      // Judged on the game as it was when the move arrived: the server may have closed an auction meanwhile.
       const seq = await send(bySeat.get(step.playerId)!, browsers, step.action);
+      const at = browsers[0]!.before.get(seq)!;
+      const refusal = actionRejection(at, step.playerId, step.action);
+      const before = json(at);
       expect(browsers.map((b) => b.refused.includes(seq)), `move ${seq}: ${refusal?.reason}`).toEqual(Array(3).fill(refusal !== null));
       const after = json(browsers[0]!.state);
       if (refusal) expect(after).toEqual(before);
@@ -667,6 +852,10 @@ describe("a game over sockets", () => {
     for (const b of browsers) expect(b.moves).toEqual(browsers[0]!.moves);
     expect(seqs.length).toBeGreaterThan(300);
     expect(wrong).toBeGreaterThan(5);
+    // Any auction was closed by the server (some before a player would have), in order with everyone else's moves.
+    const serverClosed = browsers[0]!.moves.filter((m) => m.playerId === SERVER_ID && m.action.type === "closeAuction").length;
+    expect(serverClosed).toBeGreaterThanOrEqual(closed);
+    if (auctions > 0) expect(serverClosed).toBeGreaterThan(0);
     // The moves exercised dice: the random values reached the engine.
     expect(browsers[0]!.state!.turn.number).toBeGreaterThan(20);
   }, 30_000);

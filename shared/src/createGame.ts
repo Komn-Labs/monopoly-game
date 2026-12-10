@@ -9,7 +9,7 @@ import {
 import { freshDeck } from "./cards.js";
 import { randomSeed, seedRng } from "./rng.js";
 import { recordChances } from "./rules/winning.js";
-import type { GameState, PlayerId, PropertyState } from "./types.js";
+import { SERVER_ID, type GameState, type PlayerId, type PropertyState } from "./types.js";
 
 /** A player joining a new game. Turn order follows the order given. */
 export interface NewPlayer {
@@ -70,6 +70,7 @@ export function createGame({ players, settings: overrides, seed = randomSeed() }
       // The starting money is the first round's earnings (Income Tax); after the first turn it is an asset.
       incomeThisRound: settings.startingCash,
       bankrupt: false,
+      removed: null,
     })),
     currentPlayerIndex: 0,
     turn: { number: 1, doublesCount: 0, lastRoll: null, rollAgain: false, stage: { type: "awaitingRoll" } },
@@ -98,8 +99,8 @@ function validateSettings(settings: GameSettings): void {
   }
 }
 
-/** Used in payment events for money going to or from the bank and the Holiday pot. */
-const RESERVED_IDS = ["bank", "pot"];
+/** Used in payment events for money going to or from the bank and the Holiday pot, and for the server's moves. */
+const RESERVED_IDS = ["bank", "pot", SERVER_ID];
 
 function validatePlayers(players: NewPlayer[], settings: GameSettings): void {
   if (players.length < MIN_PLAYERS) {

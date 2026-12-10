@@ -211,7 +211,12 @@ How the code works inside is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ### The decision
 
-**Every browser runs the game. The server never runs the rules.**
+**Every browser runs the game. The server never decides the rules.**
+
+(Changed 10 December, step 6.6, decided by the owner: the server **follows**
+each game, applying every move to its own copy, only to know whom the game
+waits for, for the turn clock, and when an auction runs out. It never refuses
+or changes a move because of it.)
 
 1. A player's browser sends a move to the server.
 2. The server adds who sent it (from the connection, not from the message), a
@@ -356,6 +361,10 @@ Examples:
 **Open:** a player who is not on turn and loses connection. Proposed: nothing
 happens until their turn, and the same clock then applies (a debtor or a
 player in an auction also needs to answer; see open question 1 in G).
+**Built in 6.6 as proposed:** the clock times only the player the game waits
+for (the current player; nobody in an auction, which ends by itself). A debt
+is paid on the debtor's own turn, so it is covered. Also proposed and built:
+an allowed move by the player starts their count again.
 
 ## D. Hosting (plan)
 
@@ -449,15 +458,15 @@ Nothing below is edited yet.
 
 ## G. Open questions
 
-1. **Timers:** the engine has no clock. Who ends an auction after 10 seconds,
-   or skips an idle player (6.6)? If any browser may send `closeAuction`, a
-   cheater can end an auction early. The server may need to keep the timer.
+1. ~~**Timers:** who ends an auction after 10 seconds, or skips an idle
+   player?~~ **Decided in 6.6:** the server keeps both timers and sends
+   `closeAuction` and `removePlayer` itself; players can't send them.
 2. Is a test server needed before we pay?
 3. What goes in the plus plan, and when?
 
 ## H. Done when
 
-- Two or more computers play one whole game, with the server running no rules.
+- Two or more computers play one whole game, with the server deciding no rules.
 - All browsers show the same game after every move (an automatic test).
 - A refresh and a server restart both let the game continue.
 - A release shows the message, pauses, and games continue afterwards.

@@ -8,9 +8,13 @@
  *
  * A lost connection keeps its seat, marked away, for the player to come back
  * to with the seat's token (`room:rejoin`). Before the game starts, a seat
- * away for `seatGraceMs` is given up; during the game it is kept (the clock
- * that removes a player is step 6.6), and a room with nobody connected for
- * `emptyRoomMs` closes.
+ * away for `seatGraceMs` is given up; during the game the turn clock decides
+ * (clock.ts), and a room with nobody connected for `emptyRoomMs` closes.
+ *
+ * The server follows each game (the store applies every move to its own copy)
+ * only to run the turn clock: when a player's time runs out, or an auction's,
+ * the server sends its own move (`removePlayer`, `closeAuction`) like any
+ * other, so every browser applies it at the same point.
  */
 import type { Server, Socket } from "socket.io";
 import {
@@ -19,11 +23,13 @@ import {
   ROOM_VISIBILITIES,
   versionsMatch,
   type ClientToServerEvents,
+  type GameAction,
   type PlayerId,
   type Reply,
   type ReplyTo,
   type ServerToClientEvents,
 } from "@game/shared";
+import { TurnClock, type ClockTimes } from "./clock.js";
 import { GuessLimit, RoomError, type RoomStore } from "./rooms.js";
 
 /** What the server remembers about a connection: the seat it holds, or the room it watches. */
@@ -43,6 +49,8 @@ export interface ConnectionOptions {
   seatGraceMs?: number;
   /** A started room with no player connected closes after this long. */
   emptyRoomMs?: number;
+  /** The turn clock's times (tests shorten them). */
+  clockTimes?: Partial<ClockTimes>;
 }
 
 export const SEAT_GRACE_MS = 30_000;
@@ -82,10 +90,61 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
   /** Timers that give up an away seat (by seat) or close a room nobody is connected to (by code). */
   const seatTimers = new Map<PlayerId, NodeJS.Timeout>();
   const roomTimers = new Map<string, NodeJS.Timeout>();
+  /** Each started game's turn clock, and the timer for its next move. */
+  const clocks = new Map<string, { clock: TurnClock; timer?: NodeJS.Timeout }>();
 
   const stopTimer = <K>(timers: Map<K, NodeJS.Timeout>, key: K) => {
     clearTimeout(timers.get(key));
     timers.delete(key);
+  };
+
+  /** Tells the room the clock, and sets the timer for the server's next move. */
+  const clockChanged = (code: string) => {
+    const held = clocks.get(code);
+    if (!held) return;
+    io.to(code).emit("room:clock", held.clock.view(Date.now()));
+    clearTimeout(held.timer);
+    const due = held.clock.next();
+    if (due) held.timer = setTimeout(() => clockRanOut(code), Math.max(0, due.at - Date.now()));
+  };
+
+  /** The game changed: the clock follows it. `mover` made the move, if the rules allowed it. */
+  const followClock = (code: string, mover: PlayerId | null) => {
+    const held = clocks.get(code);
+    const followed = store.followed(code);
+    const room = store.get(code);
+    if (!held || !followed || !room) return;
+    held.clock.follow(followed.state, Date.now(), mover, room.away);
+    clockChanged(code);
+  };
+
+  /** The clock of a started game, started if it hasn't been (a new game, or the room restored after a restart). */
+  const clockOf = (code: string) => {
+    let held = clocks.get(code);
+    if (!held) {
+      held = { clock: new TurnClock(options.clockTimes) };
+      clocks.set(code, held);
+      followClock(code, null);
+    }
+    return held.clock;
+  };
+
+  /** The server's own move, sent to everyone like any other. */
+  const serverMove = (code: string, action: GameAction) => {
+    io.to(code).emit("game:move", store.serverMove(code, action));
+    followClock(code, null);
+  };
+
+  const clockRanOut = (code: string) => {
+    const due = clocks.get(code)?.clock.next();
+    if (!due) return;
+    if (due.at > Date.now()) clockChanged(code);
+    else serverMove(code, due.action);
+  };
+
+  const stopClock = (code: string) => {
+    clearTimeout(clocks.get(code)?.timer);
+    clocks.delete(code);
   };
 
   /** Tells everyone in the room how it is now, if it is still open. */
@@ -109,6 +168,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
     }
     io.in(code).socketsLeave(code);
     stopTimer(roomTimers, code);
+    stopClock(code);
   };
 
   /** A player gives up their seat (or it is given up for them); the last one out closes the room. */
@@ -117,6 +177,13 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
     holders.delete(id);
     if (store.leave(code, id)) roomUpdated(code);
     else roomClosed(code, `Room ${code} closed: every player left`);
+  };
+
+  /** A player is back in a started game: the clock gives them their time to move, and they hear it. */
+  const cameBack = (code: string, id: PlayerId) => {
+    if (!store.followed(code)) return;
+    clockOf(code).back(id, Date.now());
+    clockChanged(code);
   };
 
   io.use((socket, next) => {
@@ -161,6 +228,11 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
       stopWatching();
       const held = socket.data.seat;
       if (!held) return;
+      // Leaving a game in play takes the player out of it at once (SPEC.md Part 2, C2).
+      const player = store.followed(held.code)?.state.players.find((p) => p.id === held.id);
+      if (player && !player.bankrupt && store.followed(held.code)!.state.status === "playing") {
+        serverMove(held.code, { type: "removePlayer", playerId: held.id, reason: "left" });
+      }
       socket.data.seat = undefined;
       void socket.leave(held.code);
       freeSeat(held.code, held.id);
@@ -175,6 +247,10 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
       const room = store.disconnect(held.code, held.id);
       if (!room) return;
       roomUpdated(held.code);
+      if (room.started) {
+        clockOf(held.code).lost(held.id, Date.now());
+        clockChanged(held.code);
+      }
       if (!room.started) {
         const timer = setTimeout(() => {
           seatTimers.delete(held.id);
@@ -239,6 +315,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         const rejoined = guesses.check(() => store.rejoin(code, token));
         sitDown(rejoined.room.code, rejoined.seatId);
         socket.to(rejoined.room.code).emit("room:updated", rejoined.room);
+        cameBack(rejoined.room.code, rejoined.seatId);
         return rejoined;
       });
     });
@@ -263,7 +340,19 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         for (const move of added) io.to(code).emit("game:move", move);
         sitDown(code, rejoined.seatId);
         socket.to(code).emit("room:updated", rejoined.room);
+        if (added.length > 0) followClock(code, null);
+        cameBack(code, rejoined.seatId);
         return rejoined;
+      });
+    });
+
+    socket.on("clock:extend", (reply) => {
+      answer(reply, () => {
+        const { code, id } = seat();
+        const held = clocks.get(code);
+        if (!held?.clock.extend(id)) throw new RoomError("not-allowed", "The extra minute can't be given now");
+        clockChanged(code);
+        return {};
       });
     });
 
@@ -299,6 +388,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         const start = store.start(code, id, request.settings);
         roomUpdated(code);
         io.to(code).emit("game:started", start);
+        clockOf(code);
         return {};
       });
     });
@@ -310,6 +400,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         // The sender is the connection's seat: a playerId in the message is ignored.
         const move = store.move(code, id, request.action);
         io.to(code).emit("game:move", move);
+        followClock(code, store.followed(code)?.lastApplied ? id : null);
         return { seq: move.seq };
       });
     });

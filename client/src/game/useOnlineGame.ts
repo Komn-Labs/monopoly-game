@@ -18,6 +18,7 @@ import {
   getCurrentPlayer,
   isTurnActionType,
   startOnlineGame,
+  type ClockView,
   type GameAction,
   type GameSettings,
   type GameStart,
@@ -33,10 +34,10 @@ import {
 } from "@game/shared";
 import { socket } from "../socket.js";
 import { clearSession, loadSession, replay, restoreAfter, saveSession, type Session } from "./onlineSession.js";
-import type { GamePlaying } from "./gamePlaying.js";
+import type { Connections, GamePlaying } from "./gamePlaying.js";
 import { receiveMove, type Truth } from "./onlineMoves.js";
 import { startingLog } from "./log.js";
-import { AUCTION_MS, usePlayback } from "./usePlayback.js";
+import { usePlayback } from "./usePlayback.js";
 
 /** Not in a room yet: create one or join one by its code. */
 export interface OnlineLobby {
@@ -88,6 +89,7 @@ export function useOnlineGame(): OnlineGame {
   const [error, setError] = useState<string | null>(null);
   const [gameNumber, setGameNumber] = useState(0);
   const [looking, setLooking] = useState<Record<PlayerId, number>>({});
+  const [clock, setClock] = useState<Connections["clock"]>(null);
   const playback = usePlayback(null, () => []);
   const { view, busy, enqueue, reset } = playback;
 
@@ -119,6 +121,7 @@ export function useOnlineGame(): OnlineGame {
       setRoom(null);
       setMe(null);
       setComingBack(false);
+      setClock(null);
       reset(null, []);
       setError(why);
     },
@@ -227,6 +230,9 @@ export function useOnlineGame(): OnlineGame {
       keep((session) => ({ ...session, room: updated }));
     };
     const onClosed = ({ message }: { message: string }) => leaveRoom(message);
+    // The server counts from when it sent this; close enough to when it arrives.
+    const onClock = (view: ClockView | null) =>
+      setClock(view && { playerId: view.playerId, removeAt: Date.now() + view.removeInMs, reason: view.reason, canExtend: view.canExtend });
     const onReplaced = () => leaveRoom("Your seat was opened in another tab or browser, which has it now");
     const onStarted = (start: GameStart) => {
       const state = startOnlineGame(start);
@@ -253,6 +259,7 @@ export function useOnlineGame(): OnlineGame {
     socket.on("connect_error", onConnectError);
     socket.on("room:closed", onClosed);
     socket.on("seat:replaced", onReplaced);
+    socket.on("room:clock", onClock);
     socket.on("offer:looking", onLooking);
     socket.on("disconnect", onDisconnect);
     socket.on("room:updated", onRoom);
@@ -265,6 +272,7 @@ export function useOnlineGame(): OnlineGame {
       socket.off("connect_error", onConnectError);
       socket.off("room:closed", onClosed);
       socket.off("seat:replaced", onReplaced);
+      socket.off("room:clock", onClock);
       socket.off("offer:looking", onLooking);
       socket.off("disconnect", onDisconnect);
       socket.off("room:updated", onRoom);
@@ -327,19 +335,11 @@ export function useOnlineGame(): OnlineGame {
     socket.emit("offer:looking", { offerId });
   }, []);
 
-  // The auction countdown. The engine has no clock, so one browser must close the auction: the
-  // host's, AUCTION_MS after the auction opens or the last bid. (Who should run it is an open
-  // question, SPEC.md Part 2, G1.)
-  const actRef = useRef(act);
-  actRef.current = act;
-  const stage = truth?.state.turn.stage;
-  const isHost = room !== null && me !== null && room.hostId === me;
-  const auctionKey = isHost && stage?.type === "auction" && !busy ? `${stage.tileIndex}:${stage.highBid}:${stage.highBidderId}` : null;
-  useEffect(() => {
-    if (!auctionKey) return;
-    const timer = setTimeout(() => void actRef.current({ type: "closeAuction" }), AUCTION_MS);
-    return () => clearTimeout(timer);
-  }, [auctionKey]);
+  /** Give the player whose connection is lost the extra minute; the server says if it can't. */
+  const extend = useCallback(async () => {
+    const reply = await socket.emitWithAck("clock:extend");
+    if (!reply.ok) setError(reply.error.message);
+  }, []);
 
   if (outdated) return { status: "outdated" };
   if (!room || !me) return { status: "lobby", connected, comingBack, error, create, join };
@@ -371,5 +371,7 @@ export function useOnlineGame(): OnlineGame {
     leaveGame: leave,
     looking,
     lookAt,
+    // Online the server closes auctions when their countdown ends: no browser does.
+    connections: { away: room.away, clock, extend: () => void extend() },
   };
 }

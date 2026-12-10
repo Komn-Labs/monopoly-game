@@ -54,4 +54,16 @@ export interface GamePlaying {
   looking?: Readonly<Record<PlayerId, number>>;
   /** Online: tell the others which offer this player has open (null: none). */
   lookAt?: (offerId: number | null) => void;
+  /** Online: whose connection is lost, and the turn clock. */
+  connections?: Connections;
+}
+
+/** Online: whose connection is lost, and how long the server waits for them (SPEC.md Part 2, C2). */
+export interface Connections {
+  /** Players whose connection is lost, as the server sees it. */
+  away: readonly PlayerId[];
+  /** The player the game waits for, and when the server removes them (`Date.now()` time); null for nobody. */
+  clock: { playerId: PlayerId; removeAt: number; reason: "idle" | "disconnected"; canExtend: boolean } | null;
+  /** Give the player whose connection is lost the extra minute. */
+  extend: () => void;
 }

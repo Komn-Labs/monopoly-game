@@ -27,8 +27,14 @@ import {
   isGameAction,
   isSettingsChange,
   type ErrorCode,
+  SERVER_ID,
+  applyMove,
+  isServerActionType,
+  startOnlineGame,
+  type GameAction,
   type GameSoFar,
   type GameStart,
+  type GameState,
   type Move,
   type PlayerId,
   type Rejoined,
@@ -86,8 +92,32 @@ export interface Seated {
   token: string;
 }
 
-/** A started game: how it began and every move so far, in order. */
-type Game = GameSoFar;
+/**
+ * A started game: how it began, every move so far in order, and the game
+ * those moves make. The server follows the game only to know whom it waits
+ * for (the turn clock) and when an auction runs out; it never refuses or
+ * changes a move because of it: every browser decides that itself.
+ */
+interface Game extends GameSoFar {
+  state: GameState;
+  /** Whether the rules allowed the last move (it changed the game). */
+  lastApplied: boolean;
+}
+
+/** A game followed from its start through `moves`. */
+function follow(start: GameStart, moves: readonly Move[]): Game {
+  const game: Game = { start, moves: [], state: startOnlineGame(start), lastApplied: false };
+  for (const move of moves) followMove(game, move);
+  return game;
+}
+
+/** Adds a move to the game, and applies it to the server's copy as every browser does. */
+function followMove(game: Game, move: Move): void {
+  game.moves.push(move);
+  const result = applyMove(game.state, move);
+  game.lastApplied = result.ok;
+  if (result.ok) game.state = result.state;
+}
 
 /** 24 random bytes: guessing a token is hopeless. */
 const randomToken = () => randomBytes(24).toString("base64url");
@@ -229,7 +259,7 @@ export class RoomStore {
         away: game.start.seats.map((seat) => seat.id).filter((id) => id !== seatId),
       };
       this.rooms.set(code, restored);
-      this.games.set(code, { start: game.start, moves: [...game.moves] });
+      this.games.set(code, follow(game.start, game.moves));
       this.tokens.set(code, new Map([[seatId, token]]));
       return { rejoined: { room: restored, seatId, token, game: this.gameSoFar(code) }, added: [] };
     }
@@ -254,7 +284,7 @@ export class RoomStore {
       }
     }
     const added = game.moves.slice(kept.moves.length);
-    kept.moves.push(...added);
+    for (const move of added) followMove(kept, move);
     tokens.set(seatId, token);
     room.away = room.away.filter((id) => id !== seatId);
     return { rejoined: { room, seatId, token, game: this.gameSoFar(code) }, added };
@@ -339,7 +369,7 @@ export class RoomStore {
     const problem = gameStartProblem(start);
     if (problem) throw new RoomError("bad-settings", problem);
     room.started = true;
-    this.games.set(room.code, { start, moves: [] });
+    this.games.set(room.code, follow(start, []));
     return start;
   }
 
@@ -351,17 +381,37 @@ export class RoomStore {
   move(code: string, playerId: string, action: unknown): Move {
     const room = this.find(code);
     this.seatOf(room, playerId);
-    const game = this.games.get(room.code);
-    if (!game) throw new RoomError("game-not-started", "The game hasn't started yet");
     if (!isGameAction(action)) throw new RoomError("bad-message", "That isn't a move in this game");
-    const move: Move = { seq: game.moves.length + 1, playerId, action, random: this.makeRandom() };
-    game.moves.push(move);
-    return move;
+    // Online the server removes players and ends auctions when their time runs out: nobody else may.
+    if (isServerActionType(action.type) || action.type === "closeAuction") {
+      throw new RoomError("server-only", "Only the server can do that");
+    }
+    return this.addMove(room.code, playerId, action);
+  }
+
+  /** The server's own move (removing a player, closing an auction), sent as SERVER_ID. */
+  serverMove(code: string, action: GameAction): Move {
+    return this.addMove(this.find(code).code, SERVER_ID, action);
   }
 
   /** How the room's game began, and its moves in order; undefined before it starts. */
   game(code: string): { start: GameStart; moves: readonly Move[] } | undefined {
-    return this.games.get(normalizeRoomCode(code));
+    const game = this.games.get(normalizeRoomCode(code));
+    return game && { start: game.start, moves: game.moves };
+  }
+
+  /** The game as the room's moves have made it, and whether the last move changed it; undefined before it starts. */
+  followed(code: string): { state: GameState; lastApplied: boolean } | undefined {
+    const game = this.games.get(normalizeRoomCode(code));
+    return game && { state: game.state, lastApplied: game.lastApplied };
+  }
+
+  private addMove(code: string, playerId: PlayerId, action: GameAction): Move {
+    const game = this.games.get(code);
+    if (!game) throw new RoomError("game-not-started", "The game hasn't started yet");
+    const move: Move = { seq: game.moves.length + 1, playerId, action, random: this.makeRandom() };
+    followMove(game, move);
+    return move;
   }
 
   get(code: string): Room | undefined {
