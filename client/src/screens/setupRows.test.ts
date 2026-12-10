@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MAX_PLAYERS, createGame } from "@game/shared";
-import { PLAYER_COLORS, addRow, initialRows, removeRow, toNewPlayers, updateRow } from "./setupRows.js";
+import { MAX_PLAYERS, PLAYER_COLORS, createGame } from "@game/shared";
+import { addRow, initialRows, removeRow, toNewPlayers, updateRow } from "./setupRows.js";
 
 describe("setup rows", () => {
   it("start with two players in different colours", () => {

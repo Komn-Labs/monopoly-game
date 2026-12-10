@@ -24,6 +24,27 @@ export const DEFAULT_SETTINGS: GameSettings = {
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
 export const MAX_NAME_LENGTH = 20;
+
+export interface PlayerColor {
+  name: string;
+  value: string;
+}
+
+/**
+ * Player colours, on the new game screen and in online rooms: distinct from
+ * each other and from the board's group colours.
+ */
+export const PLAYER_COLORS: readonly PlayerColor[] = [
+  { name: "Red", value: "#ef4444" },
+  { name: "Blue", value: "#3b82f6" },
+  { name: "Green", value: "#22c55e" },
+  { name: "Orange", value: "#f97316" },
+  { name: "Purple", value: "#a855f7" },
+  { name: "Pink", value: "#ec4899" },
+  { name: "Teal", value: "#14b8a6" },
+  { name: "Black", value: "#1f2937" },
+];
+
 export const JAIL_FINE = 50;
 
 /** The lowest first bid in an auction. */

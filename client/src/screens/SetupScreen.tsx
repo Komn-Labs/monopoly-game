@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { GameSetupError, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from "@game/shared";
+import { GameSetupError, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS } from "@game/shared";
 import { Board } from "../board/Board.js";
 import type { LocalGameSetup } from "../game/useLocalGame.js";
-import { PLAYER_COLORS, addRow, initialRows, removeRow, toNewPlayers, updateRow, type SetupRow } from "./setupRows.js";
+import { addRow, initialRows, removeRow, toNewPlayers, updateRow, type SetupRow } from "./setupRows.js";
 
 /** Choose 2–6 players, each with a name and a colour, then start a local game. */
 export function SetupScreen({ setup }: { setup: LocalGameSetup }) {

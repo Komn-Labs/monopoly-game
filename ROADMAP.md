@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 8 December 2026.* **44 of 70 steps done.**
+*Updated 9 December 2026.* **45 of 70 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -112,8 +112,13 @@ How we get from today's board demo to a finished online multiplayer game.
   playtest, leaving jail by fine, card or third roll now ends the turn.
   **5.5** done: `npm run check:full` plays 100 whole games to a winner with
   no errors. 432 engine and 242 screen tests pass.
-- 🔜 **Next: Phase 6, online multiplayer**, built by a second
-  developer; read SPEC.md Part 2 first, which changes its design.
+- 🔨 **Phase 6, online multiplayer**: started. **6.1** done: the server keeps
+  rooms in memory: create a room, join it by a four-letter code, leave; each
+  room has a player limit, every seat a unique name and colour, and a host;
+  the last player out closes the room. 27 server tests pass. Not yet
+  connected to Socket.IO (6.2, 6.3).
+- 🔜 **Next: Phase 6, online multiplayer**, built by a second developer, next
+  **6.2** (message types); read SPEC.md Part 2 first, which changes its design.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -180,7 +185,7 @@ with Play again, Change players and Look at the board.
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
 | 5 | Debt, bankruptcy, winning | M | 5 / 5 ✅ | **Full game playable locally** 🎉 ✅ |
-| 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
+| 6 | Online multiplayer | L | 1 / 9 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
 | 8 | Polish | M | 0 / 6 | Looks and feels finished |
 | 9 | Launch | S | 0 / 5 | Live on the internet |
@@ -1158,8 +1163,25 @@ with Play again, Change players and Look at the board.
 **Goal:** friends on different computers play one game.
 **Where:** `server/src/`, plus a client online mode
 
-- [ ] **6.1 Rooms (server)**
+- [x] **6.1 Rooms (server)**
   - Build: create a room, join by code, leave; maximum player count; kept in memory.
+  - How:
+    - `server/src/rooms.ts`: a `RoomStore` with `create`, `join`, `leave` and
+      `get`, plain code with no Socket.IO (6.2 and 6.3 connect it to sockets).
+      Rooms live in a `Map` in memory and are gone when the server restarts.
+    - Codes are four letters without I, O or digits (easy to read aloud), are
+      never given to a second open room, and are matched ignoring case and
+      spaces. The last player out closes the room and frees its code.
+    - Each room has its own `maxPlayers`, from `MIN_PLAYERS` to `MAX_PLAYERS`.
+    - A seat has an id made by the server, a name (trimmed, at most
+      `MAX_NAME_LENGTH`, unique in the room ignoring case) and the first colour
+      nobody in the room has. `PLAYER_COLORS` moved to `shared/src/config.ts`
+      so local setup and rooms share one list.
+    - The room's creator is its host (`hostId`); when the host leaves, the
+      longest-seated player takes over (ready for 6.7).
+    - A refused request throws a `RoomError` with a `reason` (`not-found`,
+      `full`, `name-taken`, …) and a message for the player.
+    - The server now has tests (`vitest`, run by `npm test`).
   - Achieve: tests for joining, a full room and leaving.
 - [ ] **6.2 Message types**
   - Build: typed Socket.IO events for rooms and game actions in `shared/src/events.ts`.
