@@ -300,14 +300,21 @@ body {
   color: #8a1c1c;
 }
 
-/* A drawn tile icon (TileIcons.tsx) is 1em, so the text size above sets its size. */
-svg.tile__icon {
+/* A tile icon image (TileIcons.tsx) is 1em, so the text size above sets its size. */
+img.tile__icon {
   display: block;
   margin: 0 auto;
+  width: 1.3em;
+  height: 1.3em;
 }
 
 .glyph {
   vertical-align: -0.14em;
+}
+
+img.glyph {
+  width: 1em;
+  height: 1em;
 }
 
 /* Drawn icons sit like the emoji ones. */
@@ -499,16 +506,16 @@ svg.tile__icon {
 }
 
 .token {
-  width: 1.6em;
-  height: 1.6em;
+  width: 1.85em;
+  height: 1.85em;
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
   /* Plays each time a piece lands on a new tile while hopping. */
   animation: hop 0.16s ease-out;
 }
 
 .token--current {
-  width: 2em;
-  height: 2em;
+  width: 2.2em;
+  height: 2.2em;
   filter: drop-shadow(0 0 1.5px #1f2330) drop-shadow(0 0 1.5px #1f2330) drop-shadow(0 2px 3px rgb(0 0 0 / 0.5));
 }
 

@@ -7,7 +7,7 @@ import { ChatPanel } from "../panels/ChatPanel.js";
 import { useState, type FormEvent } from "react";
 import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type RoomVisibility } from "@game/shared";
 import { Board } from "../board/Board.js";
-import { PlayerToken } from "../board/AnimalToken.js";
+import { PlayerToken } from "../board/PlayerToken.js";
 import type { OnlineLobby, OnlineWaiting } from "../game/useOnlineGame.js";
 
 /** The address of the one-screen game: this page without `?online`. */

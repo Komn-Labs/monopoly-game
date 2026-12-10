@@ -4,7 +4,7 @@ import { HotelIcon, HouseIcon } from "../board/BuildingIcons.js";
 import { TileGlyph } from "../board/TileIcons.js";
 import { manageGroups, type ManageGroup, type ManageRow } from "../dialogs/manageInfo.js";
 import { setKey } from "../game/fullSets.js";
-import { PlayerToken } from "../board/AnimalToken.js";
+import { PlayerToken } from "../board/PlayerToken.js";
 
 interface PropertiesPanelProps {
   /** What the players see now. */

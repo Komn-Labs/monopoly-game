@@ -5,7 +5,7 @@ import { tilePlacement } from "./layout.js";
 import { HotelIcon, HouseIcon } from "./BuildingIcons.js";
 import { PoliceVan } from "./PoliceVan.js";
 import { RobberIcon } from "./RobberIcon.js";
-import { PlayerToken } from "./AnimalToken.js";
+import { PlayerToken } from "./PlayerToken.js";
 import { TileGlyph } from "./TileIcons.js";
 import { GROUP_COLORS, propertyStatus, tileCaption, tileIcon } from "./theme.js";
 

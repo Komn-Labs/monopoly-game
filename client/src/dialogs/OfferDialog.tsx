@@ -4,7 +4,7 @@ import { TileGlyph } from "../board/TileIcons.js";
 import { formatMoney } from "../game/format.js";
 import { actsAs, type Viewer } from "../game/viewer.js";
 import { actsFor, answerProblem, offerTiles, type AnswerType } from "./offerInfo.js";
-import { PlayerToken } from "../board/AnimalToken.js";
+import { PlayerToken } from "../board/PlayerToken.js";
 
 interface OfferDialogProps {
   /** The engine's state, with this offer waiting in it. */

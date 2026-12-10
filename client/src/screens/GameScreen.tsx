@@ -22,7 +22,7 @@ import { setSoundOn, soundOn } from "../game/sound.js";
 import { useServerConnected } from "../socket.js";
 import { actsAs, offersToAnswer } from "../game/viewer.js";
 import { ResultsScreen } from "./ResultsScreen.js";
-import { PlayerToken } from "../board/AnimalToken.js";
+import { PlayerToken } from "../board/PlayerToken.js";
 
 export function GameScreen({ game }: { game: GamePlaying }) {
   const connected = useServerConnected();

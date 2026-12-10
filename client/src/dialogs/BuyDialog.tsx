@@ -2,7 +2,7 @@ import { BOARD, actionRejection, getCurrentPlayer, isOwnable, type TurnActionTyp
 import { actionLabel } from "../game/actionLabels.js";
 import { formatMoney } from "../game/format.js";
 import { TileCard } from "./TileCard.js";
-import { PlayerToken } from "../board/AnimalToken.js";
+import { PlayerToken } from "../board/PlayerToken.js";
 
 interface BuyDialogProps {
   /** The engine's state, waiting for a buy decision. */

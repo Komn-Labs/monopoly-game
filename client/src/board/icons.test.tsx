@@ -1,30 +1,30 @@
 /**
- * Player tokens and tile icons are our own drawings. The animal follows the
- * player's colour, so two players in one game never share an animal, and every
+ * Player tokens and tile icons are standard icons. The token follows the
+ * player's colour, so two players in one game never share a token, and every
  * tile that has an icon draws one.
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { BOARD, PLAYER_COLORS } from "@game/shared";
-import { ANIMALS, PlayerToken, animalFor } from "./AnimalToken.js";
+import { TOKENS, PlayerToken, tokenNameFor } from "./PlayerToken.js";
 import { TileGlyph } from "./TileIcons.js";
 
-describe("animalFor", () => {
-  it("gives every player colour its own animal", () => {
-    const animals = PLAYER_COLORS.map((c) => animalFor(c.value));
-    expect(new Set(animals).size).toBe(PLAYER_COLORS.length);
+describe("tokenNameFor", () => {
+  it("gives every player colour its own token", () => {
+    const names = PLAYER_COLORS.map((c) => tokenNameFor(c.value));
+    expect(new Set(names).size).toBe(PLAYER_COLORS.length);
   });
 
-  it("always answers with a known animal, even for a colour we don't list", () => {
-    expect(ANIMALS).toContain(animalFor("#123456"));
-    expect(animalFor("#123456")).toBe(animalFor("#123456"));
+  it("always answers with a known token, even for a colour we don't list", () => {
+    expect(TOKENS.map((t) => t.name)).toContain(tokenNameFor("#123456"));
+    expect(tokenNameFor("#123456")).toBe(tokenNameFor("#123456"));
   });
 });
 
 describe("PlayerToken", () => {
   it("is named for screen readers when it has a name, and hidden when the name is beside it", () => {
     const named = renderToStaticMarkup(<PlayerToken color={PLAYER_COLORS[0]!.value} name="Ann" />);
-    expect(named).toContain('aria-label="Ann, the fox"');
+    expect(named).toContain('aria-label="Ann, the dog"');
     expect(renderToStaticMarkup(<PlayerToken color={PLAYER_COLORS[0]!.value} />)).toContain('aria-hidden="true"');
   });
 
@@ -42,10 +42,10 @@ describe("TileGlyph", () => {
     }
   });
 
-  it("draws the icons rather than using emoji (the Jail corners keep their own art)", () => {
+  it("shows an image rather than an emoji (the Jail corners keep their own art)", () => {
     for (const tile of BOARD) {
       if (tile.type === "property" || tile.type === "jail" || tile.type === "goToJail") continue;
-      expect(renderToStaticMarkup(<TileGlyph tile={tile} />), tile.name).toContain("<svg");
+      expect(renderToStaticMarkup(<TileGlyph tile={tile} />), tile.name).toContain("<img");
     }
   });
 

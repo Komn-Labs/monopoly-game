@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { GameSetupError, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS } from "@game/shared";
 import { Board } from "../board/Board.js";
-import { PlayerToken } from "../board/AnimalToken.js";
+import { PlayerToken } from "../board/PlayerToken.js";
 import type { LocalGameSetup } from "../game/useLocalGame.js";
 import { addRow, initialRows, removeRow, toNewPlayers, updateRow, type SetupRow } from "./setupRows.js";
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { GameState, PlayerId } from "@game/shared";
 import { GROUP_COLORS } from "../board/theme.js";
-import { PlayerToken } from "../board/AnimalToken.js";
+import { PlayerToken } from "../board/PlayerToken.js";
 import { TileGlyph } from "../board/TileIcons.js";
 import { formatMoney } from "../game/format.js";
 import { auctionStatus, cannotBid, defaultBidder, nextBidder, quickBids } from "./auctionInfo.js";

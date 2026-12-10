@@ -4,7 +4,7 @@ import { TileGlyph } from "../board/TileIcons.js";
 import { manageRow, type ManageButton } from "./manageInfo.js";
 import { TileCard } from "./TileCard.js";
 import { currentRentRow, tileExplanation, tileFacts } from "./tileInfo.js";
-import { PlayerToken } from "../board/AnimalToken.js";
+import { PlayerToken } from "../board/PlayerToken.js";
 
 /** Emoji, so they show in every browser's font (arrows like ⇩ don't). */
 const CONTROL_ICONS: Record<TileActionType, string> = {

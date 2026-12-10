@@ -1649,20 +1649,24 @@ with Play again, Change players and Look at the board.
 
 **Goal:** the game looks and feels finished.
 
-- [x] **8.0 Player tokens and tile icons** *(added 10 December, the owner asked for nicer icons before Phase 7)*
-  - Build: each player's colour dot becomes a round token with a drawn animal
-    (fox, penguin, frog, owl, octopus, rabbit, turtle, panda); the special
-    tiles get drawn icons instead of emoji (Start, Holiday, stations, power,
-    water, both taxes, Surprise, Treasure). All our own art, in the style of
-    the houses: flat colours under a dark outline.
-  - How, as built: the animal follows the player's colour
-    (`animalFor` in `client/src/board/AnimalToken.tsx`), so nothing changes in
-    the game state or the saved game. Tile icons are in `TileIcons.tsx`
-    (`TileGlyph`); `tileIcon()` stays for plain text. Tokens replace the dots
-    on the board, player cards, setup, auction, trade, offers, turn line and
-    results. Colour swatches on the setup screen stay plain colours.
-  - Achieve: ✓ tests for animals and icons (a broken `animalFor` fails them);
-    checked in a real browser with no console errors; `check:browser` passes.
+- [x] **8.0 Player tokens and tile icons** *(added 10 December, the owner asked for nicer, standard icons before Phase 7)*
+  - Build: each player's colour dot becomes a round token (coloured rim, 3D
+    icon: dog, cat, car, ship, plane, rocket, crown, fox); the special tiles
+    get icons instead of emoji (Start flags, Holiday umbrella, train, bolt,
+    water drop, receipt, ring, question mark, money bag). The icons are
+    Fluent Emoji by Microsoft (MIT licence, notice in
+    `client/src/assets/icons/LICENSE.md`): standard icons, not taken from any
+    board game. An earlier hand-drawn set was dropped as too plain.
+  - How, as built: the token follows the player's colour (`tokenNameFor` in
+    `client/src/board/PlayerToken.tsx`), so nothing changes in the game state
+    or the saved game. Tile icons are in `TileIcons.tsx` (`TileGlyph`);
+    `tileIcon()` stays for plain text. Tokens replace the dots on the board,
+    player cards, setup, auction, trade, offers, turn line and results. To
+    change a token or icon, swap the `.svg` file and its import. Colour
+    swatches on the setup screen stay plain colours.
+  - Achieve: ✓ tests for tokens and icons (a broken `tokenNameFor` fails
+    them); checked in a real browser with no console errors; `check:browser`
+    passes.
 - [ ] **8.1 Name and branding**
   - Build: final game name, logo, colours and board theme; replace "Board Game".
   - Achieve: our own look, nothing copied from other games.

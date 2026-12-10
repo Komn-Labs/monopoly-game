@@ -8,7 +8,7 @@ import {
   type TradeOffer,
   type TradeSide,
 } from "@game/shared";
-import { PlayerToken } from "../board/AnimalToken.js";
+import { PlayerToken } from "../board/PlayerToken.js";
 import { TileGlyph } from "../board/TileIcons.js";
 import { formatMoney } from "../game/format.js";
 import { counterDraft, sameTrade } from "./offerInfo.js";
