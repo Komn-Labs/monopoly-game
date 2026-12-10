@@ -4,7 +4,7 @@
  * Opened with `?online` in the address.
  */
 import { useState, type FormEvent } from "react";
-import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from "@game/shared";
+import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type RoomVisibility } from "@game/shared";
 import { Board } from "../board/Board.js";
 import type { OnlineLobby, OnlineWaiting } from "../game/useOnlineGame.js";
 
@@ -15,6 +15,7 @@ export function LobbyScreen({ lobby }: { lobby: OnlineLobby }) {
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [maxPlayers, setMaxPlayers] = useState(4);
+  const [visibility, setVisibility] = useState<RoomVisibility>("private");
   const [sending, setSending] = useState(false);
 
   const send = (request: () => Promise<void>) => async (event: FormEvent) => {
@@ -41,7 +42,7 @@ export function LobbyScreen({ lobby }: { lobby: OnlineLobby }) {
             <input className="setup__name" value={name} maxLength={MAX_NAME_LENGTH} onChange={(e) => setName(e.target.value)} />
           </label>
 
-          <form className="online__row" onSubmit={send(() => lobby.create(name, maxPlayers))}>
+          <form className="online__row" onSubmit={send(() => lobby.create(name, maxPlayers, visibility))}>
             <label className="online__field">
               Players
               <select value={maxPlayers} onChange={(e) => setMaxPlayers(Number(e.target.value))}>
@@ -52,6 +53,13 @@ export function LobbyScreen({ lobby }: { lobby: OnlineLobby }) {
                 ))}
               </select>
             </label>
+            <label className="online__field">
+              Room
+              <select value={visibility} onChange={(e) => setVisibility(e.target.value as RoomVisibility)}>
+                <option value="private">Private: only with the code</option>
+                <option value="public">Public: listed for anyone</option>
+              </select>
+            </label>
             <button type="submit" className="roll-button" disabled={disabled}>
               Create a room
             </button>
@@ -60,7 +68,7 @@ export function LobbyScreen({ lobby }: { lobby: OnlineLobby }) {
           <form className="online__row" onSubmit={send(() => lobby.join(code, name))}>
             <label className="online__field">
               Room code
-              <input className="setup__name online__code" value={code} maxLength={6} onChange={(e) => setCode(e.target.value)} />
+              <input className="setup__name online__code" value={code} maxLength={8} onChange={(e) => setCode(e.target.value)} />
             </label>
             <button type="submit" className="roll-button" disabled={disabled}>
               Join
@@ -94,7 +102,9 @@ export function WaitingScreen({ waiting }: { waiting: OnlineWaiting }) {
           <h2 className="setup__heading">
             Room <span className="online__room">{room.code}</span>
           </h2>
-          <p className="online__note">Friends join with this code. {room.seats.length} of {room.maxPlayers} seats taken.</p>
+          <p className="online__note">
+            {room.visibility === "public" ? "A public room: anyone can join from the room list, or" : "A private room: friends join only"}{" "}
+            with this code. {room.seats.length} of {room.maxPlayers} seats taken.</p>
           <ol className="setup__rows">
             {room.seats.map((seat) => (
               <li key={seat.id} className="setup__row">

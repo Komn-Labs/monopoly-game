@@ -23,7 +23,7 @@ import {
 } from "@game/shared";
 import { randomStep } from "../../shared/src/testing/gameCheck.js";
 import { handleConnections, type GameServer } from "./connections.js";
-import { RoomStore } from "./rooms.js";
+import { MAX_WRONG_GUESSES, RoomStore } from "./rooms.js";
 
 type ClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -87,11 +87,15 @@ async function until(ready: () => boolean, what: string): Promise<void> {
   }
 }
 
-/** Opens a room with the first name and seats the others in it. */
+/** Opens a private room with the first name and seats the others in it. */
 async function room(...names: string[]): Promise<Browser[]> {
   const browsers = await Promise.all(names.map(openBrowser));
   const [host, ...guests] = browsers;
-  const created = await host!.socket.emitWithAck("room:create", { name: names[0]!, maxPlayers: Math.max(2, names.length) });
+  const created = await host!.socket.emitWithAck("room:create", {
+    name: names[0]!,
+    maxPlayers: Math.max(2, names.length),
+    visibility: "private",
+  });
   if (!created.ok) throw new Error(created.error.message);
   host!.seatId = created.seatId;
   host!.room = created.room;
@@ -114,7 +118,7 @@ async function startGame(browsers: Browser[]): Promise<void> {
 async function send(from: Browser, everyone: Browser[], action: unknown): Promise<number> {
   const reply = await from.socket.emitWithAck("game:move", { action } as never);
   if (!reply.ok) throw new Error(reply.error.message);
-  await until(() => everyone.every((b) => b.moves.length >= reply.seq), `move ${reply.seq} to reach everyone`);
+  await until(() => everyone.every((b) => (b.moves.at(-1)?.seq ?? 0) >= reply.seq), `move ${reply.seq} to reach everyone`);
   return reply.seq;
 }
 
@@ -161,10 +165,120 @@ describe("rooms over sockets", () => {
 
   it("survives a request without a reply callback", async () => {
     const browser = await openBrowser();
-    (browser.socket.emit as (event: string, request: unknown) => void)("room:create", { name: "Ana", maxPlayers: 2 });
+    (browser.socket.emit as (event: string, request: unknown) => void)("room:create", { name: "Ana", maxPlayers: 2, visibility: "public" });
+    (browser.socket.emit as (event: string) => void)("rooms:list");
     const pong = new Promise<number>((resolve) => browser.socket.once("pong", resolve));
     browser.socket.emit("ping");
     expect(await pong).toBeGreaterThan(0);
+  });
+});
+
+describe("room kinds and the room list over sockets", () => {
+  it("lists public rooms only, and needs a room kind to create one", async () => {
+    const [ana] = await room("Ana", "Ben");
+    const cy = await openBrowser();
+    expect(await cy.socket.emitWithAck("room:create", { name: "Cy", maxPlayers: 3, visibility: "open" } as never)).toMatchObject({
+      ok: false,
+      error: { code: "bad-message" },
+    });
+    const created = await cy.socket.emitWithAck("room:create", { name: "Cy", maxPlayers: 3, visibility: "public" });
+    if (!created.ok) throw new Error(created.error.message);
+
+    expect(ana!.room!.code).toMatch(/^[A-Z]{6}$/);
+    expect(created.room.code).toMatch(/^[A-Z]{4}$/);
+    const listed = await (await openBrowser()).socket.emitWithAck("rooms:list");
+    expect(listed).toEqual({ ok: true, rooms: [{ code: created.room.code, host: "Cy", players: 1, maxPlayers: 3, started: false }] });
+  });
+
+  it(`stops a connection guessing codes after ${MAX_WRONG_GUESSES} wrong ones`, async () => {
+    const [ana] = await room("Ana", "Ben");
+    const guesser = await openBrowser();
+    for (let i = 0; i < MAX_WRONG_GUESSES; i++) {
+      const reply = await guesser.socket.emitWithAck(i % 2 ? "room:watch" : "room:join", { code: "ZZZZZZ", name: "Eve" });
+      expect(reply).toMatchObject({ ok: false, error: { code: "not-found" } });
+    }
+    expect(await guesser.socket.emitWithAck("room:watch", { code: ana!.room!.code })).toMatchObject({
+      ok: false,
+      error: { code: "too-many-guesses" },
+    });
+    // Another connection is not held back.
+    expect((await (await openBrowser()).socket.emitWithAck("room:watch", { code: ana!.room!.code })).ok).toBe(true);
+  });
+});
+
+describe("watching over sockets", () => {
+  it("a watcher gets the game so far and every move after, the same game as the players, and can't move", async () => {
+    const browsers = await room("Ana", "Ben");
+    const [ana, ben] = browsers;
+    await startGame(browsers);
+    await send(ana!, browsers, { type: "roll" });
+
+    const watcher = await openBrowser();
+    const watched = await watcher.socket.emitWithAck("room:watch", { code: ana!.room!.code.toLowerCase() });
+    if (!watched.ok) throw new Error(watched.error.message);
+    expect(watched.room.seats).toHaveLength(2);
+    // The watcher catches up as a rejoining player will (6.5): start, then each move in order.
+    let state = startOnlineGame(watched.game!.start);
+    for (const move of watched.game!.moves) {
+      const result = applyMove(state, move);
+      if (result.ok) state = result.state;
+    }
+    watcher.state = state;
+    expect(json(watcher.state)).toEqual(json(ana!.state));
+
+    // Its own move is refused, and nobody gets it.
+    expect(await watcher.socket.emitWithAck("game:move", { action: { type: "endTurn" } })).toMatchObject({
+      ok: false,
+      error: { code: "not-in-room" },
+    });
+    const everyone = [...browsers, watcher];
+    const player = ana!.state!.players[ana!.state!.currentPlayerIndex]!.id === ana!.seatId ? ana! : ben!;
+    const step = randomStep(player.state!, () => 0.5, true)!;
+    const seq = await send(browsers.find((b) => b.seatId === step.playerId)!, everyone, step.action);
+    expect(watcher.moves.map((m) => m.seq)).toEqual([seq]);
+    expect(json(watcher.state)).toEqual(json(ana!.state));
+    expect(ana!.room!.seats).toHaveLength(2);
+  });
+
+  it("can watch a private room that hasn't started, then sees it start; nobody can join after that, but anyone can watch", async () => {
+    const browsers = await room("Ana", "Ben");
+    const watcher = await openBrowser();
+    const watched = await watcher.socket.emitWithAck("room:watch", { code: browsers[0]!.room!.code });
+    expect(watched).toMatchObject({ ok: true, game: null });
+    // A watcher must stop watching before taking a seat.
+    expect(await watcher.socket.emitWithAck("room:join", { code: browsers[0]!.room!.code, name: "Cy" })).toMatchObject({
+      ok: false,
+      error: { code: "already-in-room" },
+    });
+
+    await startGame([...browsers, watcher]);
+    expect(json(watcher.state)).toEqual(json(browsers[0]!.state));
+    const late = await openBrowser();
+    expect(await late.socket.emitWithAck("room:join", { code: browsers[0]!.room!.code, name: "Cy" })).toMatchObject({
+      ok: false,
+      error: { code: "game-started" },
+    });
+    expect((await late.socket.emitWithAck("room:watch", { code: browsers[0]!.room!.code })).ok).toBe(true);
+  });
+
+  it("a watcher can stop watching, and hears when the room closes", async () => {
+    const browsers = await room("Ana", "Ben");
+    const [ana, ben] = browsers;
+    const code = ana!.room!.code;
+    const [stays, goes] = [await openBrowser(), await openBrowser()];
+    const closed: string[] = [];
+    stays.socket.on("room:closed", (c) => closed.push(c));
+    goes.socket.on("room:closed", (c) => closed.push(`goes ${c}`));
+    for (const watcher of [stays, goes]) expect((await watcher.socket.emitWithAck("room:watch", { code })).ok).toBe(true);
+
+    expect(await goes.socket.emitWithAck("room:leave")).toEqual({ ok: true });
+    expect(await goes.socket.emitWithAck("room:leave")).toMatchObject({ ok: false, error: { code: "not-in-room" } });
+    await ana!.socket.emitWithAck("room:leave");
+    await ben!.socket.emitWithAck("room:leave");
+    await until(() => closed.length > 0, "the watcher to hear the room closed");
+    expect(closed).toEqual([code]);
+    // No longer watching: it may now create a room of its own.
+    expect((await stays.socket.emitWithAck("room:create", { name: "Cy", maxPlayers: 2, visibility: "public" })).ok).toBe(true);
   });
 });
 

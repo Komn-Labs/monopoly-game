@@ -12,6 +12,7 @@ type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 
 const room: Room = {
   code: "KXBW",
+  visibility: "public",
   maxPlayers: 4,
   seats: [{ id: "p1", name: "Ana", color: "#e53935" }],
   hostId: "p1",
@@ -49,7 +50,7 @@ function serverSide(io: GameServer, socket: GameSocket) {
   // @ts-expect-error the server never sends a game state (SPEC.md Part 2, C)
   io.emit("game:state", {});
   // @ts-expect-error "room:create" is sent by browsers, not the server
-  socket.emit("room:create", { name: "Ana", maxPlayers: 4 }, () => {});
+  socket.emit("room:create", { name: "Ana", maxPlayers: 4, visibility: "private" }, () => {});
 }
 
 describe("message types on the server", () => {

@@ -1,23 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { MAX_NAME_LENGTH, MAX_PLAYERS, MOVE_RANDOM_LIMIT, PLAYER_COLORS, type ErrorCode } from "@game/shared";
 import {
+  GUESS_WINDOW_MS,
+  GuessLimit,
+  MAX_WRONG_GUESSES,
   ROOM_CODE_ALPHABET,
-  ROOM_CODE_LENGTH,
+  ROOM_CODE_LENGTHS,
   RoomError,
   RoomStore,
   randomRoomCode,
 } from "./rooms.js";
 
-/** A store with predictable ids (p1, p2, …), codes (AAAA, BBBB, … unless given), seeds and random values (1, 2, …). */
+/**
+ * A store with predictable ids (p1, p2, …), codes (AAAA, BBBB, … for public
+ * rooms, AAAAAA, BBBBBB, … for private ones, unless given), seeds and random
+ * values (1, 2, …).
+ */
 function makeStore(codes?: string[]): RoomStore {
   let nextId = 1;
   let nextCode = 0;
   let nextRandom = 1;
-  const defaultCodes = ROOM_CODE_ALPHABET.split("").map((letter) => letter.repeat(ROOM_CODE_LENGTH));
-  const list = codes ?? defaultCodes;
   return new RoomStore({
     makeId: () => `p${nextId++}`,
-    makeCode: () => list[nextCode++ % list.length]!,
+    makeCode: (length) => {
+      const index = nextCode++;
+      return codes ? codes[index % codes.length]! : ROOM_CODE_ALPHABET[index % ROOM_CODE_ALPHABET.length]!.repeat(length);
+    },
     makeSeed: () => "seed",
     makeRandom: () => nextRandom++,
   });
@@ -35,27 +43,34 @@ function expectRoomError(run: () => unknown, reason: ErrorCode): void {
 }
 
 describe("room codes", () => {
-  it("are short and use only the easy-to-read letters", () => {
+  it("use only the easy-to-read letters", () => {
     for (let i = 0; i < 200; i++) {
-      const code = randomRoomCode();
-      expect(code).toHaveLength(ROOM_CODE_LENGTH);
+      const code = randomRoomCode(6);
+      expect(code).toHaveLength(6);
       for (const char of code) expect(ROOM_CODE_ALPHABET).toContain(char);
     }
     expect(ROOM_CODE_ALPHABET).not.toMatch(/[IO0-9]/);
   });
 
+  it("are short for a public room and long for a private one, by default", () => {
+    const store = new RoomStore();
+    expect(store.create("Ana", 4, "public").room.code).toMatch(/^[A-Z]{4}$/);
+    expect(store.create("Ben", 4, "private").room.code).toMatch(/^[A-Z]{6}$/);
+    expect(ROOM_CODE_LENGTHS).toEqual({ public: 4, private: 6 });
+  });
+
   it("are never given to a second room while the first is open", () => {
     const store = makeStore(["AAAA", "AAAA", "AAAA", "BBBB"]);
-    const first = store.create("Ana", 4).room;
-    const second = store.create("Ben", 4).room;
+    const first = store.create("Ana", 4, "public").room;
+    const second = store.create("Ben", 4, "public").room;
     expect(first.code).toBe("AAAA");
     expect(second.code).toBe("BBBB");
   });
 
   it("gives up when every code tried is taken", () => {
     const store = makeStore(["AAAA"]);
-    store.create("Ana", 4);
-    expectRoomError(() => store.create("Ben", 4), "no-free-code");
+    store.create("Ana", 4, "public");
+    expectRoomError(() => store.create("Ben", 4, "public"), "no-free-code");
     expect(store.size).toBe(1);
   });
 });
@@ -63,27 +78,39 @@ describe("room codes", () => {
 describe("creating a room", () => {
   it("puts its creator in the first seat", () => {
     const store = makeStore();
-    const { room, seat } = store.create("  Ana ", 4);
+    const { room, seat } = store.create("  Ana ", 4, "public");
     expect(seat).toEqual({ id: "p1", name: "Ana", color: PLAYER_COLORS[0]!.value });
-    expect(room).toEqual({ code: "AAAA", maxPlayers: 4, seats: [seat], hostId: "p1", started: false });
+    expect(room).toEqual({ code: "AAAA", visibility: "public", maxPlayers: 4, seats: [seat], hostId: "p1", started: false });
     expect(store.get("AAAA")).toBe(room);
   });
 
   it.each([1, 0, MAX_PLAYERS + 1, 3.5, Number.NaN])("refuses max players %s", (maxPlayers) => {
     const store = makeStore();
-    expectRoomError(() => store.create("Ana", maxPlayers), "bad-settings");
+    expectRoomError(() => store.create("Ana", maxPlayers, "public"), "bad-settings");
+    expect(store.size).toBe(0);
+  });
+
+  it("is public or private, as the host chooses", () => {
+    const store = makeStore();
+    expect(store.create("Ana", 4, "private").room).toMatchObject({ code: "AAAAAA", visibility: "private" });
+    expect(store.create("Ben", 4, "public").room).toMatchObject({ code: "BBBB", visibility: "public" });
+  });
+
+  it.each(["secret", "", undefined])("refuses the room kind %j", (visibility) => {
+    const store = makeStore();
+    expectRoomError(() => store.create("Ana", 4, visibility as never), "bad-settings");
     expect(store.size).toBe(0);
   });
 
   it("allows from 2 up to MAX_PLAYERS players", () => {
     const store = makeStore();
-    expect(store.create("Ana", 2).room.maxPlayers).toBe(2);
-    expect(store.create("Ben", MAX_PLAYERS).room.maxPlayers).toBe(MAX_PLAYERS);
+    expect(store.create("Ana", 2, "public").room.maxPlayers).toBe(2);
+    expect(store.create("Ben", MAX_PLAYERS, "public").room.maxPlayers).toBe(MAX_PLAYERS);
   });
 
   it.each(["", "   ", "x".repeat(MAX_NAME_LENGTH + 1)])("refuses the name %j", (name) => {
     const store = makeStore();
-    expectRoomError(() => store.create(name, 4), "bad-name");
+    expectRoomError(() => store.create(name, 4, "public"), "bad-name");
     expect(store.size).toBe(0);
   });
 });
@@ -91,7 +118,7 @@ describe("creating a room", () => {
 describe("joining a room", () => {
   it("takes the next seat", () => {
     const store = makeStore();
-    const { room } = store.create("Ana", 4);
+    const { room } = store.create("Ana", 4, "public");
     const { room: joined, seat } = store.join("AAAA", "Ben");
     expect(joined).toBe(room);
     expect(seat).toEqual({ id: "p2", name: "Ben", color: PLAYER_COLORS[1]!.value });
@@ -100,19 +127,19 @@ describe("joining a room", () => {
 
   it("finds the room whatever the case and spaces of the code", () => {
     const store = makeStore();
-    store.create("Ana", 4);
+    store.create("Ana", 4, "public");
     expect(store.join(" aaaa ", "Ben").room.code).toBe("AAAA");
   });
 
   it("refuses a wrong code", () => {
     const store = makeStore();
-    store.create("Ana", 4);
+    store.create("Ana", 4, "public");
     expectRoomError(() => store.join("ZZZZ", "Ben"), "not-found");
   });
 
   it("refuses a full room, up to its own max players", () => {
     const store = makeStore();
-    store.create("Ana", 3);
+    store.create("Ana", 3, "public");
     store.join("AAAA", "Ben");
     store.join("AAAA", "Cy");
     expectRoomError(() => store.join("AAAA", "Dee"), "full");
@@ -121,7 +148,7 @@ describe("joining a room", () => {
 
   it("refuses a bad name without taking a seat", () => {
     const store = makeStore();
-    store.create("Ana", 4);
+    store.create("Ana", 4, "public");
     expectRoomError(() => store.join("AAAA", " "), "bad-name");
     expect(store.get("AAAA")!.seats).toHaveLength(1);
   });
@@ -130,7 +157,7 @@ describe("joining a room", () => {
 describe("leaving a room", () => {
   it("frees the seat for someone else", () => {
     const store = makeStore();
-    store.create("Ana", 2);
+    store.create("Ana", 2, "public");
     const { seat } = store.join("AAAA", "Ben");
     expectRoomError(() => store.join("AAAA", "Cy"), "full");
 
@@ -141,7 +168,7 @@ describe("leaving a room", () => {
 
   it("passes the host to the longest-seated player when the host leaves", () => {
     const store = makeStore();
-    store.create("Ana", 4);
+    store.create("Ana", 4, "public");
     store.join("AAAA", "Ben");
     store.join("AAAA", "Cy");
     expect(store.leave("AAAA", "p1")?.hostId).toBe("p2");
@@ -150,19 +177,19 @@ describe("leaving a room", () => {
 
   it("closes the room when the last player leaves, and its code can be used again", () => {
     const store = makeStore(["AAAA"]);
-    store.create("Ana", 4);
+    store.create("Ana", 4, "public");
     store.join("AAAA", "Ben");
     expect(store.leave("AAAA", "p1")).toBeDefined();
     expect(store.leave("AAAA", "p2")).toBeUndefined();
     expect(store.get("AAAA")).toBeUndefined();
     expect(store.size).toBe(0);
     expectRoomError(() => store.join("AAAA", "Cy"), "not-found");
-    expect(store.create("Dee", 4).room.code).toBe("AAAA");
+    expect(store.create("Dee", 4, "public").room.code).toBe("AAAA");
   });
 
   it("does nothing for a player or room that isn't there", () => {
     const store = makeStore();
-    store.create("Ana", 4);
+    store.create("Ana", 4, "public");
     expect(store.leave("AAAA", "nobody")).toBeUndefined();
     expect(store.leave("ZZZZ", "p1")).toBeUndefined();
     expect(store.get("AAAA")!.seats).toHaveLength(1);
@@ -172,7 +199,7 @@ describe("leaving a room", () => {
 describe("seats", () => {
   it("have different ids, names and colours", () => {
     const store = makeStore();
-    store.create("Ana", MAX_PLAYERS);
+    store.create("Ana", MAX_PLAYERS, "public");
     for (let i = 2; i <= MAX_PLAYERS; i++) store.join("AAAA", `Player ${i}`);
     const seats = store.get("AAAA")!.seats;
     expect(seats).toHaveLength(MAX_PLAYERS);
@@ -184,21 +211,21 @@ describe("seats", () => {
 
   it("can't share a name, whatever its case and spaces", () => {
     const store = makeStore();
-    store.create("Ana", 4);
+    store.create("Ana", 4, "public");
     expectRoomError(() => store.join("AAAA", "  aNA "), "name-taken");
     expect(store.get("AAAA")!.seats).toHaveLength(1);
   });
 
   it("may use a name that is taken in another room", () => {
     const store = makeStore();
-    store.create("Ana", 4);
-    store.create("Ben", 4);
+    store.create("Ana", 4, "public");
+    store.create("Ben", 4, "public");
     expect(store.join("BBBB", "Ana").seat.name).toBe("Ana");
   });
 
   it("get the first free colour, including one freed by a player who left", () => {
     const store = makeStore();
-    store.create("Ana", 4);
+    store.create("Ana", 4, "public");
     store.join("AAAA", "Ben");
     store.join("AAAA", "Cy");
     store.leave("AAAA", "p2");
@@ -214,7 +241,7 @@ describe("seats", () => {
 /** A store with a room AAAA: p1 (host) and p2. */
 function twoInRoom(): RoomStore {
   const store = makeStore();
-  store.create("Ana", 4);
+  store.create("Ana", 4, "public");
   store.join("AAAA", "Ben");
   return store;
 }
@@ -232,14 +259,14 @@ describe("starting the game", () => {
 
   it("uses a strong random seed by default", () => {
     const store = new RoomStore();
-    const { room, seat } = store.create("Ana", 2);
+    const { room, seat } = store.create("Ana", 2, "public");
     store.join(room.code, "Ben");
     expect(store.start(room.code, seat.id, {}).seed).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it("is for the host only, once, with at least two players", () => {
     const store = makeStore();
-    store.create("Ana", 4);
+    store.create("Ana", 4, "public");
     expectRoomError(() => store.start("AAAA", "p1", {}), "too-few-players");
     store.join("AAAA", "Ben");
     expectRoomError(() => store.start("AAAA", "p2", {}), "not-host");
@@ -283,7 +310,7 @@ describe("moves", () => {
 
   it("have random values from 0 up to MOVE_RANDOM_LIMIT by default", () => {
     const store = new RoomStore();
-    const { room, seat } = store.create("Ana", 2);
+    const { room, seat } = store.create("Ana", 2, "public");
     store.join(room.code, "Ben");
     store.start(room.code, seat.id, {});
     for (let i = 0; i < 200; i++) {
@@ -313,3 +340,123 @@ describe("moves", () => {
   });
 });
 
+
+describe("the room list", () => {
+  it("lists public rooms only: those taking players first, then those being played", () => {
+    const store = makeStore();
+    store.create("Ana", 2, "public"); // AAAA, will start
+    store.create("Ben", 4, "private"); // BBBBBB, never listed
+    store.create("Cy", 3, "public"); // CCCC
+    store.join("AAAA", "Dee");
+    store.start("AAAA", "p1", {});
+    store.join("BBBBBB", "Eve");
+
+    expect(store.list()).toEqual([
+      { code: "CCCC", host: "Cy", players: 1, maxPlayers: 3, started: false },
+      { code: "AAAA", host: "Ana", players: 2, maxPlayers: 2, started: true },
+    ]);
+  });
+
+  it("shows the new host and drops a room once it closes", () => {
+    const store = makeStore();
+    store.create("Ana", 4, "public");
+    store.join("AAAA", "Ben");
+    store.leave("AAAA", "p1");
+    expect(store.list()).toEqual([{ code: "AAAA", host: "Ben", players: 1, maxPlayers: 4, started: false }]);
+    store.leave("AAAA", "p2");
+    expect(store.list()).toEqual([]);
+  });
+});
+
+describe("private rooms", () => {
+  it("are found by their code only, which anyone with it can join", () => {
+    const store = makeStore();
+    store.create("Ana", 4, "private");
+    expect(store.list()).toEqual([]);
+    expect(store.join(" aaaaaa", "Ben").room.seats.map((s) => s.name)).toEqual(["Ana", "Ben"]);
+    expectRoomError(() => store.join("AAAA", "Cy"), "not-found");
+  });
+});
+
+describe("watching", () => {
+  it("anyone with the code can watch a room, public or private, before or after the start", () => {
+    const store = makeStore();
+    store.create("Ana", 4, "private");
+    store.join("AAAAAA", "Ben");
+    expect(store.watch("aaaaaa")).toEqual({ room: store.get("AAAAAA"), game: null });
+
+    const start = store.start("AAAAAA", "p1", {});
+    const move = store.move("AAAAAA", "p1", { type: "roll" });
+    expect(store.watch("AAAAAA")).toEqual({ room: store.get("AAAAAA"), game: { start, moves: [move] } });
+    expectRoomError(() => store.watch("ZZZZZZ"), "not-found");
+  });
+
+  it("gives a copy of the moves so far, which later moves don't change", () => {
+    const store = twoInRoom();
+    store.start("AAAA", "p1", {});
+    const watching = store.watch("AAAA");
+    store.move("AAAA", "p1", { type: "roll" });
+    expect(watching.game!.moves).toEqual([]);
+  });
+
+  it("takes no seat, so a watcher can't move", () => {
+    const store = twoInRoom();
+    store.start("AAAA", "p1", {});
+    store.watch("AAAA");
+    expect(store.get("AAAA")!.seats).toHaveLength(2);
+    // A watcher has no player id: any id that isn't a seat is refused.
+    expectRoomError(() => store.move("AAAA", "watcher", { type: "roll" }), "not-in-room");
+    expect(store.game("AAAA")!.moves).toEqual([]);
+  });
+});
+
+describe("the guess limit", () => {
+  const wrongCode = () => {
+    throw new RoomError("not-found", "There is no room with that code");
+  };
+
+  function limitAt(start = 0) {
+    let now = start;
+    const limit = new GuessLimit(() => now);
+    return { limit, wait: (ms: number) => (now += ms) };
+  }
+
+  it(`refuses every code, right or wrong, after ${MAX_WRONG_GUESSES} wrong ones in a minute`, () => {
+    const { limit } = limitAt();
+    for (let i = 0; i < MAX_WRONG_GUESSES; i++) expectRoomError(() => limit.check(wrongCode), "not-found");
+    let looked = false;
+    expectRoomError(
+      () =>
+        limit.check(() => {
+          looked = true;
+        }),
+      "too-many-guesses",
+    );
+    // The right code isn't even looked up, so the answer gives nothing away.
+    expect(looked).toBe(false);
+  });
+
+  it("forgets a wrong code a minute later", () => {
+    const { limit, wait } = limitAt();
+    expectRoomError(() => limit.check(wrongCode), "not-found");
+    wait(30_000);
+    for (let i = 1; i < MAX_WRONG_GUESSES; i++) expectRoomError(() => limit.check(wrongCode), "not-found");
+    expectRoomError(() => limit.check(() => "room"), "too-many-guesses");
+    wait(GUESS_WINDOW_MS - 30_000);
+    // The first wrong code is a minute old now: one more try.
+    expect(limit.check(() => "room")).toBe("room");
+    expectRoomError(() => limit.check(wrongCode), "not-found");
+    expectRoomError(() => limit.check(() => "room"), "too-many-guesses");
+  });
+
+  it("counts only wrong codes: a full room or a taken name is a right code", () => {
+    const store = makeStore();
+    store.create("Ana", 2, "private");
+    store.join("AAAAAA", "Ben");
+    const { limit } = limitAt();
+    for (let i = 0; i < MAX_WRONG_GUESSES * 2; i++) {
+      expectRoomError(() => limit.check(() => store.join("AAAAAA", "Cy")), "full");
+    }
+    expect(limit.check(() => store.watch("AAAAAA")).room.code).toBe("AAAAAA");
+  });
+});
