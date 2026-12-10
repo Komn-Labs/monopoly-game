@@ -22,7 +22,7 @@ existing game's names, cards or look. The final game name isn't chosen yet
 ```
 shared/  @game/shared  Game engine: all rules, pure TypeScript, no UI or network
 client/  @game/client  React + Vite screen (http://localhost:5173)
-server/  @game/server  Express + Socket.IO (port 3001); relays moves for online play (Phase 6)
+server/  @game/server  Express + Socket.IO (port 3001); rooms, and relays moves for online play
 ```
 
 `npm run dev` (server and client) · `npm test` · `npm run typecheck` · `npm run build`
@@ -65,9 +65,10 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
 4. **All randomness comes from the game's own generator** (`state.rng`, via
    `rollGameDice`, `nextRandom`). Never use `Math.random()` in rules.
 5. **Online, every browser runs the game; the server never runs rules**
-   (SPEC.md Part 2; not built yet). The server orders moves, says who sent each
-   one and supplies random values. Cards are picked when drawn, but today
-   `state.rng` still predicts dice and cards.
+   (SPEC.md Part 2). The server orders moves, says who sent each one and
+   supplies random values; browsers apply them with `applyMove`, which seeds
+   the dice and cards from the move's random value, so the state has no
+   secrets. The online screen is step 6.4.
 6. Keep `shared/` free of browser and Node APIs (its tsconfig has no DOM or
    Node types; e.g. use `clonePlain`, not `structuredClone`).
 

@@ -1,5 +1,8 @@
 /**
  * Rooms: players gather in a room before (and while) they play online.
+ * Once the host starts the game, the room puts the players' moves in order
+ * and gives each a fresh random value; it never runs the rules (SPEC.md
+ * Part 2, C): every browser does, with `applyMove`.
  *
  * Plain code with no Socket.IO, so it can be tested on its own; the socket
  * handlers call it. Rooms live only in memory and are gone when the server
@@ -10,7 +13,14 @@ import {
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  MOVE_RANDOM_LIMIT,
   PLAYER_COLORS,
+  gameStartProblem,
+  isGameAction,
+  isSettingsChange,
+  type ErrorCode,
+  type GameStart,
+  type Move,
   type Room,
   type RoomErrorReason,
   type Seat,
@@ -28,7 +38,7 @@ export type { Room, RoomErrorReason, Seat };
 /** A request the room can't accept; `message` can be shown to the player. */
 export class RoomError extends Error {
   constructor(
-    readonly reason: RoomErrorReason,
+    readonly reason: ErrorCode,
     message: string,
   ) {
     super(message);
@@ -41,6 +51,16 @@ export interface RoomStoreOptions {
   makeCode?: () => string;
   /** Makes a player id; tests pass their own for readable ids. */
   makeId?: () => string;
+  /** Makes a game's seed; tests pass their own. */
+  makeSeed?: () => string;
+  /** Makes a move's random value, 0 ≤ value < MOVE_RANDOM_LIMIT; tests pass their own. */
+  makeRandom?: () => number;
+}
+
+/** A started game: how it began and every move so far, in order. */
+interface Game {
+  start: GameStart;
+  moves: Move[];
 }
 
 /** A new room code is tried this many times before giving up. */
@@ -61,12 +81,17 @@ export function normalizeRoomCode(code: string): string {
 
 export class RoomStore {
   private readonly rooms = new Map<string, Room>();
+  private readonly games = new Map<string, Game>();
   private readonly makeCode: () => string;
   private readonly makeId: () => string;
+  private readonly makeSeed: () => string;
+  private readonly makeRandom: () => number;
 
   constructor(options: RoomStoreOptions = {}) {
     this.makeCode = options.makeCode ?? randomRoomCode;
     this.makeId = options.makeId ?? randomUUID;
+    this.makeSeed = options.makeSeed ?? randomUUID;
+    this.makeRandom = options.makeRandom ?? (() => randomInt(MOVE_RANDOM_LIMIT));
   }
 
   /** Opens a room with its creator in the first seat. */
@@ -78,7 +103,7 @@ export class RoomStore {
       );
     }
     const seat = this.newSeat(name, []);
-    const room: Room = { code: this.freeCode(), maxPlayers, seats: [seat], hostId: seat.id };
+    const room: Room = { code: this.freeCode(), maxPlayers, seats: [seat], hostId: seat.id, started: false };
     this.rooms.set(room.code, room);
     return { room, seat };
   }
@@ -86,6 +111,7 @@ export class RoomStore {
   /** Takes the next seat in the room with this code. */
   join(code: string, name: string): { room: Room; seat: Seat } {
     const room = this.find(code);
+    if (room.started) throw new RoomError("game-started", `The game in room ${room.code} has already started`);
     if (room.seats.length >= room.maxPlayers) {
       throw new RoomError("full", `Room ${room.code} is full`);
     }
@@ -97,6 +123,8 @@ export class RoomStore {
   /**
    * Frees a player's seat. The last player out closes the room, and its code
    * can be used again. If the host leaves, the longest-seated player takes over.
+   * During a game the player's moves are no longer accepted; the game itself
+   * goes on (rejoining is step 6.5).
    * Returns the room if it is still open, undefined if it closed or the player
    * wasn't in it.
    */
@@ -109,10 +137,54 @@ export class RoomStore {
     const next = room.seats[0];
     if (!next) {
       this.rooms.delete(room.code);
+      this.games.delete(room.code);
       return undefined;
     }
     if (room.hostId === playerId) room.hostId = next.id;
     return room;
+  }
+
+  /**
+   * The host starts the room's game with these changes to the default
+   * settings. The seats, in the order they joined, become the players in turn
+   * order. Nobody can join after this.
+   */
+  start(code: string, playerId: string, settings: unknown): GameStart {
+    const room = this.find(code);
+    this.seatOf(room, playerId);
+    if (room.hostId !== playerId) throw new RoomError("not-host", "Only the host can start the game");
+    if (room.started) throw new RoomError("game-started", "The game has already started");
+    if (room.seats.length < MIN_PLAYERS) {
+      throw new RoomError("too-few-players", `A game needs at least ${MIN_PLAYERS} players`);
+    }
+    if (!isSettingsChange(settings)) throw new RoomError("bad-message", "Those settings aren't valid");
+    const start: GameStart = { seats: room.seats.map((seat) => ({ ...seat })), settings: { ...settings }, seed: this.makeSeed() };
+    const problem = gameStartProblem(start);
+    if (problem) throw new RoomError("bad-settings", problem);
+    room.started = true;
+    this.games.set(room.code, { start, moves: [] });
+    return start;
+  }
+
+  /**
+   * Puts a player's move next in the game's order, with a fresh random value.
+   * Only the shape of the action is checked: whether the rules allow it is
+   * decided by every browser when it applies the move.
+   */
+  move(code: string, playerId: string, action: unknown): Move {
+    const room = this.find(code);
+    this.seatOf(room, playerId);
+    const game = this.games.get(room.code);
+    if (!game) throw new RoomError("game-not-started", "The game hasn't started yet");
+    if (!isGameAction(action)) throw new RoomError("bad-message", "That isn't a move in this game");
+    const move: Move = { seq: game.moves.length + 1, playerId, action, random: this.makeRandom() };
+    game.moves.push(move);
+    return move;
+  }
+
+  /** How the room's game began, and its moves in order; undefined before it starts. */
+  game(code: string): { start: GameStart; moves: readonly Move[] } | undefined {
+    return this.games.get(normalizeRoomCode(code));
   }
 
   get(code: string): Room | undefined {
@@ -128,6 +200,12 @@ export class RoomStore {
     const room = this.get(code);
     if (!room) throw new RoomError("not-found", `There is no room with the code ${normalizeRoomCode(code)}`);
     return room;
+  }
+
+  private seatOf(room: Room, playerId: string): Seat {
+    const seat = room.seats.find((s) => s.id === playerId);
+    if (!seat) throw new RoomError("not-in-room", `You aren't in room ${room.code}`);
+    return seat;
   }
 
   /** A seat with a checked name and the first colour nobody in the room has. */

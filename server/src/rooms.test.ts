@@ -1,27 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { MAX_NAME_LENGTH, MAX_PLAYERS, PLAYER_COLORS } from "@game/shared";
+import { MAX_NAME_LENGTH, MAX_PLAYERS, MOVE_RANDOM_LIMIT, PLAYER_COLORS, type ErrorCode } from "@game/shared";
 import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   RoomError,
   RoomStore,
   randomRoomCode,
-  type RoomErrorReason,
 } from "./rooms.js";
 
-/** A store with predictable ids (p1, p2, …) and codes (AAAA, BBBB, … unless given). */
+/** A store with predictable ids (p1, p2, …), codes (AAAA, BBBB, … unless given), seeds and random values (1, 2, …). */
 function makeStore(codes?: string[]): RoomStore {
   let nextId = 1;
   let nextCode = 0;
+  let nextRandom = 1;
   const defaultCodes = ROOM_CODE_ALPHABET.split("").map((letter) => letter.repeat(ROOM_CODE_LENGTH));
   const list = codes ?? defaultCodes;
   return new RoomStore({
     makeId: () => `p${nextId++}`,
     makeCode: () => list[nextCode++ % list.length]!,
+    makeSeed: () => "seed",
+    makeRandom: () => nextRandom++,
   });
 }
 
-function expectRoomError(run: () => unknown, reason: RoomErrorReason): void {
+function expectRoomError(run: () => unknown, reason: ErrorCode): void {
   try {
     run();
   } catch (error) {
@@ -63,7 +65,7 @@ describe("creating a room", () => {
     const store = makeStore();
     const { room, seat } = store.create("  Ana ", 4);
     expect(seat).toEqual({ id: "p1", name: "Ana", color: PLAYER_COLORS[0]!.value });
-    expect(room).toEqual({ code: "AAAA", maxPlayers: 4, seats: [seat], hostId: "p1" });
+    expect(room).toEqual({ code: "AAAA", maxPlayers: 4, seats: [seat], hostId: "p1", started: false });
     expect(store.get("AAAA")).toBe(room);
   });
 
@@ -208,3 +210,106 @@ describe("seats", () => {
     expect(PLAYER_COLORS.length).toBeGreaterThanOrEqual(MAX_PLAYERS);
   });
 });
+
+/** A store with a room AAAA: p1 (host) and p2. */
+function twoInRoom(): RoomStore {
+  const store = makeStore();
+  store.create("Ana", 4);
+  store.join("AAAA", "Ben");
+  return store;
+}
+
+describe("starting the game", () => {
+  it("gives the seats in the order they joined, the settings and a seed, and closes the room to new players", () => {
+    const store = twoInRoom();
+    const start = store.start("AAAA", "p1", { auctions: false });
+
+    expect(start).toEqual({ seats: store.get("AAAA")!.seats, settings: { auctions: false }, seed: "seed" });
+    expect(store.get("AAAA")!.started).toBe(true);
+    expect(store.game("aaaa")).toEqual({ start, moves: [] });
+    expectRoomError(() => store.join("AAAA", "Cy"), "game-started");
+  });
+
+  it("uses a strong random seed by default", () => {
+    const store = new RoomStore();
+    const { room, seat } = store.create("Ana", 2);
+    store.join(room.code, "Ben");
+    expect(store.start(room.code, seat.id, {}).seed).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("is for the host only, once, with at least two players", () => {
+    const store = makeStore();
+    store.create("Ana", 4);
+    expectRoomError(() => store.start("AAAA", "p1", {}), "too-few-players");
+    store.join("AAAA", "Ben");
+    expectRoomError(() => store.start("AAAA", "p2", {}), "not-host");
+    expectRoomError(() => store.start("AAAA", "p9", {}), "not-in-room");
+    expectRoomError(() => store.start("ZZZZ", "p1", {}), "not-found");
+    store.start("AAAA", "p1", {});
+    expectRoomError(() => store.start("AAAA", "p1", {}), "game-started");
+  });
+
+  it.each([
+    ["an unknown setting", { freeParking: true }, "bad-message"],
+    ["a setting of the wrong type", { auctions: "yes" }, "bad-message"],
+    ["no settings", undefined, "bad-message"],
+    ["settings the game refuses", { startingCash: -5 }, "bad-settings"],
+    ["fewer max players than seats", { maxPlayers: 1 }, "bad-settings"],
+  ] as const)("refuses %s and doesn't start", (_name, settings, reason) => {
+    const store = twoInRoom();
+    expectRoomError(() => store.start("AAAA", "p1", settings), reason);
+    expect(store.get("AAAA")!.started).toBe(false);
+  });
+});
+
+describe("moves", () => {
+  it("are numbered in the order they arrive, with the sender and a fresh random value", () => {
+    const store = twoInRoom();
+    store.start("AAAA", "p1", {});
+    const first = store.move("AAAA", "p1", { type: "roll" });
+    const second = store.move("AAAA", "p2", { type: "endTurn" });
+
+    expect(first).toEqual({ seq: 1, playerId: "p1", action: { type: "roll" }, random: 1 });
+    expect(second).toEqual({ seq: 2, playerId: "p2", action: { type: "endTurn" }, random: 2 });
+    expect(store.game("AAAA")!.moves).toEqual([first, second]);
+  });
+
+  it("are put in order whether or not the rules allow them: every browser decides that", () => {
+    const store = twoInRoom();
+    store.start("AAAA", "p1", {});
+    // Not p2's turn, and nothing to buy: still ordered.
+    expect(store.move("AAAA", "p2", { type: "buy" }).seq).toBe(1);
+  });
+
+  it("have random values from 0 up to MOVE_RANDOM_LIMIT by default", () => {
+    const store = new RoomStore();
+    const { room, seat } = store.create("Ana", 2);
+    store.join(room.code, "Ben");
+    store.start(room.code, seat.id, {});
+    for (let i = 0; i < 200; i++) {
+      const { random } = store.move(room.code, seat.id, { type: "roll" });
+      expect(Number.isInteger(random) && random >= 0 && random < MOVE_RANDOM_LIMIT).toBe(true);
+    }
+  });
+
+  it("are refused before the game starts, from a player not in the room, and when not an action", () => {
+    const store = twoInRoom();
+    expectRoomError(() => store.move("AAAA", "p1", { type: "roll" }), "game-not-started");
+    store.start("AAAA", "p1", {});
+    expectRoomError(() => store.move("AAAA", "p9", { type: "roll" }), "not-in-room");
+    expectRoomError(() => store.move("AAAA", "p1", { type: "cheat" }), "bad-message");
+    expectRoomError(() => store.move("AAAA", "p1", { type: "build", tileIndex: 99 }), "bad-message");
+    expect(store.game("AAAA")!.moves).toEqual([]);
+  });
+
+  it("from a player who left are refused; the last player out closes the room and its game", () => {
+    const store = twoInRoom();
+    store.start("AAAA", "p1", {});
+    store.leave("AAAA", "p2");
+    expectRoomError(() => store.move("AAAA", "p2", { type: "roll" }), "not-in-room");
+    store.leave("AAAA", "p1");
+    expect(store.get("AAAA")).toBeUndefined();
+    expect(store.game("AAAA")).toBeUndefined();
+  });
+});
+

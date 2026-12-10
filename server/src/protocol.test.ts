@@ -10,7 +10,13 @@ import type { ClientToServerEvents, GameAction, Move, Room, ServerToClientEvents
 type GameServer = Server<ClientToServerEvents, ServerToClientEvents>;
 type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 
-const room: Room = { code: "KXBW", maxPlayers: 4, seats: [{ id: "p1", name: "Ana", color: "#e53935" }], hostId: "p1" };
+const room: Room = {
+  code: "KXBW",
+  maxPlayers: 4,
+  seats: [{ id: "p1", name: "Ana", color: "#e53935" }],
+  hostId: "p1",
+  started: false,
+};
 const move: Move = { seq: 1, playerId: "p1", action: { type: "roll" }, random: 7 };
 
 /** Never called: it only has to compile. */
