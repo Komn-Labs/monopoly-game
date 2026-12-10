@@ -315,6 +315,7 @@ simulation test checks this after every action.
 | `actionLabels.ts` | Button text for each action, the jail prompt, the "what next" line, the buttons a debt holds back (`blockedByDebt`), the Space shortcut |
 | `ActionBar.tsx` | The buttons under the dice (or the jail choices, or what is playing), the next-step line, Space |
 | `JailControls.tsx` | A jailed player's choices, in place of the plain buttons |
+| `viewer.ts` | Which player this screen plays (`me`: null on one screen, meaning every player; one seat online) and `actsAs`, which decides whose buttons show |
 
 `client/src/screens/`: `SetupScreen.tsx` (choose players; shown when there's
 no game) and `GameScreen.tsx` (the game). `App.tsx` picks one from

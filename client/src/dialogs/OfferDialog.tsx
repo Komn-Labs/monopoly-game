@@ -2,12 +2,15 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { BOARD, getPlayer, type GameState, type Player, type TradeOffer, type TradeSide } from "@game/shared";
 import { tileIcon } from "../board/theme.js";
 import { formatMoney } from "../game/format.js";
+import { actsAs, type Viewer } from "../game/viewer.js";
 import { actsFor, answerProblem, offerTiles, type AnswerType } from "./offerInfo.js";
 
 interface OfferDialogProps {
   /** The engine's state, with this offer waiting in it. */
   state: GameState;
   offer: TradeOffer;
+  /** The player this screen plays (null: every player): only their buttons show. */
+  me?: Viewer;
   /** Events are playing: the answers wait. */
   busy: boolean;
   /** False while another window is open on top, so Escape closes only that one. */
@@ -23,10 +26,10 @@ interface OfferDialogProps {
 /**
  * A waiting offer: what each side hands over, with the answers of the player it
  * is made to (accept, change, decline) and the sender's cancel. On one screen
- * both players share it, so every button says who it acts for. Closing it
- * answers nothing.
+ * both players share it, so every button says who it acts for; online each
+ * player sees only their own buttons. Closing it answers nothing.
  */
-export function OfferDialog({ state, offer, busy, escapeCloses = true, onAnswer, onChange, onClose }: OfferDialogProps) {
+export function OfferDialog({ state, offer, me = null, busy, escapeCloses = true, onAnswer, onChange, onClose }: OfferDialogProps) {
   const box = useRef<HTMLDivElement>(null);
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const close = () => {
@@ -51,6 +54,10 @@ export function OfferDialog({ state, offer, busy, escapeCloses = true, onAnswer,
   const to = getPlayer(state, offer.to);
   if (!from || !to) return null;
 
+  const answers = actsAs(me, offer.to);
+  const cancels = actsAs(me, offer.from);
+  // On one screen each button names the player it acts for.
+  const who = (name: string) => (me === null ? `${name}: ` : "");
   const problem = (type: AnswerType) => answerProblem(state, offer, type);
   const blocked = (type: AnswerType) => busy || problem(type) !== null;
 
@@ -66,41 +73,45 @@ export function OfferDialog({ state, offer, busy, escapeCloses = true, onAnswer,
           <OfferColumn state={state} owner={to} side={offer.get} />
         </div>
 
-        {problem("acceptTrade") && (
+        {answers && problem("acceptTrade") && (
           <p className="dialog__reason" role="note">
             {problem("acceptTrade")}
           </p>
         )}
 
-        <div className="dialog__actions">
-          <button
-            className="roll-button"
-            style={{ background: to.color }}
-            disabled={blocked("acceptTrade")}
-            onClick={() => onAnswer("acceptTrade", actsFor(offer, "acceptTrade"))}
-          >
-            {to.name}: Accept
-          </button>
-          <button className="secondary-button" disabled={blocked("counterTrade")} onClick={onChange}>
-            {to.name}: Change offer
-          </button>
-          <button
-            className="secondary-button"
-            disabled={blocked("declineTrade")}
-            onClick={() => onAnswer("declineTrade", actsFor(offer, "declineTrade"))}
-          >
-            {to.name}: Decline
-          </button>
-        </div>
+        {answers && (
+          <div className="dialog__actions">
+            <button
+              className="roll-button"
+              style={{ background: to.color }}
+              disabled={blocked("acceptTrade")}
+              onClick={() => onAnswer("acceptTrade", actsFor(offer, "acceptTrade"))}
+            >
+              {who(to.name)}Accept
+            </button>
+            <button className="secondary-button" disabled={blocked("counterTrade")} onClick={onChange}>
+              {who(to.name)}Change offer
+            </button>
+            <button
+              className="secondary-button"
+              disabled={blocked("declineTrade")}
+              onClick={() => onAnswer("declineTrade", actsFor(offer, "declineTrade"))}
+            >
+              {who(to.name)}Decline
+            </button>
+          </div>
+        )}
 
         <div className="offer__foot">
-          <button
-            className="link-button"
-            disabled={blocked("cancelTrade")}
-            onClick={() => onAnswer("cancelTrade", actsFor(offer, "cancelTrade"))}
-          >
-            {from.name}: cancel this offer
-          </button>
+          {cancels && (
+            <button
+              className="link-button"
+              disabled={blocked("cancelTrade")}
+              onClick={() => onAnswer("cancelTrade", actsFor(offer, "cancelTrade"))}
+            >
+              {me === null ? `${from.name}: cancel this offer` : "Cancel this offer"}
+            </button>
+          )}
           <button className="link-button" onClick={close}>
             Close, answer later
           </button>

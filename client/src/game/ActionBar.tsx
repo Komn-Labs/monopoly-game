@@ -27,6 +27,8 @@ interface ActionBarProps {
   nudge: number;
   /** Once the game is over: opens the results again. */
   onShowResults?: () => void;
+  /** Online, the name of the player on turn when it isn't this screen's player: no buttons, just a wait. */
+  waitingFor?: string | null;
 }
 
 /**
@@ -50,10 +52,12 @@ export function ActionBar({
   onBlocked,
   nudge,
   onShowResults,
+  waitingFor = null,
 }: ActionBarProps) {
-  const shortcut = busy || dialogOpen ? null : shortcutAction(state, available);
-  const blocked = busy ? [] : blockedByDebt(state, available);
-  const blockedShortcut = busy || dialogOpen ? null : shortcutAction(state, blocked);
+  const watching = waitingFor !== null;
+  const shortcut = busy || dialogOpen || watching ? null : shortcutAction(state, available);
+  const blocked = busy || watching ? [] : blockedByDebt(state, available);
+  const blockedShortcut = busy || dialogOpen || watching ? null : shortcutAction(state, blocked);
   // The state in which bankruptcy was asked for too early, to say why until something changes.
   const [askedTooEarly, setAskedTooEarly] = useState<GameState | null>(null);
 
@@ -94,6 +98,14 @@ export function ActionBar({
             Show results
           </button>
         )}
+      </div>
+    );
+  }
+
+  if (watching) {
+    return (
+      <div className="action-bar">
+        <p className="next-step">Waiting for {waitingFor}…</p>
       </div>
     );
   }
