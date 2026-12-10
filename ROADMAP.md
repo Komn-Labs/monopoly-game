@@ -115,7 +115,7 @@ How we get from today's board demo to a finished online multiplayer game.
   a later PR) done: a game lasts at most 200 turns for each player who started;
   then it ends and the richest player wins, so a game nobody can lose still
   ends. 453 engine and 245 screen tests pass.
-- 🔨 **Phase 6, online multiplayer**: started. **6.1** done: the server keeps
+- 🔨 **Phase 6, online multiplayer**: all 11 steps built (6.1 to 6.9); the phase is open until its checks with real people pass. **6.1** done: the server keeps
   rooms in memory: create a room, join it by a four-letter code, leave; each
   room has a player limit, every seat a unique name and colour, and a host;
   the last player out closes the room. 27 server tests pass. **6.2** done:
@@ -237,7 +237,7 @@ with Play again, Change players and Look at the board.
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
 | 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
-| 6 | Online multiplayer | L | 5 / 11 | Friends play on different computers |
+| 6 | Online multiplayer | L | 11 / 11 (built; phase checks open) | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
 | 8 | Polish | M | 0 / 6 | Looks and feels finished |
 | 9 | Launch | S | 0 / 5 | Live on the internet |
