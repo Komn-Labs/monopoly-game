@@ -174,6 +174,15 @@ describe("describeEvent", () => {
       expect(gone(b.id, [])).toBe(`${a.name} went bankrupt`);
     });
 
+    it("says why the server took a player out, and that their property goes back to the bank", () => {
+      const a = state.players[0]!;
+      const removed = (reason: "left" | "disconnected" | "idle", tiles: number[]) => text({ type: "playerRemoved", playerId: a.id, reason, tiles });
+
+      expect(removed("left", [])).toBe(`${a.name} left the game`);
+      expect(removed("disconnected", [1])).toBe(`${a.name} was removed: not back in time after losing the connection; 1 property goes back to the bank`);
+      expect(removed("idle", [1, 3])).toBe(`${a.name} was removed: didn't play in time; 2 properties go back to the bank`);
+    });
+
     it("names the winner", () => {
       const winner = state.players[1]!;
       expect(text({ type: "gameOver", winnerId: winner.id })).toBe(`${winner.name} wins the game!`);

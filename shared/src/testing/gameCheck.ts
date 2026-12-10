@@ -35,6 +35,7 @@ import {
 } from "../board.js";
 import { CARDS, CARD_DECKS, JAIL_CARD_ID, type CardDeck } from "../cards.js";
 import { TURN_LIMIT_PER_PLAYER, type GameSettings } from "../config.js";
+import { REMOVAL_REASONS, SERVER_ID } from "../types.js";
 import { clonePlain } from "../clone.js";
 import { createGame } from "../createGame.js";
 import { nextRandom, seedRng } from "../rng.js";
@@ -77,6 +78,7 @@ const EVENTS: Record<GameEvent["type"], string> = {
   wentOnHoliday: "a player lands on Holiday",
   turnSkipped: "a turn is skipped for a holiday",
   wentBankrupt: "a player goes bankrupt",
+  playerRemoved: "the server takes a player out of an online game",
   turnLimitReached: "the turn limit ends a game, and the richest player wins",
   gameOver: "a game ends with a winner",
 };
@@ -184,6 +186,13 @@ export const FEATURES: ReadonlyMap<string, string> = new Map([
   ["jail:waitsForFine", "a player kept in jail until the fine is paid"],
   ["jail:freedByRaising", "a player leaving jail once the money is raised"],
   ["jail:bankruptWaiting", "a player going bankrupt instead of paying the jail fine"],
+  ["playerRemoved:onTurn", "a player removed on their own turn, which passes"],
+  ["playerRemoved:offTurn", "a player removed on someone else's turn"],
+  ["playerRemoved:highBidder", "the highest bidder removed, their bid withdrawn"],
+  ["playerRemoved:ownAuction", "the player whose tile is auctioned removed, which ends the auction"],
+  ["playerRemoved:wasOwed", "debts to a removed player being struck off"],
+  ["gameOver:afterRemoval", "a game won because the last opponent was removed"],
+  ["closeAuction:byServer", "the server closing an auction"],
 ]);
 
 /**
@@ -261,6 +270,13 @@ const HOLIDAY_INDEX = BOARD.findIndex((tile) => tile.type === "holiday");
 
 /** Auctions: the first bid is at least $2, each next bid at least $2 more. */
 const AUCTION = { minBid: 2, minRaise: 2 };
+
+/** How often the server takes a player out of the game instead of the next step (rare, or games would end at once). */
+const REMOVE_CHANCE = 0.002;
+/** The same, while someone holds the highest bid or is owed money. */
+const RARE_REMOVE_CHANCE = 0.15;
+/** How often the server, not a player, closes an auction that is running. */
+const SERVER_CLOSES_CHANCE = 0.2;
 
 /** How often a player who could offer a trade actually does (otherwise trades would swamp the games). */
 const TRADE_CHANCE = 0.1;
@@ -398,7 +414,7 @@ function checkDebtList(before: GameState, after: GameState, events: GameEvent[])
   const cash = new Map<string, number>(before.players.map((p) => [p.id, p.cash]));
   const debts = before.debts.map((d) => ({ ...d }));
   for (const event of events) {
-    if (event.type === "wentBankrupt") {
+    if (event.type === "wentBankrupt" || event.type === "playerRemoved") {
       // Debts from and to the player who left are struck off.
       for (let i = debts.length - 1; i >= 0; i--) {
         if (debts[i]!.from === event.playerId || debts[i]!.to === event.playerId) debts.splice(i, 1);
@@ -508,6 +524,11 @@ export interface GamePlan {
    */
   broke?: boolean;
   /**
+   * Played online: now and then the server takes a player out (they left or
+   * didn't play in time), and it often closes auctions (SPEC.md Part 2, C2).
+   */
+  online?: boolean;
+  /**
    * The end in sight (two players): the first has no cash, nothing to raise and
    * owes the second, who has no cash either and owes the bank.
    */
@@ -543,6 +564,11 @@ export function standardPlans(seed: string, turns = 400): GamePlan[] {
   for (const players of [2, 3, 4, 5, 6]) plans.push({ name: `${players} players`, seed, players, turns });
   plans.push({ name: "4 players · house rules", seed, players: 4, turns, settings: HOUSE_RULES });
   plans.push({ name: "3 players · no auctions", seed, players: 3, turns, settings: { auctions: false } });
+  for (const players of [3, 5, 6]) plans.push({ name: `${players} players · online`, seed, players, turns, online: true });
+  // Online, starting with debts to players, so a player who is owed is removed.
+  for (let n = 1; n <= 2; n++) {
+    plans.push({ name: `6 players · broke · online ${n}`, seed, players: 6, turns: Math.min(turns, 50), broke: true, online: true });
+  }
   // The rare cases come at the start of these, so several short games rather than one long one.
   for (let n = 1; n <= BROKE_GAMES; n++) {
     plans.push({ name: `6 players · broke ${n}`, seed, players: 6, turns: Math.min(turns, 50), settings: { holidayPot: true }, broke: true });
@@ -747,13 +773,38 @@ export function randomAction(
 }
 
 /**
+ * Online, the server's own move now and then instead of a player's: taking a
+ * player out (they left, or didn't play in time), more often in the rarer
+ * moments (someone holds the highest bid, or is owed money), and closing a
+ * running auction (its countdown ran out).
+ */
+function serverStep(state: GameState, random: () => number): Step | null {
+  const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
+  if (state.status !== "playing") return null;
+  const stage = state.turn.stage;
+  const bidder = stage.type === "auction" ? stage.highBidderId : null;
+  const owed = state.debts.flatMap((d) => (d.to === "bank" || d.to === "pot" ? [] : [d.to]));
+  const rare = bidder ? [bidder] : owed;
+  if (random() < (rare.length > 0 ? RARE_REMOVE_CHANCE : REMOVE_CHANCE)) {
+    const inGame = state.players.filter((p) => !p.bankrupt).map((p) => p.id);
+    const playerId = rare.length > 0 && random() < 0.7 ? pick(rare) : pick(inGame);
+    return { playerId: SERVER_ID, action: { type: "removePlayer", playerId, reason: pick(REMOVAL_REASONS) } };
+  }
+  if (stage.type === "auction" && random() < SERVER_CLOSES_CHANCE) return { playerId: SERVER_ID, action: { type: "closeAuction" } };
+  return null;
+}
+
+/**
  * Who acts next, with what. Usually the turn moves on: the current player acts,
  * or in an auction any player still in the game. While offers wait, now and
  * then one of their two players answers or withdraws instead. Null when the
  * turn can't move on.
  */
-export function randomStep(state: GameState, random: () => number, toWin = false): Step | null {
+export function randomStep(state: GameState, random: () => number, toWin = false, online = false): Step | null {
   const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
+  const server = online ? serverStep(state, random) : null;
+  if (server) return server;
+
   const debtorsOffer = mustRaise(state)
     ? state.offers.find((o) => o.from === state.players[state.currentPlayerIndex]!.id)
     : undefined;
@@ -825,7 +876,7 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
   }
 
   while (state.turn.number <= plan.turns && state.status === "playing") {
-    const step = randomStep(state, () => nextRandom(choices), plan.toWin);
+    const step = randomStep(state, () => nextRandom(choices), plan.toWin, plan.online);
     if (!step) {
       const current = state.players[state.currentPlayerIndex]!.id;
       fail(null, `${current} has nothing to do while the game waits for ${state.turn.stage.type}`);
@@ -877,6 +928,8 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
     if (action.type === "declareBankruptcy" || result.events.some((e) => e.type === "turnStarted")) {
       income.set(state.players[state.currentPlayerIndex]!.id, 0);
     }
+    // A player removed by the server starts from nothing too: they are out of the game.
+    for (const e of result.events) if (e.type === "playerRemoved") income.set(e.playerId, 0);
     const incomeProblems = result.state.players
       .filter((p) => p.incomeThisRound !== income.get(p.id))
       .map((p) => `${p.id}'s income this round is $${p.incomeThisRound}, the payments say $${income.get(p.id)}`);
@@ -951,6 +1004,19 @@ function stepFeatures(before: GameState, step: Step, events: GameEvent[]): strin
   const turnPlayer = before.players[before.currentPlayerIndex]!.id;
   if (events.some((e) => e.type === "debtOwed" && e.from !== turnPlayer)) keys.push("debt:offTurn");
   if (mustRaise(before)) keys.push("debt:blocksTurn");
+  if (step.playerId === SERVER_ID && step.action.type === "closeAuction") keys.push("closeAuction:byServer");
+  for (const event of events) {
+    if (event.type !== "playerRemoved") continue;
+    const auction = before.turn.stage.type === "auction" ? before.turn.stage : null;
+    keys.push(turnPlayer === event.playerId ? "playerRemoved:onTurn" : "playerRemoved:offTurn");
+    if (auction?.highBidderId === event.playerId) keys.push("playerRemoved:highBidder");
+    if (auction && turnPlayer === event.playerId) keys.push("playerRemoved:ownAuction");
+    if (before.debts.some((d) => d.to === event.playerId)) keys.push("playerRemoved:wasOwed");
+    if (events.some((e) => e.type === "gameOver")) {
+      keys.push("gameOver:afterRemoval");
+      if (before.players.length > 2) keys.push("gameOver:manyPlayers");
+    }
+  }
   for (const event of events) {
     if (event.type !== "wentBankrupt") continue;
     keys.push(event.creditorId ? "wentBankrupt:toPlayer" : "wentBankrupt:toBank");
@@ -1188,6 +1254,9 @@ export function checkState(state: GameState): string[] {
     if (held > 0 && pile.includes(JAIL_CARD_ID[deck])) problems.push(`A held jail card is still in the ${deck} deck`);
   }
 
+  for (const p of state.players) {
+    if (p.removed !== null && !p.bankrupt) problems.push(`${p.id} was removed (${p.removed}) but is still in the game`);
+  }
   for (const p of state.players.filter((player) => player.bankrupt)) {
     if (p.cash !== 0 || p.jailCards.length > 0 || p.inJail || p.onHoliday) problems.push(`Bankrupt ${p.id} still has ${JSON.stringify(p)}`);
     if (Object.values(state.properties).some((property) => property.owner === p.id)) problems.push(`Bankrupt ${p.id} still owns tiles`);
@@ -1400,7 +1469,8 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
       if (owedBy(after, out.playerId) > 0) problems.push(`${out.playerId} left jail still owing the fine`);
     }
   }
-  if (events.some((e) => e.type === "turnStarted") && !out && step.action.type !== "endTurn" && step.action.type !== "declareBankruptcy") {
+  const passes: readonly string[] = ["endTurn", "declareBankruptcy", "removePlayer"];
+  if (events.some((e) => e.type === "turnStarted") && !out && !passes.includes(step.action.type)) {
     problems.push(`The turn passed on ${step.action.type}`);
   }
   // Trading, on whoever's turn, never touches the turn itself (unless it pays a jail fine).
@@ -1486,6 +1556,58 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         }
         break;
       }
+      case "playerRemoved": {
+        const index = before.players.findIndex((p) => p.id === event.playerId);
+        const was = before.players[index]!;
+        const now = after.players[index]!;
+        const { action } = step;
+        if (step.playerId !== SERVER_ID || action.type !== "removePlayer" || action.playerId !== event.playerId || action.reason !== event.reason) {
+          problems.push(`${event.playerId} was removed by ${JSON.stringify(step)}`);
+        }
+        if (was.bankrupt) problems.push(`${event.playerId} was removed but was already out`);
+        if (!now.bankrupt || now.removed !== event.reason) problems.push(`${event.playerId} was removed but is ${JSON.stringify(now)}`);
+        // What they owned once an auction of their own tile was settled: all of it goes back to the bank.
+        const owned = Object.keys(before.properties)
+          .map(Number)
+          .filter((i) => before.properties[i]!.owner === event.playerId)
+          .sort((a, b) => a - b);
+        if (JSON.stringify(event.tiles) !== JSON.stringify(owned)) problems.push(`${event.playerId} left tiles ${event.tiles}, but owned ${owned}`);
+        for (const i of owned) {
+          const property = after.properties[i]!;
+          if (property.owner !== null || property.buildings !== 0 || property.mortgaged) {
+            problems.push(`After ${event.playerId} was removed ${BOARD[i]?.name} is ${JSON.stringify(property)}`);
+          }
+        }
+        const paid = events.filter((e) => e.type === "payment" && e.from === event.playerId);
+        const wantPaid = was.cash > 0 ? [`bank:${was.cash}:bankruptcy`] : [];
+        const gotPaid = paid.map((e) => (e.type === "payment" ? `${e.to}:${e.amount}:${e.reason}` : ""));
+        if (JSON.stringify(gotPaid) !== JSON.stringify(wantPaid)) problems.push(`A removed player paid ${gotPaid}, expected ${wantPaid}`);
+        if (JSON.stringify(after.outOrder) !== JSON.stringify([...before.outOrder, event.playerId])) {
+          problems.push(`outOrder is ${after.outOrder} after ${event.playerId} was removed`);
+        }
+        const auction = before.turn.stage.type === "auction" ? before.turn.stage : null;
+        const theirTurn = index === before.currentPlayerIndex;
+        const settled = events.some((e) => e.type === "auctionWon" || e.type === "auctionUnsold");
+        if (settled !== (auction !== null && theirTurn)) problems.push(`An auction was ${settled ? "" : "not "}settled when ${event.playerId} was removed`);
+        const last = before.players.filter((p) => !p.bankrupt).length === 2;
+        const atLimit = !last && theirTurn && before.turn.number === turnLimitOf(before);
+        if ((last || atLimit) !== events.some((e) => e.type === "gameOver")) problems.push(`The game ${last || atLimit ? "didn't end" : "ended early"}`);
+        if (!last && !atLimit) {
+          if (theirTurn && (after.currentPlayerIndex === index || after.turn.number !== before.turn.number + 1)) {
+            problems.push("The turn didn't pass on from a removed player");
+          }
+          if (!theirTurn && (after.currentPlayerIndex !== before.currentPlayerIndex || after.turn.number !== before.turn.number)) {
+            problems.push("The turn moved when someone else was removed");
+          }
+          if (!theirTurn && auction && after.turn.stage.type === "auction") {
+            const kept = auction.highBidderId === event.playerId ? { highBid: 0, highBidderId: null } : { highBid: auction.highBid, highBidderId: auction.highBidderId };
+            if (after.turn.stage.highBid !== kept.highBid || after.turn.stage.highBidderId !== kept.highBidderId) {
+              problems.push(`After ${event.playerId} was removed the auction is ${JSON.stringify(after.turn.stage)}`);
+            }
+          }
+        }
+        break;
+      }
       case "turnLimitReached": {
         if (event.turns !== before.turn.number) problems.push(`turnLimitReached says ${event.turns} turns, the turn is ${before.turn.number}`);
         if (events[i + 1]?.type !== "gameOver") problems.push("turnLimitReached wasn't followed by gameOver");
@@ -1511,15 +1633,19 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
           if (JSON.stringify(places) !== JSON.stringify(expected)) problems.push(`The places are ${places}, expected ${expected}`);
           break;
         }
-        const stayed = before.players.filter((p) => !p.bankrupt && p.id !== step.playerId).map((p) => p.id);
+        // The player who just left: by bankruptcy (the one acting), or removed by the server.
+        const leaving = events.find((e) => e.type === "playerRemoved")?.playerId ?? step.playerId;
+        const stayed = before.players.filter((p) => !p.bankrupt && p.id !== leaving).map((p) => p.id);
         if (before.status !== "playing" || after.status !== "finished") problems.push("gameOver didn't finish a game in play");
         if (stayed.length !== 1 || event.winnerId !== stayed[0] || after.winnerId !== event.winnerId) {
           problems.push(`${event.winnerId} won, but ${stayed} stayed in`);
         }
-        if (events[i - 1]?.type !== "wentBankrupt") problems.push("gameOver didn't follow a bankruptcy");
+        if (events[i - 1]?.type !== "wentBankrupt" && events[i - 1]?.type !== "playerRemoved") {
+          problems.push("gameOver didn't follow a bankruptcy or a removal");
+        }
         // 1st the winner, 2nd the player who just left, last the first who ever left.
         const places = finalPlaces(after) ?? [];
-        if (places[0] !== event.winnerId || places[1] !== step.playerId || places.at(-1) !== after.outOrder[0]) {
+        if (places[0] !== event.winnerId || places[1] !== leaving || places.at(-1) !== after.outOrder[0]) {
           problems.push(`The places are ${places}, after ${after.outOrder} went out`);
         }
         break;
@@ -1652,10 +1778,14 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
       case "auctionWon": {
         const was = before.turn.stage;
         const tile = BOARD[event.tileIndex];
-        if (was.type !== "auction" || step.action.type !== "closeAuction") {
+        // Removing the player whose tile it is ends the auction too; a bid of theirs is withdrawn first.
+        const { action } = step;
+        const byRemoval = action.type === "removePlayer" && action.playerId === before.players[before.currentPlayerIndex]!.id;
+        if (was.type !== "auction" || (action.type !== "closeAuction" && !byRemoval)) {
           problems.push(`An auction was won on ${step.action.type}`);
           break;
         }
+        if (byRemoval && was.highBidderId === action.playerId) problems.push(`${event.playerId} won with the removed player's bid`);
         if (was.highBidderId !== event.playerId || was.highBid !== event.price || was.tileIndex !== event.tileIndex) {
           problems.push(`${event.playerId} won ${tile?.name} at $${event.price}, but the auction said ${JSON.stringify(was)}`);
         }
@@ -1674,16 +1804,20 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         ) {
           problems.push(`Winning ${tile?.name} wasn't followed by its payment`);
         }
-        problems.push(...checkAfterAuction(before, after));
+        // After a removal the turn passes: the playerRemoved check covers what follows.
+        if (!byRemoval) problems.push(...checkAfterAuction(before, after));
         break;
       }
       case "auctionUnsold": {
         const was = before.turn.stage;
-        if (was.type !== "auction" || was.highBidderId !== null || step.action.type !== "closeAuction") {
+        const { action } = step;
+        const byRemoval = action.type === "removePlayer" && action.playerId === before.players[before.currentPlayerIndex]!.id;
+        const noBid = was.type === "auction" && (was.highBidderId === null || (byRemoval && was.highBidderId === action.playerId));
+        if (was.type !== "auction" || !noBid || (action.type !== "closeAuction" && !byRemoval)) {
           problems.push(`An auction ended unsold after ${JSON.stringify(step.action)} with ${JSON.stringify(was)}`);
         }
         if (after.properties[event.tileIndex]?.owner !== null) problems.push(`${BOARD[event.tileIndex]?.name} has an owner after an unsold auction`);
-        problems.push(...checkAfterAuction(before, after));
+        if (!byRemoval) problems.push(...checkAfterAuction(before, after));
         break;
       }
       case "bought": {
@@ -1778,7 +1912,8 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
           }
           if (event.amount !== expected) problems.push(`${event.reason} paid $${event.amount}, not $${expected}`);
         }
-        if (event.reason === "auction" && step.action.type !== "closeAuction") {
+        // Removing the player whose tile is auctioned ends the auction too (checked with auctionWon).
+        if (event.reason === "auction" && step.action.type !== "closeAuction" && step.action.type !== "removePlayer") {
           problems.push(`An auction payment after ${step.action.type}`);
         }
         break;

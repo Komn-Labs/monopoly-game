@@ -25,8 +25,8 @@ const VAN_STEP_MS = 85;
 const VAN_PICKUP_MS = 600;
 /** A drawn card stays up this long unless the player clicks OK first. */
 export const CARD_MS = 6000;
-/** An auction ends this long after the last bid (or its start) unless someone ends it sooner. */
-export const AUCTION_MS = 10000;
+/** An auction ends this long after the last bid (or its start): the same time the server uses online. */
+export { AUCTION_MS } from "@game/shared";
 
 /** The card on screen while playback waits for it to be read. */
 export interface DrawnCard {

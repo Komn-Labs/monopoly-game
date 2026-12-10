@@ -8,6 +8,7 @@
 import {
   isGameAction,
   isOfferActionType,
+  isServerActionType,
   isTileActionType,
   type ActionResult,
   type GameAction,
@@ -15,6 +16,7 @@ import {
   type GameEvent,
   type OfferActionType,
   type RejectionCode,
+  type ServerActionType,
   type TileActionType,
 } from "./actions.js";
 import { BOARD } from "./board.js";
@@ -36,7 +38,7 @@ import {
   offerTrade,
   probeOffer,
 } from "./rules/trade.js";
-import { checkBankruptcy, declareBankruptcy } from "./rules/bankruptcy.js";
+import { checkBankruptcy, checkRemoval, declareBankruptcy, removePlayer } from "./rules/bankruptcy.js";
 import { build, checkBuild, checkSellBuilding, sellBuilding } from "./rules/building.js";
 import { amountOwed, canRaiseMoney, mustPayFirst } from "./rules/debt.js";
 import { buy, checkBuy, decline, pendingPurchase } from "./rules/buying.js";
@@ -46,7 +48,7 @@ import { roll } from "./rules/roll.js";
 import { payChosenTax, pendingTax } from "./rules/tax.js";
 import { endTurn } from "./rules/turn.js";
 import { othersInTurnOrder } from "./selectors.js";
-import type { GameState, Player, PlayerId, TurnStage } from "./types.js";
+import { SERVER_ID, type GameState, type Player, type PlayerId, type TurnStage } from "./types.js";
 
 type StageType = TurnStage["type"];
 
@@ -85,7 +87,42 @@ const WAITS_FOR_DEBT: ReadonlySet<GameActionType> = new Set([
   "unmortgage",
 ]);
 
-type ActionRules = { [K in GameActionType]: ActionRule<Extract<GameAction, { type: K }>> };
+type PlayerActionType = Exclude<GameActionType, ServerActionType>;
+type ActionRules = { [K in PlayerActionType]: ActionRule<Extract<GameAction, { type: K }>> };
+
+/** An action the server sends online, as `SERVER_ID`: it acts for no player. */
+interface ServerRule<A extends GameAction> {
+  stages: readonly StageType[];
+  check?: (state: GameState, action: A) => string | null;
+  run: (draft: GameState, action: A) => GameEvent[];
+}
+
+type ServerActionTypes = ServerActionType | "closeAuction";
+type ServerRules = { [K in ServerActionTypes]: ServerRule<Extract<GameAction, { type: K }>> };
+
+/**
+ * What the server may do online (SPEC.md Part 2, C2): take a player out of
+ * the game, and end an auction when its countdown runs out. Nobody else can
+ * remove a player; on one screen there is no server.
+ */
+const SERVER_RULES: ServerRules = {
+  removePlayer: {
+    stages: [
+      "awaitingRoll",
+      "awaitingBuyDecision",
+      "awaitingTaxChoice",
+      "auction",
+      "awaitingEndTurn",
+    ],
+    check: (state, action) => checkRemoval(state, action.playerId),
+    run: (draft, action) => removePlayer(draft, draft.players.find((p) => p.id === action.playerId)!, action.reason),
+  },
+  closeAuction: {
+    stages: ["auction"],
+    check: (state) => (pendingAuction(state) ? null : "There is no auction to close"),
+    run: (draft) => closeAuction(draft),
+  },
+};
 
 const RULES: ActionRules = {
   roll: {
@@ -225,6 +262,7 @@ const ACTION_LABELS: Record<GameActionType, string> = {
   declineTrade: "decline the trade",
   cancelTrade: "cancel the trade",
   counterTrade: "answer the trade with an offer of your own",
+  removePlayer: "remove a player",
 };
 
 const STAGE_LABELS: Record<StageType, string> = {
@@ -242,12 +280,14 @@ const reject = (code: RejectionCode, reason: string): Rejection => ({ ok: false,
 /** Checks whether `playerId` may take `action` now. Returns the rejection, or null if allowed. */
 function validate(state: GameState, playerId: PlayerId, action: GameAction): Rejection | null {
   if (state.status === "finished") return reject("gameOver", "The game is over");
+  if (playerId === SERVER_ID) return validateServer(state, action);
+  if (isServerActionType(action.type)) return reject("notAllowed", `Only the server can ${ACTION_LABELS[action.type]}`);
 
   const player = state.players.find((p) => p.id === playerId);
   if (!player) return reject("unknownPlayer", "You are not a player in this game");
   if (player.bankrupt) return reject("bankrupt", "You are bankrupt and out of the game");
 
-  const rule = RULES[action.type] as ActionRule<GameAction>;
+  const rule = RULES[action.type as PlayerActionType] as ActionRule<GameAction>;
   const current = state.players[state.currentPlayerIndex];
   if (!rule.anyPlayer && current?.id !== playerId) {
     return reject("notYourTurn", `It's ${current?.name ?? "someone else"}'s turn`);
@@ -272,6 +312,21 @@ function validate(state: GameState, playerId: PlayerId, action: GameAction): Rej
   return null;
 }
 
+/** Checks a move the server sends as `SERVER_ID`: only its own rules, and none of a player's. */
+function validateServer(state: GameState, action: GameAction): Rejection | null {
+  const rule = serverRule(action);
+  if (!rule) return reject("notAllowed", `The server doesn't ${ACTION_LABELS[action.type]}`);
+  if (!rule.stages.includes(state.turn.stage.type)) {
+    return reject("wrongStage", `The server can't ${ACTION_LABELS[action.type]} now: the game is waiting for ${STAGE_LABELS[state.turn.stage.type]}`);
+  }
+  const problem = rule.check?.(state, action);
+  return problem ? reject("notAllowed", problem) : null;
+}
+
+function serverRule(action: GameAction): ServerRule<GameAction> | undefined {
+  return Object.hasOwn(SERVER_RULES, action.type) ? (SERVER_RULES[action.type as ServerActionTypes] as ServerRule<GameAction>) : undefined;
+}
+
 /**
  * A copy for the rules to change. Points of the history are never changed once
  * written, so the copy shares them (only the list is new): a long game's
@@ -293,11 +348,13 @@ export function applyAction(state: GameState, playerId: PlayerId, action: GameAc
   if (rejection) return rejection;
 
   const draft = copyOf(state);
-  const player = draft.players.find((p) => p.id === playerId)!;
-  const rule = RULES[action.type] as ActionRule<GameAction>;
+  const ran =
+    playerId === SERVER_ID
+      ? serverRule(action)!.run(draft, action)
+      : (RULES[action.type as PlayerActionType] as ActionRule<GameAction>).run(draft, draft.players.find((p) => p.id === playerId)!, action);
   // Whatever the action changed, a jail fine now paid lets its player out, and
   // no offer that became impossible is left waiting.
-  const events = [...rule.run(draft, player, action), ...leaveOncePaid(draft), ...cancelImpossibleOffers(draft)];
+  const events = [...ran, ...leaveOncePaid(draft), ...cancelImpossibleOffers(draft)];
   return { ok: true, state: draft, events };
 }
 
@@ -324,7 +381,7 @@ export function actionRejection(
  * `actionOffers` says which.
  */
 export function availableActions(state: GameState, playerId: PlayerId): GameActionType[] {
-  return (Object.keys(RULES) as GameActionType[]).filter((type) => {
+  return (Object.keys(RULES) as PlayerActionType[]).filter((type) => {
     if (isTileActionType(type)) return actionTiles(state, playerId, type).length > 0;
     if (isOfferActionType(type)) return actionOffers(state, playerId, type).length > 0;
     return validate(state, playerId, probe(state, playerId, type)) === null;

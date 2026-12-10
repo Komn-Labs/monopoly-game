@@ -180,6 +180,16 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
             : `: ${what} ${count === 1 ? "goes" : "go"} back to the bank`;
       return about(event.playerId, `${name(event.playerId)} went bankrupt${where}`);
     }
+    case "playerRemoved": {
+      const why = {
+        left: "left the game",
+        disconnected: "was removed: not back in time after losing the connection",
+        idle: "was removed: didn't play in time",
+      }[event.reason];
+      const count = event.tiles.length;
+      const what = count === 0 ? "" : `; ${count === 1 ? "1 property goes" : `${count} properties go`} back to the bank`;
+      return about(event.playerId, `${name(event.playerId)} ${why}${what}`);
+    }
   }
 }
 

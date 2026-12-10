@@ -24,8 +24,8 @@ How we get from today's board demo to a finished online multiplayer game.
    taking turns ("hot-seat"). That gives fast feedback on the interface and the
    rules, with no networking.
 2. **Then online.** Every player's browser runs the same engine. The server
-   passes the moves around in order and never runs the rules
-   ([SPEC.md](SPEC.md), Part 2).
+   passes the moves around in order and never decides the rules; it follows
+   the game only to run the turn clock ([SPEC.md](SPEC.md), Part 2).
 3. **Rules live in one place.** All game rules go in `shared/` as plain
    functions: `applyAction(state, playerId, action) → new state + events`. Local
    and online games both use it, and every rule has a unit test.
@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 10 December 2026.* **52 of 73 steps done.**
+*Updated 10 December 2026.* **53 of 73 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -148,8 +148,14 @@ How we get from today's board demo to a finished online multiplayer game.
   restart the browsers open the room again from their own copies of the
   moves (copies that differ end the game); a page built from other rules is
   asked to reload.
-- 🔜 **Next: Phase 6, online multiplayer**: **6.6** (leaving, the clock and
-  the connection icon); read SPEC.md Part 2, C2 first.
+  **6.6** done: the server follows each game to run the turn clock (decided
+  by the owner): a player who doesn't play for 90 s, or loses the connection
+  on their turn and isn't back in 30 s (another player may add 1 minute), is
+  removed by a move from the server, and their property goes back to the
+  bank; Leave game removes at once. The server also closes auctions when
+  their countdown ends. A player card shows a lost connection with an icon,
+  the countdown and "+1 minute".
+- 🔜 **Next: Phase 6, online multiplayer**: **6.7** (kick vote and host).
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -1435,7 +1441,7 @@ with Play again, Change players and Look at the board.
     the last move) playing on, and copies that differ. Checked in two
     browser tabs on a built page: a refresh, then killing and restarting the
     server, both tabs showing the same money after more moves.
-- [ ] **6.6 Leaving, the clock and the connection icon** (changed 10 December, SPEC.md Part 2, C2)
+- [x] **6.6 Leaving, the clock and the connection icon** (changed 10 December, SPEC.md Part 2, C2)
   - Build: the server keeps the timers and sends leave, kick and timeout as
     ordinary moves (new engine actions, with labels and `WAITS_FOR_DEBT`
     decided). These come from the server, not from a player's connection, so
@@ -1443,8 +1449,51 @@ with Play again, Change players and Look at the board.
     connection gets 30 s; another player may add 1 minute (once per turn, never
     past the 90 s, not after 30 s idle). A removed player's property goes back
     to the bank. A player card shows a connection-lost icon with the countdown.
+  - How:
+    - **Decided by the owner (10 December):** the server **follows the
+      game**: the store applies every move to its own copy (`followed`),
+      only to know whom the game waits for. It never refuses or changes a
+      move because of it. It also closes auctions (SPEC.md Part 2, G1): the
+      host's browser no longer does, and a player's `closeAuction` is refused
+      (`server-only`).
+    - **Engine:** `{ type: "removePlayer", playerId, reason }` with reasons
+      `left`, `disconnected`, `idle` (6.7 adds `kicked`), allowed only from
+      `SERVER_ID` (a reserved id no player may have), at any stage, never
+      held back by a debt (so not in `WAITS_FOR_DEBT`). The server may also
+      send `closeAuction`. As a bankruptcy to the bank: cash and property go
+      back to the bank, debts from and to the player are struck off, offers
+      are cancelled. A bid of theirs is withdrawn; on their own turn an
+      auction of their tile ends (the highest bidder buys) and the turn
+      passes. Event `playerRemoved`; `Player.removed` says why
+      (`SAVE_VERSION` 6). The game checker has "online" games where the
+      server removes players and closes auctions.
+    - **Clock** (`server/src/clock.ts`, plain code): while the game waits for
+      a player (their turn, not an auction), 90 s without an allowed move of
+      theirs removes them (`idle`). A lost connection gives 30 s
+      (`disconnected`); another player may add 1 minute (`clock:extend`),
+      once a turn, if they had been idle under 30 s; back again, 30 s to
+      move; never past the 90 s. **Proposed:** an allowed move starts the
+      count again, so a slow but active turn isn't cut off. A player away
+      when their turn starts counts as just lost. Off their turn nothing
+      happens until it is (SPEC.md C2 "Open", as proposed). An auction ends
+      11 s after it opens or the last bid (10 s shown, plus 1 s for the bid
+      to be shown everywhere). The server tells the room the clock
+      (`room:clock`) after every change.
+    - **Leave game** during a game: the server sends `removePlayer` with
+      `left` at once, then frees the seat.
+    - **Screen:** a player whose connection is lost (`Room.away`) has a
+      dimmed card with a crossed-out wifi icon (label and tooltip "Ana has
+      lost the connection"); on their turn "Removed in 27 s unless back",
+      and "+1 minute" for the other players while it is offered. A removed
+      player's badge says why ("Left the game", "Removed · didn't come back",
+      "Removed · didn't play"), and so does the log.
   - Achieve: one idle or disconnected player can't stall the game; the
-    examples in C2 are tests.
+    examples in C2 are tests. ✓ `server/src/clock.test.ts` has the C2
+    examples; socket tests remove an idle player, a player not back in time,
+    one who leaves, give the extra minute once, and let a player back in
+    time play on. Checked in three browser tabs: a tab closed on its turn
+    showed the icon, countdown and "+1 minute" to the others, and the player
+    was removed when the time ran out.
 - [ ] **6.7 Kick vote and host** (changed 10 December)
   - Build: after 30 s without a move the others see Kick; the player goes if
     all the others agree (a move in the list, a new engine action). The host

@@ -119,14 +119,18 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
       if (p && CARDS[event.deck][event.cardId]?.effect.kind === "jailCard") p.jailCards.push(event.deck);
       break;
     }
-    case "wentBankrupt": {
+    case "wentBankrupt":
+    case "playerRemoved": {
+      // Removed by the server online: as a bankruptcy to the bank.
+      const creditorId = event.type === "wentBankrupt" ? event.creditorId : null;
       const p = player(event.playerId);
       if (p) Object.assign(p, { bankrupt: true, jailCards: [], inJail: false, jailTurns: 0, onHoliday: false });
+      if (p && event.type === "playerRemoved") p.removed = event.reason;
       for (const index of event.tiles) {
         const property = next.properties[index];
         if (!property) continue;
-        property.owner = event.creditorId;
-        if (!event.creditorId) Object.assign(property, { buildings: 0, mortgaged: false });
+        property.owner = creditorId;
+        if (!creditorId) Object.assign(property, { buildings: 0, mortgaged: false });
       }
       next.debts = next.debts.filter((d) => d.from !== event.playerId && d.to !== event.playerId);
       next.outOrder.push(event.playerId);

@@ -19,6 +19,7 @@ import {
   minimumBid,
   nextFloat,
   seedRng,
+  SERVER_ID,
   type GameAction,
   type GameEvent,
   type GameState,
@@ -233,6 +234,19 @@ describe("bankruptcy in the view", () => {
     expect(view.outOrder).toEqual([two.players[0]!.id]);
     expect(viewDifferences(view, result.state)).toEqual([]);
     expect(viewDifferences(two, result.state)).toContain("status: view playing, engine finished");
+  });
+
+  it("takes out a player the server removed, as the engine does", () => {
+    const owned = clonePlain(game);
+    owned.properties[1]!.owner = "a";
+    owned.properties[1]!.buildings = 2;
+    const result = applyAction(owned, SERVER_ID, { type: "removePlayer", playerId: "a", reason: "idle" });
+    if (!result.ok) throw new Error(result.reason);
+    const view = result.events.reduce(applyEventToView, owned);
+
+    expect(view.players[0]).toMatchObject({ bankrupt: true, removed: "idle" });
+    expect(view.properties[1]).toEqual({ owner: null, buildings: 0, mortgaged: false });
+    expect(viewDifferences(view, result.state)).toEqual([]);
   });
 
   it("clears the tiles that go back to the bank", () => {

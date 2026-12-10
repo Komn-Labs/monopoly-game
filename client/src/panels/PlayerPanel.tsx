@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { GameState, Player, PlayerId } from "@game/shared";
+import type { Connections } from "../game/gamePlaying.js";
+import type { Viewer } from "../game/viewer.js";
 import { formatChange, formatMoney } from "../game/format.js";
 import { balance, playerBadges } from "./playerSummary.js";
 
@@ -9,6 +11,10 @@ interface PlayerPanelProps {
   trade?: { enabled: boolean; onOpen: (playerId: PlayerId) => void };
   /** Above 0 when the current player pressed something their debt holds back: their money flashes. */
   nudge?: number;
+  /** Online: lost connections and the turn clock. */
+  connections?: Connections;
+  /** The player this screen plays (null: every player, on one screen). */
+  me?: Viewer;
 }
 
 /**
@@ -16,7 +22,7 @@ interface PlayerPanelProps {
  * in the panel below). Reads the view, so cash moves with each payment. Each
  * other player's card has a Trade button for the player whose turn it is.
  */
-export function PlayerPanel({ view, trade, nudge = 0 }: PlayerPanelProps) {
+export function PlayerPanel({ view, trade, nudge = 0, connections, me = null }: PlayerPanelProps) {
   const currentId = view.players[view.currentPlayerIndex]?.id;
   return (
     <section className="panel" aria-label="Players">
@@ -30,6 +36,7 @@ export function PlayerPanel({ view, trade, nudge = 0 }: PlayerPanelProps) {
             onTrade={trade && !player.bankrupt && player.id !== currentId ? () => trade.onOpen(player.id) : undefined}
             tradeEnabled={trade?.enabled ?? false}
             nudge={player.id === currentId ? nudge : 0}
+            connection={!player.bankrupt && connections ? connectionOf(connections, player.id, me) : null}
           />
         ))}
       </ol>
@@ -45,13 +52,32 @@ interface PlayerCardProps {
   onTrade?: () => void;
   tradeEnabled: boolean;
   nudge: number;
+  connection: ConnectionLost | null;
 }
 
-function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge }: PlayerCardProps) {
+/** A player whose connection is lost: when the server removes them (if it is their turn), and the extra minute. */
+interface ConnectionLost {
+  /** `Date.now()` time of the removal; null while it isn't their turn (nothing happens until it is). */
+  removeAt: number | null;
+  /** Give them the extra minute: only for the other players, while it is offered. */
+  extend?: () => void;
+}
+
+function connectionOf(connections: Connections, playerId: PlayerId, me: Viewer): ConnectionLost | null {
+  if (!connections.away.includes(playerId)) return null;
+  const { clock } = connections;
+  const timed = clock?.playerId === playerId && clock.reason === "disconnected" ? clock : null;
+  return {
+    removeAt: timed?.removeAt ?? null,
+    extend: timed?.canExtend && me !== playerId ? connections.extend : undefined,
+  };
+}
+
+function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge, connection }: PlayerCardProps) {
   const money = balance(view, player);
   const change = useCashChange(money);
   const badges = playerBadges(view, player);
-  const classes = ["player", current && "player--current", player.bankrupt && "player--bankrupt"];
+  const classes = ["player", current && "player--current", player.bankrupt && "player--bankrupt", connection && "player--away"];
 
   return (
     <li
@@ -62,6 +88,7 @@ function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge }: Pla
       <div className="player__head">
         <span className="player__token" aria-hidden />
         <span className="player__name">{player.name}</span>
+        {connection && <ConnectionIcon name={player.name} />}
         {current && <span className="player__turn">{view.status === "finished" ? "Winner" : "Turn"}</span>}
         {/* A new key on each press restarts the flash. */}
         <span
@@ -80,6 +107,17 @@ function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge }: Pla
           {formatMoney(money)}
         </span>
       </div>
+
+      {connection && (
+        <div className="player__away">
+          {connection.removeAt !== null ? <Countdown until={connection.removeAt} /> : <span>Connection lost</span>}
+          {connection.extend && (
+            <button type="button" className="player__extend" onClick={connection.extend}>
+              +1 minute
+            </button>
+          )}
+        </div>
+      )}
 
       {onTrade && (
         <button
@@ -104,6 +142,35 @@ function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge }: Pla
         </div>
       )}
     </li>
+  );
+}
+
+/** A wifi symbol with a line through it: the player's connection is lost (as the server sees it). */
+function ConnectionIcon({ name }: { name: string }) {
+  const label = `${name} has lost the connection`;
+  return (
+    <span className="player__connection" role="img" aria-label={label} title={label}>
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
+        <path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="12" cy="19" r="1.5" fill="currentColor" />
+        <path d="M3 3l18 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+      </svg>
+    </span>
+  );
+}
+
+/** Seconds left before the server removes the player, counting down. */
+function Countdown({ until }: { until: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.ceil((until - now) / 1000));
+  return (
+    <span className="player__countdown" role="timer" aria-live="off">
+      Removed in {seconds} s unless back
+    </span>
   );
 }
 

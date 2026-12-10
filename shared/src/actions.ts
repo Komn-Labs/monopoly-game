@@ -5,7 +5,7 @@
 import { BOARD_SIZE } from "./board.js";
 import type { CardDeck } from "./cards.js";
 import type { DiceRoll } from "./movement.js";
-import type { GameState, PlayerId, TradeSide } from "./types.js";
+import { REMOVAL_REASONS, type GameState, type PlayerId, type RemovalReason, type TradeSide } from "./types.js";
 
 /** Everything a player can ask the game to do. Later phases add more. */
 export type GameAction =
@@ -48,9 +48,16 @@ export type GameAction =
   /**
    * End the auction: the highest bidder pays and gets the tile, or with no bids
    * the bank keeps it. The engine has no clock, so whoever runs the countdown
-   * ("a few seconds without a new bid") sends this when it runs out.
+   * ("a few seconds without a new bid") sends this when it runs out: on one
+   * screen the screen, online the server (`SERVER_ID`).
    */
-  | { type: "closeAuction" };
+  | { type: "closeAuction" }
+  /**
+   * Online, sent by the server only (`SERVER_ID`): take a player out of the
+   * game, at any time. Their property goes back to the bank, as in a
+   * bankruptcy to the bank; if it was their turn, it passes.
+   */
+  | { type: "removePlayer"; playerId: PlayerId; reason: RemovalReason };
 
 export type GameActionType = GameAction["type"];
 
@@ -66,8 +73,11 @@ export type TradeActionType = "offerTrade" | "acceptTrade" | "declineTrade" | "c
 /** Actions that name a waiting offer: `{ type, offerId }`. */
 export type OfferActionType = Extract<GameAction, { offerId: number }>["type"];
 
+/** Actions only the server sends (as `SERVER_ID`), never a player. */
+export type ServerActionType = "removePlayer";
+
 /** Actions that move the turn along (roll, buy, …): just `{ type }`. */
-export type TurnActionType = Exclude<GameActionType, TileActionType | AuctionActionType | TradeActionType>;
+export type TurnActionType = Exclude<GameActionType, TileActionType | AuctionActionType | TradeActionType | ServerActionType>;
 
 export const TURN_ACTION_TYPES: readonly TurnActionType[] = [
   "roll",
@@ -100,11 +110,14 @@ export const OFFER_ACTION_TYPES: readonly OfferActionType[] = [
   "counterTrade",
 ];
 
+export const SERVER_ACTION_TYPES: readonly ServerActionType[] = ["removePlayer"];
+
 export const GAME_ACTION_TYPES: readonly GameActionType[] = [
   ...TURN_ACTION_TYPES,
   ...TILE_ACTION_TYPES,
   ...AUCTION_ACTION_TYPES,
   ...TRADE_ACTION_TYPES,
+  ...SERVER_ACTION_TYPES,
 ];
 
 export function isTileActionType(type: GameActionType): type is TileActionType {
@@ -123,8 +136,12 @@ export function isOfferActionType(type: GameActionType): type is OfferActionType
   return (OFFER_ACTION_TYPES as readonly string[]).includes(type);
 }
 
+export function isServerActionType(type: GameActionType): type is ServerActionType {
+  return (SERVER_ACTION_TYPES as readonly string[]).includes(type);
+}
+
 export function isTurnActionType(type: GameActionType): type is TurnActionType {
-  return !isTileActionType(type) && !isAuctionActionType(type) && !isTradeActionType(type);
+  return !isTileActionType(type) && !isAuctionActionType(type) && !isTradeActionType(type) && !isServerActionType(type);
 }
 
 /** Where money comes from or goes to: a player, the bank, or the Holiday pot. */
@@ -147,7 +164,7 @@ export type PaymentReason =
   | "auction"
   /** Cash handed over in an accepted trade (not income for Income Tax). */
   | "trade"
-  /** A player leaving the game hands their cash to the bank. */
+  /** A player leaving the game (bankrupt, or removed online) hands their cash to the bank. */
   | "bankruptcy";
 
 export type JailReason = "threeDoubles" | "goToJailTile" | "card";
@@ -224,13 +241,19 @@ export type GameEvent =
    */
   | { type: "wentBankrupt"; playerId: PlayerId; creditorId: PlayerId | null; tiles: number[] }
   /**
+   * Online, the server took the player out of the game (`reason`): their cash
+   * and `tiles` went back to the bank, and if it was their turn it passed.
+   */
+  | { type: "playerRemoved"; playerId: PlayerId; reason: RemovalReason; tiles: number[] }
+  /**
    * The turn limit was reached (`turns` turns were played): the game ends and
    * the richest player wins. A `gameOver` follows at once.
    */
   | { type: "turnLimitReached"; turns: number }
   /**
    * The game is over and `winnerId` won: the last player left (it follows the
-   * `wentBankrupt` that ended it) or, after a `turnLimitReached`, the richest.
+   * `wentBankrupt` or `playerRemoved` that ended it) or, after a
+   * `turnLimitReached`, the richest.
    */
   | { type: "gameOver"; winnerId: PlayerId };
 
@@ -277,6 +300,10 @@ export function isGameAction(value: unknown): value is GameAction {
   const { type, tileIndex, amount } = value as { type?: unknown; tileIndex?: unknown; amount?: unknown };
   if (typeof type !== "string" || !(GAME_ACTION_TYPES as readonly string[]).includes(type)) return false;
   if (type === "bid") return typeof amount === "number" && Number.isSafeInteger(amount);
+  if (type === "removePlayer") {
+    const { playerId, reason } = value as { playerId?: unknown; reason?: unknown };
+    return typeof playerId === "string" && (REMOVAL_REASONS as readonly unknown[]).includes(reason);
+  }
   if (type === "offerTrade") {
     const { to, give, get } = value as { to?: unknown; give?: unknown; get?: unknown };
     return typeof to === "string" && isTradeSide(give) && isTradeSide(get);

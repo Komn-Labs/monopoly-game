@@ -79,3 +79,16 @@ describe("a player who owes", () => {
     expect(playerBadges(owing, owing.players[1]!)).toEqual([]);
   });
 });
+
+describe("a player the server took out of an online game", () => {
+  it("says why instead of Bankrupt", () => {
+    for (const [removed, badge] of [
+      ["left", "Left the game"],
+      ["disconnected", "Removed · didn't come back"],
+      ["idle", "Removed · didn't play"],
+    ] as const) {
+      expect(playerBadges(game, { ...ann, bankrupt: true, removed })).toEqual([badge]);
+    }
+    expect(playerBadges(game, { ...ann, bankrupt: true })).toEqual(["Bankrupt"]);
+  });
+});

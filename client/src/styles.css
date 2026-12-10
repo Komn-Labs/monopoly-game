@@ -687,6 +687,47 @@ body {
   filter: grayscale(1);
 }
 
+/* Online: the connection is lost. Dimmed, with an icon, the countdown and "+1 minute". */
+.player--away .player__head,
+.player--away .player__badges {
+  opacity: 0.55;
+}
+
+.player__connection {
+  display: inline-flex;
+  color: #c62828;
+}
+
+.player__away {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #c62828;
+}
+
+.player__extend {
+  font: inherit;
+  padding: 0.15rem 0.6rem;
+  border: 1.5px solid #c62828;
+  border-radius: 999px;
+  background: #fff;
+  color: #c62828;
+  cursor: pointer;
+}
+
+.player__extend:hover {
+  background: #c62828;
+  color: #fff;
+}
+
+.player__extend:focus-visible {
+  outline: 2px solid #1f2330;
+  outline-offset: 2px;
+}
+
 .player__head {
   display: flex;
   align-items: center;

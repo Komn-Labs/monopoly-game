@@ -2,7 +2,14 @@
  * What the player panel shows for each player, worked out from the view.
  * Pure, so it can be tested; it reads the state and decides no rules.
  */
-import { MAX_JAIL_ROLLS, amountOwed, type GameState, type Player } from "@game/shared";
+import { MAX_JAIL_ROLLS, amountOwed, type GameState, type Player, type RemovalReason } from "@game/shared";
+
+/** The badge of a player the server took out of an online game. */
+const REMOVED: Record<RemovalReason, string> = {
+  left: "Left the game",
+  disconnected: "Removed · didn't come back",
+  idle: "Removed · didn't play",
+};
 import { jailAttempt } from "../game/actionLabels.js";
 import { owedText } from "../game/debtText.js";
 
@@ -11,6 +18,7 @@ export const balance = (view: GameState, player: Player): number => player.cash 
 
 /** Small labels under a player's name. */
 export function playerBadges(view: GameState, player: Player): string[] {
+  if (player.removed) return [REMOVED[player.removed]];
   if (player.bankrupt) return ["Bankrupt"];
   const badges: string[] = [];
   const owed = owedText(view, player.id);
