@@ -115,11 +115,12 @@ How we get from today's board demo to a finished online multiplayer game.
 - 🔨 **Phase 6, online multiplayer**: started. **6.1** done: the server keeps
   rooms in memory: create a room, join it by a four-letter code, leave; each
   room has a player limit, every seat a unique name and colour, and a host;
-  the last player out closes the room. 27 server tests pass. Not yet
-  connected to Socket.IO (6.2, 6.3).
+  the last player out closes the room. **6.2** done: one typed list of
+  messages in `shared/src/protocol.ts` for rooms and moves (the server passes
+  moves and never sends a game state); a wrong message name or payload is a
+  type error in the client and the server. Not yet connected to Socket.IO (6.3).
 - 🔜 **Next: the Phase 5 milestone** (the owner plays a full game). Phase 6 is built alongside by a second
-  developer, next **6.2** (message types); read SPEC.md Part 2 first, which
-  changes its design.
+  developer, next **6.3** (server passes moves); read SPEC.md Part 2 first.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -186,7 +187,7 @@ with Play again, Change players and Look at the board.
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
 | 5 | Debt, bankruptcy, winning | M | 4 / 5 | **Full game playable locally** 🎉 |
-| 6 | Online multiplayer | L | 0 / 9 | Friends play on different computers |
+| 6 | Online multiplayer | L | 2 / 9 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
 | 8 | Polish | M | 0 / 6 | Looks and feels finished |
 | 9 | Launch | S | 0 / 5 | Live on the internet |
@@ -1184,8 +1185,26 @@ with Play again, Change players and Look at the board.
       `full`, `name-taken`, …) and a message for the player.
     - The server now has tests (`vitest`, run by `npm test`).
   - Achieve: tests for joining, a full room and leaving.
-- [ ] **6.2 Message types**
-  - Build: typed Socket.IO events for rooms and game actions in `shared/src/events.ts`.
+- [x] **6.2 Message types**
+  - Build: typed Socket.IO events for rooms and game moves in `shared/src/protocol.ts`.
+  - How:
+    - Follows SPEC.md Part 2, C, not issue #43's first plan: the server passes
+      moves, so no message carries a game state and no "public state" type is
+      needed. The old `game:state` (the whole state, secrets included) and the
+      unused `error` message are gone.
+    - Browsers send `room:create`, `room:join`, `room:leave`, `game:start`
+      (host) and `game:move`; each takes a reply callback answered with a
+      `Reply`: `{ ok: true, … }` or `{ ok: false, error: { code, message } }`.
+    - The server sends `room:updated` (the `Room`), `game:started` (seats,
+      settings and seed for `createGame`) and `game:move` (`seq`, `playerId`
+      from the connection, `action`, `random` below `MOVE_RANDOM_LIMIT`).
+    - `Seat`, `Room` and `RoomErrorReason` moved from `server/src/rooms.ts` to
+      `shared/`, so the browser can use them; `ErrorCode` adds the request
+      errors (`bad-message`, `not-in-room`, `not-host`, `game-started`, …).
+    - Type tests in `server/` and `client/` check, with `@ts-expect-error`,
+      that a misspelled message, a missing field, a wrong action or a sender
+      in the message don't compile; `npm run typecheck` runs them. Nothing is
+      wired to sockets yet beyond `ping` (6.3).
   - Achieve: client and server can't send each other wrong messages without a type error.
 - [ ] **6.3 Server passes moves** (see SPEC.md Part 2, C)
   - Build: a browser sends a move; the server adds who sent it (from the
