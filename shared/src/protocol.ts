@@ -46,6 +46,12 @@ export interface Room {
   hostId: PlayerId;
   /** Whether the host has started the game; nobody can join after that. */
   started: boolean;
+  /**
+   * Seats whose connection is lost: the seat is kept for the player to come
+   * back to (with the secret token from `Joined`). Before the game starts, a
+   * seat that stays away for a while is given up.
+   */
+  away: PlayerId[];
 }
 
 /** A public room as the room list shows it, to join or (once started) to watch. */
@@ -68,7 +74,9 @@ export type RoomErrorReason =
   | "full"
   | "no-free-code"
   /** Too many wrong room codes from this connection lately; wait and try again. */
-  | "too-many-guesses";
+  | "too-many-guesses"
+  /** Restoring a game after a server restart: this browser's moves differ from the room's, so the game ends. */
+  | "moves-differ";
 
 /** Why the server refused a request: a room reason, or one about the request itself. */
 export type ErrorCode =
@@ -102,10 +110,40 @@ export type Reply<T extends object = object> = ({ ok: true } & T) | { ok: false;
 /** Sent to a request as its last argument; the server calls it once. */
 export type ReplyTo<T extends object = object> = (reply: Reply<T>) => void;
 
-/** What creating or joining a room gives back: the room and the player's own seat. */
+/**
+ * What creating or joining a room gives back: the room, the player's own
+ * seat, and the seat's secret token. The browser keeps the token (and nobody
+ * else gets it) to come back to the seat after a refresh or a lost connection.
+ */
 export interface Joined {
   room: Room;
   seatId: PlayerId;
+  token: string;
+}
+
+/** A game so far: how it began and its moves in order. */
+export interface GameSoFar {
+  start: GameStart;
+  moves: Move[];
+}
+
+/** What coming back to a seat gives back: the seat, and the game so far to replay (null before the start). */
+export interface Rejoined extends Joined {
+  game: GameSoFar | null;
+}
+
+/**
+ * What a browser kept of its room, sent after a server restart, when the
+ * server no longer knows the room (SPEC.md Part 2, C: "If the server
+ * restarts"). The first browser back opens the room again from it; the next
+ * ones are checked against it.
+ */
+export interface RoomBackup {
+  /** The room as this browser last saw it: its code, kind, size and host. */
+  room: Room;
+  seatId: PlayerId;
+  token: string;
+  game: GameSoFar;
 }
 
 /**
@@ -115,7 +153,7 @@ export interface Joined {
  */
 export interface Watching {
   room: Room;
-  game: { start: GameStart; moves: Move[] } | null;
+  game: GameSoFar | null;
 }
 
 /**
@@ -156,6 +194,18 @@ export interface ClientToServerEvents {
   "room:join": (request: { code: string; name: string }, reply: ReplyTo<Joined>) => void;
   /** Watch the room with this code, without a seat: public or private, started or not. */
   "room:watch": (request: { code: string }, reply: ReplyTo<Watching>) => void;
+  /**
+   * Come back to your seat after a refresh or a lost connection, with the
+   * secret token from `Joined`. Refused with `not-found` after a server
+   * restart: then send `room:restore`.
+   */
+  "room:rejoin": (request: { code: string; token: string }, reply: ReplyTo<Rejoined>) => void;
+  /**
+   * After a server restart: open the room again from this browser's copy, or,
+   * if another browser already did, take your seat in it. Refused with
+   * `moves-differ` if the copies don't match: then the game is over.
+   */
+  "room:restore": (request: RoomBackup, reply: ReplyTo<Rejoined>) => void;
   /** Give up your seat, or stop watching. */
   "room:leave": (reply: ReplyTo) => void;
   /** The public rooms: those waiting for players first, then those being played. */
@@ -178,8 +228,14 @@ export interface ServerToClientEvents {
   "pong": (serverTime: number) => void;
   /** The room changed: someone joined or left, the host changed, or the game started. */
   "room:updated": (room: Room) => void;
-  /** The last player left, so the room closed; sent to its watchers, who are no longer watching. */
-  "room:closed": (code: string) => void;
+  /**
+   * The room closed: to watchers when the last player leaves, and to everyone
+   * when the game can't go on (the copies of the moves differed after a server
+   * restart). The message can be shown to the player.
+   */
+  "room:closed": (closed: { code: string; message: string }) => void;
+  /** The same seat was opened in another tab or browser, which has it now. */
+  "seat:replaced": () => void;
   /** The host started the game. */
   "game:started": (start: GameStart) => void;
   /** The next move, in order. */
@@ -193,3 +249,22 @@ export interface OfferLook {
   playerId: PlayerId;
   offerId: number | null;
 }
+
+/**
+ * Sent when connecting (Socket.IO's `auth`): the version of the game this page
+ * runs. All players in a room must run the same rules, so a page with another
+ * version is refused with `OLD_VERSION` and asked to reload. A development
+ * build sends `DEV_VERSION`, which is never refused.
+ */
+export interface ConnectAuth {
+  version: string;
+}
+
+export const DEV_VERSION = "dev";
+
+/** The connection error's message for a page with another game version. */
+export const OLD_VERSION = "old-version";
+
+/** Whether a page with `page` may play on a server with `server`: the same version, or a development build. */
+export const versionsMatch = (page: unknown, server: string): boolean =>
+  page === server || page === DEV_VERSION || server === DEV_VERSION;

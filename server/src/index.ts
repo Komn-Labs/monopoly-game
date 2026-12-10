@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import express from "express";
 import { Server } from "socket.io";
+import { DEV_VERSION } from "@game/shared";
 import { handleConnections, type GameServer } from "./connections.js";
 import { RoomStore } from "./rooms.js";
 
@@ -18,7 +19,10 @@ const httpServer = createServer(app);
 const io: GameServer = new Server(httpServer, {
   cors: CLIENT_ORIGIN ? { origin: CLIENT_ORIGIN } : undefined,
 });
-handleConnections(io, new RoomStore());
+// A built server has its game version (tsup.config.ts); `tsx` in development has none.
+declare const __GAME_VERSION__: string | undefined;
+const version = typeof __GAME_VERSION__ === "string" ? __GAME_VERSION__ : DEV_VERSION;
+handleConnections(io, new RoomStore(), { version });
 
 httpServer.listen(PORT, () => {
   console.log(`server listening on http://localhost:${PORT}`);

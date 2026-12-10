@@ -5,9 +5,14 @@
  * each `game:move` with `applyMove`, in order, so every browser has the same
  * game. The events are played with `usePlayback`, as in a local game, and the
  * game screen gets the same `GamePlaying`, with `me` set to this browser's seat.
+ *
+ * The seat's token and the game's moves are kept in this tab (`onlineSession`):
+ * after a refresh or a lost connection the browser comes back to its seat and
+ * replays the game, and after a server restart it opens the room again.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  OLD_VERSION,
   actionRejection,
   availableActions,
   getCurrentPlayer,
@@ -15,16 +20,19 @@ import {
   startOnlineGame,
   type GameAction,
   type GameSettings,
+  type GameStart,
   type Joined,
   type Move,
   type OfferLook,
   type PlayerId,
+  type Rejoined,
   type Reply,
   type Room,
   type RoomVisibility,
   type TurnActionType,
 } from "@game/shared";
 import { socket } from "../socket.js";
+import { clearSession, loadSession, replay, restoreAfter, saveSession, type Session } from "./onlineSession.js";
 import type { GamePlaying } from "./gamePlaying.js";
 import { receiveMove, type Truth } from "./onlineMoves.js";
 import { startingLog } from "./log.js";
@@ -34,6 +42,8 @@ import { AUCTION_MS, usePlayback } from "./usePlayback.js";
 export interface OnlineLobby {
   status: "lobby";
   connected: boolean;
+  /** Getting back into a game this tab was in (after a refresh): the lobby waits. */
+  comingBack: boolean;
   error: string | null;
   create: (name: string, maxPlayers: number, visibility: RoomVisibility) => Promise<void>;
   join: (code: string, name: string) => Promise<void>;
@@ -50,10 +60,28 @@ export interface OnlineWaiting {
   leave: () => void;
 }
 
-export type OnlineGame = OnlineLobby | OnlineWaiting | GamePlaying;
+/** The server runs another version of the game: this page must reload. */
+export interface OnlineOutdated {
+  status: "outdated";
+}
+
+export type OnlineGame = OnlineLobby | OnlineWaiting | OnlineOutdated | GamePlaying;
+
+/** This tab's storage; none (private mode with storage off) only loses coming back after a refresh. */
+const storage = (): Storage | null => {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+};
+
+const LOST = "The connection to the server was lost; getting back to your seat…";
 
 export function useOnlineGame(): OnlineGame {
   const [connected, setConnected] = useState(socket.connected);
+  const [outdated, setOutdated] = useState(false);
+  const [comingBack, setComingBack] = useState(() => storage() !== null && loadSession(storage()!) !== null);
   const [room, setRoom] = useState<Room | null>(null);
   const [me, setMe] = useState<PlayerId | null>(null);
   const [truth, setTruth] = useState<Truth | null>(null);
@@ -67,40 +95,42 @@ export function useOnlineGame(): OnlineGame {
   const truthRef = useRef<Truth | null>(null);
   const meRef = useRef<PlayerId | null>(null);
   meRef.current = me;
+  /** What this tab keeps to come back: updated with every room change and move. */
+  const sessionRef = useRef<Session | null>(null);
+  /** Coming back is in progress: moves that arrive meanwhile wait here, to be applied after the replay. */
+  const pendingRef = useRef<Move[] | null>(null);
 
-  /** Back to the lobby: no room, no game. */
+  const keep = useCallback((change: (session: Session) => Session) => {
+    if (!sessionRef.current) return;
+    sessionRef.current = change(sessionRef.current);
+    const store = storage();
+    if (store) saveSession(store, sessionRef.current);
+  }, []);
+
+  /** Back to the lobby: no room, no game, and nothing kept to come back to. */
   const leaveRoom = useCallback(
     (why: string | null) => {
       truthRef.current = null;
+      sessionRef.current = null;
+      pendingRef.current = null;
+      const store = storage();
+      if (store) clearSession(store);
       setTruth(null);
       setRoom(null);
       setMe(null);
+      setComingBack(false);
       reset(null, []);
       setError(why);
     },
     [reset],
   );
 
-  useEffect(() => {
-    const onConnect = () => setConnected(true);
-    // Until rejoining exists (step 6.5), the server gives up a dropped player's seat.
-    const onDisconnect = () => {
-      setConnected(false);
-      if (meRef.current) leaveRoom("The connection to the server was lost, and with it your seat");
-    };
-    const onRoom = (updated: Room) => setRoom(updated);
-    const onStarted = (start: Parameters<typeof startOnlineGame>[0]) => {
-      const state = startOnlineGame(start);
-      truthRef.current = { state, seq: 0 };
-      setTruth(truthRef.current);
-      setLooking({});
-      setGameNumber((n) => n + 1);
-      reset(state, startingLog(state));
-      setError(null);
-    };
-    const onMove = (move: Move) => {
+  /** Applies one move from the server to the game, in order, and keeps it. */
+  const takeMove = useCallback(
+    (move: Move) => {
       const current = truthRef.current;
       if (!current) return;
+      if (move.seq <= current.seq) return; // Already in the replayed game.
       const received = receiveMove(current, move, meRef.current);
       if (received.kind === "outOfStep") {
         console.error(received.message);
@@ -109,8 +139,108 @@ export function useOnlineGame(): OnlineGame {
       }
       truthRef.current = received.truth;
       setTruth(received.truth);
+      keep((session) => (session.game ? { ...session, game: { ...session.game, moves: [...session.game.moves, move] } } : session));
       if (received.kind === "applied") enqueue(current.state, received.events, received.truth.state);
       else if (received.mine) setError(received.reason);
+    },
+    [enqueue, keep],
+  );
+
+  /** Takes a seat the server gave (new, or come back to) and the game so far, replayed at once. */
+  const seatAt = useCallback(
+    (seated: Joined & { game?: Rejoined["game"] }) => {
+      const game = seated.game ?? null;
+      sessionRef.current = { room: seated.room, seatId: seated.seatId, token: seated.token, game };
+      keep((session) => session);
+      setRoom(seated.room);
+      setMe(seated.seatId);
+      setComingBack(false);
+      setError(null);
+      if (!game) return;
+      const replayed = replay(game, seated.seatId);
+      const hadGame = truthRef.current !== null;
+      truthRef.current = replayed.truth;
+      setTruth(replayed.truth);
+      if (!hadGame) setGameNumber((n) => n + 1);
+      reset(replayed.truth.state, replayed.log);
+    },
+    [keep, reset],
+  );
+
+  /**
+   * Back to the seat this tab had, after a refresh or a lost connection: with
+   * the token, or, if the server restarted and no longer knows the room, by
+   * opening it again from the moves kept here.
+   */
+  const backing = useRef(false);
+  const comeBack = useCallback(async () => {
+    const store = storage();
+    const saved = sessionRef.current ?? (store && loadSession(store));
+    if (!saved || backing.current) return;
+    backing.current = true;
+    pendingRef.current = [];
+    try {
+      let reply: Reply<Rejoined> = await socket.emitWithAck("room:rejoin", { code: saved.room.code, token: saved.token });
+      if (!reply.ok && saved.game && restoreAfter(reply.error.code, saved)) {
+        reply = await socket.emitWithAck("room:restore", { ...saved, game: saved.game });
+      }
+      if (!reply.ok) {
+        const { code, message } = reply.error;
+        leaveRoom(
+          code === "not-found"
+            ? "Your room is gone: the server may have restarted before the game began"
+            : code === "not-in-room"
+              ? "Your seat was given up while you were away"
+              : message,
+        );
+        return;
+      }
+      seatAt(reply);
+      for (const move of pendingRef.current ?? []) takeMove(move);
+    } catch (problem) {
+      console.error(problem);
+      leaveRoom("Couldn't get back into your game");
+    } finally {
+      pendingRef.current = null;
+      backing.current = false;
+    }
+  }, [leaveRoom, seatAt, takeMove]);
+
+  useEffect(() => {
+    const onConnect = () => {
+      setConnected(true);
+      void comeBack();
+    };
+    // The seat is kept for this player: `comeBack` takes it again when the connection returns.
+    const onDisconnect = (reason: string) => {
+      setConnected(false);
+      // A server shutting down cleanly (a new release) says goodbye, and Socket.IO then doesn't
+      // try again by itself: the next server may be up in a moment.
+      if (reason === "io server disconnect") socket.connect();
+      if (meRef.current) setError(LOST);
+    };
+    const onConnectError = (problem: Error) => {
+      if (problem.message === OLD_VERSION) setOutdated(true);
+    };
+    const onRoom = (updated: Room) => {
+      setRoom(updated);
+      keep((session) => ({ ...session, room: updated }));
+    };
+    const onClosed = ({ message }: { message: string }) => leaveRoom(message);
+    const onReplaced = () => leaveRoom("Your seat was opened in another tab or browser, which has it now");
+    const onStarted = (start: GameStart) => {
+      const state = startOnlineGame(start);
+      truthRef.current = { state, seq: 0 };
+      keep((session) => ({ ...session, game: { start, moves: [] } }));
+      setTruth(truthRef.current);
+      setLooking({});
+      setGameNumber((n) => n + 1);
+      reset(state, startingLog(state));
+      setError(null);
+    };
+    const onMove = (move: Move) => {
+      if (pendingRef.current) pendingRef.current.push(move);
+      else takeMove(move);
     };
     const onLooking = ({ playerId, offerId }: OfferLook) =>
       setLooking((old) => {
@@ -120,32 +250,37 @@ export function useOnlineGame(): OnlineGame {
         return next;
       });
     socket.on("connect", onConnect);
+    socket.on("connect_error", onConnectError);
+    socket.on("room:closed", onClosed);
+    socket.on("seat:replaced", onReplaced);
     socket.on("offer:looking", onLooking);
     socket.on("disconnect", onDisconnect);
     socket.on("room:updated", onRoom);
     socket.on("game:started", onStarted);
     socket.on("game:move", onMove);
     setConnected(socket.connected);
+    if (socket.connected) void comeBack();
     return () => {
       socket.off("connect", onConnect);
+      socket.off("connect_error", onConnectError);
+      socket.off("room:closed", onClosed);
+      socket.off("seat:replaced", onReplaced);
       socket.off("offer:looking", onLooking);
       socket.off("disconnect", onDisconnect);
       socket.off("room:updated", onRoom);
       socket.off("game:started", onStarted);
       socket.off("game:move", onMove);
     };
-  }, [enqueue, leaveRoom, reset]);
+  }, [comeBack, keep, leaveRoom, reset, takeMove]);
 
-  const seatIn = useCallback(async (request: Promise<Reply<Joined>>) => {
-    const reply = await request;
-    if (!reply.ok) {
-      setError(reply.error.message);
-      return;
-    }
-    setError(null);
-    setRoom(reply.room);
-    setMe(reply.seatId);
-  }, []);
+  const seatIn = useCallback(
+    async (request: Promise<Reply<Joined>>) => {
+      const reply = await request;
+      if (!reply.ok) setError(reply.error.message);
+      else seatAt(reply);
+    },
+    [seatAt],
+  );
 
   const create = useCallback(
     (name: string, maxPlayers: number, visibility: RoomVisibility) =>
@@ -170,6 +305,10 @@ export function useOnlineGame(): OnlineGame {
     const current = truthRef.current;
     const player = meRef.current;
     if (!current || !player) return;
+    if (!socket.connected || pendingRef.current) {
+      setError(LOST);
+      return;
+    }
     const refused = actionRejection(current.state, player, action);
     if (refused) {
       setError(refused.reason);
@@ -202,7 +341,8 @@ export function useOnlineGame(): OnlineGame {
     return () => clearTimeout(timer);
   }, [auctionKey]);
 
-  if (!room || !me) return { status: "lobby", connected, error, create, join };
+  if (outdated) return { status: "outdated" };
+  if (!room || !me) return { status: "lobby", connected, comingBack, error, create, join };
   if (!truth || !view) return { status: "waiting", room, me, error, start, leave };
 
   const state = truth.state;

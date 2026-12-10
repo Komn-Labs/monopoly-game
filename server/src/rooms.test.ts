@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { MAX_NAME_LENGTH, MAX_PLAYERS, MOVE_RANDOM_LIMIT, PLAYER_COLORS, type ErrorCode } from "@game/shared";
+import {
+  MAX_NAME_LENGTH,
+  MAX_PLAYERS,
+  MOVE_RANDOM_LIMIT,
+  PLAYER_COLORS,
+  type ErrorCode,
+  type GameSoFar,
+  type RoomBackup,
+} from "@game/shared";
 import {
   GUESS_WINDOW_MS,
   GuessLimit,
@@ -13,14 +21,16 @@ import {
 
 /**
  * A store with predictable ids (p1, p2, …), codes (AAAA, BBBB, … for public
- * rooms, AAAAAA, BBBBBB, … for private ones, unless given), seeds and random
- * values (1, 2, …).
+ * rooms, AAAAAA, BBBBBB, … for private ones, unless given), seeds, random
+ * values (1, 2, …) and tokens (t1, t2, …).
  */
 function makeStore(codes?: string[]): RoomStore {
   let nextId = 1;
   let nextCode = 0;
   let nextRandom = 1;
+  let nextToken = 1;
   return new RoomStore({
+    makeToken: () => `t${nextToken++}`,
     makeId: () => `p${nextId++}`,
     makeCode: (length) => {
       const index = nextCode++;
@@ -78,9 +88,10 @@ describe("room codes", () => {
 describe("creating a room", () => {
   it("puts its creator in the first seat", () => {
     const store = makeStore();
-    const { room, seat } = store.create("  Ana ", 4, "public");
+    const { room, seat, token } = store.create("  Ana ", 4, "public");
     expect(seat).toEqual({ id: "p1", name: "Ana", color: PLAYER_COLORS[0]!.value });
-    expect(room).toEqual({ code: "AAAA", visibility: "public", maxPlayers: 4, seats: [seat], hostId: "p1", started: false });
+    expect(room).toEqual({ code: "AAAA", visibility: "public", maxPlayers: 4, seats: [seat], hostId: "p1", started: false, away: [] });
+    expect(token).toBe("t1");
     expect(store.get("AAAA")).toBe(room);
   });
 
@@ -458,5 +469,177 @@ describe("the guess limit", () => {
       expectRoomError(() => limit.check(() => store.join("AAAAAA", "Cy")), "full");
     }
     expect(limit.check(() => store.watch("AAAAAA")).room.code).toBe("AAAAAA");
+  });
+});
+
+describe("seat tokens", () => {
+  it("are given to each seat, different and hard to guess, and are not in the room", () => {
+    const store = new RoomStore();
+    const ana = store.create("Ana", 4, "private");
+    const ben = store.join(ana.room.code, "Ben");
+    expect(ana.token).not.toBe(ben.token);
+    for (const { token } of [ana, ben]) expect(token).toMatch(/^[\w-]{32}$/);
+    expect(JSON.stringify(ana.room)).not.toContain(ana.token);
+  });
+});
+
+describe("coming back to a seat", () => {
+  it("a lost connection marks the seat away; its token takes it back, with the game so far", () => {
+    const store = twoInRoom(); // Ana p1/t1, Ben p2/t2
+    const start = store.start("AAAA", "p1", {});
+    const move = store.move("AAAA", "p1", { type: "roll" });
+
+    expect(store.disconnect("AAAA", "p2")?.away).toEqual(["p2"]);
+    expect(store.disconnect("AAAA", "p2")?.away).toEqual(["p2"]);
+    expect(store.isAway("AAAA", "p2")).toBe(true);
+    expect(store.allAway("AAAA")).toBe(false);
+
+    const back = store.rejoin(" aaaa", "t2");
+    expect(back).toEqual({ room: store.get("AAAA"), seatId: "p2", token: "t2", game: { start, moves: [move] } });
+    expect(back.room.away).toEqual([]);
+    expect(back.room.seats).toHaveLength(2);
+  });
+
+  it("works before the game starts too, with no game to replay", () => {
+    const store = twoInRoom();
+    store.disconnect("AAAA", "p1");
+    expect(store.rejoin("AAAA", "t1")).toMatchObject({ seatId: "p1", game: null });
+  });
+
+  it("refuses a wrong token, a token from another room, and a seat given up", () => {
+    const store = twoInRoom();
+    store.create("Cy", 4, "public"); // BBBB, t3
+    expectRoomError(() => store.rejoin("AAAA", "t9"), "not-in-room");
+    expectRoomError(() => store.rejoin("AAAA", "t3"), "not-in-room");
+    expectRoomError(() => store.rejoin("AAAA", 7 as never), "not-in-room");
+    expectRoomError(() => store.rejoin("ZZZZ", "t1"), "not-found");
+    store.leave("AAAA", "p2");
+    expectRoomError(() => store.rejoin("AAAA", "t2"), "not-in-room");
+  });
+
+  it("knows when nobody in the room is connected", () => {
+    const store = twoInRoom();
+    store.disconnect("AAAA", "p1");
+    store.disconnect("AAAA", "p2");
+    expect(store.allAway("AAAA")).toBe(true);
+    expect(store.disconnect("AAAA", "p9")).toBeUndefined();
+    // Leaving clears the mark too.
+    store.leave("AAAA", "p2");
+    expect(store.get("AAAA")!.away).toEqual(["p1"]);
+  });
+});
+
+/** A started game in a private room, its moves, and the backups each player's browser would keep. */
+function playedRoom(moves = 3) {
+  const store = makeStore();
+  store.create("Ana", 3, "private"); // AAAAAA, p1/t1
+  store.join("AAAAAA", "Ben"); // p2/t2
+  store.join("AAAAAA", "Cy"); // p3/t3
+  store.start("AAAAAA", "p1", {});
+  for (let i = 0; i < moves; i++) store.move("AAAAAA", "p1", { type: "roll" });
+  const room = structuredClone(store.get("AAAAAA")!);
+  const game = structuredClone(store.game("AAAAAA")!) as GameSoFar;
+  const backup = (seat: number, moveCount = game.moves.length): RoomBackup => ({
+    room,
+    seatId: `p${seat}`,
+    token: `t${seat}`,
+    game: { start: game.start, moves: game.moves.slice(0, moveCount) },
+  });
+  return { room, game, backup };
+}
+
+describe("restoring a room after a server restart", () => {
+  it("the first browser back opens the room again as it was, with the others away", () => {
+    const { room, game, backup } = playedRoom();
+    const restarted = makeStore();
+    const { rejoined, added } = restarted.restore(backup(2));
+
+    expect(added).toEqual([]);
+    expect(rejoined).toEqual({
+      room: { ...room, away: ["p1", "p3"] },
+      seatId: "p2",
+      token: "t2",
+      game,
+    });
+    expect(restarted.list()).toEqual([]);
+    // The game goes on, numbered after the restored moves.
+    expect(restarted.move(room.code, "p2", { type: "endTurn" }).seq).toBe(4);
+  });
+
+  it("then lets the others back with their own copies, which must agree", () => {
+    const { game, backup } = playedRoom();
+    const restarted = makeStore();
+    restarted.restore(backup(1));
+
+    // Ben's copy is the same: back in his seat.
+    expect(restarted.restore(backup(2)).rejoined.room.away).toEqual(["p3"]);
+    // Cy missed the last move: back too, and gets every move to replay.
+    const cy = restarted.restore(backup(3, 2));
+    expect(cy.added).toEqual([]);
+    expect(cy.rejoined.game).toEqual(game);
+    expect(cy.rejoined.room.away).toEqual([]);
+    // Coming back once more (a refresh) works with the token as usual.
+    restarted.disconnect("AAAAAA", "p3");
+    expect(restarted.rejoin("AAAAAA", "t3").seatId).toBe("p3");
+  });
+
+  it("takes the moves the first browser back had missed from the next one, to send to the others", () => {
+    const { game, backup } = playedRoom();
+    const restarted = makeStore();
+    restarted.restore(backup(1, 1));
+    const ben = restarted.restore(backup(2));
+    expect(ben.added).toEqual(game.moves.slice(1));
+    expect(restarted.game("AAAAAA")!.moves).toEqual(game.moves);
+  });
+
+  it("ends the game when the copies differ: nobody can tell which is right", () => {
+    const { backup } = playedRoom();
+    const restarted = makeStore();
+    restarted.restore(backup(1));
+    const forged = backup(2);
+    forged.game.moves[1] = { ...forged.game.moves[1]!, random: 12345 };
+    expectRoomError(() => restarted.restore(forged), "moves-differ");
+  });
+
+  it("refuses a game whose code now belongs to a new room, a seat that isn't in the game, and someone else's seat", () => {
+    const { backup } = playedRoom();
+    const restarted = makeStore();
+    restarted.create("Dee", 4, "private"); // AAAAAA again, a new room
+    expectRoomError(() => restarted.restore(backup(1)), "not-found");
+
+    const other = makeStore();
+    expectRoomError(() => other.restore({ ...backup(1), seatId: "p9" }), "not-in-room");
+    other.restore(backup(1));
+    // Ana is back with t1: nobody else can claim her seat now.
+    expectRoomError(() => other.restore({ ...backup(1), token: "t2" }), "not-in-room");
+  });
+
+  it.each<[string, (backup: RoomBackup) => unknown]>([
+    ["nothing", () => undefined],
+    ["no token", (b) => ({ ...b, token: "" })],
+    ["a code with digits", (b) => ({ ...b, room: { ...b.room, code: "AAAA11" } })],
+    ["a private room with a short code", (b) => ({ ...b, room: { ...b.room, code: "AAAA" } })],
+    ["an unknown room kind", (b) => ({ ...b, room: { ...b.room, visibility: "secret" } })],
+    ["too many players", (b) => ({ ...b, room: { ...b.room, maxPlayers: 2 } })],
+    ["bad settings", (b) => ({ ...b, game: { ...b.game, start: { ...b.game.start, settings: { startingCash: "lots" } } } })],
+    ["a seat without a name", (b) => ({ ...b, game: { ...b.game, start: { ...b.game.start, seats: [{ id: "p1" }] } } })],
+    ["moves out of order", (b) => ({ ...b, game: { ...b.game, moves: [...b.game.moves].reverse() } })],
+    ["a move that isn't an action", (b) => ({ ...b, game: { ...b.game, moves: [{ ...b.game.moves[0]!, action: { type: "cheat" } }] } })],
+    ["a random value out of range", (b) => ({ ...b, game: { ...b.game, moves: [{ ...b.game.moves[0]!, random: -1 }] } })],
+  ])("refuses a copy with %s, and opens no room", (_name, spoil) => {
+    const { backup } = playedRoom();
+    const restarted = makeStore();
+    expectRoomError(() => restarted.restore(spoil(backup(1))), "bad-message");
+    expect(restarted.size).toBe(0);
+  });
+
+  it("closing a room forgets it, its game and its tokens", () => {
+    const { backup } = playedRoom();
+    const restarted = makeStore();
+    restarted.restore(backup(1));
+    restarted.close("aaaaaa");
+    expect(restarted.get("AAAAAA")).toBeUndefined();
+    expect(restarted.game("AAAAAA")).toBeUndefined();
+    expectRoomError(() => restarted.rejoin("AAAAAA", "t1"), "not-found");
   });
 });

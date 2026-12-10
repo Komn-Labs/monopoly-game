@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 10 December 2026.* **51 of 73 steps done.**
+*Updated 10 December 2026.* **52 of 73 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -143,8 +143,13 @@ How we get from today's board demo to a finished online multiplayer game.
   (`room:watch`), getting the game so far and every move, without a seat; a
   connection that tries 10 wrong codes in a minute must wait. The `?online`
   page asks public or private; watching on the screen comes with Phase 7.
-- 🔜 **Next: Phase 6, online multiplayer**: **6.5** (reconnect); read SPEC.md
-  Part 2 first.
+  **6.5** done: a refresh or a lost connection brings you back to your seat
+  (a secret token kept in the tab) and replays the game; after a server
+  restart the browsers open the room again from their own copies of the
+  moves (copies that differ end the game); a page built from other rules is
+  asked to reload.
+- 🔜 **Next: Phase 6, online multiplayer**: **6.6** (leaving, the clock and
+  the connection icon); read SPEC.md Part 2, C2 first.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -1384,15 +1389,52 @@ with Play again, Change players and Look at the board.
       The owner's own check of trading in two browsers is still to do (Phase
       6 "done when").
   - Achieve: the same screens work for local and online games.
-- [ ] **6.5 Reconnect**
+- [x] **6.5 Reconnect**
   - Build: a secret token saved in the browser; a refresh or a lost connection
     brings you back to your seat and the browser replays the room's list of
     moves. Each browser also keeps its room's moves: after a server restart,
     players reconnect with the room code, one browser sends the moves back and
     the others check they match; if they don't, the game ends. Pages with
     another game version are asked to reload.
+  - How:
+    - **Token:** creating or joining a room gives the seat a secret token
+      (`Joined.token`, 24 random bytes), which only its player gets. The tab
+      keeps it with the room and every move (`client/src/game/onlineSession.ts`,
+      in `sessionStorage`: each tab is its own player, a refresh keeps it,
+      closing the tab forgets it). `room:rejoin` with the token gives the seat
+      back and the game so far, which the tab replays at once (`replay`, no
+      animation, the log rebuilt); moves arriving meanwhile wait and follow.
+    - **A lost connection keeps the seat:** the room lists it in `away` (the
+      waiting screen shows "connection lost"). Before the start a seat away
+      30 s is given up (`SEAT_GRACE_MS`); during the game it is kept, since
+      the clock that removes a player is 6.6. A started room with nobody
+      connected for 10 minutes closes (`EMPTY_ROOM_MS`). A second tab with
+      the same token takes the seat; the first is told (`seat:replaced`).
+    - **Server restart:** `room:rejoin` then says `not-found` (or, if another
+      browser came back first, doesn't know the token), and the tab sends its
+      copy with `room:restore`. The first copy opens the room again (same
+      code, seats, host and game; the others away). Each later copy must
+      start the same way and agree with the room's moves as far as both go;
+      a longer one adds the missing moves, which go to everyone. Copies that
+      differ end the game for everyone (`moves-differ`, `room:closed`).
+      **Open:** the server can't check moves (no rules, and it has forgotten
+      its random values), so a browser could send made-up moves when it is
+      first back. Signing each move with a key the server keeps across
+      restarts (an environment variable) would stop that; proposed for 6.9.
+      A clean shutdown (a release) now reconnects too.
+    - **Version:** `scripts/gameVersion.ts` hashes `shared/src` (rules and
+      messages, without tests); `vite build` and the server's `tsup` build
+      put it in. A page whose version differs from the server's is refused
+      when connecting and shows "A new version is out" with Reload.
+      Development builds (`npm run dev`, `tsx`) use `dev` and are never
+      refused.
   - Achieve: refreshing mid-game puts you back in the game, and so does a
-    server restart.
+    server restart. ✓ Socket tests: back after a dropped connection with the
+    same game, a second tab, a seat given up before the start, an empty room
+    closing, the version check, a restart with three browsers (one missing
+    the last move) playing on, and copies that differ. Checked in two
+    browser tabs on a built page: a refresh, then killing and restarting the
+    server, both tabs showing the same money after more moves.
 - [ ] **6.6 Leaving, the clock and the connection icon** (changed 10 December, SPEC.md Part 2, C2)
   - Build: the server keeps the timers and sends leave, kick and timeout as
     ordinary moves (new engine actions, with labels and `WAITS_FOR_DEBT`

@@ -258,6 +258,10 @@ The free server can restart at any time and then forgets everything. So each
 browser also keeps its room's moves (proposed). After a restart, players
 reconnect with the room code, one browser sends the moves back, and the others
 check that they match their own copy. If they don't match, the game ends.
+**Built in 6.5:** each browser sends its copy; the server compares them (it
+only compares, it runs no rules), keeps the longest list when one copy just
+lacks the last moves, and ends the game if two differ. Open: a browser could
+send made-up moves when it is the first back (see ROADMAP 6.5).
 
 All players in a room must have the same game version; an older page is asked
 to reload.
