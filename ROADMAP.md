@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 10 December 2026.* **45 of 72 steps done.**
+*Updated 10 December 2026.* **46 of 73 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -111,7 +111,10 @@ How we get from today's board demo to a finished online multiplayer game.
   flashes when they press one, and a won game has a full results page. After a
   playtest, leaving jail by fine, card or third roll now ends the turn.
   **5.5** done: `npm run check:full` plays 100 whole games to a winner with
-  no errors. 432 engine and 242 screen tests pass.
+  no errors. **5.6** (added after the full-game check found two stalemates in
+  a later PR) done: a game lasts at most 200 turns for each player who started;
+  then it ends and the richest player wins, so a game nobody can lose still
+  ends. 453 engine and 245 screen tests pass.
 - 🔨 **Phase 6, online multiplayer**: started. **6.1** done: the server keeps
   rooms in memory: create a room, join it by a four-letter code, leave; each
   room has a player limit, every seat a unique name and colour, and a host;
@@ -1156,6 +1159,30 @@ with Play again, Change players and Look at the board.
       minutes, so the pre-commit hook and CI don't run it. `npm test` plays
       three full games.
   - Achieve: 100 random games finish with a winner and no errors.
+- [x] **5.6 Game length limit** (added 10 December, after `npm run check:full` found stalemates)
+  - Build: a game ends at a turn limit and the richest player wins.
+  - How:
+    - Found when step 6.3's card change gave the 100 full games new dice: 2 of
+      them (4 and 5 players, house rules) had no winner after 10,000 turns.
+      Two players owned every tile, nearly all with hotels, each with over
+      $200,000, so nobody could go broke. The rules always allowed this.
+    - **200 turns for each player who started** (`TURN_LIMIT_PER_PLAYER`, so a
+      game of 4 has 800), chosen while building, for the owner to confirm. The
+      longest normal games in the 100 full games took 374 turns for 2 players
+      and about 2,600 for 6, so a limit this size is only reached by a few.
+    - `endTurn` ends the game when the turn number is at the limit: a
+      `turnLimitReached` event, then `gameOver` for the richest player still in
+      (`rankByWealth`: total value as on the end screen, then cash, then the
+      earlier seat). Waiting trade offers are cancelled; `finalPlaces` puts
+      those still in below the winner, richest first. A bankruptcy on the last
+      turn that leaves two or more ends the game the same way.
+    - The log says "The game reached its turn limit after N turns: the richest
+      player wins", and the results page says why. The state has no new field,
+      so saved games still load (`SAVE_VERSION` stays 5).
+    - The game checker has two new games that start near the limit, and checks
+      the winner against its own written-out ranking, the places, that the
+      limit ends the game on its turn and never earlier or later.
+  - Achieve: every full game ends with a winner, also with the dice of step 6.3.
 
 **Phase done when:**
 - [x] 🎉 **Milestone: the full game can be played from start to finish on one computer.**

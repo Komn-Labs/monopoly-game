@@ -48,6 +48,8 @@ function checkSide(state: GameState, giver: Player, side: TradeSide): string | n
  * stage are checked elsewhere.
  */
 export function checkOffer(state: GameState, fromId: PlayerId, toId: PlayerId, give: TradeSide, get: TradeSide): string | null {
+  // A game that ended with players still in it (the turn limit) leaves no offer waiting.
+  if (state.status === "finished") return "The game is over";
   const from = state.players.find((p) => p.id === fromId);
   const to = state.players.find((p) => p.id === toId);
   if (!from || from.bankrupt) return "You are not in the game";

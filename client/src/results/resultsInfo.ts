@@ -15,6 +15,11 @@ export interface PlaceRow {
 
 const ORDINALS = ["1st", "2nd", "3rd", "4th", "5th", "6th"];
 
+/** Whether the game ended at its turn limit: the richest won, with others still in the game. */
+export function endedAtTurnLimit(state: GameState): boolean {
+  return state.status === "finished" && state.players.filter((p) => !p.bankrupt).length > 1;
+}
+
 /** Everyone from 1st to last; empty until the game is over. */
 export function placeRows(state: GameState): PlaceRow[] {
   return (finalPlaces(state) ?? []).map((playerId, i) => {

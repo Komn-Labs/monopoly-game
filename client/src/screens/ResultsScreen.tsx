@@ -3,7 +3,7 @@ import { formatMoney } from "../game/format.js";
 import type { LocalGamePlaying } from "../game/useLocalGame.js";
 import { GameLog } from "../panels/GameLog.js";
 import { Confetti } from "../results/Confetti.js";
-import { holdings, placeRows } from "../results/resultsInfo.js";
+import { endedAtTurnLimit, holdings, placeRows } from "../results/resultsInfo.js";
 import { WinGraph } from "../results/WinGraph.js";
 
 const Dot = ({ color }: { color: string }) => <span className="turn__dot" style={{ background: color }} aria-hidden />;
@@ -27,6 +27,9 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: LocalGamePlaying;
           <Dot color={winner.color} />
           {winner.name} wins the game!
         </h1>
+        {endedAtTurnLimit(state) && (
+          <p className="results__reason">The game reached its turn limit, so the richest player wins.</p>
+        )}
         <div className="results__buttons">
           <button type="button" className="roll-button results__again" onClick={playAgain}>
             Play again

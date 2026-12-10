@@ -58,7 +58,7 @@ Entry points (all exported from `@game/shared`):
 | `findOffer(state, offerId)`, `checkOffer(state, from, to, give, get)`, `emptySide()` | The waiting offer with that id, if still there; why an offer can't be made (or null); a `TradeSide` with nothing in it |
 | `amountOwed(state, playerId)`, `mustPayFirst(state, playerId)` | What a player still owes; whether the turn waits for their debt |
 | `canRaiseMoney(state, player)`, `bankruptcyCreditor(state, playerId)` | Whether a house or tile is left to sell or mortgage; who would get their property in bankruptcy (null: the bank) |
-| `totalValue(state, playerId)`, `winChances(state)`, `finalPlaces(state)` | What a player is worth; each player's estimated chance of winning; 1st to last once finished (else null) |
+| `totalValue(state, playerId)`, `winChances(state)`, `finalPlaces(state)` | What a player is worth; each player's estimated chance of winning; 1st to last once finished (else null). `turnLimit(state)` and `rankByWealth(state)` for the turn limit |
 | `actionRejection(state, playerId, action)` | Why an action isn't allowed now (`{ code, reason }`), or null: the same checks as `applyAction`, to explain a disabled button |
 | `getCurrentPlayer`, `getPlayer`, `getProperty`, `ownedTiles`, `activePlayers` | Lookups (`shared/src/selectors.ts`) |
 | `MAX_JAIL_ROLLS`, `MAX_DOUBLES` | Failed rolls allowed in jail (3); doubles in a row that send you to jail (3) |
@@ -90,7 +90,7 @@ GameState
 ├── offers[]             trade offers waiting for an answer, oldest first: id, from, to, give, get
 ├── nextOfferId          the id the next offer gets (never reused)
 ├── debts[]              unpaid money, oldest first: from, to (player, bank or pot), amount, reason
-├── winnerId             the last player left, once `status` is "finished" (else null)
+├── winnerId             the winner once `status` is "finished": the last player left, or the richest at the turn limit (else null)
 ├── outOrder[]           bankrupt players, the first to go out first
 ├── history[]            win chances per turn: turn, chances[] (0–1, in player order)
 ├── rng      SECRET      random generator state (dice and shuffles)
@@ -179,6 +179,20 @@ player, even if they owe), the stage is `awaitingEndTurn` and a `gameOver`
 event follows `wentBankrupt`. Every action is then refused (`gameOver`).
 `finalPlaces` ranks the winner first, then the others from last out to first.
 
+**The turn limit** ends a game nobody can lose (two players with hotels on
+every tile and more money than the other can ever take): each player who started
+gets `TURN_LIMIT_PER_PLAYER` (200) turns, so the limit is `turnLimit(state)`,
+200 times the players who started. When `endTurn` finds the turn number at the
+limit, the game ends instead of passing the turn: a `turnLimitReached` event,
+then `gameOver` for the richest player still in (`rankByWealth`: total value,
+then cash, then the earlier seat). Nobody is out, so waiting trade offers are
+cancelled (`tradeCancelled`, "The game is over") and `finalPlaces` puts those
+still in below the winner, richest first, then those who went out. A
+bankruptcy on the last turn that leaves two or more ends the game the same way.
+The screen tells a game that ended this way from a win by the last player
+(`endedAtTurnLimit`). The state has no new field: such a game is a finished one
+with more than one player not bankrupt.
+
 `winChances` is an estimate: each player's share of everyone's strength, where
 strength is `totalValue` plus the rent expected from the other players over
 `RENT_LAPS` laps (never below 0). `history` gets a point of it when the game is
@@ -253,7 +267,8 @@ cards), `config.ts` (settings and constants).
 | `payment` | `from` → `to`, `amount`, `reason` (`passedStart`, `landedOnStart`, `purchase`, `rent`, `tax`, `jailFine`, `card`, `holidayPot`, `building`, `buildingSale`, `mortgage`, `unmortgage`, `auction`, `trade`, `bankruptcy`); accounts are player ids, `"bank"` or `"pot"` | Update cash; floating "+$200" / "−$4" |
 | `debtOwed` | `from` couldn't pay it all and owes `to` the `amount` (payments of debts carry `debt: true`) | Money shows below $0; badge saying who is owed; log |
 | `wentBankrupt` | `playerId` is out; `tiles` go to `creditorId`, or (null) back to the bank, cleared; their jail cards and debts are gone | Piece goes; "Bankrupt" on their card; owner marks change; log |
-| `gameOver` | `winnerId` is the last player left; the game is finished (follows `wentBankrupt`) | The board names the winner; log |
+| `turnLimitReached` | The last turn is over (`turns`); the game ends and the richest wins (a `gameOver` follows) | Log; the results page says why |
+| `gameOver` | `winnerId` won: the last player left (follows `wentBankrupt`) or the richest at the turn limit; the game is finished | The board names the winner; log |
 | `bought` / `declined` | Ownership decision | Owner marker on the tile |
 | `auctionStarted` | A declined tile goes up for auction (follows `declined`) | Auction window opens; log |
 | `bidPlaced` | `playerId` leads with `amount` | Log; the countdown restarts |
