@@ -101,7 +101,7 @@ How we get from today's board demo to a finished online multiplayer game.
   offer pops up for the player it is made to, who can accept, decline, or
   change it and send it back, back and forth; a closed window is opened again
   from the list of waiting offers. 358 engine and 206 screen tests pass.
-- 🔨 **Phase 5, debt, bankruptcy and winning**: all steps done; the milestone playtest is left. **5.1** done: a
+- ✅ **Phase 5, debt, bankruptcy and winning**: done, and signed off after the owner played a full game. **5.1** done: a
   player who can't pay in full pays what they have and owes the rest, shown
   below $0; they raise it on their own turn before playing on. **5.2** done: a
   player can declare bankruptcy and leave the game; their property goes to the
@@ -119,8 +119,8 @@ How we get from today's board demo to a finished online multiplayer game.
   messages in `shared/src/protocol.ts` for rooms and moves (the server passes
   moves and never sends a game state); a wrong message name or payload is a
   type error in the client and the server. Not yet connected to Socket.IO (6.3).
-- 🔜 **Next: the Phase 5 milestone** (the owner plays a full game). Phase 6 is built alongside by a second
-  developer, next **6.3** (server passes moves); read SPEC.md Part 2 first.
+- 🔜 **Next: Phase 6, online multiplayer**, built by a second developer, next
+  **6.3** (server passes moves); read SPEC.md Part 2 first.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -186,7 +186,7 @@ with Play again, Change players and Look at the board.
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
-| 5 | Debt, bankruptcy, winning | M | 4 / 5 | **Full game playable locally** 🎉 |
+| 5 | Debt, bankruptcy, winning | M | 5 / 5 ✅ | **Full game playable locally** 🎉 ✅ |
 | 6 | Online multiplayer | L | 2 / 9 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
 | 8 | Polish | M | 0 / 6 | Looks and feels finished |
@@ -1063,7 +1063,7 @@ with Play again, Change players and Look at the board.
   *(The owner's own check of trading as two players waits for online play,
   Phase 6.)*
 
-## Phase 5: Debt, bankruptcy and winning · M
+## Phase 5: Debt, bankruptcy and winning · M ✅
 
 **Goal:** games end properly with a winner.
 
@@ -1158,7 +1158,7 @@ with Play again, Change players and Look at the board.
   - Achieve: 100 random games finish with a winner and no errors.
 
 **Phase done when:**
-- [ ] 🎉 **Milestone: the full game can be played from start to finish on one computer.**
+- [x] 🎉 **Milestone: the full game can be played from start to finish on one computer.**
 
 ## Phase 6: Online multiplayer · L
 
