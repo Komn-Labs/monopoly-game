@@ -135,7 +135,9 @@ function reportStandardGames(): void {
   }
 }
 
-console.log(`Winners: ${won.length} of ${runs.length} games ended with one\n`);
+// Games that ended at the turn limit have more than one player still in.
+const atLimit = won.filter((run) => run.state.players.filter((p) => !p.bankrupt).length > 1);
+console.log(`Winners: ${won.length} of ${runs.length} games ended with one${atLimit.length > 0 ? ` (${atLimit.length} at the turn limit)` : ""}\n`);
 if (full) reportFullGames();
 else reportStandardGames();
 for (const [key, later] of NOT_YET_POSSIBLE) {

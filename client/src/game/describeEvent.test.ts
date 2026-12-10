@@ -179,6 +179,12 @@ describe("describeEvent", () => {
       expect(text({ type: "gameOver", winnerId: winner.id })).toBe(`${winner.name} wins the game!`);
     });
 
+    it("says the game reached its turn limit", () => {
+      expect(text({ type: "turnLimitReached", turns: 600 })).toBe(
+        "The game reached its turn limit after 600 turns: the richest player wins",
+      );
+    });
+
     it("leaves the cash payment to that sentence", () => {
       expect(text({ type: "payment", from: state.players[0]!.id, to: "bank", amount: 5, reason: "bankruptcy" })).toBeUndefined();
     });
