@@ -8,7 +8,8 @@ export default defineConfig({
     proxy: {
       // Forward Socket.IO traffic (including websockets) to the game server.
       "/socket.io": {
-        target: "http://localhost:3001",
+        // The browser check (`npm run check:browser`) starts its own server on another port.
+        target: process.env.GAME_SERVER_URL ?? "http://localhost:3001",
         ws: true,
       },
     },
