@@ -115,7 +115,7 @@ How we get from today's board demo to a finished online multiplayer game.
   a later PR) done: a game lasts at most 200 turns for each player who started;
   then it ends and the richest player wins, so a game nobody can lose still
   ends. 453 engine and 245 screen tests pass.
-- 🔨 **Phase 6, online multiplayer**: started. **6.1** done: the server keeps
+- ✅ **Phase 6, online multiplayer**: done, all 11 steps (6.1 to 6.9), marked done by the owner on 10 December after CI passed. The three "Phase done when" checks with real people were not run yet and stay unticked. **6.1** done: the server keeps
   rooms in memory: create a room, join it by a four-letter code, leave; each
   room has a player limit, every seat a unique name and colour, and a host;
   the last player out closes the room. 27 server tests pass. **6.2** done:
@@ -169,8 +169,9 @@ How we get from today's board demo to a finished online multiplayer game.
   **6.9** done: the server checks the shape, size and speed of every message
   and cleans up names; a game restored after a restart is accepted only from
   copies the server itself signed (needs the `MOVE_KEY` setting on the host).
-- 🔜 **Next: Phase 6 is built; its "Phase done when" checks need people:**
-  4 players on 2 devices, and the owner's two-browser trading check.
+- 🔜 **Next: Phase 7, Lobby and room screens**, starting with 7.1 Page routing.
+  (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
+  two-browser trading check.)
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -237,7 +238,7 @@ with Play again, Change players and Look at the board.
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
 | 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
-| 6 | Online multiplayer | L | 5 / 11 | Friends play on different computers |
+| 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
 | 8 | Polish | M | 0 / 6 | Looks and feels finished |
 | 9 | Launch | S | 0 / 5 | Live on the internet |
@@ -1241,7 +1242,7 @@ with Play again, Change players and Look at the board.
 **Phase done when:**
 - [x] 🎉 **Milestone: the full game can be played from start to finish on one computer.**
 
-## Phase 6: Online multiplayer · L
+## Phase 6: Online multiplayer · L ✅
 
 **Goal:** friends on different computers play one game.
 **Where:** `server/src/`, plus a client online mode
@@ -1608,7 +1609,7 @@ with Play again, Change players and Look at the board.
     unchanged; flooding is refused and cut off; forged copies are refused after
     a restart; checked after a real restart with the key set in two tabs.
 
-**Phase done when:**
+**Phase done when:** *(Phase marked done by the owner on 10 December with CI green; these three hand checks are still to do.)*
 - [ ] 4 players on at least 2 devices play a full game together.
 - [ ] The owner checks trading with two players in two browsers: send, the
   pop-up for the other player, close and reopen, change and send back, accept,
