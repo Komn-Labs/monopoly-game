@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 10 December 2026.* **54 of 73 steps done.**
+*Updated 10 December 2026.* **55 of 73 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -160,7 +160,11 @@ How we get from today's board demo to a finished online multiplayer game.
   them agree the engine removes the player (a vote that isn't unanimous
   removes nobody, and the player playing closes it). The host role passes
   on when the host is removed from the game.
-- 🔜 **Next: Phase 6, online multiplayer**: **6.8** (chat), then 6.9 (safety).
+  **6.8** done: room chat for the players, in the waiting room and during
+  the game (a box under the players); watchers can read it. Messages are
+  plain text of at most 200 characters, and the server keeps the latest 50
+  for players who arrive or come back.
+- 🔜 **Next: Phase 6, online multiplayer**: **6.9** (safety).
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -1524,9 +1528,23 @@ with Play again, Change players and Look at the board.
     isn't unanimous removes nobody. ✓ `shared/src/rules/kick.test.ts` and the
     game checker (the games "6 players · kicks · online") cover the vote, and
     socket tests the whole path.
-- [ ] **6.8 Chat**
+- [x] **6.8 Chat**
   - Build: room chat with a length limit.
-  - Achieve: messages reach everyone in the room.
+  - How, as built: chat is not a move and not part of the game, so the
+    server relays it directly (`chat:send` → `chat:message` to the room).
+    - The sender and name come from the connection's seat, never from the
+      message. Players only; a watcher reads (`chat:history` on arrival).
+    - The server cleans the text (line breaks and control characters become
+      spaces, spaces squeezed, trimmed) and refuses what isn't text, is empty
+      or is over `MAX_CHAT_LENGTH` (200). It keeps the latest `CHAT_HISTORY`
+      (50) per room, in memory only, and sends them to a player or watcher
+      who arrives or comes back; a restarted server has none, so the tab
+      keeps what it had. A rate limit on messages comes with 6.9.
+    - **Screen:** `ChatPanel` in the waiting room and under the players; text
+      is shown as plain text, never as markup.
+  - Achieve: messages reach everyone in the room. ✓ socket tests: players
+    and watchers get each message, newcomers get the history, a watcher or
+    stranger can't send, bad text is refused; checked in two real tabs.
 - [ ] **6.9 Safety**
   - Build: the server checks the shape, size and rate of every incoming
     message and cleans up names (a non-text name or room code must be refused,

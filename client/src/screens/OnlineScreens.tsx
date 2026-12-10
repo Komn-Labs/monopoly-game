@@ -3,6 +3,7 @@
  * a room or join one by its code, then wait in it until the host starts.
  * Opened with `?online` in the address.
  */
+import { ChatPanel } from "../panels/ChatPanel.js";
 import { useState, type FormEvent } from "react";
 import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type RoomVisibility } from "@game/shared";
 import { Board } from "../board/Board.js";
@@ -143,6 +144,7 @@ export function WaitingScreen({ waiting }: { waiting: OnlineWaiting }) {
           ) : (
             <p className="online__note">Waiting for the host to start the game…</p>
           )}
+          <ChatPanel chat={waiting.chat} colorOf={(id) => room.seats.find((seat) => seat.id === id)?.color} />
           {waiting.error && (
             <p className="error" role="alert">
               {waiting.error}

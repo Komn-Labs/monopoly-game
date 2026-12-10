@@ -3,7 +3,7 @@
  * local game (`useLocalGame`) and the online game (`useOnlineGame`) both give
  * it, so the same screens play both.
  */
-import type { DiceRoll, GameAction, GameState, PlayerId, TurnActionType } from "@game/shared";
+import type { ChatMessage, DiceRoll, GameAction, GameState, PlayerId, TurnActionType } from "@game/shared";
 import type { LogEntry } from "./log.js";
 import type { DrawnCard } from "./usePlayback.js";
 import type { VanState } from "./policeVan.js";
@@ -56,6 +56,18 @@ export interface GamePlaying {
   lookAt?: (offerId: number | null) => void;
   /** Online: whose connection is lost, and the turn clock. */
   connections?: Connections;
+  /** Online: the room's chat. */
+  chat?: ChatView;
+}
+
+/** The room's chat, for the player at this screen. */
+export interface ChatView {
+  /** Oldest first. */
+  messages: readonly ChatMessage[];
+  /** This screen's player (their lines read "You"). */
+  me: PlayerId;
+  /** Say something: resolves to why the server refused it, or null once it is sent. */
+  send: (text: string) => Promise<string | null>;
 }
 
 /** Online: whose connection is lost, and how long the server waits for them (SPEC.md Part 2, C2). */

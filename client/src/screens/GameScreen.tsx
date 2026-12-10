@@ -14,6 +14,7 @@ import { ActionBar } from "../game/ActionBar.js";
 import { AUCTION_MS, CARD_MS } from "../game/usePlayback.js";
 import type { GamePlaying } from "../game/gamePlaying.js";
 import { OffersPanel } from "../panels/OffersPanel.js";
+import { ChatPanel } from "../panels/ChatPanel.js";
 import { PlayerPanel } from "../panels/PlayerPanel.js";
 import { PropertiesPanel } from "../panels/PropertiesPanel.js";
 import { useNewFullSets } from "../game/useNewFullSets.js";
@@ -276,6 +277,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           isBeingRead={(offer) => me !== null && me === offer.from && looking?.[offer.to] === offer.id}
           onWithdraw={(offerId, fromId) => void act({ type: "cancelTrade", offerId }, fromId)}
         />
+        {game.chat && <ChatPanel chat={game.chat} colorOf={(id) => view.players.find((p) => p.id === id)?.color} />}
         {/* The game log is kept (and saved) but shown only on the results page. */}
         {current && <PropertiesPanel view={view} player={current} busy={busy} newSets={newSets} onTileClick={setDetailsTile} />}
       </aside>

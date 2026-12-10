@@ -33,6 +33,20 @@ export type RoomVisibility = "public" | "private";
 
 export const ROOM_VISIBILITIES: readonly RoomVisibility[] = ["public", "private"];
 
+/** One line of a room's chat, as the server sends it to everyone in the room. */
+export interface ChatMessage {
+  /** 1 for the room's first message, then one more each time. */
+  id: number;
+  /** The seat that sent it, from their connection: never from the message. */
+  from: PlayerId;
+  /** The sender's name when they sent it. */
+  name: string;
+  /** Plain text, trimmed, with no line breaks, at most MAX_CHAT_LENGTH characters. */
+  text: string;
+  /** When the server got it (ms since 1970). */
+  at: number;
+}
+
 /** A room as everyone in it (players and watchers) sees it: the host's choices and the seats. */
 export interface Room {
   /** Letters only: four for a public room ("KXBW"), six for a private one. */
@@ -226,6 +240,13 @@ export interface ClientToServerEvents {
    * `moves-differ` if the copies don't match: then the game is over.
    */
   "room:restore": (request: RoomBackup, reply: ReplyTo<Rejoined>) => void;
+  /**
+   * Say something to the room, before or during the game. Players only (a
+   * watcher reads). Refused with `bad-message` if it isn't text, is empty or is
+   * longer than MAX_CHAT_LENGTH. Not a move: no game changes, and a message is
+   * kept only in the server's memory (the latest CHAT_HISTORY).
+   */
+  "chat:send": (request: { text: string }, reply: ReplyTo) => void;
   /** Give the player whose connection is lost the extra minute (only another player, when `ClockView.canExtend`). */
   "clock:extend": (reply: ReplyTo) => void;
   /** Give up your seat, or stop watching. During a game the server takes you out of it ("left"). */
@@ -260,6 +281,10 @@ export interface ServerToClientEvents {
   "seat:replaced": () => void;
   /** The turn clock changed: someone moved, lost or got back the connection, or was given the extra minute. */
   "room:clock": (clock: ClockView | null) => void;
+  /** Someone in the room said something. */
+  "chat:message": (message: ChatMessage) => void;
+  /** The room's latest messages, sent to a player or watcher who has just arrived or come back (they replace what it had). */
+  "chat:history": (messages: ChatMessage[]) => void;
   /** The host started the game. */
   "game:started": (start: GameStart) => void;
   /** The next move, in order. */

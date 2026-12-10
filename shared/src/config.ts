@@ -25,6 +25,11 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
 export const MAX_NAME_LENGTH = 20;
 
+/** The longest chat message, in characters. */
+export const MAX_CHAT_LENGTH = 200;
+/** How many of a room's latest chat messages the server keeps for players who arrive or come back. */
+export const CHAT_HISTORY = 50;
+
 export interface PlayerColor {
   name: string;
   value: string;
