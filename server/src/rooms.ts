@@ -6,7 +6,15 @@
  * restarts (SPEC.md Part 2, C: "What the server keeps").
  */
 import { randomInt, randomUUID } from "node:crypto";
-import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS } from "@game/shared";
+import {
+  MAX_NAME_LENGTH,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  PLAYER_COLORS,
+  type Room,
+  type RoomErrorReason,
+  type Seat,
+} from "@game/shared";
 
 /**
  * Room codes are read aloud and typed by friends, so they leave out letters
@@ -15,26 +23,7 @@ import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS } from "@game/
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 export const ROOM_CODE_LENGTH = 4;
 
-export interface Seat {
-  /** Made by the server; the player's id in the game. */
-  id: string;
-  /** Unique in the room, ignoring case. */
-  name: string;
-  /** A PLAYER_COLORS value, unique in the room. */
-  color: string;
-}
-
-export interface Room {
-  code: string;
-  /** How many players this room takes, from MIN_PLAYERS to MAX_PLAYERS. */
-  maxPlayers: number;
-  /** In the order players joined. */
-  seats: Seat[];
-  /** The seat that runs the room: its creator, then the longest-seated player. */
-  hostId: string;
-}
-
-export type RoomErrorReason = "bad-settings" | "bad-name" | "name-taken" | "not-found" | "full" | "no-free-code";
+export type { Room, RoomErrorReason, Seat };
 
 /** A request the room can't accept; `message` can be shown to the player. */
 export class RoomError extends Error {
