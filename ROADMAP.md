@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 10 December 2026.* **46 of 73 steps done.**
+*Updated 10 December 2026.* **47 of 73 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -118,12 +118,17 @@ How we get from today's board demo to a finished online multiplayer game.
 - 🔨 **Phase 6, online multiplayer**: started. **6.1** done: the server keeps
   rooms in memory: create a room, join it by a four-letter code, leave; each
   room has a player limit, every seat a unique name and colour, and a host;
-  the last player out closes the room. 27 server tests pass. Not yet
-  connected to Socket.IO (6.2, 6.3). On 10 December the owner decided how
-  rooms, watching, leaving and idle players work (SPEC.md Part 2, C2); that
-  added steps 6.1b and 6.2b and changed 6.2, 6.5, 6.6, 6.7 and 6.9.
-- 🔜 **Next: Phase 6, online multiplayer**, built by a second developer, next
-  **6.2** (message types); read SPEC.md Part 2 first, which changes its design.
+  the last player out closes the room. 27 server tests pass. **6.2** done:
+  one typed list of messages in `shared/src/protocol.ts` for rooms and moves
+  (the server passes moves and never sends a game state); a wrong message name
+  or payload is a type error in the client and the server. Not yet connected to
+  Socket.IO (6.3). On 10 December the owner decided how rooms, watching,
+  leaving and idle players work (SPEC.md Part 2, C2); that added steps 6.1b and
+  6.2b and changed 6.5, 6.6, 6.7 and 6.9. The messages for watching, public and
+  private rooms and the room list come with 6.1b.
+- 🔜 **Next: Phase 6, online multiplayer**, built by a second developer: **6.2b**
+  (cards picked when drawn) and **6.1b** (room kinds), then **6.3** (server
+  passes moves); read SPEC.md Part 2 first.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -189,8 +194,8 @@ with Play again, Change players and Look at the board.
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
-| 5 | Debt, bankruptcy, winning | M | 5 / 5 ✅ | **Full game playable locally** 🎉 ✅ |
-| 6 | Online multiplayer | L | 1 / 9 | Friends play on different computers |
+| 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
+| 6 | Online multiplayer | L | 2 / 11 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
 | 8 | Polish | M | 0 / 6 | Looks and feels finished |
 | 9 | Launch | S | 0 / 5 | Live on the internet |
@@ -1221,18 +1226,35 @@ with Play again, Change players and Look at the board.
     **private** (not listed; found only by link or code). The host starts the
     game, and after that nobody can join. Anyone who can see a room can watch;
     watchers see the game and send no moves. The room tells the host's settings.
-  - How: private codes are longer than public ones (proposed: 6 characters) and
-    wrong guesses are limited per connection. A started public room stays listed
+  - How: 6.2's protocol has no `watch` message, no public/private choice in
+    `room:create` and no room list; this step adds `room:watch`, `rooms:list`
+    and the flag. Private codes are longer than public ones (proposed: 6
+    characters) and wrong guesses are limited per connection. A started public room stays listed
     as "in progress, watch" (proposed). Still plain code with no Socket.IO, in
     `server/src/rooms.ts`.
   - Achieve: tests for listing public rooms only, a private room found only by
     its code, joining refused after the start, a watcher who can't move, and
     the guess limit.
-- [ ] **6.2 Message types**
-  - Build: typed Socket.IO events in `shared/src/events.ts`: room messages
-    (create, join, watch, start, leave) and move messages. A move the browser
-    sends has only the action; the server adds who sent it (from the
-    connection), its order number and a random value, and sends that to the room.
+- [x] **6.2 Message types**
+  - Build: typed Socket.IO events for rooms and game moves in `shared/src/protocol.ts`.
+  - How:
+    - Follows SPEC.md Part 2, C, not issue #43's first plan: the server passes
+      moves, so no message carries a game state and no "public state" type is
+      needed. The old `game:state` (the whole state, secrets included) and the
+      unused `error` message are gone.
+    - Browsers send `room:create`, `room:join`, `room:leave`, `game:start`
+      (host) and `game:move`; each takes a reply callback answered with a
+      `Reply`: `{ ok: true, … }` or `{ ok: false, error: { code, message } }`.
+    - The server sends `room:updated` (the `Room`), `game:started` (seats,
+      settings and seed for `createGame`) and `game:move` (`seq`, `playerId`
+      from the connection, `action`, `random` below `MOVE_RANDOM_LIMIT`).
+    - `Seat`, `Room` and `RoomErrorReason` moved from `server/src/rooms.ts` to
+      `shared/`, so the browser can use them; `ErrorCode` adds the request
+      errors (`bad-message`, `not-in-room`, `not-host`, `game-started`, …).
+    - Type tests in `server/` and `client/` check, with `@ts-expect-error`,
+      that a misspelled message, a missing field, a wrong action or a sender
+      in the message don't compile; `npm run typecheck` runs them. Nothing is
+      wired to sockets yet beyond `ping` (6.3).
   - Achieve: client and server can't send each other wrong messages without a type error.
 - [ ] **6.2b Cards are picked when drawn (engine)** (added 10 December, decided by the owner)
   - Build: no shuffled deck in the state. A card is picked at the moment it is
@@ -1273,7 +1295,8 @@ with Play again, Change players and Look at the board.
 - [ ] **6.6 Leaving, the clock and the connection icon** (changed 10 December, SPEC.md Part 2, C2)
   - Build: the server keeps the timers and sends leave, kick and timeout as
     ordinary moves (new engine actions, with labels and `WAITS_FOR_DEBT`
-    decided). Not playing on your own turn is capped at 90 s in total. A lost
+    decided). These come from the server, not from a player's connection, so
+    `Move.playerId` (6.2) must be able to say "the server". Not playing on your own turn is capped at 90 s in total. A lost
     connection gets 30 s; another player may add 1 minute (once per turn, never
     past the 90 s, not after 30 s idle). A removed player's property goes back
     to the bank. A player card shows a connection-lost icon with the countdown.

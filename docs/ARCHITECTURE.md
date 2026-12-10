@@ -407,6 +407,33 @@ words what stands on a tile for labels and tooltips.
   `playAgain` starts a new game with the same players and settings; `App`
   keys `GameScreen` by `gameNumber`, so nothing carries over.
 
+## Messages between browsers and the server
+
+`shared/src/protocol.ts` types every Socket.IO message once, for both sides:
+the server's `io` and the client's `socket` (`client/src/socket.ts`) use
+`ClientToServerEvents` and `ServerToClientEvents`, so a wrong name or payload
+is a type error (`server/src/protocol.test.ts`, `client/src/protocol.test.ts`).
+Only `ping` and `pong` are wired up so far; 6.3 connects the rest.
+
+| From | Message | Carries |
+| --- | --- | --- |
+| Browser | `room:create`, `room:join`, `room:leave` | name and player limit, or code and name; the reply gives the `Room` and your `seatId` |
+| Browser | `game:start` (host) | changes to the default settings |
+| Browser | `game:move` | a `GameAction`; the reply's `seq` says it was put in order, not that the rules allow it |
+| Server | `room:updated` | the `Room`: seats (`id`, `name`, `color`), host, player limit |
+| Server | `game:started` | `GameStart`: seats in turn order, settings and seed, enough for `createGame` |
+| Server | `game:move` | `Move`: `seq`, `playerId` (from the connection), `action`, `random` |
+
+- No message carries a `GameState`: every browser runs `applyAction` on the
+  moves in `seq` order and works the state out itself (SPEC.md Part 2, C).
+- A request that can fail ends with a reply callback (a Socket.IO
+  acknowledgement) and is answered with a `Reply`: `{ ok: true, … }` or
+  `{ ok: false, error: { code, message } }`. `code` is an `ErrorCode` (the room
+  store's `RoomErrorReason`s plus `bad-message`, `not-in-room`, `not-host`, …),
+  `message` is shown to the player.
+- `random` is a whole number below `MOVE_RANDOM_LIMIT` (2³²). Until 6.3, dice
+  and cards still come from the seed, which every browser knows.
+
 ## Tests
 
 - One test file per rule, next to it (`shared/src/rules/*.test.ts`).
@@ -416,7 +443,8 @@ words what stands on a tile for labels and tooltips.
   rejection), `atStage`, `ownEverything`, `giveSet`, `turnActions` (available
   actions without tile actions), `deepFreeze`.
 - `client/src/**/*.test.ts(x)`: the replay helpers, log sentences, button
-  states and results page helpers (`npm test` runs both packages).
+  states and results page helpers. `server/src/*.test.ts`: the room store and
+  the message types (`npm test` runs all three packages).
 - **The game checker**, `shared/src/testing/gameCheck.ts`: plays whole random
   games (`standardPlans`: 2–6 players, house rules, games that start with
   colour sets, since random play rarely completes one) and checks every
