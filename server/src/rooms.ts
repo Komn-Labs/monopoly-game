@@ -16,8 +16,12 @@
  * restarts (SPEC.md Part 2, C: "What the server keeps").
  */
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import type { CheckedVoice } from "./voice.js";
 import {
+  CHAT_HISTORY,
+  MAX_CHAT_LENGTH,
   MAX_NAME_LENGTH,
+  VOICE_HISTORY,
   MAX_PLAYERS,
   MIN_PLAYERS,
   MOVE_RANDOM_LIMIT,
@@ -26,6 +30,7 @@ import {
   gameStartProblem,
   isGameAction,
   isSettingsChange,
+  type ChatMessage,
   type ErrorCode,
   SERVER_ID,
   applyMove,
@@ -119,6 +124,11 @@ function followMove(game: Game, move: Move): void {
   if (result.ok) game.state = result.state;
 }
 
+/** A chat text with control characters (line breaks too) turned into spaces, spaces squeezed and the ends trimmed. */
+export function cleanChat(text: string): string {
+  return text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/ {2,}/g, " ").trim();
+}
+
 /** 24 random bytes: guessing a token is hopeless. */
 const randomToken = () => randomBytes(24).toString("base64url");
 
@@ -143,6 +153,8 @@ export class RoomStore {
   private readonly games = new Map<string, Game>();
   /** Each room's seat tokens, by seat id. Never sent to anyone but the seat's own player. */
   private readonly tokens = new Map<string, Map<PlayerId, string>>();
+  /** Each room's latest chat messages, and how many it has had. */
+  private readonly chats = new Map<string, { messages: ChatMessage[]; count: number }>();
   private readonly makeCode: (length: number) => string;
   private readonly makeId: () => string;
   private readonly makeSeed: () => string;
@@ -296,6 +308,62 @@ export class RoomStore {
     this.rooms.delete(key);
     this.games.delete(key);
     this.tokens.delete(key);
+    this.chats.delete(key);
+  }
+
+  /**
+   * A player says something to the room. The text is cleaned (line breaks and
+   * other control characters become spaces, runs of spaces one) and refused if
+   * it isn't text, is empty or is too long. Returns the message to send on.
+   */
+  chat(code: string, playerId: PlayerId, text: unknown): ChatMessage {
+    const room = this.find(code);
+    const seat = this.seatOf(room, playerId);
+    if (typeof text !== "string") throw new RoomError("bad-message", "A message must be some text");
+    // A very long text is refused before the work of cleaning it.
+    if (text.length > MAX_CHAT_LENGTH * 8) throw new RoomError("bad-message", `Messages can be at most ${MAX_CHAT_LENGTH} characters`);
+    const clean = cleanChat(text);
+    if (clean === "") throw new RoomError("bad-message", "Write something to send");
+    if ([...clean].length > MAX_CHAT_LENGTH) {
+      throw new RoomError("bad-message", `Messages can be at most ${MAX_CHAT_LENGTH} characters`);
+    }
+    return this.addChat(room.code, { id: 0, from: seat.id, name: seat.name, text: clean, at: Date.now() });
+  }
+
+  /** Numbers the message and keeps it with the room's latest; the sound of all but the latest VOICE_HISTORY voice messages is let go. */
+  private addChat(code: string, draft: ChatMessage): ChatMessage {
+    const chat = this.chats.get(code) ?? { messages: [], count: 0 };
+    this.chats.set(code, chat);
+    const message = { ...draft, id: ++chat.count };
+    chat.messages.push(message);
+    if (chat.messages.length > CHAT_HISTORY) chat.messages.splice(0, chat.messages.length - CHAT_HISTORY);
+    let kept = 0;
+    for (let i = chat.messages.length - 1; i >= 0; i--) {
+      const old = chat.messages[i]!;
+      if (!old.voice?.audio) continue;
+      if (++kept > VOICE_HISTORY) chat.messages[i] = { ...old, voice: { ...old.voice, audio: null } };
+    }
+    return message;
+  }
+
+  /** A player sends a voice message (already checked by `checkVoice`). Returns the message to send on. */
+  chatVoice(code: string, playerId: PlayerId, voice: CheckedVoice): ChatMessage {
+    const room = this.find(code);
+    const seat = this.seatOf(room, playerId);
+    const message: ChatMessage = {
+      id: 0,
+      from: seat.id,
+      name: seat.name,
+      text: "",
+      voice: { mime: voice.mime, ms: voice.ms, audio: voice.audio },
+      at: Date.now(),
+    };
+    return this.addChat(room.code, message);
+  }
+
+  /** The room's latest messages, oldest first (empty if none, or no such room). */
+  chatHistory(code: string): ChatMessage[] {
+    return [...(this.chats.get(normalizeRoomCode(code))?.messages ?? [])];
   }
 
   /**

@@ -2805,3 +2805,176 @@ button.chip:focus-visible {
   color: #1f7a3a;
   font-weight: 600;
 }
+
+/* ---------- Chat (online) ---------- */
+
+/* The chat stands to the left of the board, as tall as it. */
+.chat-column {
+  width: 14rem;
+  height: min(96vh, 960px);
+  display: flex;
+  flex-direction: column;
+}
+
+.game--chat .board {
+  width: min(96vh, 100vw - 24rem - 15rem, 960px);
+}
+
+/* Waiting for the game: no side column on the right yet. */
+.game--waiting .board {
+  width: min(96vh, 100vw - 15rem, 960px);
+}
+
+.chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.5rem;
+  border: 1px solid #d5d9e6;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.chat__messages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.chat__empty {
+  color: #7a8199;
+}
+
+.chat__line {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.chat__voice {
+  display: block;
+  margin-top: 0.15rem;
+}
+
+.chat__audio {
+  display: block;
+  width: 100%;
+  height: 2rem;
+  margin-top: 0.15rem;
+}
+
+.chat__text--gone {
+  color: #7a8199;
+  font-style: italic;
+}
+
+.chat__mic {
+  font: inherit;
+  padding: 0.15rem 0.4rem;
+  border: 1.5px solid #c9cfe0;
+  border-radius: 999px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.chat__recording {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #c62828;
+  font-weight: 600;
+}
+
+.chat__rec-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: #c62828;
+  animation: chat-rec 1s ease-in-out infinite;
+}
+
+@keyframes chat-rec {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.chat__cancel {
+  font: inherit;
+  padding: 0.2rem 0.6rem;
+  border: 1.5px solid #c9cfe0;
+  border-radius: 999px;
+  background: #fff;
+  color: #3b4256;
+  cursor: pointer;
+}
+
+.chat__dot {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.3rem;
+  border-radius: 50%;
+}
+
+.chat__name {
+  font-weight: 700;
+}
+
+.chat__time {
+  margin: 0 0.35rem;
+  color: #7a8199;
+  font-size: 0.7rem;
+}
+
+.chat__line--mine .chat__name {
+  color: #2457c5;
+}
+
+.chat__form {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.chat__input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 0.25rem 0.4rem;
+}
+
+.chat__send {
+  font: inherit;
+  padding: 0.2rem 0.7rem;
+  border: 1.5px solid #2457c5;
+  border-radius: 999px;
+  background: #fff;
+  color: #2457c5;
+  cursor: pointer;
+}
+
+.chat__send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.chat__count {
+  margin: 0;
+  font-size: 0.7rem;
+  color: #7a8199;
+}
+
+.chat__problem {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #c62828;
+}

@@ -25,6 +25,20 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
 export const MAX_NAME_LENGTH = 20;
 
+/** The longest chat message, in characters. */
+export const MAX_CHAT_LENGTH = 200;
+/** How many of a room's latest chat messages the server keeps for players who arrive or come back. */
+export const CHAT_HISTORY = 50;
+
+/** The longest voice message, in milliseconds. */
+export const MAX_VOICE_MS = 30_000;
+/** The largest voice message the server takes, in bytes (30 s of speech in a compressed format is about 100 KB). */
+export const MAX_VOICE_BYTES = 400_000;
+/** The audio of this many of a room's latest voice messages is kept for players who arrive or come back; older ones stay in the list without their sound. */
+export const VOICE_HISTORY = 10;
+/** The kinds of recording the server takes: what browsers record (Chrome and Firefox, Safari). */
+export const VOICE_MIME_TYPES: readonly string[] = ["audio/webm", "audio/ogg", "audio/mp4"];
+
 export interface PlayerColor {
   name: string;
   value: string;

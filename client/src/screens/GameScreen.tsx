@@ -14,6 +14,7 @@ import { ActionBar } from "../game/ActionBar.js";
 import { AUCTION_MS, CARD_MS } from "../game/usePlayback.js";
 import type { GamePlaying } from "../game/gamePlaying.js";
 import { OffersPanel } from "../panels/OffersPanel.js";
+import { ChatPanel } from "../panels/ChatPanel.js";
 import { PlayerPanel } from "../panels/PlayerPanel.js";
 import { PropertiesPanel } from "../panels/PropertiesPanel.js";
 import { useNewFullSets } from "../game/useNewFullSets.js";
@@ -100,7 +101,13 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   }
 
   return (
-    <main className="app game">
+    <main className={`app game ${game.chat ? "game--chat" : ""}`}>
+      {/* Online: the chat stands to the left of the board, not on it. */}
+      {game.chat && (
+        <aside className="chat-column">
+          <ChatPanel chat={game.chat} colorOf={(id) => view.players.find((p) => p.id === id)?.color} />
+        </aside>
+      )}
       <Board
         players={view.players}
         currentPlayerId={current?.id}

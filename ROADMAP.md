@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 10 December 2026.* **54 of 73 steps done.**
+*Updated 10 December 2026.* **55 of 73 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -160,7 +160,13 @@ How we get from today's board demo to a finished online multiplayer game.
   them agree the engine removes the player (a vote that isn't unanimous
   removes nobody, and the player playing closes it). The host role passes
   on when the host is removed from the game.
-- 🔜 **Next: Phase 6, online multiplayer**: **6.8** (chat), then 6.9 (safety).
+  **6.8** done: room chat for the players, in the waiting room and during
+  the game, in a column to the left of the board; watchers can read it.
+  Messages are plain text of at most 200 characters, or voice messages of
+  up to 30 s (recorded with the microphone; the page must be on https or
+  localhost). The server keeps the latest 50 messages for players who arrive
+  or come back, with the sound of the latest 10 voice messages.
+- 🔜 **Next: Phase 6, online multiplayer**: **6.9** (safety).
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -1524,9 +1530,32 @@ with Play again, Change players and Look at the board.
     isn't unanimous removes nobody. ✓ `shared/src/rules/kick.test.ts` and the
     game checker (the games "6 players · kicks · online") cover the vote, and
     socket tests the whole path.
-- [ ] **6.8 Chat**
+- [x] **6.8 Chat**
   - Build: room chat with a length limit.
-  - Achieve: messages reach everyone in the room.
+  - How, as built: chat is not a move and not part of the game, so the
+    server relays it directly (`chat:send` → `chat:message` to the room).
+    - The sender and name come from the connection's seat, never from the
+      message. Players only; a watcher reads (`chat:history` on arrival).
+    - The server cleans the text (line breaks and control characters become
+      spaces, spaces squeezed, trimmed) and refuses what isn't text, is empty
+      or is over `MAX_CHAT_LENGTH` (200). It keeps the latest `CHAT_HISTORY`
+      (50) per room, in memory only, and sends them to a player or watcher
+      who arrives or comes back; a restarted server has none, so the tab
+      keeps what it had. A rate limit on messages comes with 6.9.
+    - **Voice** (added at the owner's request): `chat:voice { audio, mime, ms }`.
+      The server takes WebM, Ogg or MP4 audio of at most `MAX_VOICE_BYTES`
+      (400 KB) and `MAX_VOICE_MS` (30 s), checking the kind against the first
+      bytes of the file (`server/src/voice.ts`); it never decodes it. Only the
+      latest `VOICE_HISTORY` (10) keep their sound for newcomers; older ones
+      stay in the list as "no longer available".
+    - **Screen:** `ChatPanel` in a column to the left of the board (also in
+      the waiting room); text is shown as plain text, never as markup. A
+      microphone button records (Send or Cancel, stops itself at 30 s);
+      received voice messages play with an audio control.
+  - Achieve: messages reach everyone in the room. ✓ socket tests: players
+    and watchers get each message, newcomers get the history, a watcher or
+    stranger can't send, bad text is refused, bad recordings are refused;
+    checked in two real tabs, with a (fake) microphone for the voice.
 - [ ] **6.9 Safety**
   - Build: the server checks the shape, size and rate of every incoming
     message and cleans up names (a non-text name or room code must be refused,

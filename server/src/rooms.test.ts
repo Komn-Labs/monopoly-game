@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  MAX_CHAT_LENGTH,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MOVE_RANDOM_LIMIT,
@@ -389,6 +390,33 @@ describe("the host in a game", () => {
     const store = started();
     expectRoomError(() => store.move("AAAA", "p2", { type: "openKick", playerId: "p1" }), "server-only");
     expect(store.move("AAAA", "p2", { type: "voteKick" }).seq).toBe(1);
+  });
+});
+
+describe("chat", () => {
+  it("numbers messages, names the sender from the seat and cleans the text", () => {
+    const store = twoInRoom();
+    const first = store.chat("aaaa", "p2", "  hi \n there\t! ");
+    expect(first).toMatchObject({ id: 1, from: "p2", name: "Ben", text: "hi there !" });
+    expect(store.chat("AAAA", "p1", "yo").id).toBe(2);
+    expect(store.chatHistory("AAAA").map((m) => m.text)).toEqual(["hi there !", "yo"]);
+  });
+
+  it("refuses what isn't text, is empty, is too long, or comes from outside the room", () => {
+    const store = twoInRoom();
+    for (const text of [undefined, 3, "", " \n ", "x".repeat(MAX_CHAT_LENGTH + 1)]) {
+      expectRoomError(() => store.chat("AAAA", "p1", text), "bad-message");
+    }
+    expectRoomError(() => store.chat("AAAA", "p9", "hi"), "not-in-room");
+    expectRoomError(() => store.chat("ZZZZ", "p1", "hi"), "not-found");
+    expect(store.chatHistory("AAAA")).toEqual([]);
+  });
+
+  it("is forgotten when the room closes, so a new room with the code starts empty", () => {
+    const store = twoInRoom();
+    store.chat("AAAA", "p1", "hi");
+    store.close("AAAA");
+    expect(store.chatHistory("AAAA")).toEqual([]);
   });
 });
 

@@ -12,6 +12,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  CHAT_HISTORY,
   OLD_VERSION,
   actionRejection,
   availableActions,
@@ -20,6 +21,7 @@ import {
   kickVoters,
   openKickVote,
   startOnlineGame,
+  type ChatMessage,
   type ClockView,
   type GameAction,
   type GameSettings,
@@ -36,7 +38,7 @@ import {
 } from "@game/shared";
 import { socket } from "../socket.js";
 import { clearSession, loadSession, replay, restoreAfter, saveSession, type Session } from "./onlineSession.js";
-import type { Connections, GamePlaying } from "./gamePlaying.js";
+import type { ChatView, Connections, GamePlaying } from "./gamePlaying.js";
 import { receiveMove, type Truth } from "./onlineMoves.js";
 import { startingLog } from "./log.js";
 import { usePlayback } from "./usePlayback.js";
@@ -61,6 +63,7 @@ export interface OnlineWaiting {
   /** Host only: start the game with these changes to the default settings. */
   start: (settings: Partial<GameSettings>) => Promise<void>;
   leave: () => void;
+  chat: ChatView;
 }
 
 /** The server runs another version of the game: this page must reload. */
@@ -79,6 +82,9 @@ const storage = (): Storage | null => {
   }
 };
 
+/** The messages this tab keeps: what the server keeps for newcomers. */
+const CHAT_KEPT = CHAT_HISTORY;
+
 const LOST = "The connection to the server was lost; getting back to your seat…";
 
 export function useOnlineGame(): OnlineGame {
@@ -92,6 +98,7 @@ export function useOnlineGame(): OnlineGame {
   const [gameNumber, setGameNumber] = useState(0);
   const [looking, setLooking] = useState<Record<PlayerId, number>>({});
   const [clock, setClock] = useState<Connections["clock"]>(null);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const playback = usePlayback(null, () => []);
   const { view, busy, enqueue, reset } = playback;
 
@@ -124,6 +131,7 @@ export function useOnlineGame(): OnlineGame {
       setMe(null);
       setComingBack(false);
       setClock(null);
+      setChatMessages([]);
       reset(null, []);
       setError(why);
     },
@@ -235,6 +243,9 @@ export function useOnlineGame(): OnlineGame {
     // The server counts from when it sent this; close enough to when it arrives.
     const onClock = (view: ClockView | null) =>
       setClock(view && { playerId: view.playerId, removeAt: Date.now() + view.removeInMs, reason: view.reason, canExtend: view.canExtend });
+    const onChat = (message: ChatMessage) => setChatMessages((old) => [...old, message].slice(-CHAT_KEPT));
+    // What the server remembers replaces what this tab has; nothing (a restarted server) keeps what it has.
+    const onChatHistory = (messages: ChatMessage[]) => setChatMessages((old) => (messages.length > 0 ? messages : old));
     const onReplaced = () => leaveRoom("Your seat was opened in another tab or browser, which has it now");
     const onStarted = (start: GameStart) => {
       const state = startOnlineGame(start);
@@ -263,6 +274,8 @@ export function useOnlineGame(): OnlineGame {
     socket.on("seat:replaced", onReplaced);
     socket.on("room:clock", onClock);
     socket.on("offer:looking", onLooking);
+    socket.on("chat:message", onChat);
+    socket.on("chat:history", onChatHistory);
     socket.on("disconnect", onDisconnect);
     socket.on("room:updated", onRoom);
     socket.on("game:started", onStarted);
@@ -276,6 +289,8 @@ export function useOnlineGame(): OnlineGame {
       socket.off("seat:replaced", onReplaced);
       socket.off("room:clock", onClock);
       socket.off("offer:looking", onLooking);
+      socket.off("chat:message", onChat);
+      socket.off("chat:history", onChatHistory);
       socket.off("disconnect", onDisconnect);
       socket.off("room:updated", onRoom);
       socket.off("game:started", onStarted);
@@ -343,9 +358,22 @@ export function useOnlineGame(): OnlineGame {
     if (!reply.ok) setError(reply.error.message);
   }, []);
 
+  /** Say something to the room; resolves to the server's reason for refusing it, or null. */
+  const sendChat = useCallback(async (text: string) => {
+    if (!socket.connected) return LOST;
+    const reply = await socket.emitWithAck("chat:send", { text });
+    return reply.ok ? null : reply.error.message;
+  }, []);
+  const sendVoice = useCallback(async (clip: { audio: ArrayBuffer; mime: string; ms: number }) => {
+    if (!socket.connected) return LOST;
+    const reply = await socket.emitWithAck("chat:voice", clip);
+    return reply.ok ? null : reply.error.message;
+  }, []);
+  const chat: ChatView | null = me ? { messages: chatMessages, me, send: sendChat, sendVoice } : null;
+
   if (outdated) return { status: "outdated" };
   if (!room || !me) return { status: "lobby", connected, comingBack, error, create, join };
-  if (!truth || !view) return { status: "waiting", room, me, error, start, leave };
+  if (!truth || !view) return { status: "waiting", room, me, error, start, leave, chat: chat! };
 
   const state = truth.state;
   const available = busy ? [] : availableActions(state, getCurrentPlayer(state).id).filter(isTurnActionType);
@@ -384,5 +412,6 @@ export function useOnlineGame(): OnlineGame {
     lookAt,
     // Online the server closes auctions when their countdown ends: no browser does.
     connections: { away: room.away, clock, extend: () => void extend(), kick: kickView },
+    chat: chat!,
   };
 }

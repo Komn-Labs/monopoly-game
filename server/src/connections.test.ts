@@ -10,6 +10,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Server } from "socket.io";
 import { io as connect, type Socket } from "socket.io-client";
 import {
+  CHAT_HISTORY,
+  MAX_CHAT_LENGTH,
+  MAX_VOICE_BYTES,
+  VOICE_HISTORY,
   SERVER_ID,
   DEV_VERSION,
   OLD_VERSION,
@@ -18,6 +22,7 @@ import {
   nextFloat,
   seedRng,
   startOnlineGame,
+  type ChatMessage,
   type ClientToServerEvents,
   type GameState,
   type ClockView,
@@ -50,6 +55,8 @@ interface Browser {
   refused: number[];
   /** The game just before each move arrived, by the move's number. */
   before: Map<number, GameState>;
+  /** The chat as this browser has it: the history it was given, then each message. */
+  chat: ChatMessage[];
 }
 
 let httpServer: HttpServer;
@@ -95,7 +102,13 @@ async function openBrowser(version?: string): Promise<Browser> {
     auth: version === undefined ? {} : { version },
   });
   sockets.push(socket);
-  const browser: Browser = { socket, seatId: "", token: "", moves: [], refused: [], before: new Map() };
+  const browser: Browser = { socket, seatId: "", token: "", moves: [], refused: [], before: new Map(), chat: [] };
+  socket.on("chat:history", (messages) => {
+    browser.chat = messages;
+  });
+  socket.on("chat:message", (message) => {
+    browser.chat.push(message);
+  });
   socket.on("room:updated", (room) => {
     browser.room = room;
   });
@@ -901,4 +914,125 @@ describe("a game over sockets", () => {
     // The moves exercised dice: the random values reached the engine.
     expect(browsers[0]!.state!.turn.number).toBeGreaterThan(20);
   }, 30_000);
+});
+
+describe("chat", () => {
+  const say = async (from: Browser, text: unknown) => from.socket.emitWithAck("chat:send", { text } as never);
+
+  it("reaches everyone in the room, sender included, before and during the game, with the sender from the connection", async () => {
+    const browsers = await room("Ana", "Ben", "Cy");
+    const [ana, ben, cy] = browsers;
+    expect(await say(ben!, "  hello   there ")).toEqual({ ok: true });
+    await until(() => browsers.every((b) => b.chat.length === 1), "the message to reach everyone");
+    expect(cy!.chat[0]).toMatchObject({ id: 1, from: ben!.seatId, name: "Ben", text: "hello there" });
+
+    await startGame(browsers);
+    // A name or sender in the message is ignored.
+    await ana!.socket.emitWithAck("chat:send", { text: "gl", from: ben!.seatId, name: "Ben" } as never);
+    await until(() => browsers.every((b) => b.chat.length === 2), "the second message");
+    expect(ben!.chat[1]).toMatchObject({ id: 2, from: ana!.seatId, name: "Ana", text: "gl" });
+  });
+
+  it("is cleaned and limited: only text, not empty, at most MAX_CHAT_LENGTH characters", async () => {
+    const [ana, ben] = await room("Ana", "Ben");
+    for (const text of ["", "   ", "\n\t ", 5, null, undefined, { a: 1 }, ["x"], "x".repeat(MAX_CHAT_LENGTH + 1), "y".repeat(5000)]) {
+      expect(await say(ana!, text)).toMatchObject({ ok: false, error: { code: "bad-message" } });
+    }
+    expect(await ana!.socket.emitWithAck("chat:send", undefined as never)).toMatchObject({ ok: false, error: { code: "bad-message" } });
+    expect(await say(ana!, "x".repeat(MAX_CHAT_LENGTH))).toEqual({ ok: true });
+    expect(await say(ana!, "line one\nline two\u0000")).toEqual({ ok: true });
+    await until(() => ben!.chat.length === 2, "the two good messages");
+    expect(ben!.chat[1]!.text).toBe("line one line two");
+  });
+
+  it("is for players: a watcher reads it, the history comes to a player who comes back or arrives later, and a stranger can't send", async () => {
+    const [ana, ben] = await room("Ana", "Ben");
+    await say(ana!, "one");
+    await say(ben!, "two");
+    await until(() => ana!.chat.length === 2, "both messages");
+
+    const watcher = await openBrowser();
+    const watching = await watcher.socket.emitWithAck("room:watch", { code: ana!.room!.code });
+    expect(watching.ok).toBe(true);
+    await until(() => watcher.chat.length === 2, "the history to reach the watcher");
+    expect(await say(watcher, "hi")).toMatchObject({ ok: false, error: { code: "not-in-room" } });
+    await say(ana!, "three");
+    await until(() => watcher.chat.length === 3, "the new message to reach the watcher");
+
+    ben!.socket.disconnect();
+    await until(() => ana!.room?.away.includes(ben!.seatId) === true, "Ben to be away");
+    const back = await openBrowser();
+    const reply = await back.socket.emitWithAck("room:rejoin", { code: ana!.room!.code, token: ben!.token });
+    expect(reply.ok).toBe(true);
+    await until(() => back.chat.length === 3, "the history to reach Ben");
+    expect(back.chat.map((m) => m.text)).toEqual(["one", "two", "three"]);
+
+    const stranger = await openBrowser();
+    expect(await say(stranger, "hi")).toMatchObject({ ok: false, error: { code: "not-in-room" } });
+  });
+
+  it("keeps only the latest CHAT_HISTORY messages for those who arrive, with ids that go on", async () => {
+    const [ana] = await room("Ana", "Ben");
+    for (let i = 1; i <= CHAT_HISTORY + 5; i++) await say(ana!, `m${i}`);
+    await until(() => ana!.chat.length === CHAT_HISTORY + 5, "all the messages");
+    const watcher = await openBrowser();
+    await watcher.socket.emitWithAck("room:watch", { code: ana!.room!.code });
+    await until(() => watcher.chat.length === CHAT_HISTORY, "the history");
+    expect(watcher.chat[0]).toMatchObject({ id: 6, text: "m6" });
+    expect(watcher.chat.at(-1)).toMatchObject({ id: CHAT_HISTORY + 5 });
+  });
+});
+
+describe("voice messages", () => {
+  const clip = (extra = 20) => Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(extra, 7)]);
+  const speak = (from: Browser, audio: unknown, mime: unknown = "audio/webm;codecs=opus", ms: unknown = 1500) =>
+    from.socket.emitWithAck("chat:voice", { audio, mime, ms } as never);
+
+  it("reaches everyone in the room with its sound, and the sender is from the connection", async () => {
+    const browsers = await room("Ana", "Ben", "Cy");
+    const [ana, ben, cy] = browsers;
+    const audio = clip(300);
+    expect(await speak(ben!, audio)).toEqual({ ok: true });
+    await until(() => browsers.every((b) => b.chat.length === 1), "the voice message to reach everyone");
+    const heard = cy!.chat[0]!;
+    expect(heard).toMatchObject({ from: ben!.seatId, name: "Ben", text: "", voice: { mime: "audio/webm", ms: 1500 } });
+    expect(Buffer.compare(Buffer.from(heard.voice!.audio as Uint8Array), audio)).toBe(0);
+    expect(ana!.chat[0]!.id).toBe(1);
+  });
+
+  it("refuses what isn't a recording, and a watcher or stranger can't send one", async () => {
+    const [ana] = await room("Ana", "Ben");
+    for (const [audio, mime, ms] of [
+      ["text", "audio/webm", 100],
+      [clip(), "text/html", 100],
+      [Buffer.from("not audio at all"), "audio/webm", 100],
+      [clip(), "audio/webm", 99_999],
+      [Buffer.alloc(MAX_VOICE_BYTES + 1), "audio/webm", 100],
+    ] as const) {
+      expect(await speak(ana!, audio, mime, ms)).toMatchObject({ ok: false, error: { code: "bad-message" } });
+    }
+    expect(await ana!.socket.emitWithAck("chat:voice", undefined as never)).toMatchObject({ ok: false, error: { code: "bad-message" } });
+    const stranger = await openBrowser();
+    expect(await speak(stranger, clip())).toMatchObject({ ok: false, error: { code: "not-in-room" } });
+    const watcher = await openBrowser();
+    await watcher.socket.emitWithAck("room:watch", { code: ana!.room!.code });
+    expect(await speak(watcher, clip())).toMatchObject({ ok: false, error: { code: "not-in-room" } });
+    expect(ana!.chat).toEqual([]);
+  });
+
+  it("gives newcomers the sound of only the latest VOICE_HISTORY voice messages", async () => {
+    const [ana] = await room("Ana", "Ben");
+    for (let i = 1; i <= VOICE_HISTORY + 2; i++) await speak(ana!, clip(i));
+    await ana!.socket.emitWithAck("chat:send", { text: "and text" });
+    await until(() => ana!.chat.length === VOICE_HISTORY + 3, "all the messages");
+    const watcher = await openBrowser();
+    await watcher.socket.emitWithAck("room:watch", { code: ana!.room!.code });
+    await until(() => watcher.chat.length === VOICE_HISTORY + 3, "the history");
+    const sounds = watcher.chat.map((m) => (m.voice ? m.voice.audio !== null : null));
+    expect(sounds.slice(0, 2)).toEqual([false, false]);
+    expect(sounds.slice(2, -1).every((x) => x === true)).toBe(true);
+    expect(sounds.at(-1)).toBeNull();
+    // Those who were there heard them all.
+    expect(ana!.chat.every((m) => !m.voice || m.voice.audio !== null)).toBe(true);
+  });
 });
