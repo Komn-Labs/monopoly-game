@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 9 December 2026.* **45 of 70 steps done.**
+*Updated 10 December 2026.* **45 of 72 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -116,7 +116,9 @@ How we get from today's board demo to a finished online multiplayer game.
   rooms in memory: create a room, join it by a four-letter code, leave; each
   room has a player limit, every seat a unique name and colour, and a host;
   the last player out closes the room. 27 server tests pass. Not yet
-  connected to Socket.IO (6.2, 6.3).
+  connected to Socket.IO (6.2, 6.3). On 10 December the owner decided how
+  rooms, watching, leaving and idle players work (SPEC.md Part 2, C2); that
+  added steps 6.1b and 6.2b and changed 6.2, 6.5, 6.6, 6.7 and 6.9.
 - 🔜 **Next: Phase 6, online multiplayer**, built by a second developer, next
   **6.2** (message types); read SPEC.md Part 2 first, which changes its design.
 
@@ -1183,17 +1185,43 @@ with Play again, Change players and Look at the board.
       `full`, `name-taken`, …) and a message for the player.
     - The server now has tests (`vitest`, run by `npm test`).
   - Achieve: tests for joining, a full room and leaving.
+- [ ] **6.1b Room kinds, starting and watchers (server)** (added 10 December, SPEC.md Part 2, C2)
+  - Build: a room is **public** (listed in the lobby, anyone can join) or
+    **private** (not listed; found only by link or code). The host starts the
+    game, and after that nobody can join. Anyone who can see a room can watch;
+    watchers see the game and send no moves. The room tells the host's settings.
+  - How: private codes are longer than public ones (proposed: 6 characters) and
+    wrong guesses are limited per connection. A started public room stays listed
+    as "in progress, watch" (proposed). Still plain code with no Socket.IO, in
+    `server/src/rooms.ts`.
+  - Achieve: tests for listing public rooms only, a private room found only by
+    its code, joining refused after the start, a watcher who can't move, and
+    the guess limit.
 - [ ] **6.2 Message types**
-  - Build: typed Socket.IO events for rooms and game actions in `shared/src/events.ts`.
+  - Build: typed Socket.IO events in `shared/src/events.ts`: room messages
+    (create, join, watch, start, leave) and move messages. A move the browser
+    sends has only the action; the server adds who sent it (from the
+    connection), its order number and a random value, and sends that to the room.
   - Achieve: client and server can't send each other wrong messages without a type error.
+- [ ] **6.2b Cards are picked when drawn (engine)** (added 10 December, decided by the owner)
+  - Build: no shuffled deck in the state. A card is picked at the moment it is
+    drawn, from the cards of that deck not yet drawn; when all are drawn, start
+    again. A jail card a player holds can't be drawn; once used it counts as
+    drawn (proposed). One-screen play uses the same rule, picking from the
+    game's seed.
+  - How: `state.decks` goes away; the pick uses `state.rng` locally and the
+    move's random value online. Needs a higher `SAVE_VERSION`, new tests, and
+    the game checker's deck checks changed (`checkState`).
+  - Achieve: no browser can know the next card; a game still replays exactly
+    from its seed; `npm run check:pr` passes.
 - [ ] **6.3 Server passes moves** (see SPEC.md Part 2, C)
   - Build: a browser sends a move; the server adds who sent it (from the
     connection), its order number and a fresh random value, and sends it to
     everyone in the room, including the sender. Every browser applies the moves
     in order with `applyAction`. The server never runs the rules.
   - How: dice come from the move's random value (proposed), and a card is picked
-    when it is drawn instead of from a shuffled deck (proposed: change the card
-    rules before this step), so no browser can predict either.
+    when it is drawn instead of from a shuffled deck (decided; step 6.2b comes
+    first), so no browser can predict either.
   - Achieve: all browsers show the same game after every move (an automatic
     test); a move by the wrong player or at the wrong time is rejected by every
     browser and changes nothing.
@@ -1203,23 +1231,38 @@ with Play again, Change players and Look at the board.
     looking at it.
   - Achieve: the same screens work for local and online games.
 - [ ] **6.5 Reconnect**
-  - Build: a player token saved in the browser; rejoin your seat after a refresh
-    or dropped connection, for a few minutes.
-  - Achieve: refreshing mid-game puts you back in the game.
-- [ ] **6.6 Turn timer**
-  - Build: a time limit per turn; an automatic move when it runs out; idle
-    players are skipped.
-  - Achieve: one idle player can't stall the game.
-- [ ] **6.7 Host controls**
-  - Build: the host can kick players; the host role passes on if the host leaves.
-  - Achieve: a room always has a host while players are in it.
+  - Build: a secret token saved in the browser; a refresh or a lost connection
+    brings you back to your seat and the browser replays the room's list of
+    moves. Each browser also keeps its room's moves: after a server restart,
+    players reconnect with the room code, one browser sends the moves back and
+    the others check they match; if they don't, the game ends. Pages with
+    another game version are asked to reload.
+  - Achieve: refreshing mid-game puts you back in the game, and so does a
+    server restart.
+- [ ] **6.6 Leaving, the clock and the connection icon** (changed 10 December, SPEC.md Part 2, C2)
+  - Build: the server keeps the timers and sends leave, kick and timeout as
+    ordinary moves (new engine actions, with labels and `WAITS_FOR_DEBT`
+    decided). Not playing on your own turn is capped at 90 s in total. A lost
+    connection gets 30 s; another player may add 1 minute (once per turn, never
+    past the 90 s, not after 30 s idle). A removed player's property goes back
+    to the bank. A player card shows a connection-lost icon with the countdown.
+  - Achieve: one idle or disconnected player can't stall the game; the
+    examples in C2 are tests.
+- [ ] **6.7 Kick vote and host** (changed 10 December)
+  - Build: after 30 s without a move the others see Kick; the player goes if
+    all the others agree (a move in the list, a new engine action). The host
+    role passes on when the host leaves (done in 6.1). The host starts the game.
+  - Achieve: a room always has a host while players are in it; a vote that
+    isn't unanimous removes nobody.
 - [ ] **6.8 Chat**
   - Build: room chat with a length limit.
   - Achieve: messages reach everyone in the room.
 - [ ] **6.9 Safety**
-  - Build: check every incoming message, limit how often each player can send
-    messages, limit message size, clean up player names.
-  - Achieve: actions faked from the browser dev tools are rejected.
+  - Build: the server checks the shape, size and rate of every incoming
+    message and cleans up names (a non-text name or room code must be refused,
+    not crash); it never checks the rules. Browsers check the rules and reject
+    a move by the wrong player or at the wrong time. Rooms nobody is in expire.
+  - Achieve: actions faked from the browser dev tools change nothing.
 
 **Phase done when:**
 - [ ] 4 players on at least 2 devices play a full game together.
@@ -1237,7 +1280,8 @@ with Play again, Change players and Look at the board.
   - Build: `/` for the home page and `/room/:code` for a room.
   - Achieve: room links can be opened directly and shared.
 - [ ] **7.2 Home page**
-  - Build: nickname box, Play button, Create private room button.
+  - Build: nickname box, Play button, Create room (public or private, with the
+    most players it takes), and the list of public rooms to join or watch.
   - Achieve: a room can be created in one click.
 - [ ] **7.3 Room waiting screen**
   - Build: player list, colour picker, Start button for the host.
@@ -1249,7 +1293,8 @@ with Play again, Change players and Look at the board.
   - Build: copy-link button and room code.
   - Achieve: a friend can join from the link alone.
 - [ ] **7.6 Error screens**
-  - Build: room not found, room full, game already started, server down.
+  - Build: room not found, room full, game already started (offer to watch),
+    removed from the game, server down.
   - Achieve: no blank or broken screens.
 
 **Phase done when:**

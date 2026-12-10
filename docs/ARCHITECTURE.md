@@ -95,6 +95,9 @@ GameState
 ├── history[]            win chances per turn: turn, chances[] (0–1, in player order)
 ├── rng      SECRET      random generator state (dice and shuffles)
 └── decks    SECRET      card ids in draw order, per deck
+                         (today; for online play these go: dice come from the
+                         server's random value and a card is picked when drawn,
+                         ROADMAP 6.2b and SPEC.md Part 2, C)
 ```
 
 `turn.stage` is what the game is waiting for:
