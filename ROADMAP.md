@@ -194,8 +194,8 @@ with Play again, Change players and Look at the board.
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
-| 5 | Debt, bankruptcy, winning | M | 5 / 5 ✅ | **Full game playable locally** 🎉 ✅ |
-| 6 | Online multiplayer | L | 2 / 9 | Friends play on different computers |
+| 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
+| 6 | Online multiplayer | L | 2 / 11 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
 | 8 | Polish | M | 0 / 6 | Looks and feels finished |
 | 9 | Launch | S | 0 / 5 | Live on the internet |
