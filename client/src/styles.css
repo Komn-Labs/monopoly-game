@@ -2740,3 +2740,8 @@ button.chip:focus-visible {
   font-family: monospace;
   letter-spacing: 0.15em;
 }
+
+.offers__waiting--reading {
+  color: #1f7a3a;
+  font-weight: 600;
+}

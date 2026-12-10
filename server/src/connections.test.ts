@@ -216,6 +216,31 @@ describe("a game over sockets", () => {
     expect(browsers[1]!.moves.map((m) => m.seq)).toEqual([1]);
   });
 
+  it("tells the others which trade offer a player has open, and nothing else", async () => {
+    const browsers = await room("Ana", "Ben", "Cy");
+    const [ana, ben, cy] = browsers;
+    const heard = new Map<Browser, unknown[]>(browsers.map((b) => [b, []]));
+    for (const b of browsers) b.socket.on("offer:looking", (look) => heard.get(b)!.push(look));
+
+    // Before the game starts there are no offers to look at.
+    ben!.socket.emit("offer:looking", { offerId: 1 });
+    await startGame(browsers);
+    ben!.socket.emit("offer:looking", { offerId: 1 });
+    ben!.socket.emit("offer:looking", { offerId: "1" } as never);
+    ben!.socket.emit("offer:looking", { offerId: null });
+    await until(() => heard.get(ana!)!.length === 2 && heard.get(cy!)!.length === 2, "both looks to arrive");
+    // A round trip, so anything else Ben sent would have arrived by now.
+    await send(ana!, browsers, { type: "roll" });
+
+    const looks = [
+      { playerId: ben!.seatId, offerId: 1 },
+      { playerId: ben!.seatId, offerId: null },
+    ];
+    expect(heard.get(ana!)).toEqual(looks);
+    expect(heard.get(cy!)).toEqual(looks);
+    expect(heard.get(ben!)).toEqual([]);
+  });
+
   it("plays hundreds of random moves with every browser showing the same game after each", async () => {
     const browsers = await room("Ana", "Ben", "Cy");
     await startGame(browsers);

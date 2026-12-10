@@ -108,8 +108,35 @@ describe("the offer window", () => {
       />
     );
     expect(buttons(list(null))).toEqual(["Open", "Withdraw"]);
+    expect(text(list(null))).toContain("Bob to answer");
     expect(buttons(list("a"))).toEqual(["Open", "Withdraw"]);
     expect(buttons(list("b"))).toEqual(["Open"]);
+  });
+});
+
+describe("an offer being read", () => {
+  const sent = applyAction(game, "a", { type: "offerTrade", to: "b", give: { ...emptySide(), cash: 10 }, get: emptySide() });
+  if (!sent.ok) throw new Error(sent.reason);
+  const list = (beingRead: boolean) =>
+    text(
+      <OffersPanel
+        view={sent.state}
+        news={[]}
+        onDismissNews={() => {}}
+        waitReason={null}
+        onOpen={() => {}}
+        isBeingRead={() => beingRead}
+        onWithdraw={() => {}}
+      />,
+    );
+
+  it("tells its sender that the other player has it open", () => {
+    expect(list(true)).toContain("👀 Bob is looking at it");
+    expect(list(true)).not.toContain("Bob to answer");
+  });
+
+  it("otherwise says who must answer", () => {
+    expect(list(false)).toContain("Bob to answer");
   });
 });
 

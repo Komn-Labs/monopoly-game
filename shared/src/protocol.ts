@@ -124,6 +124,11 @@ export interface ClientToServerEvents {
    * allow it is decided by every browser when it arrives as a `game:move`.
    */
   "game:move": (request: { action: GameAction }, reply: ReplyTo<{ seq: number }>) => void;
+  /**
+   * Which trade offer this player has open now (null: none), so its sender can
+   * see it is being looked at. Not a move: nothing in the game changes.
+   */
+  "offer:looking": (request: { offerId: number | null }) => void;
 }
 
 export interface ServerToClientEvents {
@@ -134,4 +139,12 @@ export interface ServerToClientEvents {
   "game:started": (start: GameStart) => void;
   /** The next move, in order. */
   "game:move": (move: Move) => void;
+  /** Another player opened a trade offer, or closed it (null). */
+  "offer:looking": (look: OfferLook) => void;
+}
+
+/** Which trade offer a player has open (null: none). */
+export interface OfferLook {
+  playerId: PlayerId;
+  offerId: number | null;
 }

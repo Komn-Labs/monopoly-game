@@ -25,7 +25,7 @@ import { ResultsScreen } from "./ResultsScreen.js";
 export function GameScreen({ game }: { game: GamePlaying }) {
   const connected = useServerConnected();
   const { state, view, dice, rolling, busy, error, seed, card, van, dismissCard, news, dismissNews } = game;
-  const { me, act, leaveGame, endCelebration } = game;
+  const { me, act, leaveGame, endCelebration, looking, lookAt } = game;
   // Whether this screen plays the player whose turn it is (on one screen, always).
   const myTurn = actsAs(me, getCurrentPlayer(state).id);
   const available = myTurn ? game.available : [];
@@ -63,6 +63,11 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const openOffer = offerWindow && !auctionOpen ? findOffer(state, offerWindow.offerId) : undefined;
   const boardClear =
     !busy && !auctionOpen && !buyDialogOpen && card === null && van === null && detailsTile === null && !tradeOpen && !openOffer;
+
+  // Online, the others are told which offer this player has open, so its sender sees it is being read.
+  const openOfferId = openOffer?.id ?? null;
+  useEffect(() => lookAt?.(openOfferId), [lookAt, openOfferId]);
+  useEffect(() => () => lookAt?.(null), [lookAt]);
 
   const showOffer = useCallback((offerId: number) => {
     setTradeWith(null);
@@ -261,6 +266,8 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           onOpen={showOffer}
           waitReason={auctionOpen ? "Wait for the auction to end" : busy ? "Wait for the move to finish" : null}
           canWithdraw={(offer) => actsAs(me, offer.from)}
+          // Online, the sender sees when the player it is made to has it open.
+          isBeingRead={(offer) => me !== null && me === offer.from && looking?.[offer.to] === offer.id}
           onWithdraw={(offerId, fromId) => void act({ type: "cancelTrade", offerId }, fromId)}
         />
         {/* The game log is kept (and saved) but shown only on the results page. */}
