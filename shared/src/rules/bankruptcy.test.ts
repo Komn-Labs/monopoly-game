@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GameAction } from "../actions.js";
 import { actionRejection, applyAction, availableActions } from "../applyAction.js";
 import { tileNamed } from "../board.js";
-import { CARDS, JAIL_CARD_ID } from "../cards.js";
+import { JAIL_CARD_ID } from "../cards.js";
 import { atStage, deepFreeze, giveSet, newGame, play, playAs, withRolls } from "../testUtils.js";
 import type { GameState } from "../types.js";
 import { bankruptcyCreditor } from "./debt.js";
@@ -107,7 +107,7 @@ describe("a player who owes no player", () => {
     expect(after.debts).toEqual([]);
   });
 
-  it("loses their jail cards to the decks", () => {
+  it("loses their jail cards: cancelled, they are back from the deck's next round", () => {
     const game = newGame(3);
     game.players[0]!.jailCards = ["chance"];
     game.decks.chance = game.decks.chance.filter((id) => id !== JAIL_CARD_ID.chance);
@@ -115,8 +115,8 @@ describe("a player who owes no player", () => {
     const { state } = play(game, declare);
 
     expect(state.players[0]!.jailCards).toEqual([]);
-    expect(state.decks.chance).toHaveLength(CARDS.chance.length);
-    expect(state.decks.chance.at(-1)).toBe(JAIL_CARD_ID.chance);
+    expect(state.decks.chance).toEqual(game.decks.chance);
+    expect(state.decks.chance).not.toContain(JAIL_CARD_ID.chance);
   });
 
   it("may declare it while a buy choice waits: the tile stays unsold", () => {

@@ -6,8 +6,8 @@ import {
   MIN_PLAYERS,
   type GameSettings,
 } from "./config.js";
-import { CARDS, type CardDeck } from "./cards.js";
-import { randomSeed, seedRng, shuffle } from "./rng.js";
+import { freshDeck } from "./cards.js";
+import { randomSeed, seedRng } from "./rng.js";
 import { recordChances } from "./rules/winning.js";
 import type { GameState, PlayerId, PropertyState } from "./types.js";
 
@@ -51,10 +51,8 @@ export function createGame({ players, settings: overrides, seed = randomSeed() }
     }
   }
 
-  // One generator for the whole game: shuffle the decks with it first.
-  const random = { rng: seedRng(seed) };
-  const cardIds = (deck: CardDeck) => CARDS[deck].map((_, id) => id);
-  const decks = { chance: shuffle(cardIds("chance"), random), chest: shuffle(cardIds("chest"), random) };
+  // Nothing is shuffled: a card is picked from its deck when it is drawn.
+  const decks = { chance: freshDeck("chance"), chest: freshDeck("chest") };
 
   const game: GameState = {
     status: "playing",
@@ -82,7 +80,7 @@ export function createGame({ players, settings: overrides, seed = randomSeed() }
     winnerId: null,
     outOrder: [],
     history: [],
-    rng: random.rng,
+    rng: seedRng(seed),
     decks,
   };
   recordChances(game);

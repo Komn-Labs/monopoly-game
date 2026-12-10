@@ -100,7 +100,7 @@ describe("paying the fine", () => {
 });
 
 describe("using a jail card", () => {
-  it("frees the player, returns the card to the bottom of its deck and passes the turn", () => {
+  it("frees the player and passes the turn; the card counts as drawn until its deck's next round", () => {
     const game = p1InJail((g) => {
       g.players[0]!.jailCards = ["chest"];
       g.decks.chest = g.decks.chest.filter((id) => id !== JAIL_CARD_ID.chest);
@@ -108,8 +108,8 @@ describe("using a jail card", () => {
     const { state, events } = play(game, "useJailCard");
 
     expect(state.players[0]).toMatchObject({ inJail: false, jailCards: [], cash: 1500, position: JAIL_INDEX });
-    expect(state.decks.chest).toHaveLength(16);
-    expect(state.decks.chest.at(-1)).toBe(JAIL_CARD_ID.chest);
+    expect(state.decks.chest).toEqual(game.decks.chest);
+    expect(state.decks.chest).not.toContain(JAIL_CARD_ID.chest);
     expect(state.currentPlayerIndex).toBe(1);
     expect(events).toEqual([
       { type: "leftJail", playerId: "p1", how: "usedCard" },

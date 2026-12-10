@@ -32,7 +32,7 @@ const landOnRent = (state: GameState) => play(withRolls(own(state, "p2", CLAYTON
 function draw(state: GameState, deck: CardDeck, kind: CardEffect["kind"]): { state: GameState; events: GameEvent[] } {
   const draft = structuredCopy(state);
   const id = CARDS[deck].findIndex((card) => card.effect.kind === kind);
-  draft.decks[deck] = [id, ...draft.decks[deck].filter((other) => other !== id)];
+  draft.decks[deck] = [id];
   const events = drawCard(draft, draft.players[draft.currentPlayerIndex]!, deck, () => []);
   return { state: draft, events };
 }

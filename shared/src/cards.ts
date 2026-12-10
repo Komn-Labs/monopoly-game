@@ -86,3 +86,11 @@ export const JAIL_CARD_ID: Record<CardDeck, number> = {
   chance: CARDS.chance.findIndex((card) => card.effect.kind === "jailCard"),
   chest: CARDS.chest.findIndex((card) => card.effect.kind === "jailCard"),
 };
+
+/**
+ * A full deck at the start of a round: every card id, lowest first, except a
+ * jail card a player holds. A card is then picked at random as it is drawn.
+ */
+export function freshDeck(deck: CardDeck, heldJailCard = false): number[] {
+  return CARDS[deck].map((_, id) => id).filter((id) => !(heldJailCard && id === JAIL_CARD_ID[deck]));
+}

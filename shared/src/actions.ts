@@ -219,7 +219,8 @@ export type GameEvent =
   /**
    * The player left the game. Their `tiles` went to `creditorId` (mortgages
    * kept), or with null back to the bank, unowned and with no houses. Their
-   * jail cards went back to the decks, and debts from and to them are gone.
+   * jail cards are cancelled (back in the decks from their next round), and
+   * debts from and to them are gone.
    */
   | { type: "wentBankrupt"; playerId: PlayerId; creditorId: PlayerId | null; tiles: number[] }
   /**

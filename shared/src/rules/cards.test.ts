@@ -13,6 +13,9 @@ import {
   type GameState,
 } from "../index.js";
 import { atStage, newGame, play, withRolls, turnActions } from "../testUtils.js";
+import { clonePlain } from "../clone.js";
+import { seedRng } from "../rng.js";
+import { drawCard } from "./drawCard.js";
 
 const SURPRISE_AT_7 = 7; // reached from Start with [3, 4]
 const TREASURE_AT_17 = 17; // reached from 10 with [3, 4]
@@ -26,9 +29,9 @@ function cardId(deck: CardDeck, match: (effect: CardEffect) => boolean): number 
 
 const byText = (deck: CardDeck, text: string) => CARDS[deck].findIndex((card) => card.text.includes(text));
 
-/** Put a card on top of its deck. Changes `game`. */
+/** Make a card the only one left in its deck, so it is the next drawn. Changes `game`. */
 function stack(game: GameState, deck: CardDeck, id: number): GameState {
-  game.decks[deck] = [id, ...game.decks[deck].filter((other) => other !== id)];
+  game.decks[deck] = [id];
   return game;
 }
 
@@ -71,14 +74,88 @@ describe("the card decks", () => {
   });
 });
 
+/** p1 draws from `deck` `times` times in a row, straight from the rule; returns the cards drawn. */
+function drawMany(game: GameState, deck: CardDeck, times: number): number[] {
+  const drawn: number[] = [];
+  for (let i = 0; i < times; i++) {
+    const draft = clonePlain(game);
+    const event = drawCard(draft, draft.players[0]!, deck, () => []).find((e) => e.type === "drewCard");
+    if (event?.type !== "drewCard") throw new Error("No card drawn");
+    drawn.push(event.cardId);
+    Object.assign(game, { decks: draft.decks, rng: draft.rng, players: draft.players });
+    // Keep the test about the deck: whatever the card did, p1 holds no jail card unless the test says so.
+    game.players[0]!.jailCards = [];
+  }
+  return drawn;
+}
+
+const allIds = Array.from({ length: 16 }, (_, id) => id);
+
+describe("a deck's rounds", () => {
+  it.each(CARD_DECKS)("%s: a round draws every card once, in an order nobody can know from the deck", (deck) => {
+    const game = newGame(2);
+    const round = drawMany(game, deck, 16);
+
+    expect([...round].sort((a, b) => a - b)).toEqual(allIds);
+    expect(round).not.toEqual(allIds);
+    expect(game.decks[deck]).toEqual([]);
+  });
+
+  it("the cards picked come from the game's generator", () => {
+    const one = newGame(2);
+    const two = newGame(2);
+    two.rng = seedRng("another seed");
+
+    expect(drawMany(clonePlain(one), "chance", 8)).toEqual(drawMany(clonePlain(one), "chance", 8));
+    expect(drawMany(one, "chance", 8)).not.toEqual(drawMany(two, "chance", 8));
+  });
+
+  it("removes the card drawn and keeps the rest lowest first", () => {
+    const game = newGame(2);
+    const [first] = drawMany(game, "chest", 1);
+
+    expect(game.decks.chest).toEqual(allIds.filter((id) => id !== first));
+  });
+
+  it("starts a new round with every card once all are drawn", () => {
+    const game = newGame(2);
+    drawMany(game, "chance", 16);
+    const next = drawMany(game, "chance", 1)[0]!;
+
+    expect(game.decks.chance).toEqual(allIds.filter((id) => id !== next));
+  });
+
+  it("a new round leaves out a jail card a player holds, so it can't be drawn twice", () => {
+    const game = newGame(2);
+    game.decks.chest = [];
+    game.players[1]!.jailCards = ["chest"];
+    const round = drawMany(game, "chest", 15);
+
+    expect(round).not.toContain(JAIL_CARD_ID.chest);
+    expect([...round].sort((a, b) => a - b)).toEqual(allIds.filter((id) => id !== JAIL_CARD_ID.chest));
+  });
+
+  it("a used jail card is back in the next round", () => {
+    const game = newGame(2);
+    game.decks.chance = [];
+    game.players[1]!.jailCards = ["chance"];
+    drawMany(game, "chance", 1);
+    game.players[1]!.jailCards = []; // used
+    drawMany(game, "chance", 14);
+    const next = drawMany(game, "chance", 16);
+
+    expect(next).toContain(JAIL_CARD_ID.chance);
+  });
+});
+
 describe("drawing a card", () => {
-  it("takes the top card, applies it, and puts it at the bottom", () => {
+  it("takes a card left in the deck, applies it, and counts it as drawn", () => {
     const id = byText("chance", "bike-sharing");
     const { state, events } = draw("chance", id);
 
     expect(state.players[0]!.position).toBe(SURPRISE_AT_7);
-    expect(state.decks.chance).toHaveLength(16);
-    expect(state.decks.chance.at(-1)).toBe(id);
+    // It was the last card of the round: the next draw starts a new one.
+    expect(state.decks.chance).toEqual([]);
     expect(events.slice(2)).toEqual([
       { type: "drewCard", playerId: "p1", deck: "chance", cardId: id },
       { type: "payment", from: "bank", to: "p1", amount: 50, reason: "card" },
@@ -189,7 +266,6 @@ describe("card effects", () => {
     const { state } = draw("chance", JAIL_CARD_ID.chance);
 
     expect(state.players[0]!.jailCards).toEqual(["chance"]);
-    expect(state.decks.chance).toHaveLength(15);
     expect(state.decks.chance).not.toContain(JAIL_CARD_ID.chance);
 
     // Later, p1 is in jail at the start of a turn and uses the card.
@@ -198,8 +274,8 @@ describe("card effects", () => {
     const used = play(jailed, "useJailCard").state;
 
     expect(used.players[0]).toMatchObject({ inJail: false, jailCards: [] });
-    expect(used.decks.chance).toHaveLength(16);
-    expect(used.decks.chance.at(-1)).toBe(JAIL_CARD_ID.chance);
+    // Used, it counts as drawn: it is back from the deck's next round.
+    expect(used.decks.chance).toEqual(state.decks.chance);
   });
 
   it("collectFromEach: every other player still in the game pays", () => {

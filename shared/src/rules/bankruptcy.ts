@@ -4,7 +4,6 @@
  * mortgage. The last player left wins.
  */
 import type { GameEvent } from "../actions.js";
-import { JAIL_CARD_ID } from "../cards.js";
 import { activePlayers, getPlayer, ownedTiles } from "../selectors.js";
 import type { GameState, Player } from "../types.js";
 import { bankruptcyCreditor, canRaiseMoney } from "./debt.js";
@@ -27,7 +26,7 @@ export function checkBankruptcy(state: GameState, player: Player): string | null
  * Take `player` (whose turn it is) out of the game. Owing a player, their
  * property goes to that player, mortgages and all; otherwise it goes back to
  * the bank, free to be bought again. Their cash goes to the bank, their jail
- * cards back to the decks, and debts from and to them are struck off. Then the
+ * cards are cancelled (counted as drawn, back from the deck's next round), and debts from and to them are struck off. Then the
  * turn passes, or with one player left the game ends. Call only after
  * `checkBankruptcy` passes. Changes `draft`.
  */
@@ -42,7 +41,6 @@ export function declareBankruptcy(draft: GameState, player: Player): GameEvent[]
     // An unowned tile has no mortgage and no houses.
     if (!creditorId) Object.assign(property, { buildings: 0, mortgaged: false });
   }
-  for (const deck of player.jailCards) draft.decks[deck].push(JAIL_CARD_ID[deck]);
   Object.assign(player, { bankrupt: true, jailCards: [], inJail: false, jailTurns: 0, onHoliday: false, incomeThisRound: 0 });
   draft.outOrder.push(player.id);
   draft.debts = draft.debts.filter((debt) => debt.from !== player.id && debt.to !== player.id);

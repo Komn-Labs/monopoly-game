@@ -93,11 +93,9 @@ GameState
 ├── winnerId             the winner once `status` is "finished": the last player left, or the richest at the turn limit (else null)
 ├── outOrder[]           bankrupt players, the first to go out first
 ├── history[]            win chances per turn: turn, chances[] (0–1, in player order)
-├── rng      SECRET      random generator state (dice and shuffles)
-└── decks    SECRET      card ids in draw order, per deck
-                         (today; for online play these go: dice come from the
-                         server's random value and a card is picked when drawn,
-                         ROADMAP 6.2b and SPEC.md Part 2, C)
+├── rng      SECRET      random generator state (dice and card picks); online (6.3) dice and
+│                        picks come from the server's random value instead (SPEC.md Part 2, C)
+└── decks                per deck, the card ids not yet drawn this round, lowest first
 ```
 
 `turn.stage` is what the game is waiting for:
@@ -166,8 +164,8 @@ nobody.
 `declareBankruptcy` is open to the player on turn, outside auctions, while at
 least two are left; one who owes a player only once `canRaiseMoney` is false.
 The tiles go to `bankruptcyCreditor` (the player owed longest) with their
-mortgages, or to the bank, cleared. Cash goes to the bank, jail cards to the
-decks, debts from and to the player are struck off, a `wentBankrupt` event
+mortgages, or to the bank, cleared. Cash goes to the bank, jail cards are
+cancelled (back from their deck's next round), debts from and to the player are struck off, a `wentBankrupt` event
 says so and the turn passes. Bankrupt players stay in `players`, skipped by
 turns, rent, cards, trades and auctions.
 
@@ -295,11 +293,14 @@ simulation test checks this after every action.
 ## Randomness
 
 - `createGame({ seed })` seeds the generator (`shared/src/rng.ts`, sfc32,
-  128-bit state). Creating the game shuffles both card decks with it; after
-  that it rolls every dice.
+  128-bit state). It rolls every dice and picks every card.
 - Same seed + same actions = the same game, exactly. Without a seed, a random one is used.
-- Drawn cards go to the bottom of their deck. A held jail card is out of its
-  deck until used, then goes to the bottom.
+- Nothing is shuffled. A deck (`state.decks`) holds the cards not yet drawn
+  this round; `drawCard` picks one of them with the generator. When none are
+  left, the next draw starts a new round with every card except a jail card a
+  player holds (`freshDeck`). A used or cancelled jail card counts as drawn
+  until then. So the deck tells which cards are left, never which comes next
+  (SPEC.md Part 2, C).
 
 ## The local game screen (client)
 

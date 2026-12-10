@@ -143,15 +143,17 @@ export interface GameState {
   /** One point when the game is created, one at each turn's start and one when it ends. */
   history: ChancePoint[];
   /**
-   * The game's random number generator (dice, card shuffles).
+   * The game's random number generator (dice, card picks).
    * SECRET: anyone who sees it can predict every future roll. The server must
    * remove it before sending the state to players.
    */
   rng: RngState;
   /**
-   * Card ids (positions in `CARDS[deck]`) in draw order: the first is drawn
-   * next, and drawn cards go to the bottom. A held jail card is out of its deck.
-   * SECRET for the same reason as `rng`: it reveals the next cards.
+   * Per deck, the card ids (positions in `CARDS[deck]`) not yet drawn this
+   * round, lowest first. A card is picked from them at random as it is drawn;
+   * when none are left, the next draw starts a new round with every card
+   * except a held jail card. Not secret: it tells which cards are left, not
+   * which comes next.
    */
   decks: Record<CardDeck, number[]>;
 }

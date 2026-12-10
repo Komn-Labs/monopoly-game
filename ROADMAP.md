@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 10 December 2026.* **47 of 73 steps done.**
+*Updated 10 December 2026.* **48 of 73 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -125,10 +125,13 @@ How we get from today's board demo to a finished online multiplayer game.
   Socket.IO (6.3). On 10 December the owner decided how rooms, watching,
   leaving and idle players work (SPEC.md Part 2, C2); that added steps 6.1b and
   6.2b and changed 6.5, 6.6, 6.7 and 6.9. The messages for watching, public and
-  private rooms and the room list come with 6.1b.
-- 🔜 **Next: Phase 6, online multiplayer**, built by a second developer: **6.2b**
-  (cards picked when drawn) and **6.1b** (room kinds), then **6.3** (server
-  passes moves); read SPEC.md Part 2 first.
+  private rooms and the room list come with 6.1b. **6.2b** done: a card is now
+  picked at random, with the game's generator, from the cards of its deck not
+  yet drawn, so no browser can know the next one; a held jail card is left out
+  until it is used.
+- 🔜 **Next: Phase 6, online multiplayer**, built by a second developer:
+  **6.1b** (room kinds), then **6.3** (server passes moves); read SPEC.md Part 2
+  first.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -195,7 +198,7 @@ with Play again, Change players and Look at the board.
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
 | 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
-| 6 | Online multiplayer | L | 2 / 11 | Friends play on different computers |
+| 6 | Online multiplayer | L | 3 / 11 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
 | 8 | Polish | M | 0 / 6 | Looks and feels finished |
 | 9 | Launch | S | 0 / 5 | Live on the internet |
@@ -274,6 +277,8 @@ with Play again, Change players and Look at the board.
     get or pay money, move to a tile, move back, go to jail, keep-a-jail-card,
     pay or collect from each player, repairs per building. Decks are shuffled
     with the seed; a drawn card goes to the bottom, so a deck never runs out.
+    *Changed before 6.3 (SPEC.md Part 2, C):* nothing is shuffled; a card is
+    picked at random as it is drawn, from the cards not yet drawn this round.
   - Achieve: every effect type has a test.
 
 **Phase done when:**
@@ -1106,7 +1111,8 @@ with Play again, Change players and Look at the board.
     - Owing no player (nothing, or only the bank or pot): any time, even with
       property. The properties become unowned, with no houses or mortgages,
       free to be bought again. Any cash goes to the bank.
-    - Jail cards are cancelled (back to their decks). The turn passes on.
+    - Jail cards are cancelled (back to their decks; since 6.3, from the
+      deck's next round). The turn passes on.
     - Chosen while building, for the owner to confirm: with several players
       owed, the one owed longest gets the property; debts **to** the player
       who leaves are struck off; the last player left can't declare.
@@ -1256,15 +1262,23 @@ with Play again, Change players and Look at the board.
       in the message don't compile; `npm run typecheck` runs them. Nothing is
       wired to sockets yet beyond `ping` (6.3).
   - Achieve: client and server can't send each other wrong messages without a type error.
-- [ ] **6.2b Cards are picked when drawn (engine)** (added 10 December, decided by the owner)
+- [x] **6.2b Cards are picked when drawn (engine)** (added 10 December, decided by the owner)
   - Build: no shuffled deck in the state. A card is picked at the moment it is
     drawn, from the cards of that deck not yet drawn; when all are drawn, start
     again. A jail card a player holds can't be drawn; once used it counts as
-    drawn (proposed). One-screen play uses the same rule, picking from the
-    game's seed.
-  - How: `state.decks` goes away; the pick uses `state.rng` locally and the
-    move's random value online. Needs a higher `SAVE_VERSION`, new tests, and
-    the game checker's deck checks changed (`checkState`).
+    drawn. One-screen play uses the same rule, picking from the game's seed.
+  - How:
+    - `drawCard` picks a card with the game's generator from `state.decks[deck]`,
+      the cards not yet drawn this round (lowest first). When none are left,
+      the next draw starts a new round with every card except a jail card a
+      player holds (`freshDeck` in `cards.ts`). A used or cancelled jail card
+      counts as drawn, so it is back from the next round. `createGame` no
+      longer shuffles, so the same seed gives a different game than before.
+    - The state's shape is unchanged (`decks` now holds the cards left), so
+      `SAVE_VERSION` stays 5: an old saved deck is read as the cards left.
+    - The game checker follows each deck draw by draw (`checkDraws`), requires
+      each deck to be distinct card ids without a held jail card, and requires
+      new rounds, with and without a held jail card, in its random games.
   - Achieve: no browser can know the next card; a game still replays exactly
     from its seed; `npm run check:pr` passes.
 - [ ] **6.3 Server passes moves** (see SPEC.md Part 2, C)
@@ -1273,8 +1287,9 @@ with Play again, Change players and Look at the board.
     everyone in the room, including the sender. Every browser applies the moves
     in order with `applyAction`. The server never runs the rules.
   - How: dice come from the move's random value (proposed), and a card is picked
-    when it is drawn instead of from a shuffled deck (decided; step 6.2b comes
-    first), so no browser can predict either.
+    when it is drawn instead of from a shuffled deck (done in 6.2b), so no
+    browser can predict either. Until this step the dice and card picks still
+    come from the game's own generator in every browser.
   - Achieve: all browsers show the same game after every move (an automatic
     test); a move by the wrong player or at the wrong time is rejected by every
     browser and changes nothing.
@@ -1436,6 +1451,7 @@ These are the defaults we plan to use. The ones marked *setting* can be changed 
 | Three doubles in a row | Go to jail |
 | Can't afford a payment | Pay what you have and owe the rest (shown below $0); raise it on your own turn before playing on, by selling houses, mortgaging or trading. Money you receive goes to the debt first. Or declare bankruptcy |
 | Bankruptcy | On your own turn. Owing a player: only with nothing left to sell or mortgage, and that player gets your properties (mortgages stay). Otherwise at any time: properties become unowned. Jail cards are cancelled |
+| Cards | Picked at random as they are drawn, from the cards of that deck not yet drawn; once all are drawn, a new round starts. A held jail card can't be drawn; used or cancelled, it is back from the next round |
 | Winning | The last player left wins, even while owing. No turn or time limit |
 | Building | Even building across a set; limit on total houses and hotels: off |
 | Mortgage | Get 50% of the price; pay back 55% |
