@@ -1267,6 +1267,18 @@ with Play again, Change players and Look at the board.
       player it is made to, who alone sees Accept, Change and Decline, and
       only its sender sees cancel and Withdraw. The engine still decides what
       is allowed. Local play is unchanged.
+    - **Part 2, the online game:** the playback moved out of `useLocalGame`
+      into `usePlayback`, which plays moves one after another, so moves can
+      arrive while one is still playing. `useOnlineGame` gives the game
+      screen the same `GamePlaying` as the local game, with `me` set: it
+      starts the game from `game:started`, applies each `game:move` in order
+      (`receiveMove`: a missing or repeated move stops the game with a
+      message) and sends this player's moves (the rules are asked first, to
+      explain a refusal at once). Online there is no seed and no "Play
+      again". The host's browser closes auctions when the countdown ends
+      (SPEC.md Part 2, G1 is still open). `?online` opens a plain page to
+      create or join a room and wait for the host (until Phase 7); the setup
+      screen links to it. Refreshing loses the seat until 6.5.
   - Achieve: the same screens work for local and online games.
 - [ ] **6.5 Reconnect**
   - Build: a player token saved in the browser; rejoin your seat after a refresh
