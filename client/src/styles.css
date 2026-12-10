@@ -2475,6 +2475,11 @@ button.chip:focus-visible {
   gap: 10px;
 }
 
+.results__reason {
+  margin: -4px 0 12px;
+  opacity: 0.85;
+}
+
 .results__buttons {
   display: flex;
   flex-wrap: wrap;

@@ -4,6 +4,7 @@
  */
 import type { GameEvent } from "../actions.js";
 import { BOARD, isOwnable, mortgageValue } from "../board.js";
+import { TURN_LIMIT_PER_PLAYER } from "../config.js";
 import { activePlayers, ownedTiles } from "../selectors.js";
 import type { GameState, Player, PlayerId } from "../types.js";
 import { amountOwed } from "./debt.js";
@@ -79,8 +80,38 @@ export function endGame(draft: GameState, winner: Player): GameEvent[] {
   return [{ type: "gameOver", winnerId: winner.id }];
 }
 
-/** Once the game is over, the players from 1st to last (the last to go out is 2nd); null before. */
+/** The turn the game ends on, if nobody has won before: the limit for each player who started, times how many started. */
+export function turnLimit(state: GameState): number {
+  return TURN_LIMIT_PER_PLAYER * state.players.length;
+}
+
+/**
+ * The players still in the game, richest first: by total value, then by cash,
+ * then the one who sits first in turn order.
+ */
+export function rankByWealth(state: GameState): Player[] {
+  return [...activePlayers(state)].sort(
+    (a, b) => totalValue(state, b.id) - totalValue(state, a.id) || b.cash - a.cash,
+  );
+}
+
+/**
+ * The turn limit is reached: the richest player in the game wins. Called by
+ * `endTurn` when the last turn is over. Changes `draft` in place.
+ */
+export function endByTurnLimit(draft: GameState): GameEvent[] {
+  const turns = draft.turn.number;
+  return [{ type: "turnLimitReached", turns }, ...endGame(draft, rankByWealth(draft)[0]!)];
+}
+
+/**
+ * Once the game is over, the players from 1st to last; null before. After a
+ * win by the last player left, the last to go out is 2nd. After the turn
+ * limit, the others still in the game come next, richest first, then those who
+ * went out, the last to go out first.
+ */
 export function finalPlaces(state: GameState): PlayerId[] | null {
   if (state.status !== "finished" || !state.winnerId) return null;
-  return [state.winnerId, ...[...state.outOrder].reverse()];
+  const stillIn = rankByWealth(state).map((p) => p.id);
+  return [state.winnerId, ...stillIn.filter((id) => id !== state.winnerId), ...[...state.outOrder].reverse()];
 }

@@ -28,6 +28,7 @@ server/  @game/server  Express + Socket.IO (port 3001); rooms, and relays moves 
 `npm run dev` (server and client) · `npm test` · `npm run typecheck` · `npm run build`
 · `npm run check:rules` · `npm run check:games` (the game checker, below)
 · `npm run check:full` (100 games to a winner, about 3½ minutes)
+· `npm run check:browser` (a real game on the real page) · `npm run check:pr` (all of it, see below)
 
 Node 24. There is no linter; `npm run typecheck` is the static check.
 
@@ -92,6 +93,30 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
 5. Tick the step in ROADMAP.md and update "Where we are now".
 6. Commit and open a pull request (see "Git and pull requests").
 
+## Before a pull request is merged: `npm run check:pr`
+
+One command runs everything a pull request must pass and prints a table of
+what passed: project rules, typecheck, tests, build, the game check, 100 full
+games to a winner, and the browser check (about 4 minutes; `--quick` is about
+1 and is for working, not for merging). CI runs the same checks as separate
+jobs ("Typecheck, test and build", "Project rules", "Full games to a winner",
+"Browser check"); all of them must pass before the merge button works.
+
+`npm run check:browser` builds the page, starts the real server, opens headless
+Chrome and plays a real game by pressing the buttons a player would, for 90 s.
+It fails on any console error or script error, a game that stops moving, a
+saved game that breaks the engine's state rules (the same `checkState` as the
+game checker), money on a player's card that differs from the engine's, and a
+reload that doesn't bring back the same game. It uses `CHROME_PATH`, any Chrome
+on the path, or the cached Playwright one. When the browser check shows
+something, `--keep` leaves its screenshots in a scratch folder.
+
+A step that changes what the page shows or how a player plays should keep the
+browser check passing; if the buttons it presses change (`PLAY_STEP` in
+`scripts/check-browser.ts`), update it. **Phase 6 adds an online check** to
+`scripts/check-pr.ts` and the workflow: several browsers in one room must show
+the same game after every move (SPEC.md Part 2, H).
+
 ## The game checker and the pre-commit hook
 
 `npm run check:games` plays whole random games (2–6 players, house rules, games
@@ -106,8 +131,9 @@ every feature, `--only "colour sets"` runs some games.
 
 `npm run check:full` (`--full 100`) plays full games instead, from an ordinary
 start until someone wins; a game with no winner is a problem. Their players play
-to win and never give up. Neither the hook nor CI runs it: run it after changing
-rules about money, rent, building, debts, bankruptcy or winning.
+to win and never give up. The hook doesn't run it; CI does (job "Full games to a winner"). Run it
+before pushing a change to rules about money, rent, building, debts,
+bankruptcy or winning.
 
 A **pre-commit hook** (`.githooks/pre-commit`) runs the project rules,
 typecheck, tests and the game check, about 30 s, and stops the commit if any

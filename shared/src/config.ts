@@ -47,6 +47,15 @@ export const PLAYER_COLORS: readonly PlayerColor[] = [
 
 export const JAIL_FINE = 50;
 
+/**
+ * A game is played for at most this many turns for each player who started
+ * it (a game of 4 lasts 800 turns). Then it ends and the richest player wins.
+ * It is there to end a game nobody can lose: two players with hotels on every
+ * tile, each with more money than the other can ever take. Games that end
+ * normally take far fewer (tune after playtests).
+ */
+export const TURN_LIMIT_PER_PLAYER = 200;
+
 /** The lowest first bid in an auction. */
 export const AUCTION_MIN_BID = 2;
 /** Each bid must beat the highest bid by at least this much. */
