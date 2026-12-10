@@ -95,6 +95,7 @@ describe("nextStep", () => {
     const info = taxInfoLines(200, 10).map((l) => l.text);
     expect(info[0]).toBe("10% of all the money you received since the end of your last turn.");
     expect(info.at(-1)).toBe("10% costs less than $200 if you received less than $2,000.");
+    expect(info.join(" ")).toContain("starting money");
     expect(info.join(" ")).not.toContain("$480");
   });
 

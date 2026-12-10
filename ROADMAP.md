@@ -1499,7 +1499,7 @@ These are the defaults we plan to use. The ones marked *setting* can be changed 
 | Starting cash | $1500 *(setting)* |
 | Players | 2–6 *(setting)* |
 | Pass Start | +$200; landing exactly on Start +$300 |
-| Income Tax | $200 or 10% (rounded down) of the money received since the end of the player's last turn (not mortgage loans), the player's choice; Luxury Tax $100 |
+| Income Tax | $200 or 10% (rounded down) of the money received since the end of the player's last turn (not mortgage loans or trades), the player's choice. In a player's first round the starting money counts as received (decided 10 December: it is earned at the start; after the first turn it is an asset, and money held is never taxed). Luxury Tax $100 |
 | Holiday | Ends the turn; the player misses their next turn, unless they arrived on doubles (then only the extra roll is lost) |
 | Declined property | Goes to auction *(setting)*: bids of at least $2, then at least $2 more than the highest; no bids means the bank keeps it; with auctions on there is no "don't buy" |
 | Full colour set | Double base rent *(setting)*; still counts if a tile in the set is mortgaged |

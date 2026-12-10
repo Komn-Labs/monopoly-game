@@ -811,7 +811,8 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
   let state = startGame(plan);
   const choices = { rng: seedRng(`${plan.seed}/choices`) };
   // The checker's own count of each player's income this round, from the payments.
-  const income = new Map(state.players.map((p) => [p.id, 0]));
+  // Each player's first round counts the starting money as earned.
+  const income = new Map(state.players.map((p) => [p.id, state.settings.startingCash]));
   const run: GameRun = { plan, state, steps: [], seen: new Map(), problems: [] };
   let refusedInARow = 0;
   const fail = (step: Step | null, message: string) =>
