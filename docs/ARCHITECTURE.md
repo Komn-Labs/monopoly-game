@@ -1,6 +1,6 @@
 # How the system works
 
-The state of the code during Phase 5 (game engine done, the browser runs it
+The state of the code after Phase 5 (game engine done, the browser runs it
 for local play; auctions, trading, debts, bankruptcy, winning and the results
 page work). Update this file when the design changes.
 
