@@ -27,7 +27,7 @@ export function LobbyScreen({ lobby }: { lobby: OnlineLobby }) {
       setSending(false);
     }
   };
-  const disabled = sending || !lobby.connected;
+  const disabled = sending || !lobby.connected || lobby.comingBack;
 
   return (
     <main className="app">
@@ -35,7 +35,7 @@ export function LobbyScreen({ lobby }: { lobby: OnlineLobby }) {
         <div className="setup online">
           <h1 className="board__title">Board Game</h1>
           <h2 className="setup__heading">Play online</h2>
-          <p className="online__note">A first version: refreshing the page loses your seat.</p>
+          {lobby.comingBack && <p className="online__note">Getting back to your game…</p>}
 
           <label className="online__field">
             Your name
@@ -90,6 +90,24 @@ export function LobbyScreen({ lobby }: { lobby: OnlineLobby }) {
   );
 }
 
+/** The server runs another version of the game: everyone in a room must run the same rules. */
+export function OutdatedScreen() {
+  return (
+    <main className="app">
+      <Board players={[]}>
+        <div className="setup online">
+          <h1 className="board__title">Board Game</h1>
+          <h2 className="setup__heading">A new version is out</h2>
+          <p className="online__note">The game has been updated. Reload the page to play with everyone else.</p>
+          <button type="button" className="roll-button" onClick={() => window.location.reload()}>
+            Reload
+          </button>
+        </div>
+      </Board>
+    </main>
+  );
+}
+
 export function WaitingScreen({ waiting }: { waiting: OnlineWaiting }) {
   const { room, me } = waiting;
   const isHost = room.hostId === me;
@@ -113,6 +131,7 @@ export function WaitingScreen({ waiting }: { waiting: OnlineWaiting }) {
                   {seat.name}
                   {seat.id === me && " (you)"}
                   {seat.id === room.hostId && " · host"}
+                  {room.away.includes(seat.id) && " · connection lost"}
                 </span>
               </li>
             ))}

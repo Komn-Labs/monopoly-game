@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+import { applyMove, startOnlineGame, type GameSoFar, type GameStart, type Move } from "@game/shared";
+import {
+  SESSION_KEY,
+  clearSession,
+  loadSession,
+  replay,
+  restoreAfter,
+  saveSession,
+  type Session,
+  type SessionStorage,
+} from "./onlineSession.js";
+
+const start: GameStart = {
+  seats: [
+    { id: "a", name: "Ann", color: "#f00" },
+    { id: "b", name: "Bob", color: "#00f" },
+  ],
+  settings: {},
+  seed: "room",
+};
+
+/** A plain storage, as `sessionStorage` behaves. */
+function memory(): SessionStorage & { items: Map<string, string> } {
+  const items = new Map<string, string>();
+  return {
+    items,
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => void items.set(key, value),
+    removeItem: (key) => void items.delete(key),
+  };
+}
+
+const session = (game: GameSoFar | null = null): Session => ({
+  room: { code: "KXBWQZ", visibility: "private", maxPlayers: 2, seats: start.seats, hostId: "a", started: game !== null, away: [] },
+  seatId: "b",
+  token: "secret",
+  game,
+});
+
+/** Moves as the server numbers them: Ann rolls, Bob tries to roll out of turn (refused), Ann buys and ends her turn, Bob rolls. */
+const moves: Move[] = [
+  { seq: 1, playerId: "a", action: { type: "roll" }, random: 11 },
+  { seq: 2, playerId: "b", action: { type: "roll" }, random: 12 },
+  { seq: 3, playerId: "a", action: { type: "buy" }, random: 13 },
+  { seq: 4, playerId: "a", action: { type: "endTurn" }, random: 14 },
+  { seq: 5, playerId: "b", action: { type: "roll" }, random: 15 },
+];
+
+describe("the session kept in this tab", () => {
+  it("is saved and read back", () => {
+    const storage = memory();
+    expect(loadSession(storage)).toBeNull();
+    saveSession(storage, session({ start, moves }));
+    expect(loadSession(storage)).toEqual(session({ start, moves }));
+    clearSession(storage);
+    expect(loadSession(storage)).toBeNull();
+  });
+
+  it.each([
+    ["not JSON", "{"],
+    ["not a session", JSON.stringify({ hello: 1 })],
+    ["no token", JSON.stringify({ ...session(), token: 5 })],
+    ["a broken game", JSON.stringify({ ...session(), game: { start } })],
+  ])("is ignored when it is %s", (_name, raw) => {
+    const storage = memory();
+    storage.setItem(SESSION_KEY, raw);
+    expect(loadSession(storage)).toBeNull();
+  });
+
+  it("a full or blocked storage doesn't stop the game", () => {
+    const full: SessionStorage = {
+      ...memory(),
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+    };
+    expect(() => saveSession(full, session())).not.toThrow();
+  });
+});
+
+describe("after the server refuses the token", () => {
+  it("sends the game's copy when the server doesn't know the room or the token (it restarted)", () => {
+    expect(restoreAfter("not-found", session({ start, moves }))).toBe(true);
+    // Another browser opened the room again first, so the room is known but this token isn't yet.
+    expect(restoreAfter("not-in-room", session({ start, moves }))).toBe(true);
+  });
+
+  it("gives up before the game starts, or for any other refusal", () => {
+    expect(restoreAfter("not-found", session())).toBe(false);
+    expect(restoreAfter("not-in-room", session())).toBe(false);
+    expect(restoreAfter("too-many-guesses", session({ start, moves }))).toBe(false);
+  });
+});
+
+describe("replaying a game to come back to it", () => {
+  it("gives the same game as applying each move as it arrived, refused moves included", () => {
+    let state = startOnlineGame(start);
+    for (const move of moves) {
+      const result = applyMove(state, move);
+      if (result.ok) state = result.state;
+    }
+    const { truth, log } = replay({ start, moves }, "b");
+    expect(truth).toEqual({ state, seq: 5 });
+    // The log tells the whole game, newest first, with numbered entries.
+    expect(log.length).toBeGreaterThan(3);
+    expect(log.at(-1)!.turn).toBe(1);
+    expect(log.map((entry) => entry.id)).toEqual(log.map((_, i) => log.length - i));
+    expect(log.some((entry) => entry.text.includes("Ann bought"))).toBe(true);
+    expect(log[0]!.text).toMatch(/^Bob/);
+  });
+
+  it("of a game with no moves yet is the start", () => {
+    const { truth, log } = replay({ start, moves: [] }, "a");
+    expect(truth).toEqual({ state: startOnlineGame(start), seq: 0 });
+    expect(log).toHaveLength(1);
+  });
+
+  it("refuses a game with a move missing", () => {
+    expect(() => replay({ start, moves: [moves[0]!, moves[2]!] }, "a")).toThrow(/Move 3 arrived after move 1/);
+  });
+});

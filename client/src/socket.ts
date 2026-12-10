@@ -1,9 +1,17 @@
 import { useEffect, useState } from "react";
 import { io, type Socket } from "socket.io-client";
-import type { ClientToServerEvents, ServerToClientEvents } from "@game/shared";
+import { DEV_VERSION, type ClientToServerEvents, type ConnectAuth, type ServerToClientEvents } from "@game/shared";
+
+// Set by `vite build` (vite.config.ts); the dev server has none.
+declare const __GAME_VERSION__: string | undefined;
+
+/** This page's game version: a server with other rules refuses it, and the page asks to reload. */
+export const GAME_VERSION = typeof __GAME_VERSION__ === "string" ? __GAME_VERSION__ : DEV_VERSION;
+
+const auth: ConnectAuth = { version: GAME_VERSION };
 
 /** One shared connection to the game server (same origin; Vite proxies it in dev). */
-export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io();
+export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io({ auth });
 
 /** Whether the socket is connected to the server, updated as it connects and drops. */
 export function useServerConnected(): boolean {
