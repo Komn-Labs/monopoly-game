@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { findOffer, type GameAction, type GameState, type PlayerId, type TurnActionType } from "@game/shared";
+import { findOffer, getCurrentPlayer, type GameAction, type GameState, type PlayerId, type TurnActionType } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { AuctionDialog } from "../dialogs/AuctionDialog.js";
 import { BuyDialog } from "../dialogs/BuyDialog.js";
@@ -18,12 +18,16 @@ import { PropertiesPanel } from "../panels/PropertiesPanel.js";
 import { useNewFullSets } from "../game/useNewFullSets.js";
 import { setSoundOn, soundOn } from "../game/sound.js";
 import { useServerConnected } from "../socket.js";
+import { actsAs, offersToAnswer } from "../game/viewer.js";
 import { ResultsScreen } from "./ResultsScreen.js";
 
 export function GameScreen({ game }: { game: LocalGamePlaying }) {
   const connected = useServerConnected();
-  const { state, view, dice, rolling, busy, available, error, seed, card, van, dismissCard, news, dismissNews } = game;
-  const { act, leaveGame, endCelebration } = game;
+  const { state, view, dice, rolling, busy, error, seed, card, van, dismissCard, news, dismissNews } = game;
+  const { me, act, leaveGame, endCelebration } = game;
+  // Whether this screen plays the player whose turn it is (on one screen, always).
+  const myTurn = actsAs(me, getCurrentPlayer(state).id);
+  const available = myTurn ? game.available : [];
   // Once the game is won the results take the board's place, until "Look at the board".
   const [lookingAtBoard, setLookingAtBoard] = useState(false);
   const showResults = state.status === "finished" && !busy && !lookingAtBoard;
@@ -38,14 +42,14 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
   const newSets = useNewFullSets(view);
   const current = view.players[view.currentPlayerIndex];
   // The Buy dialog takes over the buy and decline buttons once the piece has arrived.
-  const buyDialogOpen = !busy && state.turn.stage.type === "awaitingBuyDecision";
+  const buyDialogOpen = !busy && myTurn && state.turn.stage.type === "awaitingBuyDecision";
   // Any player may bid, so the auction window stays up while a bid plays (its buttons wait).
   const auctionOpen = state.turn.stage.type === "auction";
   const onAct = useCallback((type: TurnActionType) => void act(type), [act]);
   const [detailsTile, setDetailsTile] = useState<number | null>(null);
   // The trade builder: who the Trade button was clicked on, while it is open.
   const [tradeWith, setTradeWith] = useState<PlayerId | null>(null);
-  const canTrade = !busy && current !== undefined && canOfferTrade(state, current.id);
+  const canTrade = !busy && myTurn && current !== undefined && canOfferTrade(state, current.id);
   // The window closes by itself once the engine can't take an offer (say, when the turn moves on).
   const tradeOpen = tradeWith !== null && canTrade && current !== undefined;
   const onTileAct = useCallback((action: GameAction) => void act(action), [act]);
@@ -72,9 +76,10 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
 
   // A new or changed offer pops up for the player who must answer, once nothing else is in the way.
   useEffect(() => {
-    const offer = boardClear ? nextPopup(state.offers, poppedUpTo) : undefined;
+    // Only for the player who must answer it.
+    const offer = boardClear ? nextPopup(offersToAnswer(me, state.offers), poppedUpTo) : undefined;
     if (offer) showOffer(offer.id);
-  }, [boardClear, state.offers, poppedUpTo, showOffer]);
+  }, [boardClear, me, state.offers, poppedUpTo, showOffer]);
 
   if (showResults) {
     return (
@@ -125,6 +130,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           onBlocked={onBlocked}
           nudge={nudge}
           onShowResults={() => setLookingAtBoard(false)}
+          waitingFor={myTurn ? null : (current?.name ?? null)}
         />
 
         {error && (
@@ -138,6 +144,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
         {auctionOpen && (
           <AuctionDialog
             state={state}
+            me={me}
             busy={busy}
             countdownMs={AUCTION_MS}
             onBid={(playerId, amount) => void act({ type: "bid", amount }, playerId)}
@@ -163,6 +170,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
             key={openOffer.id}
             state={state}
             offer={openOffer}
+            me={me}
             busy={busy}
             escapeCloses={detailsTile === null}
             onAnswer={(type, playerId) => {
@@ -206,7 +214,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
             tileIndex={detailsTile}
             view={view}
             onClose={() => setDetailsTile(null)}
-            actingPlayerId={current?.id}
+            actingPlayerId={myTurn ? current?.id : undefined}
             busy={busy}
             onAct={onTileAct}
           />
@@ -248,6 +256,7 @@ export function GameScreen({ game }: { game: LocalGamePlaying }) {
           onDismissNews={dismissNews}
           onOpen={showOffer}
           waitReason={auctionOpen ? "Wait for the auction to end" : busy ? "Wait for the move to finish" : null}
+          canWithdraw={(offer) => actsAs(me, offer.from)}
           onWithdraw={(offerId, fromId) => void act({ type: "cancelTrade", offerId }, fromId)}
         />
         {/* The game log is kept (and saved) but shown only on the results page. */}

@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { getPlayer, type GameState, type PlayerId } from "@game/shared";
+import { getPlayer, type GameState, type PlayerId, type TradeOffer } from "@game/shared";
 import { offerText } from "../dialogs/tradeInfo.js";
 
 interface OffersPanelProps {
@@ -11,6 +11,8 @@ interface OffersPanelProps {
   /** Why the buttons wait (events playing, an auction), or null when they work. */
   waitReason: string | null;
   onOpen: (offerId: number) => void;
+  /** Whether this screen may withdraw the offer: it plays the player who made it. */
+  canWithdraw?: (offer: TradeOffer) => boolean;
   onWithdraw: (offerId: number, fromId: PlayerId) => void;
 }
 
@@ -18,7 +20,7 @@ interface OffersPanelProps {
  * Beside the board while play goes on: the trade offers waiting for an answer,
  * each opened again here, and the news of offers that just ended.
  */
-export function OffersPanel({ view, news, onDismissNews, waitReason, onOpen, onWithdraw }: OffersPanelProps) {
+export function OffersPanel({ view, news, onDismissNews, waitReason, onOpen, canWithdraw = () => true, onWithdraw }: OffersPanelProps) {
   if (view.offers.length === 0 && news.length === 0) return null;
   return (
     <section className="offers" aria-labelledby="offers-title">
@@ -58,16 +60,18 @@ export function OffersPanel({ view, news, onDismissNews, waitReason, onOpen, onW
                 >
                   Open
                 </button>
-                <button
-                  type="button"
-                  className="offers__button"
-                  disabled={waitReason !== null}
-                  title={waitReason ?? `Withdraw ${from?.name}'s offer`}
-                  aria-label={`Withdraw ${from?.name}'s offer to ${to?.name}`}
-                  onClick={() => onWithdraw(offer.id, offer.from)}
-                >
-                  Withdraw
-                </button>
+                {canWithdraw(offer) && (
+                  <button
+                    type="button"
+                    className="offers__button"
+                    disabled={waitReason !== null}
+                    title={waitReason ?? `Withdraw ${from?.name}'s offer`}
+                    aria-label={`Withdraw ${from?.name}'s offer to ${to?.name}`}
+                    onClick={() => onWithdraw(offer.id, offer.from)}
+                  >
+                    Withdraw
+                  </button>
+                )}
               </div>
             </li>
           );

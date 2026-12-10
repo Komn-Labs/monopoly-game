@@ -1257,6 +1257,16 @@ with Play again, Change players and Look at the board.
   - Build: a `useOnlineGame` hook that works like `useLocalGame`, so the game
     screens need no changes. Online, a trade offer also shows live who is
     looking at it.
+  - How:
+    - **Part 1, which player am I:** the game gives the screen `me`
+      (`client/src/game/viewer.ts`): null on one screen, where the screen
+      plays every player as before, and one seat online. `actsAs(me, player)`
+      decides whose buttons show: the turn buttons, Buy, trading and the tile
+      buttons only on my turn (others see "Waiting for …"); in an auction I
+      bid only as myself, without "Pass"; an offer pops up only for the
+      player it is made to, who alone sees Accept, Change and Decline, and
+      only its sender sees cancel and Withdraw. The engine still decides what
+      is allowed. Local play is unchanged.
   - Achieve: the same screens work for local and online games.
 - [ ] **6.5 Reconnect**
   - Build: a player token saved in the browser; rejoin your seat after a refresh

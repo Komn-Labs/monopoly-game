@@ -30,6 +30,7 @@ import { addToLog, logEntry, parseLog, startingLog, type LogEntry } from "./log.
 import { startPause, type Pause } from "./pause.js";
 import { vanRoute, type VanState } from "./policeVan.js";
 import { playFanfare, startSiren } from "./sound.js";
+import type { Viewer } from "./viewer.js";
 
 export type { LogEntry } from "./log.js";
 
@@ -167,6 +168,8 @@ export interface LocalGameSetup {
 /** What the game screen needs: a game in progress. */
 export interface LocalGamePlaying {
   status: "playing";
+  /** The player this screen plays: null on one screen, where it plays every player. */
+  me: Viewer;
   /** The engine's state (the truth). */
   state: GameState;
   /** What the players see now; catches up with `state` as events play. */
@@ -433,6 +436,7 @@ export function useLocalGame(): LocalGame {
   const available = busy ? [] : availableActions(state, getCurrentPlayer(state).id).filter(isTurnActionType);
   return {
     status: "playing",
+    me: null,
     state,
     view,
     dice,

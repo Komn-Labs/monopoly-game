@@ -4,10 +4,13 @@ import { GROUP_COLORS, tileIcon } from "../board/theme.js";
 import { formatMoney } from "../game/format.js";
 import { auctionStatus, cannotBid, defaultBidder, initial, nextBidder, quickBids } from "./auctionInfo.js";
 import { TileCard } from "./TileCard.js";
+import type { Viewer } from "../game/viewer.js";
 
 interface AuctionDialogProps {
   /** The engine's state, waiting at an auction. */
   state: GameState;
+  /** The player this screen plays: online they bid only as themselves. Null (one screen): anyone, in turn. */
+  me?: Viewer;
   /** Events are playing: the buttons wait. */
   busy: boolean;
   /** How long without a new bid ends the auction, for the countdown. */
@@ -40,7 +43,7 @@ function useSecondsLeft(round: string, ms: number): number {
  * engine. Each new bid restarts the countdown; when it ends the hook closes
  * the auction.
  */
-export function AuctionDialog({ state, busy, countdownMs, onBid }: AuctionDialogProps) {
+export function AuctionDialog({ state, me = null, busy, countdownMs, onBid }: AuctionDialogProps) {
   const [picked, setPicked] = useState<PlayerId | null>(null);
   const status = auctionStatus(state);
   const highBid = status?.highBid ?? 0;
@@ -59,10 +62,11 @@ export function AuctionDialog({ state, busy, countdownMs, onBid }: AuctionDialog
   if (!status) return null;
   const { tile, minimum } = status;
 
-  // Whoever's bid it is: the player who was passed to, as long as they can still bid; otherwise the next in line.
-  const bidderId = picked && cannotBid(state, picked) === null ? picked : defaultBidder(state);
+  // Online the bidder is this screen's player. On one screen it is whoever's bid it is: the player
+  // who was passed to, as long as they can still bid; otherwise the next in line.
+  const bidderId = me ?? (picked && cannotBid(state, picked) === null ? picked : defaultBidder(state));
   const bidder = state.players.find((p) => p.id === bidderId) ?? null;
-  const afterBidder = bidderId ? nextBidder(state, bidderId) : null;
+  const afterBidder = me === null && bidderId ? nextBidder(state, bidderId) : null;
   const bids = bidder ? quickBids(state, bidder.id) : [];
   const stuck = !bidder ? "Nobody can bid any more" : bids.every((bid) => bid.reason !== null) ? bids[0]?.reason : null;
   const groupColor = tile.type === "property" ? GROUP_COLORS[tile.group] : "#8a93a8";
