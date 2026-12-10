@@ -20,7 +20,7 @@ const game = createGame({
 const html = (connections?: Connections, me: string | null = "b") =>
   renderToStaticMarkup(<PlayerPanel view={game} connections={connections} me={me} />);
 
-const connections = (clock: Connections["clock"], away = ["a"]): Connections => ({ away, clock, extend: () => {} });
+const connections = (clock: Connections["clock"], away = ["a"]): Connections => ({ away, clock, extend: () => {}, kick: null });
 
 describe("a lost connection on a player card", () => {
   it("shows nothing when everyone is connected, or on one screen", () => {
@@ -45,5 +45,36 @@ describe("a lost connection on a player card", () => {
     // Not for the player themselves (their own screen, back in a moment), nor once it is given.
     expect(html(connections(clock), "a")).not.toContain("+1 minute");
     expect(html(connections({ ...clock, canExtend: false }))).not.toContain("+1 minute");
+  });
+});
+
+describe("the vote to kick a player who isn't playing", () => {
+  const kick = (change: Partial<NonNullable<Connections["kick"]>> = {}): Connections => ({
+    ...connections(null, []),
+    kick: { playerId: "a", votes: 1, needed: 2, voted: false, canVote: true, vote: () => {}, ...change },
+  });
+
+  it("shows the count and a Kick button on the player's card", () => {
+    const page = html(kick());
+    expect(page).toContain("Hasn&#x27;t played for a while");
+    expect(page).toContain("1 of 2 agree");
+    expect(page).toContain('aria-label="Kick Ann"');
+  });
+
+  it("has no Kick button for someone who can't vote, or who already has", () => {
+    expect(html(kick({ canVote: false }))).not.toContain("Kick Ann");
+    const voted = html(kick({ canVote: false, voted: true }));
+    expect(voted).not.toContain("Kick Ann");
+    expect(voted).toContain("You voted");
+  });
+
+  it("tells the player on the spot that they can stop it by playing", () => {
+    const page = html(kick({ canVote: false }), "a");
+    expect(page).toContain("play to stop it");
+    expect(page).not.toContain("Kick Ann");
+  });
+
+  it("shows nothing when no vote is open", () => {
+    expect(html(connections(null, []))).not.toContain("agree");
   });
 });

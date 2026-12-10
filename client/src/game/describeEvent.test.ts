@@ -176,11 +176,18 @@ describe("describeEvent", () => {
 
     it("says why the server took a player out, and that their property goes back to the bank", () => {
       const a = state.players[0]!;
-      const removed = (reason: "left" | "disconnected" | "idle", tiles: number[]) => text({ type: "playerRemoved", playerId: a.id, reason, tiles });
+      const removed = (reason: "left" | "disconnected" | "idle" | "kicked", tiles: number[]) => text({ type: "playerRemoved", playerId: a.id, reason, tiles });
 
       expect(removed("left", [])).toBe(`${a.name} left the game`);
       expect(removed("disconnected", [1])).toBe(`${a.name} was removed: not back in time after losing the connection; 1 property goes back to the bank`);
       expect(removed("idle", [1, 3])).toBe(`${a.name} was removed: didn't play in time; 2 properties go back to the bank`);
+      expect(removed("kicked", [])).toBe(`${a.name} was kicked: all the other players agreed`);
+    });
+
+    it("tells of a vote to kick: it opening, and each vote with the count", () => {
+      const [a, b] = state.players;
+      expect(text({ type: "kickOpened", playerId: a!.id })).toBe(`${a!.name} hasn't played for a while: the others can vote to kick them`);
+      expect(text({ type: "kickVoted", voterId: b!.id, targetId: a!.id, votes: 1, needed: 2 })).toBe(`${b!.name} voted to kick ${a!.name} (1 of 2)`);
     });
 
     it("names the winner", () => {

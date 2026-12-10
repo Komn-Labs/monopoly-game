@@ -36,6 +36,7 @@ import {
 import { CARDS, CARD_DECKS, JAIL_CARD_ID, type CardDeck } from "../cards.js";
 import { TURN_LIMIT_PER_PLAYER, type GameSettings } from "../config.js";
 import { REMOVAL_REASONS, SERVER_ID } from "../types.js";
+import { kickVoters, openKickVote } from "../rules/kick.js";
 import { clonePlain } from "../clone.js";
 import { createGame } from "../createGame.js";
 import { nextRandom, seedRng } from "../rng.js";
@@ -78,7 +79,10 @@ const EVENTS: Record<GameEvent["type"], string> = {
   wentOnHoliday: "a player lands on Holiday",
   turnSkipped: "a turn is skipped for a holiday",
   wentBankrupt: "a player goes bankrupt",
-  playerRemoved: "the server takes a player out of an online game",
+  playerRemoved: "a player is taken out of an online game",
+  kickOpened: "the server opens a vote to kick a player who isn't playing",
+  kickVoted: "a player votes to kick the player whose turn it is",
+  kickClosed: "a vote to kick closed because the player played",
   turnLimitReached: "the turn limit ends a game, and the richest player wins",
   gameOver: "a game ends with a winner",
 };
@@ -192,6 +196,9 @@ export const FEATURES: ReadonlyMap<string, string> = new Map([
   ["playerRemoved:ownAuction", "the player whose tile is auctioned removed, which ends the auction"],
   ["playerRemoved:wasOwed", "debts to a removed player being struck off"],
   ["gameOver:afterRemoval", "a game won because the last opponent was removed"],
+  ["playerRemoved:kicked", "a player kicked when every other player agreed"],
+  ["kick:closedByMove", "a vote to kick closed by the player's own move, with votes cast"],
+  ["kick:settledByLeaving", "a vote that became unanimous because a player who hadn't voted left"],
   ["closeAuction:byServer", "the server closing an auction"],
 ]);
 
@@ -277,6 +284,12 @@ const REMOVE_CHANCE = 0.002;
 const RARE_REMOVE_CHANCE = 0.15;
 /** How often the server, not a player, closes an auction that is running. */
 const SERVER_CLOSES_CHANCE = 0.2;
+/** How often the server opens a vote to kick the current player, and how often, while one is open, another player votes. */
+const OPEN_KICK_CHANCE = 0.004;
+/** The same in the games made for kicks. */
+const OFTEN_OPEN_KICK_CHANCE = 0.06;
+const VOTE_KICK_CHANCE = 0.5;
+const LEAVES_BEFORE_VOTING_CHANCE = 0.3;
 
 /** How often a player who could offer a trade actually does (otherwise trades would swamp the games). */
 const TRADE_CHANCE = 0.1;
@@ -528,6 +541,8 @@ export interface GamePlan {
    * didn't play in time), and it often closes auctions (SPEC.md Part 2, C2).
    */
   online?: boolean;
+  /** Online, with the server opening votes to kick far more often, and players more often leaving before they vote. */
+  kicks?: boolean;
   /**
    * The end in sight (two players): the first has no cash, nothing to raise and
    * owes the second, who has no cash either and owes the bank.
@@ -569,6 +584,8 @@ export function standardPlans(seed: string, turns = 400): GamePlan[] {
   for (let n = 1; n <= 2; n++) {
     plans.push({ name: `6 players · broke · online ${n}`, seed, players: 6, turns: Math.min(turns, 50), broke: true, online: true });
   }
+  // Online, with many votes to kick, some of which every other player joins.
+  for (let n = 1; n <= 4; n++) plans.push({ name: `6 players · kicks · online ${n}`, seed, players: 6, turns: Math.min(turns, 60), online: true, kicks: true });
   // The rare cases come at the start of these, so several short games rather than one long one.
   for (let n = 1; n <= BROKE_GAMES; n++) {
     plans.push({ name: `6 players · broke ${n}`, seed, players: 6, turns: Math.min(turns, 50), settings: { holidayPot: true }, broke: true });
@@ -778,7 +795,7 @@ export function randomAction(
  * moments (someone holds the highest bid, or is owed money), and closing a
  * running auction (its countdown ran out).
  */
-function serverStep(state: GameState, random: () => number): Step | null {
+function serverStep(state: GameState, random: () => number, kicks: boolean): Step | null {
   const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
   if (state.status !== "playing") return null;
   const stage = state.turn.stage;
@@ -788,9 +805,27 @@ function serverStep(state: GameState, random: () => number): Step | null {
   if (random() < (rare.length > 0 ? RARE_REMOVE_CHANCE : REMOVE_CHANCE)) {
     const inGame = state.players.filter((p) => !p.bankrupt).map((p) => p.id);
     const playerId = rare.length > 0 && random() < 0.7 ? pick(rare) : pick(inGame);
-    return { playerId: SERVER_ID, action: { type: "removePlayer", playerId, reason: pick(REMOVAL_REASONS) } };
+    return { playerId: SERVER_ID, action: { type: "removePlayer", playerId, reason: pick(REMOVAL_REASONS.filter((r) => r !== "kicked")) } };
   }
   if (stage.type === "auction" && random() < SERVER_CLOSES_CHANCE) return { playerId: SERVER_ID, action: { type: "closeAuction" } };
+  if (stage.type !== "auction") {
+    const kick = openKickVote(state);
+    const current = state.players[state.currentPlayerIndex]!;
+    if (!kick && random() < (kicks ? OFTEN_OPEN_KICK_CHANCE : OPEN_KICK_CHANCE)) return { playerId: SERVER_ID, action: { type: "openKick", playerId: current.id } };
+    // Rarely, the one player who hasn't voted yet leaves: the vote is then unanimous.
+    if (kick && kick.votes.length > 0 && random() < (kicks ? 0.5 : LEAVES_BEFORE_VOTING_CHANCE)) {
+      const waiting = kickVoters(state, kick.playerId).filter((p) => !kick.votes.includes(p.id));
+      if (waiting.length === 1) return { playerId: SERVER_ID, action: { type: "removePlayer", playerId: waiting[0]!.id, reason: "left" } };
+    }
+    // In the games made for kicks, someone who has voted also leaves now and then: their vote must stop counting.
+    if (kicks && kick && kick.votes.length > 0 && random() < 0.1) {
+      return { playerId: SERVER_ID, action: { type: "removePlayer", playerId: pick(kick.votes), reason: "left" } };
+    }
+    if (kick && random() < (kicks ? 0.85 : VOTE_KICK_CHANCE)) {
+      const voters = kickVoters(state, kick.playerId).filter((p) => !kick.votes.includes(p.id));
+      if (voters.length > 0) return { playerId: pick(voters).id, action: { type: "voteKick" } };
+    }
+  }
   return null;
 }
 
@@ -800,9 +835,9 @@ function serverStep(state: GameState, random: () => number): Step | null {
  * then one of their two players answers or withdraws instead. Null when the
  * turn can't move on.
  */
-export function randomStep(state: GameState, random: () => number, toWin = false, online = false): Step | null {
+export function randomStep(state: GameState, random: () => number, toWin = false, online = false, kicks = false): Step | null {
   const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
-  const server = online ? serverStep(state, random) : null;
+  const server = online ? serverStep(state, random, kicks) : null;
   if (server) return server;
 
   const debtorsOffer = mustRaise(state)
@@ -876,7 +911,7 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
   }
 
   while (state.turn.number <= plan.turns && state.status === "playing") {
-    const step = randomStep(state, () => nextRandom(choices), plan.toWin, plan.online);
+    const step = randomStep(state, () => nextRandom(choices), plan.toWin, plan.online, plan.kicks);
     if (!step) {
       const current = state.players[state.currentPlayerIndex]!.id;
       fail(null, `${current} has nothing to do while the game waits for ${state.turn.stage.type}`);
@@ -942,7 +977,7 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
     for (const event of result.events) {
       for (const key of featuresOf(event)) run.seen.set(key, (run.seen.get(key) ?? 0) + 1);
     }
-    for (const key of stepFeatures(state, step, result.events)) run.seen.set(key, (run.seen.get(key) ?? 0) + 1);
+    for (const key of stepFeatures(state, step, result.state, result.events)) run.seen.set(key, (run.seen.get(key) ?? 0) + 1);
 
     state = result.state;
     run.state = state;
@@ -969,7 +1004,7 @@ export function replayGame(plan: GamePlan, steps: readonly Step[]): GameState {
 }
 
 /** Features that need more than one event, or the action, to see (rent with houses, repairs cards, tax choices). */
-function stepFeatures(before: GameState, step: Step, events: GameEvent[]): string[] {
+function stepFeatures(before: GameState, step: Step, after: GameState, events: GameEvent[]): string[] {
   const keys: string[] = [];
   if (step.action.type === "payTaxFlat") keys.push("tax:flat");
   if (step.action.type === "payTaxPercent") keys.push("tax:percent");
@@ -1005,10 +1040,13 @@ function stepFeatures(before: GameState, step: Step, events: GameEvent[]): strin
   if (events.some((e) => e.type === "debtOwed" && e.from !== turnPlayer)) keys.push("debt:offTurn");
   if (mustRaise(before)) keys.push("debt:blocksTurn");
   if (step.playerId === SERVER_ID && step.action.type === "closeAuction") keys.push("closeAuction:byServer");
+  if (before.kick && before.kick.votes.length > 0 && events.some((e) => e.type === "kickClosed")) keys.push("kick:closedByMove");
+  if (events.some((e) => e.type === "playerRemoved" && e.reason === "kicked") && step.action.type === "removePlayer") keys.push("kick:settledByLeaving");
   for (const event of events) {
     if (event.type !== "playerRemoved") continue;
     const auction = before.turn.stage.type === "auction" ? before.turn.stage : null;
     keys.push(turnPlayer === event.playerId ? "playerRemoved:onTurn" : "playerRemoved:offTurn");
+    if (event.reason === "kicked") keys.push("playerRemoved:kicked");
     if (auction?.highBidderId === event.playerId) keys.push("playerRemoved:highBidder");
     if (auction && turnPlayer === event.playerId) keys.push("playerRemoved:ownAuction");
     if (before.debts.some((d) => d.to === event.playerId)) keys.push("playerRemoved:wasOwed");
@@ -1223,6 +1261,18 @@ export function checkState(state: GameState): string[] {
     }
     const earlier = state.history[i - 1]?.turn ?? 0;
     if (point.turn < earlier || point.turn > state.turn.number) problems.push(`History point ${i} is for turn ${point.turn}`);
+  }
+
+  if (state.kick) {
+    const { kick } = state;
+    const open = kick.playerId === current?.id && kick.turn === state.turn.number;
+    // A vote left over from an earlier turn is allowed only if it will be forgotten at once (it never is: every action settles it).
+    if (!open) problems.push(`A kick vote on ${kick.playerId} from turn ${kick.turn} remains, at turn ${state.turn.number} with ${current?.id}`);
+    if (new Set(kick.votes).size !== kick.votes.length) problems.push(`The kick vote has repeated votes: ${kick.votes}`);
+    for (const id of kick.votes) {
+      if (id === kick.playerId || state.players.find((p) => p.id === id)?.bankrupt !== false) problems.push(`${id} has a vote in the kick on ${kick.playerId}`);
+    }
+    if (state.status !== "playing") problems.push("A kick vote remains in a finished game");
   }
 
   for (const p of state.players) {
@@ -1469,7 +1519,7 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
       if (owedBy(after, out.playerId) > 0) problems.push(`${out.playerId} left jail still owing the fine`);
     }
   }
-  const passes: readonly string[] = ["endTurn", "declareBankruptcy", "removePlayer"];
+  const passes: readonly string[] = ["endTurn", "declareBankruptcy", "removePlayer", "voteKick"];
   if (events.some((e) => e.type === "turnStarted") && !out && !passes.includes(step.action.type)) {
     problems.push(`The turn passed on ${step.action.type}`);
   }
@@ -1561,8 +1611,19 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         const was = before.players[index]!;
         const now = after.players[index]!;
         const { action } = step;
-        if (step.playerId !== SERVER_ID || action.type !== "removePlayer" || action.playerId !== event.playerId || action.reason !== event.reason) {
-          problems.push(`${event.playerId} was removed by ${JSON.stringify(step)}`);
+        // One action can remove two players: one leaves, and the others' vote to kick the player on turn is now unanimous.
+        const removals = events.filter((e) => e.type === "playerRemoved");
+        const turnId = before.players[before.currentPlayerIndex]!.id;
+        const turnPassed = removals.some((e) => e.playerId === turnId);
+        // Removed by the server, or kicked: by the vote that the last of the others joined, or by the server's removing the one still needed.
+        const byServer = step.playerId === SERVER_ID && action.type === "removePlayer" && action.playerId === event.playerId && action.reason === event.reason;
+        const byVote = event.reason === "kicked" && before.kick?.playerId === event.playerId && (action.type === "voteKick" || (step.playerId === SERVER_ID && action.type === "removePlayer" && action.playerId !== event.playerId));
+        if (!byServer && !byVote) problems.push(`${event.playerId} was removed by ${JSON.stringify(step)}`);
+        if (event.reason === "kicked") {
+          if (before.kick?.playerId !== event.playerId || index !== before.currentPlayerIndex) problems.push(`${event.playerId} was kicked without a vote on them`);
+          const others = before.players.filter((p) => !p.bankrupt && p.id !== event.playerId && !(action.type === "removePlayer" && p.id === action.playerId));
+          const votes = [...(before.kick?.votes ?? []), ...(action.type === "voteKick" ? [step.playerId] : [])];
+          if (!others.every((p) => votes.includes(p.id))) problems.push(`${event.playerId} was kicked, but ${others.map((p) => p.id).filter((id) => !votes.includes(id))} didn't agree`);
         }
         if (was.bankrupt) problems.push(`${event.playerId} was removed but was already out`);
         if (!now.bankrupt || now.removed !== event.reason) problems.push(`${event.playerId} was removed but is ${JSON.stringify(now)}`);
@@ -1582,21 +1643,21 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         const wantPaid = was.cash > 0 ? [`bank:${was.cash}:bankruptcy`] : [];
         const gotPaid = paid.map((e) => (e.type === "payment" ? `${e.to}:${e.amount}:${e.reason}` : ""));
         if (JSON.stringify(gotPaid) !== JSON.stringify(wantPaid)) problems.push(`A removed player paid ${gotPaid}, expected ${wantPaid}`);
-        if (JSON.stringify(after.outOrder) !== JSON.stringify([...before.outOrder, event.playerId])) {
+        if (JSON.stringify(after.outOrder) !== JSON.stringify([...before.outOrder, ...removals.map((e) => e.playerId)])) {
           problems.push(`outOrder is ${after.outOrder} after ${event.playerId} was removed`);
         }
         const auction = before.turn.stage.type === "auction" ? before.turn.stage : null;
         const theirTurn = index === before.currentPlayerIndex;
         const settled = events.some((e) => e.type === "auctionWon" || e.type === "auctionUnsold");
         if (settled !== (auction !== null && theirTurn)) problems.push(`An auction was ${settled ? "" : "not "}settled when ${event.playerId} was removed`);
-        const last = before.players.filter((p) => !p.bankrupt).length === 2;
-        const atLimit = !last && theirTurn && before.turn.number === turnLimitOf(before);
+        const last = before.players.filter((p) => !p.bankrupt).length - removals.length === 1;
+        const atLimit = !last && turnPassed && before.turn.number === turnLimitOf(before);
         if ((last || atLimit) !== events.some((e) => e.type === "gameOver")) problems.push(`The game ${last || atLimit ? "didn't end" : "ended early"}`);
         if (!last && !atLimit) {
-          if (theirTurn && (after.currentPlayerIndex === index || after.turn.number !== before.turn.number + 1)) {
+          if (turnPassed && (after.players[after.currentPlayerIndex]!.id === turnId || after.turn.number !== before.turn.number + 1)) {
             problems.push("The turn didn't pass on from a removed player");
           }
-          if (!theirTurn && (after.currentPlayerIndex !== before.currentPlayerIndex || after.turn.number !== before.turn.number)) {
+          if (!turnPassed && (after.currentPlayerIndex !== before.currentPlayerIndex || after.turn.number !== before.turn.number)) {
             problems.push("The turn moved when someone else was removed");
           }
           if (!theirTurn && auction && after.turn.stage.type === "auction") {
@@ -1606,6 +1667,39 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
             }
           }
         }
+        break;
+      }
+      case "kickOpened": {
+        if (step.playerId !== SERVER_ID || step.action.type !== "openKick" || step.action.playerId !== event.playerId) {
+          problems.push(`A kick vote opened by ${JSON.stringify(step)}`);
+        }
+        if (before.kick !== null && before.kick.turn === before.turn.number) problems.push("A kick vote opened while one was open");
+        if (before.players[before.currentPlayerIndex]!.id !== event.playerId) problems.push(`A kick vote opened on ${event.playerId}, but it's ${before.players[before.currentPlayerIndex]!.id}'s turn`);
+        if (JSON.stringify(after.kick) !== JSON.stringify({ playerId: event.playerId, turn: before.turn.number, votes: [] })) {
+          problems.push(`After the vote opened, kick is ${JSON.stringify(after.kick)}`);
+        }
+        break;
+      }
+      case "kickClosed": {
+        if (step.playerId !== event.playerId || step.playerId !== before.players[before.currentPlayerIndex]!.id || step.action.type === "voteKick") {
+          problems.push(`A kick vote closed by ${JSON.stringify(step)}`);
+        }
+        if (!before.kick || before.kick.playerId !== event.playerId || before.kick.turn !== before.turn.number) problems.push("A kick vote closed that wasn't open");
+        if (after.kick !== null) problems.push("A kick vote is still there after it closed");
+        break;
+      }
+      case "kickVoted": {
+        const needed = before.players.filter((p) => !p.bankrupt && p.id !== event.targetId).length;
+        if (step.playerId !== event.voterId || step.action.type !== "voteKick") problems.push(`${event.voterId} voted by ${JSON.stringify(step)}`);
+        if (!before.kick || before.kick.playerId !== event.targetId || before.kick.votes.includes(event.voterId) || event.voterId === event.targetId) {
+          problems.push(`${event.voterId} voted on ${event.targetId} with the vote at ${JSON.stringify(before.kick)}`);
+        }
+        if (event.needed !== needed || event.votes !== (before.kick?.votes.length ?? 0) + 1 || event.votes > event.needed) {
+          problems.push(`The vote counts ${event.votes} of ${event.needed}, expected ${(before.kick?.votes.length ?? 0) + 1} of ${needed}`);
+        }
+        const kicked = events.some((e) => e.type === "playerRemoved" && e.reason === "kicked");
+        if (kicked !== (event.votes === event.needed)) problems.push(`The vote stands at ${event.votes} of ${event.needed} and ${kicked ? "kicked" : "didn't kick"}`);
+        if (!kicked && !after.kick?.votes.includes(event.voterId)) problems.push(`${event.voterId}'s vote wasn't kept`);
         break;
       }
       case "turnLimitReached": {
@@ -1634,8 +1728,10 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
           break;
         }
         // The player who just left: by bankruptcy (the one acting), or removed by the server.
-        const leaving = events.find((e) => e.type === "playerRemoved")?.playerId ?? step.playerId;
-        const stayed = before.players.filter((p) => !p.bankrupt && p.id !== leaving).map((p) => p.id);
+        // A vote that a leaving player completes removes two in one action: the last to go is placed 2nd.
+        const gone = events.flatMap((e) => (e.type === "playerRemoved" ? [e.playerId] : []));
+        const leaving = gone.at(-1) ?? step.playerId;
+        const stayed = before.players.filter((p) => !p.bankrupt && p.id !== leaving && !gone.includes(p.id)).map((p) => p.id);
         if (before.status !== "playing" || after.status !== "finished") problems.push("gameOver didn't finish a game in play");
         if (stayed.length !== 1 || event.winnerId !== stayed[0] || after.winnerId !== event.winnerId) {
           problems.push(`${event.winnerId} won, but ${stayed} stayed in`);
@@ -2079,7 +2175,11 @@ function checkOptions(state: GameState): string[] {
     for (const [type, allowed] of answers) {
       if (actions.includes(type) !== allowed) problems.push(`${other.id}: ${type} is ${actions.includes(type)}, expected ${allowed}`);
     }
-    const rest = actions.filter((type) => !isOfferActionType(type));
+    // Voting to kick: any other player still in the game, while a vote is open (and not in an auction), until they have voted.
+    const kick = openKickVote(state);
+    const mayVote = !other.bankrupt && !auction && kick !== null && other.id !== kick.playerId && !kick.votes.includes(other.id);
+    if (actions.includes("voteKick") !== mayVote) problems.push(`${other.id}: voteKick is ${actions.includes("voteKick")}, expected ${mayVote}`);
+    const rest = actions.filter((type) => !isOfferActionType(type) && type !== "voteKick");
     if (!auction) {
       if (other.id !== current.id && rest.length > 0) problems.push(`${other.id} can act during ${current.id}'s turn: ${rest}`);
       continue;

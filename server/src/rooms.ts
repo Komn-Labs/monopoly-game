@@ -389,9 +389,27 @@ export class RoomStore {
     return this.addMove(room.code, playerId, action);
   }
 
-  /** The server's own move (removing a player, closing an auction), sent as SERVER_ID. */
+  /** The server's own move (removing a player, closing an auction, opening a vote), sent as SERVER_ID. */
   serverMove(code: string, action: GameAction): Move {
     return this.addMove(this.find(code).code, SERVER_ID, action);
+  }
+
+  /**
+   * The host's role passes to the next seat still in the game when the host
+   * is taken out of it (kicked, or not playing), so a room that still has
+   * players always has a host who is one of them. Returns the room if the
+   * host changed.
+   */
+  rehost(code: string): Room | undefined {
+    const room = this.get(code);
+    const state = this.games.get(normalizeRoomCode(code))?.state;
+    if (!room || !state) return undefined;
+    const out = (id: PlayerId) => state.players.some((p) => p.id === id && p.removed !== null);
+    if (!out(room.hostId)) return undefined;
+    const next = room.seats.find((seat) => !out(seat.id));
+    if (!next) return undefined;
+    room.hostId = next.id;
+    return room;
   }
 
   /** How the room's game began, and its moves in order; undefined before it starts. */

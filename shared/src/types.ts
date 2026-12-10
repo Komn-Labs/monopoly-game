@@ -40,13 +40,27 @@ export interface Player {
 }
 
 /**
- * Why the server takes a player out of an online game (SPEC.md Part 2, C2):
- * they pressed Leave game, lost the connection and didn't come back in time,
- * or didn't play on their turn in time.
+ * Why a player is taken out of an online game (SPEC.md Part 2, C2): they
+ * pressed Leave game, lost the connection and didn't come back in time, didn't
+ * play on their turn in time, or all the others voted to kick them.
  */
-export type RemovalReason = "left" | "disconnected" | "idle";
+export type RemovalReason = "left" | "disconnected" | "idle" | "kicked";
 
-export const REMOVAL_REASONS: readonly RemovalReason[] = ["left", "disconnected", "idle"];
+export const REMOVAL_REASONS: readonly RemovalReason[] = ["left", "disconnected", "idle", "kicked"];
+
+/**
+ * The vote to kick the player whose turn it is, open once the server has seen
+ * them not play for a while (`openKick`). Every other player still in the game
+ * must agree. A move of theirs, or the end of their turn, closes it.
+ */
+export interface KickVote {
+  /** The player being voted on: whoever's turn it is. */
+  playerId: PlayerId;
+  /** The turn the vote belongs to. */
+  turn: number;
+  /** Players who agreed, in the order they voted. */
+  votes: PlayerId[];
+}
 
 /**
  * Who sends the server's own moves online (removing a player, closing an
@@ -154,6 +168,8 @@ export interface GameState {
    * goes to their debts at once.
    */
   debts: Debt[];
+  /** Online only: the vote to kick the current player, while one is open. */
+  kick: KickVote | null;
   /** Set once the game is finished: the last player left. */
   winnerId: PlayerId | null;
   /** Players who have gone bankrupt, the first to go out first. */

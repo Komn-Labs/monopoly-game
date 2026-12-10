@@ -728,6 +728,20 @@ body {
   outline-offset: 2px;
 }
 
+.player__kick {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  color: #8a1f1f;
+}
+
+.player__voted {
+  font-weight: 600;
+}
+
 .player__head {
   display: flex;
   align-items: center;

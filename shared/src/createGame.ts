@@ -79,6 +79,7 @@ export function createGame({ players, settings: overrides, seed = randomSeed() }
     offers: [],
     nextOfferId: 1,
     debts: [],
+    kick: null,
     winnerId: null,
     outOrder: [],
     history: [],

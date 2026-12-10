@@ -172,7 +172,8 @@ As for every step, break each new rule on purpose and see the checks fail.
 
 - **Long games:** with only one way to end, a game can go on for hours.
   "New game" leaves it with no results. Revisit after playtests (9.5).
-- **Host kick (6.7):** removing a player must also end the game if one is left.
+- **Kick vote (6.7):** removing a player must also end the game if one is left
+  (done: a kick is the same removal as any other).
 - **Online (6.4, 6.5):** a player who reconnects replays all the moves
   (Part 2), so the whole log and graph can be rebuilt in their browser.
 
@@ -351,7 +352,14 @@ Examples:
   removed (the 30 s, or less if the 90 s total comes first). The **+1 minute**
   button sits there too, for the other players, only when it is allowed.
 - **Idle player:** after 30 s without a move, the card shows the **Kick**
-  button, with how many players have agreed so far.
+  button, with how many players have agreed so far. *(Built in 6.7: the server
+  opens the vote at 30 s with its own move `openKick`; each other player's
+  vote is the move `voteKick`; when every other player still in the game has
+  voted, the engine removes the player (reason `kicked`). A move of the
+  player's own, or the end of their turn, closes the vote; a vote that isn't
+  unanimous removes nobody. A player who lost the connection has the shorter
+  wait of their own and is not offered a kick. The host role passes to the
+  next player still in the game when the host is removed.)*
 - **Removed player:** the log says why (left, not back in time, not playing,
   kicked).
 - The icon shows the server's view of the connection (proposed): the browser

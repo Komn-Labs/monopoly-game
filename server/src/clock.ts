@@ -13,6 +13,9 @@
  *   for less than `kickAfterMs` (30 s) when the connection was lost.
  * - Back after a lost connection, they have `returnMs` to make their move.
  * - None of these goes past the `idleMs` in all.
+ * - A player who stayed connected and hasn't played for `kickAfterMs` (30 s)
+ *   can be voted out: the clock names the `openKick` move that opens the
+ *   vote (the others' votes are rules, in the engine).
  * A move of theirs that the rules allow starts the count again (proposed).
  * In an auction the game waits for nobody in particular: it ends `auctionMs`
  * after it opens or after the last bid.
@@ -20,7 +23,7 @@
  * Plain code with no timers: the caller gives the time and schedules the
  * next call (connections.ts).
  */
-import { AUCTION_MS, type ClockView, type GameAction, type GameState, type PlayerId } from "@game/shared";
+import { AUCTION_MS, openKickVote, type ClockView, type GameAction, type GameState, type PlayerId } from "@game/shared";
 
 export type { ClockView };
 
@@ -64,6 +67,8 @@ export class TurnClock {
   /** The extra minute was given this turn; and for the connection lost now. */
   private extraGiven = false;
   private extendedNow = false;
+  /** The vote to kick the waited-for player is open. */
+  private kickOpen = false;
   private auction: { key: string; at: number } | null = null;
 
   constructor(times: Partial<ClockTimes> = {}) {
@@ -93,6 +98,8 @@ export class TurnClock {
       this.backAt = null;
       this.extendedNow = false;
     }
+
+    this.kickOpen = openKickVote(state) !== null;
 
     const stage = state.turn.stage;
     if (state.status === "playing" && stage.type === "auction") {
@@ -146,13 +153,22 @@ export class TurnClock {
     return { at: Math.min(at, limit), reason: this.lostAt !== null ? "disconnected" : "idle", playerId: this.player };
   }
 
-  /** The next move the server must send, and when: the earliest removal or auction end. */
+  /** The next move the server must send, and when: the earliest of the removal, the vote to kick and the auction end. */
   next(): Due | null {
+    return this.dues()[0] ?? null;
+  }
+
+  /** Every move the server will send, earliest first. */
+  dues(): Due[] {
     const removal = this.removal();
     const due: Due[] = [];
     if (removal) due.push({ at: removal.at, action: { type: "removePlayer", playerId: removal.playerId, reason: removal.reason } });
+    // Only for a player who stayed connected: one who lost the connection has the shorter wait of their own.
+    if (this.player !== null && !this.kickOpen && this.lostAt === null && this.backAt === null) {
+      due.push({ at: this.since + this.times.kickAfterMs, action: { type: "openKick", playerId: this.player } });
+    }
     if (this.auction) due.push({ at: this.auction.at + this.times.auctionMs, action: { type: "closeAuction" } });
-    return due.sort((a, b) => a.at - b.at)[0] ?? null;
+    return due.sort((a, b) => a.at - b.at);
   }
 
   /** What the browsers are told, at `now`; null while the game waits for nobody. */

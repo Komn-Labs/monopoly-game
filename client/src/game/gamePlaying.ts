@@ -66,4 +66,20 @@ export interface Connections {
   clock: { playerId: PlayerId; removeAt: number; reason: "idle" | "disconnected"; canExtend: boolean } | null;
   /** Give the player whose connection is lost the extra minute. */
   extend: () => void;
+  /** The vote to kick the player who isn't playing, while one is open. */
+  kick: KickView | null;
+}
+
+/** The open vote to kick a player, as this player sees it. */
+export interface KickView {
+  /** The player being voted on. */
+  playerId: PlayerId;
+  /** How many of the `needed` players (all the others still in the game) have agreed. */
+  votes: number;
+  needed: number;
+  /** This player has voted. */
+  voted: boolean;
+  /** This player may vote now. */
+  canVote: boolean;
+  vote: () => void;
 }

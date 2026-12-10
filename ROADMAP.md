@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 10 December 2026.* **53 of 73 steps done.**
+*Updated 10 December 2026.* **54 of 73 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -155,7 +155,12 @@ How we get from today's board demo to a finished online multiplayer game.
   bank; Leave game removes at once. The server also closes auctions when
   their countdown ends. A player card shows a lost connection with an icon,
   the countdown and "+1 minute".
-- 🔜 **Next: Phase 6, online multiplayer**: **6.7** (kick vote and host).
+  **6.7** done: after 30 s without a move from a connected player the
+  server opens a vote to kick them; the others press Kick, and when all of
+  them agree the engine removes the player (a vote that isn't unanimous
+  removes nobody, and the player playing closes it). The host role passes
+  on when the host is removed from the game.
+- 🔜 **Next: Phase 6, online multiplayer**: **6.8** (chat), then 6.9 (safety).
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -1494,12 +1499,31 @@ with Play again, Change players and Look at the board.
     time play on. Checked in three browser tabs: a tab closed on its turn
     showed the icon, countdown and "+1 minute" to the others, and the player
     was removed when the time ran out.
-- [ ] **6.7 Kick vote and host** (changed 10 December)
+- [x] **6.7 Kick vote and host** (changed 10 December)
   - Build: after 30 s without a move the others see Kick; the player goes if
     all the others agree (a move in the list, a new engine action). The host
     role passes on when the host leaves (done in 6.1). The host starts the game.
+  - How, as built:
+    - **Engine:** `GameState.kick` (`{ playerId, turn, votes }`, so the
+      `SAVE_VERSION` is 7). `openKick { playerId }` is a server move (like
+      `removePlayer`: a player can't send it); `voteKick` is any other player's
+      move, once, while the vote is open. After every action the engine
+      settles the vote: when every other player still in the game has voted,
+      the player is removed with the new reason `kicked`; votes of players
+      who have gone stop counting; the player's own move ends it (event
+      `kickClosed`). Events `kickOpened` and `kickVoted` (with the count).
+      The server can't send `removePlayer` with the reason `kicked`.
+    - **Server:** the turn clock names `openKick` 30 s after the wait began, for
+      a player who stayed connected the whole time (one who lost the
+      connection has the shorter wait of 6.6). When the host is taken out of
+      the game, `rehost` hands the role to the next seat still in it.
+    - **Screen:** the player's card shows "Hasn't played for a while · 1 of 3
+      agree" with a **Kick** button for each other player (the player on the
+      spot sees "play to stop it").
   - Achieve: a room always has a host while players are in it; a vote that
-    isn't unanimous removes nobody.
+    isn't unanimous removes nobody. ✓ `shared/src/rules/kick.test.ts` and the
+    game checker (the games "6 players · kicks · online") cover the vote, and
+    socket tests the whole path.
 - [ ] **6.8 Chat**
   - Build: room chat with a length limit.
   - Achieve: messages reach everyone in the room.

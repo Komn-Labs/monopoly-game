@@ -44,6 +44,7 @@ import { amountOwed, canRaiseMoney, mustPayFirst } from "./rules/debt.js";
 import { buy, checkBuy, decline, pendingPurchase } from "./rules/buying.js";
 import { checkMortgage, checkUnmortgage, mortgage, unmortgage } from "./rules/mortgage.js";
 import { leaveOncePaid, payJailFine, useJailCard } from "./rules/jail.js";
+import { checkOpenKick, checkVoteKick, openKick, openKickVote, settleKick, voteKick } from "./rules/kick.js";
 import { roll } from "./rules/roll.js";
 import { payChosenTax, pendingTax } from "./rules/tax.js";
 import { endTurn } from "./rules/turn.js";
@@ -114,13 +115,18 @@ const SERVER_RULES: ServerRules = {
       "auction",
       "awaitingEndTurn",
     ],
-    check: (state, action) => checkRemoval(state, action.playerId),
+    check: (state, action) => (action.reason === "kicked" ? "A player is kicked by a vote of the others" : checkRemoval(state, action.playerId)),
     run: (draft, action) => removePlayer(draft, draft.players.find((p) => p.id === action.playerId)!, action.reason),
   },
   closeAuction: {
     stages: ["auction"],
     check: (state) => (pendingAuction(state) ? null : "There is no auction to close"),
     run: (draft) => closeAuction(draft),
+  },
+  openKick: {
+    stages: ["awaitingRoll", "awaitingBuyDecision", "awaitingTaxChoice", "awaitingEndTurn"],
+    check: (state, action) => checkOpenKick(state, action.playerId),
+    run: (draft, action) => openKick(draft, action.playerId),
   },
 };
 
@@ -209,6 +215,12 @@ const RULES: ActionRules = {
     check: (state) => (pendingAuction(state) ? null : "There is no auction to close"),
     run: (draft) => closeAuction(draft),
   },
+  voteKick: {
+    stages: ["awaitingRoll", "awaitingBuyDecision", "awaitingTaxChoice", "awaitingEndTurn"],
+    anyPlayer: true,
+    check: (state, player) => checkVoteKick(state, player),
+    run: (draft, player) => voteKick(draft, player),
+  },
   offerTrade: {
     stages: ["awaitingRoll", "awaitingEndTurn"],
     check: (state, player, action) => checkOffer(state, player.id, action.to, action.give, action.get),
@@ -263,6 +275,8 @@ const ACTION_LABELS: Record<GameActionType, string> = {
   cancelTrade: "cancel the trade",
   counterTrade: "answer the trade with an offer of your own",
   removePlayer: "remove a player",
+  openKick: "open a vote to kick a player",
+  voteKick: "vote to kick the player",
 };
 
 const STAGE_LABELS: Record<StageType, string> = {
@@ -354,7 +368,13 @@ export function applyAction(state: GameState, playerId: PlayerId, action: GameAc
       : (RULES[action.type as PlayerActionType] as ActionRule<GameAction>).run(draft, draft.players.find((p) => p.id === playerId)!, action);
   // Whatever the action changed, a jail fine now paid lets its player out, and
   // no offer that became impossible is left waiting.
-  const events = [...ran, ...leaveOncePaid(draft), ...cancelImpossibleOffers(draft)];
+  // A move of the player being voted on closes the vote; a vote that every other player has joined kicks.
+  const closed: GameEvent[] =
+    playerId === state.players[state.currentPlayerIndex]?.id && openKickVote(state)
+      ? [{ type: "kickClosed", playerId }]
+      : [];
+  if (closed.length > 0) draft.kick = null;
+  const events = [...ran, ...closed, ...settleKick(draft), ...leaveOncePaid(draft), ...cancelImpossibleOffers(draft)];
   return { ok: true, state: draft, events };
 }
 

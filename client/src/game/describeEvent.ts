@@ -185,11 +185,18 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
         left: "left the game",
         disconnected: "was removed: not back in time after losing the connection",
         idle: "was removed: didn't play in time",
+        kicked: "was kicked: all the other players agreed",
       }[event.reason];
       const count = event.tiles.length;
       const what = count === 0 ? "" : `; ${count === 1 ? "1 property goes" : `${count} properties go`} back to the bank`;
       return about(event.playerId, `${name(event.playerId)} ${why}${what}`);
     }
+    case "kickOpened":
+      return about(event.playerId, `${name(event.playerId)} hasn't played for a while: the others can vote to kick them`);
+    case "kickClosed":
+      return about(event.playerId, `${name(event.playerId)} played: no one is kicked`);
+    case "kickVoted":
+      return about(event.voterId, `${name(event.voterId)} voted to kick ${name(event.targetId)} (${event.votes} of ${event.needed})`);
   }
 }
 

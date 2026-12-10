@@ -249,6 +249,43 @@ describe("bankruptcy in the view", () => {
     expect(viewDifferences(view, result.state)).toEqual([]);
   });
 
+  it("follows a vote to kick, and a kick, as the engine does", () => {
+    const opened = applyAction(game, SERVER_ID, { type: "openKick", playerId: "a" });
+    if (!opened.ok) throw new Error(opened.reason);
+    const view = opened.events.reduce(applyEventToView, game);
+    expect(view.kick).toEqual({ playerId: "a", turn: 1, votes: [] });
+    expect(viewDifferences(view, opened.state)).toEqual([]);
+
+    const first = applyAction(opened.state, "b", { type: "voteKick" });
+    if (!first.ok) throw new Error(first.reason);
+    expect(replay(view, first.events).kick?.votes).toEqual(["b"]);
+    const kicked = applyAction(first.state, "c", { type: "voteKick" });
+    if (!kicked.ok) throw new Error(kicked.reason);
+    const after = replay(replay(view, first.events), kicked.events);
+    expect(after.players[0]).toMatchObject({ bankrupt: true, removed: "kicked" });
+    expect(after.kick).toBeNull();
+    expect(viewDifferences(after, kicked.state)).toEqual([]);
+  });
+
+  it("stops counting the vote of a player who leaves, and ends the vote on one who is removed", () => {
+    const opened = applyAction(game, SERVER_ID, { type: "openKick", playerId: "a" });
+    if (!opened.ok) throw new Error(opened.reason);
+    const voted = applyAction(opened.state, "b", { type: "voteKick" });
+    if (!voted.ok) throw new Error(voted.reason);
+    const view = replay(game, [...opened.events, ...voted.events]);
+    expect(view.kick?.votes).toEqual(["b"]);
+
+    const left = applyAction(voted.state, SERVER_ID, { type: "removePlayer", playerId: "b", reason: "left" });
+    if (!left.ok) throw new Error(left.reason);
+    const after = replay(view, left.events);
+    expect(after.kick?.votes).toEqual([]);
+    expect(viewDifferences(after, left.state)).toEqual([]);
+
+    const gone = applyAction(voted.state, SERVER_ID, { type: "removePlayer", playerId: "a", reason: "idle" });
+    if (!gone.ok) throw new Error(gone.reason);
+    expect(replay(view, gone.events).kick).toBeNull();
+  });
+
   it("clears the tiles that go back to the bank", () => {
     const view = applyEventToView(game, { type: "wentBankrupt", playerId: "a", creditorId: null, tiles: [1] });
 
