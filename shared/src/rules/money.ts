@@ -76,8 +76,8 @@ interface Move {
 function move(draft: GameState, { from, to, amount, reason, tileIndex }: Move): Extract<GameEvent, { type: "payment" }> {
   adjust(draft, from, -amount);
   adjust(draft, to, amount);
-  // A mortgage is a loan and a trade is a swap: neither is income.
-  if (reason !== "mortgage" && reason !== "trade") countIncome(draft, to, amount);
+  // A mortgage is a loan, so it isn't income. Cash received in a trade is (decided 10 December).
+  if (reason !== "mortgage") countIncome(draft, to, amount);
   return { type: "payment", from, to, amount, reason, ...(tileIndex !== undefined && { tileIndex }) };
 }
 

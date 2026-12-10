@@ -459,11 +459,12 @@ describe("accepting", () => {
     expect(landing.state.players[2]!.cash).toBe(1500 - 8);
   });
 
-  it("isn't income for Income Tax", () => {
+  it("counts the cash received as income for Income Tax, and nothing for tiles", () => {
     const state = playAs(trading(), "p1", offer("p2", { cash: 100 })).state;
     const { state: after } = playAs(state, "p2", accept());
 
-    expect(after.players.map((p) => p.incomeThisRound)).toEqual([1500, 1500, 1500]);
+    // On top of the starting money of the first round: p2 received $100.
+    expect(after.players.map((p) => p.incomeThisRound)).toEqual([1500, 1600, 1500]);
   });
 
   it("checks the offer again, in case something changed", () => {

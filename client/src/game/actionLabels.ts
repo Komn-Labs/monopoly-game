@@ -165,7 +165,7 @@ export function taxInfoLines(flat: number, rate: number): { icon: string; text: 
     { icon: "🧮", text: `${rate}% of all the money you received since the end of your last turn.` },
     {
       icon: "➕",
-      text: "Counts: the Start bonus, rent paid to you (also during other players' turns), card money, the Holiday pot and houses you sold.",
+      text: "Counts: the Start bonus, rent paid to you (also during other players' turns), card money, the Holiday pot, houses you sold and cash you got in a trade.",
     },
     { icon: "🏁", text: "Before your first turn ends, it also counts your starting money: you earned it at the start. After that it is yours, and money you hold is never taxed." },
     { icon: "➖", text: "Doesn't count: mortgage money, and anything you spent." },
