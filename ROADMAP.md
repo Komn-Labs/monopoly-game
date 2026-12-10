@@ -1167,9 +1167,11 @@ with Play again, Change players and Look at the board.
       Two players owned every tile, nearly all with hotels, each with over
       $200,000, so nobody could go broke. The rules always allowed this.
     - **200 turns for each player who started** (`TURN_LIMIT_PER_PLAYER`, so a
-      game of 4 has 800), chosen while building, for the owner to confirm. The
-      longest normal games in the 100 full games took 374 turns for 2 players
-      and about 2,600 for 6, so a limit this size is only reached by a few.
+      game of 4 has 800), chosen while building, for the owner to confirm. In the
+      100 full games, 15 reach it (4 to 6 players, whose bots rarely trade);
+      before the limit the longest took 374 turns for 2 players, about 1,600
+      for 4 and about 2,600 for 6. A higher number (`config.ts`) means fewer
+      games cut short; check `npm run check:full`'s "at the turn limit" count.
     - `endTurn` ends the game when the turn number is at the limit: a
       `turnLimitReached` event, then `gameOver` for the richest player still in
       (`rankByWealth`: total value as on the end screen, then cash, then the

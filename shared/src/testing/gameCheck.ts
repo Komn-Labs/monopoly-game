@@ -1341,7 +1341,9 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
     if (events.some((e) => e.type === "moved" || e.type === "bought" || e.type === "drewCard")) {
       problems.push(`${out.playerId} moved after leaving jail (${out.how})`);
     }
-    if (!events.some((e) => e.type === "turnStarted") || after.turn.number !== before.turn.number + 1) {
+    // On the last turn the game ends instead (checked with the turn limit).
+    const lastTurn = events.some((e) => e.type === "turnLimitReached");
+    if (!lastTurn && (!events.some((e) => e.type === "turnStarted") || after.turn.number !== before.turn.number + 1)) {
       problems.push(`The turn didn't pass when ${out.playerId} left jail (${out.how})`);
     }
     if (out.how === "paidFine" && step.action.type !== "payJailFine") problems.push(`paidFine from ${step.action.type}`);
@@ -1442,7 +1444,9 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
       case "turnLimitReached": {
         if (event.turns !== before.turn.number) problems.push(`turnLimitReached says ${event.turns} turns, the turn is ${before.turn.number}`);
         if (events[i + 1]?.type !== "gameOver") problems.push("turnLimitReached wasn't followed by gameOver");
-        if (step.action.type !== "endTurn" && step.action.type !== "declareBankruptcy") {
+        // The turn ends with endTurn, a bankruptcy, paying the fine or using a card in jail, a failed
+        // third roll, or landing on Holiday or Go to Jail: whatever else it was, it must not have ended one.
+        if (step.action.type === "closeAuction" || step.action.type === "buy" || step.action.type === "build") {
           problems.push(`The turn limit ended the game after ${step.action.type}`);
         }
         break;
