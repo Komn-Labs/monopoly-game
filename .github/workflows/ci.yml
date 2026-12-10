@@ -1,5 +1,6 @@
 # Runs on every pull request and every push to main.
-# main is protected: a pull request can be merged only when both jobs pass.
+# main is protected: a pull request can be merged only when every job passes.
+# `npm run check:pr` runs the same checks on your own computer.
 name: CI
 
 on:
@@ -47,3 +48,34 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_BODY: ${{ github.event.pull_request.body }}
+
+  full-games:
+    name: Full games to a winner
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # 100 whole games, each from the start until someone wins (see CLAUDE.md).
+      - run: npm run check:full
+
+  browser:
+    name: Browser check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Plays a real game on the built page in the Chrome that GitHub's runner has.
+      - run: npm run check:browser
+      - name: Screenshots, if it failed
+        if: failure()
+        run: echo "Run npm run check:browser -- --keep on your computer to keep the screenshots."
