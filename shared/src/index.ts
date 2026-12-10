@@ -18,3 +18,4 @@ export { percentTax, taxChoices } from "./rules/tax.js";
 export * from "./clone.js";
 export * from "./rng.js";
 export * from "./protocol.js";
+export * from "./online.js";

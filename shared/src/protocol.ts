@@ -34,6 +34,8 @@ export interface Room {
   seats: Seat[];
   /** The seat that runs the room: its creator, then the longest-seated player. */
   hostId: PlayerId;
+  /** Whether the host has started the game; nobody can join after that. */
+  started: boolean;
 }
 
 /** Why the room store refused a request. */
@@ -55,7 +57,9 @@ export type ErrorCode =
   /** The room's game hasn't started yet. */
   | "game-not-started"
   /** Starting a game needs at least MIN_PLAYERS seats. */
-  | "too-few-players";
+  | "too-few-players"
+  /** Something went wrong on the server. */
+  | "server-error";
 
 /** A refused request: a code for the program, a message to show the player. */
 export interface ServerError {
@@ -77,16 +81,16 @@ export interface Joined {
 
 /**
  * Sent to everyone in the room when the host starts the game. Each browser
- * calls `createGame({ players: seats, settings, seed })` with it, so all start
- * from the same state.
+ * starts the game with `startOnlineGame`, so all start from the same state.
  */
 export interface GameStart {
   /** The players in turn order. */
   seats: Seat[];
   settings: Partial<GameSettings>;
   /**
-   * Seeds the new game. Until dice and cards use each move's `random`
-   * (step 6.3), every browser can predict them from this.
+   * Seeds the new game's generator, so every browser starts from the same
+   * state. It predicts nothing: `applyMove` reseeds the generator from each
+   * move's `random` before the move runs.
    */
   seed: string;
 }
@@ -101,7 +105,7 @@ export interface Move {
   /** Who sent it, from their connection: never from the message. */
   playerId: PlayerId;
   action: GameAction;
-  /** A fresh random whole number, 0 ≤ random < MOVE_RANDOM_LIMIT, for the dice and cards this move needs. */
+  /** A fresh random whole number, 0 ≤ random < MOVE_RANDOM_LIMIT: `applyMove` seeds the dice and cards this move needs from it. */
   random: number;
 }
 
@@ -124,7 +128,7 @@ export interface ClientToServerEvents {
 
 export interface ServerToClientEvents {
   "pong": (serverTime: number) => void;
-  /** The room changed: someone joined or left, or the host changed. */
+  /** The room changed: someone joined or left, the host changed, or the game started. */
   "room:updated": (room: Room) => void;
   /** The host started the game. */
   "game:started": (start: GameStart) => void;
