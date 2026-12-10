@@ -62,11 +62,11 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
    `shared/src/rules/money.ts`, which records a `payment` event. Never write
    `player.cash +=` anywhere else.
 4. **All randomness comes from the game's own generator** (`state.rng`, via
-   `rollGameDice`, `nextRandom`, `shuffle`). Never use `Math.random()` in rules.
+   `rollGameDice`, `nextRandom`). Never use `Math.random()` in rules.
 5. **Online, every browser runs the game; the server never runs rules**
    (SPEC.md Part 2; not built yet). The server orders moves, says who sent each
-   one and supplies random values. Today `state.rng` and `state.decks` still
-   predict dice and cards.
+   one and supplies random values. Cards are picked when drawn, but today
+   `state.rng` still predicts dice and cards.
 6. Keep `shared/` free of browser and Node APIs (its tsconfig has no DOM or
    Node types; e.g. use `clonePlain`, not `structuredClone`).
 

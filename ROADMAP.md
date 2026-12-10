@@ -266,6 +266,8 @@ with Play again, Change players and Look at the board.
     get or pay money, move to a tile, move back, go to jail, keep-a-jail-card,
     pay or collect from each player, repairs per building. Decks are shuffled
     with the seed; a drawn card goes to the bottom, so a deck never runs out.
+    *Changed before 6.3 (SPEC.md Part 2, C):* nothing is shuffled; a card is
+    picked at random as it is drawn, from the cards not yet drawn this round.
   - Achieve: every effect type has a test.
 
 **Phase done when:**
@@ -1098,7 +1100,8 @@ with Play again, Change players and Look at the board.
     - Owing no player (nothing, or only the bank or pot): any time, even with
       property. The properties become unowned, with no houses or mortgages,
       free to be bought again. Any cash goes to the bank.
-    - Jail cards are cancelled (back to their decks). The turn passes on.
+    - Jail cards are cancelled (back to their decks; since 6.3, from the
+      deck's next round). The turn passes on.
     - Chosen while building, for the owner to confirm: with several players
       owed, the one owed longest gets the property; debts **to** the player
       who leaves are struck off; the last player left can't declare.
@@ -1212,8 +1215,17 @@ with Play again, Change players and Look at the board.
     everyone in the room, including the sender. Every browser applies the moves
     in order with `applyAction`. The server never runs the rules.
   - How: dice come from the move's random value (proposed), and a card is picked
-    when it is drawn instead of from a shuffled deck (proposed: change the card
-    rules before this step), so no browser can predict either.
+    when it is drawn instead of from a shuffled deck, so no browser can predict
+    either.
+    - **Cards, done first in their own pull request:** `drawCard` picks a card
+      with the game's generator from `state.decks[deck]`, the cards not yet
+      drawn this round (lowest first). When none are left, the next draw starts
+      a new round with every card except a jail card a player holds. A used or
+      cancelled jail card counts as drawn, so it is back from the next round.
+      `createGame` no longer shuffles. One-screen play uses the same rule. A
+      saved game still loads: its deck is read as the cards left. The game
+      checker follows each deck draw by draw (`checkDraws`) and requires new
+      rounds, with and without a held jail card, in its random games.
   - Achieve: all browsers show the same game after every move (an automatic
     test); a move by the wrong player or at the wrong time is rejected by every
     browser and changes nothing.
@@ -1357,6 +1369,7 @@ These are the defaults we plan to use. The ones marked *setting* can be changed 
 | Three doubles in a row | Go to jail |
 | Can't afford a payment | Pay what you have and owe the rest (shown below $0); raise it on your own turn before playing on, by selling houses, mortgaging or trading. Money you receive goes to the debt first. Or declare bankruptcy |
 | Bankruptcy | On your own turn. Owing a player: only with nothing left to sell or mortgage, and that player gets your properties (mortgages stay). Otherwise at any time: properties become unowned. Jail cards are cancelled |
+| Cards | Picked at random as they are drawn, from the cards of that deck not yet drawn; once all are drawn, a new round starts. A held jail card can't be drawn; used or cancelled, it is back from the next round |
 | Winning | The last player left wins, even while owing. No turn or time limit |
 | Building | Even building across a set; limit on total houses and hotels: off |
 | Mortgage | Get 50% of the price; pay back 55% |

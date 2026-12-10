@@ -236,6 +236,7 @@ One-screen play stays, running in one browser as today.
     counts as already drawn, so it returns in the next round (proposed).
   - One-screen play uses the same rule, so there is only one set of rules
     (proposed). There the pick comes from the game's own seed.
+  - **Built** before step 6.3, as above, with the two proposals taken.
 
 With these two changes the game has no secrets to hide.
 
