@@ -131,6 +131,15 @@ export function handleConnections(io: GameServer, store: RoomStore): void {
       });
     });
 
+    // Passed on to the others in the room as it is: who has which offer open. No reply.
+    socket.on("offer:looking", (request: unknown) => {
+      const held = socket.data.seat;
+      if (!held || !store.game(held.code) || !isRecord(request)) return;
+      const { offerId } = request;
+      if (offerId !== null && !(typeof offerId === "number" && Number.isSafeInteger(offerId))) return;
+      socket.to(held.code).emit("offer:looking", { playerId: held.id, offerId });
+    });
+
     // Until rejoining exists (step 6.5), a dropped connection gives up its seat.
     socket.on("disconnect", leave);
   });

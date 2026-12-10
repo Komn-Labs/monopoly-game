@@ -13,6 +13,8 @@ interface OffersPanelProps {
   onOpen: (offerId: number) => void;
   /** Whether this screen may withdraw the offer: it plays the player who made it. */
   canWithdraw?: (offer: TradeOffer) => boolean;
+  /** Whether the player the offer is made to has it open right now (online). */
+  isBeingRead?: (offer: TradeOffer) => boolean;
   onWithdraw: (offerId: number, fromId: PlayerId) => void;
 }
 
@@ -20,7 +22,7 @@ interface OffersPanelProps {
  * Beside the board while play goes on: the trade offers waiting for an answer,
  * each opened again here, and the news of offers that just ended.
  */
-export function OffersPanel({ view, news, onDismissNews, waitReason, onOpen, canWithdraw = () => true, onWithdraw }: OffersPanelProps) {
+export function OffersPanel({ view, news, onDismissNews, waitReason, onOpen, canWithdraw = () => true, isBeingRead = () => false, onWithdraw }: OffersPanelProps) {
   if (view.offers.length === 0 && news.length === 0) return null;
   return (
     <section className="offers" aria-labelledby="offers-title">
@@ -49,7 +51,13 @@ export function OffersPanel({ view, news, onDismissNews, waitReason, onOpen, can
             <li key={offer.id} className="offers__item" style={{ "--player-color": from?.color } as CSSProperties}>
               <p className="offers__text">{offerText(view, offer)}</p>
               <div className="offers__foot">
-                <span className="offers__waiting">{to?.name} to answer</span>
+                {isBeingRead(offer) ? (
+                  <span className="offers__waiting offers__waiting--reading" role="status">
+                    👀 {to?.name} is looking at it
+                  </span>
+                ) : (
+                  <span className="offers__waiting">{to?.name} to answer</span>
+                )}
                 <button
                   type="button"
                   className="offers__button"

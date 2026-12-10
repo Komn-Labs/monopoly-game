@@ -3,7 +3,7 @@
  * local game (`useLocalGame`) and the online game (`useOnlineGame`) both give
  * it, so the same screens play both.
  */
-import type { DiceRoll, GameAction, GameState, TurnActionType } from "@game/shared";
+import type { DiceRoll, GameAction, GameState, PlayerId, TurnActionType } from "@game/shared";
 import type { LogEntry } from "./log.js";
 import type { DrawnCard } from "./usePlayback.js";
 import type { VanState } from "./policeVan.js";
@@ -50,4 +50,8 @@ export interface GamePlaying {
   act: (action: TurnActionType | GameAction, playerId?: string) => Promise<void>;
   /** Leave this game: back to the setup screen, or out of the room. */
   leaveGame: () => void;
+  /** Online: the trade offer each other player has open now, by player. */
+  looking?: Readonly<Record<PlayerId, number>>;
+  /** Online: tell the others which offer this player has open (null: none). */
+  lookAt?: (offerId: number | null) => void;
 }

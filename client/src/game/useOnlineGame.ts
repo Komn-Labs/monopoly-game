@@ -17,6 +17,7 @@ import {
   type GameSettings,
   type Joined,
   type Move,
+  type OfferLook,
   type PlayerId,
   type Reply,
   type Room,
@@ -57,6 +58,7 @@ export function useOnlineGame(): OnlineGame {
   const [truth, setTruth] = useState<Truth | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gameNumber, setGameNumber] = useState(0);
+  const [looking, setLooking] = useState<Record<PlayerId, number>>({});
   const playback = usePlayback(null, () => []);
   const { view, busy, enqueue, reset } = playback;
 
@@ -90,6 +92,7 @@ export function useOnlineGame(): OnlineGame {
       const state = startOnlineGame(start);
       truthRef.current = { state, seq: 0 };
       setTruth(truthRef.current);
+      setLooking({});
       setGameNumber((n) => n + 1);
       reset(state, startingLog(state));
       setError(null);
@@ -108,7 +111,15 @@ export function useOnlineGame(): OnlineGame {
       if (received.kind === "applied") enqueue(current.state, received.events, received.truth.state);
       else if (received.mine) setError(received.reason);
     };
+    const onLooking = ({ playerId, offerId }: OfferLook) =>
+      setLooking((old) => {
+        const next = { ...old };
+        if (offerId === null) delete next[playerId];
+        else next[playerId] = offerId;
+        return next;
+      });
     socket.on("connect", onConnect);
+    socket.on("offer:looking", onLooking);
     socket.on("disconnect", onDisconnect);
     socket.on("room:updated", onRoom);
     socket.on("game:started", onStarted);
@@ -116,6 +127,7 @@ export function useOnlineGame(): OnlineGame {
     setConnected(socket.connected);
     return () => {
       socket.off("connect", onConnect);
+      socket.off("offer:looking", onLooking);
       socket.off("disconnect", onDisconnect);
       socket.off("room:updated", onRoom);
       socket.off("game:started", onStarted);
@@ -166,6 +178,14 @@ export function useOnlineGame(): OnlineGame {
     if (!reply.ok) setError(reply.error.message);
   }, []);
 
+  // Which offer this player has open, sent only when it changes.
+  const lookingAt = useRef<number | null>(null);
+  const lookAt = useCallback((offerId: number | null) => {
+    if (lookingAt.current === offerId) return;
+    lookingAt.current = offerId;
+    socket.emit("offer:looking", { offerId });
+  }, []);
+
   // The auction countdown. The engine has no clock, so one browser must close the auction: the
   // host's, AUCTION_MS after the auction opens or the last bid. (Who should run it is an open
   // question, SPEC.md Part 2, G1.)
@@ -207,5 +227,7 @@ export function useOnlineGame(): OnlineGame {
     dismissNews: playback.dismissNews,
     act,
     leaveGame: leave,
+    looking,
+    lookAt,
   };
 }
