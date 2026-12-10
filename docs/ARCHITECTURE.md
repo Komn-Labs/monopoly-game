@@ -10,7 +10,7 @@ page work). Update this file when the design changes.
 | --- | --- | --- | --- |
 | `@game/shared` | `shared/` | The game engine: every rule, plus types shared by client and server | In use; grows with each step |
 | `@game/client` | `client/` | The screen (React + Vite) | Local hot-seat game on the real engine |
-| `@game/server` | `server/` | Online play (Express + Socket.IO) | Rooms and games: orders the moves and adds random values; follows each game only for the turn clock, and sends its own moves (`removePlayer`, `closeAuction`, `openKick`) when time runs out; relays room chat (`chat:send`, not a move); decides no rules |
+| `@game/server` | `server/` | Online play (Express + Socket.IO) | Rooms and games: orders the moves and adds random values; follows each game only for the turn clock, and sends its own moves (`removePlayer`, `closeAuction`, `openKick`) when time runs out; relays room chat (`chat:send`, not a move); limits the size and rate of every message, and with `MOVE_KEY` signs moves so a restored game can be trusted; decides no rules |
 
 Rules are written once, in `shared/`, and run in the browser. Online (no screen yet,
 [SPEC.md](../SPEC.md) Part 2), every player's browser applies the same moves in

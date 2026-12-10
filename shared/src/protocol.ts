@@ -103,6 +103,12 @@ export type RoomErrorReason =
   | "too-many-guesses"
   /** Restoring a game after a server restart: this browser's moves differ from the room's, so the game ends. */
   | "moves-differ"
+  /** The server holds as many rooms as it will; try again later. */
+  | "server-busy"
+  /** Restoring a game after a restart: the copy wasn't made by this server (its signature or token is wrong). */
+  | "bad-copy"
+  /** Too many messages from this connection lately; slow down. */
+  | "too-fast"
   /** Only the server sends this move (removing a player, closing an auction). */
   | "server-only"
   /** Not allowed now, e.g. the extra minute when it isn't offered. */
@@ -200,6 +206,8 @@ export interface GameStart {
    * move's `random` before the move runs.
    */
   seed: string;
+  /** Proof that the server made this start (only when it holds a key); a browser keeps it with the game and sends it back to restore. */
+  sig?: string;
 }
 
 /** The server's random values are whole numbers from 0 up to (not including) this. */
@@ -230,6 +238,8 @@ export interface Move {
   action: GameAction;
   /** A fresh random whole number, 0 ≤ random < MOVE_RANDOM_LIMIT: `applyMove` seeds the dice and cards this move needs from it. */
   random: number;
+  /** Proof that the server sent this move in this game (only when it holds a key); kept with the move and sent back to restore. */
+  sig?: string;
 }
 
 export interface ClientToServerEvents {

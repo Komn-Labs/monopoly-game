@@ -37,7 +37,8 @@ import {
 import { randomStep } from "../../shared/src/testing/gameCheck.js";
 import type { ClockTimes } from "./clock.js";
 import { handleConnections, type ConnectionOptions, type GameServer } from "./connections.js";
-import { MAX_WRONG_GUESSES, RoomStore } from "./rooms.js";
+import { MAX_WRONG_GUESSES, RoomStore, type RoomStoreOptions } from "./rooms.js";
+import { Signer } from "./signing.js";
 
 type ClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -72,11 +73,13 @@ const EMPTY_MS = 250;
 const AUCTION_CLOSE_MS = 120;
 
 /** Starts a server with a new, empty room store: on any free port, or on `port` (a restart). */
-async function startServer(port = 0, options: ConnectionOptions = {}): Promise<void> {
+async function startServer(port = 0, options: ConnectionOptions = {}, storeOptions: RoomStoreOptions = {}): Promise<void> {
   httpServer = createServer();
-  io = new Server(httpServer);
-  store = new RoomStore();
+  io = new Server(httpServer, { maxHttpBufferSize: 5_000_000 });
+  store = new RoomStore(storeOptions);
   handleConnections(io, store, {
+    // Most tests send fast; the rate limits have tests of their own.
+    rateLimits: false,
     seatGraceMs: GRACE_MS,
     emptyRoomMs: EMPTY_MS,
     clockTimes: { auctionMs: AUCTION_CLOSE_MS },
@@ -1035,4 +1038,245 @@ describe("voice messages", () => {
     // Those who were there heard them all.
     expect(ana!.chat.every((m) => !m.voice || m.voice.audio !== null)).toBe(true);
   });
+});
+
+describe("safety: messages of the wrong shape, size or speed", () => {
+  const EVENTS = [
+    "ping", "room:create", "room:join", "room:watch", "room:rejoin", "room:restore", "clock:extend", "room:leave",
+    "rooms:list", "game:start", "game:move", "offer:looking", "chat:send", "chat:voice", "made:up", "__proto__", "constructor", "",
+  ];
+  const huge = "x".repeat(300_000);
+  const nested = (n: number) => {
+    let value: unknown = "end";
+    for (let i = 0; i < n; i++) value = { a: [value] };
+    return value;
+  };
+  const GARBAGE: unknown[] = [
+    undefined, null, 0, -1, 1e308, true, "", "text", huge, [], [1, 2], {}, { text: 5 }, { name: 5, code: {} }, { code: [], name: [] },
+    { action: null }, { action: "roll" }, { action: { type: 5 } }, { action: { type: "build", tileIndex: "x" } }, { settings: 5 },
+    { room: null, game: [] }, { text: huge }, { code: huge, name: huge }, { name: "\u0000\u202e", code: "\ud800", maxPlayers: 1e9, visibility: "x" },
+    { __proto__: { admin: true }, text: "x" }, JSON.parse('{"__proto__":{"a":1},"constructor":{"prototype":{"b":2}}}'), nested(200),
+    Buffer.from("binary"), new Uint8Array(10), { audio: "text", mime: {}, ms: [] },
+  ];
+  const emit = (socket: ClientSocket, ...args: unknown[]) => (socket as unknown as { emit: (...a: unknown[]) => void }).emit(...args);
+
+  /** Sends every kind of garbage to every message, from a connection with a seat, one watching, and a stranger. */
+  async function throwGarbage(connections: Browser[]): Promise<unknown[]> {
+    const replies: unknown[] = [];
+    for (const { socket } of connections) {
+      for (const event of EVENTS) {
+        for (const garbage of GARBAGE) {
+          emit(socket, event, garbage, (reply: unknown) => replies.push(reply));
+          emit(socket, event, garbage);
+          emit(socket, event, (reply: unknown) => replies.push(reply));
+        }
+      }
+      // Messages are handled in the order they were sent, so once this is answered, all before it have been.
+      await socket.emitWithAck("rooms:list");
+    }
+    return replies;
+  }
+
+  it("a program sending anything to every message gets refusals, never a crash or a changed game", async () => {
+    const [ana, ben] = await room("Ana", "Ben");
+    await startGame([ana!, ben!]);
+    const watcher = await openBrowser();
+    await watcher.socket.emitWithAck("room:watch", { code: ana!.room!.code });
+    const stranger = await openBrowser();
+    const before = json(ana!.state);
+    const movesBefore = ana!.moves.length;
+
+    const replies = await throwGarbage([watcher, stranger]);
+    expect(replies.length).toBeGreaterThan(100);
+    for (const reply of replies) {
+      expect(reply).toMatchObject({ ok: expect.any(Boolean) });
+      // "server-error" means something the server didn't expect went wrong.
+      expect((reply as { error?: { code: string } }).error?.code).not.toBe("server-error");
+    }
+    // Nothing reached the game or the room.
+    expect(json(ana!.state)).toBe(before);
+    expect(ana!.moves.length).toBe(movesBefore);
+    expect(ana!.chat).toEqual([]);
+    expect(store.get(ana!.room!.code)!.seats).toHaveLength(2);
+    // The server still works, for the players and for a newcomer.
+    await send(ana!, [ana!, ben!], { type: "roll" });
+    expect(await ben!.socket.emitWithAck("chat:send", { text: "still here" })).toEqual({ ok: true });
+    expect((await openBrowser()).socket.connected).toBe(true);
+  }, 60_000);
+
+  it("a seated player can't do worse: garbage from a seat changes no game either, and leaves their seat", async () => {
+    const [ana, ben, cy] = await room("Ana", "Ben", "Cy");
+    await startGame([ana!, ben!, cy!]);
+    const before = json(ana!.state);
+    // Cy sends garbage to everything but the messages that would take Cy out of the room.
+    const events = EVENTS.filter((e) => e !== "room:leave");
+    const replies: unknown[] = [];
+    for (const event of events) {
+      for (const garbage of GARBAGE) {
+        if (event === "game:move" && (garbage as { action?: { type?: unknown } } | null)?.action === undefined) {
+          // A message with no action: refused like any other.
+        }
+        emit(cy!.socket, event, garbage, (reply: unknown) => replies.push(reply));
+      }
+    }
+    await cy!.socket.emitWithAck("rooms:list");
+    for (const reply of replies) expect((reply as { error?: { code: string } }).error?.code).not.toBe("server-error");
+    // A move that is well formed but isn't allowed does reach the moves (browsers refuse it), but changes nothing.
+    await until(() => ana!.moves.length === cy!.moves.length, "everyone to be level");
+    expect(json(ana!.state)).toBe(before);
+    expect(json(cy!.state)).toBe(before);
+    expect(store.get(ana!.room!.code)!.seats).toHaveLength(3);
+  }, 60_000);
+
+  it("refuses messages that come too fast, then lets them through again; the game is not touched", async () => {
+    await io.close();
+    await startServer(0, { rateLimits: true });
+    const [ana, ben] = await room("Ana", "Ben");
+    const results = await Promise.all(Array.from({ length: 12 }, (_, i) => ana!.socket.emitWithAck("chat:send", { text: `m${i}` })));
+    const refused = results.filter((r) => !r.ok);
+    expect(results.filter((r) => r.ok).length).toBe(5);
+    expect(refused.length).toBe(7);
+    expect(refused[0]).toMatchObject({ error: { code: "too-fast" } });
+    await until(() => ben!.chat.length === 5, "the five messages that were allowed");
+    // Ben has his own count: a connection never uses up another's.
+    expect(await ben!.socket.emitWithAck("chat:send", { text: "hi" })).toEqual({ ok: true });
+  });
+
+  it("refuses a message that is too big for its kind", async () => {
+    await io.close();
+    await startServer(0, { rateLimits: true });
+    const [ana] = await room("Ana", "Ben");
+    expect(await ana!.socket.emitWithAck("chat:send", { text: "x".repeat(10_000) })).toMatchObject({ ok: false, error: { code: "bad-message" } });
+    expect(await ana!.socket.emitWithAck("game:move", { action: { type: "roll" }, junk: "y".repeat(10_000) } as never)).toMatchObject({
+      ok: false,
+      error: { code: "bad-message" },
+    });
+    // Binary only in a voice message.
+    expect(await ana!.socket.emitWithAck("game:move", { action: { type: "roll" }, junk: Buffer.from("abc") } as never)).toMatchObject({
+      ok: false,
+      error: { code: "bad-message" },
+    });
+  });
+
+  it("disconnects a connection that keeps flooding after being refused", async () => {
+    await io.close();
+    await startServer(0, { rateLimits: true });
+    const flood = await openBrowser();
+    for (let i = 0; i < 400; i++) flood.socket.emit("chat:send", { text: "x" }, () => {});
+    await until(() => !flood.socket.connected, "the flooding connection to be dropped");
+    // Others are not affected.
+    expect((await openBrowser()).socket.connected).toBe(true);
+  });
+
+  it("a player can't flood voice messages either", async () => {
+    await io.close();
+    await startServer(0, { rateLimits: true });
+    const [ana, ben] = await room("Ana", "Ben");
+    const audio = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(50)]);
+    const results = await Promise.all(Array.from({ length: 6 }, () => ana!.socket.emitWithAck("chat:voice", { audio, mime: "audio/webm", ms: 500 })));
+    expect(results.filter((r) => r.ok).length).toBe(2);
+    await until(() => ben!.chat.length === 2, "the two that were allowed");
+  });
+});
+
+describe("safety: faked moves from the browser's dev tools", () => {
+  it("moves a player isn't allowed to make change no one's game, whoever they say they are", async () => {
+    const browsers = await room("Ana", "Ben", "Cy");
+    const [ana, ben] = browsers;
+    await startGame(browsers);
+    await playRandom(browsers, 12);
+    // Anyone may bid in an auction, so wait for it to end; the faker is a player whose turn it isn't.
+    await serverCloses(browsers);
+    const turnOf = ana!.state!.players[ana!.state!.currentPlayerIndex]!.id;
+    const cy = browsers.find((b) => b.seatId !== turnOf)!;
+    const victim = browsers.find((b) => b.seatId === turnOf)!;
+    const before = json(ana!.state);
+    const pause = () => until(() => browsers.every((b) => b.moves.length === browsers[0]!.moves.length), "everyone to be level");
+
+    const fakes: unknown[] = [
+      // Not their turn, or nothing to answer.
+      { type: "roll" }, { type: "buy" }, { type: "endTurn" }, { type: "declareBankruptcy" }, { type: "payJailFine" },
+      { type: "bid", amount: 5 }, { type: "voteKick" }, { type: "acceptTrade", offerId: 99 }, { type: "cancelTrade", offerId: 1 },
+      { type: "build", tileIndex: 1 }, { type: "mortgage", tileIndex: 3 }, { type: "sellBuilding", tileIndex: 5 },
+      { type: "offerTrade", to: victim.seatId, give: { cash: 1_000_000, tiles: [], jailCards: 0 }, get: { cash: 0, tiles: [], jailCards: 0 } },
+      { type: "bid", amount: 1e15 },
+    ];
+    const count = ben!.moves.length;
+    for (const action of fakes) {
+      // Whatever the message says about who is sending is ignored: the sender is the connection's seat.
+      await cy.socket.emitWithAck("game:move", { action, playerId: victim.seatId, from: victim.seatId } as never);
+    }
+    // The server's own moves are refused outright, and reach nobody.
+    for (const action of [
+      { type: "removePlayer", playerId: victim.seatId, reason: "idle" },
+      { type: "openKick", playerId: victim.seatId },
+      { type: "closeAuction" },
+    ]) {
+      expect(await cy.socket.emitWithAck("game:move", { action } as never)).toMatchObject({ ok: false, error: { code: "server-only" } });
+    }
+    await pause();
+    expect(ben!.moves.length).toBe(count + fakes.length);
+    for (const b of browsers) expect(json(b.state)).toBe(before);
+    // Every fake was refused by every browser's rules, and none is in the victim's name.
+    for (const move of ben!.moves.slice(count)) expect(move.playerId).toBe(cy.seatId);
+    expect(ben!.refused.length).toBeGreaterThanOrEqual(fakes.length);
+  });
+});
+
+describe("safety: a restart with a key", () => {
+  const signer = new Signer("a-long-secret-key-for-tests");
+
+  async function restart(browsers: Browser[]): Promise<void> {
+    const port = (httpServer.address() as AddressInfo).port;
+    const old = io;
+    old.engine.close();
+    await new Promise((resolve) => httpServer.close(resolve));
+    void old.close();
+    await until(() => browsers.every((b) => !b.socket.connected), "the browsers to see the server gone");
+    await startServer(port, {}, { signer });
+    for (const browser of browsers) await reconnected(browser);
+  }
+
+  it("takes the browsers' own signed copies back, but not made-up moves or another player's seat", async () => {
+    await io.close();
+    await startServer(0, {}, { signer });
+    const browsers = await room("Ana", "Ben", "Cy");
+    const [ana, ben, cy] = browsers;
+    await startGame(browsers);
+    await playRandom(browsers, 15);
+    const before = json(ana!.state);
+    expect(ana!.start!.sig).toBeTruthy();
+    expect(ana!.moves.every((m) => typeof m.sig === "string")).toBe(true);
+
+    await restart(browsers);
+
+    // Cy made up a move, which the server never sent: refused, and no room is opened.
+    const faked = backupOf(cy!);
+    faked.game = { ...faked.game, moves: [...faked.game.moves, { seq: faked.game.moves.length + 1, playerId: cy!.seatId, action: { type: "roll" }, random: 3 }] };
+    expect(await cy!.socket.emitWithAck("room:restore", faked)).toMatchObject({ ok: false, error: { code: "bad-copy" } });
+    expect(store.size).toBe(0);
+
+    // Cy changing the dice of a move that was really sent: refused.
+    const loaded = backupOf(cy!);
+    loaded.game = { ...loaded.game, moves: loaded.game.moves.map((m, i) => (i === 2 ? { ...m, random: m.random + 1 } : m)) };
+    expect(await cy!.socket.emitWithAck("room:restore", loaded)).toMatchObject({ ok: false, error: { code: "bad-copy" } });
+
+    // A watcher has every signed move, but not Ben's token: they can't take his seat.
+    const watcher = await openBrowser();
+    const watched = await watcher.socket.emitWithAck("room:watch", { code: ana!.room!.code });
+    expect(watched.ok).toBe(false); // the room doesn't exist until someone honest restores it
+    const stolen = { ...backupOf(ana!), seatId: ben!.seatId };
+    expect(await watcher.socket.emitWithAck("room:restore", stolen)).toMatchObject({ ok: false, error: { code: "bad-copy" } });
+    expect(store.size).toBe(0);
+
+    // The honest copies bring the room back, and the game goes on from where it was.
+    for (const b of [ana!, ben!, cy!]) {
+      const back = await b.socket.emitWithAck("room:restore", backupOf(b));
+      if (!back.ok) throw new Error(back.error.message);
+      adopt(b, back);
+    }
+    expect(browsers.map((b) => json(b.state))).toEqual(Array(3).fill(before));
+    await playRandom(browsers, 5, "after");
+    expect(json(ana!.state)).toBe(json(cy!.state));
+  }, 30_000);
 });

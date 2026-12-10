@@ -31,6 +31,7 @@ import {
 } from "@game/shared";
 import { TurnClock, type ClockTimes } from "./clock.js";
 import { GuessLimit, RoomError, type RoomStore } from "./rooms.js";
+import { RateLimiter, measure } from "./limits.js";
 import { checkVoice } from "./voice.js";
 
 /** What the server remembers about a connection: the seat it holds, or the room it watches. */
@@ -52,6 +53,8 @@ export interface ConnectionOptions {
   emptyRoomMs?: number;
   /** The turn clock's times (tests shorten them). */
   clockTimes?: Partial<ClockTimes>;
+  /** Limit how fast, and how big, each connection's messages may be (limits.ts); on unless a test turns it off. */
+  rateLimits?: boolean;
 }
 
 export const SEAT_GRACE_MS = 30_000;
@@ -197,6 +200,25 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
 
   io.on("connection", (socket: GameSocket) => {
     const guesses = new GuessLimit();
+    const limiter = new RateLimiter();
+    // Every incoming message passes the size and rate checks first; a refused one does nothing.
+    if (options.rateLimits !== false) {
+      socket.use(([event, ...args], next) => {
+        const { chars, binary } = measure(args);
+        // Only a voice message is binary.
+        const verdict = typeof event !== "string" ? "too-big" : binary && event !== "chat:voice" ? "too-big" : limiter.check(event, chars);
+        if (verdict === "ok") return next();
+        const ack = args.at(-1);
+        if (typeof ack === "function") {
+          (ack as ReplyTo)(
+            verdict === "too-fast"
+              ? { ok: false, error: { code: "too-fast", message: "You are sending too fast; wait a moment" } }
+              : { ok: false, error: { code: "bad-message", message: "That message is too big or isn't in the right form" } },
+          );
+        }
+        if (verdict === "abusive") socket.disconnect(true);
+      });
+    }
     /** The seat this connection holds; refuses a request that needs one. */
     const seat = () => {
       if (!socket.data.seat) throw new RoomError("not-in-room", "You aren't in a room");

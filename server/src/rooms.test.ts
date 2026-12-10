@@ -9,6 +9,7 @@ import {
   type GameSoFar,
   type RoomBackup,
 } from "@game/shared";
+import { Signer } from "./signing.js";
 import {
   GUESS_WINDOW_MS,
   GuessLimit,
@@ -17,6 +18,7 @@ import {
   ROOM_CODE_LENGTHS,
   RoomError,
   RoomStore,
+  type RoomStoreOptions,
   randomRoomCode,
 } from "./rooms.js";
 
@@ -25,7 +27,7 @@ import {
  * rooms, AAAAAA, BBBBBB, … for private ones, unless given), seeds, random
  * values (1, 2, …) and tokens (t1, t2, …).
  */
-function makeStore(codes?: string[]): RoomStore {
+function makeStore(codes?: string[], extra: RoomStoreOptions = {}): RoomStore {
   let nextId = 1;
   let nextCode = 0;
   let nextRandom = 1;
@@ -39,6 +41,7 @@ function makeStore(codes?: string[]): RoomStore {
     },
     makeSeed: () => "seed",
     makeRandom: () => nextRandom++,
+    ...extra,
   });
 }
 
@@ -709,5 +712,138 @@ describe("restoring a room after a server restart", () => {
     expect(restarted.get("AAAAAA")).toBeUndefined();
     expect(restarted.game("AAAAAA")).toBeUndefined();
     expectRoomError(() => restarted.rejoin("AAAAAA", "t1"), "not-found");
+  });
+});
+
+describe("names", () => {
+  it("are cleaned: hidden and direction-changing characters go, spaces are squeezed", () => {
+    const store = makeStore();
+    expect(store.create("  A\u200bna \u202e Lee ", 4, "public").seat.name).toBe("Ana Lee");
+    expect(store.join("AAAA", "B\u0000en\u2066").seat.name).toBe("Ben");
+  });
+
+  it("can't be made to look like another player's by hidden characters", () => {
+    const store = makeStore();
+    store.create("Ana", 4, "public");
+    expectRoomError(() => store.join("AAAA", "A\u200bna"), "name-taken");
+    expectRoomError(() => store.join("AAAA", "ANA"), "name-taken");
+  });
+
+  it("must be text with something visible in it, of a sane length", () => {
+    const store = makeStore();
+    for (const name of [undefined, 5, null, {}, ["Ana"], "", "\u200b\u202e", "x".repeat(MAX_NAME_LENGTH + 1), "y".repeat(10_000)]) {
+      expectRoomError(() => store.create(name as never, 4, "public"), "bad-name");
+    }
+    expect(store.size).toBe(0);
+    // MAX_NAME_LENGTH counts characters you see, not hidden ones or the halves of an emoji.
+    expect(store.create("😀".repeat(MAX_NAME_LENGTH), 4, "public").seat.name).toBe("😀".repeat(MAX_NAME_LENGTH));
+  });
+});
+
+describe("how many rooms the server holds", () => {
+  it("refuses a new room once the limit is reached, and takes one again when a room closes", () => {
+    const store = makeStore(undefined, { maxRooms: 2 });
+    store.create("Ana", 2, "public");
+    const { room } = store.create("Ben", 2, "public");
+    expectRoomError(() => store.create("Cy", 2, "public"), "server-busy");
+    store.close(room.code);
+    expect(store.create("Cy", 2, "public").room.code).toBeTruthy();
+  });
+});
+
+describe("restoring with a key", () => {
+  const signer = new Signer("a-long-secret-key-for-tests");
+
+  /** A signed room of three, with moves, as a browser would have it, and a store that knows nothing, as after a restart. */
+  function signedRoom() {
+    const store = makeStore(undefined, { signer });
+    store.create("Ana", 3, "private");
+    store.join("AAAAAA", "Ben");
+    store.join("AAAAAA", "Cy");
+    store.start("AAAAAA", "p1", {});
+    for (let i = 0; i < 3; i++) store.move("AAAAAA", "p1", { type: "roll" });
+    const room = structuredClone(store.get("AAAAAA")!);
+    const game = structuredClone(store.game("AAAAAA")!) as GameSoFar;
+    const tokens = [1, 2, 3].map((n) => signer.tokenFor("AAAAAA", `p${n}`));
+    const backup = (seat: number): RoomBackup => ({
+      room,
+      seatId: `p${seat}`,
+      token: tokens[seat - 1]!,
+      game: structuredClone(game),
+    });
+    return { store, room, game, tokens, backup, restarted: () => makeStore(undefined, { signer }) };
+  }
+
+  it("signs the start and every move, and derives seat tokens from the key", () => {
+    const { store, game, tokens } = signedRoom();
+    expect(signer.startIsValid("AAAAAA", game.start)).toBe(true);
+    for (const move of game.moves) expect(signer.moveIsValid("AAAAAA", game.start.seed, move)).toBe(true);
+    expect(store.rejoin("AAAAAA", tokens[1]!).seatId).toBe("p2");
+  });
+
+  it("opens the room again from a copy the server made, and takes the others' copies", () => {
+    const { backup, restarted, game } = signedRoom();
+    const store = restarted();
+    expect(store.restore(backup(2)).rejoined.game).toEqual(game);
+    expect(store.restore(backup(3)).rejoined.room.away).toEqual(["p1"]);
+  });
+
+  it("refuses a copy with a made-up move, a changed move, or a changed start, as one the server didn't make", () => {
+    const { backup, restarted } = signedRoom();
+    const added = backup(2);
+    added.game.moves.push({ seq: 4, playerId: "p1", action: { type: "roll" }, random: 7 });
+    const changed = backup(2);
+    changed.game.moves[1] = { ...changed.game.moves[1]!, random: 99 };
+    const retimed = backup(2);
+    retimed.game.moves[0] = { ...retimed.game.moves[0]!, playerId: "p2" };
+    const reseeded = backup(2);
+    reseeded.game.start = { ...reseeded.game.start, seed: "chosen-seed" };
+    const unsigned = backup(2);
+    delete unsigned.game.moves[2]!.sig;
+    // Only how the game began is changed (the moves are the server's): the start's own signature catches it.
+    const renamed = backup(2);
+    renamed.game.start = { ...renamed.game.start, seats: renamed.game.start.seats.map((seat) => (seat.id === "p3" ? { ...seat, name: "Eve" } : seat)) };
+    const reset = backup(2);
+    reset.game.start = { ...reset.game.start, settings: { startingCash: 99_999 } };
+    const unsignedStart = backup(2);
+    delete unsignedStart.game.start.sig;
+    for (const bad of [added, changed, retimed, reseeded, unsigned, renamed, reset, unsignedStart]) {
+      const store = restarted();
+      expectRoomError(() => store.restore(bad), "bad-copy");
+      expect(store.size).toBe(0);
+    }
+  });
+
+  it("refuses someone who has the game (a watcher) but not the seat's token", () => {
+    const { backup, restarted, tokens } = signedRoom();
+    for (const token of ["guess", tokens[0]!, "t2"]) {
+      expectRoomError(() => restarted().restore({ ...backup(2), token }), "bad-copy");
+    }
+    expectRoomError(() => restarted().restore({ ...backup(2), token: "" }), "bad-message");
+    // Nor a seat's token for a seat that isn't theirs.
+    expectRoomError(() => restarted().restore({ ...backup(2), seatId: "p3" }), "bad-copy");
+  });
+
+  it("refuses moves of another game that had the same room code", () => {
+    const { backup, restarted } = signedRoom();
+    const other = makeStore(undefined, { signer, makeSeed: () => "other-seed" });
+    other.create("Ana", 3, "private");
+    other.join("AAAAAA", "Ben");
+    other.join("AAAAAA", "Cy");
+    other.start("AAAAAA", "p1", {});
+    other.move("AAAAAA", "p1", { type: "endTurn" });
+    const spliced = backup(2);
+    spliced.game.moves[0] = structuredClone(other.game("AAAAAA")!.moves[0]!);
+    expectRoomError(() => restarted().restore(spliced), "bad-copy");
+  });
+
+  it("refuses a copy from a server with another key", () => {
+    const { backup } = signedRoom();
+    expectRoomError(() => makeStore(undefined, { signer: new Signer("some-other-long-secret!!") }).restore(backup(2)), "bad-copy");
+  });
+
+  it("without a key copies are trusted as before (development)", () => {
+    const { backup } = playedRoom();
+    expect(() => makeStore().restore(backup(2))).not.toThrow();
   });
 });
