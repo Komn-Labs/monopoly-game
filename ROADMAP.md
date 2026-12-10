@@ -118,9 +118,13 @@ How we get from today's board demo to a finished online multiplayer game.
   the last player out closes the room. **6.2** done: one typed list of
   messages in `shared/src/protocol.ts` for rooms and moves (the server passes
   moves and never sends a game state); a wrong message name or payload is a
-  type error in the client and the server. Not yet connected to Socket.IO (6.3).
+  type error in the client and the server. **6.3** done: cards are picked when
+  drawn; the server keeps rooms and games over Socket.IO, numbers each move and
+  adds a random value, and every browser runs the game from the moves with
+  `applyMove`. A test plays 400 moves with three browsers over real sockets
+  and checks that they agree after every one. No online screen yet (6.4).
 - 🔜 **Next: the Phase 5 milestone** (the owner plays a full game). Phase 6 is built alongside by a second
-  developer, next **6.3** (server passes moves); read SPEC.md Part 2 first.
+  developer, next **6.4** (client online mode); read SPEC.md Part 2 first.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -187,7 +191,7 @@ with Play again, Change players and Look at the board.
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
 | 5 | Debt, bankruptcy, winning | M | 4 / 5 | **Full game playable locally** 🎉 |
-| 6 | Online multiplayer | L | 2 / 9 | Friends play on different computers |
+| 6 | Online multiplayer | L | 3 / 9 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
 | 8 | Polish | M | 0 / 6 | Looks and feels finished |
 | 9 | Launch | S | 0 / 5 | Live on the internet |
@@ -1209,7 +1213,7 @@ with Play again, Change players and Look at the board.
       in the message don't compile; `npm run typecheck` runs them. Nothing is
       wired to sockets yet beyond `ping` (6.3).
   - Achieve: client and server can't send each other wrong messages without a type error.
-- [ ] **6.3 Server passes moves** (see SPEC.md Part 2, C)
+- [x] **6.3 Server passes moves** (see SPEC.md Part 2, C)
   - Build: a browser sends a move; the server adds who sent it (from the
     connection), its order number and a fresh random value, and sends it to
     everyone in the room, including the sender. Every browser applies the moves
@@ -1226,6 +1230,26 @@ with Play again, Change players and Look at the board.
       saved game still loads: its deck is read as the cards left. The game
       checker follows each deck draw by draw (`checkDraws`) and requires new
       rounds, with and without a held jail card, in its random games.
+    - **Dice:** `applyMove(state, move)` (`shared/src/online.ts`) seeds the
+      game's generator from the move's `random`, then calls `applyAction` with
+      the move's sender. The dice and cards a move needs come from a number
+      nobody knew before the server sent it, so `rng` predicts nothing online
+      and no part of the state is secret. One-screen play keeps its seed.
+    - **Server:** `server/src/connections.ts` answers each message with the
+      `RoomStore`. A connection's seat is remembered on the socket, so a move's
+      sender never comes from the message. `start` (host only, at least two
+      players, settings checked with `isSettingsChange` and `gameStartProblem`
+      so no browser gets a game it can't create) sends `game:started` with a
+      `crypto.randomUUID()` seed; nobody can join after that. `move` checks
+      only the action's shape (`isGameAction`), numbers it, adds
+      `crypto.randomInt` below 2³² and sends it to everyone in the room.
+      The room keeps the start and every move for rejoining (6.5).
+    - Until 6.5, a dropped connection gives up its seat; during a game its
+      moves are then refused, and the game waits for that player.
+    - Not done here: who runs the auction countdown online (SPEC.md Part 2,
+      G1; any browser may still send `closeAuction`), and the turn timer (6.6).
+    - Issue #44 still describes the old plan (the server runs the game and
+      hides `rng` and `decks`); this follows SPEC.md instead.
   - Achieve: all browsers show the same game after every move (an automatic
     test); a move by the wrong player or at the wrong time is rejected by every
     browser and changes nothing.

@@ -10,9 +10,9 @@ page work). Update this file when the design changes.
 | --- | --- | --- | --- |
 | `@game/shared` | `shared/` | The game engine: every rule, plus types shared by client and server | In use; grows with each step |
 | `@game/client` | `client/` | The screen (React + Vite) | Local hot-seat game on the real engine |
-| `@game/server` | `server/` | Online play (Express + Socket.IO) | Only a connection check; in Phase 6 it passes moves and runs no rules |
+| `@game/server` | `server/` | Online play (Express + Socket.IO) | Rooms and games: orders the moves and adds random values; runs no rules. No online screen yet |
 
-Rules are written once, in `shared/`, and run in the browser. Online (planned,
+Rules are written once, in `shared/`, and run in the browser. Online (no screen yet,
 [SPEC.md](../SPEC.md) Part 2), every player's browser applies the same moves in
 the same order with the same engine, so they agree.
 
@@ -398,14 +398,15 @@ words what stands on a tile for labels and tooltips.
 the server's `io` and the client's `socket` (`client/src/socket.ts`) use
 `ClientToServerEvents` and `ServerToClientEvents`, so a wrong name or payload
 is a type error (`server/src/protocol.test.ts`, `client/src/protocol.test.ts`).
-Only `ping` and `pong` are wired up so far; 6.3 connects the rest.
+`server/src/connections.ts` handles them with the `RoomStore`
+(`server/src/rooms.ts`).
 
 | From | Message | Carries |
 | --- | --- | --- |
 | Browser | `room:create`, `room:join`, `room:leave` | name and player limit, or code and name; the reply gives the `Room` and your `seatId` |
 | Browser | `game:start` (host) | changes to the default settings |
 | Browser | `game:move` | a `GameAction`; the reply's `seq` says it was put in order, not that the rules allow it |
-| Server | `room:updated` | the `Room`: seats (`id`, `name`, `color`), host, player limit |
+| Server | `room:updated` | the `Room`: seats (`id`, `name`, `color`), host, player limit, whether the game started |
 | Server | `game:started` | `GameStart`: seats in turn order, settings and seed, enough for `createGame` |
 | Server | `game:move` | `Move`: `seq`, `playerId` (from the connection), `action`, `random` |
 
@@ -416,8 +417,17 @@ Only `ping` and `pong` are wired up so far; 6.3 connects the rest.
   `{ ok: false, error: { code, message } }`. `code` is an `ErrorCode` (the room
   store's `RoomErrorReason`s plus `bad-message`, `not-in-room`, `not-host`, …),
   `message` is shown to the player.
-- `random` is a whole number below `MOVE_RANDOM_LIMIT` (2³²). Until 6.3, dice
-  and cards still come from the seed, which every browser knows.
+- `random` is a whole number below `MOVE_RANDOM_LIMIT` (2³²).
+- A browser starts the game with `startOnlineGame(start)` and applies each
+  move with `applyMove(state, move)` (`shared/src/online.ts`): it seeds the
+  generator from the move's `random`, then runs `applyAction` for the move's
+  sender. A move the rules refuse is refused in every browser and changes
+  nothing. The server checks a start with `gameStartProblem` and a move's
+  shape with `isGameAction`, nothing more.
+- The seat is the connection's: a `playerId` in a message is ignored. Until
+  rejoining (6.5), a dropped connection gives up its seat.
+- `server/src/connections.test.ts` plays 400 random moves with three browsers
+  over real sockets and checks they agree after every move.
 
 ## Tests
 
@@ -460,3 +470,4 @@ Only `ping` and `pong` are wired up so far; 6.3 connects the rest.
 ## Known gaps (planned)
 
 - Any player may send `closeAuction`. Who runs the countdown online is an open question (SPEC.md Part 2, G).
+- Online, a player who disconnects loses their seat and the game waits for them (rejoining is 6.5, the turn timer 6.6).
