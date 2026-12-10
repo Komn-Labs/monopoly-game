@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 9 December 2026.* **45 of 70 steps done.**
+*Updated 10 December 2026.* **49 of 73 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -111,20 +111,32 @@ How we get from today's board demo to a finished online multiplayer game.
   flashes when they press one, and a won game has a full results page. After a
   playtest, leaving jail by fine, card or third roll now ends the turn.
   **5.5** done: `npm run check:full` plays 100 whole games to a winner with
-  no errors. 432 engine and 242 screen tests pass.
+  no errors. **5.6** (added after the full-game check found two stalemates in
+  a later PR) done: a game lasts at most 200 turns for each player who started;
+  then it ends and the richest player wins, so a game nobody can lose still
+  ends. 453 engine and 245 screen tests pass.
 - 🔨 **Phase 6, online multiplayer**: started. **6.1** done: the server keeps
   rooms in memory: create a room, join it by a four-letter code, leave; each
   room has a player limit, every seat a unique name and colour, and a host;
-  the last player out closes the room. **6.2** done: one typed list of
-  messages in `shared/src/protocol.ts` for rooms and moves (the server passes
-  moves and never sends a game state); a wrong message name or payload is a
-  type error in the client and the server. **6.3** done: cards are picked when
-  drawn; the server keeps rooms and games over Socket.IO, numbers each move and
-  adds a random value, and every browser runs the game from the moves with
-  `applyMove`. A test plays 400 moves with three browsers over real sockets
-  and checks that they agree after every one. No online screen yet (6.4).
-- 🔜 **Next: Phase 6, online multiplayer**, built by a second developer, next
-  **6.4** (client online mode); read SPEC.md Part 2 first.
+  the last player out closes the room. 27 server tests pass. **6.2** done:
+  one typed list of messages in `shared/src/protocol.ts` for rooms and moves
+  (the server passes moves and never sends a game state); a wrong message name
+  or payload is a type error in the client and the server. Not yet connected to
+  Socket.IO (6.3). On 10 December the owner decided how rooms, watching,
+  leaving and idle players work (SPEC.md Part 2, C2); that added steps 6.1b and
+  6.2b and changed 6.5, 6.6, 6.7 and 6.9. The messages for watching, public and
+  private rooms and the room list come with 6.1b. **6.2b** done: a card is now
+  picked at random, with the game's generator, from the cards of its deck not
+  yet drawn, so no browser can know the next one; a held jail card is left out
+  until it is used.
+  **6.3** done: the server keeps rooms and games over Socket.IO, numbers each
+  move and adds a random value, and every browser runs the game from the moves
+  with `applyMove`, so dice and cards online come from numbers nobody knew
+  before. A test plays 400 moves with three browsers over real sockets and
+  checks that they agree after every one. No online screen yet (6.4).
+- 🔜 **Next: Phase 6, online multiplayer**, built by a second developer:
+  **6.4** (client online mode) and **6.1b** (room kinds); read SPEC.md Part 2
+  first.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -190,8 +202,8 @@ with Play again, Change players and Look at the board.
 | 2 | Local game screen | M | 9 / 9 ✅ | Basic game playable in one browser ✅ |
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
-| 5 | Debt, bankruptcy, winning | M | 5 / 5 ✅ | **Full game playable locally** 🎉 ✅ |
-| 6 | Online multiplayer | L | 3 / 9 | Friends play on different computers |
+| 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
+| 6 | Online multiplayer | L | 4 / 11 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
 | 8 | Polish | M | 0 / 6 | Looks and feels finished |
 | 9 | Launch | S | 0 / 5 | Live on the internet |
@@ -1163,6 +1175,34 @@ with Play again, Change players and Look at the board.
       minutes, so the pre-commit hook and CI don't run it. `npm test` plays
       three full games.
   - Achieve: 100 random games finish with a winner and no errors.
+- [x] **5.6 Game length limit** (added 10 December, after `npm run check:full` found stalemates)
+  - Build: a game ends at a turn limit and the richest player wins.
+  - How:
+    - Found when step 6.3's card change gave the 100 full games new dice: 2 of
+      them (4 and 5 players, house rules) had no winner after 10,000 turns.
+      Two players owned every tile, nearly all with hotels, each with over
+      $200,000, so nobody could go broke. The rules always allowed this.
+    - **200 turns for each player who started** (`TURN_LIMIT_PER_PLAYER`, so a
+      game of 4 has 800), chosen while building, for the owner to confirm. In the
+      100 full games, 15 reach it (4 to 6 players, whose bots rarely trade);
+      before the limit the longest took 374 turns for 2 players, about 1,600
+      for 4 and about 2,600 for 6. A higher number (`config.ts`) means fewer
+      games cut short; check `npm run check:full`'s "at the turn limit" count.
+    - `endTurn` ends the game when the turn number is at the limit: a
+      `turnLimitReached` event, then `gameOver` for the richest player still in
+      (`rankByWealth`: total value as on the end screen, then cash, then the
+      earlier seat). Waiting trade offers are cancelled; `finalPlaces` puts
+      those still in below the winner, richest first. A bankruptcy on the last
+      turn that leaves two or more ends the game the same way.
+    - The log says "The game reached its turn limit after N turns: the richest
+      player wins", and the results page says why; its money table now shows
+      what every player still in the game holds (it said "Bankrupt" for all but
+      the winner, found by looking at the page in the browser). The state has no new field,
+      so saved games still load (`SAVE_VERSION` stays 5).
+    - The game checker has two new games that start near the limit, and checks
+      the winner against its own written-out ranking, the places, that the
+      limit ends the game on its turn and never earlier or later.
+  - Achieve: every full game ends with a winner, also with the dice of step 6.3.
 
 **Phase done when:**
 - [x] 🎉 **Milestone: the full game can be played from start to finish on one computer.**
@@ -1192,6 +1232,20 @@ with Play again, Change players and Look at the board.
       `full`, `name-taken`, …) and a message for the player.
     - The server now has tests (`vitest`, run by `npm test`).
   - Achieve: tests for joining, a full room and leaving.
+- [ ] **6.1b Room kinds, starting and watchers (server)** (added 10 December, SPEC.md Part 2, C2)
+  - Build: a room is **public** (listed in the lobby, anyone can join) or
+    **private** (not listed; found only by link or code). The host starts the
+    game, and after that nobody can join. Anyone who can see a room can watch;
+    watchers see the game and send no moves. The room tells the host's settings.
+  - How: 6.2's protocol has no `watch` message, no public/private choice in
+    `room:create` and no room list; this step adds `room:watch`, `rooms:list`
+    and the flag. Private codes are longer than public ones (proposed: 6
+    characters) and wrong guesses are limited per connection. A started public room stays listed
+    as "in progress, watch" (proposed). Still plain code with no Socket.IO, in
+    `server/src/rooms.ts`.
+  - Achieve: tests for listing public rooms only, a private room found only by
+    its code, joining refused after the start, a watcher who can't move, and
+    the guess limit.
 - [x] **6.2 Message types**
   - Build: typed Socket.IO events for rooms and game moves in `shared/src/protocol.ts`.
   - How:
@@ -1213,23 +1267,33 @@ with Play again, Change players and Look at the board.
       in the message don't compile; `npm run typecheck` runs them. Nothing is
       wired to sockets yet beyond `ping` (6.3).
   - Achieve: client and server can't send each other wrong messages without a type error.
+- [x] **6.2b Cards are picked when drawn (engine)** (added 10 December, decided by the owner)
+  - Build: no shuffled deck in the state. A card is picked at the moment it is
+    drawn, from the cards of that deck not yet drawn; when all are drawn, start
+    again. A jail card a player holds can't be drawn; once used it counts as
+    drawn. One-screen play uses the same rule, picking from the game's seed.
+  - How:
+    - `drawCard` picks a card with the game's generator from `state.decks[deck]`,
+      the cards not yet drawn this round (lowest first). When none are left,
+      the next draw starts a new round with every card except a jail card a
+      player holds (`freshDeck` in `cards.ts`). A used or cancelled jail card
+      counts as drawn, so it is back from the next round. `createGame` no
+      longer shuffles, so the same seed gives a different game than before.
+    - The state's shape is unchanged (`decks` now holds the cards left), so
+      `SAVE_VERSION` stays 5: an old saved deck is read as the cards left.
+    - The game checker follows each deck draw by draw (`checkDraws`), requires
+      each deck to be distinct card ids without a held jail card, and requires
+      new rounds, with and without a held jail card, in its random games.
+  - Achieve: no browser can know the next card; a game still replays exactly
+    from its seed; `npm run check:pr` passes.
 - [x] **6.3 Server passes moves** (see SPEC.md Part 2, C)
   - Build: a browser sends a move; the server adds who sent it (from the
     connection), its order number and a fresh random value, and sends it to
     everyone in the room, including the sender. Every browser applies the moves
     in order with `applyAction`. The server never runs the rules.
   - How: dice come from the move's random value (proposed), and a card is picked
-    when it is drawn instead of from a shuffled deck, so no browser can predict
-    either.
-    - **Cards, done first in their own pull request:** `drawCard` picks a card
-      with the game's generator from `state.decks[deck]`, the cards not yet
-      drawn this round (lowest first). When none are left, the next draw starts
-      a new round with every card except a jail card a player holds. A used or
-      cancelled jail card counts as drawn, so it is back from the next round.
-      `createGame` no longer shuffles. One-screen play uses the same rule. A
-      saved game still loads: its deck is read as the cards left. The game
-      checker follows each deck draw by draw (`checkDraws`) and requires new
-      rounds, with and without a held jail card, in its random games.
+    when it is drawn instead of from a shuffled deck (done in 6.2b), so no
+    browser can predict either.
     - **Dice:** `applyMove(state, move)` (`shared/src/online.ts`) seeds the
       game's generator from the move's `random`, then calls `applyAction` with
       the move's sender. The dice and cards a move needs come from a number
@@ -1245,7 +1309,9 @@ with Play again, Change players and Look at the board.
       `crypto.randomInt` below 2³² and sends it to everyone in the room.
       The room keeps the start and every move for rejoining (6.5).
     - Until 6.5, a dropped connection gives up its seat; during a game its
-      moves are then refused, and the game waits for that player.
+      moves are then refused, and the game waits for that player. This is
+      for now only: SPEC.md Part 2, C2 says a lost connection keeps its seat
+      for 30 s (with +1 minute), which 6.5 and 6.6 build.
     - Not done here: who runs the auction countdown online (SPEC.md Part 2,
       G1; any browser may still send `closeAuction`), and the turn timer (6.6).
     - Issue #44 still describes the old plan (the server runs the game and
@@ -1269,23 +1335,39 @@ with Play again, Change players and Look at the board.
       is allowed. Local play is unchanged.
   - Achieve: the same screens work for local and online games.
 - [ ] **6.5 Reconnect**
-  - Build: a player token saved in the browser; rejoin your seat after a refresh
-    or dropped connection, for a few minutes.
-  - Achieve: refreshing mid-game puts you back in the game.
-- [ ] **6.6 Turn timer**
-  - Build: a time limit per turn; an automatic move when it runs out; idle
-    players are skipped.
-  - Achieve: one idle player can't stall the game.
-- [ ] **6.7 Host controls**
-  - Build: the host can kick players; the host role passes on if the host leaves.
-  - Achieve: a room always has a host while players are in it.
+  - Build: a secret token saved in the browser; a refresh or a lost connection
+    brings you back to your seat and the browser replays the room's list of
+    moves. Each browser also keeps its room's moves: after a server restart,
+    players reconnect with the room code, one browser sends the moves back and
+    the others check they match; if they don't, the game ends. Pages with
+    another game version are asked to reload.
+  - Achieve: refreshing mid-game puts you back in the game, and so does a
+    server restart.
+- [ ] **6.6 Leaving, the clock and the connection icon** (changed 10 December, SPEC.md Part 2, C2)
+  - Build: the server keeps the timers and sends leave, kick and timeout as
+    ordinary moves (new engine actions, with labels and `WAITS_FOR_DEBT`
+    decided). These come from the server, not from a player's connection, so
+    `Move.playerId` (6.2) must be able to say "the server". Not playing on your own turn is capped at 90 s in total. A lost
+    connection gets 30 s; another player may add 1 minute (once per turn, never
+    past the 90 s, not after 30 s idle). A removed player's property goes back
+    to the bank. A player card shows a connection-lost icon with the countdown.
+  - Achieve: one idle or disconnected player can't stall the game; the
+    examples in C2 are tests.
+- [ ] **6.7 Kick vote and host** (changed 10 December)
+  - Build: after 30 s without a move the others see Kick; the player goes if
+    all the others agree (a move in the list, a new engine action). The host
+    role passes on when the host leaves (done in 6.1). The host starts the game.
+  - Achieve: a room always has a host while players are in it; a vote that
+    isn't unanimous removes nobody.
 - [ ] **6.8 Chat**
   - Build: room chat with a length limit.
   - Achieve: messages reach everyone in the room.
 - [ ] **6.9 Safety**
-  - Build: check every incoming message, limit how often each player can send
-    messages, limit message size, clean up player names.
-  - Achieve: actions faked from the browser dev tools are rejected.
+  - Build: the server checks the shape, size and rate of every incoming
+    message and cleans up names (a non-text name or room code must be refused,
+    not crash); it never checks the rules. Browsers check the rules and reject
+    a move by the wrong player or at the wrong time. Rooms nobody is in expire.
+  - Achieve: actions faked from the browser dev tools change nothing.
 
 **Phase done when:**
 - [ ] 4 players on at least 2 devices play a full game together.
@@ -1303,7 +1385,8 @@ with Play again, Change players and Look at the board.
   - Build: `/` for the home page and `/room/:code` for a room.
   - Achieve: room links can be opened directly and shared.
 - [ ] **7.2 Home page**
-  - Build: nickname box, Play button, Create private room button.
+  - Build: nickname box, Play button, Create room (public or private, with the
+    most players it takes), and the list of public rooms to join or watch.
   - Achieve: a room can be created in one click.
 - [ ] **7.3 Room waiting screen**
   - Build: player list, colour picker, Start button for the host.
@@ -1315,7 +1398,8 @@ with Play again, Change players and Look at the board.
   - Build: copy-link button and room code.
   - Achieve: a friend can join from the link alone.
 - [ ] **7.6 Error screens**
-  - Build: room not found, room full, game already started, server down.
+  - Build: room not found, room full, game already started (offer to watch),
+    removed from the game, server down.
   - Achieve: no blank or broken screens.
 
 **Phase done when:**
