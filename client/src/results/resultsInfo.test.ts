@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, createGame, tileNamed, type GameState } from "@game/shared";
-import { chanceLines, holdings, labelRows, nearestPoint, percent, placeRows } from "./resultsInfo.js";
+import { applyAction, createGame, tileNamed, turnLimit, type GameState } from "@game/shared";
+import { chanceLines, endedAtTurnLimit, holdings, labelRows, moneyRows, nearestPoint, percent, placeRows } from "./resultsInfo.js";
 
 const players = [
   { id: "r", name: "Red", color: "#f00" },
@@ -14,6 +14,51 @@ const declare = (state: GameState, id: string) => {
 };
 /** Red goes out first, then Blue: Green wins. */
 const finished = () => declare(declare(createGame({ players, seed: "end" }), "r"), "b");
+
+/** Everyone is still in when the last turn ends: Blue is the richest. */
+const endedByLimit = () => {
+  const game = createGame({ players, seed: "end" });
+  game.turn = { ...game.turn, number: turnLimit(game), stage: { type: "awaitingEndTurn" } };
+  game.players[1]!.cash += 300;
+  game.players[2]!.cash += 100;
+  const result = applyAction(game, "r", { type: "endTurn" });
+  if (!result.ok) throw new Error(result.reason);
+  return result.state;
+};
+
+describe("a game that ends at the turn limit", () => {
+  it("is told apart from a win by the last player left", () => {
+    expect(endedAtTurnLimit(endedByLimit())).toBe(true);
+    expect(endedAtTurnLimit(finished())).toBe(false);
+    expect(endedAtTurnLimit(createGame({ players, seed: "end" }))).toBe(false);
+  });
+
+  it("shows what everyone still in the game holds, not bankrupt", () => {
+    const rows = moneyRows(endedByLimit());
+
+    expect(rows.map((r) => [r.name, r.held?.total])).toEqual([
+      ["Blue", 1800],
+      ["Green", 1600],
+      ["Red", 1500],
+    ]);
+  });
+
+  it("shows only the winner's holdings after the last player left a game", () => {
+    expect(moneyRows(finished()).map((r) => [r.name, r.held === null ? "bankrupt" : r.held.total])).toEqual([
+      ["Green", 1500],
+      ["Blue", "bankrupt"],
+      ["Red", "bankrupt"],
+    ]);
+  });
+
+  it("places the richest first, then the others by wealth", () => {
+    expect(placeRows(endedByLimit()).map((r) => [r.place, r.name, r.winner])).toEqual([
+      ["1st", "Blue", true],
+      ["2nd", "Green", false],
+      ["3rd", "Red", false],
+    ]);
+  });
+});
 
 describe("placeRows", () => {
   it("lists the winner first and the first to go out last", () => {
