@@ -4,7 +4,7 @@
  * the state keeps its rules, events match what changed, and nobody is stuck.
  */
 import { describe, expect, it } from "vitest";
-import { groupTiles } from "./index.js";
+import { groupTiles, turnLimit } from "./index.js";
 import {
   checkState,
   checkStep,
@@ -45,7 +45,10 @@ describe("full games", () => {
   it.each(runs.map((run) => [run.plan.name, run] as const))("%s: ends with a winner", (_name, run) => {
     expect(run.problems).toEqual([]);
     expect(run.state.status).toBe("finished");
-    expect(run.state.players.filter((p) => !p.bankrupt).map((p) => p.id)).toEqual([run.state.winnerId]);
+    // The last player left wins, or at the turn limit the richest (the checker checks which).
+    const left = run.state.players.filter((p) => !p.bankrupt).map((p) => p.id);
+    if (left.length > 1) expect(run.state.turn.number).toBe(turnLimit(run.state));
+    expect(left).toContain(run.state.winnerId);
   });
 
   it("lose players only when they run out of money", () => {

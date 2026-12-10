@@ -251,7 +251,7 @@ const LAND_ON_START = 300;
  * of the player's last turn (not mortgage loans), the player's choice. Luxury Tax: $100.
  */
 const INCOME_TAX = { flat: 200, percent: (income: number) => Math.max(0, Math.floor(income / 10)) };
-const NOT_INCOME: ReadonlySet<PaymentReason> = new Set(["mortgage", "trade"]);
+const NOT_INCOME: ReadonlySet<PaymentReason> = new Set(["mortgage"]);
 const LUXURY_TAX = 100;
 /** The third failed roll for doubles is the last: the fine is then due. */
 const JAIL_TRIES = 3;
