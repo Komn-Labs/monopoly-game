@@ -463,7 +463,7 @@ describe("accepting", () => {
     const state = playAs(trading(), "p1", offer("p2", { cash: 100 })).state;
     const { state: after } = playAs(state, "p2", accept());
 
-    expect(after.players.map((p) => p.incomeThisRound)).toEqual([0, 0, 0]);
+    expect(after.players.map((p) => p.incomeThisRound)).toEqual([1500, 1500, 1500]);
   });
 
   it("checks the offer again, in case something changed", () => {

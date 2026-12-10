@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, availableActions, percentTax, taxChoices, type DiceRoll, type GameState } from "../index.js";
-import { newGame, play, turnActions, withRolls } from "../testUtils.js";
+import { applyAction, availableActions, percentTax, taxChoices, tileNamed, type DiceRoll, type GameState } from "../index.js";
+import { atStage, newGame, play, turnActions, withRolls } from "../testUtils.js";
 
 const INCOME_TAX = 4;
 const HOLIDAY = 20;
@@ -87,6 +87,25 @@ describe("Income Tax", () => {
   });
 });
 
+describe("the starting money", () => {
+  it("is the first round's income, so 10% on the first lap counts it", () => {
+    const game = newGame(3);
+    expect(game.players.map((p) => p.incomeThisRound)).toEqual([1500, 1500, 1500]);
+    const onTax = atStage(game, { type: "awaitingTaxChoice", tileIndex: tileNamed("Income Tax") });
+    expect(taxChoices(onTax, game.players[0]!)).toMatchObject({ flat: 200, percent: 150, rate: 10, income: 1500 });
+  });
+
+  it("follows the starting cash setting", () => {
+    expect(newGame(2, { startingCash: 2000 }).players[0]!.incomeThisRound).toBe(2000);
+  });
+
+  it("is not counted again after the player's first turn: it is an asset then", () => {
+    const after = play(atStage(newGame(3), { type: "awaitingEndTurn" }), "endTurn").state;
+
+    expect(after.players.map((p) => p.incomeThisRound)).toEqual([0, 1500, 1500]);
+  });
+});
+
 describe("income this round", () => {
   it("counts the Start bonus, rent received in other players' turns and building sales", () => {
     // p1 passes Start (+$200); p2 then pays p1 rent on Mudbrook.
@@ -95,7 +114,7 @@ describe("income this round", () => {
     game.properties[1] = { owner: "p1", buildings: 0, mortgaged: false };
     game.players[1]!.position = 38;
     let { state } = play(withRolls(game, [2, 3]), "roll"); // 38 → 3: passes Start
-    expect(state.players[0]!.incomeThisRound).toBe(200);
+    expect(state.players[0]!.incomeThisRound).toBe(1500 + 200); // the first round counts the starting money
     state = play(state, "decline", "closeAuction", "endTurn").state;
     expect(state.players[0]!.incomeThisRound).toBe(0); // p1's turn ended: a new round starts
 
@@ -108,7 +127,7 @@ describe("income this round", () => {
     game.properties[5] = { owner: "p1", buildings: 0, mortgaged: false };
     const { state } = play(game, { type: "mortgage", tileIndex: 5 });
 
-    expect(state.players[0]).toMatchObject({ cash: 1600, incomeThisRound: 0 });
+    expect(state.players[0]).toMatchObject({ cash: 1600, incomeThisRound: 1500 });
   });
 });
 

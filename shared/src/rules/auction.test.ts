@@ -320,7 +320,8 @@ describe("closing the auction", () => {
   it("counts a won tile's price as no income and its owner as a normal owner", () => {
     const state = playAs(playAs(auctionOnClaytonRow(), "p2", bid(60)).state, "p2", { type: "closeAuction" }).state;
 
-    expect(state.players.map((p) => p.incomeThisRound)).toEqual([0, 0, 0]);
+    // Only the starting money of the first round: the tile isn't income.
+    expect(state.players.map((p) => p.incomeThisRound)).toEqual([1500, 1500, 1500]);
   });
 });
 

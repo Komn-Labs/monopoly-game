@@ -67,7 +67,8 @@ export function createGame({ players, settings: overrides, seed = randomSeed() }
       jailTurns: 0,
       jailCards: [],
       onHoliday: false,
-      incomeThisRound: 0,
+      // The starting money is the first round's earnings (Income Tax); after the first turn it is an asset.
+      incomeThisRound: settings.startingCash,
       bankrupt: false,
     })),
     currentPlayerIndex: 0,

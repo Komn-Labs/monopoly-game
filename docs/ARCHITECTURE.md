@@ -242,7 +242,7 @@ their explanations and the rules always agree.
 | `trade.ts` | Trades: the offer's checks (people, cash, jail cards, tiles owned and not in a built-on set), making, accepting, declining, cancelling and countering an offer, and cancelling the ones that stop being possible |
 | `mortgage.ts` | Mortgaging an owned tile with no buildings in its set (50% of the price, any cash) and paying it off (55%, needs the cash) |
 | `rent.ts` | Rent for properties (full set, houses, hotel), stations, utilities; waivers |
-| `tax.ts` | Tax tiles (a flat tax, or Income Tax's choice of $200 or 10% of `incomeThisRound`); Holiday (the pot, and missing the next turn unless on doubles) |
+| `tax.ts` | Tax tiles (a flat tax, or Income Tax's choice of $200 or 10% of `incomeThisRound`, which starts at the starting cash for each player's first round); Holiday (the pot, and missing the next turn unless on doubles) |
 | `jail.ts` | Going to jail, paying the fine, using a jail card |
 | `drawCard.ts` | Drawing a card and applying its effect |
 | `money.ts` | `transfer` and `payFee`: **every cash change goes through here**; records what can't be paid as a debt, pays debts from money received, and counts each player's `incomeThisRound` |

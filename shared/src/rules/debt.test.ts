@@ -208,7 +208,8 @@ describe("money a debtor receives", () => {
       { type: "payment", from: "p1", to: "p2", amount: 4 },
       { type: "payment", from: "p2", to: "p3", amount: 3, debt: true },
     ]);
-    expect(state.players.map((p) => p.incomeThisRound)).toEqual([0, 4, 3]);
+    // On top of the starting money of the first round.
+    expect(state.players.map((p) => p.incomeThisRound)).toEqual([1500, 1504, 1503]);
   });
 
   it("passes down a chain of debts, oldest first", () => {
