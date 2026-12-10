@@ -122,9 +122,12 @@ How we get from today's board demo to a finished online multiplayer game.
   drawn; the server keeps rooms and games over Socket.IO, numbers each move and
   adds a random value, and every browser runs the game from the moves with
   `applyMove`. A test plays 400 moves with three browsers over real sockets
-  and checks that they agree after every one. No online screen yet (6.4).
+  and checks that they agree after every one. **6.4** done: the same game
+  screens play online; `?online` opens a page to create or join a room, and
+  each browser shows only its own player's buttons, with a live "looking at
+  your offer" sign for trades. Refreshing loses your seat until 6.5.
 - 🔜 **Next: Phase 6, online multiplayer**, built by a second developer, next
-  **6.4** (client online mode); read SPEC.md Part 2 first.
+  **6.5** (reconnect); read SPEC.md Part 2 first.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game played by the real rules:
@@ -191,7 +194,7 @@ with Play again, Change players and Look at the board.
 | 3 | Building and mortgages | M | 8 / 8 ✅ | Houses, hotels, mortgages work ✅ |
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
 | 5 | Debt, bankruptcy, winning | M | 5 / 5 ✅ | **Full game playable locally** 🎉 ✅ |
-| 6 | Online multiplayer | L | 3 / 9 | Friends play on different computers |
+| 6 | Online multiplayer | L | 4 / 9 | Friends play on different computers |
 | 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
 | 8 | Polish | M | 0 / 6 | Looks and feels finished |
 | 9 | Launch | S | 0 / 5 | Live on the internet |
@@ -1253,7 +1256,7 @@ with Play again, Change players and Look at the board.
   - Achieve: all browsers show the same game after every move (an automatic
     test); a move by the wrong player or at the wrong time is rejected by every
     browser and changes nothing.
-- [ ] **6.4 Client online mode**
+- [x] **6.4 Client online mode**
   - Build: a `useOnlineGame` hook that works like `useLocalGame`, so the game
     screens need no changes. Online, a trade offer also shows live who is
     looking at it.
@@ -1279,6 +1282,14 @@ with Play again, Change players and Look at the board.
       (SPEC.md Part 2, G1 is still open). `?online` opens a plain page to
       create or join a room and wait for the host (until Phase 7); the setup
       screen links to it. Refreshing loses the seat until 6.5.
+    - **Part 3, the live offer:** a browser tells the others which offer it
+      has open (`offer:looking`, not a move: the server passes it on to the
+      rest of the room and keeps nothing). The sender's waiting-offers list
+      then says "👀 Bob is looking at it" instead of "Bob to answer".
+    - Checked in two browsers: sending, the pop-up for the receiver only,
+      closing and opening again, the look shown and cleared, and accepting.
+      The owner's own check of trading in two browsers is still to do (Phase
+      6 "done when").
   - Achieve: the same screens work for local and online games.
 - [ ] **6.5 Reconnect**
   - Build: a player token saved in the browser; rejoin your seat after a refresh

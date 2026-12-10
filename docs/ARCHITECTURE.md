@@ -417,6 +417,8 @@ is a type error (`server/src/protocol.test.ts`, `client/src/protocol.test.ts`).
 | Server | `room:updated` | the `Room`: seats (`id`, `name`, `color`), host, player limit, whether the game started |
 | Server | `game:started` | `GameStart`: seats in turn order, settings and seed, enough for `createGame` |
 | Server | `game:move` | `Move`: `seq`, `playerId` (from the connection), `action`, `random` |
+| Browser | `offer:looking` | the trade offer this player has open, or null; not a move, no reply |
+| Server | `offer:looking` | `OfferLook`: who has which offer open, to the rest of the room, so the sender sees "👀 Bob is looking at it" |
 
 - No message carries a `GameState`: every browser runs `applyAction` on the
   moves in `seq` order and works the state out itself (SPEC.md Part 2, C).
