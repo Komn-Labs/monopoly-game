@@ -21,6 +21,7 @@ import {
   type PlayerId,
   type Reply,
   type Room,
+  type RoomVisibility,
   type TurnActionType,
 } from "@game/shared";
 import { socket } from "../socket.js";
@@ -34,7 +35,7 @@ export interface OnlineLobby {
   status: "lobby";
   connected: boolean;
   error: string | null;
-  create: (name: string, maxPlayers: number) => Promise<void>;
+  create: (name: string, maxPlayers: number, visibility: RoomVisibility) => Promise<void>;
   join: (code: string, name: string) => Promise<void>;
 }
 
@@ -147,7 +148,8 @@ export function useOnlineGame(): OnlineGame {
   }, []);
 
   const create = useCallback(
-    (name: string, maxPlayers: number) => seatIn(socket.emitWithAck("room:create", { name, maxPlayers })),
+    (name: string, maxPlayers: number, visibility: RoomVisibility) =>
+      seatIn(socket.emitWithAck("room:create", { name, maxPlayers, visibility })),
     [seatIn],
   );
   const join = useCallback((code: string, name: string) => seatIn(socket.emitWithAck("room:join", { code, name })), [seatIn]);

@@ -4,6 +4,9 @@
  * and gives each a fresh random value; it never runs the rules (SPEC.md
  * Part 2, C): every browser does, with `applyMove`.
  *
+ * A room is public (in the room list) or private (found only by its code),
+ * and anyone who can find it can watch it (SPEC.md Part 2, C2).
+ *
  * Plain code with no Socket.IO, so it can be tested on its own; the socket
  * handlers call it. Rooms live only in memory and are gone when the server
  * restarts (SPEC.md Part 2, C: "What the server keeps").
@@ -15,6 +18,7 @@ import {
   MIN_PLAYERS,
   MOVE_RANDOM_LIMIT,
   PLAYER_COLORS,
+  ROOM_VISIBILITIES,
   gameStartProblem,
   isGameAction,
   isSettingsChange,
@@ -23,7 +27,10 @@ import {
   type Move,
   type Room,
   type RoomErrorReason,
+  type RoomListing,
+  type RoomVisibility,
   type Seat,
+  type Watching,
 } from "@game/shared";
 
 /**
@@ -31,7 +38,13 @@ import {
  * that look like digits (I, O) and use no digits at all.
  */
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-export const ROOM_CODE_LENGTH = 4;
+/**
+ * A public room's code is short, to read aloud; anyone can find the room in
+ * the list anyway. A private room's code is its only protection, so it is
+ * longer: 24⁶, about 190 million codes, against a few wrong guesses a minute
+ * (`GuessLimit`).
+ */
+export const ROOM_CODE_LENGTHS: Readonly<Record<RoomVisibility, number>> = { public: 4, private: 6 };
 
 export type { Room, RoomErrorReason, Seat };
 
@@ -47,8 +60,8 @@ export class RoomError extends Error {
 }
 
 export interface RoomStoreOptions {
-  /** Makes a room code; tests pass their own to force a clash. */
-  makeCode?: () => string;
+  /** Makes a room code of this many letters; tests pass their own to force a clash. */
+  makeCode?: (length: number) => string;
   /** Makes a player id; tests pass their own for readable ids. */
   makeId?: () => string;
   /** Makes a game's seed; tests pass their own. */
@@ -66,9 +79,9 @@ interface Game {
 /** A new room code is tried this many times before giving up. */
 const CODE_ATTEMPTS = 100;
 
-export function randomRoomCode(): string {
+export function randomRoomCode(length: number): string {
   let code = "";
-  for (let i = 0; i < ROOM_CODE_LENGTH; i++) {
+  for (let i = 0; i < length; i++) {
     code += ROOM_CODE_ALPHABET[randomInt(ROOM_CODE_ALPHABET.length)];
   }
   return code;
@@ -82,7 +95,7 @@ export function normalizeRoomCode(code: string): string {
 export class RoomStore {
   private readonly rooms = new Map<string, Room>();
   private readonly games = new Map<string, Game>();
-  private readonly makeCode: () => string;
+  private readonly makeCode: (length: number) => string;
   private readonly makeId: () => string;
   private readonly makeSeed: () => string;
   private readonly makeRandom: () => number;
@@ -94,8 +107,11 @@ export class RoomStore {
     this.makeRandom = options.makeRandom ?? (() => randomInt(MOVE_RANDOM_LIMIT));
   }
 
-  /** Opens a room with its creator in the first seat. */
-  create(name: string, maxPlayers: number): { room: Room; seat: Seat } {
+  /** Opens a room with its creator in the first seat, as its host. */
+  create(name: string, maxPlayers: number, visibility: RoomVisibility): { room: Room; seat: Seat } {
+    if (!ROOM_VISIBILITIES.includes(visibility)) {
+      throw new RoomError("bad-settings", "A room must be public or private");
+    }
     if (!Number.isInteger(maxPlayers) || maxPlayers < MIN_PLAYERS || maxPlayers > MAX_PLAYERS) {
       throw new RoomError(
         "bad-settings",
@@ -103,7 +119,14 @@ export class RoomStore {
       );
     }
     const seat = this.newSeat(name, []);
-    const room: Room = { code: this.freeCode(), maxPlayers, seats: [seat], hostId: seat.id, started: false };
+    const room: Room = {
+      code: this.freeCode(ROOM_CODE_LENGTHS[visibility]),
+      visibility,
+      maxPlayers,
+      seats: [seat],
+      hostId: seat.id,
+      started: false,
+    };
     this.rooms.set(room.code, room);
     return { room, seat };
   }
@@ -118,6 +141,35 @@ export class RoomStore {
     const seat = this.newSeat(name, room.seats);
     room.seats.push(seat);
     return { room, seat };
+  }
+
+  /**
+   * Watching a room: anyone with its code can, before or during the game. A
+   * watcher has no seat, so the room refuses their moves; they get the game
+   * so far and then every move, as the players do.
+   */
+  watch(code: string): Watching {
+    const room = this.find(code);
+    const game = this.games.get(room.code);
+    return { room, game: game ? { start: game.start, moves: [...game.moves] } : null };
+  }
+
+  /**
+   * The public rooms, for the room list: those still taking players first
+   * (to join), then those being played (to watch). Private rooms are never
+   * listed. Oldest first in each group.
+   */
+  list(): RoomListing[] {
+    const listing = [...this.rooms.values()]
+      .filter((room) => room.visibility === "public")
+      .map((room): RoomListing => ({
+        code: room.code,
+        host: room.seats.find((seat) => seat.id === room.hostId)!.name,
+        players: room.seats.length,
+        maxPlayers: room.maxPlayers,
+        started: room.started,
+      }));
+    return [...listing.filter((room) => !room.started), ...listing.filter((room) => room.started)];
   }
 
   /**
@@ -224,11 +276,42 @@ export class RoomStore {
   }
 
   /** A code no open room has, so a code is never shared by two rooms at once. */
-  private freeCode(): string {
+  private freeCode(length: number): string {
     for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt++) {
-      const code = this.makeCode();
+      const code = this.makeCode(length);
       if (!this.rooms.has(code)) return code;
     }
     throw new RoomError("no-free-code", "Couldn't find a free room code; please try again");
+  }
+}
+
+/** Wrong room codes a connection may try in GUESS_WINDOW_MS before it must wait. */
+export const MAX_WRONG_GUESSES = 10;
+export const GUESS_WINDOW_MS = 60_000;
+
+/**
+ * Limits one connection's wrong room codes, so nobody can find private rooms
+ * by trying codes (SPEC.md Part 2, C2). After MAX_WRONG_GUESSES wrong codes in
+ * GUESS_WINDOW_MS, every code is refused, right or wrong, until the oldest of
+ * them is a window old: answering a right code would still give it away.
+ */
+export class GuessLimit {
+  private wrong: number[] = [];
+
+  constructor(private readonly now: () => number = Date.now) {}
+
+  /** Runs a lookup by room code; a "not-found" counts as a wrong guess. */
+  check<T>(lookup: () => T): T {
+    const now = this.now();
+    this.wrong = this.wrong.filter((time) => now - time < GUESS_WINDOW_MS);
+    if (this.wrong.length >= MAX_WRONG_GUESSES) {
+      throw new RoomError("too-many-guesses", "Too many wrong room codes; please wait a minute and try again");
+    }
+    try {
+      return lookup();
+    } catch (error) {
+      if (error instanceof RoomError && error.reason === "not-found") this.wrong.push(now);
+      throw error;
+    }
   }
 }

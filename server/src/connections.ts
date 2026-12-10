@@ -1,16 +1,20 @@
 /**
  * Connects each player's socket to the room store: one handler per message in
  * `shared/src/protocol.ts`. The player's seat comes from their connection,
- * never from a message, and moves go to everyone in the room in order. The
- * server never runs the rules (SPEC.md Part 2, C).
+ * never from a message, and moves go to everyone in the room in order. A
+ * watcher is in the room's Socket.IO room too, so gets the same updates and
+ * moves, but holds no seat and so can send no moves. The server never runs
+ * the rules (SPEC.md Part 2, C).
  */
 import type { Server, Socket } from "socket.io";
-import type { ClientToServerEvents, Reply, ReplyTo, ServerToClientEvents } from "@game/shared";
-import { RoomError, type RoomStore } from "./rooms.js";
+import { ROOM_VISIBILITIES, type ClientToServerEvents, type Reply, type ReplyTo, type ServerToClientEvents } from "@game/shared";
+import { GuessLimit, RoomError, type RoomStore } from "./rooms.js";
 
-/** What the server remembers about a connection: the seat it holds, if any. */
+/** What the server remembers about a connection: the seat it holds, or the room it watches. */
 export interface SocketData {
   seat?: { code: string; id: string };
+  /** The code of the room this connection watches. */
+  watching?: string;
 }
 
 export type GameServer = Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
@@ -44,14 +48,30 @@ function answer<T extends object>(reply: unknown, run: () => T): void {
 const badMessage = (message: string) => new RoomError("bad-message", message);
 
 export function handleConnections(io: GameServer, store: RoomStore): void {
+  /** Each open room's watchers, to tell them when it closes. */
+  const watchers = new Map<string, Set<GameSocket>>();
+
+  /** The last player left: the watchers stop watching and are told. */
+  const roomClosed = (code: string) => {
+    for (const watcher of watchers.get(code) ?? []) {
+      watcher.data.watching = undefined;
+      void watcher.leave(code);
+      watcher.emit("room:closed", code);
+    }
+    watchers.delete(code);
+  };
+
   io.on("connection", (socket: GameSocket) => {
+    const guesses = new GuessLimit();
     /** The seat this connection holds; refuses a request that needs one. */
     const seat = () => {
       if (!socket.data.seat) throw new RoomError("not-in-room", "You aren't in a room");
       return socket.data.seat;
     };
     const notSeated = () => {
-      if (socket.data.seat) throw new RoomError("already-in-room", "You are already in a room; leave it first");
+      if (socket.data.seat || socket.data.watching) {
+        throw new RoomError("already-in-room", "You are already in a room; leave it first");
+      }
     };
     const sitDown = (code: string, id: string) => {
       socket.data.seat = { code, id };
@@ -63,12 +83,18 @@ export function handleConnections(io: GameServer, store: RoomStore): void {
       if (room) io.to(code).emit("room:updated", room);
     };
     const leave = () => {
+      const watched = socket.data.watching;
+      if (watched) {
+        socket.data.watching = undefined;
+        watchers.get(watched)?.delete(socket);
+        void socket.leave(watched);
+      }
       const held = socket.data.seat;
       if (!held) return;
-      store.leave(held.code, held.id);
       socket.data.seat = undefined;
       void socket.leave(held.code);
-      roomUpdated(held.code);
+      if (store.leave(held.code, held.id)) roomUpdated(held.code);
+      else roomClosed(held.code);
     };
 
     socket.on("ping", () => {
@@ -78,10 +104,15 @@ export function handleConnections(io: GameServer, store: RoomStore): void {
     socket.on("room:create", (request: unknown, reply) => {
       answer(reply, () => {
         notSeated();
-        if (!isRecord(request) || typeof request.name !== "string" || typeof request.maxPlayers !== "number") {
-          throw badMessage("Creating a room needs a name and a number of players");
+        if (
+          !isRecord(request) ||
+          typeof request.name !== "string" ||
+          typeof request.maxPlayers !== "number" ||
+          !ROOM_VISIBILITIES.includes(request.visibility as never)
+        ) {
+          throw badMessage("Creating a room needs a name, a number of players, and public or private");
         }
-        const { room, seat: created } = store.create(request.name, request.maxPlayers);
+        const { room, seat: created } = store.create(request.name, request.maxPlayers, request.visibility as never);
         sitDown(room.code, created.id);
         return { room, seatId: created.id };
       });
@@ -93,7 +124,8 @@ export function handleConnections(io: GameServer, store: RoomStore): void {
         if (!isRecord(request) || typeof request.code !== "string" || typeof request.name !== "string") {
           throw badMessage("Joining a room needs its code and a name");
         }
-        const { room, seat: joined } = store.join(request.code, request.name);
+        const { code, name } = request;
+        const { room, seat: joined } = guesses.check(() => store.join(code, name));
         sitDown(room.code, joined.id);
         // The others hear about the new player; the player gets the room in the reply.
         socket.to(room.code).emit("room:updated", room);
@@ -101,9 +133,29 @@ export function handleConnections(io: GameServer, store: RoomStore): void {
       });
     });
 
+    socket.on("room:watch", (request: unknown, reply) => {
+      answer(reply, () => {
+        notSeated();
+        if (!isRecord(request) || typeof request.code !== "string") throw badMessage("Watching a room needs its code");
+        const { code } = request;
+        const watching = guesses.check(() => store.watch(code));
+        const room = watching.room.code;
+        socket.data.watching = room;
+        void socket.join(room);
+        const set = watchers.get(room) ?? new Set();
+        set.add(socket);
+        watchers.set(room, set);
+        return watching;
+      });
+    });
+
+    socket.on("rooms:list", (reply) => {
+      answer(reply, () => ({ rooms: store.list() }));
+    });
+
     socket.on("room:leave", (reply) => {
       answer(reply, () => {
-        seat();
+        if (!socket.data.watching) seat();
         leave();
         return {};
       });

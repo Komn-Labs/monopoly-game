@@ -277,13 +277,15 @@ Decided by the owner on 10 December 2026, except where marked **(proposed)**.
 - **Private room:** not listed. Only people with the share link or the room
   code can find it. Because the code is the only protection, it must be hard
   to guess, and the server must limit wrong guesses (proposed: 6 characters,
-  and a limit per connection).
+  and a limit per connection). **Built in 6.1b:** 6 letters (public rooms
+  keep 4), and 10 wrong codes a minute per connection.
 - **Nobody can join after the host starts the game.**
 - **Watching:** anyone who can see a room (from the lobby, or with the link or
   code for a private room) can watch. Watchers only see the game and cannot
   send moves. A game has no secrets, so a watcher sees what a player sees.
   **(proposed:** a started public room stays in the lobby marked "in
-  progress, watch").
+  progress, watch"; built in 6.1b: the room list gives started public rooms
+  after the open ones).
 - If the host leaves, the host's role passes to the next player in the room
   (proposed).
 - A player who refreshes or loses the connection comes back as the same player

@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 10 December 2026.* **50 of 73 steps done.**
+*Updated 10 December 2026.* **51 of 73 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -138,8 +138,12 @@ How we get from today's board demo to a finished online multiplayer game.
   create or join a room, and each browser shows only its own player's buttons,
   with a live "looking at your offer" sign for trades. Refreshing loses your
   seat until 6.5.
-- 🔜 **Next: Phase 6, online multiplayer**, built by a second developer:
-  **6.1b** (room kinds and watchers) and **6.5** (reconnect); read SPEC.md
+  **6.1b** done: a room is public (in the room list, `rooms:list`) or private
+  (found only by its 6-letter code); anyone with a code can watch a room
+  (`room:watch`), getting the game so far and every move, without a seat; a
+  connection that tries 10 wrong codes in a minute must wait. The `?online`
+  page asks public or private; watching on the screen comes with Phase 7.
+- 🔜 **Next: Phase 6, online multiplayer**: **6.5** (reconnect); read SPEC.md
   Part 2 first.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
@@ -1236,7 +1240,7 @@ with Play again, Change players and Look at the board.
       `full`, `name-taken`, …) and a message for the player.
     - The server now has tests (`vitest`, run by `npm test`).
   - Achieve: tests for joining, a full room and leaving.
-- [ ] **6.1b Room kinds, starting and watchers (server)** (added 10 December, SPEC.md Part 2, C2)
+- [x] **6.1b Room kinds, starting and watchers (server)** (added 10 December, SPEC.md Part 2, C2)
   - Build: a room is **public** (listed in the lobby, anyone can join) or
     **private** (not listed; found only by link or code). The host starts the
     game, and after that nobody can join. Anyone who can see a room can watch;
@@ -1249,9 +1253,29 @@ with Play again, Change players and Look at the board.
     characters) and wrong guesses are limited per connection. A started public room stays listed
     as "in progress, watch" (proposed). Still plain code with no Socket.IO, in
     `server/src/rooms.ts`.
+    - **Built:** `Room.visibility` is `"public"` or `"private"`, chosen in
+      `room:create` (`server/src/rooms.ts`). Codes are 4 letters for a public
+      room and 6 for a private one (`ROOM_CODE_LENGTHS`; 24⁶ is about 190
+      million). `rooms:list` gives the public rooms as `RoomListing`s, those
+      taking players first, then started ones (to watch). `room:watch` gives
+      the room and its game so far (`Watching`: the start and the moves, or
+      null); the watcher joins the Socket.IO room, so it gets every update
+      and move, but has no seat, so its moves are refused (`not-in-room`).
+      `room:leave` also stops watching; a watcher must stop before taking a
+      seat (`already-in-room`). When the last player leaves, the watchers get
+      `room:closed`.
+    - **Guess limit:** `GuessLimit`, one per connection: after 10 wrong codes
+      (`not-found`, from joining or watching) in a minute, every code is
+      refused with `too-many-guesses`, right or wrong, without looking it up.
+      A full room or a taken name is a right code and doesn't count. A new
+      connection starts a new count; rate limits on all messages are 6.9.
+    - **Client:** the `?online` page asks public or private (private first).
+      Watching on the screen (a viewer that acts as nobody), the room list and
+      "game already started, watch?" are left for Phase 7 (7.2, 7.6).
   - Achieve: tests for listing public rooms only, a private room found only by
     its code, joining refused after the start, a watcher who can't move, and
-    the guess limit.
+    the guess limit. ✓ (54 room and 14 socket tests; checked in a browser: a
+    public room made on the `?online` page appears in the room list.)
 - [x] **6.2 Message types**
   - Build: typed Socket.IO events for rooms and game moves in `shared/src/protocol.ts`.
   - How:

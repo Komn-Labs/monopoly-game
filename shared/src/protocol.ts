@@ -24,10 +24,20 @@ export interface Seat {
   color: string;
 }
 
-/** A room as every player in it sees it. */
+/**
+ * Who can find a room (SPEC.md Part 2, C2). A public room is in the room list
+ * for anyone to join or watch; a private one is found only by its code or
+ * link, so its code is longer and harder to guess.
+ */
+export type RoomVisibility = "public" | "private";
+
+export const ROOM_VISIBILITIES: readonly RoomVisibility[] = ["public", "private"];
+
+/** A room as everyone in it (players and watchers) sees it: the host's choices and the seats. */
 export interface Room {
-  /** Four letters, e.g. "KXBW". */
+  /** Letters only: four for a public room ("KXBW"), six for a private one. */
   code: string;
+  visibility: RoomVisibility;
   /** How many players this room takes, from MIN_PLAYERS to MAX_PLAYERS. */
   maxPlayers: number;
   /** In the order players joined. */
@@ -38,8 +48,27 @@ export interface Room {
   started: boolean;
 }
 
+/** A public room as the room list shows it, to join or (once started) to watch. */
+export interface RoomListing {
+  code: string;
+  /** The host's name. */
+  host: string;
+  players: number;
+  maxPlayers: number;
+  /** Started: nobody can join, but anyone can watch. */
+  started: boolean;
+}
+
 /** Why the room store refused a request. */
-export type RoomErrorReason = "bad-settings" | "bad-name" | "name-taken" | "not-found" | "full" | "no-free-code";
+export type RoomErrorReason =
+  | "bad-settings"
+  | "bad-name"
+  | "name-taken"
+  | "not-found"
+  | "full"
+  | "no-free-code"
+  /** Too many wrong room codes from this connection lately; wait and try again. */
+  | "too-many-guesses";
 
 /** Why the server refused a request: a room reason, or one about the request itself. */
 export type ErrorCode =
@@ -48,7 +77,7 @@ export type ErrorCode =
   | "bad-message"
   /** The request needs a seat in a room, and the player has none. */
   | "not-in-room"
-  /** The player already has a seat; leave that room first. */
+  /** The player already has a seat or is watching a room; leave that room first. */
   | "already-in-room"
   /** Only the host may do this. */
   | "not-host"
@@ -77,6 +106,16 @@ export type ReplyTo<T extends object = object> = (reply: Reply<T>) => void;
 export interface Joined {
   room: Room;
   seatId: PlayerId;
+}
+
+/**
+ * What watching a room gives back: the room, and its game so far (null before
+ * the host starts it). The watcher then gets every update and move, as the
+ * players do, but has no seat and so can send no moves.
+ */
+export interface Watching {
+  room: Room;
+  game: { start: GameStart; moves: Move[] } | null;
 }
 
 /**
@@ -112,11 +151,15 @@ export interface Move {
 export interface ClientToServerEvents {
   "ping": () => void;
   /** Open a room with yourself in the first seat, as its host. */
-  "room:create": (request: { name: string; maxPlayers: number }, reply: ReplyTo<Joined>) => void;
+  "room:create": (request: { name: string; maxPlayers: number; visibility: RoomVisibility }, reply: ReplyTo<Joined>) => void;
   /** Take the next seat in the room with this code (case and spaces don't matter). */
   "room:join": (request: { code: string; name: string }, reply: ReplyTo<Joined>) => void;
-  /** Give up your seat. */
+  /** Watch the room with this code, without a seat: public or private, started or not. */
+  "room:watch": (request: { code: string }, reply: ReplyTo<Watching>) => void;
+  /** Give up your seat, or stop watching. */
   "room:leave": (reply: ReplyTo) => void;
+  /** The public rooms: those waiting for players first, then those being played. */
+  "rooms:list": (reply: ReplyTo<{ rooms: RoomListing[] }>) => void;
   /** Host only: start the room's game with these changes to the default settings. */
   "game:start": (request: { settings: Partial<GameSettings> }, reply: ReplyTo) => void;
   /**
@@ -135,6 +178,8 @@ export interface ServerToClientEvents {
   "pong": (serverTime: number) => void;
   /** The room changed: someone joined or left, the host changed, or the game started. */
   "room:updated": (room: Room) => void;
+  /** The last player left, so the room closed; sent to its watchers, who are no longer watching. */
+  "room:closed": (code: string) => void;
   /** The host started the game. */
   "game:started": (start: GameStart) => void;
   /** The next move, in order. */

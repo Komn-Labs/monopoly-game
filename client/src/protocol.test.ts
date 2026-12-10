@@ -11,7 +11,7 @@ type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 /** Never called: it only has to compile. */
 function clientSide(socket: GameSocket) {
-  socket.emit("room:create", { name: "Ana", maxPlayers: 4 }, (reply) => {
+  socket.emit("room:create", { name: "Ana", maxPlayers: 4, visibility: "private" }, (reply) => {
     if (reply.ok) {
       expectTypeOf(reply.room).toEqualTypeOf<Room>();
       expectTypeOf(reply.seatId).toBeString();
