@@ -261,6 +261,77 @@ check that they match their own copy. If they don't match, the game ends.
 All players in a room must have the same game version; an older page is asked
 to reload.
 
+## C2. Rooms, joining and leaving (plan)
+
+Decided by the owner on 10 December 2026, except where marked **(proposed)**.
+
+### Rooms
+
+- A player creates a room and becomes its **host**. The server makes a room
+  code and a share link that contains it.
+- The host chooses **public** or **private**, and the **maximum number of
+  players** (2 to 6, the engine's limits `MIN_PLAYERS` and `MAX_PLAYERS`).
+- **Public room:** listed in the lobby; anyone can join until the host
+  starts the game.
+- **Private room:** not listed. Only people with the share link or the room
+  code can find it. Because the code is the only protection, it must be hard
+  to guess, and the server must limit wrong guesses (proposed: 6 characters,
+  and a limit per connection).
+- **Nobody can join after the host starts the game.**
+- **Watching:** anyone who can see a room (from the lobby, or with the link or
+  code for a private room) can watch. Watchers only see the game and cannot
+  send moves. A game has no secrets, so a watcher sees what a player sees.
+  **(proposed:** a started public room stays in the lobby marked "in
+  progress, watch").
+- If the host leaves, the host's role passes to the next player in the room
+  (proposed).
+- A player who refreshes or loses the connection comes back as the same player
+  using a secret token kept in their browser. Nobody else can take the seat.
+
+### Leaving and waiting
+
+The server keeps all the timers: it sees the connections, and a browser's own
+clock can't be trusted. When a timer ends, the server sends an ordinary move
+(leave, kick, timeout) like any other, so every browser removes the player at
+the same point. These are new engine actions.
+
+**A player who is removed** loses their seat and all property goes back to the
+bank, unowned (not to auction; proposed), as in bankruptcy to the bank. If one
+player is left, that player wins.
+
+| Case | What happens |
+| --- | --- |
+| Presses "Leave game" | Removed at once. |
+| Closes the tab, refreshes or loses connection | Counts as a connection problem (a browser can't tell a closed tab from a lost connection), so the wait below applies. |
+| Not playing on their own turn | At 30 s the **Kick** button appears for the others. Everyone else must agree. |
+| Connection lost | The player has 30 s to return. Another player may press **+1 minute**. |
+| Back after a lost connection | The player has 30 s to make their move. |
+
+Rules for the clock, which only runs on the current player's turn:
+
+1. **The total time a player is not playing can never pass 90 seconds** (idle
+   time and connection problems together). At 90 s the player is removed, whatever
+   else is happening.
+2. **+1 minute:** one player pressing it is enough. Two players pressing it
+   together still give 1 minute, not 2. It is only offered when the player
+   was idle for less than 30 s before the connection was lost; if they had
+   been idle longer, they get the 30 s and no more. The minute never goes
+   past the 90 s total.
+3. A player gets the +1 minute once in a turn. If they play, and drop again
+   in a later turn, they can be given another.
+4. Time not playing starts again at 0 on each new turn.
+
+Examples:
+
+- Idle 20 s, then the connection is lost: 30 s to return, others may add 1
+  minute. If the player returns they have 30 s to move.
+- Idle 40 s, then the connection is lost: 30 s to return, no extra minute.
+- Connected but idle for 90 s: removed. Kick was visible from 30 s.
+
+**Open:** a player who is not on turn and loses connection. Proposed: nothing
+happens until their turn, and the same clock then applies (a debtor or a
+player in an auction also needs to answer; see open question 1 in G).
+
 ## D. Hosting (plan)
 
 | Part | Service | Cost |
