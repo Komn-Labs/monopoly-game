@@ -1179,7 +1179,9 @@ with Play again, Change players and Look at the board.
       those still in below the winner, richest first. A bankruptcy on the last
       turn that leaves two or more ends the game the same way.
     - The log says "The game reached its turn limit after N turns: the richest
-      player wins", and the results page says why. The state has no new field,
+      player wins", and the results page says why; its money table now shows
+      what every player still in the game holds (it said "Bankrupt" for all but
+      the winner, found by looking at the page in the browser). The state has no new field,
       so saved games still load (`SAVE_VERSION` stays 5).
     - The game checker has two new games that start near the limit, and checks
       the winner against its own written-out ranking, the places, that the

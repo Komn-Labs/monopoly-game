@@ -3,7 +3,7 @@ import { formatMoney } from "../game/format.js";
 import type { LocalGamePlaying } from "../game/useLocalGame.js";
 import { GameLog } from "../panels/GameLog.js";
 import { Confetti } from "../results/Confetti.js";
-import { endedAtTurnLimit, holdings, placeRows } from "../results/resultsInfo.js";
+import { endedAtTurnLimit, holdings, moneyRows, placeRows } from "../results/resultsInfo.js";
 import { WinGraph } from "../results/WinGraph.js";
 
 const Dot = ({ color }: { color: string }) => <span className="turn__dot" style={{ background: color }} aria-hidden />;
@@ -71,21 +71,19 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: LocalGamePlaying;
               </tr>
             </thead>
             <tbody>
-              {places.map((row) => (
+              {moneyRows(state).map((row) => (
                 <tr key={row.playerId}>
                   <th scope="row">
                     <Dot color={row.color} />
                     {row.name}
                   </th>
-                  {row.winner ? (
+                  {row.held ? (
                     <>
-                      <td>{formatMoney(won.cash)}</td>
-                      <td>{won.tiles.length}</td>
-                      <td>{won.houses}</td>
-                      <td>{won.hotels}</td>
-                      <td>
-                        <strong>{formatMoney(won.total)}</strong>
-                      </td>
+                      <td>{formatMoney(row.held.cash)}</td>
+                      <td>{row.held.tiles.length}</td>
+                      <td>{row.held.houses}</td>
+                      <td>{row.held.hotels}</td>
+                      <td>{row.winner ? <strong>{formatMoney(row.held.total)}</strong> : formatMoney(row.held.total)}</td>
                     </>
                   ) : (
                     <td colSpan={5} className="results__out">

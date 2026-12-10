@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createGame, tileNamed, turnLimit, type GameState } from "@game/shared";
-import { chanceLines, endedAtTurnLimit, holdings, labelRows, nearestPoint, percent, placeRows } from "./resultsInfo.js";
+import { chanceLines, endedAtTurnLimit, holdings, labelRows, moneyRows, nearestPoint, percent, placeRows } from "./resultsInfo.js";
 
 const players = [
   { id: "r", name: "Red", color: "#f00" },
@@ -31,6 +31,24 @@ describe("a game that ends at the turn limit", () => {
     expect(endedAtTurnLimit(endedByLimit())).toBe(true);
     expect(endedAtTurnLimit(finished())).toBe(false);
     expect(endedAtTurnLimit(createGame({ players, seed: "end" }))).toBe(false);
+  });
+
+  it("shows what everyone still in the game holds, not bankrupt", () => {
+    const rows = moneyRows(endedByLimit());
+
+    expect(rows.map((r) => [r.name, r.held?.total])).toEqual([
+      ["Blue", 1800],
+      ["Green", 1600],
+      ["Red", 1500],
+    ]);
+  });
+
+  it("shows only the winner's holdings after the last player left a game", () => {
+    expect(moneyRows(finished()).map((r) => [r.name, r.held === null ? "bankrupt" : r.held.total])).toEqual([
+      ["Green", 1500],
+      ["Blue", "bankrupt"],
+      ["Red", "bankrupt"],
+    ]);
   });
 
   it("places the richest first, then the others by wealth", () => {
