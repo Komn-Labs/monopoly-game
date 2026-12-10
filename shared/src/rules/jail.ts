@@ -1,6 +1,5 @@
 import type { GameEvent, JailReason } from "../actions.js";
 import { JAIL_INDEX } from "../board.js";
-import { JAIL_CARD_ID } from "../cards.js";
 import { JAIL_FINE } from "../config.js";
 import type { GameState, Player } from "../types.js";
 import { amountOwed } from "./debt.js";
@@ -37,10 +36,12 @@ export function payJailFine(draft: GameState, player: Player): GameEvent[] {
   return [...events, ...endTurn(draft)];
 }
 
-/** Use a held jail card to leave jail; it goes back to the bottom of its deck, and the turn passes. */
+/**
+ * Use a held jail card to leave jail, and the turn passes. The card counts as
+ * drawn: it is back in its deck from the deck's next round.
+ */
 export function useJailCard(draft: GameState, player: Player): GameEvent[] {
-  const deck = player.jailCards.shift()!;
-  draft.decks[deck].push(JAIL_CARD_ID[deck]);
+  player.jailCards.shift();
   release(player);
   return [{ type: "leftJail", playerId: player.id, how: "usedCard" }, ...endTurn(draft)];
 }

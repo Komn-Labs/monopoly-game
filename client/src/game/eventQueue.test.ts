@@ -3,6 +3,7 @@ import {
   BOARD,
   JAIL_INDEX,
   actionOffers,
+  actionRejection,
   actionTiles,
   applyAction,
   availableActions,
@@ -277,10 +278,14 @@ function randomTrade(state: GameState, playerId: string, to: string, random: () 
   };
   let give = pick(playerId);
   let get = pick(to);
-  // Tiles in a built-on set can't be traded: fall back to cash only.
+  // Tiles in a built-on set can't be traded: fall back to $1 one way or the other.
   if (checkOffer(state, playerId, to, give, get) !== null) {
-    give = { cash: 1, tiles: [], jailCards: 0 };
-    get = emptySide();
+    const dollar: TradeSide = { cash: 1, tiles: [], jailCards: 0 };
+    const fallbacks = [
+      { give: dollar, get: emptySide() },
+      { give: emptySide(), get: dollar },
+    ];
+    ({ give, get } = fallbacks.find((f) => checkOffer(state, playerId, to, f.give, f.get) === null) ?? fallbacks[0]!);
   }
   return { give, get };
 }
@@ -333,6 +338,9 @@ describe("replaying events gives the engine's state", () => {
         action = { type } as GameAction;
       }
 
+      // Two players with nothing to trade (say, both broke) can't make any offer: try something else.
+      if ((action.type === "offerTrade" || action.type === "counterTrade") && actionRejection(state, playerId, action)) continue;
+
       const result = applyAction(state, playerId, action);
       if (!result.ok) throw new Error(result.reason);
       for (const event of result.events) seen.add(event.type);
@@ -343,14 +351,18 @@ describe("replaying events gives the engine's state", () => {
     return seen;
   }
 
+  const seenInSeeds = new Set<string>();
+
   it.each(["one", "two", "three", "four", "five"])("seed %s, 600 actions", (seed) => {
     const state = createGame({ players, seed, settings: { holidayPot: seed === "two" || seed === "four" } });
 
-    const seen = randomGame(seed, state, 600);
+    for (const type of randomGame(seed, state, 600)) seenInSeeds.add(type);
+  });
 
-    // The games must actually exercise moving, money, buying and jail.
+  // Together, not each: whether one game sends someone to jail depends on its dice.
+  it("the seeded games together exercise moving, money, buying, jail and trades", () => {
     for (const type of ["moved", "payment", "bought", "wentToJail", "leftJail", "turnStarted", "auctionWon", "tradeOffered", "tradeAccepted", "tradeCancelled"]) {
-      expect(seen).toContain(type);
+      expect(seenInSeeds).toContain(type);
     }
   });
 

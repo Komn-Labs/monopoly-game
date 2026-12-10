@@ -35,6 +35,7 @@ import {
 } from "../board.js";
 import { CARDS, CARD_DECKS, JAIL_CARD_ID, type CardDeck } from "../cards.js";
 import type { GameSettings } from "../config.js";
+import { clonePlain } from "../clone.js";
 import { createGame } from "../createGame.js";
 import { nextRandom, seedRng } from "../rng.js";
 import { minimumBid } from "../rules/auction.js";
@@ -133,6 +134,8 @@ export const FEATURES: ReadonlyMap<string, string> = new Map([
   ["mortgaged:station", "a station or utility is mortgaged"],
   ["rent:withHouses", "rent with houses or a hotel"],
   ["card:repairs", "a repairs card charging for buildings"],
+  ["deck:newRound", "a deck starting a new round after all its cards were drawn"],
+  ["deck:newRoundJailCardHeld", "a deck starting a new round without the jail card a player holds"],
   ["tax:flat", "choosing the flat Income Tax"],
   ["tax:percent", "choosing the percent Income Tax"],
   ["wentOnHoliday:doubles", "landing on Holiday with doubles (no turn missed)"],
@@ -604,7 +607,8 @@ export function startGame(plan: GamePlan): GameState {
     Object.assign(last, { cash: 0 });
     state.debts.push({ from: last.id, to: poor.at(-1)!.id, amount: 100, reason: "card" });
     const id = CARDS.chest.findIndex((card) => card.effect.kind === "collectFromEach");
-    state.decks.chest = [id, ...state.decks.chest.filter((other) => other !== id)];
+    // The only card left in the deck, so the first Treasure drawn.
+    state.decks.chest = [id];
   }
   if (plan.jailed) {
     const stations = BOARD.filter((tile) => tile.type === "station");
@@ -964,6 +968,11 @@ function stepFeatures(before: GameState, step: Step, events: GameEvent[]): strin
     events.reduce((sum, e) => (e.type === "payment" && e.debt && e.from === id ? sum + e.amount : sum), 0) === owedBy(before, id) &&
     !events.some((e) => e.type === "debtOwed" && e.from === id);
   if (before.debts.some((d) => paidOff(d.from))) keys.push("debt:paidOff");
+  for (const deck of CARD_DECKS) {
+    if (before.decks[deck].length > 0 || !events.some((e) => e.type === "drewCard" && e.deck === deck)) continue;
+    keys.push("deck:newRound");
+    if (before.players.some((p) => p.jailCards.includes(deck))) keys.push("deck:newRoundJailCardHeld");
+  }
   if (before.offers.length >= 2) keys.push("trade:severalWaiting");
   if (before.offers.length > 0 && step.action.type === "endTurn") keys.push("trade:waitingAtTurnEnd");
   if (before.offers.length > 0 && before.turn.stage.type === "auction") keys.push("trade:waitingInAuction");
@@ -1103,11 +1112,14 @@ export function checkState(state: GameState): string[] {
     }
   }
 
+  // A deck holds the cards not yet drawn this round, lowest first; a held jail card is never among them.
   for (const deck of CARD_DECKS) {
     const held = state.players.flatMap((p) => p.jailCards).filter((d) => d === deck).length;
     const pile = state.decks[deck];
-    if (new Set(pile).size !== pile.length) problems.push(`A card is twice in the ${deck} deck`);
-    if (pile.length + held !== CARDS[deck].length) problems.push(`Cards are missing from the ${deck} deck`);
+    if (held > 1) problems.push(`${held} players hold the ${deck} jail card`);
+    if (pile.some((id, i) => !Number.isInteger(id) || id < 0 || id >= CARDS[deck].length || (i > 0 && id <= pile[i - 1]!))) {
+      problems.push(`The ${deck} deck isn't a list of different card ids, lowest first: ${JSON.stringify(pile)}`);
+    }
     if (held > 0 && pile.includes(JAIL_CARD_ID[deck])) problems.push(`A held jail card is still in the ${deck} deck`);
   }
 
@@ -1210,6 +1222,36 @@ export function checkState(state: GameState): string[] {
 }
 
 /** Each event must match the change it describes. */
+/**
+ * Each card drawn was one not yet drawn this round (with a new round, once
+ * all were drawn, of every card but a held jail card), and the decks change
+ * only by the cards drawn: a used or cancelled jail card stays out until the
+ * deck's next round.
+ */
+function checkDraws(before: GameState, after: GameState, events: GameEvent[]): string[] {
+  const problems: string[] = [];
+  const piles = clonePlain(before.decks);
+  const holders = new Map(CARD_DECKS.map((deck) => [deck, before.players.some((p) => p.jailCards.includes(deck))]));
+  for (const event of events) {
+    if (event.type !== "drewCard") continue;
+    const { deck, cardId } = event;
+    if (piles[deck].length === 0) {
+      piles[deck] = CARDS[deck].map((_, id) => id).filter((id) => !(holders.get(deck) && id === JAIL_CARD_ID[deck]));
+    }
+    if (!piles[deck].includes(cardId)) {
+      problems.push(`Drew ${deck} card ${cardId}, which isn't among the cards left: ${JSON.stringify(piles[deck])}`);
+    }
+    piles[deck] = piles[deck].filter((id) => id !== cardId);
+    if (cardId === JAIL_CARD_ID[deck]) holders.set(deck, true);
+  }
+  for (const deck of CARD_DECKS) {
+    if (JSON.stringify(after.decks[deck]) !== JSON.stringify(piles[deck])) {
+      problems.push(`The ${deck} deck is ${JSON.stringify(after.decks[deck])}, expected ${JSON.stringify(piles[deck])} after the cards drawn`);
+    }
+  }
+  return problems;
+}
+
 function checkEvents(before: GameState, step: Step, after: GameState, events: GameEvent[]): string[] {
   const problems: string[] = [];
   const ids = new Set(after.players.map((p) => p.id));
@@ -1228,6 +1270,8 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
   if (raising && !quietStage) {
     problems.push(`${step.action.type} while the game waits for ${waitingFor}`);
   }
+
+  problems.push(...checkDraws(before, after, events));
 
   const charged = charges(events);
   for (const charge of charged) {

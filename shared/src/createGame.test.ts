@@ -48,18 +48,13 @@ describe("createGame", () => {
     expect(game.winnerId).toBeNull();
   });
 
-  it("shuffles both card decks from the seed", () => {
+  it("starts both card decks with every card, lowest first: nothing is shuffled", () => {
     const game = createGame({ players: makePlayers(2), seed: "decks" });
-    const again = createGame({ players: makePlayers(2), seed: "decks" });
     const other = createGame({ players: makePlayers(2), seed: "other decks" });
     const ids = Array.from({ length: 16 }, (_, i) => i);
 
-    for (const deck of ["chance", "chest"] as const) {
-      expect([...game.decks[deck]].sort((a, b) => a - b)).toEqual(ids);
-      expect(game.decks[deck]).not.toEqual(ids); // shuffled, not in list order
-      expect(game.decks[deck]).toEqual(again.decks[deck]);
-    }
-    expect(other.decks).not.toEqual(game.decks);
+    expect(game.decks).toEqual({ chance: ids, chest: ids });
+    expect(other.decks).toEqual(game.decks);
   });
 
   it("applies setting changes on top of the defaults", () => {
