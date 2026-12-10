@@ -352,6 +352,46 @@ describe("moves", () => {
 });
 
 
+describe("the host in a game", () => {
+  /** Three players, started; p1 is the host. */
+  function started(): RoomStore {
+    const store = twoInRoom();
+    store.join("AAAA", "Cy");
+    store.start("AAAA", "p1", {});
+    return store;
+  }
+  const remove = (store: RoomStore, playerId: string) =>
+    store.serverMove("AAAA", { type: "removePlayer", playerId, reason: "idle" });
+
+  it("passes to the next seat still in the game when the host is taken out of it", () => {
+    const store = started();
+    expect(store.rehost("AAAA")).toBeUndefined();
+    remove(store, "p1");
+    expect(store.rehost("AAAA")?.hostId).toBe("p2");
+    // Still p2: nothing more to do.
+    expect(store.rehost("AAAA")).toBeUndefined();
+    remove(store, "p2");
+    expect(store.rehost("AAAA")?.hostId).toBe("p3");
+  });
+
+  it("stays with a player removed from the game while others are still in it, when a non-host goes", () => {
+    const store = started();
+    remove(store, "p2");
+    expect(store.rehost("AAAA")).toBeUndefined();
+    expect(store.get("AAAA")!.hostId).toBe("p1");
+  });
+
+  it("does nothing before the game starts", () => {
+    expect(twoInRoom().rehost("AAAA")).toBeUndefined();
+  });
+
+  it("refuses a player's vote to open a kick: only the server opens it", () => {
+    const store = started();
+    expectRoomError(() => store.move("AAAA", "p2", { type: "openKick", playerId: "p1" }), "server-only");
+    expect(store.move("AAAA", "p2", { type: "voteKick" }).seq).toBe(1);
+  });
+});
+
 describe("the room list", () => {
   it("lists public rooms only: those taking players first, then those being played", () => {
     const store = makeStore();

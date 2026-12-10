@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { GameState, Player, PlayerId } from "@game/shared";
-import type { Connections } from "../game/gamePlaying.js";
+import type { Connections, KickView } from "../game/gamePlaying.js";
 import type { Viewer } from "../game/viewer.js";
 import { formatChange, formatMoney } from "../game/format.js";
 import { balance, playerBadges } from "./playerSummary.js";
@@ -37,6 +37,8 @@ export function PlayerPanel({ view, trade, nudge = 0, connections, me = null }: 
             tradeEnabled={trade?.enabled ?? false}
             nudge={player.id === currentId ? nudge : 0}
             connection={!player.bankrupt && connections ? connectionOf(connections, player.id, me) : null}
+            kick={!player.bankrupt && connections?.kick?.playerId === player.id ? connections.kick : null}
+            isMe={me === player.id}
           />
         ))}
       </ol>
@@ -53,6 +55,10 @@ interface PlayerCardProps {
   tradeEnabled: boolean;
   nudge: number;
   connection: ConnectionLost | null;
+  /** The open vote to kick this player, if there is one. */
+  kick: KickView | null;
+  /** This card is the player this screen plays. */
+  isMe: boolean;
 }
 
 /** A player whose connection is lost: when the server removes them (if it is their turn), and the extra minute. */
@@ -73,7 +79,7 @@ function connectionOf(connections: Connections, playerId: PlayerId, me: Viewer):
   };
 }
 
-function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge, connection }: PlayerCardProps) {
+function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge, connection, kick, isMe }: PlayerCardProps) {
   const money = balance(view, player);
   const change = useCashChange(money);
   const badges = playerBadges(view, player);
@@ -116,6 +122,20 @@ function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge, conne
               +1 minute
             </button>
           )}
+        </div>
+      )}
+
+      {kick && (
+        <div className="player__kick">
+          <span>
+            {isMe ? "The others can vote to kick you: play to stop it" : "Hasn't played for a while"} · {kick.votes} of {kick.needed} agree
+          </span>
+          {kick.canVote && (
+            <button type="button" className="player__extend" onClick={kick.vote} aria-label={`Kick ${player.name}`}>
+              Kick
+            </button>
+          )}
+          {kick.voted && <span className="player__voted">You voted</span>}
         </div>
       )}
 

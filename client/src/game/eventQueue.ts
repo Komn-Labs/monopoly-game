@@ -7,7 +7,7 @@
  * These helpers only copy what each event says happened: they make no rule
  * decisions. When playback ends, the view is replaced with the engine's state.
  */
-import { BOARD_SIZE, CARDS, JAIL_INDEX, clonePlain, type Account, type GameEvent, type GameState } from "@game/shared";
+import { BOARD_SIZE, CARDS, JAIL_INDEX, clonePlain, openKickVote, type Account, type GameEvent, type GameState } from "@game/shared";
 
 /** The view after one event. Doesn't change `view`. */
 export function applyEventToView(view: GameState, event: GameEvent): GameState {
@@ -134,8 +134,20 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
       }
       next.debts = next.debts.filter((d) => d.from !== event.playerId && d.to !== event.playerId);
       next.outOrder.push(event.playerId);
+      // The vote on them ends with them; a vote of theirs on someone else stops counting.
+      if (next.kick?.playerId === event.playerId) next.kick = null;
+      else if (next.kick) next.kick.votes = next.kick.votes.filter((id) => id !== event.playerId);
       break;
     }
+    case "kickOpened":
+      next.kick = { playerId: event.playerId, turn: next.turn.number, votes: [] };
+      break;
+    case "kickClosed":
+      next.kick = null;
+      break;
+    case "kickVoted":
+      if (next.kick?.playerId === event.targetId) next.kick.votes.push(event.voterId);
+      break;
     case "gameOver": {
       next.status = "finished";
       next.winnerId = event.winnerId;
@@ -205,6 +217,7 @@ export function viewDifferences(view: GameState, truth: GameState): string[] {
   note("Holiday pot", view.holidayPot, truth.holidayPot);
   note("waiting offers", JSON.stringify(view.offers), JSON.stringify(truth.offers));
   note("debts", JSON.stringify(view.debts), JSON.stringify(truth.debts));
+  note("kick vote", JSON.stringify(openKickVote(view)), JSON.stringify(openKickVote(truth)));
   for (const real of truth.players) {
     const seen = view.players.find((p) => p.id === real.id);
     if (!seen) {

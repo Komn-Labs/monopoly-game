@@ -531,7 +531,11 @@ describe("leaving and the turn clock", () => {
   it("no player can send the server's moves", async () => {
     const browsers = await room("Ana", "Ben");
     await startGame(browsers);
-    for (const action of [{ type: "closeAuction" }, { type: "removePlayer", playerId: browsers[1]!.seatId, reason: "idle" }] as const) {
+    for (const action of [
+      { type: "closeAuction" },
+      { type: "removePlayer", playerId: browsers[1]!.seatId, reason: "idle" },
+      { type: "openKick", playerId: browsers[0]!.seatId },
+    ] as const) {
       expect(await browsers[0]!.socket.emitWithAck("game:move", { action })).toMatchObject({ ok: false, error: { code: "server-only" } });
     }
     expect(browsers[1]!.moves).toEqual([]);
@@ -609,6 +613,44 @@ describe("leaving and the turn clock", () => {
     await new Promise((resolve) => setTimeout(resolve, 250));
     expect(removals(ana!)).toEqual([]);
     expect(heard.get(ana!)?.playerId).toBe(ana!.seatId);
+  });
+
+  it("opens the vote to kick a player who doesn't play; when all the others agree they are kicked, and the host role passes on", async () => {
+    const browsers = await timedGame(["Ana", "Ben", "Cy"], { idleMs: 5000, kickAfterMs: 150 });
+    const [ana, ben, cy] = browsers;
+    expect(ana!.room!.hostId).toBe(ana!.seatId);
+    await until(() => ben!.state!.kick !== null, "the vote to kick to open");
+    expect(ben!.moves.at(-1)).toMatchObject({ playerId: SERVER_ID, action: { type: "openKick", playerId: ana!.seatId } });
+
+    await send(ben!, browsers, { type: "voteKick" });
+    expect(ana!.state!.players[0]!.bankrupt).toBe(false);
+    expect(ben!.state!.kick?.votes).toEqual([ben!.seatId]);
+    await send(cy!, browsers, { type: "voteKick" });
+
+    expect(ben!.state!.players[0]).toMatchObject({ bankrupt: true, removed: "kicked" });
+    expect(ben!.state!.players[ben!.state!.currentPlayerIndex]!.id).toBe(ben!.seatId);
+    expect(json(cy!.state)).toEqual(json(ana!.state));
+    // Ana was the host: the role goes to the next player still in the game.
+    await until(() => ben!.room?.hostId === ben!.seatId && cy!.room?.hostId === ben!.seatId, "the host to change");
+  });
+
+  it("a vote that isn't unanimous removes nobody, and the player playing closes it", async () => {
+    const browsers = await timedGame(["Ana", "Ben", "Cy"], { idleMs: 5000, kickAfterMs: 300 });
+    const [ana, ben] = browsers;
+    await until(() => ben!.state!.kick !== null, "the vote to kick to open");
+    await send(ben!, browsers, { type: "voteKick" });
+    await send(ana!, browsers, { type: "roll" });
+    expect(ben!.state!.kick).toBeNull();
+    expect(ben!.state!.players[0]!.bankrupt).toBe(false);
+    expect(ben!.refused).toEqual([]);
+  });
+
+  it("is the browsers that refuse a vote nobody opened: the server only passes it on", async () => {
+    const browsers = await timedGame(["Ana", "Ben"], { idleMs: 5000, kickAfterMs: 5000 });
+    const [, ben] = browsers;
+    const seq = await send(ben!, browsers, { type: "voteKick" });
+    expect(ben!.refused).toEqual([seq]);
+    expect(ben!.state!.kick).toBeNull();
   });
 
   it("closes an auction when its time runs out, as the server", async () => {

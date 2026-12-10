@@ -10,6 +10,7 @@ export * from "./applyAction.js";
 export { ownsWholeGroup, rentQuote, type RentQuote } from "./rules/rent.js";
 export { minimumBid, pendingAuction, type PendingAuction } from "./rules/auction.js";
 export { amountOwed, bankruptcyCreditor, canRaiseMoney, mustPayFirst } from "./rules/debt.js";
+export { kickVoters, openKickVote } from "./rules/kick.js";
 export { RENT_LAPS, finalPlaces, rankByWealth, totalValue, turnLimit, winChances } from "./rules/winning.js";
 export { checkOffer, emptySide, findOffer } from "./rules/trade.js";
 export { MAX_JAIL_ROLLS } from "./rules/jail.js";

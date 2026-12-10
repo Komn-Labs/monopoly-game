@@ -17,6 +17,8 @@ import {
   availableActions,
   getCurrentPlayer,
   isTurnActionType,
+  kickVoters,
+  openKickVote,
   startOnlineGame,
   type ClockView,
   type GameAction,
@@ -347,6 +349,15 @@ export function useOnlineGame(): OnlineGame {
 
   const state = truth.state;
   const available = busy ? [] : availableActions(state, getCurrentPlayer(state).id).filter(isTurnActionType);
+  const open = openKickVote(state);
+  const kickView: Connections["kick"] = open && {
+    playerId: open.playerId,
+    votes: open.votes.length,
+    needed: kickVoters(state, open.playerId).length,
+    voted: me !== null && open.votes.includes(me),
+    canVote: !busy && me !== null && availableActions(state, me).includes("voteKick"),
+    vote: () => void act({ type: "voteKick" }),
+  };
   return {
     status: "playing",
     me,
@@ -372,6 +383,6 @@ export function useOnlineGame(): OnlineGame {
     looking,
     lookAt,
     // Online the server closes auctions when their countdown ends: no browser does.
-    connections: { away: room.away, clock, extend: () => void extend() },
+    connections: { away: room.away, clock, extend: () => void extend(), kick: kickView },
   };
 }

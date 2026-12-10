@@ -86,6 +86,7 @@ describe("a player the server took out of an online game", () => {
       ["left", "Left the game"],
       ["disconnected", "Removed · didn't come back"],
       ["idle", "Removed · didn't play"],
+      ["kicked", "Kicked out"],
     ] as const) {
       expect(playerBadges(game, { ...ann, bankrupt: true, removed })).toEqual([badge]);
     }

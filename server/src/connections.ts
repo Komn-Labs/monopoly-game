@@ -13,8 +13,8 @@
  *
  * The server follows each game (the store applies every move to its own copy)
  * only to run the turn clock: when a player's time runs out, or an auction's,
- * the server sends its own move (`removePlayer`, `closeAuction`) like any
- * other, so every browser applies it at the same point.
+ * the server sends its own move (`removePlayer`, `closeAuction`, `openKick`)
+ * like any other, so every browser applies it at the same point.
  */
 import type { Server, Socket } from "socket.io";
 import {
@@ -114,6 +114,8 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
     const followed = store.followed(code);
     const room = store.get(code);
     if (!held || !followed || !room) return;
+    // A host taken out of the game hands the role on.
+    if (store.rehost(code)) roomUpdated(code);
     held.clock.follow(followed.state, Date.now(), mover, room.away);
     clockChanged(code);
   };

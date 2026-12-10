@@ -57,7 +57,18 @@ export type GameAction =
    * game, at any time. Their property goes back to the bank, as in a
    * bankruptcy to the bank; if it was their turn, it passes.
    */
-  | { type: "removePlayer"; playerId: PlayerId; reason: RemovalReason };
+  | { type: "removePlayer"; playerId: PlayerId; reason: RemovalReason }
+  /**
+   * Online, sent by the server only (`SERVER_ID`): the player whose turn it is
+   * has not played for 30 s, so the others may vote to kick them.
+   */
+  | { type: "openKick"; playerId: PlayerId }
+  /**
+   * Agree to kick the player whose turn it is, once the vote is open. Any
+   * other player still in the game may; when every one of them has, the
+   * player is removed (reason `kicked`).
+   */
+  | { type: "voteKick" };
 
 export type GameActionType = GameAction["type"];
 
@@ -74,10 +85,16 @@ export type TradeActionType = "offerTrade" | "acceptTrade" | "declineTrade" | "c
 export type OfferActionType = Extract<GameAction, { offerId: number }>["type"];
 
 /** Actions only the server sends (as `SERVER_ID`), never a player. */
-export type ServerActionType = "removePlayer";
+export type ServerActionType = "removePlayer" | "openKick";
+
+/** Actions in the vote to kick an idle player, open to every other player still in the game. */
+export type KickActionType = "voteKick";
 
 /** Actions that move the turn along (roll, buy, …): just `{ type }`. */
-export type TurnActionType = Exclude<GameActionType, TileActionType | AuctionActionType | TradeActionType | ServerActionType>;
+export type TurnActionType = Exclude<
+  GameActionType,
+  TileActionType | AuctionActionType | TradeActionType | ServerActionType | KickActionType
+>;
 
 export const TURN_ACTION_TYPES: readonly TurnActionType[] = [
   "roll",
@@ -110,7 +127,9 @@ export const OFFER_ACTION_TYPES: readonly OfferActionType[] = [
   "counterTrade",
 ];
 
-export const SERVER_ACTION_TYPES: readonly ServerActionType[] = ["removePlayer"];
+export const SERVER_ACTION_TYPES: readonly ServerActionType[] = ["removePlayer", "openKick"];
+
+export const KICK_ACTION_TYPES: readonly KickActionType[] = ["voteKick"];
 
 export const GAME_ACTION_TYPES: readonly GameActionType[] = [
   ...TURN_ACTION_TYPES,
@@ -118,6 +137,7 @@ export const GAME_ACTION_TYPES: readonly GameActionType[] = [
   ...AUCTION_ACTION_TYPES,
   ...TRADE_ACTION_TYPES,
   ...SERVER_ACTION_TYPES,
+  ...KICK_ACTION_TYPES,
 ];
 
 export function isTileActionType(type: GameActionType): type is TileActionType {
@@ -140,8 +160,18 @@ export function isServerActionType(type: GameActionType): type is ServerActionTy
   return (SERVER_ACTION_TYPES as readonly string[]).includes(type);
 }
 
+export function isKickActionType(type: GameActionType): type is KickActionType {
+  return (KICK_ACTION_TYPES as readonly string[]).includes(type);
+}
+
 export function isTurnActionType(type: GameActionType): type is TurnActionType {
-  return !isTileActionType(type) && !isAuctionActionType(type) && !isTradeActionType(type) && !isServerActionType(type);
+  return (
+    !isTileActionType(type) &&
+    !isAuctionActionType(type) &&
+    !isTradeActionType(type) &&
+    !isServerActionType(type) &&
+    !isKickActionType(type)
+  );
 }
 
 /** Where money comes from or goes to: a player, the bank, or the Holiday pot. */
@@ -245,6 +275,16 @@ export type GameEvent =
    * and `tiles` went back to the bank, and if it was their turn it passed.
    */
   | { type: "playerRemoved"; playerId: PlayerId; reason: RemovalReason; tiles: number[] }
+  /** Online: the server opened the vote to kick `playerId`, who has not played for a while. */
+  | { type: "kickOpened"; playerId: PlayerId }
+  /** The player being voted on played, so the vote to kick them is closed with nobody removed. */
+  | { type: "kickClosed"; playerId: PlayerId }
+  /**
+   * `voterId` agreed to kick `targetId`: `votes` of the `needed` players
+   * (every other player still in the game) have now agreed. When they all
+   * have, a `playerRemoved` follows.
+   */
+  | { type: "kickVoted"; voterId: PlayerId; targetId: PlayerId; votes: number; needed: number }
   /**
    * The turn limit was reached (`turns` turns were played): the game ends and
    * the richest player wins. A `gameOver` follows at once.
@@ -304,6 +344,7 @@ export function isGameAction(value: unknown): value is GameAction {
     const { playerId, reason } = value as { playerId?: unknown; reason?: unknown };
     return typeof playerId === "string" && (REMOVAL_REASONS as readonly unknown[]).includes(reason);
   }
+  if (type === "openKick") return typeof (value as { playerId?: unknown }).playerId === "string";
   if (type === "offerTrade") {
     const { to, give, get } = value as { to?: unknown; give?: unknown; get?: unknown };
     return typeof to === "string" && isTradeSide(give) && isTradeSide(get);

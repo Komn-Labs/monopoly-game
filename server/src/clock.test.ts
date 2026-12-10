@@ -19,8 +19,14 @@ function setup(away: string[] = []) {
 
 /** When and why the clock removes someone, in seconds. */
 const removal = (clock: TurnClock) => {
-  const due = clock.next();
+  const due = clock.dues().find((d) => d.action.type === "removePlayer");
   return due && { at: due.at / 1000, ...due.action };
+};
+
+/** When the clock opens the vote to kick, in seconds, or null. */
+const kickOpens = (clock: TurnClock) => {
+  const due = clock.dues().find((d) => d.action.type === "openKick");
+  return due ? { at: due.at / 1000, ...due.action } : null;
 };
 
 describe("the turn clock", () => {
@@ -124,6 +130,48 @@ describe("the turn clock", () => {
     clock.follow({ ...state, status: "finished" }, s(10), null, []);
     expect(clock.next()).toBeNull();
     expect(clock.view(s(10))).toBeNull();
+  });
+});
+
+describe("opening the vote to kick", () => {
+  it("is due 30 s after the player's turn begins, for a player who stays connected", () => {
+    const { clock } = setup();
+    expect(kickOpens(clock)).toEqual({ at: 30, type: "openKick", playerId: "p1" });
+    // It comes before the removal at 90 s.
+    expect(clock.next()).toMatchObject({ at: s(30), action: { type: "openKick" } });
+  });
+
+  it("is not due once it is open, and again 30 s after a move closes it", () => {
+    const { state, clock } = setup();
+    const opened = applyAction(state, "server", { type: "openKick", playerId: "p1" });
+    if (!opened.ok) throw new Error(opened.reason);
+    clock.follow(opened.state, s(30), null, []);
+    expect(kickOpens(clock)).toBeNull();
+    expect(removal(clock)?.at).toBe(90);
+
+    // The player rolls: the vote closes, the count starts again.
+    const rolled = applyAction(opened.state, "p1", { type: "roll" });
+    if (!rolled.ok) throw new Error(rolled.reason);
+    clock.follow(rolled.state, s(40), "p1", []);
+    expect(kickOpens(clock)).toEqual({ at: 70, type: "openKick", playerId: "p1" });
+  });
+
+  it("is not due for a player who lost the connection, or came back: they have their own 30 s", () => {
+    const lost = setup(["p1"]).clock;
+    expect(kickOpens(lost)).toBeNull();
+    const back = setup().clock;
+    back.lost("p1", s(5));
+    expect(kickOpens(back)).toBeNull();
+    back.back("p1", s(10));
+    expect(kickOpens(back)).toBeNull();
+  });
+
+  it("is not due in an auction, a finished game, or for a player who isn't on turn", () => {
+    const clock = new TurnClock();
+    clock.follow(atStage(newGame(3), { type: "auction", tileIndex: 1, highBid: 0, highBidderId: null }), 0, null, []);
+    expect(kickOpens(clock)).toBeNull();
+    clock.follow({ ...newGame(3), status: "finished" }, s(10), null, []);
+    expect(kickOpens(clock)).toBeNull();
   });
 });
 

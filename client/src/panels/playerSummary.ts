@@ -9,6 +9,7 @@ const REMOVED: Record<RemovalReason, string> = {
   left: "Left the game",
   disconnected: "Removed · didn't come back",
   idle: "Removed · didn't play",
+  kicked: "Kicked out",
 };
 import { jailAttempt } from "../game/actionLabels.js";
 import { owedText } from "../game/debtText.js";
