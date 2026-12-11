@@ -5,6 +5,8 @@ import { tilePlacement } from "./layout.js";
 import { HotelIcon, HouseIcon } from "./BuildingIcons.js";
 import { PoliceVan } from "./PoliceVan.js";
 import { RobberIcon } from "./RobberIcon.js";
+import { PlayerToken } from "./PlayerToken.js";
+import { TileGlyph } from "./TileIcons.js";
 import { GROUP_COLORS, propertyStatus, tileCaption, tileIcon } from "./theme.js";
 
 interface TileProps {
@@ -44,11 +46,11 @@ export function Tile({ tile, players, currentPlayerId, owner, property, onClick,
     : {};
   const tokens = (list: Player[]) =>
     list.map((p) => (
-      <span
+      <PlayerToken
         key={p.id}
+        color={p.color}
+        name={p.name}
         className={`token ${p.id === currentPlayerId ? "token--current" : ""}`}
-        style={{ background: p.color }}
-        title={p.name}
       />
     ));
 
@@ -82,7 +84,7 @@ export function Tile({ tile, players, currentPlayerId, owner, property, onClick,
             </div>
           )}
           <div className="tile__body">
-            {tile.type === "goToJail" ? <RobberIcon /> : icon && <span className="tile__icon">{icon}</span>}
+            {tile.type === "goToJail" ? <RobberIcon /> : icon && <TileGlyph tile={tile} className="tile__icon" />}
             <span className="tile__name">{tile.name}</span>
             {caption && <span className={`tile__caption ${mortgaged ? "tile__caption--mortgaged" : ""}`}>{caption}</span>}
           </div>

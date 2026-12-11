@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { GameState, PlayerId } from "@game/shared";
-import { GROUP_COLORS, tileIcon } from "../board/theme.js";
+import { GROUP_COLORS } from "../board/theme.js";
+import { PlayerToken } from "../board/PlayerToken.js";
+import { TileGlyph } from "../board/TileIcons.js";
 import { formatMoney } from "../game/format.js";
-import { auctionStatus, cannotBid, defaultBidder, initial, nextBidder, quickBids } from "./auctionInfo.js";
+import { auctionStatus, cannotBid, defaultBidder, nextBidder, quickBids } from "./auctionInfo.js";
 import { TileCard } from "./TileCard.js";
 import type { Viewer } from "../game/viewer.js";
 
@@ -70,7 +72,7 @@ export function AuctionDialog({ state, me = null, busy, countdownMs, onBid }: Au
   const bids = bidder ? quickBids(state, bidder.id) : [];
   const stuck = !bidder ? "Nobody can bid any more" : bids.every((bid) => bid.reason !== null) ? bids[0]?.reason : null;
   const groupColor = tile.type === "property" ? GROUP_COLORS[tile.group] : "#8a93a8";
-  const icon = tile.type === "property" ? null : tileIcon(tile);
+  const icon = tile.type === "property" ? null : <TileGlyph tile={tile} />;
 
   return (
     <div className="dialog-backdrop">
@@ -89,9 +91,7 @@ export function AuctionDialog({ state, me = null, busy, countdownMs, onBid }: Au
             <div className="auction__current" aria-live="polite">
               {leader ? (
                 <>
-                  <span className="auction__token auction__token--big" style={{ background: leader.color }} title={leader.name}>
-                    {initial(leader.name)}
-                  </span>
+                  <PlayerToken color={leader.color} name={leader.name} className="auction__token auction__token--big" />
                   <span className="auction__price" key={round}>
                     {formatMoney(highBid)}
                   </span>
@@ -120,9 +120,7 @@ export function AuctionDialog({ state, me = null, busy, countdownMs, onBid }: Au
 
             {bidder && (
               <p className="auction__turn">
-                <span className="auction__token auction__token--small" style={{ background: bidder.color }} aria-hidden>
-                  {initial(bidder.name)}
-                </span>
+                <PlayerToken color={bidder.color} className="auction__token auction__token--small" />
                 <span>
                   <strong>{bidder.name}</strong>’s bid
                 </span>
@@ -158,7 +156,7 @@ export function AuctionDialog({ state, me = null, busy, countdownMs, onBid }: Au
 
             {leader && (
               <p className="auction__line">
-                <span className="auction__dot" style={{ background: leader.color }} aria-hidden />
+                <PlayerToken color={leader.color} className="auction__dot" />
                 <strong>{leader.name}</strong> bids {formatMoney(highBid)}
               </p>
             )}

@@ -1,9 +1,10 @@
 import type { CSSProperties } from "react";
 import { BOARD, HOTEL, type GameState, type Player } from "@game/shared";
 import { HotelIcon, HouseIcon } from "../board/BuildingIcons.js";
-import { tileIcon } from "../board/theme.js";
+import { TileGlyph } from "../board/TileIcons.js";
 import { manageGroups, type ManageGroup, type ManageRow } from "../dialogs/manageInfo.js";
 import { setKey } from "../game/fullSets.js";
+import { PlayerToken } from "../board/PlayerToken.js";
 
 interface PropertiesPanelProps {
   /** What the players see now. */
@@ -30,7 +31,7 @@ export function PropertiesPanel({ view, player, busy, newSets, onTileClick }: Pr
   return (
     <section className="props" aria-labelledby="props-title">
       <h2 className="props__title" id="props-title">
-        <span className="turn__dot" style={{ background: player.color }} aria-hidden />
+        <PlayerToken color={player.color} className="turn__dot" />
         {player.name}’s properties
       </h2>
       {groups.length === 0 ? (
@@ -77,7 +78,7 @@ interface PropertyCardProps {
 /** A small card: the set's colour (or the tile's icon), its name and its buildings. */
 function PropertyCard({ row, color, canBuild, onClick }: PropertyCardProps) {
   const tile = BOARD[row.tileIndex]!;
-  const icon = color ? null : tileIcon(tile);
+  const icon = color ? null : <TileGlyph tile={tile} />;
   const label = `${row.name}: ${row.status}${canBuild ? ", you can build here" : ""}`;
   return (
     <button

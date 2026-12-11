@@ -2,6 +2,7 @@ import { BOARD, actionRejection, getCurrentPlayer, isOwnable, type TurnActionTyp
 import { actionLabel } from "../game/actionLabels.js";
 import { formatMoney } from "../game/format.js";
 import { TileCard } from "./TileCard.js";
+import { PlayerToken } from "../board/PlayerToken.js";
 
 interface BuyDialogProps {
   /** The engine's state, waiting for a buy decision. */
@@ -28,7 +29,7 @@ export function BuyDialog({ state, available, onAct }: BuyDialogProps) {
     <div className="dialog-backdrop">
       <div className="dialog dialog--tile" role="dialog" aria-modal="true" aria-labelledby="buy-dialog-title">
         <p className="dialog__lead">
-          <span className="turn__dot" style={{ background: player.color }} aria-hidden />
+          <PlayerToken color={player.color} className="turn__dot" />
           <span>
             <strong>{player.name}</strong>, buy this? You have {formatMoney(player.cash)}.
           </span>

@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { BOARD, CARDS, DECK_NAMES, getPlayer, type GameState } from "@game/shared";
-import { tileIcon } from "../board/theme.js";
+import { TileGlyph } from "../board/TileIcons.js";
 import type { DrawnCard } from "../game/usePlayback.js";
+import { PlayerToken } from "../board/PlayerToken.js";
 
 interface CardPopupProps {
   card: DrawnCard;
@@ -28,14 +29,14 @@ export function CardPopup({ card, view, autoMs, onDismiss, escapeCloses = true }
   const text = CARDS[card.deck][card.cardId]?.text ?? "";
   const deckName = DECK_NAMES[card.deck];
   const deckTile = BOARD.find((tile) => tile.type === card.deck);
-  const icon = deckTile ? tileIcon(deckTile) : null;
+  const icon = deckTile ? <TileGlyph tile={deckTile} /> : null;
 
   return (
     <div className="dialog-backdrop">
       <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="card-popup-title" aria-describedby="card-popup-text">
         {player && (
           <p className="dialog__lead">
-            <span className="turn__dot" style={{ background: player.color }} aria-hidden />
+            <PlayerToken color={player.color} className="turn__dot" />
             <span>
               <strong>{player.name}</strong> drew a card
             </span>
@@ -43,7 +44,7 @@ export function CardPopup({ card, view, autoMs, onDismiss, escapeCloses = true }
         )}
         <div className={`game-card game-card--${card.deck}`}>
           <h2 className="game-card__deck" id="card-popup-title">
-            {icon && <span aria-hidden>{icon} </span>}
+            {icon} 
             {deckName}
           </h2>
           <p className="game-card__text" id="card-popup-text">

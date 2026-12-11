@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { GameState, Player, PlayerId } from "@game/shared";
 import type { Connections, KickView } from "../game/gamePlaying.js";
 import type { Viewer } from "../game/viewer.js";
+import { PlayerToken } from "../board/PlayerToken.js";
 import { formatChange, formatMoney } from "../game/format.js";
 import { balance, playerBadges } from "./playerSummary.js";
 
@@ -92,7 +93,7 @@ function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge, conne
       aria-current={current ? "step" : undefined}
     >
       <div className="player__head">
-        <span className="player__token" aria-hidden />
+        <PlayerToken color={player.color} className="player__token" />
         <span className="player__name">{player.name}</span>
         {connection && <ConnectionIcon name={player.name} />}
         {current && <span className="player__turn">{view.status === "finished" ? "Winner" : "Turn"}</span>}
