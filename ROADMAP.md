@@ -1716,9 +1716,9 @@ with Play again, Change players and Look at the board.
       `bad-settings`). The size may not drop below the seats taken. A refused
       change changes nothing. Everyone then gets `room:updated`. Rate limit: 5
       at once, then 1 a second.
-    - **Starting cash online is one of `STARTING_CASH_CHOICES`** ($1,000 to
-      $3,000 in steps of $500; `config.ts`). Chosen while building, for the
-      owner to confirm. A one-screen game may still use any amount above 0.
+    - **Starting cash online is one of `STARTING_CASH_CHOICES`** ($500,
+      $1,000, $1,500, $2,000 or $3,000; `config.ts`), as the owner chose on
+      11 December. A one-screen game may still use any amount above 0.
     - **`game:start` no longer carries settings:** the game starts with the
       room's, exactly as everyone saw them. A copy restored after a restart
       (6.5) is checked against the same choices and gives the room back its

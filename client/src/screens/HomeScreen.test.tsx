@@ -146,10 +146,10 @@ describe("the lobby pages have no board (it comes with the game)", () => {
     const tree = RoomSettings({ room: three, canChange: true, onChange: (change) => changes.push(change) });
     const found = elements(tree);
     const [cash, size] = found.filter((e) => e.type === "select");
-    cash!.props.onChange({ target: { value: "2500" } });
+    cash!.props.onChange({ target: { value: "2000" } });
     size!.props.onChange({ target: { value: "5" } });
     found.find((e) => e.type === "input")!.props.onChange({ target: { checked: false } });
-    expect(changes).toEqual([{ startingCash: 2500 }, { maxPlayers: 5 }, { auctions: false }]);
+    expect(changes).toEqual([{ startingCash: 2000 }, { maxPlayers: 5 }, { auctions: false }]);
     expect(renderToStaticMarkup(tree)).not.toMatch(/<option value="2">/);
   });
 

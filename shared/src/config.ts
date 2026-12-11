@@ -25,10 +25,10 @@ export const DEFAULT_SETTINGS: GameSettings = {
 export type RoomRules = Omit<GameSettings, "maxPlayers">;
 
 /**
- * The starting cash a room's host may choose. Chosen while building step 7.4,
- * for the owner to confirm; a one-screen game may use any amount above 0.
+ * The starting cash a room's host may choose (confirmed by the owner); a
+ * one-screen game may use any amount above 0.
  */
-export const STARTING_CASH_CHOICES: readonly number[] = [1000, 1500, 2000, 2500, 3000];
+export const STARTING_CASH_CHOICES: readonly number[] = [500, 1000, 1500, 2000, 3000];
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;

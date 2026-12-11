@@ -825,7 +825,7 @@ describe("a game over sockets", () => {
   it("starts with the settings the host chose, which everyone saw first", async () => {
     const browsers = await room("Ana", "Ben", "Cy");
     const [ana, ben, cy] = browsers;
-    const change = { startingCash: 2500, auctions: false, holidayPot: true };
+    const change = { startingCash: 2000, auctions: false, holidayPot: true };
     expect(await ben!.socket.emitWithAck("room:settings", { settings: { auctions: false } })).toMatchObject({
       ok: false,
       error: { code: "not-host" },
@@ -841,7 +841,7 @@ describe("a game over sockets", () => {
     await startGame(browsers);
     for (const b of browsers) {
       expect(b.state!.settings).toEqual({ ...DEFAULT_SETTINGS, ...change, maxPlayers: 3 });
-      expect(b.state!.players.map((p) => p.cash)).toEqual([2500, 2500, 2500]);
+      expect(b.state!.players.map((p) => p.cash)).toEqual([2000, 2000, 2000]);
     }
   });
 
