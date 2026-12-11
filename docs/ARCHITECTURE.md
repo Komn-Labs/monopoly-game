@@ -439,6 +439,14 @@ is a type error (`server/src/protocol.test.ts`, `client/src/protocol.test.ts`).
 `server/src/connections.ts` handles them with the `RoomStore`
 (`server/src/rooms.ts`).
 
+The page and the server are hosted apart (SPEC.md Part 2, D). The socket
+connects to the build setting `VITE_GAME_SERVER_URL` (`client/src/serverAddress.ts`),
+or to the page's own address, which Vite forwards to the server in
+development; the server lets in the pages named in `CLIENT_ORIGIN`
+(`server/src/origins.ts`). While not connected, `serverWait`
+(`client/src/game/problems.ts`) moves from connecting to waking up (a free
+server sleeps) to down, by time alone.
+
 | From | Message | Carries |
 | --- | --- | --- |
 | Browser | `room:create`, `room:join`, `room:leave` | name and player limit, or code and name; the reply gives the `Room` and your `seatId` |

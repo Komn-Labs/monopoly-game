@@ -374,21 +374,75 @@ for (the current player; nobody in an auction, which ends by itself). A debt
 is paid on the debtor's own turn, so it is covered. Also proposed and built:
 an allowed move by the player starts their count again.
 
-## D. Hosting (plan)
+## D. Hosting (decided 11 December 2026, issue #63)
 
 | Part | Service | Cost |
 | --- | --- | --- |
 | Web page | Cloudflare Pages | Free |
 | Server | Render, free web service | Free |
 
+**The page and the server are hosted apart**, not the server serving the page.
+Decided because Render's free server sleeps: with the page on Cloudflare, the
+home page, the one-screen game and the "waking up" note load at once while the
+server wakes; with one service, nothing would show for about a minute. The
+price: two settings to keep right and two deploys per release (below). If we
+move to a server that never sleeps, serving the page from it becomes the
+simpler choice again.
+
 Region (proposed): Frankfurt, a middle point for players worldwide. Render also
 offers Singapore and three places in the USA. The web address is the free one
 each service gives; a custom domain costs money.
 
-Because the two are separate, the page needs the server's address as a build
-setting, and the server needs `CLIENT_ORIGIN` set to the page's address. The
-page should connect to the server only for online play (proposed), so
-one-screen visitors don't keep it awake.
+### Settings (built in 9.1)
+
+| Where | Setting | When | Example |
+| --- | --- | --- | --- |
+| Render (server) | `CLIENT_ORIGIN`: the page addresses allowed to connect, separated by commas, no path | when it starts | `https://boardgame.pages.dev` |
+| Render (server) | `MOVE_KEY` (below) | when it starts | long random text |
+| Render (server) | `PORT` | Render sets it | |
+| Cloudflare Pages (page) | `VITE_GAME_SERVER_URL`: the server's address, no path | **when the page is built**: a change needs a new build | `https://boardgame-server.onrender.com` |
+
+A wrong `CLIENT_ORIGIN` stops the server at start (not an address, or has a
+path); one that names another page makes the browser refuse to connect, and
+the page says it is waking up, then that it can't reach the server. `CLIENT_ORIGIN`
+is the browser's cross-site rule, not a lock: a program can connect from
+anywhere, and the server's own checks (6.9) keep games safe. `/health`
+answers `{ ok, version }`.
+
+Deploy both from the **same commit**: a page and server of different game
+versions can't play together, and the page asks to reload ("A new version is
+out") until both are out.
+
+Room links (`/room/CODE`) need the page host to answer with `index.html`.
+Cloudflare Pages does this by itself for a site with no top-level `404.html`
+([Serving Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/)):
+keep the page without one.
+
+### Sleeping server (built in 9.1)
+
+Render's free server sleeps after 15 minutes with no traffic and takes about a
+minute to wake. A game in progress never lets it sleep: Render counts
+WebSocket messages as traffic, and Socket.IO's heartbeat sends one every 25 s
+from every open page. Only the first visitor after a quiet spell waits.
+
+- **The page wakes it at once.** It connects as it loads (not only for online
+  play, as first proposed): the server wakes while the player types their
+  name. Connecting only for online play would not save hours worth having: one
+  service can't use more than about 744 of the 750 a month.
+- **The page says so.** Without a connection, it says "Connecting…" for 3 s,
+  then "Waking up the game server: this can take up to a minute" under a
+  usable page (the server buttons wait), and the "Can't reach the game
+  server" screen only after 2 minutes (`serverWait` in
+  `client/src/game/problems.ts`).
+- **A ping keeps it awake in playing hours.** `.github/workflows/keep-awake.yml`
+  calls `/health` every 12 minutes from 13:00 to 19:00 UTC, once the
+  repository variable `KEEP_AWAKE_URL` holds the server's address. Not all
+  day: the repository is private, so each run costs at least one of the
+  monthly Actions minutes (2,000 on GitHub Free, shared with CI): 6 hours a
+  day is about 930 minutes a month. GitHub runs it only from `main`, sometimes
+  late (a ping over 15 minutes late lets the server sleep), and emails about
+  failed runs, which tells us when the server is down (9.4). Change the hours
+  in the file; each hour more costs about 155 minutes a month.
 
 The server also needs a secret `MOVE_KEY` (any long random text, at least 16
 characters, the same on every start; on Render an environment variable). It
@@ -433,10 +487,13 @@ Each pull request gets its own test address for the page (Cloudflare Pages does
 this by itself). Check the changed parts there, then merge.
 
 - These test addresses are **public** to anyone who has them.
-- A test page needs a test server, never the live one. A second free Render
-  service shares the same 750 hours, and a busy live server uses about 744 of
-  them. **Open:** until we pay, test server changes on your own computer
-  (proposed).
+- A test page needs a test server, never the live one: a test page with
+  changed rules has another game version, and the live server's players would
+  meet test games. A second free Render service shares the same 750 hours.
+  The live server is awake only in playing hours and while people play, so a
+  test server that sleeps when unused fits for now; **open:** whether to keep
+  one, or test server changes on your own computer until we pay (proposed).
+  Render's own pull request previews are extra services too, and also count.
 
 ### Releasing to players
 

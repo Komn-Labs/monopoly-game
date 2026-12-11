@@ -76,8 +76,31 @@ export function removalToShow(view: GameState, me: Viewer): RemovalReason | null
   return view.players.find((p) => p.id === me)?.removed ?? null;
 }
 
-/** The server down screen: shown after a failed connection, not while the page is still connecting. */
+/**
+ * How the page is getting on with reaching the server (9.1). A free server
+ * sleeps after a quiet spell and takes about a minute to wake (SPEC.md Part 2,
+ * D), and failed attempts come thick and fast meanwhile, so a failure alone
+ * says nothing: only time does.
+ */
+export type ServerWait = "connected" | "connecting" | "waking" | "down";
+
+/** Until then, just "connecting": most connections take far less. */
+export const WAKING_AFTER_MS = 3000;
+/** Until then, "waking up": a sleeping server answers within about a minute, often a little more. */
+export const DOWN_AFTER_MS = 120_000;
+
+/** Where the wait stands after `waitedMs` without a connection. */
+export function serverWait(connected: boolean, waitedMs: number): ServerWait {
+  if (connected) return "connected";
+  if (waitedMs < WAKING_AFTER_MS) return "connecting";
+  return waitedMs < DOWN_AFTER_MS ? "waking" : "down";
+}
+
+/** On the home and invite pages while the server wakes: the page stays usable, its buttons wait. */
+export const WAKING = "Waking up the game server: this can take up to a minute. You can type your name meanwhile.";
+
+/** The server down screen: only after DOWN_AFTER_MS, never while a sleeping server may still be waking. */
 export const SERVER_DOWN = {
   title: "Can't reach the game server",
-  text: "Check your internet connection. The page keeps trying by itself; your seat in a game is kept while you are away.",
+  text: "It hasn't answered for two minutes. Check your internet connection. The page keeps trying by itself; your seat in a game is kept while you are away.",
 };

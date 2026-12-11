@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 11 December 2026.* **60 of 74 steps done.**
+*Updated 11 December 2026.* **61 of 74 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -204,6 +204,11 @@ How we get from today's board demo to a finished online multiplayer game.
   room a banner (the seat is kept). A player taken out of the game is told
   why, and can watch on or leave. A crash anywhere shows a page with Reload.
   **Next: Phase 8, 8.1 Name and branding.**
+- 🚀 **Phase 9, Launch**: 1 of 5. **9.1** done early (before Phase 8): the
+  page and the server are hosted apart (page on Cloudflare Pages, server on
+  Render), set by `VITE_GAME_SERVER_URL` and `CLIENT_ORIGIN`; a sleeping
+  server gets a "waking up" note instead of an error, and a GitHub Actions
+  ping keeps it awake in playing hours. How to deploy: README.
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
 
@@ -1794,7 +1799,7 @@ with Play again, Change players and Look at the board.
       clears the problem and the address.
     - **Server down:** a failed connection (`connect_error`, other than an
       old version, which keeps its own screen) or none after 8 s
-      (`SERVER_DOWN_AFTER_MS`) shows "Can't reach the game server" with
+      (`SERVER_DOWN_AFTER_MS`; 9.1 made it 2 minutes, after a "waking up" note) shows "Can't reach the game server" with
       **Try again** (and a link to play on one screen). While the page is
       still making its first connection nothing is shown. Once connected the
       page carries on.
@@ -1871,15 +1876,38 @@ with Play again, Change players and Look at the board.
 
 **Goal:** the game is live on the internet.
 
-- [ ] **9.1 Production setup**
+- [x] **9.1 Production setup** (done before Phase 8, at the owner's request)
   - Build: settings through environment variables (port, allowed origin), a health check.
     The page host must answer `/room/*` with `index.html` (room links, 7.1).
-  - Achieve: `npm run build` plus `npm start` runs the game like production does.
+  - Decided: the page and the server are hosted apart, the page on Cloudflare
+    Pages and the server on Render (SPEC.md Part 2, D: why, and every setting).
+  - How, as built: the server reads `CLIENT_ORIGIN` as a list of page
+    addresses (`server/src/origins.ts`; a bad one stops it at start, and a
+    built server without one warns); `/health` answers `{ ok, version }`. The
+    page connects to the build setting `VITE_GAME_SERVER_URL` (only its origin:
+    a path would be a Socket.IO namespace), or to its own address when unset
+    (`client/src/serverAddress.ts`). Render's free server sleeps, so: the page
+    connects as it loads, which starts waking it; without a connection it says
+    "Connecting…", after 3 s "Waking up the game server" under a usable page,
+    and "Can't reach the game server" only after 2 minutes (`serverWait`,
+    replacing 7.6's 8 s); and `.github/workflows/keep-awake.yml` pings
+    `/health` every 12 minutes in playing hours (13:00 to 19:00 UTC) once the
+    repository variable `KEEP_AWAKE_URL` is set. Cloudflare Pages answers
+    `/room/*` with `index.html` by itself (no `404.html`). How to deploy: README.
+  - Achieve: ✓ `npm run build` plus `npm start` runs the game like production
+    does: checked in a real browser with the page built with the server's
+    address on one port and the server on another with `CLIENT_ORIGIN`
+    (create, join from a room link, start, roll; sockets go straight to the
+    server); a wrong `CLIENT_ORIGIN` shows the waking note with the page still
+    usable, then recovers without a reload once fixed; a server that never
+    answers shows "Can't reach" after 2 minutes, not before; no console errors.
 - [ ] **9.2 Host the server**
-  - Build: deploy to Render, Fly.io or Railway.
+  - Build: deploy to Render (free web service; settings in SPEC.md Part 2, D);
+    set `KEEP_AWAKE_URL` for the keep-awake ping.
   - Achieve: the health check works at a public URL.
 - [ ] **9.3 Host the client**
-  - Build: deploy to Vercel or Netlify, pointing at the server.
+  - Build: deploy to Cloudflare Pages with `VITE_GAME_SERVER_URL` pointing at
+    the server, from the same commit as the server.
   - Achieve: the game loads from a public URL.
 - [ ] **9.4 Monitoring**
   - Build: server error logging and basic usage logs.

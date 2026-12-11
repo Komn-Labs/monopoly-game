@@ -1,0 +1,47 @@
+# Keeps the game server awake during playing hours (SPEC.md Part 2, D; issue #63).
+#
+# Render's free server sleeps after 15 minutes with no traffic, and the first
+# player after that waits about a minute. Players in a game keep it awake by
+# themselves (their connection counts as traffic): this is only for the first
+# player of a session. A ping every 12 minutes, during the hours below only:
+# this repository is private, so every run costs Actions minutes (at least one,
+# rounded up), and a ping all day long would cost more than the free allowance.
+#
+#   Hours: 13:00 to 19:00 UTC (18:30 to 00:30 at UTC+5:30). The last ping is at
+#   18:51, so the server sleeps from about 19:06. 5 pings an hour, 30 a day:
+#   about 930 minutes in a 31-day month. Change the hour range in `cron`
+#   (always UTC); each hour more costs about 155 minutes a month.
+#
+# It does nothing (and costs nothing: a skipped job uses no minutes) until the
+# repository variable KEEP_AWAKE_URL is set to the server's address, e.g.
+# https://boardgame-server.onrender.com (Settings > Secrets and variables >
+# Actions > Variables). GitHub runs scheduled workflows only from `main`, and
+# sometimes late: a ping more than 15 minutes late lets the server sleep, and
+# the page then says it is waking up. A failed ping (the server down) shows as
+# a failed run, and GitHub emails about it.
+name: Keep the server awake
+
+on:
+  schedule:
+    - cron: "3,15,27,39,51 13-18 * * *"
+  # Run it by hand from the Actions tab, e.g. to wake the server before a game.
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keep-awake
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    if: ${{ vars.KEEP_AWAKE_URL != '' }}
+    runs-on: ubuntu-latest
+    # A hung request must not run (and bill) for hours.
+    timeout-minutes: 3
+    steps:
+      - name: Ping the server's health check
+        env:
+          SERVER: ${{ vars.KEEP_AWAKE_URL }}
+        # A sleeping server takes about a minute to answer the first ping of the day.
+        run: curl --fail --silent --show-error --max-time 120 "${SERVER%/}/health"

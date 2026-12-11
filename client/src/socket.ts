@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import { DEV_VERSION, type ClientToServerEvents, type ConnectAuth, type ServerToClientEvents } from "@game/shared";
+import { serverOrigin } from "./serverAddress.js";
 
 // Set by `vite build` (vite.config.ts); the dev server has none.
 declare const __GAME_VERSION__: string | undefined;
@@ -10,8 +11,15 @@ export const GAME_VERSION = typeof __GAME_VERSION__ === "string" ? __GAME_VERSIO
 
 const auth: ConnectAuth = { version: GAME_VERSION };
 
-/** One shared connection to the game server (same origin; Vite proxies it in dev). */
-export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io({ auth });
+/** Where the server is: the build setting `VITE_GAME_SERVER_URL`, or this page's own address (proxied in dev). */
+const server = serverOrigin(import.meta.env.VITE_GAME_SERVER_URL);
+
+/**
+ * One shared connection to the game server. It opens as the page loads, so a
+ * sleeping server (Render's free plan) starts waking while the player is still
+ * typing their name (SPEC.md Part 2, D).
+ */
+export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = server ? io(server, { auth }) : io({ auth });
 
 /** Whether the socket is connected to the server, updated as it connects and drops. */
 export function useServerConnected(): boolean {

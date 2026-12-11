@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CrashGuard, ConnectionBannerView, ProblemScreen, RemovedNotice, ServerDownScreen } from "./ErrorScreens.js";
+import { CrashGuard, ConnectionBannerView, ProblemScreen, RemovedNotice, ServerDownScreen, ServerNote } from "./ErrorScreens.js";
 
 /** The words on each button. */
 const buttons = (html: string) => [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(([, text]) => text);
@@ -47,6 +47,21 @@ describe("the error screens", () => {
     expect(html).toContain("Can&#x27;t reach the game server");
     expect(buttons(html)).toEqual(["Try again"]);
     expect(html).toContain('href="/local"');
+  });
+});
+
+describe("the note while the server isn't connected yet", () => {
+  it("says connecting at first, then that it is waking up and the page can be used meanwhile", () => {
+    expect(renderToStaticMarkup(<ServerNote server="connecting" />)).toContain("Connecting to the server");
+    const waking = renderToStaticMarkup(<ServerNote server="waking" />);
+    expect(waking).toContain("Waking up the game server");
+    expect(waking).toContain("type your name meanwhile");
+    expect(waking).toContain('role="status"');
+  });
+
+  it("says nothing once connected (and the down screen takes over after that)", () => {
+    expect(renderToStaticMarkup(<ServerNote server="connected" />)).toBe("");
+    expect(renderToStaticMarkup(<ServerNote server="down" />)).toBe("");
   });
 });
 

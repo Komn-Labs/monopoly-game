@@ -14,7 +14,7 @@ npm workspaces monorepo, TypeScript throughout:
 
 ```
 shared/   @game/shared  Game engine: rules, types, board data, socket event types (no UI, no network)
-server/   @game/server  Node + Express + Socket.IO; passes moves between players (online play, not built yet)
+server/   @game/server  Node + Express + Socket.IO; passes moves between players in online play
 client/   @game/client  React + Vite UI: lobby, room, board
 ```
 
@@ -37,6 +37,60 @@ Run from the repo root:
 | `npm run check:full` | Play 100 games to a winner (a few minutes)                      |
 | `npm run build`     | Build `server/dist` and `client/dist`                           |
 | `npm start`         | Run the built server                                            |
+
+## Running it like production
+
+The page and the server are hosted apart: the page on Cloudflare Pages, the
+server on Render ([SPEC.md](SPEC.md), Part 2, D says why). To try that on your
+own computer, with the page on port 5174 and the server on 3001:
+
+```sh
+npm run build -w @game/server
+CLIENT_ORIGIN=http://127.0.0.1:5174 MOVE_KEY=some-long-random-text npm start
+
+# in another terminal
+cd client
+VITE_GAME_SERVER_URL=http://127.0.0.1:3001 npx vite build
+npx vite preview --port 5174
+```
+
+Open http://127.0.0.1:5174: the page talks straight to the server on 3001.
+http://127.0.0.1:3001/health answers `{ "ok": true, "version": "…" }`.
+
+## Deploying
+
+Deploy both from the **same commit**: a page and a server of different game
+versions can't play together (the page asks to reload until both are out).
+
+**Server: Render, free web service** (Node 24, from `.node-version`)
+
+| Field | Value |
+| --- | --- |
+| Build command | `npm ci && npm run build -w @game/server` |
+| Start command | `npm start` |
+| Health check path | `/health` |
+| `CLIENT_ORIGIN` | the page's address, e.g. `https://boardgame.pages.dev`; several separated by commas; no path |
+| `MOVE_KEY` | long random text (at least 16 characters), never changed afterwards |
+
+**Page: Cloudflare Pages**
+
+| Field | Value |
+| --- | --- |
+| Build command | `npm ci && npm run build -w @game/client` |
+| Build output directory | `client/dist` |
+| `VITE_GAME_SERVER_URL` | the server's address, e.g. `https://boardgame-server.onrender.com`; read when the page is built, so a change needs a new build |
+| `NODE_VERSION` | `24` |
+
+Room links (`/room/CODE`) work by themselves: Cloudflare Pages answers any
+unknown address with `index.html` because the page has no `404.html`.
+
+**Keeping the server awake:** Render's free server sleeps after 15 quiet
+minutes. Set the repository variable `KEEP_AWAKE_URL` to the server's address
+(Settings → Secrets and variables → Actions → Variables) and
+`.github/workflows/keep-awake.yml` pings it every 12 minutes from 13:00 to
+19:00 UTC (change the hours in the file; each hour costs about 155 of the
+monthly Actions minutes). Outside those hours the first player waits about a
+minute, and the page says the server is waking up.
 
 ## Status
 
