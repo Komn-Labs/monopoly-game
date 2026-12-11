@@ -35,13 +35,15 @@ import {
   type Room,
   type RoomVisibility,
   type TurnActionType,
+  type Watching,
 } from "@game/shared";
-import { ONLINE_HOME, goTo, roomPath } from "../route.js";
+import { HOME, goTo, roomPath } from "../route.js";
 import { socket } from "../socket.js";
 import { clearSession, loadSession, replay, restoreAfter, saveSession, type Session } from "./onlineSession.js";
 import type { ChatView, Connections, GamePlaying } from "./gamePlaying.js";
 import { receiveMove, type Truth } from "./onlineMoves.js";
 import { startingLog } from "./log.js";
+import { NOBODY } from "./viewer.js";
 import { usePlayback } from "./usePlayback.js";
 
 /** Not in a room yet: create one or join one by its code. */
@@ -53,13 +55,16 @@ export interface OnlineLobby {
   error: string | null;
   create: (name: string, maxPlayers: number, visibility: RoomVisibility) => Promise<void>;
   join: (code: string, name: string) => Promise<void>;
+  /** Look at a room's game without a seat (7.2): any room whose code is known, started or not. */
+  watch: (code: string) => Promise<void>;
 }
 
 /** In a room, waiting for the host to start the game. */
 export interface OnlineWaiting {
   status: "waiting";
   room: Room;
-  me: PlayerId;
+  /** This browser's seat; null when only watching. */
+  me: PlayerId | null;
   error: string | null;
   /** Host only: start the game with these changes to the default settings. */
   start: (settings: Partial<GameSettings>) => Promise<void>;
@@ -94,6 +99,8 @@ export function useOnlineGame(): OnlineGame {
   const [comingBack, setComingBack] = useState(() => storage() !== null && loadSession(storage()!) !== null);
   const [room, setRoom] = useState<Room | null>(null);
   const [me, setMe] = useState<PlayerId | null>(null);
+  /** Looking at a room's game without a seat: nothing is kept to come back to. */
+  const [watching, setWatching] = useState(false);
   const [truth, setTruth] = useState<Truth | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gameNumber, setGameNumber] = useState(0);
@@ -107,6 +114,8 @@ export function useOnlineGame(): OnlineGame {
   const truthRef = useRef<Truth | null>(null);
   const meRef = useRef<PlayerId | null>(null);
   meRef.current = me;
+  const watchingRef = useRef(false);
+  watchingRef.current = watching;
   /** What this tab keeps to come back: updated with every room change and move. */
   const sessionRef = useRef<Session | null>(null);
   /** Coming back is in progress: moves that arrive meanwhile wait here, to be applied after the replay. */
@@ -130,6 +139,8 @@ export function useOnlineGame(): OnlineGame {
       setTruth(null);
       setRoom(null);
       setMe(null);
+      setWatching(false);
+      watchingRef.current = false;
       setComingBack(false);
       setClock(null);
       setChatMessages([]);
@@ -232,6 +243,8 @@ export function useOnlineGame(): OnlineGame {
       // try again by itself: the next server may be up in a moment.
       if (reason === "io server disconnect") socket.connect();
       if (meRef.current) setError(LOST);
+      // A watcher has no seat to come back to, and the server forgets watchers when a connection drops.
+      else if (watchingRef.current) leaveRoom("The connection to the server was lost, so you stopped watching");
     };
     const onConnectError = (problem: Error) => {
       if (problem.message === OLD_VERSION) setOutdated(true);
@@ -308,6 +321,31 @@ export function useOnlineGame(): OnlineGame {
     [seatAt],
   );
 
+  /** Watches a room: its game so far is replayed at once, then every update and move comes in as for a player. */
+  const watch = useCallback(
+    async (code: string) => {
+      const reply: Reply<Watching> = await socket.emitWithAck("room:watch", { code });
+      if (!reply.ok) {
+        setError(reply.error.message);
+        return;
+      }
+      const { room: watched, game } = reply;
+      sessionRef.current = null;
+      setRoom(watched);
+      setMe(null);
+      setWatching(true);
+      watchingRef.current = true;
+      setError(null);
+      if (!game) return;
+      const replayed = replay(game, null);
+      truthRef.current = replayed.truth;
+      setTruth(replayed.truth);
+      setGameNumber((n) => n + 1);
+      reset(replayed.truth.state, replayed.log);
+    },
+    [reset],
+  );
+
   const create = useCallback(
     (name: string, maxPlayers: number, visibility: RoomVisibility) =>
       seatIn(socket.emitWithAck("room:create", { name, maxPlayers, visibility })),
@@ -350,7 +388,7 @@ export function useOnlineGame(): OnlineGame {
   const wasIn = useRef<string | null>(null);
   useEffect(() => {
     if (roomCode) goTo(roomPath(roomCode), { replace: true });
-    else if (wasIn.current) goTo(ONLINE_HOME, { replace: true });
+    else if (wasIn.current) goTo(HOME, { replace: true });
     wasIn.current = roomCode;
   }, [roomCode]);
 
@@ -379,10 +417,16 @@ export function useOnlineGame(): OnlineGame {
     const reply = await socket.emitWithAck("chat:voice", clip);
     return reply.ok ? null : reply.error.message;
   }, []);
-  const chat: ChatView | null = me ? { messages: chatMessages, me, send: sendChat, sendVoice } : null;
+  // A watcher reads the chat and can't write in it.
+  const WATCHERS_DONT_WRITE = "Only players can write in the chat";
+  const chat: ChatView | null = me
+    ? { messages: chatMessages, me, send: sendChat, sendVoice }
+    : watching
+      ? { messages: chatMessages, me: NOBODY, readOnly: true, send: async () => WATCHERS_DONT_WRITE, sendVoice: async () => WATCHERS_DONT_WRITE }
+      : null;
 
   if (outdated) return { status: "outdated" };
-  if (!room || !me) return { status: "lobby", connected, comingBack, error, create, join };
+  if (!room || (!me && !watching)) return { status: "lobby", connected, comingBack, error, create, join, watch };
   if (!truth || !view) return { status: "waiting", room, me, error, start, leave, chat: chat! };
 
   const state = truth.state;
@@ -398,7 +442,8 @@ export function useOnlineGame(): OnlineGame {
   };
   return {
     status: "playing",
-    me,
+    me: me ?? NOBODY,
+    watching,
     state,
     view,
     dice: playback.dice,

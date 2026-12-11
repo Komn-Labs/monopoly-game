@@ -94,7 +94,7 @@ export function SetupScreen({ setup }: { setup: LocalGameSetup }) {
           <button type="submit" className="roll-button setup__start">
             Start game
           </button>
-          <a className="link-button" href="?online">
+          <a className="link-button" href="/">
             Play online with friends →
           </a>
         </form>

@@ -2,18 +2,19 @@
  * Which page the address asks for (step 7.1). Pure, so it is tested without a
  * page; `useRoute` and `goTo` below connect it to the browser's address.
  *
- *   /            the home page (until 7.2 builds it: the one-screen game, or
- *                with `?online`, the page to create or join a room)
+ *   /            the home page (7.2): name, quick play, create a room, join or
+ *                watch with a code, and the list of public rooms
+ *   /local       the one-screen game (`?seed=…` replays one); `/?seed=…` still
+ *                opens it, for links made before the home page existed
  *   /room/ABCD   a room: a link someone shares; opening it brings the player
- *                to that room (back to their seat, or a form to join it)
+ *                to that room (back to their seat, or the home page's join
+ *                form with the code filled in)
  *
- * Anything else is the home page. No router library: two pages need none.
+ * Anything else is the home page. No router library: three pages need none.
  */
 import { useEffect, useState } from "react";
 
-export type Route =
-  | { page: "home"; online: boolean }
-  | { page: "room"; code: string };
+export type Route = { page: "home" } | { page: "local" } | { page: "room"; code: string };
 
 /** The part of a room code the address may hold: letters only, as long as the server makes them (4 or 6) with room to spare. */
 const CODE_IN_ADDRESS = /^[A-Za-z]{4,8}$/;
@@ -24,18 +25,19 @@ export const normalizeCode = (code: string): string => code.trim().toUpperCase()
 /** The address of a room: the link to share is this on the page's own address. */
 export const roomPath = (code: string): string => `/room/${normalizeCode(code)}`;
 
-/** The address of the online page where a room is created or joined. */
-export const ONLINE_HOME = "/?online";
+/** The address of the home page, and of the one-screen game. */
+export const HOME = "/";
+export const LOCAL = "/local";
 
 /** Reads the address (`window.location.pathname` and `.search`). */
 export function parseRoute(pathname: string, search: string): Route {
   const match = /^\/room\/([^/]+)\/?$/.exec(pathname);
   if (match && CODE_IN_ADDRESS.test(match[1]!)) return { page: "room", code: normalizeCode(match[1]!) };
-  return { page: "home", online: new URLSearchParams(search).has("online") };
+  if (pathname === LOCAL || pathname === `${LOCAL}/` || (pathname === HOME && new URLSearchParams(search).has("seed"))) {
+    return { page: "local" };
+  }
+  return { page: "home" };
 }
-
-/** Whether this route is played online: a room, or the home page with `?online`. */
-export const isOnline = (route: Route): boolean => route.page === "room" || route.online;
 
 /**
  * Changes the address without loading the page. `replace` swaps the current

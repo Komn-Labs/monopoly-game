@@ -13,6 +13,8 @@ export interface GamePlaying {
   status: "playing";
   /** The player this screen plays: null on one screen, where it plays every player. */
   me: Viewer;
+  /** Online: looking at the game without a seat (`me` is `NOBODY`): no buttons, and leaving is just stopping. */
+  watching?: boolean;
   /** The engine's state (the truth). */
   state: GameState;
   /** What the players see now; catches up with `state` as events play. */
@@ -66,6 +68,8 @@ export interface ChatView {
   messages: readonly ChatMessage[];
   /** This screen's player (their lines read "You"). */
   me: PlayerId;
+  /** A watcher: reads the chat, can't write in it. */
+  readOnly?: boolean;
   /** Say something: resolves to why the server refused it, or null once it is sent. */
   send: (text: string) => Promise<string | null>;
   /** Send a voice message: resolves to why the server refused it, or null. */

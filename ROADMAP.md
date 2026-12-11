@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 11 December 2026.* **58 of 74 steps done.**
+*Updated 11 December 2026.* **59 of 74 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -174,8 +174,19 @@ How we get from today's board demo to a finished online multiplayer game.
   room and opens online play; the code is put in the join box with "You were
   invited to room …", and a tab that already has a seat in that room comes
   back to it. While in a room the address is the room's link (kept after a
-  refresh) and after leaving it is `/?online`. `/` is still the one-screen
-  game until 7.2. **Next: 7.2 Home page.**
+  refresh). **7.2** done: `/` is the home page: a name (remembered), **Play**
+  (joins a public room that is waiting for players, or opens one), **Create a
+  room** (2 to 6 players, public or private), a code box with **Join** and
+  **Watch**, and the list of public rooms (refreshed every 5 s) with Join for
+  those taking players and Watch for any. A watcher sees the game with no
+  buttons, reads the chat but can't write, and presses "Stop watching". The
+  one-screen game moved to `/local` (`/?seed=…` still opens it). After leaving
+  a room the address is `/`. After the owner's first look the lobby pages
+  (home, waiting room, "new version") are plain pages with a card, without the
+  board: the board appears only when the game starts. The board also now
+  fills the window (up to 1400 px instead of 960) and is centred, with the
+  columns beside it counted exactly. **Next: 7.3 Room waiting screen** (its
+  basic page exists; it adds the colour picker and the host's controls).
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
 
@@ -245,7 +256,7 @@ with Play again, Change players and Look at the board.
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
 | 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
-| 7 | Lobby and room screens | M | 1 / 6 | Join a game from a link |
+| 7 | Lobby and room screens | M | 2 / 6 | Join a game from a link |
 | 8 | Polish | M | 1 / 7 | Looks and feels finished |
 | 9 | Launch | S | 0 / 5 | Live on the internet |
 
@@ -1642,10 +1653,32 @@ with Play again, Change players and Look at the board.
   - Achieve: ✓ room links can be opened directly and shared: tests for the
     address rules and the lobby; checked in two real browser tabs (open a link,
     create, refresh, join from the link, leave) with no console errors.
-- [ ] **7.2 Home page**
+- [x] **7.2 Home page**
   - Build: nickname box, Play button, Create room (public or private, with the
     most players it takes), and the list of public rooms to join or watch.
-  - Achieve: a room can be created in one click.
+  - How, as built: `/` is the online home page (`screens/HomeScreen.tsx`); the
+    one-screen game moved to `/local` (the setup screen links to `/`, the home
+    page to `/local`, and `/?seed=…` still means the local game). The name is
+    kept in the browser (`boardgame.nickname`). **Play** takes the first listed
+    room that is not started and not full (`pickRoomToJoin`), else makes a
+    public room for 4. The list is asked with `rooms:list` on arrival and every
+    5 s (`useRoomList`; the server allows one request every 2 s). Watching:
+    `room:watch` replays the game so far and then every move, like a player,
+    with the viewer `NOBODY` (`viewer.ts`) so `actsAs` is false for every
+    button; the chat shows read-only; a lost connection ends watching (the
+    server forgets watchers; nothing is kept to come back to). The waiting room
+    says "You are watching" and offers "Stop watching". "Game already started,
+    watch?" on a refused join stays for 7.6.
+    The lobby pages (`LobbyPage.tsx`: home, waiting room, "new version") are a
+    card on the plain page, not inside the board. In the game the board is as
+    large as fits (`--stage`: 96% of the height up to 1400 px, or the width
+    less the columns) and centred.
+  - Achieve: ✓ a room can be created in one click (name, Create a room);
+    tests for the address rules, quick play's choice, the list's Join, Full
+    and Watch buttons, the nickname and the watcher's viewer (each broken on
+    purpose); checked in four real browser tabs (create, join from the list,
+    watch, start, quick play, `/local`) with no console errors;
+    `check:browser` now opens `/local`.
 - [ ] **7.3 Room waiting screen**
   - Build: player list, colour picker, Start button for the host.
   - Achieve: everyone sees players join and leave as it happens.
