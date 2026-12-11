@@ -85,12 +85,20 @@ Room links (`/room/CODE`) work by themselves: Cloudflare Pages answers any
 unknown address with `index.html` because the page has no `404.html`.
 
 **Keeping the server awake:** Render's free server sleeps after 15 quiet
-minutes. Set the repository variable `KEEP_AWAKE_URL` to the server's address
-(Settings → Secrets and variables → Actions → Variables) and
-`.github/workflows/keep-awake.yml` pings it every 12 minutes from 13:00 to
-19:00 UTC (change the hours in the file; each hour costs about 155 of the
-monthly Actions minutes). Outside those hours the first player waits about a
-minute, and the page says the server is waking up.
+minutes. `.github/workflows/keep-awake.yml` pings it every 12 minutes in the
+playing hours, set by repository **variables** (Settings → Secrets and
+variables → Actions → Variables; not secrets, which a job's `if` can't read):
+
+| Variable | Value | Unset |
+| --- | --- | --- |
+| `KEEP_AWAKE_URL` | the server's address, e.g. `https://boardgame-server.onrender.com` | nothing is pinged |
+| `KEEP_AWAKE_START` | the hour the pings start, `0` to `23`, UTC | `13` |
+| `KEEP_AWAKE_END` | the hour they stop, `0` to `23`, UTC (an END lower than START goes past midnight) | `19` |
+
+Each hour costs about 155 of the monthly Actions minutes; the default 6 hours
+about 930. Changing a variable takes effect at the next ping, with no commit.
+Outside the hours the first player waits about a minute, and the page says the
+server is waking up.
 
 ## Status
 

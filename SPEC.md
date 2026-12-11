@@ -435,14 +435,18 @@ from every open page. Only the first visitor after a quiet spell waits.
   server" screen only after 2 minutes (`serverWait` in
   `client/src/game/problems.ts`).
 - **A ping keeps it awake in playing hours.** `.github/workflows/keep-awake.yml`
-  calls `/health` every 12 minutes from 13:00 to 19:00 UTC, once the
-  repository variable `KEEP_AWAKE_URL` holds the server's address. Not all
-  day: the repository is private, so each run costs at least one of the
-  monthly Actions minutes (2,000 on GitHub Free, shared with CI): 6 hours a
-  day is about 930 minutes a month. GitHub runs it only from `main`, sometimes
-  late (a ping over 15 minutes late lets the server sleep), and emails about
-  failed runs, which tells us when the server is down (9.4). Change the hours
-  in the file; each hour more costs about 155 minutes a month.
+  calls `/health` every 12 minutes in the playing hours, once the repository
+  variable `KEEP_AWAKE_URL` holds the server's address. The hours are the
+  repository variables `KEEP_AWAKE_START` and `KEEP_AWAKE_END` (UTC; unset:
+  13 and 19). Not all day: the repository is private, so each run costs at
+  least one of the monthly Actions minutes (2,000 on GitHub Free, shared with
+  CI, which used about 670 from 11 November to 11 December): 6 hours a day is
+  about 930 minutes a month, each hour more about 155. GitHub can't read
+  variables in a schedule, so it is scheduled all day and the job skips
+  itself outside the hours (a skipped job costs nothing). GitHub runs it only
+  from `main`, sometimes late (a ping over 15 minutes late lets the server
+  sleep), and emails about failed runs, which tells us when the server is
+  down (9.4).
 
 The server also needs a secret `MOVE_KEY` (any long random text, at least 16
 characters, the same on every start; on Render an environment variable). It

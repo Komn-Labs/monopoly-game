@@ -1891,8 +1891,10 @@ with Play again, Change players and Look at the board.
     "Connecting…", after 3 s "Waking up the game server" under a usable page,
     and "Can't reach the game server" only after 2 minutes (`serverWait`,
     replacing 7.6's 8 s); and `.github/workflows/keep-awake.yml` pings
-    `/health` every 12 minutes in playing hours (13:00 to 19:00 UTC) once the
-    repository variable `KEEP_AWAKE_URL` is set. Cloudflare Pages answers
+    `/health` every 12 minutes in playing hours once the repository variable
+    `KEEP_AWAKE_URL` is set; the hours are the variables `KEEP_AWAKE_START`
+    and `KEEP_AWAKE_END` (UTC, default 13 to 19; checked on GitHub itself for
+    the defaults, a range and one past midnight). Cloudflare Pages answers
     `/room/*` with `index.html` by itself (no `404.html`). How to deploy: README.
   - Achieve: ✓ `npm run build` plus `npm start` runs the game like production
     does: checked in a real browser with the page built with the server's

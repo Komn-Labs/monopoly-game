@@ -3,28 +3,67 @@
 # Render's free server sleeps after 15 minutes with no traffic, and the first
 # player after that waits about a minute. Players in a game keep it awake by
 # themselves (their connection counts as traffic): this is only for the first
-# player of a session. A ping every 12 minutes, during the hours below only:
-# this repository is private, so every run costs Actions minutes (at least one,
-# rounded up), and a ping all day long would cost more than the free allowance.
+# player of a session. It pings every 12 minutes, but only during the playing
+# hours: this repository is private, so every ping costs Actions minutes (at
+# least one each, rounded up), and pinging all day would cost more than the
+# free allowance (about 155 minutes a month for each hour of the day).
 #
-#   Hours: 13:00 to 19:00 UTC (18:30 to 00:30 at UTC+5:30). The last ping is at
-#   18:51, so the server sleeps from about 19:06. 5 pings an hour, 30 a day:
-#   about 930 minutes in a 31-day month. Change the hour range in `cron`
-#   (always UTC); each hour more costs about 155 minutes a month.
+# Settings: repository variables (Settings > Secrets and variables > Actions >
+# Variables), not secrets: a job's `if` can't read secrets, and none of these
+# is secret.
 #
-# It does nothing (and costs nothing: a skipped job uses no minutes) until the
-# repository variable KEEP_AWAKE_URL is set to the server's address, e.g.
-# https://boardgame-server.onrender.com (Settings > Secrets and variables >
-# Actions > Variables). GitHub runs scheduled workflows only from `main`, and
-# sometimes late: a ping more than 15 minutes late lets the server sleep, and
-# the page then says it is waking up. A failed ping (the server down) shows as
-# a failed run, and GitHub emails about it.
+#   KEEP_AWAKE_URL    the server's address, e.g. https://boardgame-server.onrender.com.
+#                     Unset: nothing is pinged.
+#   KEEP_AWAKE_START  the hour the pings start, 0 to 23, in UTC. Unset: 13.
+#   KEEP_AWAKE_END    the hour they stop, 0 to 23, in UTC. Unset: 19.
+#                     The last ping is at :51 of the hour before, so the
+#                     server sleeps about 15 minutes after END. END lower
+#                     than START goes past midnight (START 20, END 2: 20:00 to
+#                     02:00); START equal to END: never.
+#
+# The defaults, 13 to 19 UTC (18:30 to 00:30 at UTC+5:30), cost about 930
+# minutes a month.
+#
+# GitHub can't read variables in `cron`, so the workflow is scheduled every 12
+# minutes all day, one line per hour, and the job runs only in the playing
+# hours: `github.event.schedule` names the line that fired, and HOUR_OF turns
+# it into its hour (HOUR_OF). A job skipped by its `if` uses no runner and costs no
+# minutes; it does show as a skipped run in the Actions tab. HOUR_OF, the
+# JSON in the job's `if`, maps each schedule line to its hour.
+#
+# GitHub runs scheduled workflows only from `main`, and sometimes late: a ping
+# more than 15 minutes late lets the server sleep, and the page then says it
+# is waking up. A failed ping (the server down) shows as a failed run, and
+# GitHub emails about it. Run it by hand from the Actions tab at any time, e.g.
+# to wake the server before a game (that ignores the hours).
 name: Keep the server awake
 
 on:
   schedule:
-    - cron: "3,15,27,39,51 13-18 * * *"
-  # Run it by hand from the Actions tab, e.g. to wake the server before a game.
+    - cron: "3,15,27,39,51 0 * * *"
+    - cron: "3,15,27,39,51 1 * * *"
+    - cron: "3,15,27,39,51 2 * * *"
+    - cron: "3,15,27,39,51 3 * * *"
+    - cron: "3,15,27,39,51 4 * * *"
+    - cron: "3,15,27,39,51 5 * * *"
+    - cron: "3,15,27,39,51 6 * * *"
+    - cron: "3,15,27,39,51 7 * * *"
+    - cron: "3,15,27,39,51 8 * * *"
+    - cron: "3,15,27,39,51 9 * * *"
+    - cron: "3,15,27,39,51 10 * * *"
+    - cron: "3,15,27,39,51 11 * * *"
+    - cron: "3,15,27,39,51 12 * * *"
+    - cron: "3,15,27,39,51 13 * * *"
+    - cron: "3,15,27,39,51 14 * * *"
+    - cron: "3,15,27,39,51 15 * * *"
+    - cron: "3,15,27,39,51 16 * * *"
+    - cron: "3,15,27,39,51 17 * * *"
+    - cron: "3,15,27,39,51 18 * * *"
+    - cron: "3,15,27,39,51 19 * * *"
+    - cron: "3,15,27,39,51 20 * * *"
+    - cron: "3,15,27,39,51 21 * * *"
+    - cron: "3,15,27,39,51 22 * * *"
+    - cron: "3,15,27,39,51 23 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -35,7 +74,15 @@ concurrency:
 
 jobs:
   ping:
-    if: ${{ vars.KEEP_AWAKE_URL != '' }}
+    # By hand: always (with a server address). On the schedule: in the hours only.
+    # The long JSON is HOUR_OF below, written out: a job's `if` can't read `env`.
+    #   in the hours = START <= hour < END, or past midnight (START > END): hour >= START or hour < END
+    if: >-
+      vars.KEEP_AWAKE_URL != '' && (
+        github.event_name != 'schedule' ||
+        (fromJSON(vars.KEEP_AWAKE_START || '13') <= fromJSON('{"3,15,27,39,51 0 * * *":0,"3,15,27,39,51 1 * * *":1,"3,15,27,39,51 2 * * *":2,"3,15,27,39,51 3 * * *":3,"3,15,27,39,51 4 * * *":4,"3,15,27,39,51 5 * * *":5,"3,15,27,39,51 6 * * *":6,"3,15,27,39,51 7 * * *":7,"3,15,27,39,51 8 * * *":8,"3,15,27,39,51 9 * * *":9,"3,15,27,39,51 10 * * *":10,"3,15,27,39,51 11 * * *":11,"3,15,27,39,51 12 * * *":12,"3,15,27,39,51 13 * * *":13,"3,15,27,39,51 14 * * *":14,"3,15,27,39,51 15 * * *":15,"3,15,27,39,51 16 * * *":16,"3,15,27,39,51 17 * * *":17,"3,15,27,39,51 18 * * *":18,"3,15,27,39,51 19 * * *":19,"3,15,27,39,51 20 * * *":20,"3,15,27,39,51 21 * * *":21,"3,15,27,39,51 22 * * *":22,"3,15,27,39,51 23 * * *":23}')[github.event.schedule] && fromJSON('{"3,15,27,39,51 0 * * *":0,"3,15,27,39,51 1 * * *":1,"3,15,27,39,51 2 * * *":2,"3,15,27,39,51 3 * * *":3,"3,15,27,39,51 4 * * *":4,"3,15,27,39,51 5 * * *":5,"3,15,27,39,51 6 * * *":6,"3,15,27,39,51 7 * * *":7,"3,15,27,39,51 8 * * *":8,"3,15,27,39,51 9 * * *":9,"3,15,27,39,51 10 * * *":10,"3,15,27,39,51 11 * * *":11,"3,15,27,39,51 12 * * *":12,"3,15,27,39,51 13 * * *":13,"3,15,27,39,51 14 * * *":14,"3,15,27,39,51 15 * * *":15,"3,15,27,39,51 16 * * *":16,"3,15,27,39,51 17 * * *":17,"3,15,27,39,51 18 * * *":18,"3,15,27,39,51 19 * * *":19,"3,15,27,39,51 20 * * *":20,"3,15,27,39,51 21 * * *":21,"3,15,27,39,51 22 * * *":22,"3,15,27,39,51 23 * * *":23}')[github.event.schedule] < fromJSON(vars.KEEP_AWAKE_END || '19')) ||
+        (fromJSON(vars.KEEP_AWAKE_START || '13') > fromJSON(vars.KEEP_AWAKE_END || '19') && (fromJSON(vars.KEEP_AWAKE_START || '13') <= fromJSON('{"3,15,27,39,51 0 * * *":0,"3,15,27,39,51 1 * * *":1,"3,15,27,39,51 2 * * *":2,"3,15,27,39,51 3 * * *":3,"3,15,27,39,51 4 * * *":4,"3,15,27,39,51 5 * * *":5,"3,15,27,39,51 6 * * *":6,"3,15,27,39,51 7 * * *":7,"3,15,27,39,51 8 * * *":8,"3,15,27,39,51 9 * * *":9,"3,15,27,39,51 10 * * *":10,"3,15,27,39,51 11 * * *":11,"3,15,27,39,51 12 * * *":12,"3,15,27,39,51 13 * * *":13,"3,15,27,39,51 14 * * *":14,"3,15,27,39,51 15 * * *":15,"3,15,27,39,51 16 * * *":16,"3,15,27,39,51 17 * * *":17,"3,15,27,39,51 18 * * *":18,"3,15,27,39,51 19 * * *":19,"3,15,27,39,51 20 * * *":20,"3,15,27,39,51 21 * * *":21,"3,15,27,39,51 22 * * *":22,"3,15,27,39,51 23 * * *":23}')[github.event.schedule] || fromJSON('{"3,15,27,39,51 0 * * *":0,"3,15,27,39,51 1 * * *":1,"3,15,27,39,51 2 * * *":2,"3,15,27,39,51 3 * * *":3,"3,15,27,39,51 4 * * *":4,"3,15,27,39,51 5 * * *":5,"3,15,27,39,51 6 * * *":6,"3,15,27,39,51 7 * * *":7,"3,15,27,39,51 8 * * *":8,"3,15,27,39,51 9 * * *":9,"3,15,27,39,51 10 * * *":10,"3,15,27,39,51 11 * * *":11,"3,15,27,39,51 12 * * *":12,"3,15,27,39,51 13 * * *":13,"3,15,27,39,51 14 * * *":14,"3,15,27,39,51 15 * * *":15,"3,15,27,39,51 16 * * *":16,"3,15,27,39,51 17 * * *":17,"3,15,27,39,51 18 * * *":18,"3,15,27,39,51 19 * * *":19,"3,15,27,39,51 20 * * *":20,"3,15,27,39,51 21 * * *":21,"3,15,27,39,51 22 * * *":22,"3,15,27,39,51 23 * * *":23}')[github.event.schedule] < fromJSON(vars.KEEP_AWAKE_END || '19')))
+      )
     runs-on: ubuntu-latest
     # A hung request must not run (and bill) for hours.
     timeout-minutes: 3
