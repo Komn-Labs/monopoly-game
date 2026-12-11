@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import type { ErrorCode } from "@game/shared";
+import { applyAction, createGame } from "@game/shared";
+import { REMOVED_BECAUSE, describeProblem, joinProblem, removalToShow } from "./problems.js";
+import { NOBODY } from "./viewer.js";
+
+describe("which refusals get an error screen", () => {
+  it("a room that isn't there, is full, or has started: a screen naming the room", () => {
+    expect(joinProblem("not-found", " kxbwqz ")).toEqual({ kind: "not-found", code: "KXBWQZ" });
+    expect(joinProblem("full", "ABCD")).toEqual({ kind: "full", code: "ABCD" });
+    expect(joinProblem("game-started", "ABCD")).toEqual({ kind: "game-started", code: "ABCD" });
+  });
+
+  it.each<ErrorCode>(["name-taken", "bad-name", "too-many-guesses", "server-busy", "bad-message", "server-error"])(
+    "%s stays a line under the form, where it can be fixed",
+    (code) => {
+      expect(joinProblem(code, "ABCD")).toBeNull();
+    },
+  );
+});
+
+describe("what each error screen says and offers", () => {
+  it("a room not found: check the code, and home", () => {
+    const screen = describeProblem({ kind: "not-found", code: "KXBWQZ" });
+    expect(screen.title).toBe("Room not found");
+    expect(screen.text).toContain("KXBWQZ");
+    expect(screen.ways).toEqual(["home"]);
+  });
+
+  it("a full room, or one already playing: watch it first, or home", () => {
+    expect(describeProblem({ kind: "full", code: "ABCD" })).toMatchObject({ title: "Room ABCD is full", ways: ["watch", "home"] });
+    const started = describeProblem({ kind: "game-started", code: "ABCD" });
+    expect(started.title).toBe("The game has already started");
+    expect(started.text).toContain("watch");
+    expect(started.ways).toEqual(["watch", "home"]);
+  });
+
+  it("out of the room: the reason as given, and home", () => {
+    expect(describeProblem({ kind: "left-room", message: "Room ABCD closed: every player left" })).toEqual({
+      title: "You're out of the room",
+      text: "Room ABCD closed: every player left",
+      ways: ["home"],
+    });
+  });
+
+  it("says why a player was taken out of the game, for every reason", () => {
+    for (const text of Object.values(REMOVED_BECAUSE)) expect(text).toMatch(/\.$/);
+    expect(REMOVED_BECAUSE.kicked).toContain("voted");
+  });
+});
+
+describe("when to tell this screen's player they are out of the game", () => {
+  const game = createGame({
+    players: ["Ana", "Ben", "Cy"].map((name, i) => ({ id: `p${i + 1}`, name, color: `#00000${i}` })),
+    seed: "removed",
+  });
+  const removed = applyAction(game, "server", { type: "removePlayer", playerId: "p2", reason: "disconnected" });
+  if (!removed.ok) throw new Error(removed.reason);
+
+  it("the removed player's own screen, with why", () => {
+    expect(removalToShow(removed.state, "p2")).toBe("disconnected");
+  });
+
+  it("not the others, nor one screen, nor a watcher, nor before it happens", () => {
+    expect(removalToShow(removed.state, "p1")).toBeNull();
+    expect(removalToShow(removed.state, null)).toBeNull();
+    expect(removalToShow(removed.state, NOBODY)).toBeNull();
+    expect(removalToShow(game, "p2")).toBeNull();
+  });
+
+  it("not once the game is over", () => {
+    const over = applyAction(removed.state, "server", { type: "removePlayer", playerId: "p3", reason: "idle" });
+    if (!over.ok) throw new Error(over.reason);
+    expect(over.state.status).toBe("finished");
+    expect(removalToShow(over.state, "p2")).toBeNull();
+  });
+});

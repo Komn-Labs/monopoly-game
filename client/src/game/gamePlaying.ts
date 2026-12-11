@@ -34,6 +34,8 @@ export interface GamePlaying {
   /** A new game at once, with the same players and settings; not offered online. */
   playAgain?: () => void;
   error: string | null;
+  /** Online: the moves arrived out of order, so this screen's game can't go on until a reload replays it. */
+  outOfStep?: boolean;
   /** The seed that replays a local game; online it replays nothing, so there is none. */
   seed: string | null;
   /** A card just drawn: playback waits until it is dismissed (or times out). */
