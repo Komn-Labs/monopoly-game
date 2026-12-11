@@ -36,6 +36,7 @@ import {
   type RoomVisibility,
   type TurnActionType,
 } from "@game/shared";
+import { ONLINE_HOME, goTo, roomPath } from "../route.js";
 import { socket } from "../socket.js";
 import { clearSession, loadSession, replay, restoreAfter, saveSession, type Session } from "./onlineSession.js";
 import type { ChatView, Connections, GamePlaying } from "./gamePlaying.js";
@@ -343,6 +344,15 @@ export function useOnlineGame(): OnlineGame {
     const reply = await socket.emitWithAck("game:move", { action });
     if (!reply.ok) setError(reply.error.message);
   }, []);
+
+  // The address follows the seat: a room's link while in it (to copy and share), the online page after leaving.
+  const roomCode = room?.code ?? null;
+  const wasIn = useRef<string | null>(null);
+  useEffect(() => {
+    if (roomCode) goTo(roomPath(roomCode), { replace: true });
+    else if (wasIn.current) goTo(ONLINE_HOME, { replace: true });
+    wasIn.current = roomCode;
+  }, [roomCode]);
 
   // Which offer this player has open, sent only when it changes.
   const lookingAt = useRef<number | null>(null);
