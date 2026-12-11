@@ -101,7 +101,7 @@ describe("settings sent to start a game", () => {
     for (const startingCash of STARTING_CASH_CHOICES) expect(onlineSettingsProblem({ startingCash })).toBeNull();
     expect(onlineSettingsProblem(DEFAULT_SETTINGS)).toBeNull();
     expect(onlineSettingsProblem({ maxPlayers: 2 })).toBeNull();
-    for (const startingCash of [1, 1499, 1e300, Infinity, NaN]) expect(onlineSettingsProblem({ startingCash })).toMatch(/cash/i);
+    for (const startingCash of [1, 1499, 2500, 1e300, Infinity, NaN]) expect(onlineSettingsProblem({ startingCash })).toMatch(/cash/i);
     for (const maxPlayers of [1, 7, 2.5, NaN]) expect(onlineSettingsProblem({ maxPlayers })).toMatch(/players/i);
     expect(onlineSettingsProblem({ auctions: "yes" } as never)).not.toBeNull();
     // A one-screen game may start with any cash above 0; a game started online may not.
