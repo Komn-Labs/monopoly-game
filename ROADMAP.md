@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 10 December 2026.* **57 of 74 steps done.**
+*Updated 11 December 2026.* **58 of 74 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -169,7 +169,13 @@ How we get from today's board demo to a finished online multiplayer game.
   **6.9** done: the server checks the shape, size and speed of every message
   and cleans up names; a game restored after a restart is accepted only from
   copies the server itself signed (needs the `MOVE_KEY` setting on the host).
-- 🔜 **Next: Phase 7, Lobby and room screens**, starting with 7.1 Page routing.
+- 🔜 **Phase 7, Lobby and room screens**: **7.1** done: the address says
+  what opens (`client/src/route.ts`, no router library): `/room/KQWXZT` is a
+  room and opens online play; the code is put in the join box with "You were
+  invited to room …", and a tab that already has a seat in that room comes
+  back to it. While in a room the address is the room's link (kept after a
+  refresh) and after leaving it is `/?online`. `/` is still the one-screen
+  game until 7.2. **Next: 7.2 Home page.**
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
 
@@ -239,7 +245,7 @@ with Play again, Change players and Look at the board.
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
 | 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
-| 7 | Lobby and room screens | M | 0 / 6 | Join a game from a link |
+| 7 | Lobby and room screens | M | 1 / 6 | Join a game from a link |
 | 8 | Polish | M | 1 / 7 | Looks and feels finished |
 | 9 | Launch | S | 0 / 5 | Live on the internet |
 
@@ -1621,9 +1627,21 @@ with Play again, Change players and Look at the board.
 
 **Goal:** a friend opens a link and is in the game.
 
-- [ ] **7.1 Page routing**
+- [x] **7.1 Page routing**
   - Build: `/` for the home page and `/room/:code` for a room.
-  - Achieve: room links can be opened directly and shared.
+  - How, as built: `parseRoute` in `client/src/route.ts` reads the address
+    (a code is 4 to 8 letters, any case; anything else is the home page);
+    `useRoute` follows the Back button and `goTo`; no library, two pages need
+    none. `App.tsx` plays online for a room link or `?online`, else the
+    one-screen game (7.2 builds the real home page). `useOnlineGame` keeps the
+    address on the seat with `replaceState` (the room's link while in a room,
+    `/?online` after leaving), so Back never leaves an address that doesn't
+    match the screen. The lobby gets the code from the link
+    (`invitedTo`). The page server must send `index.html` for `/room/*`:
+    Vite's dev server and preview do; the production host must too (9.1, 9.3).
+  - Achieve: ✓ room links can be opened directly and shared: tests for the
+    address rules and the lobby; checked in two real browser tabs (open a link,
+    create, refresh, join from the link, leave) with no console errors.
 - [ ] **7.2 Home page**
   - Build: nickname box, Play button, Create room (public or private, with the
     most players it takes), and the list of public rooms to join or watch.
@@ -1695,6 +1713,7 @@ with Play again, Change players and Look at the board.
 
 - [ ] **9.1 Production setup**
   - Build: settings through environment variables (port, allowed origin), a health check.
+    The page host must answer `/room/*` with `index.html` (room links, 7.1).
   - Achieve: `npm run build` plus `npm start` runs the game like production does.
 - [ ] **9.2 Host the server**
   - Build: deploy to Render, Fly.io or Railway.

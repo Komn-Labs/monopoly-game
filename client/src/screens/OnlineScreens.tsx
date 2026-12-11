@@ -10,12 +10,13 @@ import { Board } from "../board/Board.js";
 import { PlayerToken } from "../board/PlayerToken.js";
 import type { OnlineLobby, OnlineWaiting } from "../game/useOnlineGame.js";
 
-/** The address of the one-screen game: this page without `?online`. */
-const localAddress = () => window.location.pathname;
+/** The address of the one-screen game: the home page without `?online`. */
+const LOCAL_ADDRESS = "/";
 
-export function LobbyScreen({ lobby }: { lobby: OnlineLobby }) {
+/** `invitedTo`: the room code in the address (someone shared a link), put in the code box. */
+export function LobbyScreen({ lobby, invitedTo = null }: { lobby: OnlineLobby; invitedTo?: string | null }) {
   const [name, setName] = useState("");
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(invitedTo ?? "");
   const [maxPlayers, setMaxPlayers] = useState(4);
   const [visibility, setVisibility] = useState<RoomVisibility>("private");
   const [sending, setSending] = useState(false);
@@ -38,6 +39,11 @@ export function LobbyScreen({ lobby }: { lobby: OnlineLobby }) {
           <h1 className="board__title">Board Game</h1>
           <h2 className="setup__heading">Play online</h2>
           {lobby.comingBack && <p className="online__note">Getting back to your game…</p>}
+          {invitedTo && !lobby.comingBack && (
+            <p className="online__note">
+              You were invited to room <span className="online__room">{invitedTo}</span>. Enter your name and press Join.
+            </p>
+          )}
 
           <label className="online__field">
             Your name
@@ -83,7 +89,7 @@ export function LobbyScreen({ lobby }: { lobby: OnlineLobby }) {
               {lobby.error}
             </p>
           )}
-          <a className="link-button" href={localAddress()}>
+          <a className="link-button" href={LOCAL_ADDRESS}>
             ← Play on one screen instead
           </a>
         </div>

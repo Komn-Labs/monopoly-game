@@ -1,0 +1,67 @@
+/**
+ * Which page the address asks for (step 7.1). Pure, so it is tested without a
+ * page; `useRoute` and `goTo` below connect it to the browser's address.
+ *
+ *   /            the home page (until 7.2 builds it: the one-screen game, or
+ *                with `?online`, the page to create or join a room)
+ *   /room/ABCD   a room: a link someone shares; opening it brings the player
+ *                to that room (back to their seat, or a form to join it)
+ *
+ * Anything else is the home page. No router library: two pages need none.
+ */
+import { useEffect, useState } from "react";
+
+export type Route =
+  | { page: "home"; online: boolean }
+  | { page: "room"; code: string };
+
+/** The part of a room code the address may hold: letters only, as long as the server makes them (4 or 6) with room to spare. */
+const CODE_IN_ADDRESS = /^[A-Za-z]{4,8}$/;
+
+/** The room code as the server knows it: capital letters. */
+export const normalizeCode = (code: string): string => code.trim().toUpperCase();
+
+/** The address of a room: the link to share is this on the page's own address. */
+export const roomPath = (code: string): string => `/room/${normalizeCode(code)}`;
+
+/** The address of the online page where a room is created or joined. */
+export const ONLINE_HOME = "/?online";
+
+/** Reads the address (`window.location.pathname` and `.search`). */
+export function parseRoute(pathname: string, search: string): Route {
+  const match = /^\/room\/([^/]+)\/?$/.exec(pathname);
+  if (match && CODE_IN_ADDRESS.test(match[1]!)) return { page: "room", code: normalizeCode(match[1]!) };
+  return { page: "home", online: new URLSearchParams(search).has("online") };
+}
+
+/** Whether this route is played online: a room, or the home page with `?online`. */
+export const isOnline = (route: Route): boolean => route.page === "room" || route.online;
+
+/**
+ * Changes the address without loading the page. `replace` swaps the current
+ * entry instead of adding one: used when the address only follows the seat.
+ */
+export function goTo(path: string, { replace = false }: { replace?: boolean } = {}): void {
+  if (path === window.location.pathname + window.location.search) return;
+  if (replace) window.history.replaceState(null, "", path);
+  else window.history.pushState(null, "", path);
+  // `pushState` and `replaceState` say nothing to the page: tell `useRoute`.
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}
+
+const readRoute = (): Route => parseRoute(window.location.pathname, window.location.search);
+
+/** The current route; it changes with the Back and Forward buttons and with `goTo`. */
+export function useRoute(): Route {
+  const [route, setRoute] = useState<Route>(readRoute);
+  useEffect(() => {
+    const update = () =>
+      setRoute((old) => {
+        const next = readRoute();
+        return JSON.stringify(old) === JSON.stringify(next) ? old : next;
+      });
+    window.addEventListener("popstate", update);
+    return () => window.removeEventListener("popstate", update);
+  }, []);
+  return route;
+}
