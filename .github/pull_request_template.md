@@ -1,6 +1,11 @@
 ## What this does
 <!-- Which roadmap step is this (e.g. "2.1 Connect the engine")? What does it add or change? -->
 
+Closes #<!-- the step's issue; "Part of #N" if this is only part of it -->
+
+## Differs from the issue
+<!-- Anything built that the issue doesn't ask for, left out, or done another way, and why. "Nothing" if it matches. -->
+
 ## How to check
 <!-- Commands to run, or what to click in the browser to see it work. -->
 
