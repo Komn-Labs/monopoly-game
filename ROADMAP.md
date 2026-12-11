@@ -190,7 +190,10 @@ How we get from today's board demo to a finished online multiplayer game.
   shut, on screen and on the server) and everyone sees it change at once,
   as they see players join and leave; the host's Start button waits for 2
   players. The swatches are shared with the new game screen
-  (`ColorPicker.tsx`). **Next: 7.4 Room settings.**
+  (`ColorPicker.tsx`). **7.4** done: the host chooses the house rules in the
+  waiting room (starting cash, players, auctions, double rent on a full set,
+  the Holiday pot, rent in jail; `room:settings`); everyone else sees them
+  as they change, and the game starts with them. **Next: 7.5 Invite link.**
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
 
@@ -260,7 +263,7 @@ with Play again, Change players and Look at the board.
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
 | 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
-| 7 | Lobby and room screens | M | 2 / 6 | Join a game from a link |
+| 7 | Lobby and room screens | M | 4 / 6 | Join a game from a link |
 | 8 | Polish | M | 1 / 7 | Looks and feels finished |
 | 9 | Launch | S | 0 / 5 | Live on the internet |
 
@@ -1699,9 +1702,42 @@ with Play again, Change players and Look at the board.
     swatches (each broken on purpose and caught); checked in two real browsers
     (create, join from the link, pick colours both ways, start) with no
     console errors.
-- [ ] **7.4 Room settings**
+- [x] **7.4 Room settings**
   - Build: the host changes the settings marked *setting* in the rule table below.
-  - Achieve: the game uses the chosen settings.
+  - How, as built:
+    - **The room keeps its house rules** (`Room.settings`, a `RoomRules`:
+      the `GameSettings` without `maxPlayers`, which the room already keeps
+      as `Room.maxPlayers`). They start as the defaults.
+    - **New message `room:settings`** (`{ settings }`, a change to one or
+      more), handled by `RoomStore.changeSettings`: host only (`not-host`),
+      before the start (`game-started`), known settings of the right type
+      (`bad-message`), and values the host may choose
+      (`onlineSettingsProblem` in `shared/src/online.ts`, else
+      `bad-settings`). The size may not drop below the seats taken. A refused
+      change changes nothing. Everyone then gets `room:updated`. Rate limit: 5
+      at once, then 1 a second.
+    - **Starting cash online is one of `STARTING_CASH_CHOICES`** ($1,000 to
+      $3,000 in steps of $500; `config.ts`). Chosen while building, for the
+      owner to confirm. A one-screen game may still use any amount above 0.
+    - **`game:start` no longer carries settings:** the game starts with the
+      room's, exactly as everyone saw them. A copy restored after a restart
+      (6.5) is checked against the same choices and gives the room back its
+      settings.
+    - **Screen:** the waiting room shows "House rules" (`RoomSettings.tsx`):
+      starting cash, players, auctions, double rent on a full set, the
+      Holiday pot and rent in jail. The host changes them; everyone else
+      sees the same controls, shut, with "The host chooses these."
+    - The game length limit (5.6) is a constant, not a setting, so it isn't
+      here.
+  - Achieve: ✓ the game uses the chosen settings: store tests (defaults,
+    changes, the join cap following the size, each refusal changing nothing,
+    host only, before the start, a restored room keeping them), a socket test
+    (everyone sees the change, and the game starts with it everywhere), the
+    engine's check of the choices, and screen tests (controls shut for all
+    but the host, each change sent, no size below the seats). Each was broken
+    on purpose and caught. Checked in two real browsers: the host changed
+    cash, players, auctions and the Holiday pot, the other tab saw each
+    change shut, and both started with $2,500, with no console errors.
 - [ ] **7.5 Invite link**
   - Build: copy-link button and room code.
   - Achieve: a friend can join from the link alone.

@@ -439,11 +439,20 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
       });
     });
 
-    socket.on("game:start", (request: unknown, reply) => {
+    socket.on("room:settings", (request: unknown, reply) => {
       answer(reply, () => {
         const { code, id } = seat();
-        if (!isRecord(request)) throw badMessage("Starting a game needs its settings");
-        const start = store.start(code, id, request.settings);
+        if (!isRecord(request)) throw badMessage("Changing the settings needs the settings");
+        store.changeSettings(code, id, request.settings);
+        roomUpdated(code);
+        return {};
+      });
+    });
+
+    socket.on("game:start", (reply) => {
+      answer(reply, () => {
+        const { code, id } = seat();
+        const start = store.start(code, id);
         roomUpdated(code);
         io.to(code).emit("game:started", start);
         clockOf(code);

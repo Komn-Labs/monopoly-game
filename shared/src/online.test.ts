@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, availableActions } from "./applyAction.js";
 import { isTurnActionType, type GameAction } from "./actions.js";
-import { applyMove, gameStartProblem, isSettingsChange, startOnlineGame } from "./online.js";
+import { DEFAULT_SETTINGS, STARTING_CASH_CHOICES } from "./config.js";
+import { applyMove, gameStartProblem, isSettingsChange, onlineSettingsProblem, startOnlineGame } from "./online.js";
 import type { GameStart, Move } from "./protocol.js";
 import { seedRng } from "./rng.js";
 import type { GameState } from "./types.js";
@@ -93,6 +94,18 @@ describe("settings sent to start a game", () => {
     expect(gameStartProblem({ ...start, settings: { startingCash: -1 } })).toMatch(/cash/i);
     expect(gameStartProblem({ ...start, seats: start.seats.slice(0, 1) })).not.toBeNull();
     expect(gameStartProblem({ ...start, settings: { holidayPot: 1 } as never })).not.toBeNull();
+  });
+
+  it("online, are only the choices a room's host has", () => {
+    expect(STARTING_CASH_CHOICES).toContain(DEFAULT_SETTINGS.startingCash);
+    for (const startingCash of STARTING_CASH_CHOICES) expect(onlineSettingsProblem({ startingCash })).toBeNull();
+    expect(onlineSettingsProblem(DEFAULT_SETTINGS)).toBeNull();
+    expect(onlineSettingsProblem({ maxPlayers: 2 })).toBeNull();
+    for (const startingCash of [1, 1499, 1e300, Infinity, NaN]) expect(onlineSettingsProblem({ startingCash })).toMatch(/cash/i);
+    for (const maxPlayers of [1, 7, 2.5, NaN]) expect(onlineSettingsProblem({ maxPlayers })).toMatch(/players/i);
+    expect(onlineSettingsProblem({ auctions: "yes" } as never)).not.toBeNull();
+    // A one-screen game may start with any cash above 0; a game started online may not.
+    expect(gameStartProblem({ ...start, settings: { startingCash: 1234 } })).toMatch(/cash/i);
   });
 });
 

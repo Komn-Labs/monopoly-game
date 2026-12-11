@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMove, startOnlineGame, type GameSoFar, type GameStart, type Move } from "@game/shared";
+import { DEFAULT_SETTINGS, applyMove, startOnlineGame, type GameSoFar, type GameStart, type Move } from "@game/shared";
 import {
   SESSION_KEY,
   clearSession,
@@ -31,8 +31,9 @@ function memory(): SessionStorage & { items: Map<string, string> } {
   };
 }
 
+const { maxPlayers: _size, ...rules } = DEFAULT_SETTINGS;
 const session = (game: GameSoFar | null = null): Session => ({
-  room: { code: "KXBWQZ", visibility: "private", maxPlayers: 2, seats: start.seats, hostId: "a", started: game !== null, away: [] },
+  room: { code: "KXBWQZ", visibility: "private", maxPlayers: 2, seats: start.seats, hostId: "a", settings: rules, started: game !== null, away: [] },
   seatId: "b",
   token: "secret",
   game,

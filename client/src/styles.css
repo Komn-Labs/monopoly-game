@@ -3122,3 +3122,36 @@ button.chip:focus-visible {
   padding: 0.15em 0.9em;
   font-size: 0.9em;
 }
+
+/* The waiting room's house rules (7.4): the host's controls, shut for everyone else. */
+.room-settings {
+  width: 100%;
+  max-width: 26rem;
+  margin: 0.6em 0;
+  padding: 0.6em 1em 0.8em;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+}
+
+.room-settings legend {
+  font-weight: 600;
+  padding: 0 0.3em;
+}
+
+.room-settings .online__note {
+  margin: 0;
+}
+
+.room-settings__switch {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.room-settings:disabled .room-settings__switch,
+.room-settings:disabled .online__field {
+  opacity: 0.75;
+}

@@ -21,6 +21,7 @@ import { cleanChat, cleanName } from "./text.js";
 import type { CheckedVoice } from "./voice.js";
 import {
   CHAT_HISTORY,
+  DEFAULT_SETTINGS,
   MAX_CHAT_LENGTH,
   MAX_NAME_LENGTH,
   VOICE_HISTORY,
@@ -31,6 +32,7 @@ import {
   ROOM_VISIBILITIES,
   gameStartProblem,
   isGameAction,
+  onlineSettingsProblem,
   isSettingsChange,
   type ChatMessage,
   type ErrorCode,
@@ -39,6 +41,7 @@ import {
   isServerActionType,
   startOnlineGame,
   type GameAction,
+  type GameSettings,
   type GameSoFar,
   type GameStart,
   type GameState,
@@ -48,6 +51,7 @@ import {
   type Room,
   type RoomErrorReason,
   type RoomListing,
+  type RoomRules,
   type RoomVisibility,
   type Seat,
   type Watching,
@@ -57,6 +61,12 @@ import {
  * Room codes are read aloud and typed by friends, so they leave out letters
  * that look like digits (I, O) and use no digits at all.
  */
+/** The house rules in these settings: all but the room's size, the defaults where none is given. */
+function rulesOf(settings: Partial<GameSettings>): RoomRules {
+  const { maxPlayers: _size, ...rules } = { ...DEFAULT_SETTINGS, ...settings };
+  return rules;
+}
+
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 /**
  * A public room's code is short, to read aloud; anyone can find the room in
@@ -198,6 +208,7 @@ export class RoomStore {
       maxPlayers,
       seats: [seat],
       hostId: seat.id,
+      settings: rulesOf({}),
       started: false,
       away: [],
     };
@@ -279,6 +290,7 @@ export class RoomStore {
         maxPlayers: saved.maxPlayers,
         seats: game.start.seats.map((seat) => ({ ...seat })),
         hostId: game.start.seats.some((seat) => seat.id === saved.hostId) ? saved.hostId : seatId,
+        settings: rulesOf(game.start.settings),
         started: true,
         away: game.start.seats.map((seat) => seat.id).filter((id) => id !== seatId),
       };
@@ -462,11 +474,33 @@ export class RoomStore {
   }
 
   /**
-   * The host starts the room's game with these changes to the default
-   * settings. The seats, in the order they joined, become the players in turn
-   * order. Nobody can join after this.
+   * The host changes the room's house rules or its size before the start.
+   * Each value must be one the host may choose, and the size can't drop below
+   * the seats already taken. Returns the room, for everyone to see.
    */
-  start(code: string, playerId: string, settings: unknown): GameStart {
+  changeSettings(code: string, playerId: string, change: unknown): Room {
+    const room = this.find(code);
+    this.seatOf(room, playerId);
+    if (room.hostId !== playerId) throw new RoomError("not-host", "Only the host can change the settings");
+    if (room.started) throw new RoomError("game-started", "The game has already started");
+    if (!isSettingsChange(change)) throw new RoomError("bad-message", "Those settings aren't valid");
+    const problem = onlineSettingsProblem(change);
+    if (problem) throw new RoomError("bad-settings", problem);
+    const { maxPlayers = room.maxPlayers, ...rules } = change;
+    if (maxPlayers < room.seats.length) {
+      throw new RoomError("bad-settings", `${room.seats.length} players are already in the room`);
+    }
+    room.maxPlayers = maxPlayers;
+    room.settings = { ...room.settings, ...rules };
+    return room;
+  }
+
+  /**
+   * The host starts the room's game with the room's settings, as everyone in
+   * it sees them. The seats, in the order they joined, become the players in
+   * turn order. Nobody can join after this.
+   */
+  start(code: string, playerId: string): GameStart {
     const room = this.find(code);
     this.seatOf(room, playerId);
     if (room.hostId !== playerId) throw new RoomError("not-host", "Only the host can start the game");
@@ -474,8 +508,8 @@ export class RoomStore {
     if (room.seats.length < MIN_PLAYERS) {
       throw new RoomError("too-few-players", `A game needs at least ${MIN_PLAYERS} players`);
     }
-    if (!isSettingsChange(settings)) throw new RoomError("bad-message", "Those settings aren't valid");
-    const start: GameStart = { seats: room.seats.map((seat) => ({ ...seat })), settings: { ...settings }, seed: this.makeSeed() };
+    const settings: GameSettings = { ...room.settings, maxPlayers: room.maxPlayers };
+    const start: GameStart = { seats: room.seats.map((seat) => ({ ...seat })), settings, seed: this.makeSeed() };
     const problem = gameStartProblem(start);
     if (problem) throw new RoomError("bad-settings", problem);
     if (this.signer) start.sig = this.signer.signStart(room.code, start);

@@ -68,8 +68,10 @@ export interface OnlineWaiting {
   error: string | null;
   /** Choose this seat's colour (a PLAYER_COLORS value); the server tells everyone. */
   chooseColor: (color: string) => Promise<void>;
-  /** Host only: start the game with these changes to the default settings. */
-  start: (settings: Partial<GameSettings>) => Promise<void>;
+  /** Host only, before the start: change the room's house rules or size; the server tells everyone. */
+  changeSettings: (change: Partial<GameSettings>) => Promise<void>;
+  /** Host only: start the game with the room's settings. */
+  start: () => Promise<void>;
   leave: () => void;
   chat: ChatView;
 }
@@ -355,8 +357,13 @@ export function useOnlineGame(): OnlineGame {
   );
   const join = useCallback((code: string, name: string) => seatIn(socket.emitWithAck("room:join", { code, name })), [seatIn]);
 
-  const start = useCallback(async (settings: Partial<GameSettings>) => {
-    const reply = await socket.emitWithAck("game:start", { settings });
+  const changeSettings = useCallback(async (settings: Partial<GameSettings>) => {
+    const reply = await socket.emitWithAck("room:settings", { settings });
+    setError(reply.ok ? null : reply.error.message);
+  }, []);
+
+  const start = useCallback(async () => {
+    const reply = await socket.emitWithAck("game:start");
     if (!reply.ok) setError(reply.error.message);
   }, []);
 
@@ -434,7 +441,7 @@ export function useOnlineGame(): OnlineGame {
 
   if (outdated) return { status: "outdated" };
   if (!room || (!me && !watching)) return { status: "lobby", connected, comingBack, error, create, join, watch };
-  if (!truth || !view) return { status: "waiting", room, me, error, chooseColor, start, leave, chat: chat! };
+  if (!truth || !view) return { status: "waiting", room, me, error, chooseColor, changeSettings, start, leave, chat: chat! };
 
   const state = truth.state;
   const available = busy ? [] : availableActions(state, getCurrentPlayer(state).id).filter(isTurnActionType);

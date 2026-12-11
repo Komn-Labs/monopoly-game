@@ -6,7 +6,7 @@
  */
 import { applyAction } from "./applyAction.js";
 import type { ActionResult } from "./actions.js";
-import type { GameSettings } from "./config.js";
+import { MAX_PLAYERS, MIN_PLAYERS, STARTING_CASH_CHOICES, type GameSettings } from "./config.js";
 import { GameSetupError, createGame } from "./createGame.js";
 import type { GameStart, Move } from "./protocol.js";
 import { seedRng } from "./rng.js";
@@ -46,12 +46,31 @@ export function isSettingsChange(value: unknown): value is Partial<GameSettings>
 }
 
 /**
+ * Why these settings can't be used online (for the player), or null if they
+ * can: each must be one the room's host may choose. The server checks this
+ * when the host changes them, and again for a copy of a game restored after a
+ * restart.
+ */
+export function onlineSettingsProblem(settings: Partial<GameSettings>): string | null {
+  if (!isSettingsChange(settings)) return "Those settings aren't valid";
+  const { maxPlayers, startingCash } = settings;
+  if (maxPlayers !== undefined && !(Number.isInteger(maxPlayers) && maxPlayers >= MIN_PLAYERS && maxPlayers <= MAX_PLAYERS)) {
+    return `Max players must be a whole number from ${MIN_PLAYERS} to ${MAX_PLAYERS}`;
+  }
+  if (startingCash !== undefined && !STARTING_CASH_CHOICES.includes(startingCash)) {
+    return `Starting cash must be one of ${STARTING_CASH_CHOICES.map((cash) => `$${cash}`).join(", ")}`;
+  }
+  return null;
+}
+
+/**
  * Why a game can't start from these seats and settings (for the player), or
  * null if it can. The server checks this before sending `game:started`, so no
  * browser is sent a game it can't create.
  */
 export function gameStartProblem(start: GameStart): string | null {
-  if (!isSettingsChange(start.settings)) return "Those settings aren't valid";
+  const problem = onlineSettingsProblem(start.settings);
+  if (problem) return problem;
   try {
     startOnlineGame(start);
     return null;

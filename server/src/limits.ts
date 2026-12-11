@@ -34,7 +34,8 @@ export const LIMITS: Readonly<Record<string, Limit>> = {
   "room:leave": { burst: 5, perSecond: 0.5, maxChars: 100 },
   "rooms:list": { burst: 5, perSecond: 0.5, maxChars: 100 },
   "seat:color": { burst: 5, perSecond: 1, maxChars: 200 },
-  "game:start": { burst: 3, perSecond: 0.2, maxChars: 2_000 },
+  "room:settings": { burst: 5, perSecond: 1, maxChars: 1_000 },
+  "game:start": { burst: 3, perSecond: 0.2, maxChars: 100 },
 };
 
 export const OTHER: Limit = { burst: 5, perSecond: 0.5, maxChars: 1_000 };

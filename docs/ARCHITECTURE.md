@@ -326,7 +326,7 @@ a room link. `App.tsx` opens the one-screen game for `/local` and online play
 for the others. Online, `screens/HomeScreen.tsx` is the home page (name, quick
 play, create a room, join or watch with a code, the public room list from
 `game/useRoomList.ts`; the helpers are in `game/rooms.ts`), and
-`screens/OnlineScreens.tsx` the waiting room. A **watcher** (`room:watch`) gets
+`screens/OnlineScreens.tsx` the waiting room, with the house rules the host chooses (`RoomSettings.tsx`, shut for everyone else). A **watcher** (`room:watch`) gets
 the same game screen with the viewer `NOBODY` (`viewer.ts`): no buttons, the
 chat read-only, "Stop watching"; nothing is kept to come back to.
 
@@ -435,9 +435,10 @@ is a type error (`server/src/protocol.test.ts`, `client/src/protocol.test.ts`).
 | --- | --- | --- |
 | Browser | `room:create`, `room:join`, `room:leave` | name and player limit, or code and name; the reply gives the `Room` and your `seatId` |
 | Browser | `seat:color` | `{ color }`: this seat's colour, before the start; everyone then gets `room:updated` |
-| Browser | `game:start` (host) | changes to the default settings |
+| Browser | `room:settings` (host) | `{ settings }`: a change to the room's house rules or size, before the start; checked by `onlineSettingsProblem`; everyone then gets `room:updated` |
+| Browser | `game:start` (host) | nothing: the game starts with the room's settings (`Room.settings`, `Room.maxPlayers`) |
 | Browser | `game:move` | a `GameAction`; the reply's `seq` says it was put in order, not that the rules allow it |
-| Server | `room:updated` | the `Room`: seats (`id`, `name`, `color`), host, player limit, whether the game started |
+| Server | `room:updated` | the `Room`: seats (`id`, `name`, `color`), host, player limit, house rules (`settings`), whether the game started |
 | Server | `game:started` | `GameStart`: seats in turn order, settings and seed, enough for `createGame` |
 | Server | `game:move` | `Move`: `seq`, `playerId` (from the connection), `action`, `random` |
 | Browser | `offer:looking` | the trade offer this player has open, or null; not a move, no reply |
