@@ -193,7 +193,10 @@ How we get from today's board demo to a finished online multiplayer game.
   (`ColorPicker.tsx`). **7.4** done: the host chooses the house rules in the
   waiting room (starting cash, players, auctions, double rent on a full set,
   the Holiday pot, rent in jail; `room:settings`); everyone else sees them
-  as they change, and the game starts with them. **Next: 7.5 Invite link.**
+  as they change, and the game starts with them. **7.5** done: the waiting room has
+  the invite link with **Copy link** ("✓ Copied"); opening the link asks only
+  for a nickname, then joins, or offers to watch a game already started.
+  **Next: 7.6 Error screens.**
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
 
@@ -263,7 +266,7 @@ with Play again, Change players and Look at the board.
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
 | 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
-| 7 | Lobby and room screens | M | 4 / 6 | Join a game from a link |
+| 7 | Lobby and room screens | M | 5 / 6 | Join a game from a link |
 | 8 | Polish | M | 1 / 7 | Looks and feels finished |
 | 9 | Launch | S | 0 / 5 | Live on the internet |
 
@@ -1738,9 +1741,35 @@ with Play again, Change players and Look at the board.
     on purpose and caught. Checked in two real browsers: the host changed
     cash, players, auctions and the Holiday pot, the other tab saw each
     change shut, and both started with $2,500, with no console errors.
-- [ ] **7.5 Invite link**
+- [x] **7.5 Invite link**
   - Build: copy-link button and room code.
-  - Achieve: a friend can join from the link alone.
+  - How, as built:
+    - **Waiting room:** under the room code, the invite link
+      (`inviteLink` in `route.ts`: the page's own origin + `/room/CODE`) in a
+      box that selects itself, and **Copy link** (`InviteLink.tsx`). The
+      button says "✓ Copied" for 2.5 s and a line below says so (read out by
+      screen readers). Players and watchers alike see it.
+    - **Copying** (`game/copyText.ts`): the Clipboard API, which exists only
+      on https and localhost; without it (http on the local network) or if
+      it refuses, the old `execCommand("copy")` on a hidden box; if both
+      fail, "Couldn't copy here: select the link and copy it".
+    - **The invite page** (`InviteScreen.tsx`): a room link opened without a
+      seat in that room no longer shows the whole home page with the code
+      filled in, but only "You're invited to room …", a nickname (the one
+      this browser used last) and **Join**. As SPEC.md Part 2 C2 says, nobody
+      can join once the game has started, but anyone with the link can watch:
+      the page offers "watch it". A link back to the home page. A tab coming
+      back to its own seat says only "Getting back to your game…"; a tab
+      with a seat in another room goes back to that room, not the invite.
+    - The nickname box is shared with the home page (`useNickname.ts`).
+  - Achieve: ✓ a friend joins from the link alone: tests for the link, the
+    three ways copying can go, the invite page and the waiting room's link
+    (each broken on purpose and caught). Checked in real browsers, each with
+    its own profile: the host copied the link (clipboard read back), a second
+    browser opened only that link, typed a name and joined; after the start a
+    third opened it, was told the game had started, and watched. Also seen:
+    the "couldn't copy" line with both ways of copying turned off. No console
+    errors.
 - [ ] **7.6 Error screens**
   - Build: room not found, room full, game already started (offer to watch),
     removed from the game, server down.

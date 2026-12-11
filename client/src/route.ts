@@ -6,9 +6,9 @@
  *                watch with a code, and the list of public rooms
  *   /local       the one-screen game (`?seed=…` replays one); `/?seed=…` still
  *                opens it, for links made before the home page existed
- *   /room/ABCD   a room: a link someone shares; opening it brings the player
- *                to that room (back to their seat, or the home page's join
- *                form with the code filled in)
+ *   /room/ABCD   a room: the invite link the waiting room shares (7.5);
+ *                opening it brings the player back to their seat, or to the
+ *                invite page, which asks for a nickname and joins (or watches)
  *
  * Anything else is the home page. No router library: three pages need none.
  */
@@ -24,6 +24,9 @@ export const normalizeCode = (code: string): string => code.trim().toUpperCase()
 
 /** The address of a room: the link to share is this on the page's own address. */
 export const roomPath = (code: string): string => `/room/${normalizeCode(code)}`;
+
+/** The invite link to share: the room's address on this page's own origin, e.g. "https://example.com/room/KXBWQZ". */
+export const inviteLink = (origin: string, code: string): string => `${origin}${roomPath(code)}`;
 
 /** The address of the home page, and of the one-screen game. */
 export const HOME = "/";

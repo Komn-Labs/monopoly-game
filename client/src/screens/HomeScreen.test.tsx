@@ -33,20 +33,8 @@ describe("HomeView", () => {
     expect(html).toContain('href="/local"');
   });
 
-  it("puts the code from a shared link in the code box and says who invited", () => {
-    const html = home({ invitedTo: "KQWXZT" });
-    expect(html).toContain('value="KQWXZT"');
-    expect(html).toContain("You were invited to room");
-  });
-
-  it("says nothing of an invitation without a link, or while getting back to a game", () => {
-    expect(home()).not.toContain("invited");
-    expect(home({ lobby: { ...lobby, comingBack: true }, invitedTo: "KQWXZT" })).not.toContain("invited");
-  });
-
   it("can't Watch without a code, and buttons wait while the server isn't connected", () => {
     expect(buttons(home()).find((b) => b.text === "Watch")!.disabled).toBe(true);
-    expect(buttons(home({ invitedTo: "ABCD" })).find((b) => b.text === "Watch")!.disabled).toBe(false);
     const offline = buttons(home({ lobby: { ...lobby, connected: false } }));
     expect(offline.every((b) => b.disabled)).toBe(true);
   });
@@ -116,6 +104,14 @@ describe("the lobby pages have no board (it comes with the game)", () => {
       const html = renderToStaticMarkup(<WaitingScreen waiting={waiting(me)} />);
       expect(html).toContain("ABCD");
       expect(html).not.toMatch(/class="[^"]*\bboard\b/);
+    }
+  });
+
+  it("the waiting room has the invite link to copy, for everyone in it", () => {
+    for (const me of ["a", null]) {
+      const html = renderToStaticMarkup(<WaitingScreen waiting={waiting(me)} />);
+      expect(html).toContain('value="/room/ABCD"');
+      expect(buttons(html).map((b) => b.text)).toContain("Copy link");
     }
   });
 

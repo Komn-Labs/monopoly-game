@@ -3019,10 +3019,6 @@ button.chip:focus-visible {
   font-size: 1.3em;
 }
 
-.lobby__invite {
-  text-align: center;
-}
-
 .lobby__seats {
   width: 100%;
   max-width: 22rem;
@@ -3154,4 +3150,50 @@ button.chip:focus-visible {
 .room-settings:disabled .room-settings__switch,
 .room-settings:disabled .online__field {
   opacity: 0.75;
+}
+
+/* The invite link in the waiting room, and the invite page a link opens (7.5). */
+.invite {
+  width: 100%;
+  max-width: 26rem;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 0.3em 0.6em;
+}
+
+.invite__field {
+  min-width: 0;
+}
+
+.invite__link {
+  width: 100%;
+  font-family: monospace;
+  font-size: 0.9em;
+  padding: 0.35em 0.5em;
+}
+
+.invite__status {
+  grid-column: 1 / -1;
+  min-height: 1.3em;
+  margin: 0;
+  font-size: 0.9em;
+  color: #1f7a3a;
+}
+
+.invite__form {
+  display: flex;
+  align-items: end;
+  gap: 0.6em;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.invite__watch {
+  padding: 0;
+  font-size: inherit;
+}
+
+.invite__status--failed {
+  color: #b3261e;
 }
