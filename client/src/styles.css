@@ -24,7 +24,7 @@ body {
 .board {
   --corner: 1.6fr;
   --edge: 1fr;
-  width: min(96vmin, 960px);
+  width: min(96vmin, 1400px);
   aspect-ratio: 1;
   display: grid;
   grid-template-columns: var(--corner) repeat(9, var(--edge)) var(--corner);
@@ -643,21 +643,25 @@ img.glyph {
 /* ---------- Game layout: board left, side panel right ---------- */
 
 .game {
+  /* The tallest the board and its columns get: nearly the window's height, centred. */
+  --stage: min(96vh, 1400px);
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   gap: 2vmin;
 }
 
+/* The board is as large as fits: the window's height, or its width less the columns beside it
+   (20rem for the side column) and the page's padding and gaps (4vmin + 2vmin per gap). */
 .game .board {
   flex: none;
-  width: min(96vh, 100vw - 24rem, 960px);
+  width: min(var(--stage), 100vw - 20rem - 6vmin);
 }
 
 /* The side column: players on top, the current player's properties filling the rest. */
 .side {
   width: 20rem;
-  height: min(96vh, 960px);
+  height: var(--stage);
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
@@ -2806,18 +2810,14 @@ button.chip:focus-visible {
 /* The chat stands to the left of the board, as tall as it. */
 .chat-column {
   width: 14rem;
-  height: min(96vh, 960px);
+  height: var(--stage);
   display: flex;
   flex-direction: column;
 }
 
+/* With the chat column (14rem) too: two gaps instead of one. */
 .game--chat .board {
-  width: min(96vh, 100vw - 24rem - 15rem, 960px);
-}
-
-/* Waiting for the game: no side column on the right yet. */
-.game--waiting .board {
-  width: min(96vh, 100vw - 15rem, 960px);
+  width: min(var(--stage), 100vw - 34rem - 8vmin);
 }
 
 .chat {
@@ -2974,7 +2974,80 @@ button.chip:focus-visible {
   color: #c62828;
 }
 
-/* ---------- Home page (7.2) ---------- */
+/* ---------- Lobby pages (7.2): home, waiting room. The board comes with the game. ---------- */
+
+.lobby-page {
+  --stage: min(96vh, 1400px);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2vmin;
+  padding: 2vmin;
+}
+
+/* The chat beside the waiting room is as tall as the card, not the window. */
+.lobby-page .chat-column {
+  height: min(var(--stage), 30rem);
+}
+
+.lobby {
+  width: min(100%, 34rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1.6rem 1.8rem;
+  background: #eef1f6;
+  border-radius: 14px;
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.35);
+  font-size: 1.15rem;
+}
+
+.lobby--wide {
+  width: min(100%, 52rem);
+}
+
+.lobby__title {
+  margin: 0;
+  font-size: 2.2em;
+  line-height: 1.1;
+}
+
+.lobby__heading {
+  margin: 0;
+  font-size: 1.3em;
+}
+
+.lobby__invite {
+  text-align: center;
+}
+
+.lobby__seats {
+  width: 100%;
+  max-width: 22rem;
+}
+
+.lobby__columns {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.6rem;
+  align-items: start;
+}
+
+.lobby__play {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+@media (max-width: 760px) {
+  .lobby__columns {
+    grid-template-columns: 1fr;
+  }
+}
 
 /* The buttons of the online screens: the same round buttons, smaller than the dice button. */
 .online .roll-button {
@@ -2982,10 +3055,6 @@ button.chip:focus-visible {
   font-size: 1.05em;
   padding: 0.4em 1.3em;
   white-space: nowrap;
-}
-
-.home {
-  max-width: 34em;
 }
 
 .online .home__play {
@@ -2998,40 +3067,45 @@ button.chip:focus-visible {
 }
 
 .home__heading {
-  margin: 0.4em 0 0.2em;
-  font-size: 0.8em;
+  margin: 0 0 0.3em;
+  font-size: 1em;
   color: #3b4256;
 }
 
 .home__rooms {
   width: 100%;
-  font-size: 0.8em;
+  font-size: 0.9em;
 }
 
 .home__list {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: 9em;
+  max-height: 20rem;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.3em;
+  gap: 0.35em;
 }
 
 .home__room {
   display: flex;
   align-items: center;
   gap: 0.6em;
-  padding: 0.3em 0.5em;
+  padding: 0.4em 0.6em;
   border: 1px solid #d3d7e3;
   border-radius: 6px;
   background: #fff;
 }
 
-.home__host {
+.home__info {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.home__host {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

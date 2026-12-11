@@ -5,7 +5,7 @@
  */
 import { useEffect, useState, type FormEvent } from "react";
 import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type RoomListing, type RoomVisibility } from "@game/shared";
-import { Board } from "../board/Board.js";
+import { LobbyPage } from "./LobbyPage.js";
 import { describeListing, loadNickname, pickRoomToJoin, saveNickname } from "../game/rooms.js";
 import { useRoomList, type RoomList as RoomListState } from "../game/useRoomList.js";
 import type { OnlineLobby } from "../game/useOnlineGame.js";
@@ -55,17 +55,16 @@ export function HomeView({ lobby, invitedTo = null, list }: { lobby: OnlineLobby
   });
 
   return (
-    <main className="app">
-      <Board players={[]}>
-        <div className="setup online home">
-          <h1 className="board__title">Board Game</h1>
-          {lobby.comingBack && <p className="online__note">Getting back to your game…</p>}
-          {invitedTo && !lobby.comingBack && (
-            <p className="online__note">
-              You were invited to room <span className="online__room">{invitedTo}</span>. Enter your name and press Join.
-            </p>
-          )}
+    <LobbyPage wide>
+      {lobby.comingBack && <p className="online__note">Getting back to your game…</p>}
+      {invitedTo && !lobby.comingBack && (
+        <p className="online__note lobby__invite">
+          You were invited to room <span className="online__room">{invitedTo}</span>. Enter your name and press Join.
+        </p>
+      )}
 
+      <div className="lobby__columns">
+        <div className="lobby__play">
           <label className="online__field">
             Your name
             <input className="setup__name" value={name} maxLength={MAX_NAME_LENGTH} onChange={(e) => setName(e.target.value)} />
@@ -111,27 +110,27 @@ export function HomeView({ lobby, invitedTo = null, list }: { lobby: OnlineLobby
               Watch
             </button>
           </form>
-
-          <RoomList
-            rooms={list.rooms}
-            problem={list.problem}
-            disabled={disabled}
-            onJoin={(room) => void send(() => lobby.join(room.code, name))()}
-            onWatch={(room) => void send(() => lobby.watch(room.code))()}
-          />
-
-          {!lobby.connected && <p className="error">Connecting to the server…</p>}
-          {lobby.error && (
-            <p className="error" role="alert">
-              {lobby.error}
-            </p>
-          )}
-          <a className="link-button" href={LOCAL}>
-            Play on one screen instead →
-          </a>
         </div>
-      </Board>
-    </main>
+
+        <RoomList
+          rooms={list.rooms}
+          problem={list.problem}
+          disabled={disabled}
+          onJoin={(room) => void send(() => lobby.join(room.code, name))()}
+          onWatch={(room) => void send(() => lobby.watch(room.code))()}
+        />
+      </div>
+
+      {!lobby.connected && <p className="error">Connecting to the server…</p>}
+      {lobby.error && (
+        <p className="error" role="alert">
+          {lobby.error}
+        </p>
+      )}
+      <a className="link-button" href={LOCAL}>
+        Play on one screen instead →
+      </a>
+    </LobbyPage>
   );
 }
 
@@ -163,8 +162,10 @@ export function RoomList({
             return (
               <li key={room.code} className="home__room">
                 <span className="online__room">{room.code}</span>
-                <span className="home__host">{room.host}</span>
-                <span className="online__note">{describeListing(room)}</span>
+                <span className="home__info">
+                  <span className="home__host">{room.host}</span>
+                  <span className="online__note">{describeListing(room)}</span>
+                </span>
                 {!room.started && (
                   <button type="button" className="roll-button" disabled={disabled || full} onClick={() => onJoin(room)}>
                     {full ? "Full" : "Join"}

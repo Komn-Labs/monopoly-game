@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { RoomListing } from "@game/shared";
-import type { OnlineLobby } from "../game/useOnlineGame.js";
+import type { Room, RoomListing } from "@game/shared";
+import type { OnlineLobby, OnlineWaiting } from "../game/useOnlineGame.js";
 import type { RoomList as RoomListState } from "../game/useRoomList.js";
 import { HomeView } from "./HomeScreen.js";
+import { OutdatedScreen, WaitingScreen } from "./OnlineScreens.js";
 
 const lobby: OnlineLobby = {
   status: "lobby",
@@ -70,5 +71,41 @@ describe("the public room list", () => {
     expect(buttons(rows[1]!).map((b) => [b.text, b.disabled])).toEqual([["Full", true], ["Watch", false]]);
     expect(rows[2]).toContain("in progress, 3 playing");
     expect(buttons(rows[2]!).map((b) => b.text)).toEqual(["Watch"]);
+  });
+});
+
+describe("the lobby pages have no board (it comes with the game)", () => {
+  const room = {
+    code: "ABCD",
+    visibility: "public" as const,
+    hostId: "a",
+    maxPlayers: 4,
+    away: [],
+    seats: [{ id: "a", name: "Ann", color: "#e53935" }],
+  } as unknown as Room;
+  const waiting = (me: string | null): OnlineWaiting => ({
+    status: "waiting",
+    room,
+    me,
+    error: null,
+    start: async () => {},
+    leave: () => {},
+    chat: { messages: [], me: me ?? "", readOnly: me === null, send: async () => null, sendVoice: async () => null },
+  });
+
+  it("the home page", () => {
+    expect(home()).not.toContain("board");
+  });
+
+  it("the waiting room, for a player and for a watcher", () => {
+    for (const me of ["a", null]) {
+      const html = renderToStaticMarkup(<WaitingScreen waiting={waiting(me)} />);
+      expect(html).toContain("ABCD");
+      expect(html).not.toMatch(/class="[^"]*\bboard\b/);
+    }
+  });
+
+  it("the page about a new version", () => {
+    expect(renderToStaticMarkup(<OutdatedScreen />)).not.toMatch(/class="[^"]*\bboard\b/);
   });
 });

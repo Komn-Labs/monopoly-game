@@ -181,7 +181,12 @@ How we get from today's board demo to a finished online multiplayer game.
   those taking players and Watch for any. A watcher sees the game with no
   buttons, reads the chat but can't write, and presses "Stop watching". The
   one-screen game moved to `/local` (`/?seed=…` still opens it). After leaving
-  a room the address is `/`. **Next: 7.3 Room waiting screen.**
+  a room the address is `/`. After the owner's first look the lobby pages
+  (home, waiting room, "new version") are plain pages with a card, without the
+  board: the board appears only when the game starts. The board also now
+  fills the window (up to 1400 px instead of 960) and is centred, with the
+  columns beside it counted exactly. **Next: 7.3 Room waiting screen** (its
+  basic page exists; it adds the colour picker and the host's controls).
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
 
@@ -1664,6 +1669,10 @@ with Play again, Change players and Look at the board.
     server forgets watchers; nothing is kept to come back to). The waiting room
     says "You are watching" and offers "Stop watching". "Game already started,
     watch?" on a refused join stays for 7.6.
+    The lobby pages (`LobbyPage.tsx`: home, waiting room, "new version") are a
+    card on the plain page, not inside the board. In the game the board is as
+    large as fits (`--stage`: 96% of the height up to 1400 px, or the width
+    less the columns) and centred.
   - Achieve: ✓ a room can be created in one click (name, Create a room);
     tests for the address rules, quick play's choice, the list's Join, Full
     and Watch buttons, the nickname and the watcher's viewer (each broken on
