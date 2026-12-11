@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { GameSetupError, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS } from "@game/shared";
+import { GameSetupError, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { PlayerToken } from "../board/PlayerToken.js";
+import { ColorPicker } from "./ColorPicker.js";
 import type { LocalGameSetup } from "../game/useLocalGame.js";
 import { addRow, initialRows, removeRow, toNewPlayers, updateRow, type SetupRow } from "./setupRows.js";
 
@@ -45,26 +46,12 @@ export function SetupScreen({ setup }: { setup: LocalGameSetup }) {
                   aria-label={`Player ${i + 1} name`}
                   onChange={(e) => change((rs) => updateRow(rs, row.key, { name: e.target.value }))}
                 />
-                <div className="setup__colors" role="radiogroup" aria-label={`Player ${i + 1} colour`}>
-                  {PLAYER_COLORS.map((color) => {
-                    const selected = row.color === color.value;
-                    const taken = !selected && rows.some((r) => r.color === color.value);
-                    return (
-                      <button
-                        key={color.value}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        aria-label={taken ? `${color.name} (taken)` : color.name}
-                        title={taken ? `${color.name} (taken)` : color.name}
-                        disabled={taken}
-                        className={`swatch ${selected ? "swatch--selected" : ""}`}
-                        style={{ background: color.value }}
-                        onClick={() => change((rs) => updateRow(rs, row.key, { color: color.value }))}
-                      />
-                    );
-                  })}
-                </div>
+                <ColorPicker
+                  label={`Player ${i + 1} colour`}
+                  value={row.color}
+                  taken={rows.map((r) => r.color)}
+                  onPick={(color) => change((rs) => updateRow(rs, row.key, { color }))}
+                />
                 <button
                   type="button"
                   className="setup__remove"

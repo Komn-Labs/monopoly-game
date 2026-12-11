@@ -447,6 +447,20 @@ export class RoomStore {
     return room;
   }
 
+  /** A player picks their colour while the room waits. Everyone else's stays as it is. */
+  setColor(code: string, playerId: string, color: unknown): Room {
+    const room = this.find(code);
+    const seat = this.seatOf(room, playerId);
+    if (room.started) throw new RoomError("game-started", "The game has already started");
+    if (typeof color !== "string" || !PLAYER_COLORS.some((c) => c.value === color)) {
+      throw new RoomError("bad-message", "That isn't one of the colours");
+    }
+    const holder = room.seats.find((s) => s.color === color);
+    if (holder && holder.id !== playerId) throw new RoomError("color-taken", `${holder.name} already has that colour`);
+    seat.color = color;
+    return room;
+  }
+
   /**
    * The host starts the room's game with these changes to the default
    * settings. The seats, in the order they joined, become the players in turn

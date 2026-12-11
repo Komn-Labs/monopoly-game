@@ -429,6 +429,16 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
       });
     });
 
+    socket.on("seat:color", (request: unknown, reply) => {
+      answer(reply, () => {
+        const { code, id } = seat();
+        if (!isRecord(request)) throw badMessage("Choosing a colour needs the colour");
+        store.setColor(code, id, request.color);
+        roomUpdated(code);
+        return {};
+      });
+    });
+
     socket.on("game:start", (request: unknown, reply) => {
       answer(reply, () => {
         const { code, id } = seat();

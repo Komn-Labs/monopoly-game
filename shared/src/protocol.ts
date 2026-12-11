@@ -131,6 +131,8 @@ export type ErrorCode =
   | "game-not-started"
   /** Starting a game needs at least MIN_PLAYERS seats. */
   | "too-few-players"
+  /** Another seat in the room already has that colour. */
+  | "color-taken"
   /** Something went wrong on the server. */
   | "server-error";
 
@@ -282,6 +284,12 @@ export interface ClientToServerEvents {
   "room:leave": (reply: ReplyTo) => void;
   /** The public rooms: those waiting for players first, then those being played. */
   "rooms:list": (reply: ReplyTo<{ rooms: RoomListing[] }>) => void;
+  /**
+   * Choose your colour before the game starts. Refused with `color-taken` if
+   * another seat has it, `bad-message` if it isn't one of PLAYER_COLORS, and
+   * `game-started` once the host has started. Everyone gets `room:updated`.
+   */
+  "seat:color": (request: { color: string }, reply: ReplyTo) => void;
   /** Host only: start the room's game with these changes to the default settings. */
   "game:start": (request: { settings: Partial<GameSettings> }, reply: ReplyTo) => void;
   /**

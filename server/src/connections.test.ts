@@ -13,6 +13,7 @@ import {
   CHAT_HISTORY,
   MAX_CHAT_LENGTH,
   MAX_VOICE_BYTES,
+  PLAYER_COLORS,
   VOICE_HISTORY,
   SERVER_ID,
   DEV_VERSION,
@@ -187,6 +188,44 @@ describe("rooms over sockets", () => {
 
     expect(await ben!.socket.emitWithAck("room:leave")).toEqual({ ok: true });
     await until(() => ana!.room?.seats.length === 1, "Ana to hear that Ben left");
+  });
+
+  it("shows everyone a colour a player picks, and refuses one that is taken", async () => {
+    const [ana, ben] = await room("Ana", "Ben");
+    const [, , green, orange] = PLAYER_COLORS.map((c) => c.value);
+    expect(await ben!.socket.emitWithAck("seat:color", { color: green! })).toEqual({ ok: true });
+    await until(() => ana!.room?.seats[1]?.color === green, "Ana to see Ben's colour");
+    expect(ben!.room!.seats[1]!.color).toBe(green);
+
+    expect(await ana!.socket.emitWithAck("seat:color", { color: green! })).toMatchObject({ ok: false, error: { code: "color-taken" } });
+    expect(await ana!.socket.emitWithAck("seat:color", { color: "red" })).toMatchObject({ ok: false, error: { code: "bad-message" } });
+    expect(await ana!.socket.emitWithAck("seat:color", {} as never)).toMatchObject({ ok: false, error: { code: "bad-message" } });
+
+    await startGame([ana!, ben!]);
+    expect(ben!.start!.seats[1]!.color).toBe(green);
+    expect(await ben!.socket.emitWithAck("seat:color", { color: orange! })).toMatchObject({ ok: false, error: { code: "game-started" } });
+  });
+
+  it("gives a colour two players ask for at once to one of them only, and a watcher can't pick", async () => {
+    const [ana, ben, watcher] = await Promise.all([openBrowser("Ana"), openBrowser("Ben"), openBrowser("Wes")]);
+    const created = await ana!.socket.emitWithAck("room:create", { name: "Ana", maxPlayers: 2, visibility: "private" });
+    if (!created.ok) throw new Error(created.error.message);
+    const joined = await ben!.socket.emitWithAck("room:join", { code: created.room.code, name: "Ben" });
+    expect(joined.ok).toBe(true);
+    expect(await watcher!.socket.emitWithAck("room:watch", { code: created.room.code })).toMatchObject({ ok: true });
+    const pink = PLAYER_COLORS[5]!.value;
+
+    const replies = await Promise.all([
+      ana!.socket.emitWithAck("seat:color", { color: pink }),
+      ben!.socket.emitWithAck("seat:color", { color: pink }),
+    ]);
+    expect(replies.filter((r) => r.ok)).toHaveLength(1);
+    expect(replies.find((r) => !r.ok)).toMatchObject({ error: { code: "color-taken" } });
+
+    expect(await watcher!.socket.emitWithAck("seat:color", { color: PLAYER_COLORS[6]!.value })).toMatchObject({
+      ok: false,
+      error: { code: "not-in-room" },
+    });
   });
 
   it("before the start, keeps a lost player's seat for a while, then gives it up", async () => {

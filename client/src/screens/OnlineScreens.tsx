@@ -1,6 +1,7 @@
 /** The screens around an online game: a new version is out, and the waiting room before the host starts. */
 import { ChatPanel } from "../panels/ChatPanel.js";
 import { MIN_PLAYERS } from "@game/shared";
+import { ColorPicker } from "./ColorPicker.js";
 import { LobbyPage } from "./LobbyPage.js";
 import { PlayerToken } from "../board/PlayerToken.js";
 import type { OnlineWaiting } from "../game/useOnlineGame.js";
@@ -22,6 +23,7 @@ export function WaitingScreen({ waiting }: { waiting: OnlineWaiting }) {
   const { room, me } = waiting;
   const watching = me === null;
   const isHost = room.hostId === me;
+  const mine = room.seats.find((seat) => seat.id === me);
   const enough = room.seats.length >= MIN_PLAYERS;
   return (
     <LobbyPage
@@ -51,6 +53,17 @@ export function WaitingScreen({ waiting }: { waiting: OnlineWaiting }) {
           </li>
         ))}
       </ol>
+      {mine && (
+        <div className="lobby__colors">
+          <span>Your colour</span>
+          <ColorPicker
+            label="Your colour"
+            value={mine.color}
+            taken={room.seats.map((seat) => seat.color)}
+            onPick={(color) => void waiting.chooseColor(color)}
+          />
+        </div>
+      )}
       {watching ? (
         <p className="online__note">You are watching: the game shows here when the host starts it.</p>
       ) : isHost ? (
