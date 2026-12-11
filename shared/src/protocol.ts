@@ -11,7 +11,7 @@
  * (a Socket.IO acknowledgement) and is answered with a `Reply`.
  */
 import type { GameAction } from "./actions.js";
-import type { GameSettings } from "./config.js";
+import type { GameSettings, RoomRules } from "./config.js";
 import type { PlayerId, RemovalReason } from "./types.js";
 
 /** A player's place in a room; the same fields `createGame` takes for a player. */
@@ -70,6 +70,11 @@ export interface Room {
   seats: Seat[];
   /** The seat that runs the room: its creator, then the longest-seated player. */
   hostId: PlayerId;
+  /**
+   * The house rules the game will start with: the defaults until the host
+   * changes them (`room:settings`). Everyone in the room sees them.
+   */
+  settings: RoomRules;
   /** Whether the host has started the game; nobody can join after that. */
   started: boolean;
   /**
@@ -290,8 +295,15 @@ export interface ClientToServerEvents {
    * `game-started` once the host has started. Everyone gets `room:updated`.
    */
   "seat:color": (request: { color: string }, reply: ReplyTo) => void;
-  /** Host only: start the room's game with these changes to the default settings. */
-  "game:start": (request: { settings: Partial<GameSettings> }, reply: ReplyTo) => void;
+  /**
+   * Host only, before the start: change the room's house rules, or its size
+   * (`maxPlayers`, not below the seats taken). Each value must be one the host
+   * may choose (`onlineSettingsProblem`), else `bad-settings`; an unknown
+   * setting or a wrong type is `bad-message`. Everyone gets `room:updated`.
+   */
+  "room:settings": (request: { settings: Partial<GameSettings> }, reply: ReplyTo) => void;
+  /** Host only: start the room's game, with the room's settings as everyone sees them. */
+  "game:start": (reply: ReplyTo) => void;
   /**
    * Send a move. `ok` means the server has put it in order; whether the rules
    * allow it is decided by every browser when it arrives as a `game:move`.

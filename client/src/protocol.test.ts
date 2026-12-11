@@ -21,7 +21,8 @@ function clientSide(socket: GameSocket) {
     }
   });
   socket.emit("room:join", { code: "kxbw", name: "Ben" }, () => {});
-  socket.emit("game:start", { settings: { startingCash: 2000 } }, () => {});
+  socket.emit("room:settings", { settings: { startingCash: 2000 } }, () => {});
+  socket.emit("game:start", () => {});
   socket.emit("game:move", { action: { type: "bid", amount: 10 } }, (reply) => {
     if (reply.ok) expectTypeOf(reply.seq).toBeNumber();
   });
@@ -34,7 +35,9 @@ function clientSide(socket: GameSocket) {
   // @ts-expect-error a bid needs an amount
   socket.emit("game:move", { action: { type: "bid" } }, () => {});
   // @ts-expect-error not a setting
-  socket.emit("game:start", { settings: { freeParkingCash: true } }, () => {});
+  socket.emit("room:settings", { settings: { freeParkingCash: true } }, () => {});
+  // @ts-expect-error the game starts with the room's settings, which everyone has seen
+  socket.emit("game:start", { settings: { startingCash: 2000 } }, () => {});
   // @ts-expect-error the sender is taken from the connection, never from the message
   socket.emit("game:move", { action: { type: "roll" }, playerId: "p2" }, () => {});
 

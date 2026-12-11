@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Server } from "socket.io";
 import { io as connect, type Socket } from "socket.io-client";
 import {
+  DEFAULT_SETTINGS,
   CHAT_HISTORY,
   MAX_CHAT_LENGTH,
   MAX_VOICE_BYTES,
@@ -165,7 +166,7 @@ async function room(...names: string[]): Promise<Browser[]> {
 }
 
 async function startGame(browsers: Browser[]): Promise<void> {
-  const reply = await browsers[0]!.socket.emitWithAck("game:start", { settings: {} });
+  const reply = await browsers[0]!.socket.emitWithAck("game:start");
   if (!reply.ok) throw new Error(reply.error.message);
   await until(() => browsers.every((b) => b.state), "the game to start everywhere");
 }
@@ -799,10 +800,33 @@ describe("after a server restart", () => {
 });
 
 describe("a game over sockets", () => {
+  it("starts with the settings the host chose, which everyone saw first", async () => {
+    const browsers = await room("Ana", "Ben", "Cy");
+    const [ana, ben, cy] = browsers;
+    const change = { startingCash: 2500, auctions: false, holidayPot: true };
+    expect(await ben!.socket.emitWithAck("room:settings", { settings: { auctions: false } })).toMatchObject({
+      ok: false,
+      error: { code: "not-host" },
+    });
+    expect(await ana!.socket.emitWithAck("room:settings", { settings: { startingCash: 1e9 } })).toMatchObject({
+      ok: false,
+      error: { code: "bad-settings" },
+    });
+    expect(await ana!.socket.emitWithAck("room:settings", { settings: { ...change, maxPlayers: 3 } })).toEqual({ ok: true });
+    await until(() => browsers.every((b) => b.room?.settings.holidayPot && b.room.maxPlayers === 3), "everyone to see the settings");
+    expect(cy!.room!.settings).toMatchObject(change);
+
+    await startGame(browsers);
+    for (const b of browsers) {
+      expect(b.state!.settings).toEqual({ ...DEFAULT_SETTINGS, ...change, maxPlayers: 3 });
+      expect(b.state!.players.map((p) => p.cash)).toEqual([2500, 2500, 2500]);
+    }
+  });
+
   it("starts the same game in every browser, and nobody can join after that", async () => {
     const browsers = await room("Ana", "Ben", "Cy");
     const [ana, ben] = browsers;
-    expect(await ben!.socket.emitWithAck("game:start", { settings: {} })).toMatchObject({ ok: false, error: { code: "not-host" } });
+    expect(await ben!.socket.emitWithAck("game:start")).toMatchObject({ ok: false, error: { code: "not-host" } });
 
     await startGame(browsers);
 

@@ -2,6 +2,7 @@
 import { ChatPanel } from "../panels/ChatPanel.js";
 import { MIN_PLAYERS } from "@game/shared";
 import { ColorPicker } from "./ColorPicker.js";
+import { RoomSettings } from "./RoomSettings.js";
 import { LobbyPage } from "./LobbyPage.js";
 import { PlayerToken } from "../board/PlayerToken.js";
 import type { OnlineWaiting } from "../game/useOnlineGame.js";
@@ -64,10 +65,11 @@ export function WaitingScreen({ waiting }: { waiting: OnlineWaiting }) {
           />
         </div>
       )}
+      <RoomSettings room={room} canChange={isHost} onChange={(change) => void waiting.changeSettings(change)} />
       {watching ? (
         <p className="online__note">You are watching: the game shows here when the host starts it.</p>
       ) : isHost ? (
-        <button type="button" className="roll-button" disabled={!enough} onClick={() => void waiting.start({})}>
+        <button type="button" className="roll-button" disabled={!enough} onClick={() => void waiting.start()}>
           {enough ? "Start the game" : `Waiting for at least ${MIN_PLAYERS} players`}
         </button>
       ) : (

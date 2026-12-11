@@ -1,4 +1,4 @@
-/** Room settings. The room host will be able to change these in the lobby. */
+/** A game's house rules. Online, the room's host chooses them before the start (step 7.4). */
 export interface GameSettings {
   maxPlayers: number;
   startingCash: number;
@@ -20,6 +20,15 @@ export const DEFAULT_SETTINGS: GameSettings = {
   holidayPot: false,
   collectRentInJail: true,
 };
+
+/** A room's house rules: the settings without the room's size, which the room keeps itself (`Room.maxPlayers`). */
+export type RoomRules = Omit<GameSettings, "maxPlayers">;
+
+/**
+ * The starting cash a room's host may choose. Chosen while building step 7.4,
+ * for the owner to confirm; a one-screen game may use any amount above 0.
+ */
+export const STARTING_CASH_CHOICES: readonly number[] = [1000, 1500, 2000, 2500, 3000];
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
