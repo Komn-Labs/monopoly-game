@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 11 December 2026.* **59 of 74 steps done.**
+*Updated 11 December 2026.* **60 of 74 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -185,8 +185,12 @@ How we get from today's board demo to a finished online multiplayer game.
   (home, waiting room, "new version") are plain pages with a card, without the
   board: the board appears only when the game starts. The board also now
   fills the window (up to 1400 px instead of 960) and is centred, with the
-  columns beside it counted exactly. **Next: 7.3 Room waiting screen** (its
-  basic page exists; it adds the colour picker and the host's controls).
+  columns beside it counted exactly. **7.3** done: in the waiting room each
+  player picks their own colour (`seat:color`; a colour another seat has is
+  shut, on screen and on the server) and everyone sees it change at once,
+  as they see players join and leave; the host's Start button waits for 2
+  players. The swatches are shared with the new game screen
+  (`ColorPicker.tsx`). **Next: 7.4 Room settings.**
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
 
@@ -1679,9 +1683,22 @@ with Play again, Change players and Look at the board.
     purpose); checked in four real browser tabs (create, join from the list,
     watch, start, quick play, `/local`) with no console errors;
     `check:browser` now opens `/local`.
-- [ ] **7.3 Room waiting screen**
+- [x] **7.3 Room waiting screen**
   - Build: player list, colour picker, Start button for the host.
-  - Achieve: everyone sees players join and leave as it happens.
+  - How, as built: the list and the Start button came with 7.2. The new
+    message `seat:color` (`{ color }`, reply only) is handled by
+    `RoomStore.setColor`: the colour must be one of `PLAYER_COLORS`
+    (`bad-message`), not held by another seat (new error `color-taken`) and
+    the game not started (`game-started`); then everyone gets `room:updated`,
+    and `game:start` uses the seats as they are. Rate limit: 5 at once, then
+    1 a second. `ColorPicker.tsx` draws the swatches for the waiting room
+    and the new game screen alike. A watcher gets no picker.
+  - Achieve: ✓ everyone sees players join and leave, and colours change, as
+    it happens: tests for the store (own seat, free again after a change,
+    taken, made-up, wrong time) and over real sockets, and for the page's
+    swatches (each broken on purpose and caught); checked in two real browsers
+    (create, join from the link, pick colours both ways, start) with no
+    console errors.
 - [ ] **7.4 Room settings**
   - Build: the host changes the settings marked *setting* in the rule table below.
   - Achieve: the game uses the chosen settings.

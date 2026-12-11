@@ -3028,6 +3028,13 @@ button.chip:focus-visible {
   max-width: 22rem;
 }
 
+.lobby__colors {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  margin: 0.8em 0;
+}
+
 .lobby__columns {
   width: 100%;
   display: grid;

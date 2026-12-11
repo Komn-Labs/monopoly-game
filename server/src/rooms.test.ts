@@ -261,6 +261,43 @@ function twoInRoom(): RoomStore {
   return store;
 }
 
+describe("choosing a colour", () => {
+  const [, blue, green] = PLAYER_COLORS.map((c) => c.value);
+
+  it("changes the player's own seat, and the game then starts with it", () => {
+    const store = twoInRoom();
+    store.setColor("aaaa", "p1", green);
+    expect(store.get("AAAA")!.seats.map((s) => s.color)).toEqual([green, blue]);
+    expect(store.start("AAAA", "p1", {}).seats.map((s) => s.color)).toEqual([green, blue]);
+  });
+
+  it("may be the colour the player already has, and a colour a player has given up is free", () => {
+    const store = twoInRoom();
+    store.setColor("AAAA", "p2", blue);
+    store.setColor("AAAA", "p2", green);
+    store.setColor("AAAA", "p1", blue);
+    expect(store.get("AAAA")!.seats.map((s) => s.color)).toEqual([blue, green]);
+  });
+
+  it("is refused for a colour another seat has, and nothing changes", () => {
+    const store = twoInRoom();
+    expectRoomError(() => store.setColor("AAAA", "p1", blue), "color-taken");
+    expect(store.get("AAAA")!.seats.map((s) => s.color)).toEqual([PLAYER_COLORS[0]!.value, blue]);
+  });
+
+  it.each([["a made-up colour", "#123456"], ["no colour", undefined], ["a number", 3]])("refuses %s", (_name, color) => {
+    expectRoomError(() => twoInRoom().setColor("AAAA", "p1", color), "bad-message");
+  });
+
+  it("is for a seat in the room, before the game starts", () => {
+    const store = twoInRoom();
+    expectRoomError(() => store.setColor("AAAA", "p9", green), "not-in-room");
+    expectRoomError(() => store.setColor("ZZZZ", "p1", green), "not-found");
+    store.start("AAAA", "p1", {});
+    expectRoomError(() => store.setColor("AAAA", "p1", green), "game-started");
+  });
+});
+
 describe("starting the game", () => {
   it("gives the seats in the order they joined, the settings and a seed, and closes the room to new players", () => {
     const store = twoInRoom();

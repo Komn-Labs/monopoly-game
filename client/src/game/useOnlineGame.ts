@@ -66,6 +66,8 @@ export interface OnlineWaiting {
   /** This browser's seat; null when only watching. */
   me: PlayerId | null;
   error: string | null;
+  /** Choose this seat's colour (a PLAYER_COLORS value); the server tells everyone. */
+  chooseColor: (color: string) => Promise<void>;
   /** Host only: start the game with these changes to the default settings. */
   start: (settings: Partial<GameSettings>) => Promise<void>;
   leave: () => void;
@@ -358,6 +360,11 @@ export function useOnlineGame(): OnlineGame {
     if (!reply.ok) setError(reply.error.message);
   }, []);
 
+  const chooseColor = useCallback(async (color: string) => {
+    const reply = await socket.emitWithAck("seat:color", { color });
+    setError(reply.ok ? null : reply.error.message);
+  }, []);
+
   const leave = useCallback(() => {
     void socket.emitWithAck("room:leave");
     leaveRoom(null);
@@ -427,7 +434,7 @@ export function useOnlineGame(): OnlineGame {
 
   if (outdated) return { status: "outdated" };
   if (!room || (!me && !watching)) return { status: "lobby", connected, comingBack, error, create, join, watch };
-  if (!truth || !view) return { status: "waiting", room, me, error, start, leave, chat: chat! };
+  if (!truth || !view) return { status: "waiting", room, me, error, chooseColor, start, leave, chat: chat! };
 
   const state = truth.state;
   const available = busy ? [] : availableActions(state, getCurrentPlayer(state).id).filter(isTurnActionType);

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { Room, RoomListing } from "@game/shared";
+import { PLAYER_COLORS, type Room, type RoomListing } from "@game/shared";
 import type { OnlineLobby, OnlineWaiting } from "../game/useOnlineGame.js";
 import type { RoomList as RoomListState } from "../game/useRoomList.js";
 import { HomeView } from "./HomeScreen.js";
@@ -88,6 +88,7 @@ describe("the lobby pages have no board (it comes with the game)", () => {
     room,
     me,
     error: null,
+    chooseColor: async () => {},
     start: async () => {},
     leave: () => {},
     chat: { messages: [], me: me ?? "", readOnly: me === null, send: async () => null, sendVoice: async () => null },
@@ -103,6 +104,18 @@ describe("the lobby pages have no board (it comes with the game)", () => {
       expect(html).toContain("ABCD");
       expect(html).not.toMatch(/class="[^"]*\bboard\b/);
     }
+  });
+
+  it("the waiting room offers a player their colour, with the colours others have shut", () => {
+    const two = { ...room, seats: [...room.seats, { id: "b", name: "Bo", color: PLAYER_COLORS[1]!.value }] } as unknown as Room;
+    const html = renderToStaticMarkup(<WaitingScreen waiting={{ ...waiting("a"), room: two }} />);
+    expect(html).toContain("Your colour");
+    expect(html).toContain(`aria-label="${PLAYER_COLORS[1]!.name} (taken)"`);
+    expect(html).toContain(`aria-label="${PLAYER_COLORS[2]!.name}"`);
+  });
+
+  it("the waiting room offers a watcher no colour", () => {
+    expect(renderToStaticMarkup(<WaitingScreen waiting={waiting(null)} />)).not.toContain("Your colour");
   });
 
   it("the page about a new version", () => {

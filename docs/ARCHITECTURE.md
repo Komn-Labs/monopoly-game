@@ -434,6 +434,7 @@ is a type error (`server/src/protocol.test.ts`, `client/src/protocol.test.ts`).
 | From | Message | Carries |
 | --- | --- | --- |
 | Browser | `room:create`, `room:join`, `room:leave` | name and player limit, or code and name; the reply gives the `Room` and your `seatId` |
+| Browser | `seat:color` | `{ color }`: this seat's colour, before the start; everyone then gets `room:updated` |
 | Browser | `game:start` (host) | changes to the default settings |
 | Browser | `game:move` | a `GameAction`; the reply's `seq` says it was put in order, not that the rules allow it |
 | Server | `room:updated` | the `Room`: seats (`id`, `name`, `color`), host, player limit, whether the game started |
