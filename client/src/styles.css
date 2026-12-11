@@ -2759,7 +2759,7 @@ button.chip:focus-visible {
   }
 }
 
-/* ---------- Online: create, join and wait (until the Phase 7 lobby) ---------- */
+/* ---------- Online: create, join and wait  ---------- */
 
 .online__note {
   margin: 0;
@@ -2972,4 +2972,72 @@ button.chip:focus-visible {
   margin: 0;
   font-size: 0.75rem;
   color: #c62828;
+}
+
+/* ---------- Home page (7.2) ---------- */
+
+/* The buttons of the online screens: the same round buttons, smaller than the dice button. */
+.online .roll-button {
+  background: #1a7f37;
+  font-size: 1.05em;
+  padding: 0.4em 1.3em;
+  white-space: nowrap;
+}
+
+.home {
+  max-width: 34em;
+}
+
+.online .home__play {
+  font-size: 1.5em;
+  padding: 0.35em 2.2em;
+}
+
+.online .home__watch {
+  background: #59617a;
+}
+
+.home__heading {
+  margin: 0.4em 0 0.2em;
+  font-size: 0.8em;
+  color: #3b4256;
+}
+
+.home__rooms {
+  width: 100%;
+  font-size: 0.8em;
+}
+
+.home__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 9em;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3em;
+}
+
+.home__room {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.3em 0.5em;
+  border: 1px solid #d3d7e3;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.home__host {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.online .home__room .roll-button {
+  padding: 0.15em 0.9em;
+  font-size: 0.9em;
 }

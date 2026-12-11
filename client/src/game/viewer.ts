@@ -10,6 +10,9 @@ import type { PlayerId, TradeOffer } from "@game/shared";
 /** The player this screen plays, or null for every player (one screen). */
 export type Viewer = PlayerId | null;
 
+/** A watcher's viewer: no player has this id, so no button is theirs (a room's watchers send no moves). */
+export const NOBODY: PlayerId = "";
+
 /** Whether this screen acts for `playerId`. */
 export const actsAs = (me: Viewer, playerId: PlayerId | null | undefined): boolean =>
   playerId !== null && playerId !== undefined && (me === null || me === playerId);

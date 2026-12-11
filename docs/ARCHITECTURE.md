@@ -318,11 +318,17 @@ simulation test checks this after every action.
 | `actionLabels.ts` | Button text for each action, the jail prompt, the "what next" line, the buttons a debt holds back (`blockedByDebt`), the Space shortcut |
 | `ActionBar.tsx` | The buttons under the dice (or the jail choices, or what is playing), the next-step line, Space |
 | `JailControls.tsx` | A jailed player's choices, in place of the plain buttons |
-| `viewer.ts` | Which player this screen plays (`me`: null on one screen, meaning every player; one seat online) and `actsAs`, which decides whose buttons show |
+| `viewer.ts` | Which player this screen plays (`me`: null on one screen, meaning every player; one seat online; `NOBODY` for a watcher) and `actsAs`, which decides whose buttons show |
 
-`client/src/App.tsx` opens online play with `?online` in the address
-(`screens/OnlineScreens.tsx`: create or join a room, then wait for the host;
-a stand-in until the Phase 7 lobby), otherwise the one-screen game.
+`client/src/route.ts` reads the address (no router library): `/` is the home
+page, `/local` the one-screen game (`/?seed=…` still opens it), `/room/CODE`
+a room link. `App.tsx` opens the one-screen game for `/local` and online play
+for the others. Online, `screens/HomeScreen.tsx` is the home page (name, quick
+play, create a room, join or watch with a code, the public room list from
+`game/useRoomList.ts`; the helpers are in `game/rooms.ts`), and
+`screens/OnlineScreens.tsx` the waiting room. A **watcher** (`room:watch`) gets
+the same game screen with the viewer `NOBODY` (`viewer.ts`): no buttons, the
+chat read-only, "Stop watching"; nothing is kept to come back to.
 
 `client/src/screens/`: `SetupScreen.tsx` (choose players; shown when there's
 no game) and `GameScreen.tsx` (the game). `App.tsx` picks one from

@@ -245,7 +245,7 @@ async function main(): Promise<void> {
   await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
 
   // Setup screen: the right number of players, then Start game.
-  await page.send("Page.navigate", { url: `http://127.0.0.1:${PAGE_PORT}/?seed=${encodeURIComponent(options.seed)}` });
+  await page.send("Page.navigate", { url: `http://127.0.0.1:${PAGE_PORT}/local?seed=${encodeURIComponent(options.seed)}` });
   await waitFor("the setup screen", () => page.evaluate<boolean>(`!!document.querySelector(".setup__start")`));
   for (let i = 0; i < 6; i++) {
     const rows = await page.evaluate<number>(`document.querySelectorAll(".setup__remove").length`);

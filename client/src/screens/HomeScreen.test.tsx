@@ -1,0 +1,74 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { RoomListing } from "@game/shared";
+import type { OnlineLobby } from "../game/useOnlineGame.js";
+import type { RoomList as RoomListState } from "../game/useRoomList.js";
+import { HomeView } from "./HomeScreen.js";
+
+const lobby: OnlineLobby = {
+  status: "lobby",
+  connected: true,
+  comingBack: false,
+  error: null,
+  create: async () => {},
+  join: async () => {},
+  watch: async () => {},
+};
+const list = (rooms: RoomListing[] | null, problem: string | null = null): RoomListState => ({ rooms, problem, refresh: async () => rooms ?? [] });
+const open: RoomListing = { code: "ABCD", host: "Ann", players: 2, maxPlayers: 4, started: false };
+const full: RoomListing = { code: "EFGH", host: "Bob", players: 3, maxPlayers: 3, started: false };
+const started: RoomListing = { code: "JKLM", host: "Cal", players: 3, maxPlayers: 4, started: true };
+const home = (props: Partial<Parameters<typeof HomeView>[0]> = {}) => renderToStaticMarkup(<HomeView lobby={lobby} list={list([])} {...props} />);
+/** The words on each button and whether it is disabled. */
+const buttons = (html: string) =>
+  [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].map(([, attrs, text]) => ({ text: text!, disabled: /disabled/.test(attrs!) }));
+
+describe("HomeView", () => {
+  it("has a name box, Play, Create a room, and a way to join or watch with a code", () => {
+    const html = home();
+    expect(html).toContain("Your name");
+    expect(buttons(html).map((b) => b.text)).toEqual(["Play", "Create a room", "Join", "Watch"]);
+    expect(html).toContain('href="/local"');
+  });
+
+  it("puts the code from a shared link in the code box and says who invited", () => {
+    const html = home({ invitedTo: "KQWXZT" });
+    expect(html).toContain('value="KQWXZT"');
+    expect(html).toContain("You were invited to room");
+  });
+
+  it("says nothing of an invitation without a link, or while getting back to a game", () => {
+    expect(home()).not.toContain("invited");
+    expect(home({ lobby: { ...lobby, comingBack: true }, invitedTo: "KQWXZT" })).not.toContain("invited");
+  });
+
+  it("can't Watch without a code, and buttons wait while the server isn't connected", () => {
+    expect(buttons(home()).find((b) => b.text === "Watch")!.disabled).toBe(true);
+    expect(buttons(home({ invitedTo: "ABCD" })).find((b) => b.text === "Watch")!.disabled).toBe(false);
+    const offline = buttons(home({ lobby: { ...lobby, connected: false } }));
+    expect(offline.every((b) => b.disabled)).toBe(true);
+  });
+});
+
+describe("the public room list", () => {
+  it("says it is looking before the first answer, and shows why a request failed", () => {
+    expect(home({ list: list(null) })).toContain("Looking for rooms");
+    expect(home({ list: list(null, "Couldn't get the list of rooms") })).toContain("Couldn&#x27;t get the list of rooms");
+  });
+
+  it("says when there are none", () => {
+    expect(home({ list: list([]) })).toContain("No public rooms right now");
+  });
+
+  it("lists an open room with Join, a full one with a disabled Full, and a started one with only Watch", () => {
+    const html = home({ list: list([open, full, started]) });
+    const rows = html.split('<li class="home__room">').slice(1);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toContain("ABCD");
+    expect(rows[0]).toContain("2 of 4 players");
+    expect(buttons(rows[0]!).map((b) => [b.text, b.disabled])).toEqual([["Join", false], ["Watch", false]]);
+    expect(buttons(rows[1]!).map((b) => [b.text, b.disabled])).toEqual([["Full", true], ["Watch", false]]);
+    expect(rows[2]).toContain("in progress, 3 playing");
+    expect(buttons(rows[2]!).map((b) => b.text)).toEqual(["Watch"]);
+  });
+});

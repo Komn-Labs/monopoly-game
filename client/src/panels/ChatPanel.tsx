@@ -53,7 +53,9 @@ export function ChatPanel({ chat, colorOf }: ChatPanelProps) {
         ))}
         <li ref={end} aria-hidden />
       </ol>
-      {recorder.recording ? (
+      {chat.readOnly ? (
+        <p className="chat__empty">You are watching: you can read the chat but not write in it.</p>
+      ) : recorder.recording ? (
         <div className="chat__recording" role="status">
           <span className="chat__rec-dot" aria-hidden />
           <span>Recording {formatDuration(recorder.elapsedMs)}</span>

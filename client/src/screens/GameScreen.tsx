@@ -257,10 +257,10 @@ export function GameScreen({ game }: { game: GamePlaying }) {
             className="link-button"
             onClick={() => {
               const question = me === null ? "Start a new game? The current game will be lost." : "Leave this game? You can't come back to it, and your property goes back to the bank.";
-              if (state.status === "finished" || window.confirm(question)) leaveGame();
+              if (state.status === "finished" || game.watching || window.confirm(question)) leaveGame();
             }}
           >
-            {me === null ? "New game" : "Leave game"}
+            {me === null ? "New game" : game.watching ? "Stop watching" : "Leave game"}
           </button>
         </p>
       </Board>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptySide, type TradeOffer } from "@game/shared";
-import { actsAs, offersToAnswer } from "./viewer.js";
+import { NOBODY, actsAs, offersToAnswer } from "./viewer.js";
 
 const offer = (id: number, from: string, to: string): TradeOffer => ({ id, from, to, give: emptySide(), get: emptySide() });
 
@@ -25,5 +25,15 @@ describe("which player a screen plays", () => {
     expect(offersToAnswer(null, offers).map((o) => o.id)).toEqual([1, 2, 3]);
     expect(offersToAnswer("b", offers).map((o) => o.id)).toEqual([1, 3]);
     expect(offersToAnswer("a", offers).map((o) => o.id)).toEqual([2]);
+  });
+});
+
+describe("a watcher (NOBODY)", () => {
+  it("acts for no player", () => {
+    for (const id of ["a", "b", "p1", null, undefined]) expect(actsAs(NOBODY, id)).toBe(false);
+  });
+
+  it("has no offers to answer", () => {
+    expect(offersToAnswer(NOBODY, [offer(1, "a", "b")])).toEqual([]);
   });
 });
