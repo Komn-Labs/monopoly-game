@@ -150,6 +150,14 @@ runs the same checks, so `--no-verify` doesn't get a change merged.
 - **The user reviews and merges each PR on GitHub before the next step starts.**
   Never merge PRs yourself. Before starting a step, `git pull` on `main` and
   check the previous step's PR is merged; if it isn't, ask.
+- **Name the issue in the PR description:** `Closes #N` for the step's issue
+  (find it with `gh issue list`), so merging closes it; a PR that does only
+  part of a step says `Part of #N` and the last part says `Closes #N`.
+- **Say where the PR differs from its issue.** If the PR builds something the
+  issue doesn't ask for, leaves out something it does, or builds it another
+  way (e.g. the design changed since the issue was written), list each
+  difference under "Differs from the issue" in the description, so the issue
+  and its PR together say what was really built.
 - **No Claude attribution**: no `Co-Authored-By` trailer in commits and no
   "Generated with Claude Code" line in PR descriptions. CI rejects both.
 - **`main` is protected.** Changes go in only through a PR whose CI checks pass
