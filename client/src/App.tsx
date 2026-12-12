@@ -30,7 +30,7 @@ function OnlineApp({ code }: { code: string | null }) {
   const game = useOnlineGame();
   if (game.status === "lobby") {
     // An error screen first (7.6): a server that can't be reached, then a room that refused or let this tab go.
-    if (game.serverDown) return <ServerDownScreen onRetry={game.retry} />;
+    if (game.server === "down") return <ServerDownScreen onRetry={game.retry} />;
     if (game.problem) return <ProblemScreen problem={game.problem} onWatch={(room) => void game.watch(room)} onHome={game.dismissProblem} />;
     return code ? <InviteScreen lobby={game} code={code} /> : <HomeScreen lobby={game} />;
   }

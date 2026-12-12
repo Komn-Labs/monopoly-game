@@ -5,7 +5,7 @@
  */
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import type { RemovalReason } from "@game/shared";
-import { REMOVED_BECAUSE, SERVER_DOWN, describeProblem, type Problem } from "../game/problems.js";
+import { REMOVED_BECAUSE, SERVER_DOWN, WAKING, describeProblem, type Problem, type ServerWait } from "../game/problems.js";
 import { HOME, LOCAL } from "../route.js";
 import { retryNow, useServerConnected } from "../socket.js";
 import { LobbyPage } from "./LobbyPage.js";
@@ -33,6 +33,17 @@ export function ProblemScreen({ problem, onWatch, onHome }: { problem: Problem; 
         )}
       </div>
     </LobbyPage>
+  );
+}
+
+/** Under the home and invite pages while the server isn't connected yet: the page stays usable meanwhile. */
+export function ServerNote({ server }: { server: ServerWait }) {
+  if (server === "connecting") return <p className="online__note">Connecting to the server…</p>;
+  if (server !== "waking") return null;
+  return (
+    <p className="online__note server-note" role="status">
+      {WAKING}
+    </p>
   );
 }
 

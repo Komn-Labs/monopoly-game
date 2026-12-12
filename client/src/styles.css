@@ -3236,3 +3236,13 @@ button.chip:focus-visible {
 .removed .roll-button {
   background: #2f5bd3;
 }
+
+/* While a sleeping server wakes (9.1): the page stays usable, this says why its buttons wait. */
+.server-note {
+  max-width: 28rem;
+  padding: 0.4em 0.8em;
+  border-radius: 8px;
+  background: #fff4d6;
+  color: #5c4300;
+  text-align: center;
+}

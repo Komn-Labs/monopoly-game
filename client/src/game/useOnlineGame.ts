@@ -46,7 +46,7 @@ import { receiveMove, type Truth } from "./onlineMoves.js";
 import { startingLog } from "./log.js";
 import { NOBODY } from "./viewer.js";
 import { usePlayback } from "./usePlayback.js";
-import { afterDisconnect, joinProblem, lostSeatProblem, type Problem } from "./problems.js";
+import { DOWN_AFTER_MS, WAKING_AFTER_MS, afterDisconnect, joinProblem, lostSeatProblem, serverWait, type Problem, type ServerWait } from "./problems.js";
 
 /** Not in a room yet: create one or join one by its code. */
 export interface OnlineLobby {
@@ -58,8 +58,8 @@ export interface OnlineLobby {
   error: string | null;
   /** Something that ended what the player was doing: an error screen shows it (7.6). */
   problem: Problem | null;
-  /** The server can't be reached (a connection failed, or none for a while): an error screen says so. */
-  serverDown: boolean;
+  /** How reaching the server is going: "waking" shows a note on the page, "down" an error screen (9.1). */
+  server: ServerWait;
   /** Close the error screen (the page goes home). */
   dismissProblem: () => void;
   /** Try to connect again now, without waiting for the next automatic try. */
@@ -108,8 +108,6 @@ const CHAT_KEPT = CHAT_HISTORY;
 
 const LOST = "The connection to the server was lost; getting back to your seat…";
 
-/** How long the page may still be connecting before it says the server can't be reached. */
-export const SERVER_DOWN_AFTER_MS = 8000;
 
 export function useOnlineGame(): OnlineGame {
   const [connected, setConnected] = useState(socket.connected);
@@ -122,8 +120,10 @@ export function useOnlineGame(): OnlineGame {
   const [truth, setTruth] = useState<Truth | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  /** A connection attempt failed, or none succeeded for SERVER_DOWN_AFTER_MS. */
-  const [unreachable, setUnreachable] = useState(false);
+  /** How long the page has been without a connection, as far as the wait's stages need to know. */
+  const [waitedMs, setWaitedMs] = useState(0);
+  /** Goes up with "Try again", which starts the wait afresh. */
+  const [tries, setTries] = useState(0);
   /** The moves arrived out of order: only a reload (which replays the game from the server) puts it right. */
   const [outOfStep, setOutOfStep] = useState(false);
   const [gameNumber, setGameNumber] = useState(0);
@@ -265,7 +265,6 @@ export function useOnlineGame(): OnlineGame {
   useEffect(() => {
     const onConnect = () => {
       setConnected(true);
-      setUnreachable(false);
       void comeBack();
     };
     // The seat is kept for this player: `comeBack` takes it again when the connection returns.
@@ -277,8 +276,8 @@ export function useOnlineGame(): OnlineGame {
       if (stopWatching) leaveRoom("The connection to the server was lost, so you stopped watching");
     };
     const onConnectError = (problem: Error) => {
+      // Other failures say nothing on their own: a sleeping server fails every try until it is awake.
       if (problem.message === OLD_VERSION) setOutdated(true);
-      else setUnreachable(true);
     };
     const onRoom = (updated: Room) => {
       setRoom(updated);
@@ -397,15 +396,19 @@ export function useOnlineGame(): OnlineGame {
     setError(null);
     goTo(HOME);
   }, []);
-  const retry = useCallback(() => retryNow(), []);
+  const retry = useCallback(() => {
+    setTries((n) => n + 1);
+    retryNow();
+  }, []);
 
-  // Still connecting after a while (no failure reported, no answer either): the server is as good as down.
+  // The wait for the server moves on in stages: connecting, then waking up, then down (problems.ts).
   useEffect(() => {
+    setWaitedMs(0);
     if (connected) return;
-    const timer = setTimeout(() => setUnreachable(true), SERVER_DOWN_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [connected]);
-  const serverDown = !connected && unreachable;
+    const timers = [WAKING_AFTER_MS, DOWN_AFTER_MS].map((ms) => setTimeout(() => setWaitedMs(ms), ms));
+    return () => timers.forEach(clearTimeout);
+  }, [connected, tries]);
+  const server = serverWait(connected, waitedMs);
 
   const changeSettings = useCallback(async (settings: Partial<GameSettings>) => {
     const reply = await socket.emitWithAck("room:settings", { settings });
@@ -491,7 +494,7 @@ export function useOnlineGame(): OnlineGame {
 
   if (outdated) return { status: "outdated" };
   if (!room || (!me && !watching)) {
-    return { status: "lobby", connected, comingBack, error, problem, serverDown, dismissProblem, retry, create, join, watch };
+    return { status: "lobby", connected, comingBack, error, problem, server, dismissProblem, retry, create, join, watch };
   }
   if (!truth || !view) return { status: "waiting", room, me, error, chooseColor, changeSettings, start, leave, chat: chat! };
 

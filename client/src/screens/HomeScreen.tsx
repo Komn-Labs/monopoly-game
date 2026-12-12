@@ -7,6 +7,7 @@
 import { useState, type FormEvent } from "react";
 import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type RoomListing, type RoomVisibility } from "@game/shared";
 import { LobbyPage } from "./LobbyPage.js";
+import { ServerNote } from "./ErrorScreens.js";
 import { describeListing, pickRoomToJoin } from "../game/rooms.js";
 import { useNickname } from "../game/useNickname.js";
 import { useRoomList, type RoomList as RoomListState } from "../game/useRoomList.js";
@@ -106,7 +107,7 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
         />
       </div>
 
-      {!lobby.connected && <p className="error">Connecting to the server…</p>}
+      <ServerNote server={lobby.server} />
       {lobby.error && (
         <p className="error" role="alert">
           {lobby.error}

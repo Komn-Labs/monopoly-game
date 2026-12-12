@@ -13,7 +13,7 @@ const lobby: OnlineLobby = {
   comingBack: false,
   error: null,
   problem: null,
-  serverDown: false,
+  server: "connected",
   dismissProblem: () => {},
   retry: () => {},
   create: async () => {},

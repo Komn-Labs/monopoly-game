@@ -11,6 +11,7 @@ import type { OnlineLobby } from "../game/useOnlineGame.js";
 import { useNickname } from "../game/useNickname.js";
 import { HOME, goTo } from "../route.js";
 import { LobbyPage } from "./LobbyPage.js";
+import { ServerNote } from "./ErrorScreens.js";
 
 export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string }) {
   const [name, setName] = useNickname();
@@ -60,7 +61,7 @@ export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string
           </p>
         </>
       )}
-      {!lobby.connected && <p className="error">Connecting to the server…</p>}
+      <ServerNote server={lobby.server} />
       {lobby.error && (
         <p className="error" role="alert">
           {lobby.error}

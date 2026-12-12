@@ -10,7 +10,7 @@ const lobby: OnlineLobby = {
   comingBack: false,
   error: null,
   problem: null,
-  serverDown: false,
+  server: "connected",
   dismissProblem: () => {},
   retry: () => {},
   create: async () => {},
@@ -41,10 +41,17 @@ describe("the invite page a room's link opens", () => {
   });
 
   it("waits while the server isn't connected, and says why a join failed", () => {
-    const offline = invite({ connected: false });
+    const offline = invite({ connected: false, server: "connecting" });
     expect(buttons(offline).every((b) => b.disabled)).toBe(true);
     expect(offline).toContain("Connecting to the server");
     expect(invite({ error: "The game has already started" })).toContain("The game has already started");
+  });
+
+  it("while the server wakes, says so and keeps the name box: the player types while it wakes", () => {
+    const html = invite({ connected: false, server: "waking" });
+    expect(html).toContain("Waking up the game server");
+    expect(html).toContain("Your name");
+    expect(html).not.toMatch(/<input[^>]*disabled/);
   });
 
   it("shows only 'getting back' while this tab returns to its own seat", () => {

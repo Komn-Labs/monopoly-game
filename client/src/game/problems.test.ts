@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ErrorCode } from "@game/shared";
 import { applyAction, createGame } from "@game/shared";
-import { REMOVED_BECAUSE, afterDisconnect, describeProblem, joinProblem, lostSeatProblem, removalToShow } from "./problems.js";
+import { DOWN_AFTER_MS, REMOVED_BECAUSE, WAKING_AFTER_MS, afterDisconnect, describeProblem, joinProblem, lostSeatProblem, removalToShow, serverWait } from "./problems.js";
 import { NOBODY } from "./viewer.js";
 
 describe("which refusals get an error screen", () => {
@@ -73,6 +73,24 @@ describe("when to tell this screen's player they are out of the game", () => {
     if (!over.ok) throw new Error(over.reason);
     expect(over.state.status).toBe("finished");
     expect(removalToShow(over.state, "p2")).toBeNull();
+  });
+});
+
+describe("waiting for the server", () => {
+  it("connected is connected, however long it took", () => {
+    expect(serverWait(true, 0)).toBe("connected");
+    expect(serverWait(true, DOWN_AFTER_MS * 2)).toBe("connected");
+  });
+
+  it("first just connecting, then waking up (a free server sleeps), and down only after two minutes", () => {
+    expect(serverWait(false, 0)).toBe("connecting");
+    expect(serverWait(false, WAKING_AFTER_MS - 1)).toBe("connecting");
+    expect(serverWait(false, WAKING_AFTER_MS)).toBe("waking");
+    // A sleeping server takes about a minute to wake: never "down" before that.
+    expect(serverWait(false, 60_000)).toBe("waking");
+    expect(serverWait(false, 90_000)).toBe("waking");
+    expect(serverWait(false, DOWN_AFTER_MS)).toBe("down");
+    expect(DOWN_AFTER_MS).toBeGreaterThanOrEqual(120_000);
   });
 });
 
