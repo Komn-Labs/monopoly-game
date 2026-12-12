@@ -1,0 +1,185 @@
+# Theme boards: the plan
+
+*Agreed 12 December 2026. No theme code is written yet.*
+
+This is Phase 10. A game can be played on different **theme boards**. A theme
+changes how the game looks and what things are called. It **never changes the
+rules**: prices, rents, card effects and the order of tiles are the same on
+every board.
+
+## 1. Decided
+
+- **General** is today's board and design. It stays as it is and is the default.
+- **Theme 1 is Last Encore**, a rock world tour.
+- **The host chooses** the theme for a room. On one screen it is chosen on the
+  setup screen.
+- **Vector art first** (SVG). Painted pictures can replace it later without
+  changing the code.
+- Every theme is our own: no names, logos, characters or board designs from
+  other games, bands or films.
+
+## 2. The team
+
+| Who | GitHub | Owns |
+| --- | --- | --- |
+| Gaya | `RanaweeraYHGR` | Design, the engine part, Last Encore's words and board |
+| Ravimal | `RavimalRanathunga` | Phones (8.4), then the screen part and the theme picker |
+| Prabashana | *username needed* | Last Encore's dice, pieces and icons |
+
+## 3. What a theme holds
+
+| Part | General | Last Encore |
+| --- | --- | --- |
+| Title | Board Game (until 8.1) | Last Encore |
+| Tile names | today's | section 4 |
+| Card decks and texts | Surprise, Treasure | Backstage Pass, Merch Crate (section 5) |
+| Words | house, hotel, Jail | amp stack, main stage, Security Room |
+| Colours | today's | section 6 |
+| Dice | flat white, cubes while rolling | black metal, orange pips |
+| Pieces | today's 8 | section 6 |
+| Pictures | today's icons | centre art, logo, tile and corner icons, card backs |
+| Sounds | today's | the same for now (step 8.3 comes first) |
+
+## 4. Last Encore: the board
+
+The band is **Neon Talons**; the mascot is **Rivet**, a chrome raven. Each
+colour set is one leg of their world tour. `#` is the tile's place on the
+board, counting from Start.
+
+| Leg (set) | Tiles |
+| --- | --- |
+| Garage Years (brown) | 1 Dad's Garage · 3 The Rusty Nail |
+| Club Circuit (light blue) | 6 Blue Cellar · 8 The Neon Rat · 9 Static Lounge |
+| College Halls (pink) | 11 Campus Hall · 13 The Pink Amp · 14 Union Basement |
+| Summer Festivals (orange) | 16 Dustbowl Fest · 18 Sunburn Field · 19 Bonfire Park |
+| Theatre Run (red) | 21 Velvet Theatre · 23 Crimson Hall · 24 Ruby Playhouse |
+| Coast Arenas (yellow) | 26 Harbour Arena · 27 Goldcoast Dome · 29 Lighthouse Arena |
+| World Stadiums (green) | 31 Emerald Stadium · 32 Skyline Stadium · 34 Monsoon Bowl |
+| Grand Finale (dark blue) | 37 Midnight Citadel · 39 The Last Stage |
+
+| # | General | Last Encore |
+| --- | --- | --- |
+| 0 | Start | Opening Night |
+| 10 | Jail | Security Room |
+| 20 | Holiday | Day Off |
+| 30 | Go to Jail | Thrown Out |
+| 5, 15, 25, 35 | the 4 stations | Tour Bus, Night Train, Cargo Jet, Gear Truck |
+| 12, 28 | Power Company, Water Works | Power Generator, Sound System |
+| 4, 38 | Income Tax, Luxury Tax | Manager's Cut, Smashed Guitar |
+| 2, 17, 33 | Treasure | Merch Crate |
+| 7, 22, 36 | Surprise | Backstage Pass |
+
+## 5. Last Encore: the cards
+
+Each card keeps the effect of the General card in the same place in its deck.
+
+| Backstage Pass (was Surprise) | Effect |
+| --- | --- |
+| The crowd wants you back. Go to Opening Night. | to Start |
+| The bus is leaving. Go to the Tour Bus. | to tile 5 |
+| Sleep on the way. Go to the Night Train. | to tile 15 |
+| Sold out tonight. Go to Velvet Theatre. | to tile 21 |
+| Old friends are playing. Go to Union Basement. | to tile 14 |
+| You're headlining! Go to The Last Stage. | to tile 39 |
+| Feedback squeal. Go to the Sound System. | to tile 28 |
+| You left your pedals behind. Go back 3 tiles. | back 3 |
+| You jumped the barrier. Go to the Security Room. | to jail |
+| All-access pass. Keep it to walk out of the Security Room. | jail card |
+| Your song is on a game show. Collect $50. | +$50 |
+| You win a songwriting prize. Collect $150. | +$150 |
+| The tour bus is badly parked. Pay $15. | −$15 |
+| Rehearsal room overtime. Pay $20. | −$20 |
+| You're the new band leader. Pay each player $50. | pay each $50 |
+| Safety check. Pay $25 per amp stack and $100 per main stage. | repairs |
+
+| Merch Crate (was Treasure) | Effect |
+| --- | --- |
+| Start the tour again. Go to Opening Night. | to Start |
+| Your first album goes gold. Collect $200. | +$200 |
+| Best live act award. Collect $100. | +$100 |
+| A fan leaves you something in their will. Collect $100. | +$100 |
+| You sell an old stage jacket. Collect $50. | +$50 |
+| Session work at a studio. Collect $25. | +$25 |
+| The hotel refunds your deposit. Collect $20. | +$20 |
+| Your drumstick sells online. Collect $10. | +$10 |
+| It's your release party! Collect $10 from every player. | from each $10 |
+| You lost your voice. Pay the doctor $50. | −$50 |
+| Stage dive gone wrong. Pay $100. | −$100 |
+| Guitar lessons for the roadie. Pay $50. | −$50 |
+| Dinner for the whole crew. Pay each player $20. | pay each $20 |
+| Stage repairs. Pay $40 per amp stack and $115 per main stage. | repairs |
+| Caught on the roof. Go to the Security Room. | to jail |
+| All-access pass. Keep it to walk out of the Security Room. | jail card |
+
+## 6. Last Encore: the look
+
+**Mood:** a dark stage lit in orange and electric blue, with metal edges.
+
+| Use | Colour |
+| --- | --- |
+| Page background | `#0b0d14` |
+| Board | `#141826` |
+| Tiles | `#1e2434` |
+| Text | `#f4f1ea` |
+| Main accent (buttons, pips) | `#ff6a1a` |
+| Second accent | `#1fb6ff` |
+| Metal edges | `#9aa3b2` |
+
+Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
+`#e5262f` `#ffd23f` `#27c46b` `#4461f2`.
+
+- **Pieces:** guitar, drum kit, microphone, amplifier, tour bus, headphones,
+  vinyl record, Rivet. Each keeps a rim in the player's colour.
+- **Icons:** the 4 vehicles, generator, speaker, the two taxes, the two decks,
+  and the 4 corners.
+- **Centre:** the logo over a stage with light beams and Rivet.
+- **Cards:** a torn concert ticket for Backstage Pass, a flight case for Merch
+  Crate.
+
+## 7. How it is built
+
+| Folder or file | Holds |
+| --- | --- |
+| `shared/src/themes/` | each theme's words: tile names, deck names, card texts, the words for buildings and jail |
+| `client/src/themes/<id>/` | each theme's look: colours, pictures, dice, pieces |
+| `GameSettings.themeId` | which theme a game uses |
+
+- The words are in `shared/` because the engine's own messages name tiles ("To
+  build on …"). No rule reads a name.
+- Colours become CSS variables, so a theme only sets their values.
+- Cards find their target tile by its General name today (`tileNamed`); this
+  keeps working, since General stays.
+
+## 8. Steps and who does them
+
+The steps, with what to build and when each is done, are Phase 10 in
+[ROADMAP.md](../ROADMAP.md); tick them there. Each has a GitHub issue with the
+full task list, under [#109](https://github.com/RanaweeraYHGR/monopoly-game/issues/109).
+
+**Sizes:** S = an evening or two · M = about a week
+
+| Step | Issue | Who | Size | Starts after |
+| --- | --- | --- | --- | --- |
+| 10.1 Design sheet | #110 | Gaya | S | now |
+| 10.2 Themes in the engine | #111 | Gaya | M | now |
+| 10.3 Themes on the screen | #112 | Ravimal | M | 8.4 and 10.2 |
+| 10.4 Choosing a theme | #113 | Ravimal | S | 10.3 |
+| 10.5 Last Encore: words | #114 | Gaya | S | 10.1 and 10.2 |
+| 10.6 Last Encore: board | #115 | Gaya | M | 10.1 and 10.3 |
+| 10.7 Last Encore: dice, pieces, icons | #116 | Prabashana | M | drawing after 10.1; adding to the game after 10.3 |
+| 10.8 Playtest | #117 | everyone | S | 10.4 to 10.7 |
+
+## 9. Working together
+
+- One branch and one pull request for each step, as in [CLAUDE.md](../CLAUDE.md).
+- Change only your own folders. Ask before editing `styles.css` or the engine
+  while someone else's step is changing it.
+- Merge `main` into your branch before opening the pull request.
+
+## 10. To decide
+
+- Are the names above right? Before launch, search for each to be sure no real
+  band, venue or game uses it.
+- Money: keep `$` on every board (proposed), or a sign for each theme?
+- General's jail card says "Get out of jail free", a phrase known from another
+  game. Reword it (proposed)?
