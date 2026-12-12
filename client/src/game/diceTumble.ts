@@ -1,6 +1,6 @@
 /**
  * How the dice move in one roll. Each die gets its own direction and its own
- * time, at random. This is only for show: the values come from the engine,
+ * time, at random, and the two never turn the same way. This is only for show: the values come from the engine,
  * and each screen makes up its own movement.
  */
 
@@ -12,7 +12,7 @@ export interface DieTumble {
   ms: number;
   /** Degrees turned about each axis: whole turns, so the die ends on its value. */
   spin: [x: number, y: number, z: number];
-  /** How far it is thrown to the side (negative: left) and upwards, in em. */
+  /** How far it is thrown to the side (negative: left, for the first die) and upwards, in em. */
   drift: number;
   lift: number;
 }
@@ -32,7 +32,20 @@ export function randomDie(random: () => number = Math.random): DieTumble {
   };
 }
 
-export const randomTumble = (random: () => number = Math.random): Tumble => [randomDie(random), randomDie(random)];
+/** Both dice for one roll. They never turn the same way: neither follows the other. */
+export function randomTumble(random: () => number = Math.random): Tumble {
+  const first = randomDie(random);
+  const second = randomDie(random);
+  const way = (die: DieTumble, axis: 0 | 1) => Math.sign(die.spin[axis]);
+  if (way(first, 0) === way(second, 0) && way(first, 1) === way(second, 1)) {
+    // Turn the second the other way about one of the two, picked at random.
+    second.spin[random() < 0.5 ? 0 : 1] *= -1;
+  }
+  // Each is thrown away from the other, so they don't meet.
+  first.drift = -Math.abs(first.drift);
+  second.drift = Math.abs(second.drift);
+  return [first, second];
+}
 
 /** How long until both dice have stopped. */
 export const tumbleMs = (tumble: Tumble) => Math.max(tumble[0].ms, tumble[1].ms);

@@ -23,18 +23,25 @@ describe("the dice's movement", () => {
     expect(many.every((die) => die.spin[0] !== 0 && die.spin[1] !== 0)).toBe(true);
   });
 
-  it("goes either way about each axis and to either side", () => {
+  it("goes either way about each axis", () => {
     for (const axis of [0, 1, 2] as const) {
       expect(many.some((die) => die.spin[axis] > 0)).toBe(true);
       expect(many.some((die) => die.spin[axis] < 0)).toBe(true);
     }
-    expect(many.some((die) => die.drift > 0)).toBe(true);
-    expect(many.some((die) => die.drift < 0)).toBe(true);
   });
 
   it("gives the two dice their own movement, and waits for the slower one", () => {
     const tumble = randomTumble(sequence(7));
     expect(tumble[0]).not.toEqual(tumble[1]);
     expect(tumbleMs(tumble)).toBe(Math.max(tumble[0].ms, tumble[1].ms));
+  });
+
+  it("never turns the two dice the same way, and throws them apart", () => {
+    const rolls = Array.from({ length: 500 }, (_, i) => randomTumble(sequence(i + 1)));
+    const way = ([x, y]: [number, number, number]) => `${Math.sign(x)} ${Math.sign(y)}`;
+    expect(rolls.every(([a, b]) => way(a.spin) !== way(b.spin))).toBe(true);
+    expect(rolls.every(([a, b]) => a.drift < 0 && b.drift > 0)).toBe(true);
+    // Still random: the first die goes every way.
+    expect(new Set(rolls.map(([a]) => way(a.spin))).size).toBe(4);
   });
 });

@@ -1,10 +1,10 @@
 /**
- * The two dice as cubes, seen from above: the big face on top is the value,
- * with a side in view below and beside it. In a roll each die turns its own way
- * for its own time (diceTumble.ts) and slows down onto the value. The styles
- * are in styles.css.
+ * The two dice. Lying still they are flat: only the top, with its value. While
+ * they roll each is a cube that turns its own way for its own time
+ * (diceTumble.ts), and it lies flat again as soon as it stops. The styles are
+ * in styles.css.
  */
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import type { DiceRoll } from "@game/shared";
 import type { DieTumble, Tumble } from "./diceTumble.js";
 
@@ -20,6 +20,9 @@ const PIPS: Record<number, number[]> = {
 
 const FACES = [1, 2, 3, 4, 5, 6];
 
+const pips = (value: number) =>
+  Array.from({ length: 9 }, (_, cell) => <span key={cell} className={PIPS[value]?.includes(cell) ? "pip" : undefined} />);
+
 /** This roll's movement, as the variables the animations in styles.css read. */
 function movement({ ms, spin: [x, y, z], drift, lift }: DieTumble) {
   return {
@@ -33,21 +36,27 @@ function movement({ ms, spin: [x, y, z], drift, lift }: DieTumble) {
 }
 
 function Die({ value, tumble }: { value: number; tumble?: DieTumble }) {
+  // The roll this die has finished: it lies still while the other may still be turning.
+  const [stopped, setStopped] = useState<DieTumble>();
+  const label = `Die showing ${value}`;
+
+  if (!tumble || stopped === tumble) {
+    return (
+      <div className="die" role="img" aria-label={label}>
+        {pips(value)}
+      </div>
+    );
+  }
+
   return (
-    <div
-      className={`die ${tumble ? "die--rolling" : ""}`}
-      style={tumble && movement(tumble)}
-      role="img"
-      aria-label={`Die showing ${value}`}
-    >
-      <div className="die__tilt">
-        <div className="die__spin">
+    <div className="die die--rolling" style={movement(tumble)} role="img" aria-label={label}>
+      <div className="die__throw">
+        <div className="die__spin" onAnimationEnd={() => setStopped(tumble)}>
+          {/* Turned to the value from the start, so the spin slows down onto it. */}
           <div className={`die__cube die__cube--show-${value}`}>
             {FACES.map((face) => (
               <div key={face} className={`die__face die__face--${face}`}>
-                {Array.from({ length: 9 }, (_, cell) => (
-                  <span key={cell} className={PIPS[face]!.includes(cell) ? "pip" : undefined} />
-                ))}
+                {pips(face)}
               </div>
             ))}
           </div>
