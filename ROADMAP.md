@@ -1953,7 +1953,7 @@ with Play again, Change players and Look at the board.
 **Plan:** [docs/THEMES.md](docs/THEMES.md) (names, card texts, colours, who
 does what). It doesn't wait for Phase 9.
 
-- [ ] **10.1 Design sheet** (Gaya; #110)
+- [ ] **10.1 Design sheet** (Prabashana; #110)
   - Build: a mock-up page of the whole board, a tile card, a drawn card, the
     dice and the pieces, from sections 4 to 6.
   - Achieve: the team agrees on the look and the names.
@@ -1971,10 +1971,10 @@ does what). It doesn't wait for Phase 9.
   - Build: a picker with a preview on the setup screen and in the waiting room.
   - How: one more room setting (`room:settings`), set by the host.
   - Achieve: everyone in a room sees the host's choice before the game starts.
-- [ ] **10.5 Last Encore: words** (Gaya; #114)
+- [ ] **10.5 Last Encore: words** (Prabashana; #114)
   - Build: sections 4 and 5 in `shared/src/themes/`.
   - Achieve: a whole game shows no General name anywhere, the log included.
-- [ ] **10.6 Last Encore: board** (Gaya; #115)
+- [ ] **10.6 Last Encore: board** (Prabashana; #115)
   - Build: colours, logo, centre art, tile cards and card backs.
   - Achieve: it matches the design sheet and every tile is readable.
 - [ ] **10.7 Last Encore: dice, pieces, icons** (Prabashana; #116)

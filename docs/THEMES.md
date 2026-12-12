@@ -22,9 +22,9 @@ every board.
 
 | Who | GitHub | Owns |
 | --- | --- | --- |
-| Gaya | `RanaweeraYHGR` | Design, the engine part, Last Encore's words and board |
+| Gaya | `RanaweeraYHGR` | The engine part; agrees the design |
 | Ravimal | `RavimalRanathunga` | Phones (8.4), then the screen part and the theme picker |
-| Prabashana | *username needed* | Last Encore's dice, pieces and icons |
+| Prabashana | *username needed* | The whole Last Encore theme: design, words, board, dice, pieces, icons |
 
 ## 3. What a theme holds
 
@@ -160,12 +160,12 @@ full task list, under [#109](https://github.com/RanaweeraYHGR/monopoly-game/issu
 
 | Step | Issue | Who | Size | Starts after |
 | --- | --- | --- | --- | --- |
-| 10.1 Design sheet | #110 | Gaya | S | now |
+| 10.1 Design sheet | #110 | Prabashana | S | now |
 | 10.2 Themes in the engine | #111 | Gaya | M | now |
 | 10.3 Themes on the screen | #112 | Ravimal | M | 8.4 and 10.2 |
 | 10.4 Choosing a theme | #113 | Ravimal | S | 10.3 |
-| 10.5 Last Encore: words | #114 | Gaya | S | 10.1 and 10.2 |
-| 10.6 Last Encore: board | #115 | Gaya | M | 10.1 and 10.3 |
+| 10.5 Last Encore: words | #114 | Prabashana | S | 10.1 and 10.2 |
+| 10.6 Last Encore: board | #115 | Prabashana | M | 10.1 and 10.3 |
 | 10.7 Last Encore: dice, pieces, icons | #116 | Prabashana | M | drawing after 10.1; adding to the game after 10.3 |
 | 10.8 Playtest | #117 | everyone | S | 10.4 to 10.7 |
 
