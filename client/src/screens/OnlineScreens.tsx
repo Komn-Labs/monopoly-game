@@ -3,6 +3,7 @@ import { ChatPanel } from "../panels/ChatPanel.js";
 import { MIN_PLAYERS } from "@game/shared";
 import { ColorPicker } from "./ColorPicker.js";
 import { InviteLink } from "./InviteLink.js";
+import { ConnectionBanner } from "./ErrorScreens.js";
 import { RoomSettings } from "./RoomSettings.js";
 import { LobbyPage } from "./LobbyPage.js";
 import { PlayerToken } from "../board/PlayerToken.js";
@@ -35,6 +36,7 @@ export function WaitingScreen({ waiting }: { waiting: OnlineWaiting }) {
         </aside>
       }
     >
+      <ConnectionBanner />
       <h2 className="lobby__heading">
         Room <span className="online__room">{room.code}</span>
       </h2>

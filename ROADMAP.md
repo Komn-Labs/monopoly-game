@@ -169,7 +169,7 @@ How we get from today's board demo to a finished online multiplayer game.
   **6.9** done: the server checks the shape, size and speed of every message
   and cleans up names; a game restored after a restart is accepted only from
   copies the server itself signed (needs the `MOVE_KEY` setting on the host).
-- 🔜 **Phase 7, Lobby and room screens**: **7.1** done: the address says
+- ✅ **Phase 7, Lobby and room screens**: done, all 6 steps. **7.1** done: the address says
   what opens (`client/src/route.ts`, no router library): `/room/KQWXZT` is a
   room and opens online play; the code is put in the join box with "You were
   invited to room …", and a tab that already has a seat in that room comes
@@ -196,7 +196,14 @@ How we get from today's board demo to a finished online multiplayer game.
   as they change, and the game starts with them. **7.5** done: the waiting room has
   the invite link with **Copy link** ("✓ Copied"); opening the link asks only
   for a nickname, then joins, or offers to watch a game already started.
-  **Next: 7.6 Error screens.**
+  **7.6** done: no blank or broken screens. A room not found, a full room
+  and a game already started each get a screen that says so (the last two
+  offer Watch); so does being let go from a room (it closed, the seat went
+  to another tab, it was given up). A server that can't be reached gets a
+  screen with Try again; a lost connection during a game or in the waiting
+  room a banner (the seat is kept). A player taken out of the game is told
+  why, and can watch on or leave. A crash anywhere shows a page with Reload.
+  **Next: Phase 8, 8.1 Name and branding.**
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
 
@@ -266,7 +273,7 @@ with Play again, Change players and Look at the board.
 | 4 | Auctions and trading | L | 7 / 7 ✅ | Players can bid and trade ✅ |
 | 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
-| 7 | Lobby and room screens | M | 5 / 6 | Join a game from a link |
+| 7 | Lobby and room screens | M | 6 / 6 ✅ | Join a game from a link |
 | 8 | Polish | M | 1 / 7 | Looks and feels finished |
 | 9 | Launch | S | 0 / 5 | Live on the internet |
 
@@ -1644,7 +1651,7 @@ with Play again, Change players and Look at the board.
   can't try it as two players.)*
 - [ ] Refreshing mid-game works, and faked actions are rejected.
 
-## Phase 7: Lobby and room screens · M
+## Phase 7: Lobby and room screens · M ✅
 
 **Goal:** a friend opens a link and is in the game.
 
@@ -1770,13 +1777,51 @@ with Play again, Change players and Look at the board.
     third opened it, was told the game had started, and watched. Also seen:
     the "couldn't copy" line with both ways of copying turned off. No console
     errors.
-- [ ] **7.6 Error screens**
+- [x] **7.6 Error screens**
   - Build: room not found, room full, game already started (offer to watch),
     removed from the game, server down.
-  - Achieve: no blank or broken screens.
+  - How, as built:
+    - **Which errors get a screen** (`game/problems.ts`, pure): a refused
+      join or watch with `not-found`, `full` or `game-started` (the hook now
+      keeps the error code, not only the message). Errors fixed in the form
+      (`name-taken`, `bad-name`, `too-many-guesses`, `server-busy`) stay a
+      line under it. Being let go from a room (`room:closed`,
+      `seat:replaced`, a seat or room gone when coming back, a watcher's
+      lost connection) is a screen too, with the reason.
+    - **The screens** (`ErrorScreens.tsx`): a title, what happened and the
+      ways on. "Room not found": home. "Room … is full" and "The game has
+      already started": **Watch the game** or home. "Go to the home page"
+      clears the problem and the address.
+    - **Server down:** a failed connection (`connect_error`, other than an
+      old version, which keeps its own screen) or none after 8 s
+      (`SERVER_DOWN_AFTER_MS`) shows "Can't reach the game server" with
+      **Try again** (and a link to play on one screen). While the page is
+      still making its first connection nothing is shown. Once connected the
+      page carries on.
+    - **Connection lost in a room or a game:** a banner over the waiting
+      room and the game ("Your seat is kept; reconnecting…", **Try now**)
+      instead of an error line. A game out of step with the server (moves
+      out of order) shows a banner with **Reload**, which replays it.
+    - **Removed from the game:** the removed player's own screen (never on
+      one screen or for a watcher, nor once the game is over;
+      `removalToShow`) shows "You're out of the game" with why (left, not
+      back in time, didn't play, voted out), and **Keep watching** or
+      **Leave the room** (no "are you sure").
+    - **A crash** anywhere in the page shows "Something went wrong" with
+      **Reload** (`CrashGuard`, a React error boundary), never a blank page.
+  - Achieve: ✓ no blank or broken screens: tests for which refusals get a
+    screen, what each screen says and offers (Watch watches the named room),
+    the banner, the removal notice and the crash page, each broken on
+    purpose and caught. Checked in a real browser (built page and server,
+    no console errors): a link to a room that doesn't exist; a full 2-seat
+    room, then watching it; a started game, then watching it; a player voted
+    out after 30 s idle, told why, then watching on; the server stopped (the
+    game's banner, a fresh page's "Can't reach" screen) and started again
+    (both carried on).
 
 **Phase done when:**
-- [ ] A friend opens the link, enters a name and joins; the host starts the game.
+- [x] A friend opens the link, enters a name and joins; the host starts the game.
+  (Checked in 7.5 with separate browsers; and again in 7.6.)
 
 ## Phase 8: Polish · M
 

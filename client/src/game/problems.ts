@@ -1,0 +1,102 @@
+/**
+ * The error screens of online play (step 7.6): what went wrong, said plainly,
+ * and a way on. A problem the player fixes in the form (a name taken, a bad
+ * name, too many wrong codes, a busy server) stays a line under the form; a
+ * problem that ends what they were doing gets a whole screen. Pure, so each
+ * case is tested without a page.
+ */
+import type { ErrorCode, GameState, RemovalReason } from "@game/shared";
+import { NOBODY, type Viewer } from "./viewer.js";
+
+/** Why this page is showing an error screen instead of the home or invite page. */
+export type Problem =
+  /** Joining or watching a room was refused: there's no such room, it is full, or its game has started. */
+  | { kind: "not-found" | "full" | "game-started"; code: string }
+  /** This tab was in a room and isn't any more (the room closed, the seat went elsewhere…): the reason as the page says it. */
+  | { kind: "left-room"; message: string };
+
+/** The problem a refused join or watch is, or null when it belongs under the form (fixable there). */
+export function joinProblem(error: ErrorCode, roomCode: string): Problem | null {
+  const code = roomCode.trim().toUpperCase();
+  if (error === "not-found" || error === "full" || error === "game-started") return { kind: error, code };
+  return null;
+}
+
+/**
+ * What a lost connection asks of the page. A server shutting down cleanly (a new
+ * release) says goodbye, and Socket.IO then doesn't try again by itself. A
+ * player's seat is kept (a banner shows meanwhile); a watcher has no seat to
+ * come back to, and the server forgets watchers, however the connection drops.
+ */
+export function afterDisconnect(reason: string, watching: boolean): { reconnect: boolean; stopWatching: boolean } {
+  return { reconnect: reason === "io server disconnect", stopWatching: watching };
+}
+
+/**
+ * What to say when this tab's seat can't be taken back. Nothing when the address
+ * names another room: its invite link was just opened, and the invite page must
+ * show, not a screen about the old room (whose only way on is home).
+ */
+export function lostSeatProblem(why: string, seatRoom: string, addressRoom: string | null): string | null {
+  return addressRoom !== null && addressRoom !== seatRoom ? null : why;
+}
+
+/** What a screen can offer to do next. */
+export type Way = "watch" | "home";
+
+export interface ProblemScreen {
+  title: string;
+  text: string;
+  /** The first is the main button. */
+  ways: Way[];
+}
+
+/** The title, the explanation and the ways on, for each problem. */
+export function describeProblem(problem: Problem): ProblemScreen {
+  switch (problem.kind) {
+    case "not-found":
+      return {
+        title: "Room not found",
+        text: `There's no room ${problem.code}. Check the code, or ask for a new link: a room closes when everyone has left it.`,
+        ways: ["home"],
+      };
+    case "full":
+      return {
+        title: `Room ${problem.code} is full`,
+        text: "Every seat is taken. You can watch the game, or ask the host to make room.",
+        ways: ["watch", "home"],
+      };
+    case "game-started":
+      return {
+        title: "The game has already started",
+        text: `Nobody can join room ${problem.code} once its game is under way, but you can watch it.`,
+        ways: ["watch", "home"],
+      };
+    case "left-room":
+      return { title: "You're out of the room", text: problem.message, ways: ["home"] };
+  }
+}
+
+/** The words for "you were taken out of the game", by why (the player's own screen). */
+export const REMOVED_BECAUSE: Record<RemovalReason, string> = {
+  left: "You left the game.",
+  disconnected: "Your connection was lost for too long, so the game went on without you.",
+  idle: "You didn't play for too long on your turn, so the game went on without you.",
+  kicked: "The other players voted to remove you because you weren't playing.",
+};
+
+/**
+ * Why this screen's own player was taken out of a game still in play, or null:
+ * never on one screen (`null`, every player) or for a watcher (`NOBODY`), and
+ * not once the game is over (the results say it all).
+ */
+export function removalToShow(view: GameState, me: Viewer): RemovalReason | null {
+  if (me === null || me === NOBODY || view.status !== "playing") return null;
+  return view.players.find((p) => p.id === me)?.removed ?? null;
+}
+
+/** The server down screen: shown after a failed connection, not while the page is still connecting. */
+export const SERVER_DOWN = {
+  title: "Can't reach the game server",
+  text: "Check your internet connection. The page keeps trying by itself; your seat in a game is kept while you are away.",
+};

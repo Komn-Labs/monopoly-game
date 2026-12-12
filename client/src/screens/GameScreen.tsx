@@ -23,6 +23,8 @@ import { useServerConnected } from "../socket.js";
 import { actsAs, offersToAnswer } from "../game/viewer.js";
 import { ResultsScreen } from "./ResultsScreen.js";
 import { PlayerToken } from "../board/PlayerToken.js";
+import { ConnectionBanner, RemovedNotice } from "./ErrorScreens.js";
+import { removalToShow } from "../game/problems.js";
 
 export function GameScreen({ game }: { game: GamePlaying }) {
   const connected = useServerConnected();
@@ -56,6 +58,10 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   // The window closes by itself once the engine can't take an offer (say, when the turn moves on).
   const tradeOpen = tradeWith !== null && canTrade && current !== undefined;
   const onTileAct = useCallback((action: GameAction) => void act(action), [act]);
+  // Online, this screen's own player taken out of the game is told why, once it has played (7.6).
+  const removal = removalToShow(view, me);
+  const [watchingOn, setWatchingOn] = useState(false);
+  const removedNotice = removal && !busy && !watchingOn ? removal : null;
 
   // The offer window: which waiting offer it shows, and whether its builder is changing it.
   const [offerWindow, setOfferWindow] = useState<{ offerId: number; changing: boolean } | null>(null);
@@ -147,11 +153,13 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           waitingFor={myTurn ? null : (current?.name ?? null)}
         />
 
+        {game.connections && <ConnectionBanner outOfStep={game.outOfStep} />}
         {error && (
           <p className="error" role="alert">
             {error}
           </p>
         )}
+        {removedNotice && <RemovedNotice reason={removedNotice} onWatch={() => setWatchingOn(true)} onLeave={leaveGame} />}
 
         {buyDialogOpen && <BuyDialog state={state} available={available} onAct={onAct} />}
 
@@ -257,7 +265,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
             className="link-button"
             onClick={() => {
               const question = me === null ? "Start a new game? The current game will be lost." : "Leave this game? You can't come back to it, and your property goes back to the bank.";
-              if (state.status === "finished" || game.watching || window.confirm(question)) leaveGame();
+              if (state.status === "finished" || game.watching || removal || window.confirm(question)) leaveGame();
             }}
           >
             {me === null ? "New game" : game.watching ? "Stop watching" : "Leave game"}

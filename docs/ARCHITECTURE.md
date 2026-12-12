@@ -331,7 +331,12 @@ play, create a room, join or watch with a code, the public room list from
 (`InviteLink.tsx`; `game/copyText.ts` falls back to the old way of copying on
 pages without the Clipboard API, such as http on the local network) and the house rules the host chooses (`RoomSettings.tsx`, shut for everyone else). A **watcher** (`room:watch`) gets
 the same game screen with the viewer `NOBODY` (`viewer.ts`): no buttons, the
-chat read-only, "Stop watching"; nothing is kept to come back to.
+chat read-only, "Stop watching"; nothing is kept to come back to. Whatever goes wrong online has a screen
+(`screens/ErrorScreens.tsx`, words in `game/problems.ts`): a room not found,
+full or already playing (with Watch), being let go from a room, the server out
+of reach; a banner while the connection is lost in a room or a game; and "You're
+out of the game" for a removed player. `CrashGuard` (in `App.tsx`) shows a page
+with Reload if anything crashes.
 
 `client/src/screens/`: `SetupScreen.tsx` (choose players; shown when there's
 no game) and `GameScreen.tsx` (the game). `App.tsx` picks one from

@@ -3197,3 +3197,42 @@ button.chip:focus-visible {
 .invite__status--failed {
   color: #b3261e;
 }
+
+/* Error screens, the connection banner and the "you're out" notice (7.6). */
+.problem__text {
+  max-width: 28rem;
+  text-align: center;
+}
+
+.problem__ways,
+.removed__ways {
+  display: flex;
+  gap: 0.6em;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+}
+
+.problem__ways a.secondary-button {
+  text-decoration: none;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8em;
+  flex-wrap: wrap;
+  margin: 0.4em 0;
+  padding: 0.5em 0.9em;
+  border-radius: 8px;
+  background: #fff4d6;
+  border: 1px solid #e0b84a;
+  color: #5c4300;
+  font-weight: 600;
+}
+
+/* The game's round buttons take a player's colour inline; the "you're out" notice has none to take. */
+.removed .roll-button {
+  background: #2f5bd3;
+}

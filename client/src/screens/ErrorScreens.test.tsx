@@ -1,0 +1,94 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { CrashGuard, ConnectionBannerView, ProblemScreen, RemovedNotice, ServerDownScreen } from "./ErrorScreens.js";
+
+/** The words on each button. */
+const buttons = (html: string) => [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(([, text]) => text);
+const noop = () => {};
+
+describe("the error screens", () => {
+  it("a room not found explains and goes home", () => {
+    const html = renderToStaticMarkup(<ProblemScreen problem={{ kind: "not-found", code: "ZZZZZZ" }} onWatch={noop} onHome={noop} />);
+    expect(html).toContain("Room not found");
+    expect(html).toContain("ZZZZZZ");
+    expect(buttons(html)).toEqual(["Go to the home page"]);
+  });
+
+  it("a full room and a started game offer to watch first", () => {
+    for (const kind of ["full", "game-started"] as const) {
+      const html = renderToStaticMarkup(<ProblemScreen problem={{ kind, code: "ABCD" }} onWatch={noop} onHome={noop} />);
+      expect(buttons(html)).toEqual(["Watch the game", "Go to the home page"]);
+    }
+  });
+
+  it("Watch watches the room the screen names, and home goes home", () => {
+    const done: string[] = [];
+    const screen = ProblemScreen({ problem: { kind: "full", code: "ABCD" }, onWatch: (code) => done.push(`watch ${code}`), onHome: () => done.push("home") });
+    const found: { type: unknown; props: { onClick?: () => void; children?: unknown } }[] = [];
+    const walk = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (typeof node !== "object" || node === null || !("props" in node)) return;
+      found.push(node as (typeof found)[number]);
+      walk((node as (typeof found)[number]).props.children);
+    };
+    walk(screen);
+    for (const button of found.filter((e) => e.type === "button")) button.props.onClick!();
+    expect(done).toEqual(["watch ABCD", "home"]);
+  });
+
+  it("leaving a room says why", () => {
+    const html = renderToStaticMarkup(<ProblemScreen problem={{ kind: "left-room", message: "Your seat was given up while you were away" }} onWatch={noop} onHome={noop} />);
+    expect(html).toContain("Your seat was given up while you were away");
+    expect(buttons(html)).toEqual(["Go to the home page"]);
+  });
+
+  it("server down: try again, or play on one screen", () => {
+    const html = renderToStaticMarkup(<ServerDownScreen onRetry={noop} />);
+    expect(html).toContain("Can&#x27;t reach the game server");
+    expect(buttons(html)).toEqual(["Try again"]);
+    expect(html).toContain('href="/local"');
+  });
+});
+
+describe("the connection banner", () => {
+  const banner = (connected: boolean, outOfStep = false) =>
+    renderToStaticMarkup(<ConnectionBannerView connected={connected} outOfStep={outOfStep} onRetry={noop} onReload={noop} />);
+
+  it("shows nothing while connected", () => {
+    expect(banner(true)).toBe("");
+  });
+
+  it("says the seat is kept while reconnecting, with Try now", () => {
+    expect(banner(false)).toContain("Your seat is kept");
+    expect(buttons(banner(false))).toEqual(["Try now"]);
+  });
+
+  it("a game out of step with the server asks for a reload, connected or not", () => {
+    for (const connected of [true, false]) {
+      expect(banner(connected, true)).toContain("out of step");
+      expect(buttons(banner(connected, true))).toEqual(["Reload"]);
+    }
+  });
+});
+
+describe("taken out of the game", () => {
+  it("says why, and offers to keep watching or leave", () => {
+    const html = renderToStaticMarkup(<RemovedNotice reason="idle" onWatch={noop} onLeave={noop} />);
+    expect(html).toContain("You&#x27;re out of the game");
+    expect(html).toContain("didn&#x27;t play for too long");
+    expect(buttons(html)).toEqual(["Keep watching", "Leave the room"]);
+  });
+});
+
+describe("a crash anywhere in the page", () => {
+  it("shows a page with Reload instead of a blank screen", () => {
+    expect(CrashGuard.getDerivedStateFromError()).toEqual({ crashed: true });
+    const guard = new CrashGuard({ children: <p>BOARD-HERE</p> });
+    expect(renderToStaticMarkup(<>{guard.render()}</>)).toContain("BOARD-HERE");
+    guard.state = { crashed: true };
+    const html = renderToStaticMarkup(<>{guard.render()}</>);
+    expect(html).toContain("Something went wrong");
+    expect(buttons(html)).toEqual(["Reload"]);
+    expect(html).not.toContain("BOARD-HERE");
+  });
+});
