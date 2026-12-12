@@ -517,6 +517,7 @@ export function useOnlineGame(): OnlineGame {
     view,
     dice: playback.dice,
     rolling: playback.rolling,
+    tumble: playback.tumble,
     busy,
     available,
     log: playback.log,

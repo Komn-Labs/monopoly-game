@@ -223,6 +223,7 @@ export function useLocalGame(): LocalGame {
     view,
     dice: playback.dice,
     rolling: playback.rolling,
+    tumble: playback.tumble,
     busy,
     available,
     log,

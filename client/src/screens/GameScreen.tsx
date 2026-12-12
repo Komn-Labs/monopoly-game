@@ -29,7 +29,7 @@ import { removalToShow } from "../game/problems.js";
 
 export function GameScreen({ game }: { game: GamePlaying }) {
   const connected = useServerConnected();
-  const { state, view, dice, rolling, busy, error, seed, card, van, effects, dismissCard, news, dismissNews } = game;
+  const { state, view, dice, rolling, tumble, busy, error, seed, card, van, effects, dismissCard, news, dismissNews } = game;
   const { me, act, leaveGame, endCelebration, looking, lookAt } = game;
   // Whether this screen plays the player whose turn it is (on one screen, always).
   const myTurn = actsAs(me, getCurrentPlayer(state).id);
@@ -140,7 +140,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           </p>
         )}
 
-        <Dice dice={dice} rolling={rolling} />
+        <Dice dice={dice} tumble={tumble} />
 
         <ActionBar
           state={state}

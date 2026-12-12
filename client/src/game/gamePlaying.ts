@@ -7,6 +7,7 @@ import type { ChatMessage, DiceRoll, GameAction, GameState, PlayerId, TurnAction
 import type { LogEntry } from "./log.js";
 import type { DrawnCard } from "./usePlayback.js";
 import type { Effect } from "./effects.js";
+import type { Tumble } from "./diceTumble.js";
 import type { VanState } from "./policeVan.js";
 import type { Viewer } from "./viewer.js";
 
@@ -22,6 +23,8 @@ export interface GamePlaying {
   view: GameState;
   dice: DiceRoll;
   rolling: boolean;
+  /** How each die is moving while they roll. */
+  tumble: Tumble | null;
   /** Events are playing: no actions until they finish. */
   busy: boolean;
   /** Turn actions (roll, buy, …) the current player can take now (none while busy). */

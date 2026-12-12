@@ -131,7 +131,7 @@ body {
   position: relative;
   width: 6em;
   height: 6em;
-  perspective: 30em;
+  perspective: 18em;
 }
 
 /* The shadow on the table. */
@@ -228,44 +228,38 @@ body {
 }
 
 /*
- * Rolling: both dice make the same turn, the second just behind the first. One
- * turn that slows to a stop, so there is no jump: it ends where the die rests.
- * The time (1 s, plus 0.1 s for the second) is ROLL_MS in usePlayback.ts.
+ * Rolling: each die has its own time, direction and throw, chosen at random for
+ * each roll (diceTumble.ts) and given in --roll-time, --spin-*, --drift and
+ * --lift. It turns whole turns and slows to a stop, so there is no jump: it
+ * ends where it rests.
  */
 .die--rolling .die__spin {
-  animation: die-spin 1s cubic-bezier(0.25, 0.6, 0.3, 1) both;
+  animation: die-spin var(--roll-time) cubic-bezier(0.2, 0.55, 0.3, 1) both;
 }
 
 .die--rolling .die__tilt {
-  animation: die-throw 1s both;
+  animation: die-throw var(--roll-time) both;
 }
 
 .die--rolling::after {
-  animation: die-shadow 1s both;
+  animation: die-shadow var(--roll-time) both;
 }
 
-.die--rolling:nth-child(2) .die__spin,
-.die--rolling:nth-child(2) .die__tilt,
-.die--rolling:nth-child(2)::after {
-  animation-delay: 0.1s;
-}
-
-/* Two turns forward and one to the side. */
 @keyframes die-spin {
-  from { transform: rotateX(-720deg) rotateY(-360deg); }
-  to { transform: rotateX(0deg) rotateY(0deg); }
+  from { transform: rotateX(var(--spin-x)) rotateY(var(--spin-y)) rotateZ(var(--spin-z)); }
+  to { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg); }
 }
 
-/* Up and down again, a little smaller so a corner doesn't cover the turn line. */
+/* Thrown up and to one side, and back, smaller so a corner doesn't cover the turn line. */
 @keyframes die-throw {
   0% { translate: 0 0; scale: 1; animation-timing-function: cubic-bezier(0.3, 0.7, 0.6, 1); }
-  45% { translate: 0 -0.4em; scale: 0.82; animation-timing-function: cubic-bezier(0.4, 0, 0.7, 0.3); }
+  35% { translate: var(--drift) var(--lift); scale: 0.8; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
   100% { translate: 0 0; scale: 1; }
 }
 
 @keyframes die-shadow {
   0%, 100% { transform: scale(1); opacity: 1; }
-  45% { transform: scale(0.65); opacity: 0.5; }
+  35% { transform: scale(0.65); opacity: 0.5; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1872,8 +1872,8 @@ with Play again, Change players and Look at the board.
     8.4 changes that file. With reduced motion no money flies and a tile gets
     a still outline.
     The dice are CSS cubes (`game/Dice.tsx`) seen from above, the value on
-    top. A roll is one turn that slows onto the number, the second die 0.1 s
-    behind the first (1.1 s in all).
+    top. In a roll each die turns its own random way for its own random time,
+    1 to 3 s (`game/diceTumble.ts`), and slows onto the number.
   - Achieve: ✓ tests for every effect and for the board (both fail when the
     rule is broken); checked in a real browser mid-animation, with no console
     errors; `check:pr` passes.

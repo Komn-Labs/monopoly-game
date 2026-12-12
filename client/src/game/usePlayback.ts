@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CardDeck, DiceRoll, GameEvent, GameState } from "@game/shared";
 import { newsAfter } from "../dialogs/offerInfo.js";
+import { randomTumble, tumbleMs, type Tumble } from "./diceTumble.js";
 import { EFFECT_MS, effectsOf, type Effect } from "./effects.js";
 import { applyEventToView, hopPath, viewDifferences, withPosition } from "./eventQueue.js";
 import { addToLog, logEntry, type LogEntry } from "./log.js";
@@ -16,8 +17,6 @@ import { startPause, type Pause } from "./pause.js";
 import { vanRoute, type VanState } from "./policeVan.js";
 import { playFanfare, startSiren } from "./sound.js";
 
-/** How long the dice turn (the second starts 0.1 s after the first; see styles.css). */
-const ROLL_MS = 1100;
 const STEP_MS = 160;
 /** Long moves (cards sending you across the board) hop faster, to take at most this long. */
 const MAX_MOVE_MS = 2400;
@@ -85,6 +84,8 @@ export interface Playback {
   view: GameState | null;
   dice: DiceRoll;
   rolling: boolean;
+  /** How each die is moving while they roll. */
+  tumble: Tumble | null;
   /** Events are playing (or waiting to): no actions until they finish. */
   busy: boolean;
   log: LogEntry[];
@@ -112,7 +113,7 @@ export interface Playback {
 export function usePlayback(initialState: GameState | null, initialLog: () => LogEntry[]): Playback {
   const [view, setView] = useState<GameState | null>(initialState);
   const [dice, setDice] = useState<DiceRoll>(initialState?.turn.lastRoll ?? [1, 1]);
-  const [rolling, setRolling] = useState(false);
+  const [tumble, setTumble] = useState<Tumble | null>(null);
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<LogEntry[]>(initialLog);
   const [card, setCard] = useState<DrawnCard | null>(null);
@@ -174,10 +175,11 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
         if (event.type === "diceRolled" && !reduceMotion) {
           // The dice are turned to the roll as they start, so they slow down onto it.
           setDice(event.dice);
-          setRolling(true);
-          await wait(ROLL_MS);
+          const roll = randomTumble();
+          setTumble(roll);
+          await wait(tumbleMs(roll));
           if (stopped()) return false;
-          setRolling(false);
+          setTumble(null);
         }
         if (event.type === "diceRolled") setDice(event.dice);
 
@@ -266,7 +268,7 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
     setCelebrate(false);
     setView(state);
     setDice(state?.turn.lastRoll ?? [1, 1]);
-    setRolling(false);
+    setTumble(null);
     setBusy(false);
     logId.current = Math.max(0, ...fresh.map((entry) => entry.id));
     setLog(fresh);
@@ -280,7 +282,8 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
   return {
     view,
     dice,
-    rolling,
+    rolling: tumble !== null,
+    tumble,
     busy,
     log,
     card,
