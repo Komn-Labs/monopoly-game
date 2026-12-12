@@ -38,15 +38,15 @@ import {
   type TurnActionType,
   type Watching,
 } from "@game/shared";
-import { HOME, goTo, roomPath } from "../route.js";
-import { socket } from "../socket.js";
+import { HOME, goTo, parseRoute, roomPath } from "../route.js";
+import { retryNow, socket } from "../socket.js";
 import { clearSession, loadSession, replay, restoreAfter, saveSession, type Session } from "./onlineSession.js";
 import type { ChatView, Connections, GamePlaying } from "./gamePlaying.js";
 import { receiveMove, type Truth } from "./onlineMoves.js";
 import { startingLog } from "./log.js";
 import { NOBODY } from "./viewer.js";
 import { usePlayback } from "./usePlayback.js";
-import { DOWN_AFTER_MS, WAKING_AFTER_MS, joinProblem, serverWait, type Problem, type ServerWait } from "./problems.js";
+import { DOWN_AFTER_MS, WAKING_AFTER_MS, afterDisconnect, joinProblem, lostSeatProblem, serverWait, type Problem, type ServerWait } from "./problems.js";
 
 /** Not in a room yet: create one or join one by its code. */
 export interface OnlineLobby {
@@ -231,6 +231,10 @@ export function useOnlineGame(): OnlineGame {
     if (!saved || backing.current) return;
     backing.current = true;
     pendingRef.current = [];
+    const lost = (why: string) => {
+      const address = parseRoute(window.location.pathname, window.location.search);
+      leaveRoom(lostSeatProblem(why, saved.room.code, address.page === "room" ? address.code : null));
+    };
     try {
       let reply: Reply<Rejoined> = await socket.emitWithAck("room:rejoin", { code: saved.room.code, token: saved.token });
       if (!reply.ok && saved.game && restoreAfter(reply.error.code, saved)) {
@@ -238,7 +242,7 @@ export function useOnlineGame(): OnlineGame {
       }
       if (!reply.ok) {
         const { code, message } = reply.error;
-        leaveRoom(
+        lost(
           code === "not-found"
             ? "Your room is gone: the server may have restarted before the game began"
             : code === "not-in-room"
@@ -251,7 +255,7 @@ export function useOnlineGame(): OnlineGame {
       for (const move of pendingRef.current ?? []) takeMove(move);
     } catch (problem) {
       console.error(problem);
-      leaveRoom("Couldn't get back into your game");
+      lost("Couldn't get back into your game");
     } finally {
       pendingRef.current = null;
       backing.current = false;
@@ -266,12 +270,10 @@ export function useOnlineGame(): OnlineGame {
     // The seat is kept for this player: `comeBack` takes it again when the connection returns.
     const onDisconnect = (reason: string) => {
       setConnected(false);
-      // A server shutting down cleanly (a new release) says goodbye, and Socket.IO then doesn't
-      // try again by itself: the next server may be up in a moment.
-      if (reason === "io server disconnect") socket.connect();
-      // A player's seat is kept: the screen shows a banner while the page reconnects.
-      // A watcher has no seat to come back to, and the server forgets watchers when a connection drops.
-      else if (watchingRef.current) leaveRoom("The connection to the server was lost, so you stopped watching");
+      const { reconnect, stopWatching } = afterDisconnect(reason, watchingRef.current);
+      // The next server may be up in a moment.
+      if (reconnect) socket.connect();
+      if (stopWatching) leaveRoom("The connection to the server was lost, so you stopped watching");
     };
     const onConnectError = (problem: Error) => {
       // Other failures say nothing on their own: a sleeping server fails every try until it is awake.
@@ -396,7 +398,7 @@ export function useOnlineGame(): OnlineGame {
   }, []);
   const retry = useCallback(() => {
     setTries((n) => n + 1);
-    if (!socket.connected) socket.connect();
+    retryNow();
   }, []);
 
   // The wait for the server moves on in stages: connecting, then waking up, then down (problems.ts).

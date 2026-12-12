@@ -22,6 +22,25 @@ export function joinProblem(error: ErrorCode, roomCode: string): Problem | null 
   return null;
 }
 
+/**
+ * What a lost connection asks of the page. A server shutting down cleanly (a new
+ * release) says goodbye, and Socket.IO then doesn't try again by itself. A
+ * player's seat is kept (a banner shows meanwhile); a watcher has no seat to
+ * come back to, and the server forgets watchers, however the connection drops.
+ */
+export function afterDisconnect(reason: string, watching: boolean): { reconnect: boolean; stopWatching: boolean } {
+  return { reconnect: reason === "io server disconnect", stopWatching: watching };
+}
+
+/**
+ * What to say when this tab's seat can't be taken back. Nothing when the address
+ * names another room: its invite link was just opened, and the invite page must
+ * show, not a screen about the old room (whose only way on is home).
+ */
+export function lostSeatProblem(why: string, seatRoom: string, addressRoom: string | null): string | null {
+  return addressRoom !== null && addressRoom !== seatRoom ? null : why;
+}
+
 /** What a screen can offer to do next. */
 export type Way = "watch" | "home";
 

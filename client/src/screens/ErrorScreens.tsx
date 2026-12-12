@@ -7,7 +7,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 import type { RemovalReason } from "@game/shared";
 import { REMOVED_BECAUSE, SERVER_DOWN, WAKING, describeProblem, type Problem, type ServerWait } from "../game/problems.js";
 import { HOME, LOCAL } from "../route.js";
-import { socket, useServerConnected } from "../socket.js";
+import { retryNow, useServerConnected } from "../socket.js";
 import { LobbyPage } from "./LobbyPage.js";
 
 /** A join or watch refused for good, or a room this tab is no longer in. */
@@ -74,7 +74,7 @@ export function ServerDownScreen({ onRetry }: { onRetry: () => void }) {
  */
 export function ConnectionBanner({ outOfStep = false }: { outOfStep?: boolean }) {
   const connected = useServerConnected();
-  return <ConnectionBannerView connected={connected} outOfStep={outOfStep} onRetry={() => socket.connect()} onReload={() => window.location.reload()} />;
+  return <ConnectionBannerView connected={connected} outOfStep={outOfStep} onRetry={() => retryNow()} onReload={() => window.location.reload()} />;
 }
 
 export function ConnectionBannerView({
