@@ -1,0 +1,68 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { OnlineLobby } from "../game/useOnlineGame.js";
+import { InviteLinkView, type CopyState } from "./InviteLink.js";
+import { InviteScreen } from "./InviteScreen.js";
+
+const lobby: OnlineLobby = {
+  status: "lobby",
+  connected: true,
+  comingBack: false,
+  error: null,
+  create: async () => {},
+  join: async () => {},
+  watch: async () => {},
+};
+const invite = (changes: Partial<OnlineLobby> = {}) => renderToStaticMarkup(<InviteScreen lobby={{ ...lobby, ...changes }} code="KXBWQZ" />);
+/** The words on each button and whether it is disabled. */
+const buttons = (html: string) =>
+  [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].map(([, attrs, text]) => ({ text: text!, disabled: /disabled/.test(attrs!) }));
+
+describe("the invite page a room's link opens", () => {
+  it("names the room and asks only for a nickname, then Join, with watching and the home page offered", () => {
+    const html = invite();
+    expect(html).toContain("You&#x27;re invited to room");
+    expect(html).toContain("KXBWQZ");
+    expect(html).toContain("Your name");
+    expect(buttons(html).map((b) => b.text)).toEqual(["Join", "watch it"]);
+    expect(html).toContain('href="/"');
+    // None of the home page's other ways in: one thing to do.
+    expect(html).not.toContain("Create a room");
+    expect(html).not.toContain("Room code");
+  });
+
+  it("can't Join without a name (this browser has none remembered here)", () => {
+    expect(buttons(invite()).find((b) => b.text === "Join")!.disabled).toBe(true);
+    expect(buttons(invite()).find((b) => b.text === "watch it")!.disabled).toBe(false);
+  });
+
+  it("waits while the server isn't connected, and says why a join failed", () => {
+    const offline = invite({ connected: false });
+    expect(buttons(offline).every((b) => b.disabled)).toBe(true);
+    expect(offline).toContain("Connecting to the server");
+    expect(invite({ error: "The game has already started" })).toContain("The game has already started");
+  });
+
+  it("shows only 'getting back' while this tab returns to its own seat", () => {
+    const html = invite({ comingBack: true });
+    expect(html).toContain("Getting back to your game");
+    expect(html).not.toContain("Your name");
+  });
+});
+
+describe("the invite link in the waiting room", () => {
+  const view = (state: CopyState) => renderToStaticMarkup(<InviteLinkView link="https://x.test/room/KXBW" state={state} onCopy={() => {}} />);
+
+  it("shows the link to select, and a Copy link button", () => {
+    expect(view("idle")).toContain('value="https://x.test/room/KXBW"');
+    expect(view("idle")).toContain("readOnly");
+    expect(view("idle")).toContain(">Copy link<");
+  });
+
+  it("says when it was copied, and what to do when it couldn't be", () => {
+    expect(view("copied")).toContain("✓ Copied");
+    expect(view("copied")).toContain("Link copied");
+    expect(view("failed")).toContain("select the link and copy it");
+    expect(view("idle")).not.toContain("copied");
+  });
+});

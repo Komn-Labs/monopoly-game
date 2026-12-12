@@ -2,6 +2,7 @@
 import { ChatPanel } from "../panels/ChatPanel.js";
 import { MIN_PLAYERS } from "@game/shared";
 import { ColorPicker } from "./ColorPicker.js";
+import { InviteLink } from "./InviteLink.js";
 import { RoomSettings } from "./RoomSettings.js";
 import { LobbyPage } from "./LobbyPage.js";
 import { PlayerToken } from "../board/PlayerToken.js";
@@ -39,8 +40,9 @@ export function WaitingScreen({ waiting }: { waiting: OnlineWaiting }) {
       </h2>
       <p className="online__note">
         {room.visibility === "public" ? "A public room: anyone can join from the room list, or" : "A private room: friends join only"} with this
-        code. {room.seats.length} of {room.maxPlayers} seats taken.
+        code or link. {room.seats.length} of {room.maxPlayers} seats taken.
       </p>
+      <InviteLink code={room.code} />
       <ol className="setup__rows lobby__seats">
         {room.seats.map((seat) => (
           <li key={seat.id} className="setup__row">

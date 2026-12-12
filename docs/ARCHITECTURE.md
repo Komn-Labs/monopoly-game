@@ -322,11 +322,14 @@ simulation test checks this after every action.
 
 `client/src/route.ts` reads the address (no router library): `/` is the home
 page, `/local` the one-screen game (`/?seed=…` still opens it), `/room/CODE`
-a room link. `App.tsx` opens the one-screen game for `/local` and online play
-for the others. Online, `screens/HomeScreen.tsx` is the home page (name, quick
+a room's invite link. `App.tsx` opens the one-screen game for `/local` and online play
+for the others; a room link without a seat there opens `screens/InviteScreen.tsx`
+(a nickname, then Join, or watch once the game has started). Online, `screens/HomeScreen.tsx` is the home page (name, quick
 play, create a room, join or watch with a code, the public room list from
 `game/useRoomList.ts`; the helpers are in `game/rooms.ts`), and
-`screens/OnlineScreens.tsx` the waiting room, with the house rules the host chooses (`RoomSettings.tsx`, shut for everyone else). A **watcher** (`room:watch`) gets
+`screens/OnlineScreens.tsx` the waiting room, with the invite link to copy
+(`InviteLink.tsx`; `game/copyText.ts` falls back to the old way of copying on
+pages without the Clipboard API, such as http on the local network) and the house rules the host chooses (`RoomSettings.tsx`, shut for everyone else). A **watcher** (`room:watch`) gets
 the same game screen with the viewer `NOBODY` (`viewer.ts`): no buttons, the
 chat read-only, "Stop watching"; nothing is kept to come back to.
 

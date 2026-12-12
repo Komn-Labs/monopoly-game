@@ -1,40 +1,30 @@
 /**
  * The home page (step 7.2): a nickname, quick play, a new room, a code to
- * join or watch, and the public rooms to join or watch. Opened at `/`, and at
- * a room's link (`/room/CODE`) with the code already in the box.
+ * join or watch, and the public rooms to join or watch. Opened at `/`; a
+ * room's invite link (`/room/CODE`) opens the invite page instead
+ * (`InviteScreen.tsx`).
  */
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type RoomListing, type RoomVisibility } from "@game/shared";
 import { LobbyPage } from "./LobbyPage.js";
-import { describeListing, loadNickname, pickRoomToJoin, saveNickname } from "../game/rooms.js";
+import { describeListing, pickRoomToJoin } from "../game/rooms.js";
+import { useNickname } from "../game/useNickname.js";
 import { useRoomList, type RoomList as RoomListState } from "../game/useRoomList.js";
 import type { OnlineLobby } from "../game/useOnlineGame.js";
 import { LOCAL } from "../route.js";
 
-/** This browser's storage for the nickname; none (storage turned off) only means the name isn't remembered. */
-const storage = (): Storage | null => {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-};
-
-/** `invitedTo`: the room code in the address (someone shared a link), put in the code box. */
-export function HomeScreen({ lobby, invitedTo = null }: { lobby: OnlineLobby; invitedTo?: string | null }) {
+export function HomeScreen({ lobby }: { lobby: OnlineLobby }) {
   const list = useRoomList(lobby.connected && !lobby.comingBack);
-  return <HomeView lobby={lobby} invitedTo={invitedTo} list={list} />;
+  return <HomeView lobby={lobby} list={list} />;
 }
 
 /** The home page with its room list given (so it can be shown without a server). */
-export function HomeView({ lobby, invitedTo = null, list }: { lobby: OnlineLobby; invitedTo?: string | null; list: RoomListState }) {
-  const [name, setName] = useState(() => loadNickname(storage()));
-  const [code, setCode] = useState(invitedTo ?? "");
+export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListState }) {
+  const [name, setName] = useNickname();
+  const [code, setCode] = useState("");
   const [maxPlayers, setMaxPlayers] = useState(4);
   const [visibility, setVisibility] = useState<RoomVisibility>("private");
   const [sending, setSending] = useState(false);
-
-  useEffect(() => saveNickname(storage(), name), [name]);
 
   const send = (request: () => Promise<void>) => async (event?: FormEvent) => {
     event?.preventDefault();
@@ -57,11 +47,6 @@ export function HomeView({ lobby, invitedTo = null, list }: { lobby: OnlineLobby
   return (
     <LobbyPage wide>
       {lobby.comingBack && <p className="online__note">Getting back to your game…</p>}
-      {invitedTo && !lobby.comingBack && (
-        <p className="online__note lobby__invite">
-          You were invited to room <span className="online__room">{invitedTo}</span>. Enter your name and press Join.
-        </p>
-      )}
 
       <div className="lobby__columns">
         <div className="lobby__play">

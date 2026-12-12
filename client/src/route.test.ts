@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeCode, parseRoute, roomPath } from "./route.js";
+import { inviteLink, normalizeCode, parseRoute, roomPath } from "./route.js";
 
 describe("parseRoute", () => {
   it("reads / as the home page, whatever else is in the address", () => {
@@ -29,6 +29,13 @@ describe("parseRoute", () => {
 describe("room addresses", () => {
   it("roomPath and parseRoute agree", () => {
     expect(parseRoute(roomPath("abcdef"), "")).toEqual({ page: "room", code: "ABCDEF" });
+  });
+
+  it("the invite link is the room's address on the page's own origin, and opens that room", () => {
+    const link = inviteLink("https://play.example.com", "kxbwqz");
+    expect(link).toBe("https://play.example.com/room/KXBWQZ");
+    const url = new URL(link);
+    expect(parseRoute(url.pathname, url.search)).toEqual({ page: "room", code: "KXBWQZ" });
   });
 
   it("normalizeCode trims and capitalises, as the server does", () => {
