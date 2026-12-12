@@ -104,6 +104,7 @@ server is waking up.
 
 A whole game can be played on one screen, from setup to the results page:
 buying, rent, building, mortgages, auctions, trading, debts, bankruptcy and
-winning. Online play is not built yet.
+winning. Online play works too: friends join a room from a link and play, or
+watch, on their own computers. It is not hosted on the internet yet (Phase 9).
 See [ROADMAP.md](ROADMAP.md) for the full plan and progress, and
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code works.

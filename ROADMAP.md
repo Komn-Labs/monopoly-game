@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 11 December 2026.* **61 of 74 steps done.**
+*Updated 12 December 2026.* **64 of 74 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -280,7 +280,7 @@ with Play again, Change players and Look at the board.
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
 | 7 | Lobby and room screens | M | 6 / 6 ✅ | Join a game from a link |
 | 8 | Polish | M | 1 / 7 | Looks and feels finished |
-| 9 | Launch | S | 0 / 5 | Live on the internet |
+| 9 | Launch | S | 1 / 5 | Live on the internet |
 
 ---
 
