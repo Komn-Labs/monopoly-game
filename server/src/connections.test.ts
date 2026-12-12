@@ -11,6 +11,7 @@ import { Server } from "socket.io";
 import { io as connect, type Socket } from "socket.io-client";
 import {
   DEFAULT_SETTINGS,
+  MOVE_RANDOM_LIMIT,
   CHAT_HISTORY,
   MAX_CHAT_LENGTH,
   MAX_VOICE_BYTES,
@@ -918,6 +919,17 @@ describe("a game over sockets", () => {
   });
 
   it("plays hundreds of random moves with every browser showing the same game after each", async () => {
+    // The server's random values (so the dice) come from a seed here: with truly random ones, now and
+    // then the game ended before 300 moves and the test failed for no fault (seen once in CI).
+    let dice = seedRng("socket dice");
+    await io.close();
+    await startServer(0, {}, {
+      makeRandom: () => {
+        const [value, next] = nextFloat(dice);
+        dice = next;
+        return Math.floor(value * MOVE_RANDOM_LIMIT);
+      },
+    });
     const browsers = await room("Ana", "Ben", "Cy");
     await startGame(browsers);
     const bySeat = new Map(browsers.map((b) => [b.seatId, b]));
