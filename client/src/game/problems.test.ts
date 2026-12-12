@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ErrorCode } from "@game/shared";
 import { applyAction, createGame } from "@game/shared";
-import { REMOVED_BECAUSE, describeProblem, joinProblem, removalToShow } from "./problems.js";
+import { REMOVED_BECAUSE, afterDisconnect, describeProblem, joinProblem, lostSeatProblem, removalToShow } from "./problems.js";
 import { NOBODY } from "./viewer.js";
 
 describe("which refusals get an error screen", () => {
@@ -73,5 +73,28 @@ describe("when to tell this screen's player they are out of the game", () => {
     if (!over.ok) throw new Error(over.reason);
     expect(over.state.status).toBe("finished");
     expect(removalToShow(over.state, "p2")).toBeNull();
+  });
+});
+
+describe("a lost connection", () => {
+  it("a watcher stops watching, also when the server shut down cleanly", () => {
+    expect(afterDisconnect("transport close", true)).toEqual({ reconnect: false, stopWatching: true });
+    expect(afterDisconnect("io server disconnect", true)).toEqual({ reconnect: true, stopWatching: true });
+  });
+
+  it("a player keeps the seat; only a server's goodbye needs a new try", () => {
+    expect(afterDisconnect("transport close", false)).toEqual({ reconnect: false, stopWatching: false });
+    expect(afterDisconnect("io server disconnect", false)).toEqual({ reconnect: true, stopWatching: false });
+  });
+});
+
+describe("a seat that can't be taken back", () => {
+  it("says why on that room's page, or away from any room", () => {
+    expect(lostSeatProblem("Gone", "KXBWQZ", "KXBWQZ")).toBe("Gone");
+    expect(lostSeatProblem("Gone", "KXBWQZ", null)).toBe("Gone");
+  });
+
+  it("says nothing over another room's invite link, so the invite page shows", () => {
+    expect(lostSeatProblem("Gone", "KXBWQZ", "ABCD")).toBeNull();
   });
 });
