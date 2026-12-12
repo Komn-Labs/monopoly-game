@@ -12,7 +12,6 @@ describe("3D dice", () => {
     expect(html).toContain("die__cube--show-5");
     expect(html).toContain("Die showing 3");
     expect(html).not.toContain("die--rolling");
-    expect(html).not.toContain("die--landed");
   });
 
   it("has six faces on each, with 21 pips in all", () => {
@@ -21,9 +20,10 @@ describe("3D dice", () => {
     expect(count(html, 'class="pip"')).toBe(42);
   });
 
-  it("tumbles while rolling, without turning to the passing values", () => {
+  it("is already turned to the roll while rolling, so it slows down onto it", () => {
     const html = renderToStaticMarkup(<Dice dice={[4, 6]} rolling />);
     expect(count(html, "die--rolling")).toBe(2);
-    expect(count(html, "die__cube--show-1")).toBe(2);
+    expect(html).toContain("die__cube--show-4");
+    expect(html).toContain("die__cube--show-6");
   });
 });

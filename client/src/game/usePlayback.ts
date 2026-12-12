@@ -7,7 +7,7 @@
  * arrive. Used by the local and the online game alike.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { rollDice, type CardDeck, type DiceRoll, type GameEvent, type GameState } from "@game/shared";
+import type { CardDeck, DiceRoll, GameEvent, GameState } from "@game/shared";
 import { newsAfter } from "../dialogs/offerInfo.js";
 import { EFFECT_MS, effectsOf, type Effect } from "./effects.js";
 import { applyEventToView, hopPath, viewDifferences, withPosition } from "./eventQueue.js";
@@ -16,8 +16,8 @@ import { startPause, type Pause } from "./pause.js";
 import { vanRoute, type VanState } from "./policeVan.js";
 import { playFanfare, startSiren } from "./sound.js";
 
-const ROLL_MS = 800;
-const FLICKER_MS = 80;
+/** How long the dice turn (the second starts 0.1 s after the first; see styles.css). */
+const ROLL_MS = 1100;
 const STEP_MS = 160;
 /** Long moves (cards sending you across the board) hop faster, to take at most this long. */
 const MAX_MOVE_MS = 2400;
@@ -172,12 +172,11 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
 
       for (const event of events) {
         if (event.type === "diceRolled" && !reduceMotion) {
+          // The dice are turned to the roll as they start, so they slow down onto it.
+          setDice(event.dice);
           setRolling(true);
-          for (let t = 0; t < ROLL_MS; t += FLICKER_MS) {
-            setDice(rollDice()); // just for show: the real dice come from the engine
-            await wait(FLICKER_MS);
-            if (stopped()) return false;
-          }
+          await wait(ROLL_MS);
+          if (stopped()) return false;
           setRolling(false);
         }
         if (event.type === "diceRolled") setDice(event.dice);

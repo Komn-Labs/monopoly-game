@@ -124,7 +124,7 @@ body {
 .dice {
   display: flex;
   gap: 2em;
-  margin: 1.1em 0 1.4em;
+  margin: 1.8em 0 1.4em;
 }
 
 .die {
@@ -157,9 +157,9 @@ body {
   transform-style: preserve-3d;
 }
 
-/* Seen a little from above and from one side. */
+/* Seen from above: the value's face on top, the near side below it and one side beside it. */
 .die__tilt {
-  transform: rotateX(-20deg) rotateY(-22deg);
+  transform: rotateX(32deg) rotateY(-18deg);
 }
 
 /* Which turn of the cube brings each value to the front. */
@@ -204,6 +204,20 @@ body {
   transform-style: preserve-3d;
 }
 
+/* The sides are in shade, so the value on top stands out. */
+.die__face {
+  background: linear-gradient(145deg, #dde2ed, #c3cadb);
+}
+
+.die__cube--show-1 .die__face--1,
+.die__cube--show-2 .die__face--2,
+.die__cube--show-3 .die__face--3,
+.die__cube--show-4 .die__face--4,
+.die__cube--show-5 .die__face--5,
+.die__cube--show-6 .die__face--6 {
+  background: linear-gradient(145deg, #fff 55%, #eceff6);
+}
+
 .pip {
   width: 1.05em;
   height: 1.05em;
@@ -213,44 +227,50 @@ body {
   transform: translateZ(0.01em);
 }
 
-/* Rolling: thrown up, turning over and over. The second die turns the other way. */
+/*
+ * Rolling: both dice make the same turn, the second just behind the first. One
+ * turn that slows to a stop, so there is no jump: it ends where the die rests.
+ * The time (1 s, plus 0.1 s for the second) is ROLL_MS in usePlayback.ts.
+ */
 .die--rolling .die__spin {
-  animation: die-tumble 0.8s linear infinite;
+  animation: die-spin 1s cubic-bezier(0.25, 0.6, 0.3, 1) both;
 }
 
-.die--rolling:nth-child(2) .die__spin {
-  animation-duration: 0.7s;
-  animation-direction: reverse;
+.die--rolling .die__tilt {
+  animation: die-throw 1s both;
 }
 
 .die--rolling::after {
-  animation: die-shadow 0.4s ease-in-out infinite alternate;
+  animation: die-shadow 1s both;
 }
 
-/* Landing on the value: the last turn, and a small bounce. */
-.die--landed .die__spin {
-  animation: die-land 0.45s cubic-bezier(0.25, 1.4, 0.5, 1);
+.die--rolling:nth-child(2) .die__spin,
+.die--rolling:nth-child(2) .die__tilt,
+.die--rolling:nth-child(2)::after {
+  animation-delay: 0.1s;
 }
 
-@keyframes die-tumble {
-  0% { transform: translateY(0) rotateX(0deg) rotateY(0deg) rotateZ(0deg); }
-  50% { transform: translateY(-0.8em) rotateX(180deg) rotateY(180deg) rotateZ(90deg); }
-  100% { transform: translateY(0) rotateX(360deg) rotateY(360deg) rotateZ(360deg); }
+/* Two turns forward and one to the side. */
+@keyframes die-spin {
+  from { transform: rotateX(-720deg) rotateY(-360deg); }
+  to { transform: rotateX(0deg) rotateY(0deg); }
 }
 
-@keyframes die-land {
-  0% { transform: translateY(-0.7em) rotateX(-160deg) rotateY(-110deg); }
-  100% { transform: translateY(0) rotateX(0deg) rotateY(0deg); }
+/* Up and down again, a little smaller so a corner doesn't cover the turn line. */
+@keyframes die-throw {
+  0% { translate: 0 0; scale: 1; animation-timing-function: cubic-bezier(0.3, 0.7, 0.6, 1); }
+  45% { translate: 0 -0.4em; scale: 0.82; animation-timing-function: cubic-bezier(0.4, 0, 0.7, 0.3); }
+  100% { translate: 0 0; scale: 1; }
 }
 
 @keyframes die-shadow {
-  from { transform: scale(1); opacity: 1; }
-  to { transform: scale(0.65); opacity: 0.5; }
+  0%, 100% { transform: scale(1); opacity: 1; }
+  45% { transform: scale(0.65); opacity: 0.5; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .die--rolling .die__spin,
-  .die--landed .die__spin,
+  .die--rolling .die__tilt,
   .die--rolling::after {
     animation: none;
   }
