@@ -1,0 +1,152 @@
+/*
+ * The effects of game/effects.ts: money in flight, and what happens on a tile.
+ * Every animation ends within EFFECT_MS (1200 ms), when the element is removed.
+ */
+
+/* Money flying from the payer to the receiver, above the dialogs. */
+.money-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.money-note {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0.25rem 0.6rem;
+  border: 2px solid #1a7f37;
+  border-radius: 6px;
+  background: #e6f6ea;
+  color: #12602a;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgb(31 35 48 / 30%);
+  opacity: 0;
+}
+
+.money-note--flying {
+  animation: money-fly 1s cubic-bezier(0.45, 0.05, 0.35, 1) forwards;
+}
+
+/* A small arc: up and larger half way, then into the receiver. */
+@keyframes money-fly {
+  0% {
+    opacity: 0;
+    transform: translate(var(--from-x), var(--from-y)) translate(-50%, -50%) scale(0.6);
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(calc((var(--from-x) + var(--to-x)) / 2), calc((var(--from-y) + var(--to-y)) / 2 - 60px))
+      translate(-50%, -50%) scale(1.25);
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--to-x), var(--to-y)) translate(-50%, -50%) scale(0.7);
+  }
+}
+
+/* A layer over the tile, one look for each thing that can happen to it. */
+.tile__effect {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  animation: tile-glow 1.1s ease-out;
+}
+
+.tile__effect--bought {
+  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 90%) 50%, transparent 70%);
+  background-size: 300% 100%;
+  box-shadow: inset 0 0 0 3px #e0a100;
+  animation: tile-sweep 1.1s ease-in-out;
+}
+
+.tile__effect--built {
+  box-shadow: inset 0 0 0 3px #1a7f37;
+  background: rgb(26 127 55 / 18%);
+}
+
+.tile__effect--sold {
+  box-shadow: inset 0 0 0 3px #c62828;
+  background: rgb(198 40 40 / 18%);
+}
+
+.tile__effect--mortgaged {
+  box-shadow: inset 0 0 0 3px #5b6275;
+  background: rgb(91 98 117 / 45%);
+  animation: tile-close 1.1s ease-out;
+}
+
+.tile__effect--unmortgaged {
+  box-shadow: inset 0 0 0 3px #e0a100;
+  background: rgb(255 214 74 / 35%);
+}
+
+.tile__effect--drew {
+  box-shadow: inset 0 0 0 4px #7b4fd6;
+  background: rgb(123 79 214 / 22%);
+  animation: tile-pulse 1.1s ease-in-out;
+}
+
+@keyframes tile-glow {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes tile-sweep {
+  0% { opacity: 0; background-position: 100% 0; }
+  15% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; background-position: 0 0; }
+}
+
+@keyframes tile-close {
+  0% { opacity: 0; transform: scale(1.3); }
+  30% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; }
+}
+
+@keyframes tile-pulse {
+  0%, 100% { opacity: 0; }
+  20%, 70% { opacity: 1; }
+  45% { opacity: 0.35; }
+}
+
+/* A house or hotel just built drops into place and settles. */
+.building--new {
+  animation: building-drop 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+@keyframes building-drop {
+  0% { opacity: 0; transform: translateY(-120%) scale(1.8); }
+  60% { opacity: 1; transform: translateY(0) scale(1); }
+  75% { transform: scale(1.25, 0.8); }
+  100% { transform: scale(1); }
+}
+
+/* Less motion: no money in flight, and a still outline on the tile. */
+@media (prefers-reduced-motion: reduce) {
+  .money-note {
+    display: none;
+  }
+
+  .tile__effect {
+    animation: none;
+    opacity: 1;
+    background: none;
+  }
+
+  .building--new {
+    animation: none;
+  }
+}

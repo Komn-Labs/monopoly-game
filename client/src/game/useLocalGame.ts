@@ -234,6 +234,7 @@ export function useLocalGame(): LocalGame {
     seed: game.seed,
     card: playback.card,
     van: playback.van,
+    effects: playback.effects,
     dismissCard: playback.dismissCard,
     news: playback.news,
     dismissNews: playback.dismissNews,
