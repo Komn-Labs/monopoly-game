@@ -16,7 +16,7 @@ import { startPause, type Pause } from "./pause.js";
 import { vanRoute, type VanState } from "./policeVan.js";
 import { playFanfare, startSiren } from "./sound.js";
 
-const ROLL_MS = 600;
+const ROLL_MS = 800;
 const FLICKER_MS = 80;
 const STEP_MS = 160;
 /** Long moves (cards sending you across the board) hop faster, to take at most this long. */

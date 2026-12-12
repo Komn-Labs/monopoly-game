@@ -120,47 +120,140 @@ body {
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
 }
 
+/* The dice are cubes, 6em a side (game/Dice.tsx). Opposite faces add up to 7. */
 .dice {
   display: flex;
-  gap: 1.2em;
-  margin: 0.8em 0;
+  gap: 2em;
+  margin: 1.1em 0 1.4em;
 }
 
 .die {
+  position: relative;
   width: 6em;
   height: 6em;
+  perspective: 30em;
+}
+
+/* The shadow on the table. */
+.die::after {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -1.1em;
+  height: 0.9em;
+  border-radius: 50%;
+  background: rgb(31 35 48 / 22%);
+  filter: blur(0.3em);
+}
+
+.die__tilt,
+.die__spin,
+.die__cube {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+/* Seen a little from above and from one side. */
+.die__tilt {
+  transform: rotateX(-20deg) rotateY(-22deg);
+}
+
+/* Which turn of the cube brings each value to the front. */
+.die__cube--show-1 { transform: none; }
+.die__cube--show-2 { transform: rotateY(-90deg); }
+.die__cube--show-3 { transform: rotateX(-90deg); }
+.die__cube--show-4 { transform: rotateX(90deg); }
+.die__cube--show-5 { transform: rotateY(90deg); }
+.die__cube--show-6 { transform: rotateY(180deg); }
+
+.die__face {
+  position: absolute;
+  inset: 0;
   padding: 0.9em;
   display: grid;
   grid-template: repeat(3, 1fr) / repeat(3, 1fr);
   place-items: center;
-  background: #fff;
-  border-radius: 1em;
-  box-shadow:
-    0 0.25em 0 #cfd5e2,
-    0 0.4em 0.9em rgb(0 0 0 / 0.15);
+  background: linear-gradient(145deg, #fff 45%, #e4e8f1);
+  border: 1px solid #c3cadb;
+  border-radius: 0.7em;
+  box-shadow: inset 0 0 0.7em rgb(31 35 48 / 10%);
+}
+
+.die__face--1 { transform: translateZ(3em); }
+.die__face--2 { transform: rotateY(90deg) translateZ(3em); }
+.die__face--3 { transform: rotateX(90deg) translateZ(3em); }
+.die__face--4 { transform: rotateX(-90deg) translateZ(3em); }
+.die__face--5 { transform: rotateY(-90deg) translateZ(3em); }
+.die__face--6 { transform: rotateY(180deg) translateZ(3em); }
+
+/* A slightly smaller square behind each face fills the gaps at the rounded edges. */
+.die__face::before {
+  content: "";
+  position: absolute;
+  inset: 0.1em;
+  border-radius: 0.25em;
+  background: #d5dbe8;
+  transform: translateZ(-0.12em);
+}
+
+.die__face {
+  transform-style: preserve-3d;
 }
 
 .pip {
   width: 1.05em;
   height: 1.05em;
   border-radius: 50%;
-  background: #1f2330;
+  background: radial-gradient(circle at 35% 30%, #4a5168, #12141c 70%);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 80%);
+  transform: translateZ(0.01em);
 }
 
-.die--rolling {
-  animation: shake 0.16s linear infinite;
+/* Rolling: thrown up, turning over and over. The second die turns the other way. */
+.die--rolling .die__spin {
+  animation: die-tumble 0.8s linear infinite;
 }
 
-.die--rolling:nth-child(2) {
+.die--rolling:nth-child(2) .die__spin {
+  animation-duration: 0.7s;
   animation-direction: reverse;
 }
 
-@keyframes shake {
-  0% { transform: rotate(0deg) translateY(0); }
-  25% { transform: rotate(-12deg) translateY(-0.4em); }
-  50% { transform: rotate(0deg) translateY(0); }
-  75% { transform: rotate(12deg) translateY(-0.4em); }
-  100% { transform: rotate(0deg) translateY(0); }
+.die--rolling::after {
+  animation: die-shadow 0.4s ease-in-out infinite alternate;
+}
+
+/* Landing on the value: the last turn, and a small bounce. */
+.die--landed .die__spin {
+  animation: die-land 0.45s cubic-bezier(0.25, 1.4, 0.5, 1);
+}
+
+@keyframes die-tumble {
+  0% { transform: translateY(0) rotateX(0deg) rotateY(0deg) rotateZ(0deg); }
+  50% { transform: translateY(-0.8em) rotateX(180deg) rotateY(180deg) rotateZ(90deg); }
+  100% { transform: translateY(0) rotateX(360deg) rotateY(360deg) rotateZ(360deg); }
+}
+
+@keyframes die-land {
+  0% { transform: translateY(-0.7em) rotateX(-160deg) rotateY(-110deg); }
+  100% { transform: translateY(0) rotateX(0deg) rotateY(0deg); }
+}
+
+@keyframes die-shadow {
+  from { transform: scale(1); opacity: 1; }
+  to { transform: scale(0.65); opacity: 0.5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .die--rolling .die__spin,
+  .die--landed .die__spin,
+  .die--rolling::after {
+    animation: none;
+  }
 }
 
 .roll-button {
