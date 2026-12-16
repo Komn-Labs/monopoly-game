@@ -9,7 +9,8 @@ every board.
 
 ## 1. Decided
 
-- **General** is today's board and design. It stays as it is and is the default.
+- **General** is the game's own board and design, and the default. Phase 11
+  ([MODEL-CITY.md](MODEL-CITY.md)) gives it a new look; its tiles stay as they are.
 - **Theme 1 is Last Encore**, a rock world tour.
 - **The host chooses** the theme for a room. On one screen it is chosen on the
   setup screen.
