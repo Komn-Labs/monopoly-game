@@ -31,6 +31,8 @@ about the look, the design is right.
   for 3 seconds, also the same for everyone.
 - **Whose turn it is:** the player's coin flips and the character jumps out. On
   the board that piece is a little bigger, on a white ring.
+- **The lobby** (every page before an online game) has the Model city look for
+  everyone. The theme the host picks changes only the game.
 - **The chat** is always open, to the left of the board.
 - **Declare bankruptcy** stands where Leave game was. Leave game shows only after
   bankruptcy. Anyone else leaves by closing the page or pressing Back, and the
@@ -41,18 +43,21 @@ about the look, the design is right.
 
 ## 2. The order
 
-**Built so far**, all of it only while the Model city theme is on:
+**Built so far**, only while the Model city theme is on unless it says otherwise:
 
 - The theme setting and the picker, in the waiting room and on the setup page
   (docs/THEMES.md, section 7).
 - 11.1: the pictures and fonts, and the colours and buttons in
-  `client/src/themes/city/`. Still missing: the pictures of the lobby pages.
+  `client/src/themes/city/`. The lobby pictures are in
+  `client/src/assets/lobby/`.
 - 11.2: all of it.
 - From 11.3: the colours of the game screen, the skyline in the middle of the board,
   and the coin flip.
 - From 11.4: the property card, with its buttons beside it, for buying and for
   clicking a tile.
 - From 11.5: picture cards for Surprise, Treasure and both taxes.
+- From 11.7: home, the waiting room and the invite page, **for everyone**, whichever
+  theme the host picks. Still to do: message pages and the one-screen setup page.
 
 The design's layout and its new behaviour (what is in 11.3 to 11.8 and not in this
 list) are still to do.
@@ -173,10 +178,12 @@ fixed here:
 ### 11.7 Lobby pages
 
 *Design: Model city (home) · waiting room · watching · a player lost connection ·
-you lost connection · invite page · message page · play on one screen*
+you lost connection · invite page · message page · play on one screen. For home, the
+waiting room and the invite page, the row "New lobby, 16 December" replaces these.*
 
 - Every page under `client/src/screens/` except the game and the results.
-- Buttons, words and behaviour stay as Phase 7 built them.
+- What the buttons do stays as Phase 7 built it. The new lobby design has some new
+  words ("New room", "I have a code", "Friends" and "Anyone").
 
 ### 11.8 Results
 
@@ -207,9 +214,6 @@ you lost connection · invite page · message page · play on one screen*
 
 ## 5. To decide
 
-- **Pages with no theme yet.** The home and invite pages come before anyone has
-  picked a theme, so they show General. Should they get the Model city look for
-  everyone (11.7)?
 - **New behaviour, in which themes?** No OK button, the same times for everyone
   (11.5), the place of Declare bankruptcy (11.3) and our own question windows (11.6)
   are about how the game plays, not how it looks. Proposed: the same in every theme.

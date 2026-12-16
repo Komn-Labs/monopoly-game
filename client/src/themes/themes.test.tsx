@@ -111,10 +111,10 @@ describe("Model city's property card", () => {
 });
 
 describe("ThemePicker", () => {
-  const picker = (value: ThemeId, canChange: boolean) => renderToStaticMarkup(<ThemePicker value={value} canChange={canChange} onPick={() => {}} />);
+  const picker = (value: ThemeId) => renderToStaticMarkup(<ThemePicker value={value} onPick={() => {}} />);
 
   it("offers every theme, with the chosen one picked, each drawn in its own look", () => {
-    const html = picker("city", true);
+    const html = picker("city");
     for (const { id, name } of THEMES) {
       expect(html).toContain(`value="${id}"`);
       expect(html).toContain(`>${name}<`);
@@ -122,11 +122,5 @@ describe("ThemePicker", () => {
     expect(html).toMatch(/<input[^>]*checked=""[^>]*value="city"|<input[^>]*value="city"[^>]*checked=""/);
     expect(html).toContain("small-hotel");
     expect(html).toMatch(/themes__sample--general.*<svg/);
-  });
-
-  it("is shut for everyone but the host", () => {
-    expect(picker("city", true)).not.toContain("disabled");
-    expect(picker("city", false)).toMatch(/<fieldset[^>]*disabled/);
-    expect(picker("city", false)).toContain("The host chooses this.");
   });
 });

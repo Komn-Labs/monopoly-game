@@ -30,6 +30,15 @@ hits=$(grep -rn 'Math\.random' shared/src --include='*.ts' \
   | grep -vE '^shared/src/(rng|movement)\.ts:|\.test\.ts:' || true)
 [ -n "$hits" ] && problem "Math.random() in shared/: use the game's generator (state.rng)" "$hits"
 
+# The lobby's styles load together with the game's, so a class both style on its own
+# changes both pages (the game's `.panel` once cut the lobby's cards off at 60%).
+# `.panel {` counts; `.room__chat .chat {` doesn't, as it only reaches the lobby.
+styled_alone() {
+  grep -hoE '^[[:space:]]*\.[A-Za-z][A-Za-z0-9_-]*(:[a-z-]+)*[[:space:]]*[,{]' "$@" | grep -oE '\.[A-Za-z][A-Za-z0-9_-]*' | sort -u
+}
+hits=$(comm -12 <(styled_alone client/src/screens/lobby.css) <(styled_alone client/src/styles.css client/src/themes/city/city.css))
+[ -n "$hits" ] && problem "Classes styled both in lobby.css and in the game's styles: rename them in lobby.css" "$hits"
+
 # No AI attribution in commits or the pull request description (CI sets these).
 attribution='co-authored-by:.*(claude|anthropic)|generated with .*claude'
 if [ -n "${BASE_SHA:-}" ] && [ -n "${HEAD_SHA:-}" ]; then

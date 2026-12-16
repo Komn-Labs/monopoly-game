@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { MAX_CHAT_LENGTH, type ChatMessage, type PlayerId, type VoiceClip } from "@game/shared";
+import { PlayerToken } from "../board/PlayerToken.js";
 import type { ChatView } from "../game/gamePlaying.js";
 import { canRecord, formatDuration, useVoiceRecorder } from "../game/voiceRecorder.js";
 
@@ -7,6 +8,8 @@ interface ChatPanelProps {
   chat: ChatView;
   /** A seat's colour (for the dot by its name), or undefined if it isn't known. */
   colorOf: (id: PlayerId) => string | undefined;
+  /** As in the waiting room: the player's piece beside each message, and drawn pictures on the buttons. */
+  drawn?: boolean;
 }
 
 /** A message's time as the person reads it: hours and minutes. */
@@ -16,7 +19,7 @@ const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: "2-dig
  * The room's chat: the messages, oldest first, and a box to write in. Online
  * only. The text is shown as plain text (React escapes it), never as markup.
  */
-export function ChatPanel({ chat, colorOf }: ChatPanelProps) {
+export function ChatPanel({ chat, colorOf, drawn = false }: ChatPanelProps) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -49,7 +52,7 @@ export function ChatPanel({ chat, colorOf }: ChatPanelProps) {
       <ol className="chat__messages" role="log" aria-live="polite">
         {chat.messages.length === 0 && <li className="chat__empty">No messages yet</li>}
         {chat.messages.map((message) => (
-          <Line key={`${message.at}-${message.id}`} message={message} mine={message.from === chat.me} color={colorOf(message.from)} />
+          <Line key={`${message.at}-${message.id}`} message={message} mine={message.from === chat.me} color={colorOf(message.from)} piece={drawn} />
         ))}
         <li ref={end} aria-hidden />
       </ol>
@@ -79,7 +82,7 @@ export function ChatPanel({ chat, colorOf }: ChatPanelProps) {
             aria-label="Record a voice message"
             title="Record a voice message"
           >
-            🎤
+            {drawn ? <MicIcon /> : "🎤"}
           </button>
         )}
         <input
@@ -87,13 +90,13 @@ export function ChatPanel({ chat, colorOf }: ChatPanelProps) {
           type="text"
           value={text}
           maxLength={MAX_CHAT_LENGTH}
-          placeholder="Say something…"
+          placeholder={drawn ? "Message" : "Say something…"}
           aria-label="Message"
           autoComplete="off"
           onChange={(event) => setText(event.target.value)}
         />
-        <button type="submit" className="chat__send" disabled={sending || text.trim() === ""}>
-          Send
+        <button type="submit" className="chat__send" disabled={sending || text.trim() === ""} aria-label="Send">
+          {drawn ? <SendIcon /> : "Send"}
         </button>
       </form>
       )}
@@ -111,10 +114,27 @@ export function ChatPanel({ chat, colorOf }: ChatPanelProps) {
   );
 }
 
-function Line({ message, mine, color }: { message: ChatMessage; mine: boolean; color: string | undefined }) {
+const MicIcon = () => (
+  <svg width="20" height="22" viewBox="0 0 20 22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+    <rect x="6.5" y="1.5" width="7" height="11" rx="3.5" />
+    <path d="M2.5 10a7.5 7.5 0 0 0 15 0M10 17.5V21" />
+  </svg>
+);
+
+const SendIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M3 10h13M10.5 4.5 16 10l-5.5 5.5" />
+  </svg>
+);
+
+function Line({ message, mine, color, piece }: { message: ChatMessage; mine: boolean; color: string | undefined; piece: boolean }) {
   return (
     <li className={`chat__line ${mine ? "chat__line--mine" : ""}`}>
-      <span className="chat__dot" style={{ background: color ?? "#9aa1b5" }} aria-hidden />
+      {piece && color ? (
+        <PlayerToken color={color} className="chat__piece" />
+      ) : (
+        <span className="chat__dot" style={{ background: color ?? "#9aa1b5" }} aria-hidden />
+      )}
       <span className="chat__name">{mine ? "You" : message.name}</span>
       <time className="chat__time" dateTime={new Date(message.at).toISOString()}>
         {clock(message.at)}

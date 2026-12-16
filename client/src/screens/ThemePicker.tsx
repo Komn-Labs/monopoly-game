@@ -1,7 +1,7 @@
 /**
- * Which theme the game is played in: how the board, pieces, houses and cards
- * look. Online the host chooses in the waiting room and everyone sees it; on
- * one screen it is chosen on the setup page. The page behind it changes at once.
+ * Which theme a game on one screen is played in: how the board, pieces, houses
+ * and cards look. The setup page behind it changes at once. Online the host
+ * picks in the waiting room instead (RoomTheme.tsx).
  */
 import { PLAYER_COLORS, THEMES, type ThemeId } from "@game/shared";
 import { HotelIcon, HouseIcon } from "../board/BuildingIcons.js";
@@ -14,16 +14,13 @@ const SAMPLE = PLAYER_COLORS.slice(0, 3);
 
 interface ThemePickerProps {
   value: ThemeId;
-  /** False for everyone but the host. */
-  canChange?: boolean;
   onPick: (theme: ThemeId) => void;
 }
 
-export function ThemePicker({ value, canChange = true, onPick }: ThemePickerProps) {
+export function ThemePicker({ value, onPick }: ThemePickerProps) {
   return (
-    <fieldset className="themes" disabled={!canChange}>
+    <fieldset className="themes">
       <legend>Theme</legend>
-      {!canChange && <p className="online__note">The host chooses this.</p>}
       <div className="themes__choices">
         {THEMES.map(({ id, name }) => (
           <label key={id} className={`themes__choice ${id === value ? "themes__choice--picked" : ""}`}>

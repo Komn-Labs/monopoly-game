@@ -28,7 +28,7 @@ describe("the invite page a room's link opens", () => {
     expect(html).toContain("You&#x27;re invited to room");
     expect(html).toContain("KXBWQZ");
     expect(html).toContain("Your name");
-    expect(buttons(html).map((b) => b.text)).toEqual(["Join", "watch it"]);
+    expect(buttons(html).map((b) => b.text)).toEqual(["Join the room", "watch it"]);
     expect(html).toContain('href="/"');
     // None of the home page's other ways in: one thing to do.
     expect(html).not.toContain("Create a room");
@@ -36,7 +36,7 @@ describe("the invite page a room's link opens", () => {
   });
 
   it("can't Join without a name (this browser has none remembered here)", () => {
-    expect(buttons(invite()).find((b) => b.text === "Join")!.disabled).toBe(true);
+    expect(buttons(invite()).find((b) => b.text === "Join the room")!.disabled).toBe(true);
     expect(buttons(invite()).find((b) => b.text === "watch it")!.disabled).toBe(false);
   });
 

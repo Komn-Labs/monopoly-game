@@ -35,11 +35,8 @@ export function InviteLink({ code, origin = pageOrigin() }: { code: string; orig
 export function InviteLinkView({ link, state, onCopy }: { link: string; state: CopyState; onCopy: () => void }) {
   return (
     <div className="invite">
-      <label className="online__field invite__field">
-        Invite link
-        <input className="invite__link" value={link} readOnly onFocus={(e) => e.target.select()} />
-      </label>
-      <button type="button" className="roll-button invite__copy" onClick={onCopy}>
+      <input className="invite__link" aria-label="Invite link" value={link} readOnly onFocus={(e) => e.target.select()} />
+      <button type="button" className="dark-button invite__copy" onClick={onCopy}>
         {state === "copied" ? "✓ Copied" : "Copy link"}
       </button>
       <p className={`invite__status ${state === "failed" ? "invite__status--failed" : ""}`} role="status">
