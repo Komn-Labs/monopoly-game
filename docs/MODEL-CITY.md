@@ -23,6 +23,8 @@ about the look, the design is right.
   the buttons.
 - **Messages** (Surprise, Treasure, tax) have no OK button. They stay open for
   5 seconds, the same for every player.
+- **"You pay $22"**, the card shown after landing on someone's property, stays open
+  for 3 seconds, also the same for everyone.
 - **Whose turn it is:** the player's coin flips and the character jumps out. On
   the board that piece is a little bigger, on a white ring.
 - **The chat** is always open, to the left of the board.
@@ -137,7 +139,7 @@ fixed here:
 - Surprise, Treasure and both taxes get picture cards. The Income Tax choice shows
   its two amounts, and how the percentage is worked out.
 - Landing on someone's property shows its card with "You pay $22". It closes by
-  itself, at the same time for everyone.
+  itself after 3 seconds, at the same time for everyone.
 - A test plays the same online move in two playbacks, one with reduced motion, and
   compares when each card opens and closes.
 - The turn clock counts this time as the player's own. Check that 90 seconds is
@@ -187,9 +189,6 @@ you lost connection · invite page · message page · play on one screen*
 
 ## 5. To decide
 
-1. **How long does "You pay $22" stay open?** Players land on each other's property
-   on most turns late in a game, so 5 seconds each time would slow it down.
-   Proposed: 3 seconds.
-2. **Pictures for the Surprise and Treasure cards.** Only 3 of the 32 have their own
-   scene. Proposed: the others use one picture for each deck at first, and their own
-   scenes can be drawn later without changing code.
+- **Pictures for the Surprise and Treasure cards.** Only 3 of the 32 have their own
+  scene. Proposed: the others use one picture for each deck at first, and their own
+  scenes can be drawn later without changing code.
