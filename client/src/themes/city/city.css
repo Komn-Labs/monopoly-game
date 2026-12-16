@@ -419,8 +419,11 @@
  * The dice: chunky cream toy blocks with round corners, drilled pips and a
  * warm edge; the one is a big blue dot. How they are thrown is in
  * game/diceTumble.ts (THROWS.city): lower, slower and bouncier than General's.
+ * `[data-look="city"]` is the loading page in this theme (loading/), which
+ * can show before the page's theme is set.
  */
-:root[data-theme="city"] .dice {
+:root[data-theme="city"] .dice,
+[data-look="city"] .dice {
   --die-face: #fff8ec;
   --die-radius: 1.5em;
   --die-shadow:
@@ -434,7 +437,8 @@
   --pip-depth: inset 0 0.16em 0 rgb(0 0 0 / 0.4);
 }
 
-:root[data-theme="city"] [data-pips="1"] .pip {
+:root[data-theme="city"] [data-pips="1"] .pip,
+[data-look="city"] [data-pips="1"] .pip {
   --pip-size: 1.7em;
   --pip-color: var(--blue);
 }

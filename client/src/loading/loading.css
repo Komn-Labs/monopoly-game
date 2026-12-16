@@ -1,0 +1,540 @@
+/*
+ * The loading page (loading/): its panel, the street that builds itself as
+ * the progress bar, the steps, the tips, and "Lap the block". Every class
+ * starts with loading, street or lap, so nothing here styles another page.
+ * Each look sets the palette in variables: General on its dark page, Model
+ * city in cream and orange with its fonts (themes/city/city.css).
+ */
+
+[data-look] {
+  --l-ink: #1f2330;
+  --l-soft: #5b6275;
+  --l-paper: #fff;
+  --l-line: #dfe4ee;
+  --l-ground: #e6eaf2;
+  --l-accent: #3b82f6;
+  --l-done: #16a34a;
+  --l-page: #1c1f2e;
+  --l-title: #eef1f6;
+  --l-radius: 14px;
+  --l-heading: inherit;
+}
+
+[data-look="city"] {
+  --l-ink: #2a1a3a;
+  --l-soft: #6a5570;
+  --l-paper: #fffaf2;
+  --l-line: #f1d3a6;
+  --l-ground: #ffe9c8;
+  --l-accent: #2447d6;
+  --l-done: #1f9d55;
+  --l-page: #ffc27a;
+  --l-title: #2a1a3a;
+  --l-radius: 22px;
+  --l-heading: "Red Hat Display", system-ui, sans-serif;
+  font-family: "Red Hat Text", system-ui, sans-serif;
+}
+
+/* ---------- The whole page (LoadingScreen.tsx) ---------- */
+
+.loading-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2rem;
+  padding: 4vmin 3vmin;
+  background: var(--l-page);
+  color: var(--l-ink);
+}
+
+.loading-page__title {
+  margin: 0;
+  font-family: var(--l-heading);
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: var(--l-title);
+}
+
+/* ---------- The panel (WaitPanel.tsx) ---------- */
+
+.loading {
+  width: min(100%, 40rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1.4rem 1.6rem;
+  color: var(--l-ink);
+  background: var(--l-paper);
+  border-radius: var(--l-radius);
+  box-shadow: 0 1.2rem 2.8rem rgb(0 0 0 / 0.28);
+  text-align: left;
+}
+
+/* On a page that stays usable: a card within the page's card. */
+.loading--compact {
+  width: 100%;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--l-line);
+  box-shadow: 0 0.3rem 0.9rem rgb(0 0 0 / 0.08);
+}
+
+.loading__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+}
+
+.loading__title {
+  margin: 0;
+  font-family: var(--l-heading);
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.loading--compact .loading__title {
+  font-size: 1.1rem;
+}
+
+.loading__time,
+.loading__note {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--l-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- The street: ten lots, bought (General) or built on (Model city) as the wait goes on ---------- */
+
+.street {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 0.3rem;
+  height: 3rem;
+  padding: 0 0.15rem;
+  border-bottom: 0.35rem solid var(--l-line);
+}
+
+.street__lot {
+  --lot-color: #9a6538;
+  position: relative;
+  align-self: end;
+  height: 100%;
+  border-radius: 0.35rem 0.35rem 0 0;
+  background: var(--l-ground);
+  overflow: hidden;
+}
+
+/* The board's colour groups, in the order round the board. */
+.street__lot:nth-child(8n + 1) { --lot-color: #9a6538; }
+.street__lot:nth-child(8n + 2) { --lot-color: #7cc8f2; }
+.street__lot:nth-child(8n + 3) { --lot-color: #e26fb3; }
+.street__lot:nth-child(8n + 4) { --lot-color: #f49a2e; }
+.street__lot:nth-child(8n + 5) { --lot-color: #e5383b; }
+.street__lot:nth-child(8n + 6) { --lot-color: #f3d02c; }
+.street__lot:nth-child(8n + 7) { --lot-color: #2ea45a; }
+.street__lot:nth-child(8n + 8) { --lot-color: #3156c9; }
+
+/* General: the lot fills with its colour from the ground up, like a deed being filled in. */
+.street__house {
+  position: absolute;
+  inset: 0;
+  background: var(--lot-color);
+  transform: scaleY(var(--share));
+  transform-origin: bottom;
+  transition: transform 0.25s linear;
+}
+
+/* Bought: a band at the top, like the colour strip of a tile, and a little bounce. */
+.street__lot--built .street__house {
+  box-shadow: inset 0 0.55rem 0 rgb(255 255 255 / 0.35);
+  animation: street-bought 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes street-bought {
+  from { transform: scaleY(1.18); }
+  to { transform: scaleY(1); }
+}
+
+/* Model city: a little house grows on each lot, and pops up with a roof when it is built. */
+[data-look="city"] .street__lot {
+  background: none;
+  overflow: visible;
+}
+
+[data-look="city"] .street__house {
+  inset: auto 12% 0;
+  height: 72%;
+  background: #fff6e6;
+  border: 2px solid #e3bd8a;
+  border-bottom: none;
+  border-radius: 0.25rem 0.25rem 0 0;
+  opacity: calc(0.25 + var(--share) * 0.75);
+}
+
+/* The roof, in the lot's colour. */
+[data-look="city"] .street__house::before {
+  content: "";
+  position: absolute;
+  left: -18%;
+  right: -18%;
+  bottom: 100%;
+  height: 55%;
+  background: var(--lot-color);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+/* A lit window. */
+[data-look="city"] .street__house::after {
+  content: "";
+  position: absolute;
+  left: 34%;
+  right: 34%;
+  top: 26%;
+  height: 30%;
+  border-radius: 0.12rem;
+  background: #ffd36b;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+[data-look="city"] .street__lot--built .street__house {
+  box-shadow: none;
+  animation: street-house-pop 0.5s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+
+[data-look="city"] .street__lot--built .street__house::after {
+  opacity: 1;
+}
+
+@keyframes street-house-pop {
+  0% { transform: scale(0.6, 0.4); }
+  60% { transform: scale(1.08, 1.12); }
+  100% { transform: scale(1); }
+}
+
+/* ---------- The steps ---------- */
+
+.loading__steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.35rem 0.8rem;
+  font-size: 0.92rem;
+}
+
+.loading__step {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--l-soft);
+}
+
+.loading__step--now {
+  color: var(--l-ink);
+  font-weight: 700;
+}
+
+.loading__mark {
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 2px solid var(--l-line);
+  border-radius: 50%;
+}
+
+.loading__step--done .loading__mark {
+  border-color: var(--l-done);
+  background: var(--l-done) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 80% no-repeat;
+}
+
+.loading__step--now .loading__mark {
+  border-color: var(--l-accent);
+  background: radial-gradient(circle, var(--l-accent) 0 38%, transparent 42%);
+  animation: loading-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes loading-pulse {
+  50% { box-shadow: 0 0 0 0.3rem color-mix(in srgb, var(--l-accent) 22%, transparent); }
+}
+
+.loading__now {
+  margin: -0.25rem 0 0;
+  font-size: 0.9rem;
+  color: var(--l-soft);
+}
+
+/* ---------- The tip ---------- */
+
+.loading__tip {
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  background: var(--l-ground);
+  border-radius: 0.6rem;
+}
+
+.loading__tip-label {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0.05rem 0.45rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--l-accent);
+  border-radius: 999px;
+}
+
+.loading__play-toggle {
+  align-self: flex-start;
+  font: inherit;
+  font-weight: 700;
+  color: var(--l-accent);
+  background: none;
+  border: none;
+  padding: 0.2rem 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.loading__play-toggle:focus-visible {
+  outline: 3px solid var(--l-accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* ---------- "Connecting…": the line before a wait is long enough for the panel ---------- */
+
+.loading-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.loading-inline__dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: currentcolor;
+  animation: loading-hop 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes loading-hop {
+  from { transform: translateY(0.15rem); opacity: 0.5; }
+  to { transform: translateY(-0.25rem); opacity: 1; }
+}
+
+/* ---------- Lap the block (LapTheBlock.tsx) ---------- */
+
+.lap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem 1.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px dashed var(--l-line);
+}
+
+.lap__board {
+  --tile: 3.3rem;
+  position: relative;
+  display: grid;
+  grid-template: repeat(4, var(--tile)) / repeat(4, var(--tile));
+  gap: 3px;
+  padding: 3px;
+  background: var(--l-line);
+  border-radius: 0.6rem;
+}
+
+.lap__tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--l-paper);
+  border-radius: 0.3rem;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: var(--l-soft);
+  text-align: center;
+  line-height: 1.05;
+}
+
+/* A lot: its colour strip along the top. */
+.lap__lot {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 28%;
+  background: var(--lot);
+  border-radius: 0.3rem 0.3rem 0 0;
+}
+
+.lap__icon {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.lap__name {
+  margin-top: 0.1rem;
+}
+
+.lap__bars {
+  width: 1.4rem;
+  height: 1.3rem;
+  border: 2px solid #4b5161;
+  border-radius: 0.2rem;
+  background: repeating-linear-gradient(90deg, transparent 0 0.22rem, #4b5161 0.22rem 0.34rem);
+}
+
+.lap__arrow {
+  font-size: 1.1rem;
+  color: #e5383b;
+}
+
+/* The dice in the middle: the real ones, smaller. */
+.lap__middle {
+  grid-row: 2 / span 2;
+  grid-column: 2 / span 2;
+  display: grid;
+  place-items: center;
+}
+
+.lap__middle .dice {
+  margin: 0;
+  gap: 1rem;
+  font-size: 0.42rem;
+}
+
+.lap__token {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  animation: lap-hop 0.15s ease-out;
+}
+
+.lap__piece {
+  width: 2.1rem;
+  height: 2.1rem;
+  filter: drop-shadow(0 0.15rem 0.2rem rgb(0 0 0 / 0.35));
+}
+
+@keyframes lap-hop {
+  from { transform: translateY(-0.6rem) scale(1.12); }
+  to { transform: none; }
+}
+
+/* Money from passing Start floats up and fades. */
+.lap__burst {
+  position: absolute;
+  z-index: 7;
+  bottom: 70%;
+  font-size: 0.95rem;
+  font-weight: 900;
+  color: var(--l-done);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: lap-burst 1.4s ease-out forwards;
+}
+
+@keyframes lap-burst {
+  from { transform: translateY(0.6rem); opacity: 0; }
+  20% { opacity: 1; }
+  to { transform: translateY(-1.6rem); opacity: 0; }
+}
+
+.lap__side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 12rem;
+  max-width: 15rem;
+}
+
+.lap__score {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.lap__score div {
+  min-width: 4rem;
+  padding: 0.35rem 0.5rem;
+  text-align: center;
+  background: var(--l-ground);
+  border-radius: 0.5rem;
+}
+
+.lap__score dt {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--l-soft);
+}
+
+.lap__score dd {
+  margin: 0;
+  font-family: var(--l-heading);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.lap__new {
+  display: block;
+  font-size: 0.65rem;
+  color: var(--l-done);
+}
+
+.lap__message {
+  min-height: 2.6em;
+  margin: 0;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.lap__roll.roll-button {
+  font-size: 1.1rem;
+  padding: 0.5em 1.4em;
+  background: var(--l-accent);
+}
+
+.lap__note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--l-soft);
+}
+
+/* ---------- Less motion: everything still shows, nothing bounces ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .street__house,
+  .street__lot--built .street__house,
+  .loading__step--now .loading__mark,
+  .loading-inline__dot,
+  .lap__token {
+    animation: none;
+    transition: none;
+  }
+
+  .lap__burst {
+    animation: none;
+    opacity: 1;
+    transform: translateY(-0.6rem);
+  }
+}

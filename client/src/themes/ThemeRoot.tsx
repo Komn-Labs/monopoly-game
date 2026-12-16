@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect, type ReactNode } from "react";
 import type { ThemeId } from "@game/shared";
 import { CITY } from "./city/look.js";
+import { rememberLook } from "../loading/lastLook.js";
 import type { Look } from "./look.js";
 
 /** Each theme's look. General has none: the components draw it themselves. */
@@ -19,6 +20,8 @@ export const useLook = (): Look | null => useContext(LookContext);
 export function ThemeRoot({ theme, children }: { theme: ThemeId; children: ReactNode }) {
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
+    // So the next loading page, before it knows the theme, waits in this one.
+    rememberLook(theme);
     return () => {
       delete document.documentElement.dataset.theme;
     };

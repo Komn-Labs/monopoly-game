@@ -3,11 +3,13 @@
  * Each says what went wrong and offers a way on (home, watch, try again,
  * reload). The words come from `game/problems.ts`.
  */
-import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Component, useCallback, useState, type ErrorInfo, type ReactNode } from "react";
 import type { RemovalReason } from "@game/shared";
 import { REMOVED_BECAUSE, SERVER_DOWN, WAKING, describeProblem, type Problem, type ServerWait } from "../game/problems.js";
 import { HOME, LOCAL } from "../route.js";
 import { retryNow, useServerConnected } from "../socket.js";
+import { lastLook } from "../loading/lastLook.js";
+import { WaitPanel } from "../loading/WaitPanel.js";
 import { LobbyPage } from "./LobbyPage.js";
 
 /** A join or watch refused for good, or a room this tab is no longer in. */
@@ -36,15 +38,38 @@ export function ProblemScreen({ problem, onWatch, onHome }: { problem: Problem; 
   );
 }
 
-/** Under the home and invite pages while the server isn't connected yet: the page stays usable meanwhile. */
+/**
+ * Under the home and invite pages while the server isn't connected yet: the
+ * page stays usable meanwhile. A line at first (most connections take far
+ * less than a second); while a sleeping server wakes, the loading panel, with
+ * its progress, steps and a game to play (loading/WaitPanel.tsx). When the
+ * server answers the panel says so for a moment, or until closed if its game
+ * is being played.
+ */
 export function ServerNote({ server }: { server: ServerWait }) {
-  if (server === "connecting") return <p className="online__note">Connecting to the server…</p>;
-  if (server !== "waking") return null;
-  return (
-    <p className="online__note server-note" role="status">
-      {WAKING}
-    </p>
-  );
+  const [waited, setWaited] = useState(false);
+  const [look] = useState(lastLook);
+  // When this wait began: on the first render, and again each time the connection goes.
+  const [since, setSince] = useState(() => Date.now());
+  const [online, setOnline] = useState(server === "connected");
+  const finished = useCallback(() => setWaited(false), []);
+  if (server === "waking" && !waited) setWaited(true);
+  if ((server === "connected") !== online) {
+    setOnline(server === "connected");
+    if (server !== "connected") setSince(Date.now());
+  }
+  if (server === "connecting") {
+    return (
+      <p className="online__note loading-inline" role="status">
+        <span className="loading-inline__dot" aria-hidden />
+        Connecting to the server…
+      </p>
+    );
+  }
+  if (server === "waking" || (server === "connected" && waited)) {
+    return <WaitPanel kind="server" server={server} look={look} compact note={WAKING} onFinished={finished} since={since} />;
+  }
+  return null;
 }
 
 /** The server can't be reached: the page keeps trying, and the player can try at once or play on one screen. */
