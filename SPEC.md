@@ -501,9 +501,20 @@ this by itself). Check the changed parts there, then merge.
 
 ### Releasing to players
 
-Merging does **not** update the live game. A developer releases by hand
-(proposed: a "Release" button in GitHub Actions, with automatic live deploys
-turned off in both services):
+**Until the public launch (decided 16 December 2026): merging updates the live
+game.** Both services deploy by themselves from `main`, which is simplest while
+only we and friends play. What it costs:
+
+- The two deploys don't finish together. If `shared/` changed, a page and server
+  of different versions meet for a few minutes, and players are asked to reload.
+- The server restarts, so online games are interrupted. They come back from the
+  players' browsers (6.5), but a change to the rules or saved data may end them.
+  Don't merge during a game.
+- If one deploy fails, the versions can stay different: check both after a merge.
+
+**From the public launch:** merging does **not** update the live game. A
+developer releases by hand (proposed: a "Release" button in GitHub Actions, with
+automatic live deploys turned off in both services):
 
 1. Choose the minutes and write the message, including what is new.
 2. Players online see the message with a countdown.
