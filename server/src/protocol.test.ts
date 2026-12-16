@@ -16,7 +16,7 @@ const room: Room = {
   maxPlayers: 4,
   seats: [{ id: "p1", name: "Ana", color: "#e53935" }],
   hostId: "p1",
-  settings: { startingCash: 1500, auctions: true, doubleRentOnFullSet: true, holidayPot: false, collectRentInJail: true },
+  settings: { startingCash: 1500, auctions: true, doubleRentOnFullSet: true, holidayPot: false, collectRentInJail: true, themeId: "general" },
   started: false,
   away: [],
 };

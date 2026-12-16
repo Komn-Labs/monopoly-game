@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from "react";
 import { HOTEL, type Player, type PropertyState, type Tile as TileData } from "@game/shared";
+import type { TileEffectKind } from "../game/effects.js";
 import type { Heading } from "../game/policeVan.js";
 import { tilePlacement } from "./layout.js";
 import { HotelIcon, HouseIcon } from "./BuildingIcons.js";
@@ -13,6 +14,8 @@ interface TileProps {
   tile: TileData;
   /** Players standing on this tile. */
   players: Player[];
+  /** False when the pieces are drawn over the board instead (Pieces.tsx). */
+  showTokens?: boolean;
   currentPlayerId?: string;
   /** The player who owns this tile, if anyone. */
   owner?: Player;
@@ -24,14 +27,17 @@ interface TileProps {
   van?: { heading: Heading; carrying?: Player };
   /** Its colour set was just completed: it shines once. */
   newSet?: boolean;
+  /** Something that just happened here; a new id starts its animation again. */
+  effect?: { id: number; how: TileEffectKind };
 }
 
-export function Tile({ tile, players, currentPlayerId, owner, property, onClick, van, newSet = false }: TileProps) {
+export function Tile({ tile, players, showTokens = true, currentPlayerId, owner, property, onClick, van, newSet = false, effect }: TileProps) {
   const { row, col, side } = tilePlacement(tile.index);
   const icon = tileIcon(tile);
   const mortgaged = property?.mortgaged ?? false;
   const caption = mortgaged ? "Mortgaged" : tileCaption(tile);
   const buildings = property?.buildings ?? 0;
+  const built = effect?.how === "built" ? effect : undefined;
   const status = owner ? propertyStatus(property) : null;
   const label = jailLabel(tile, players) ?? (owner ? `${tile.name}, owned by ${owner.name}${status ? `, ${status}` : ""}` : tile.name);
 
@@ -45,7 +51,7 @@ export function Tile({ tile, players, currentPlayerId, owner, property, onClick,
     ? { role: "button", tabIndex: 0, "aria-label": label, onClick: () => onClick(tile.index), onKeyDown }
     : {};
   const tokens = (list: Player[]) =>
-    list.map((p) => (
+    (showTokens ? list : []).map((p) => (
       <PlayerToken
         key={p.id}
         color={p.color}
@@ -59,6 +65,8 @@ export function Tile({ tile, players, currentPlayerId, owner, property, onClick,
       className={`tile tile--${side} tile--${tile.type} ${onClick ? "tile--clickable" : ""} ${mortgaged ? "tile--mortgaged" : ""} ${newSet ? "tile--new-set" : ""}`}
       style={{ gridRow: row, gridColumn: col }}
       title={label}
+      // Money paid into the Holiday pot flies here.
+      data-money={tile.type === "holiday" ? "pot" : undefined}
       {...button}
     >
       {tile.type === "jail" ? (
@@ -77,9 +85,13 @@ export function Tile({ tile, players, currentPlayerId, owner, property, onClick,
           {tile.type === "property" && (
             <div className="tile__strip" style={{ background: GROUP_COLORS[tile.group] }}>
               {buildings >= HOTEL ? (
-                <HotelIcon />
+                <HotelIcon key={built?.id} className={`tile__hotel ${built ? "building--new" : ""}`} />
               ) : (
-                Array.from({ length: buildings }, (_, i) => <HouseIcon key={i} />)
+                Array.from({ length: buildings }, (_, i) => {
+                  // The house just built is the last one: it drops in.
+                  const isNew = built !== undefined && i === buildings - 1;
+                  return <HouseIcon key={isNew ? `new${built.id}` : i} className={`tile__house ${isNew ? "building--new" : ""}`} />;
+                })
               )}
             </div>
           )}
@@ -88,10 +100,11 @@ export function Tile({ tile, players, currentPlayerId, owner, property, onClick,
             <span className="tile__name">{tile.name}</span>
             {caption && <span className={`tile__caption ${mortgaged ? "tile__caption--mortgaged" : ""}`}>{caption}</span>}
           </div>
-          {players.length > 0 && <div className="tile__tokens">{tokens(players)}</div>}
+          {showTokens && players.length > 0 && <div className="tile__tokens">{tokens(players)}</div>}
         </>
       )}
       {owner && <span className="tile__owner" style={{ background: owner.color }} aria-hidden />}
+      {effect && <span key={effect.id} className={`tile__effect tile__effect--${effect.how}`} aria-hidden />}
       {van && <PoliceVan heading={van.heading} carrying={van.carrying} />}
     </div>
   );

@@ -79,7 +79,7 @@ Entry points (all exported from `@game/shared`):
 GameState
 ├── status               "playing" | "finished"
 ├── settings             starting cash, max players, auctions, doubleRentOnFullSet,
-│                        holidayPot, collectRentInJail
+│                        holidayPot, collectRentInJail, themeId (how it looks; no rule reads it)
 ├── players[]            id, name, color, cash (never below 0),
 │                        position (0–39), inJail, jailTurns (failed rolls, 0–2; 3 while the fine is owed),
 │                        jailCards (decks the held cards came from), bankrupt
@@ -320,6 +320,16 @@ simulation test checks this after every action.
 | `JailControls.tsx` | A jailed player's choices, in place of the plain buttons |
 | `viewer.ts` | Which player this screen plays (`me`: null on one screen, meaning every player; one seat online; `NOBODY` for a watcher) and `actsAs`, which decides whose buttons show |
 
+**Themes.** `settings.themeId` says how a game looks (`THEMES` in
+`shared/src/themes.ts`). It travels with the other settings, so every browser in a
+room shows the same one; no rule reads it. `themes/ThemeRoot.tsx` puts it on the
+page: `data-theme` on the root element, for the theme's style sheet, and
+`useLook()` for its pictures. General has no pictures of its own, so `useLook()` is
+null and a component draws what it always drew. In a theme with pictures, the
+pieces stand over the board (`board/Pieces.tsx`, placed by `board/standing.ts`)
+instead of inside the tiles, and `TileCard` draws `PlaceCard`. How to add a theme:
+[THEMES.md](THEMES.md), section 7.
+
 `client/src/route.ts` reads the address (no router library): `/` is the home
 page, `/local` the one-screen game (`/?seed=…` still opens it), `/room/CODE`
 a room's invite link. `App.tsx` opens the one-screen game for `/local` and online play
@@ -515,6 +525,8 @@ server sleeps) to down, by time alone.
   the hook and CI don't run it.
 - `shared/src/simulation.test.ts` runs the standard games and three full games
   inside `npm test`, plus tests of the checker itself.
+- `npm run check:browser` plays a real game on the real page (`--theme city` in the
+  Model city theme); `check:pr` and CI run it in both themes.
 - Every rule has been checked by breaking it on purpose and seeing tests fail.
 
 ## Known gaps (planned)

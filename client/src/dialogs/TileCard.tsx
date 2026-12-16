@@ -2,6 +2,8 @@ import type { GameSettings, OwnableTile } from "@game/shared";
 import { GROUP_COLORS } from "../board/theme.js";
 import { TileGlyph } from "../board/TileIcons.js";
 import { formatMoney } from "../game/format.js";
+import { useLook } from "../themes/ThemeRoot.js";
+import { PlaceCard } from "./PlaceCard.js";
 import { rentRows, tileFootnote } from "./tileInfo.js";
 
 const KIND_LABELS: Record<OwnableTile["type"], string> = {
@@ -23,10 +25,16 @@ interface TileCardProps {
   titleId?: string;
   /** The rent row that applies now (see `currentRentRow`), highlighted. */
   currentRow?: number | null;
+  /** The tile is mortgaged: a theme's card shows it turned over. */
+  mortgaged?: boolean;
 }
 
 /** A tile's card: name, group colour, price and rent table. */
-export function TileCard({ tile, settings, titleId, currentRow = null }: TileCardProps) {
+export function TileCard({ tile, settings, titleId, currentRow = null, mortgaged = false }: TileCardProps) {
+  const look = useLook();
+  const scene = look?.scene(tile);
+  if (scene) return <PlaceCard tile={tile} settings={settings} titleId={titleId} currentRow={currentRow} mortgaged={mortgaged} scene={scene} />;
+
   const groupColor = tile.type === "property" ? GROUP_COLORS[tile.group] : null;
   const icon = tile.type === "property" ? null : <TileGlyph tile={tile} />;
   const footnote = tileFootnote(tile);

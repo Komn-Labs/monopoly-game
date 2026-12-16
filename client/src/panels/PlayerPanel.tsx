@@ -93,13 +93,14 @@ function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge, conne
       aria-current={current ? "step" : undefined}
     >
       <div className="player__head">
-        <PlayerToken color={player.color} className="player__token" />
+        <PlayerToken color={player.color} className="player__token" up={current} />
         <span className="player__name">{player.name}</span>
         {connection && <ConnectionIcon name={player.name} />}
         {current && <span className="player__turn">{view.status === "finished" ? "Winner" : "Turn"}</span>}
         {/* A new key on each press restarts the flash. */}
         <span
           key={nudge}
+          data-money={player.id}
           className={`player__cash ${money < 0 ? "player__cash--negative" : ""} ${nudge > 0 ? "player__cash--nudge" : ""}`}
         >
           {change && (

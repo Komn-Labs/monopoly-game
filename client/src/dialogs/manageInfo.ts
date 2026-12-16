@@ -58,7 +58,7 @@ export interface ManageGroup {
   rows: ManageRow[];
 }
 
-const GROUP_NAMES: Record<ColorGroup, string> = {
+export const GROUP_NAMES: Record<ColorGroup, string> = {
   brown: "Brown",
   lightBlue: "Light blue",
   pink: "Pink",

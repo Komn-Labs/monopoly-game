@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { BOARD, CARDS, DECK_NAMES, getPlayer, type GameState } from "@game/shared";
 import { TileGlyph } from "../board/TileIcons.js";
+import { useLook } from "../themes/ThemeRoot.js";
 import type { DrawnCard } from "../game/usePlayback.js";
 import { PlayerToken } from "../board/PlayerToken.js";
 
@@ -25,6 +26,7 @@ export function CardPopup({ card, view, autoMs, onDismiss, escapeCloses = true }
     return () => window.removeEventListener("keydown", onKey);
   }, [onDismiss, escapeCloses]);
 
+  const look = useLook();
   const player = getPlayer(view, card.playerId);
   const text = CARDS[card.deck][card.cardId]?.text ?? "";
   const deckName = DECK_NAMES[card.deck];
@@ -43,6 +45,7 @@ export function CardPopup({ card, view, autoMs, onDismiss, escapeCloses = true }
           </p>
         )}
         <div className={`game-card game-card--${card.deck}`}>
+          {look && <img className="game-card__scene" src={look.cardScene(card.deck, card.cardId)} alt="" />}
           <h2 className="game-card__deck" id="card-popup-title">
             {icon} 
             {deckName}

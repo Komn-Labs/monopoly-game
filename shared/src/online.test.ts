@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyAction, availableActions } from "./applyAction.js";
 import { isTurnActionType, type GameAction } from "./actions.js";
 import { DEFAULT_SETTINGS, STARTING_CASH_CHOICES } from "./config.js";
+import { THEMES } from "./themes.js";
 import { applyMove, gameStartProblem, isSettingsChange, onlineSettingsProblem, startOnlineGame } from "./online.js";
 import type { GameStart, Move } from "./protocol.js";
 import { seedRng } from "./rng.js";
@@ -103,6 +104,8 @@ describe("settings sent to start a game", () => {
     expect(onlineSettingsProblem({ maxPlayers: 2 })).toBeNull();
     for (const startingCash of [1, 1499, 2500, 1e300, Infinity, NaN]) expect(onlineSettingsProblem({ startingCash })).toMatch(/cash/i);
     for (const maxPlayers of [1, 7, 2.5, NaN]) expect(onlineSettingsProblem({ maxPlayers })).toMatch(/players/i);
+    for (const { id } of THEMES) expect(onlineSettingsProblem({ themeId: id })).toBeNull();
+    expect(onlineSettingsProblem({ themeId: "nope" } as never)).toMatch(/theme/i);
     expect(onlineSettingsProblem({ auctions: "yes" } as never)).not.toBeNull();
     // A one-screen game may start with any cash above 0; a game started online may not.
     expect(gameStartProblem({ ...start, settings: { startingCash: 1234 } })).toMatch(/cash/i);

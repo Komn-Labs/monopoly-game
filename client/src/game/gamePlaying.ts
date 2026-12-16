@@ -6,6 +6,8 @@
 import type { ChatMessage, DiceRoll, GameAction, GameState, PlayerId, TurnActionType } from "@game/shared";
 import type { LogEntry } from "./log.js";
 import type { DrawnCard } from "./usePlayback.js";
+import type { Effect } from "./effects.js";
+import type { Tumble } from "./diceTumble.js";
 import type { VanState } from "./policeVan.js";
 import type { Viewer } from "./viewer.js";
 
@@ -21,6 +23,8 @@ export interface GamePlaying {
   view: GameState;
   dice: DiceRoll;
   rolling: boolean;
+  /** How each die is moving while they roll. */
+  tumble: Tumble | null;
   /** Events are playing: no actions until they finish. */
   busy: boolean;
   /** Turn actions (roll, buy, …) the current player can take now (none while busy). */
@@ -42,6 +46,8 @@ export interface GamePlaying {
   card: DrawnCard | null;
   /** The police van, while it fetches a player from the Go to Jail tile. */
   van: VanState | null;
+  /** Money in flight and tiles just bought, built on and so on. */
+  effects: Effect[];
   dismissCard: () => void;
   /** How trade offers just ended, as sentences; cleared by a new offer or when the turn passes. */
   news: string[];

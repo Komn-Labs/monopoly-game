@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 16 December 2026.* **65 of 74 steps done.**
+*Updated 16 December 2026.* **67 of 91 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -203,7 +203,21 @@ How we get from today's board demo to a finished online multiplayer game.
   screen with Try again; a lost connection during a game or in the waiting
   room a banner (the seat is kept). A player taken out of the game is told
   why, and can watch on or leave. A crash anywhere shows a page with Reload.
-  **Next: Phase 8, 8.1 Name and branding.**
+- 🎨 **Phase 8, Polish**: 2 of 7. **8.0** done (tokens and tile icons).
+  **8.2** done (taken before 8.1, which waits for the game's name): money
+  flies from the payer to the receiver, and a tile shows when it is bought,
+  built on, sold from, mortgaged or drawn from.
+  **Next: 8.4 Phones and tablets** (Ravimal).
+- 🎸 **Phase 10, Theme boards**: started, 0 of 8. A game has a theme now: the
+  host picks it in the waiting room (or the players on the setup screen), and
+  the board, pieces, houses and cards change for everyone. There are two: **General**, the look
+  the game always had, and **Model city** (Phase 11). Next is **Last Encore**, a
+  rock world tour ([docs/THEMES.md](docs/THEMES.md)). 10.1 and the rest of 10.2
+  can start now.
+- 🏙️ **Phase 11, Model city look**: 1 of 9. **11.2** done, and parts of 11.1,
+  11.3, 11.4 and 11.5 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
+  them): 3D characters, houses and hotels, the new property card and picture
+  cards, all in the Model city theme. **Next: 11.3.**
 - 🚀 **Phase 9, Launch**: 2 of 5. **9.1** done early (before Phase 8): the
   page and the server are hosted apart (page on Cloudflare Pages, server on
   Render), set by `VITE_GAME_SERVER_URL` and `CLIENT_ORIGIN`; a sleeping
@@ -217,7 +231,8 @@ How we get from today's board demo to a finished online multiplayer game.
   two-browser trading check.)
 
 **What you see in the browser today:** a setup screen where you choose 2–6
-players (names and colours), then a hot-seat game played by the real rules:
+players (names and colours) and a theme, General or Model city, then a hot-seat
+game played by the real rules:
 rolling, moving, buying, rent, tax, cards and jail, with one button per allowed
 action. Declining a tile opens an auction (see below). A panel beside the board
 shows every player's cash (with a brief "+$200" / "−$14" as it changes), their
@@ -283,8 +298,12 @@ with Play again, Change players and Look at the board.
 | 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
 | 7 | Lobby and room screens | M | 6 / 6 ✅ | Join a game from a link |
-| 8 | Polish | M | 1 / 7 | Looks and feels finished |
+| 8 | Polish | M | 2 / 7 | Looks and feels finished |
 | 9 | Launch | S | 2 / 5 | Live on the internet |
+| 10 | Theme boards | L | 0 / 8 | Choose a themed board |
+| 11 | Model city look | L | 1 / 9 | The approved new design, as a theme |
+
+Phase 11 comes before 8.4, 8.5, 8.6 and 10.3: they work on the pages it rebuilds.
 
 ---
 
@@ -1857,19 +1876,37 @@ with Play again, Change players and Look at the board.
 - [ ] **8.1 Name and branding**
   - Build: final game name, logo, colours and board theme; replace "Board Game".
   - Achieve: our own look, nothing copied from other games.
-- [ ] **8.2 Animations**
+- [x] **8.2 Animations**
   - Build: money changes, buying, cards, building.
-  - Achieve: every important event has clear visual feedback.
+  - How, as built: screen only. `client/src/game/effects.ts` (pure, tested)
+    says what each event looks like: money in flight for every `payment`, and
+    a tile effect for buying (also at auction, by trade or from a bankrupt
+    player), building, selling, mortgaging, paying off and drawing a card.
+    `usePlayback` holds each effect for 1.2 s without pausing the game, so
+    local and online games both have them and nothing replays after a
+    refresh. `game/MoneyLayer.tsx` flies the money between the elements
+    marked `data-money` (each player's cash, the title for the bank, the
+    Holiday tile for the pot). The tile layers and the building that drops in
+    are CSS in `client/src/effects.css`, kept apart from `styles.css` while
+    8.4 changes that file. With reduced motion no money flies and a tile gets
+    a still outline.
+    Lying still the dice are flat, showing only the top; while they roll they
+    are CSS cubes (`game/Dice.tsx`). Each turns its own random way for its
+    own random time, 1 to 3 s, never both the same way (`game/diceTumble.ts`),
+    and slows onto the number.
+  - Achieve: ✓ tests for every effect and for the board (both fail when the
+    rule is broken); checked in a real browser mid-animation, with no console
+    errors; `check:pr` passes.
 - [ ] **8.3 Sound**
   - Build: dice, money and turn sounds, with a mute button.
   - Achieve: sound helps and can be switched off.
-- [ ] **8.4 Phones and tablets**
+- [ ] **8.4 Phones and tablets** (after 11.9)
   - Build: a layout for small screens.
   - Achieve: a full game is playable on a phone.
-- [ ] **8.5 Accessibility**
+- [ ] **8.5 Accessibility** (after 11.9)
   - Build: keyboard controls, screen-reader labels, good contrast, reduced motion.
   - Achieve: the game can be played with the keyboard only.
-- [ ] **8.6 Speed**
+- [ ] **8.6 Speed** (after 11.9)
   - Build: check load time and smoothness; fix slow spots.
   - Achieve: fast loading and smooth animation on a mid-range phone.
 
@@ -1932,6 +1969,103 @@ with Play again, Change players and Look at the board.
 
 **Phase done when:**
 - [ ] 🚀 Anyone with the link can play a full game online.
+
+## Phase 10: Theme boards · L
+
+**Goal:** the host picks a themed board; the rules are the same on every one.
+**Plan:** [docs/THEMES.md](docs/THEMES.md) (names, card texts, colours, who
+does what). It doesn't wait for Phase 9.
+
+- [ ] **10.1 Design sheet** (Prabashana; #110)
+  - Build: a mock-up page of the whole board, a tile card, a drawn card, the
+    dice and the pieces, from sections 4 to 6.
+  - Achieve: the team agrees on the look and the names.
+- [ ] **10.2 Themes in the engine** (Gaya; #111)
+  - Build: a game knows its theme; tile names and card texts come from it.
+  - How: `themeId` in the settings, `shared/src/themes/`, a `tileName` helper
+    for the engine's messages. The saved-game version goes up.
+  - So far: `themeId`, checked by the engine and the server. Left: the words.
+  - Achieve: tests show every theme has all 40 names and 32 cards; a General
+    game reads as it does today.
+- [ ] **10.3 Themes on the screen** (Ravimal, after 8.4 and 10.2; #112)
+  - Build: colours, icons, dice, pieces and the centre come from the theme.
+  - How: turn the fixed colours in `client/src/styles.css` into CSS variables.
+  - Achieve: General looks the same as before, checked with screenshots.
+- [ ] **10.4 Choosing a theme** (Ravimal; #113)
+  - Build: a picker with a preview on the setup screen and in the waiting room.
+  - How: one more room setting (`room:settings`), set by the host.
+  - So far: all of this. Left: the theme in the home page's list of public rooms.
+  - Achieve: everyone in a room sees the host's choice before the game starts.
+- [ ] **10.5 Last Encore: words** (Prabashana; #114)
+  - Build: sections 4 and 5 in `shared/src/themes/`.
+  - Achieve: a whole game shows no General name anywhere, the log included.
+- [ ] **10.6 Last Encore: board** (Prabashana; #115)
+  - Build: colours, logo, centre art, tile cards and card backs.
+  - Achieve: it matches the design sheet and every tile is readable.
+- [ ] **10.7 Last Encore: dice, pieces, icons** (Prabashana; #116)
+  - Build: the dice colours, 8 pieces and the icons in section 6, as SVG files.
+  - Achieve: every piece can be told apart on the board.
+- [ ] **10.8 Playtest** (everyone; #117)
+  - Build: whole games on a computer and a phone, one of them online with 4
+    players; fix what they show.
+  - Achieve: **Last Encore is finished.** A later theme needs only its words
+    and pictures.
+
+**Phase done when:**
+- [ ] A host picks Last Encore and a whole online game is played on it, with no
+  General name or picture left.
+
+## Phase 11: Model city look · L
+
+**Goal:** the Model city theme looks like the design the owner approved on 16
+December 2026, on every page. General stays as it is.
+**Plan:** [docs/MODEL-CITY.md](docs/MODEL-CITY.md) (what was decided, what each
+step holds, what to watch out for). The rules don't change.
+
+It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
+
+- [ ] **11.1 Pictures, fonts and colours** · S (#119)
+  - Build: the pictures and fonts in the project; colours and buttons as CSS
+    variables in `client/src/themes/city/`.
+  - Achieve: a test finds every picture; General looks as it did before.
+  - So far: all but the pictures of the lobby pages.
+- [x] **11.2 Pieces and buildings on the board** · M (#120)
+  - Build: 3D coins and characters, the new house and hotel, and the rules for
+    several pieces on one tile.
+  - Achieve: one to six pieces can be told apart on every kind of tile; four
+    houses fit a strip on every side of the board.
+- [ ] **11.3 The game screen** · M (#121)
+  - Build: chat, players, properties and the middle of the board; the coin flip
+    when the turn passes.
+  - Achieve: your turn, waiting, jail, owing, lost connection and after
+    bankruptcy all match the design.
+- [ ] **11.4 The property card, buying and auctions** · M (#122)
+  - Build: the new card, 260 by 458 px, with its buttons beside it; the Buy and
+    auction windows.
+  - Achieve: every amount on the 28 cards equals the engine's; the card is the
+    same size on every screen.
+- [ ] **11.5 Cards that open and close together** · M (#123)
+  - Build: picture cards for Surprise, Treasure, tax and paying rent, with no OK
+    button; the dice roll for the same time in every browser.
+  - Achieve: a test shows two browsers open and close each card at the same time,
+    also with reduced motion.
+- [ ] **11.6 Trades, offers and questions** · S (#124)
+  - Build: the trade and offer windows; our own windows instead of the browser's
+    question boxes.
+  - Achieve: no `window.confirm` is left.
+- [ ] **11.7 Lobby pages** · M (#125)
+  - Build: home, waiting room, invite, messages and the one-screen setup.
+  - Achieve: two browsers create, join and start a room as before, in the new look.
+- [ ] **11.8 Results** · S (#126)
+  - Build: the results page.
+  - Achieve: a win, a last place and a turn limit all match the design.
+- [ ] **11.9 Clean up and playtest** · S (#127)
+  - Build: remove styles no theme uses; play whole games.
+  - Achieve: the owner plays one game on one screen and one online, and signs the
+    look off.
+
+**Phase done when:**
+- [ ] In Model city no page shows General's look, and `check:pr` passes.
 
 ## Later ideas
 

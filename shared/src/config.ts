@@ -1,4 +1,6 @@
-/** A game's house rules. Online, the room's host chooses them before the start (step 7.4). */
+import type { ThemeId } from "./themes.js";
+
+/** A game's house rules and its theme. Online, the room's host chooses them before the start (step 7.4). */
 export interface GameSettings {
   maxPlayers: number;
   startingCash: number;
@@ -10,6 +12,8 @@ export interface GameSettings {
   holidayPot: boolean;
   /** Players in jail still collect rent. */
   collectRentInJail: boolean;
+  /** How the game looks (themes.ts). No rule reads it. */
+  themeId: ThemeId;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -19,9 +23,10 @@ export const DEFAULT_SETTINGS: GameSettings = {
   doubleRentOnFullSet: true,
   holidayPot: false,
   collectRentInJail: true,
+  themeId: "general",
 };
 
-/** A room's house rules: the settings without the room's size, which the room keeps itself (`Room.maxPlayers`). */
+/** A room's house rules and theme: the settings without the room's size, which the room keeps itself (`Room.maxPlayers`). */
 export type RoomRules = Omit<GameSettings, "maxPlayers">;
 
 /**
