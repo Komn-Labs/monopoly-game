@@ -10,6 +10,7 @@ import { TileDetails } from "../dialogs/TileDetails.js";
 import { TradeDialog } from "../dialogs/TradeDialog.js";
 import { canOfferTrade } from "../dialogs/tradeInfo.js";
 import { Dice } from "../game/Dice.js";
+import { MoneyLayer } from "../game/MoneyLayer.js";
 import { ActionBar } from "../game/ActionBar.js";
 import { AUCTION_MS, CARD_MS } from "../game/usePlayback.js";
 import type { GamePlaying } from "../game/gamePlaying.js";
@@ -28,7 +29,7 @@ import { removalToShow } from "../game/problems.js";
 
 export function GameScreen({ game }: { game: GamePlaying }) {
   const connected = useServerConnected();
-  const { state, view, dice, rolling, busy, error, seed, card, van, dismissCard, news, dismissNews } = game;
+  const { state, view, dice, rolling, tumble, busy, error, seed, card, van, effects, dismissCard, news, dismissNews } = game;
   const { me, act, leaveGame, endCelebration, looking, lookAt } = game;
   // Whether this screen plays the player whose turn it is (on one screen, always).
   const myTurn = actsAs(me, getCurrentPlayer(state).id);
@@ -122,8 +123,12 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         onTileClick={setDetailsTile}
         van={van}
         newSets={newSets}
+        effects={effects}
       >
-        <h1 className="board__title">Board Game</h1>
+        {/* Money paid to or by the bank flies to and from the title. */}
+        <h1 className="board__title" data-money="bank">
+          Board Game
+        </h1>
 
         {current && (
           <p className="turn">
@@ -135,7 +140,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           </p>
         )}
 
-        <Dice dice={dice} rolling={rolling} />
+        <Dice dice={dice} tumble={tumble} />
 
         <ActionBar
           state={state}
@@ -295,6 +300,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         {/* The game log is kept (and saved) but shown only on the results page. */}
         {current && <PropertiesPanel view={view} player={current} busy={busy} newSets={newSets} onTileClick={setDetailsTile} />}
       </aside>
+      <MoneyLayer effects={effects} />
     </main>
   );
 }

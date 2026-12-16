@@ -1,22 +1,22 @@
 /**
  * Plays the engine's events on a separate "view" of the game: dice shake,
  * tile-by-tile moves, the police van, cards that wait to be read, cash
- * changes. The engine's state stays the truth; when a move's events are
+ * changes, and the short effects of `effects.ts`. The engine's state stays the truth; when a move's events are
  * played, the view becomes that state. Moves are played one after another, in
  * the order they are given, so an online game can hand them over as they
  * arrive. Used by the local and the online game alike.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { rollDice, type CardDeck, type DiceRoll, type GameEvent, type GameState } from "@game/shared";
+import type { CardDeck, DiceRoll, GameEvent, GameState } from "@game/shared";
 import { newsAfter } from "../dialogs/offerInfo.js";
+import { randomTumble, tumbleMs, type Tumble } from "./diceTumble.js";
+import { EFFECT_MS, effectsOf, type Effect } from "./effects.js";
 import { applyEventToView, hopPath, viewDifferences, withPosition } from "./eventQueue.js";
 import { addToLog, logEntry, type LogEntry } from "./log.js";
 import { startPause, type Pause } from "./pause.js";
 import { vanRoute, type VanState } from "./policeVan.js";
 import { playFanfare, startSiren } from "./sound.js";
 
-const ROLL_MS = 600;
-const FLICKER_MS = 80;
 const STEP_MS = 160;
 /** Long moves (cards sending you across the board) hop faster, to take at most this long. */
 const MAX_MOVE_MS = 2400;
@@ -84,6 +84,8 @@ export interface Playback {
   view: GameState | null;
   dice: DiceRoll;
   rolling: boolean;
+  /** How each die is moving while they roll. */
+  tumble: Tumble | null;
   /** Events are playing (or waiting to): no actions until they finish. */
   busy: boolean;
   log: LogEntry[];
@@ -91,6 +93,8 @@ export interface Playback {
   card: DrawnCard | null;
   /** The police van, while it fetches a player from the Go to Jail tile. */
   van: VanState | null;
+  /** Money in flight and tiles just bought, built on and so on; each goes by itself. */
+  effects: Effect[];
   /** How trade offers just ended, as sentences; cleared by a new offer or when the turn passes. */
   news: string[];
   /** The game has just been won here: celebrate (not after a refresh). */
@@ -109,12 +113,13 @@ export interface Playback {
 export function usePlayback(initialState: GameState | null, initialLog: () => LogEntry[]): Playback {
   const [view, setView] = useState<GameState | null>(initialState);
   const [dice, setDice] = useState<DiceRoll>(initialState?.turn.lastRoll ?? [1, 1]);
-  const [rolling, setRolling] = useState(false);
+  const [tumble, setTumble] = useState<Tumble | null>(null);
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<LogEntry[]>(initialLog);
   const [card, setCard] = useState<DrawnCard | null>(null);
   const [van, setVan] = useState<VanState | null>(null);
   const [news, setNews] = useState<string[]>([]);
+  const [effects, setEffects] = useState<Effect[]>([]);
   const [celebrate, setCelebrate] = useState(false);
 
   // `playback` changes whenever playback must stop (a reset, the page closed); a running loop then exits.
@@ -123,11 +128,32 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
   const running = useRef(false);
   const logId = useRef(Math.max(0, ...log.map((entry) => entry.id)));
   const cardPause = useRef<Pause | null>(null);
+  const effectId = useRef(0);
+  const effectTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
+
+  const clearEffects = useCallback(() => {
+    effectTimers.current.forEach(clearTimeout);
+    effectTimers.current.clear();
+    setEffects([]);
+  }, []);
+
+  /** Show an event's effects for a moment; playback doesn't wait for them. */
+  const showEffects = useCallback((event: GameEvent, shown: GameState) => {
+    const added = effectsOf(event, shown).map((effect) => ({ ...effect, id: ++effectId.current }));
+    if (added.length === 0) return;
+    setEffects((old) => [...old, ...added]);
+    const timer = setTimeout(() => {
+      effectTimers.current.delete(timer);
+      setEffects((old) => old.filter((effect) => !added.includes(effect)));
+    }, EFFECT_MS);
+    effectTimers.current.add(timer);
+  }, []);
 
   useEffect(
     () => () => {
       playback.current++;
       cardPause.current?.dismiss();
+      effectTimers.current.forEach(clearTimeout);
     },
     [],
   );
@@ -147,13 +173,13 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
 
       for (const event of events) {
         if (event.type === "diceRolled" && !reduceMotion) {
-          setRolling(true);
-          for (let t = 0; t < ROLL_MS; t += FLICKER_MS) {
-            setDice(rollDice()); // just for show: the real dice come from the engine
-            await wait(FLICKER_MS);
-            if (stopped()) return false;
-          }
-          setRolling(false);
+          // The dice are turned to the roll as they start, so they slow down onto it.
+          setDice(event.dice);
+          const roll = randomTumble();
+          setTumble(roll);
+          await wait(tumbleMs(roll));
+          if (stopped()) return false;
+          setTumble(null);
         }
         if (event.type === "diceRolled") setDice(event.dice);
 
@@ -175,6 +201,7 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
         }
 
         addLog(event, shown);
+        showEffects(event, shown);
         shown = applyEventToView(shown, event);
         setVan(null);
         setView(shown);
@@ -198,7 +225,7 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
       setView(after);
       return true;
     },
-    [addLog],
+    [addLog, showEffects],
   );
 
   /** Plays the queued moves one by one until none are left. */
@@ -237,14 +264,15 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
     setCard(null);
     setVan(null);
     setNews([]);
+    clearEffects();
     setCelebrate(false);
     setView(state);
     setDice(state?.turn.lastRoll ?? [1, 1]);
-    setRolling(false);
+    setTumble(null);
     setBusy(false);
     logId.current = Math.max(0, ...fresh.map((entry) => entry.id));
     setLog(fresh);
-  }, []);
+  }, [clearEffects]);
 
   const isBusy = useCallback(() => running.current, []);
   const dismissCard = useCallback(() => cardPause.current?.dismiss(), []);
@@ -254,11 +282,13 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
   return {
     view,
     dice,
-    rolling,
+    rolling: tumble !== null,
+    tumble,
     busy,
     log,
     card,
     van,
+    effects,
     news,
     celebrate,
     dismissCard,

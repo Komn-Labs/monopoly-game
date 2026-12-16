@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 12 December 2026.* **64 of 74 steps done.**
+*Updated 12 December 2026.* **65 of 74 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -203,7 +203,11 @@ How we get from today's board demo to a finished online multiplayer game.
   screen with Try again; a lost connection during a game or in the waiting
   room a banner (the seat is kept). A player taken out of the game is told
   why, and can watch on or leave. A crash anywhere shows a page with Reload.
-  **Next: Phase 8, 8.1 Name and branding.**
+- 🎨 **Phase 8, Polish**: 2 of 7. **8.0** done (tokens and tile icons).
+  **8.2** done (taken before 8.1, which waits for the game's name): money
+  flies from the payer to the receiver, and a tile shows when it is bought,
+  built on, sold from, mortgaged or drawn from.
+  **Next: 8.4 Phones and tablets** (Ravimal).
 - 🚀 **Phase 9, Launch**: 1 of 5. **9.1** done early (before Phase 8): the
   page and the server are hosted apart (page on Cloudflare Pages, server on
   Render), set by `VITE_GAME_SERVER_URL` and `CLIENT_ORIGIN`; a sleeping
@@ -279,7 +283,7 @@ with Play again, Change players and Look at the board.
 | 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
 | 7 | Lobby and room screens | M | 6 / 6 ✅ | Join a game from a link |
-| 8 | Polish | M | 1 / 7 | Looks and feels finished |
+| 8 | Polish | M | 2 / 7 | Looks and feels finished |
 | 9 | Launch | S | 1 / 5 | Live on the internet |
 
 ---
@@ -1853,9 +1857,27 @@ with Play again, Change players and Look at the board.
 - [ ] **8.1 Name and branding**
   - Build: final game name, logo, colours and board theme; replace "Board Game".
   - Achieve: our own look, nothing copied from other games.
-- [ ] **8.2 Animations**
+- [x] **8.2 Animations**
   - Build: money changes, buying, cards, building.
-  - Achieve: every important event has clear visual feedback.
+  - How, as built: screen only. `client/src/game/effects.ts` (pure, tested)
+    says what each event looks like: money in flight for every `payment`, and
+    a tile effect for buying (also at auction, by trade or from a bankrupt
+    player), building, selling, mortgaging, paying off and drawing a card.
+    `usePlayback` holds each effect for 1.2 s without pausing the game, so
+    local and online games both have them and nothing replays after a
+    refresh. `game/MoneyLayer.tsx` flies the money between the elements
+    marked `data-money` (each player's cash, the title for the bank, the
+    Holiday tile for the pot). The tile layers and the building that drops in
+    are CSS in `client/src/effects.css`, kept apart from `styles.css` while
+    8.4 changes that file. With reduced motion no money flies and a tile gets
+    a still outline.
+    Lying still the dice are flat, showing only the top; while they roll they
+    are CSS cubes (`game/Dice.tsx`). Each turns its own random way for its
+    own random time, 1 to 3 s, never both the same way (`game/diceTumble.ts`),
+    and slows onto the number.
+  - Achieve: ✓ tests for every effect and for the board (both fail when the
+    rule is broken); checked in a real browser mid-animation, with no console
+    errors; `check:pr` passes.
 - [ ] **8.3 Sound**
   - Build: dice, money and turn sounds, with a mute button.
   - Achieve: sound helps and can be switched off.

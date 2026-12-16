@@ -100,6 +100,7 @@ function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge, conne
         {/* A new key on each press restarts the flash. */}
         <span
           key={nudge}
+          data-money={player.id}
           className={`player__cash ${money < 0 ? "player__cash--negative" : ""} ${nudge > 0 ? "player__cash--nudge" : ""}`}
         >
           {change && (
