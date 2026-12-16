@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 16 December 2026.* **67 of 92 steps done.**
+*Updated 16 December 2026.* **68 of 92 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -221,11 +221,15 @@ How we get from today's board demo to a finished online multiplayer game.
   11.3, 11.4 and 11.5 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
   them): 3D characters, houses and hotels, the new property card and picture
   cards, all in the Model city theme. **Next: 11.3.**
-- 🚀 **Phase 9, Launch**: 1 of 5. **9.1** done early (before Phase 8): the
+- 🚀 **Phase 9, Launch**: 2 of 5. **9.1** done early (before Phase 8): the
   page and the server are hosted apart (page on Cloudflare Pages, server on
   Render), set by `VITE_GAME_SERVER_URL` and `CLIENT_ORIGIN`; a sleeping
   server gets a "waking up" note instead of an error, and a GitHub Actions
   ping keeps it awake in playing hours. How to deploy: README.
+  **9.2** done: the server is on Render. **9.3** is started: the page is live on
+  Cloudflare Pages (https://monopoly-game-9ht.pages.dev) and the server accepts
+  it; a game on two devices and waking a sleeping server are still to check.
+  Both deploy by themselves from `main` until the public launch (SPEC.md Part 2, E).
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
 
@@ -298,7 +302,7 @@ with Play again, Change players and Look at the board.
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
 | 7 | Lobby and room screens | M | 6 / 6 ✅ | Join a game from a link |
 | 8 | Polish | M | 3 / 8 | Looks and feels finished |
-| 9 | Launch | S | 1 / 5 | Live on the internet |
+| 9 | Launch | S | 2 / 5 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 | 11 | Model city look | L | 1 / 9 | The approved new design, as a theme |
 
@@ -1975,13 +1979,21 @@ Phase 11 comes before 8.4, 8.5, 8.6 and 10.3: they work on the pages it rebuilds
     server); a wrong `CLIENT_ORIGIN` shows the waking note with the page still
     usable, then recovers without a reload once fixed; a server that never
     answers shows "Can't reach" after 2 minutes, not before; no console errors.
-- [ ] **9.2 Host the server**
+- [x] **9.2 Host the server**
   - Build: deploy to Render (free web service; settings in SPEC.md Part 2, D);
     set `KEEP_AWAKE_URL` for the keep-awake ping.
-  - Achieve: the health check works at a public URL.
+  - Achieve: ✓ the health check works at a public URL:
+    https://monopoly-game-ndw8.onrender.com/health answers `{ ok, version }`.
 - [ ] **9.3 Host the client**
   - Build: deploy to Cloudflare Pages with `VITE_GAME_SERVER_URL` pointing at
     the server, from the same commit as the server.
+  - So far: https://monopoly-game-9ht.pages.dev loads, a room link opens
+    directly, the page has the server's address and game version, and the
+    server accepts the page's address. The project must be a Pages project, not
+    a Worker (README).
+  - Still to check: a game on two devices, joined from the room link; and after
+    the server has slept, the page says it is waking up, then connects without
+    a reload.
   - Achieve: the game loads from a public URL.
 - [ ] **9.4 Monitoring**
   - Build: server error logging and basic usage logs.
