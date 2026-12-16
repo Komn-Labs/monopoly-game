@@ -132,7 +132,8 @@ export function GameScreen({ game }: { game: GamePlaying }) {
 
         {current && (
           <p className="turn">
-            <PlayerToken color={current.color} className="turn__dot" />
+            {/* A new piece each turn, so a theme's coin flips when the turn passes. */}
+            <PlayerToken key={current.id} color={current.color} className="turn__dot" up />
             <span>
               <strong>{current.name}</strong>
               {view.status === "finished" ? " wins the game" : "’s turn"}

@@ -1,0 +1,898 @@
+/*
+ * The Model city theme (docs/MODEL-CITY.md): everything here is under
+ * :root[data-theme="city"], so General keeps styles.css as it is. The sizes of
+ * coins, pieces and the property card hold for any theme that has them.
+ */
+@font-face {
+  font-family: "Red Hat Display";
+  src: url("./fonts/red-hat-display-latin-wght-normal.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Red Hat Text";
+  src: url("./fonts/red-hat-text-latin-wght-normal.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+:root[data-theme="city"] {
+  --ink: #2a1a3a;
+  --ink-soft: #6a5570;
+  --page: #ffc27a;
+  --paper: #fffaf2;
+  --sand: #ffe0b4;
+  --sand-light: #fff1da;
+  --window: #ffdfb3;
+  --edge: #d9a566;
+  --blue: #2447d6;
+  --blue-dark: #162d8f;
+  --heading: "Red Hat Display", system-ui, sans-serif;
+  font-family: "Red Hat Text", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+
+/* ---------- Coins: a player's piece, wherever a name is ---------- */
+
+.coin {
+  box-sizing: border-box;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  border-radius: 50%;
+  background: var(--coin) center / 100% 100% no-repeat;
+  box-shadow: 0 0.12em 0.25em -0.03em rgb(42 26 58 / 0.45);
+}
+
+/* General's tokens have a shadow of their own; a coin has one in its picture. */
+.coin.coin {
+  filter: none;
+}
+
+/* Its player's turn, or just picked: the coin flips and the character jumps out. */
+.coin--up {
+  z-index: 1;
+  transform: scale(1.1);
+  box-shadow:
+    0 0.2em 0.4em -0.06em rgb(42 26 58 / 0.5),
+    0 0 0.7em 0.1em color-mix(in srgb, var(--player-color) 50%, transparent);
+  animation: coin-flip 0.6s cubic-bezier(0.3, 0.9, 0.4, 1) backwards;
+}
+
+.coin__character {
+  position: absolute;
+  left: -25%;
+  top: -50%;
+  width: 150%;
+  height: 150%;
+  max-width: none;
+  transform-origin: 50% 83%;
+  pointer-events: none;
+  animation:
+    coin-jump 0.75s 0.25s cubic-bezier(0.3, 0.8, 0.4, 1) backwards,
+    coin-sway 2.8s 1.2s ease-in-out infinite;
+}
+
+@keyframes coin-flip {
+  0% { transform: perspective(300px) rotateY(-180deg) scale(0.7); }
+  65% { transform: perspective(300px) rotateY(14deg) scale(1.22); }
+  100% { transform: perspective(300px) rotateY(0) scale(1.1); }
+}
+
+@keyframes coin-jump {
+  0% { opacity: 0; transform: scale(0.35); }
+  45% { opacity: 1; transform: scale(0.92, 1.2); }
+  65% { transform: scale(1.08, 0.92); }
+  82% { transform: scale(0.98, 1.04); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes coin-sway {
+  0%, 100% { transform: none; }
+  30% { transform: rotate(-2.5deg) scale(1, 1.03); }
+  70% { transform: rotate(2.5deg) scale(1, 1.03); }
+}
+
+/* ---------- Pieces standing on the board (board/Pieces.tsx) ---------- */
+
+.pieces {
+  position: absolute;
+  inset: 0;
+  /* Over the tiles, under the windows in the middle of the board. */
+  z-index: 1;
+  pointer-events: none;
+}
+
+.piece {
+  position: absolute;
+  /* Shorter than a step of a move (STEP_MS in usePlayback.ts), so it is there before the next one. */
+  transition:
+    left 0.15s ease-out,
+    top 0.15s ease-out,
+    width 0.3s;
+}
+
+.piece img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.piece__ring {
+  position: absolute;
+  left: 11%;
+  top: 58%;
+  width: 78%;
+  height: 43%;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 5px 1px rgb(42 26 58 / 0.5);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.piece--current .piece__ring {
+  opacity: 1;
+}
+
+.piece--current img {
+  transform-origin: 50% 88%;
+  animation: piece-land 0.55s cubic-bezier(0.3, 0.8, 0.4, 1);
+}
+
+@keyframes piece-land {
+  0% { transform: none; }
+  35% { transform: translateY(-22%) scale(0.96, 1.08); }
+  70% { transform: scale(1.08, 0.9); }
+  100% { transform: none; }
+}
+
+/* The cell's bars again, in front of the prisoners and behind the visitors. */
+.pieces__bars {
+  position: absolute;
+  z-index: 300;
+  background: repeating-linear-gradient(90deg, transparent 0 0.75em, #4b5161 0.75em 0.98em);
+}
+
+/* ---------- A place's card (dialogs/PlaceCard.tsx): one size everywhere ---------- */
+
+.place-card {
+  box-sizing: border-box;
+  flex: none;
+  width: 260px;
+  height: 458px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 8px solid #fff;
+  border-radius: 16px;
+  background: #fff;
+  color: #2a1a3a;
+  font-size: 14.5px;
+  line-height: 1.25;
+  text-align: left;
+  box-shadow:
+    0 0 0 1px rgb(42 26 58 / 0.1),
+    0 3px 6px rgb(42 26 58 / 0.22),
+    0 20px 34px rgb(42 26 58 / 0.34);
+}
+
+.place-card__picture {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 9px 9px 0 0;
+}
+
+.place-card__picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 38%;
+}
+
+.place-card--mortgaged .place-card__picture img {
+  filter: grayscale(1) brightness(0.72);
+}
+
+.place-card__stamp {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  padding: 6px 16px;
+  font-family: var(--heading, inherit);
+  font-size: 29px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: #a3161b;
+  background: #fffaf2;
+  border: 3px solid #a3161b;
+  border-radius: 12px;
+}
+
+.place-card__head {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 12px 9px;
+  border-radius: 0 0 9px 9px;
+  color: #fffaf2;
+  background: #2a1a3a;
+}
+
+.place-card__top {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.place-card__price {
+  font-family: var(--heading, inherit);
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.place-card__name {
+  margin: 0;
+  font-family: var(--heading, inherit);
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.place-card__list {
+  margin: 0 4px;
+  padding: 4px 0;
+}
+
+.place-card__list > div {
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.place-card__list > div + div {
+  border-top: 1px solid #eadfd3;
+}
+
+.place-card__list dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.place-card__list dt > span:first-child {
+  min-width: 57px;
+}
+
+.place-card__list dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.place-card__list > div[aria-current] {
+  color: #fff;
+  background: #2a1a3a;
+  border-radius: 7px;
+}
+
+.place-card__list > div[aria-current],
+.place-card__list > div[aria-current] + div {
+  border-top-color: transparent;
+}
+
+.place-card__list > div[aria-current] dt {
+  font-weight: 700;
+}
+
+.place-card__houses {
+  display: flex;
+  gap: 1px;
+}
+
+.place-card__house {
+  width: 18px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.place-card__hotel {
+  width: 19px;
+  height: 25px;
+  object-fit: contain;
+}
+
+.place-card__costs {
+  padding: 3px 0 0;
+  border-top: 2px solid #2a1a3a;
+}
+
+.place-card__back {
+  padding: 16px 14px 12px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.place-card__back strong {
+  font-family: var(--heading, inherit);
+  font-size: 25px;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.place-card__back p {
+  margin: 6px 0 0;
+}
+
+/* ---------- The board ---------- */
+
+:root[data-theme="city"] .board {
+  position: relative;
+  border-radius: 12px;
+  box-shadow: 0 8px 0 #27407f;
+}
+
+:root[data-theme="city"] .board__center {
+  background-color: #ffe0b4;
+  background-position: center;
+  background-size: cover;
+}
+
+:root[data-theme="city"] :is(.tile__house, .tile__hotel) {
+  object-fit: contain;
+  filter: none;
+}
+
+/* The tiles keep their own lettering: their words are fitted to it. */
+:root[data-theme="city"] .tile {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* Four houses must fit along the strip. */
+:root[data-theme="city"] .tile__strip {
+  gap: 0;
+}
+
+:root[data-theme="city"] .tile__house {
+  width: 1.6em;
+  height: 1.65em;
+}
+
+:root[data-theme="city"] .tile__hotel {
+  width: 2.1em;
+  height: 2.3em;
+}
+
+/* ---------- Headings, the turn, the dice, the buttons ---------- */
+
+:root[data-theme="city"]
+  :is(.board__title, .lobby__title, .lobby__heading, .setup__heading, .dialog h2, .dialog h3, .turn, .results h1, .results h2, .player__cash, .jail-panel__title, .auction__price) {
+  font-family: var(--heading);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+:root[data-theme="city"] :is(.setup__heading, .home__heading, .next-step, .online__field, .player__name) {
+  color: var(--ink);
+}
+
+:root[data-theme="city"] .game .board__title {
+  font-size: 2em;
+}
+
+:root[data-theme="city"] .turn {
+  gap: 0.6em;
+  margin-top: 0.6em;
+  font-size: 2.4em;
+}
+
+:root[data-theme="city"] .turn > .turn__dot {
+  width: 2.1em;
+  height: 2.1em;
+}
+
+:root[data-theme="city"] .die:not(.die--rolling) {
+  border-radius: 1.25em;
+  box-shadow: 0 0.35em 0 #e3bd8a;
+}
+
+:root[data-theme="city"] .pip {
+  background: var(--ink);
+}
+
+:root[data-theme="city"] .roll-button,
+:root[data-theme="city"] .auction__bid,
+:root[data-theme="city"] .results__buttons .results__again,
+:root[data-theme="city"] .tile-controls__button--build {
+  font-family: var(--heading);
+  font-weight: 900;
+  color: #fff;
+  /* Over the player's colour, which General gives these buttons on the element. */
+  background: var(--blue) !important;
+  border-radius: 14px;
+  box-shadow: 0 0.25em 0 var(--blue-dark);
+}
+
+:root[data-theme="city"]
+  :is(.secondary-button, .player__trade, .offers__button, .results__button, .trade__step, .tax-info__button, .chat__mic, .chat__cancel, .tile-controls__button:not(.tile-controls__button--build)) {
+  color: var(--ink);
+  background: var(--sand);
+  border: 0;
+  border-radius: 12px;
+}
+
+:root[data-theme="city"] .dialog .secondary-button,
+:root[data-theme="city"] .dialog .tile-controls__button:not(.tile-controls__button--build) {
+  background: var(--paper);
+  box-shadow: 0 0.25em 0 var(--edge);
+}
+
+:root[data-theme="city"]
+  :is(.secondary-button, .player__trade, .offers__button, .results__button, .trade__step, .tax-info__button, .tile-controls__button):hover:not(:disabled) {
+  color: var(--ink);
+  filter: brightness(1.05);
+}
+
+:root[data-theme="city"] .tile-controls__button--build:hover:not(:disabled) {
+  color: #fff;
+}
+
+:root[data-theme="city"] :is(.tile-controls__button, .player__trade, .offers__button):disabled {
+  opacity: 0.5;
+}
+
+:root[data-theme="city"] .chat__send {
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  border-radius: 12px;
+}
+
+:root[data-theme="city"] :is(button, input, select, a):focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+:root[data-theme="city"] .link-button {
+  color: var(--ink);
+}
+
+:root[data-theme="city"] .footer {
+  color: var(--ink-soft);
+}
+
+/* ---------- The panels beside the board ---------- */
+
+:root[data-theme="city"] .player {
+  border-left: 0;
+  border-radius: 18px;
+  background: var(--sand-light);
+}
+
+:root[data-theme="city"] .player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  padding: 0.55rem 0.7rem;
+}
+
+/* The coin, with the name over the money beside it; Trade at the end of the same row. */
+:root[data-theme="city"] .player__head {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto auto auto 1fr;
+  gap: 0 0.5rem;
+  justify-items: start;
+}
+
+:root[data-theme="city"] .player__token {
+  grid-row: 1 / 3;
+}
+
+:root[data-theme="city"] .player__name {
+  max-width: 100%;
+}
+
+:root[data-theme="city"] .player__head > .player__cash {
+  grid-row: 2;
+  grid-column: 2 / -1;
+  margin-left: 0;
+}
+
+:root[data-theme="city"] .player__trade {
+  order: 1;
+  margin-top: 0;
+  padding: 0.5rem 0.8rem;
+  background: #ffd39a;
+}
+
+:root[data-theme="city"] .player > :is(.player__away, .player__kick, .player__badges) {
+  order: 2;
+  flex: 1 1 100%;
+  margin-top: 0;
+}
+
+:root[data-theme="city"] .player--current {
+  background: #fff;
+}
+
+:root[data-theme="city"] .player__token {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+
+:root[data-theme="city"] .player__turn {
+  color: var(--paper);
+  background: var(--ink);
+  border-radius: 10px;
+}
+
+:root[data-theme="city"] .player__cash {
+  font-size: 1.3rem;
+  letter-spacing: -0.02em;
+}
+
+:root[data-theme="city"] :is(.chat, .props, .offers, .game-log, .results__card) {
+  border: 0;
+  border-radius: 18px;
+  background: var(--paper);
+}
+
+:root[data-theme="city"] :is(.props__title, .game-log__title, .game-log__entries) {
+  color: var(--ink);
+}
+
+:root[data-theme="city"]
+  :is(.props__help, .props__empty, .chat__empty, .chat__time, .chat__count, .online__note, .results__note, .auction__label, .auction__kicker, .auction__seconds, .auction__none, .trade__hint, .trade__has, .trade__none, .trade__heading, .offers__waiting, .tile-controls__hint) {
+  color: var(--ink-soft);
+}
+
+:root[data-theme="city"] .props__help {
+  border-bottom-color: #eadfd3;
+}
+
+:root[data-theme="city"] .chat__line--mine .chat__name {
+  color: var(--blue);
+}
+
+:root[data-theme="city"] .props__set--full {
+  border-color: transparent;
+  background: var(--sand-light);
+}
+
+:root[data-theme="city"] .deed {
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 3px 0 #e3bd8a;
+}
+
+:root[data-theme="city"] .deed:not([style]) .deed__band {
+  border-bottom: 0;
+  background: var(--sand-light);
+}
+
+:root[data-theme="city"] .deed__band {
+  height: 0.7rem;
+}
+
+:root[data-theme="city"] .deed:not([style]) .deed__band {
+  height: 1.2rem;
+}
+
+:root[data-theme="city"] :is(.deed__house, .deed__hotel) {
+  object-fit: contain;
+}
+
+:root[data-theme="city"] .deed__can-build {
+  color: #fff;
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+:root[data-theme="city"] .offers__item {
+  color: var(--paper);
+  border-left: 0;
+  border-radius: 14px;
+  background: var(--ink);
+}
+
+:root[data-theme="city"] .offers__item .offers__waiting {
+  color: var(--sand);
+}
+
+/* ---------- Windows: they fill the middle of the board and don't dim it ---------- */
+
+:root[data-theme="city"] .dialog-backdrop {
+  background: var(--window);
+}
+
+:root[data-theme="city"] .dialog {
+  max-width: 100%;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The place's card on the left, everything about it on the right. */
+:root[data-theme="city"] .dialog.dialog--tile:has(> .place-card) {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 15rem);
+  grid-template-rows: 1fr repeat(5, auto) 1fr;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 26px;
+  font-size: 1rem;
+}
+
+:root[data-theme="city"] .dialog.dialog--tile > .place-card {
+  grid-column: 1;
+  grid-row: 1 / -1;
+}
+
+:root[data-theme="city"] .dialog.dialog--tile:has(> .place-card) > :not(.place-card) {
+  grid-column: 2;
+  width: 100%;
+}
+
+:root[data-theme="city"] .dialog.dialog--tile > .place-card ~ * {
+  grid-row: auto;
+}
+
+/* The first thing beside the card: never in the empty first row, which only centres the rest. */
+:root[data-theme="city"] .dialog.dialog--tile > .dialog__lead {
+  grid-row: 2;
+}
+
+:root[data-theme="city"] .dialog.dialog--tile > .tile-facts {
+  grid-row: 2;
+}
+
+:root[data-theme="city"] .dialog.dialog--tile > .place-card ~ :is(.dialog__reason, .tile-controls) {
+  grid-row: 3;
+}
+
+:root[data-theme="city"] .dialog.dialog--tile > .place-card ~ :is(.dialog__actions, .secondary-button) {
+  grid-row: 4;
+}
+
+:root[data-theme="city"] .dialog.dialog--tile .dialog__actions {
+  flex-direction: column;
+  gap: 13px;
+}
+
+:root[data-theme="city"] .dialog.dialog--tile:has(> .place-card) :is(.roll-button, .secondary-button) {
+  width: 100%;
+  min-height: 52px;
+  font-size: 1.15rem;
+}
+
+:root[data-theme="city"] .dialog.dialog--tile .dialog__lead {
+  text-align: left;
+}
+
+:root[data-theme="city"] .dialog.dialog--tile .dialog__lead .turn__dot {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+
+:root[data-theme="city"] .dialog.dialog--tile .tile-controls__buttons {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+}
+
+:root[data-theme="city"] .tile-controls__button {
+  min-height: 44px;
+  font-size: 0.85rem;
+}
+
+:root[data-theme="city"] :is(.tile-facts th, .tile-facts td) {
+  border-bottom-color: #eac391;
+}
+
+:root[data-theme="city"] .tile-facts th {
+  color: var(--ink-soft);
+}
+
+:root[data-theme="city"] .auction__card {
+  padding: 0;
+}
+
+/* A tile nobody can own, and a drawn card. */
+:root[data-theme="city"] .tile-card {
+  border: 8px solid #fff;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 1px rgb(42 26 58 / 0.1),
+    0 12px 24px rgb(42 26 58 / 0.28);
+}
+
+:root[data-theme="city"] .tile-card__head {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.tile-card__scene,
+.game-card__scene {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+}
+
+.tile-card__scene {
+  height: 10em;
+  object-position: 50% 45%;
+}
+
+:root[data-theme="city"] .game-card {
+  width: 20em;
+  padding: 0 0 1.3em;
+  overflow: hidden;
+  border: 8px solid #fff;
+  border-radius: 18px;
+  color: #fff;
+  box-shadow:
+    0 0 0 1px rgb(42 26 58 / 0.1),
+    0 20px 34px rgb(42 26 58 / 0.34);
+}
+
+.game-card__scene {
+  height: 11em;
+}
+
+:root[data-theme="city"] .game-card--chance {
+  background: var(--blue);
+}
+
+:root[data-theme="city"] .game-card--chest {
+  background: #14623a;
+}
+
+:root[data-theme="city"] .game-card__deck {
+  width: max-content;
+  margin: -1em auto 0.7em;
+  position: relative;
+  padding: 0.25em 0.8em;
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--paper);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:root[data-theme="city"] .game-card__text {
+  padding: 0 1em;
+  font-weight: 600;
+  color: #fff;
+}
+
+:root[data-theme="city"] .card-timer {
+  height: 0.6em;
+  background: var(--paper);
+}
+
+:root[data-theme="city"] .card-timer__bar {
+  background: var(--ink);
+}
+
+:root[data-theme="city"] .jail-panel {
+  border: 0;
+  border-radius: 18px;
+  background: var(--paper);
+}
+
+:root[data-theme="city"] .trade__column {
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+:root[data-theme="city"] .trade__partner {
+  color: var(--ink);
+  background: var(--paper);
+}
+
+/* ---------- The waiting room, the setup page and the results ---------- */
+
+:root[data-theme="city"] .lobby {
+  border-radius: 28px;
+  background: var(--paper);
+  box-shadow: 0 8px 0 var(--edge);
+}
+
+:root[data-theme="city"] :is(.setup__name, .lobby input:not([type]), .lobby input[type="text"], .lobby select, .chat__input, .trade__cash-box) {
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+:root[data-theme="city"] :is(.setup__token, .lobby .setup__token) {
+  width: 2.2em;
+  height: 2.2em;
+}
+
+:root[data-theme="city"] :is(.room-settings, .themes) {
+  border: 0;
+  border-radius: 18px;
+  background: var(--sand-light);
+}
+
+:root[data-theme="city"] input:is([type="checkbox"], [type="radio"]) {
+  accent-color: var(--blue);
+}
+
+:root[data-theme="city"] .results__place {
+  background: var(--sand-light);
+}
+
+:root[data-theme="city"] .results__place--winner {
+  background: var(--sand);
+}
+
+:root[data-theme="city"] .results__tiles li {
+  background: var(--sand-light);
+}
+
+:root[data-theme="city"] .results__head {
+  color: var(--ink);
+}
+
+.setup__colors:has(.swatch--coin) {
+  gap: 0.5em;
+}
+
+.swatch--coin {
+  width: 2em;
+  height: 2em;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.swatch--coin:disabled {
+  opacity: 0.35;
+}
+
+.swatch__coin {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coin--up,
+  .coin__character,
+  .piece img {
+    animation: none;
+  }
+
+  .piece,
+  .piece__ring {
+    transition: none;
+  }
+}

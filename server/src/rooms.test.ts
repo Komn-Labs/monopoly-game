@@ -310,14 +310,14 @@ describe("the room's settings", () => {
   it("are changed by the host, one or more at a time, and the game starts with them", () => {
     const store = twoInRoom();
     store.changeSettings("aaaa", "p1", { auctions: false, startingCash: 2000 });
-    store.changeSettings("AAAA", "p1", { holidayPot: true, maxPlayers: 3 });
+    store.changeSettings("AAAA", "p1", { holidayPot: true, maxPlayers: 3, themeId: "city" });
     const room = store.get("AAAA")!;
     const { maxPlayers: _size, ...rules } = DEFAULT_SETTINGS;
-    expect(room.settings).toEqual({ ...rules, auctions: false, startingCash: 2000, holidayPot: true });
+    expect(room.settings).toEqual({ ...rules, auctions: false, startingCash: 2000, holidayPot: true, themeId: "city" });
     expect(room.maxPlayers).toBe(3);
 
     const start = store.start("AAAA", "p1");
-    expect(start.settings).toEqual({ ...DEFAULT_SETTINGS, auctions: false, startingCash: 2000, holidayPot: true, maxPlayers: 3 });
+    expect(start.settings).toEqual({ ...DEFAULT_SETTINGS, auctions: false, startingCash: 2000, holidayPot: true, themeId: "city", maxPlayers: 3 });
     expect(startOnlineGame(start).settings).toEqual(start.settings);
   });
 
@@ -336,6 +336,8 @@ describe("the room's settings", () => {
     ["no settings", undefined, "bad-message"],
     ["starting cash that isn't a choice", { startingCash: 1234 }, "bad-settings"],
     ["starting cash past the choices", { startingCash: 1e300 }, "bad-settings"],
+    ["a theme that doesn't exist", { themeId: "nope" }, "bad-settings"],
+    ["a theme of the wrong type", { themeId: 1 }, "bad-message"],
     ["a size out of range", { maxPlayers: 7 }, "bad-settings"],
     ["a size that isn't whole", { maxPlayers: 2.5 }, "bad-settings"],
   ] as const)("refuses %s, and nothing changes", (_name, settings, reason) => {

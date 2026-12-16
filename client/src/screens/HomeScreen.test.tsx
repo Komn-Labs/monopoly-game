@@ -83,7 +83,7 @@ describe("the lobby pages have no board (it comes with the game)", () => {
     visibility: "public" as const,
     hostId: "a",
     maxPlayers: 4,
-    settings: { startingCash: 1500, auctions: true, doubleRentOnFullSet: true, holidayPot: false, collectRentInJail: true },
+    settings: { startingCash: 1500, auctions: true, doubleRentOnFullSet: true, holidayPot: false, collectRentInJail: true, themeId: "general" },
     away: [],
     seats: [{ id: "a", name: "Ann", color: "#e53935" }],
   } as unknown as Room;
@@ -125,6 +125,12 @@ describe("the lobby pages have no board (it comes with the game)", () => {
     expect(html).toContain("Your colour");
     expect(html).toContain(`aria-label="${PLAYER_COLORS[1]!.name} (taken)"`);
     expect(html).toContain(`aria-label="${PLAYER_COLORS[2]!.name}"`);
+  });
+
+  it("the waiting room shows the theme to everyone, and only the host can change it", () => {
+    const shut = (me: string | null) => /<fieldset[^>]*class="themes"[^>]*disabled/.test(renderToStaticMarkup(<WaitingScreen waiting={waiting(me)} />));
+    expect(shut("a")).toBe(false);
+    for (const me of ["b", null]) expect(shut(me)).toBe(true);
   });
 
   it("the waiting room shows the house rules to everyone, and only the host can change them", () => {

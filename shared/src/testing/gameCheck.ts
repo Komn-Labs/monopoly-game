@@ -40,6 +40,7 @@ import { kickVoters, openKickVote } from "../rules/kick.js";
 import { clonePlain } from "../clone.js";
 import { createGame } from "../createGame.js";
 import { nextRandom, seedRng } from "../rng.js";
+import { isThemeId } from "../themes.js";
 import { minimumBid } from "../rules/auction.js";
 import { rentQuote } from "../rules/rent.js";
 import { MAX_DOUBLES } from "../rules/roll.js";
@@ -565,7 +566,7 @@ export interface GamePlan {
   toWin?: boolean;
 }
 
-const HOUSE_RULES: Partial<GameSettings> = { holidayPot: true, collectRentInJail: false, doubleRentOnFullSet: false };
+const HOUSE_RULES: Partial<GameSettings> = { holidayPot: true, collectRentInJail: false, doubleRentOnFullSet: false, themeId: "city" };
 
 const BROKE_GAMES = 8;
 
@@ -1321,6 +1322,7 @@ export function checkState(state: GameState): string[] {
 
   if (state.holidayPot < 0) problems.push(`The pot is $${state.holidayPot}`);
   if (!state.settings.holidayPot && state.holidayPot !== 0) problems.push("Money in the pot with the pot off");
+  if (!isThemeId(state.settings.themeId)) problems.push(`Unknown theme ${String(state.settings.themeId)}`);
 
   for (const tile of BOARD) {
     const property = state.properties[tile.index];

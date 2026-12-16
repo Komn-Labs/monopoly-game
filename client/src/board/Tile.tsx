@@ -14,6 +14,8 @@ interface TileProps {
   tile: TileData;
   /** Players standing on this tile. */
   players: Player[];
+  /** False when the pieces are drawn over the board instead (Pieces.tsx). */
+  showTokens?: boolean;
   currentPlayerId?: string;
   /** The player who owns this tile, if anyone. */
   owner?: Player;
@@ -29,7 +31,7 @@ interface TileProps {
   effect?: { id: number; how: TileEffectKind };
 }
 
-export function Tile({ tile, players, currentPlayerId, owner, property, onClick, van, newSet = false, effect }: TileProps) {
+export function Tile({ tile, players, showTokens = true, currentPlayerId, owner, property, onClick, van, newSet = false, effect }: TileProps) {
   const { row, col, side } = tilePlacement(tile.index);
   const icon = tileIcon(tile);
   const mortgaged = property?.mortgaged ?? false;
@@ -49,7 +51,7 @@ export function Tile({ tile, players, currentPlayerId, owner, property, onClick,
     ? { role: "button", tabIndex: 0, "aria-label": label, onClick: () => onClick(tile.index), onKeyDown }
     : {};
   const tokens = (list: Player[]) =>
-    list.map((p) => (
+    (showTokens ? list : []).map((p) => (
       <PlayerToken
         key={p.id}
         color={p.color}
@@ -98,7 +100,7 @@ export function Tile({ tile, players, currentPlayerId, owner, property, onClick,
             <span className="tile__name">{tile.name}</span>
             {caption && <span className={`tile__caption ${mortgaged ? "tile__caption--mortgaged" : ""}`}>{caption}</span>}
           </div>
-          {players.length > 0 && <div className="tile__tokens">{tokens(players)}</div>}
+          {showTokens && players.length > 0 && <div className="tile__tokens">{tokens(players)}</div>}
         </>
       )}
       {owner && <span className="tile__owner" style={{ background: owner.color }} aria-hidden />}

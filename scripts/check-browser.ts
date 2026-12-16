@@ -21,6 +21,7 @@
  *   --seconds <n>   how long to play (default 90)
  *   --seed <text>   the game's seed (default "browser-check")
  *   --players <n>   players, 2 to 6 (default 3)
+ *   --theme <id>    the theme to play in (default "general")
  *   --keep          leave the screenshots and files in the scratch folder
  */
 import { spawn, type ChildProcess } from "node:child_process";
@@ -28,7 +29,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "nod
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { amountOwed, type GameState } from "../shared/src/index.js";
+import { THEMES, amountOwed, isThemeId, type GameState } from "../shared/src/index.js";
 import { checkState } from "../shared/src/testing/gameCheck.js";
 
 const { values: options } = parseArgs({
@@ -36,6 +37,7 @@ const { values: options } = parseArgs({
     seconds: { type: "string", default: "90" },
     seed: { type: "string", default: "browser-check" },
     players: { type: "string", default: "3" },
+    theme: { type: "string", default: "general" },
     keep: { type: "boolean", default: false },
   },
 });
@@ -43,6 +45,11 @@ const seconds = Number(options.seconds);
 const playerCount = Number(options.players);
 if (!(seconds >= 5) || !(playerCount >= 2 && playerCount <= 6)) {
   console.error("--seconds must be at least 5 and --players from 2 to 6");
+  process.exit(2);
+}
+
+if (!isThemeId(options.theme)) {
+  console.error(`--theme must be one of ${THEMES.map((t) => t.id).join(", ")}`);
   process.exit(2);
 }
 
@@ -253,9 +260,17 @@ async function main(): Promise<void> {
     await page.evaluate(`document.querySelector(".setup__add")?.click()`);
     await sleep(100);
   }
+  await page.evaluate(`document.querySelector(".themes input[value=${options.theme}]").click()`);
+  await sleep(100);
   await page.evaluate(`document.querySelector(".setup__start").click()`);
   await waitFor("the game to start", async () => (await savedGame(page)) !== null);
-  log(`Playing for ${seconds} s…`);
+  log(`Playing for ${seconds} s in the ${options.theme} theme…`);
+  const checkTheme = async (when: string): Promise<void> => {
+    const saved = (await savedGame(page))?.settings.themeId;
+    const shown = await page.evaluate<string | undefined>(`document.documentElement.dataset.theme`);
+    if (saved !== options.theme || shown !== options.theme) problem(`${when} the theme is ${saved} in the game and ${shown} on the page, not ${options.theme}`);
+  };
+  await checkTheme("At the start");
 
   const started = Date.now();
   let lastChange = Date.now();
@@ -316,6 +331,7 @@ async function main(): Promise<void> {
         const after = JSON.stringify(await savedGame(page));
         if (before !== after) problem("After a reload the saved game is not the same game");
         else log("  reload: same game came back");
+        await checkTheme("After a reload");
         lastChange = Date.now();
       }
     }

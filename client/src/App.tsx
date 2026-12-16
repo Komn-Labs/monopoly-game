@@ -1,3 +1,5 @@
+import { useState } from "react";
+import type { ThemeId } from "@game/shared";
 import { useLocalGame } from "./game/useLocalGame.js";
 import { useOnlineGame } from "./game/useOnlineGame.js";
 import { GameScreen } from "./screens/GameScreen.js";
@@ -7,6 +9,7 @@ import { CrashGuard, ProblemScreen, ServerDownScreen } from "./screens/ErrorScre
 import { OutdatedScreen, WaitingScreen } from "./screens/OnlineScreens.js";
 import { SetupScreen } from "./screens/SetupScreen.js";
 
+import { ThemeRoot } from "./themes/ThemeRoot.js";
 import { useRoute } from "./route.js";
 
 /**
@@ -22,7 +25,18 @@ export function App() {
 
 function LocalApp() {
   const game = useLocalGame();
-  return game.status === "playing" ? <GameScreen key={game.gameNumber} game={game} /> : <SetupScreen setup={game} />;
+  // Kept while a game is played, so leaving it offers the same theme again.
+  const [picked, pickTheme] = useState<ThemeId>(game.status === "playing" ? game.state.settings.themeId : "general");
+  const theme = game.status === "playing" ? game.state.settings.themeId : picked;
+  return (
+    <ThemeRoot theme={theme}>
+      {game.status === "playing" ? (
+        <GameScreen key={game.gameNumber} game={game} />
+      ) : (
+        <SetupScreen setup={game} theme={theme} onPickTheme={pickTheme} />
+      )}
+    </ThemeRoot>
+  );
 }
 
 /** `code`: the room the address names (a shared link), or null. */
@@ -34,7 +48,18 @@ function OnlineApp({ code }: { code: string | null }) {
     if (game.problem) return <ProblemScreen problem={game.problem} onWatch={(room) => void game.watch(room)} onHome={game.dismissProblem} />;
     return code ? <InviteScreen lobby={game} code={code} /> : <HomeScreen lobby={game} />;
   }
-  if (game.status === "waiting") return <WaitingScreen waiting={game} />;
+  // The room is shown in the theme its host chose; everything before it is in General.
+  if (game.status === "waiting") {
+    return (
+      <ThemeRoot theme={game.room.settings.themeId}>
+        <WaitingScreen waiting={game} />
+      </ThemeRoot>
+    );
+  }
   if (game.status === "outdated") return <OutdatedScreen />;
-  return <GameScreen key={game.gameNumber} game={game} />;
+  return (
+    <ThemeRoot theme={game.state.settings.themeId}>
+      <GameScreen key={game.gameNumber} game={game} />
+    </ThemeRoot>
+  );
 }

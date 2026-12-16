@@ -10,6 +10,7 @@ import { MAX_PLAYERS, MIN_PLAYERS, STARTING_CASH_CHOICES, type GameSettings } fr
 import { GameSetupError, createGame } from "./createGame.js";
 import type { GameStart, Move } from "./protocol.js";
 import { seedRng } from "./rng.js";
+import { isThemeId } from "./themes.js";
 import type { GameState } from "./types.js";
 
 /** The game every browser starts from: the seats in turn order, the settings and the seed. */
@@ -28,13 +29,14 @@ export function applyMove(state: GameState, move: Move): ActionResult {
   return applyAction({ ...state, rng: seedRng(`move ${move.random}`) }, move.playerId, move.action);
 }
 
-const SETTING_TYPES: Record<keyof GameSettings, "number" | "boolean"> = {
+const SETTING_TYPES: Record<keyof GameSettings, "number" | "boolean" | "string"> = {
   maxPlayers: "number",
   startingCash: "number",
   auctions: "boolean",
   doubleRentOnFullSet: "boolean",
   holidayPot: "boolean",
   collectRentInJail: "boolean",
+  themeId: "string",
 };
 
 /** Whether `value` is a set of changes to the settings: only known settings, each of the right type. */
@@ -53,13 +55,14 @@ export function isSettingsChange(value: unknown): value is Partial<GameSettings>
  */
 export function onlineSettingsProblem(settings: Partial<GameSettings>): string | null {
   if (!isSettingsChange(settings)) return "Those settings aren't valid";
-  const { maxPlayers, startingCash } = settings;
+  const { maxPlayers, startingCash, themeId } = settings;
   if (maxPlayers !== undefined && !(Number.isInteger(maxPlayers) && maxPlayers >= MIN_PLAYERS && maxPlayers <= MAX_PLAYERS)) {
     return `Max players must be a whole number from ${MIN_PLAYERS} to ${MAX_PLAYERS}`;
   }
   if (startingCash !== undefined && !STARTING_CASH_CHOICES.includes(startingCash)) {
     return `Starting cash must be one of ${STARTING_CASH_CHOICES.map((cash) => `$${cash}`).join(", ")}`;
   }
+  if (themeId !== undefined && !isThemeId(themeId)) return "That theme doesn't exist";
   return null;
 }
 

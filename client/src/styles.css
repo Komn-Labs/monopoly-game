@@ -3361,3 +3361,105 @@ button.chip:focus-visible {
   color: #5c4300;
   text-align: center;
 }
+
+/* ---------- The theme picker (screens/ThemePicker.tsx) ---------- */
+
+.themes {
+  width: 100%;
+  max-width: 26rem;
+  margin: 0.6em 0 0;
+  padding: 0.6em 1em 0.8em;
+  border: 1px solid rgb(0 0 0 / 0.15);
+  border-radius: 10px;
+}
+
+.themes legend {
+  font-weight: 700;
+}
+
+.themes .online__note {
+  margin: 0 0 0.6em;
+}
+
+.themes__choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7em;
+}
+
+.themes__choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #c3c9d6;
+  cursor: pointer;
+}
+
+.themes__choice--picked {
+  box-shadow: 0 0 0 3px #2447d6;
+}
+
+.themes__choice:focus-within:has(:focus-visible) {
+  outline: 3px solid #1f2330;
+  outline-offset: 4px;
+}
+
+.themes:disabled .themes__choice {
+  cursor: default;
+}
+
+/* Still there for the keyboard and screen readers. */
+.themes__choice input {
+  position: absolute;
+  opacity: 0;
+}
+
+.themes__sample {
+  display: flex;
+  flex-direction: column;
+  background: #eef1f6;
+}
+
+.themes__sample--city {
+  background: #ffc27a;
+}
+
+.themes__strip {
+  height: 1.7em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2em;
+}
+
+.themes__house {
+  width: 1.3em;
+  height: 1.3em;
+}
+
+.themes__hotel {
+  width: 1.5em;
+  height: 1.5em;
+}
+
+.themes__pieces {
+  display: flex;
+  justify-content: center;
+  gap: 0.3em;
+  padding: 0.45em;
+}
+
+.themes__piece {
+  width: 1.9em;
+  height: 1.9em;
+}
+
+.themes__name {
+  padding: 0.3em 0.5em 0.4em;
+  font-weight: 700;
+  text-align: center;
+  color: #1f2330;
+}
