@@ -1,12 +1,15 @@
 /**
  * The two dice. Lying still they are flat: only the top, with its value. While
- * they roll each is a cube that turns its own way for its own time
- * (diceTumble.ts), and it lies flat again as soon as it stops. The styles are
- * in styles.css.
+ * they roll each is a cube that is thrown, tumbles, bounces and settles
+ * (diceTumble.ts), played by the browser's Web Animations (dieKeyframes.ts).
+ * A roll starts and ends looking exactly like the flat die, so nothing jumps
+ * when one takes the other's place. The look is in styles.css, and each
+ * theme's in its own style sheet.
  */
-import { useState, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { DiceRoll } from "@game/shared";
-import type { DieTumble, Tumble } from "./diceTumble.js";
+import { FACES, FACE_TURNS, SIDE, type DieTumble, type Tumble } from "./diceTumble.js";
+import { cubeTransform, dieKeyframes, restShadow, rotate3d, shade } from "./dieKeyframes.js";
 
 /** Which cells of a 3×3 grid have a pip, for each face. */
 const PIPS: Record<number, number[]> = {
@@ -18,52 +21,75 @@ const PIPS: Record<number, number[]> = {
   6: [0, 2, 3, 5, 6, 8],
 };
 
-const FACES = [1, 2, 3, 4, 5, 6];
-
 const pips = (value: number) =>
   Array.from({ length: 9 }, (_, cell) => <span key={cell} className={PIPS[value]?.includes(cell) ? "pip" : undefined} />);
 
-/** This roll's movement, as the variables the animations in styles.css read. */
-function movement({ ms, spin: [x, y, z], drift, lift }: DieTumble) {
-  return {
-    "--roll-time": `${ms}ms`,
-    "--spin-x": `${x}deg`,
-    "--spin-y": `${y}deg`,
-    "--spin-z": `${z}deg`,
-    "--drift": `${drift.toFixed(2)}em`,
-    "--lift": `${(-lift).toFixed(2)}em`,
-  } as CSSProperties;
+const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+function FlatDie({ value }: { value: number }) {
+  return (
+    <div className="die" data-pips={value} role="img" aria-label={`Die showing ${value}`}>
+      {pips(value)}
+    </div>
+  );
 }
 
-function Die({ value, tumble }: { value: number; tumble?: DieTumble }) {
-  // The roll this die has finished: it lies still while the other may still be turning.
-  const [stopped, setStopped] = useState<DieTumble>();
-  const label = `Die showing ${value}`;
+/** The cube, from the first frame of its roll to the last; `onStop` when it has come to rest. */
+function RollingDie({ tumble, onStop }: { tumble: DieTumble; onStop: () => void }) {
+  const root = useRef<HTMLDivElement>(null);
+  const stop = useRef(onStop);
+  stop.current = onStop;
 
-  if (!tumble || stopped === tumble) {
-    return (
-      <div className="die" role="img" aria-label={label}>
-        {pips(value)}
-      </div>
+  // Before the first paint, so the cube never shows anything but its first frame.
+  useLayoutEffect(() => {
+    const element = root.current;
+    if (!element || typeof element.animate !== "function" || reducedMotion()) {
+      stop.current();
+      return;
+    }
+    const keyframes = dieKeyframes(tumble);
+    const timing: KeyframeAnimationOptions = { duration: tumble.ms, easing: "linear", fill: "forwards" };
+    const part = (selector: string) => element.querySelector<HTMLElement>(selector)!;
+    const animations = [
+      part(".die__cube").animate(keyframes.cube, timing),
+      part(".die__rest").animate(keyframes.rest, timing),
+      part(".die__cast").animate(keyframes.cast, timing),
+      ...FACES.map((face) => part(`.die__face--${face} .die__shade`).animate(keyframes.shades[face]!, timing)),
+    ];
+    let current = true;
+    animations[0]!.finished.then(
+      () => current && stop.current(),
+      () => {}, // cancelled: a newer roll or the page closed
     );
-  }
+    return () => {
+      current = false;
+      animations.forEach((animation) => animation.cancel());
+    };
+  }, [tumble]);
 
+  // Drawn at the first frame: lying still, on the number it showed before.
+  const first = tumble.frames[0]!;
   return (
-    <div className="die die--rolling" style={movement(tumble)} role="img" aria-label={label}>
-      <div className="die__throw">
-        <div className="die__spin" onAnimationEnd={() => setStopped(tumble)}>
-          {/* Turned to the value from the start, so the spin slows down onto it. */}
-          <div className={`die__cube die__cube--show-${value}`}>
-            {FACES.map((face) => (
-              <div key={face} className={`die__face die__face--${face}`}>
-                {pips(face)}
-              </div>
-            ))}
+    <div ref={root} className="die die--rolling" role="img" aria-label="Die rolling">
+      <div className="die__rest" style={{ opacity: restShadow(first.z) }} />
+      <div className="die__cast" style={{ opacity: 0 }} />
+      <div className="die__cube" style={{ transform: cubeTransform(first) }}>
+        {FACES.map((face) => (
+          <div key={face} className={`die__face die__face--${face}`} data-pips={face} style={{ transform: `${rotate3d(FACE_TURNS[face]!)} translateZ(${SIDE / 2}em)` }}>
+            {pips(face)}
+            <span className="die__shade" style={{ opacity: shade(first.turn, face) }} />
           </div>
-        </div>
+        ))}
       </div>
     </div>
   );
+}
+
+function Die({ value, tumble }: { value: number; tumble?: DieTumble }) {
+  // The roll this die has finished: it lies still while the other may still be rolling.
+  const [stopped, setStopped] = useState<DieTumble>();
+  if (!tumble || stopped === tumble) return <FlatDie value={value} />;
+  return <RollingDie tumble={tumble} onStop={() => setStopped(tumble)} />;
 }
 
 /** `tumble` is how they are moving, or null while they lie still. */

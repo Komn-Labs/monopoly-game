@@ -122,9 +122,28 @@ body {
 
 /*
  * The dice (game/Dice.tsx): flat while they lie still, cubes 6em a side while
- * they roll. Opposite faces of a cube add up to 7.
+ * they roll (the movement is in game/diceTumble.ts). Opposite faces of a cube
+ * add up to 7. A theme restyles both at once through these variables:
+ *   --die-face     the colour of a face
+ *   --die-radius   how round its corners are
+ *   --die-shadow   the flat die's shadow (and its edge), which the cube has too while it lies on the table
+ *   --die-core     the inside, seen at the rounded edges of the turning cube
+ *   --die-shading  the colour a face darkens toward when it turns from the light
+ *   --die-cast     the soft shadow of a die in the air
+ *   --pip-color, --pip-size, --pip-depth (a pip's inner shadow, for drilled pips)
  */
 .dice {
+  --die-face: #fff;
+  --die-radius: 1em;
+  --die-shadow:
+    0 0.25em 0 #cfd5e2,
+    0 0.4em 0.9em rgb(0 0 0 / 0.15);
+  --die-core: #d5dbe8;
+  --die-shading: #1f2330;
+  --die-cast: rgb(31 35 48 / 0.5);
+  --pip-color: #1f2330;
+  --pip-size: 1.05em;
+  --pip-depth: none;
   display: flex;
   gap: 1.2em;
   margin: 1.2em 0 1em;
@@ -137,68 +156,58 @@ body {
   display: grid;
   grid-template: repeat(3, 1fr) / repeat(3, 1fr);
   place-items: center;
-  background: #fff;
-  border-radius: 1em;
-  box-shadow:
-    0 0.25em 0 #cfd5e2,
-    0 0.4em 0.9em rgb(0 0 0 / 0.15);
+  background: var(--die-face);
+  border-radius: var(--die-radius);
+  box-shadow: var(--die-shadow);
 }
 
 .pip {
-  width: 1.05em;
-  height: 1.05em;
+  width: var(--pip-size, 1.05em);
+  height: var(--pip-size, 1.05em);
   border-radius: 50%;
-  background: #1f2330;
+  background: var(--pip-color, #1f2330);
+  box-shadow: var(--pip-depth, none);
 }
 
-/* Rolling: the flat square gives way to the cube. */
+/*
+ * Rolling: a cube seen from above, its top where the flat die's is. Over the
+ * line above and the button below, which it may cross as it bounces.
+ */
 .die--rolling {
   position: relative;
+  z-index: 5;
   display: block;
   padding: 0;
   background: none;
   box-shadow: none;
-  perspective: 18em;
+  perspective: 22em;
 }
 
-/* The shadow on the table. */
-.die--rolling::after {
-  content: "";
+/* The shadows on the table: the flat die's own, and the soft one of a die in the air. */
+.die__rest,
+.die__cast {
   position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: -0.7em;
-  height: 0.9em;
-  border-radius: 50%;
-  background: rgb(31 35 48 / 22%);
-  filter: blur(0.3em);
-  animation: die-shadow var(--roll-time) both;
+  inset: 0;
+  border-radius: var(--die-radius);
+  pointer-events: none;
 }
 
-.die__throw,
-.die__spin,
+.die__rest {
+  box-shadow: var(--die-shadow);
+}
+
+.die__cast {
+  background: var(--die-cast);
+  filter: blur(0.45em);
+}
+
 .die__cube {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0;
   transform-style: preserve-3d;
 }
 
-/* Set back by half a side, so a face in front is the size of the flat die. */
-.die__throw {
-  transform: translateZ(-3em);
-  animation: die-throw var(--roll-time) both;
-}
-
-/* Which turn of the cube brings each value to the front. */
-.die__cube--show-1 { transform: none; }
-.die__cube--show-2 { transform: rotateY(-90deg); }
-.die__cube--show-3 { transform: rotateX(-90deg); }
-.die__cube--show-4 { transform: rotateX(90deg); }
-.die__cube--show-5 { transform: rotateY(90deg); }
-.die__cube--show-6 { transform: rotateY(180deg); }
-
+/* Each face is turned and pushed out by Dice.tsx (FACE_TURNS in diceTumble.ts). */
 .die__face {
   position: absolute;
   inset: 0;
@@ -206,76 +215,45 @@ body {
   display: grid;
   grid-template: repeat(3, 1fr) / repeat(3, 1fr);
   place-items: center;
-  /* Shaded, so the edges of the turning cube can be seen. */
-  background: linear-gradient(145deg, #e9ecf4, #cfd5e2);
-  border-radius: 1em;
+  background: var(--die-face);
+  border-radius: var(--die-radius);
   transform-style: preserve-3d;
 }
 
-/* The face that ends up in front looks like the flat die. */
-.die__cube--show-1 .die__face--1,
-.die__cube--show-2 .die__face--2,
-.die__cube--show-3 .die__face--3,
-.die__cube--show-4 .die__face--4,
-.die__cube--show-5 .die__face--5,
-.die__cube--show-6 .die__face--6 {
-  background: #fff;
+/* A face turned away is not drawn, so the sides of a die lying still don't show at its rounded corners. */
+.die__face,
+.die__face > *,
+.die__face::before {
+  backface-visibility: hidden;
 }
 
-.die__face--1 { transform: translateZ(3em); }
-.die__face--2 { transform: rotateY(90deg) translateZ(3em); }
-.die__face--3 { transform: rotateX(90deg) translateZ(3em); }
-.die__face--4 { transform: rotateX(-90deg) translateZ(3em); }
-.die__face--5 { transform: rotateY(-90deg) translateZ(3em); }
-.die__face--6 { transform: rotateY(180deg) translateZ(3em); }
-
-/* A slightly smaller square behind each face fills the gaps at the rounded edges. */
+/*
+ * A slightly smaller square behind each face fills the gaps at the rounded
+ * edges. Its corners are just round enough to stay hidden behind the face's
+ * when the face is on top (radius at least the face's less 3.4 times the inset).
+ */
 .die__face::before {
   content: "";
   position: absolute;
   inset: 0.15em;
-  border-radius: 0.4em;
-  background: #d5dbe8;
+  border-radius: max(0.2em, calc(var(--die-radius) - 0.5em));
+  background: var(--die-core);
   transform: translateZ(-0.15em);
 }
 
+/* Just in front of the face, so the two never flicker as they turn. */
 .die__face .pip {
   transform: translateZ(0.01em);
 }
 
-/*
- * Each die has its own time, direction and throw, chosen at random for each
- * roll (diceTumble.ts) and given in --roll-time, --spin-*, --drift and --lift.
- * It turns whole turns and slows to a stop with its value in front.
- */
-.die__spin {
-  animation: die-spin var(--roll-time) cubic-bezier(0.2, 0.55, 0.3, 1) both;
-}
-
-@keyframes die-spin {
-  from { transform: rotateX(var(--spin-x)) rotateY(var(--spin-y)) rotateZ(var(--spin-z)); }
-  to { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg); }
-}
-
-/* Thrown up and to one side, and back, smaller so a corner doesn't cover the turn line. */
-@keyframes die-throw {
-  0% { translate: 0 0; scale: 1; animation-timing-function: cubic-bezier(0.3, 0.7, 0.6, 1); }
-  35% { translate: var(--drift) var(--lift); scale: 0.8 0.8 0.8; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
-  100% { translate: 0 0; scale: 1; }
-}
-
-@keyframes die-shadow {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  35% { transform: scale(0.65); opacity: 0.5; }
-}
-
-/* With less motion the dice don't roll at all (usePlayback.ts); this is a guard. */
-@media (prefers-reduced-motion: reduce) {
-  .die--rolling::after,
-  .die__throw,
-  .die__spin {
-    animation: none;
-  }
+/* The light on the face: clear when it faces up, darker as it turns away (dieKeyframes.ts). */
+.die__shade {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--die-shading);
+  transform: translateZ(0.02em);
+  pointer-events: none;
 }
 
 .roll-button {
@@ -640,8 +618,7 @@ img.glyph {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .token,
-  .die--rolling {
+  .token {
     animation: none;
   }
 }

@@ -58,6 +58,8 @@ about the look, the design is right.
 - From 11.5: picture cards for Surprise, Treasure and both taxes.
 - From 11.7: home, the waiting room and the invite page, **for everyone**, whichever
   theme the host picks. Still to do: message pages and the one-screen setup page.
+- From 8.7: the dice, cream toy blocks with a throw of their own (lower,
+  slower and bouncier than General's).
 
 The design's layout and its new behaviour (what is in 11.3 to 11.8 and not in this
 list) are still to do.
