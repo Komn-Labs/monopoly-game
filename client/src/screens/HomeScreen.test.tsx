@@ -139,6 +139,12 @@ describe("the lobby pages have no board (it comes with the game)", () => {
     }
   });
 
+  it("names the pieces as the stage does, where they are shown as coins", () => {
+    const html = renderToStaticMarkup(<OnlinePage game={{ ...waiting("a"), room: { ...room, seats: [...room.seats, bo] } as Room }} code={null} />);
+    expect(html).toContain('aria-label="Cat (taken)"');
+    expect(html).toContain('aria-label="Car"');
+  });
+
   it("the waiting room offers a player their piece, with the ones others have shut", () => {
     const html = show("a", { seats: [...room.seats, bo] });
     expect(html).toContain("Your piece");

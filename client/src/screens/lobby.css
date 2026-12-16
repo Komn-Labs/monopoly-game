@@ -1111,7 +1111,9 @@
     animation: none;
   }
 
-  :is(.big-button, .switch::before, .room__piece .swatch) {
+  .big-button,
+  .switch::before,
+  .room__piece .swatch {
     transition: none;
   }
 }

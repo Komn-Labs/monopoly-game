@@ -23,17 +23,18 @@ export function ChatPanel({ chat, colorOf, drawn = false }: ChatPanelProps) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const end = useRef<HTMLLIElement>(null);
+  const list = useRef<HTMLOListElement>(null);
   const [voiceProblem, setVoiceProblem] = useState<string | null>(null);
   const recorder = useVoiceRecorder((clip) => {
     void chat.sendVoice(clip).then(setVoiceProblem);
   });
   const microphone = useMemo(canRecord, []);
 
-  // The newest message stays in view.
+  // The newest message stays in view. Only the list scrolls: in the waiting room on a
+  // phone the chat is far down, and the page must stay where the player is.
   const count = chat.messages.length;
   useEffect(() => {
-    end.current?.scrollIntoView?.({ block: "nearest" });
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [count]);
 
   const send = async (event: FormEvent) => {
@@ -49,12 +50,11 @@ export function ChatPanel({ chat, colorOf, drawn = false }: ChatPanelProps) {
 
   return (
     <section className="chat" aria-label="Chat">
-      <ol className="chat__messages" role="log" aria-live="polite">
+      <ol ref={list} className="chat__messages" role="log" aria-live="polite">
         {chat.messages.length === 0 && <li className="chat__empty">No messages yet</li>}
         {chat.messages.map((message) => (
           <Line key={`${message.at}-${message.id}`} message={message} mine={message.from === chat.me} color={colorOf(message.from)} piece={drawn} />
         ))}
-        <li ref={end} aria-hidden />
       </ol>
       {chat.readOnly ? (
         <p className="chat__empty">You are watching: you can read the chat but not write in it.</p>
