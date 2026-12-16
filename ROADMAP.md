@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 12 December 2026.* **65 of 82 steps done.**
+*Updated 16 December 2026.* **65 of 91 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -289,6 +289,9 @@ with Play again, Change players and Look at the board.
 | 8 | Polish | M | 2 / 7 | Looks and feels finished |
 | 9 | Launch | S | 1 / 5 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
+| 11 | Model city look | L | 0 / 9 | The approved new design, on every page |
+
+Phase 11 comes before 8.4, 8.5, 8.6 and 10.3: they work on the pages it rebuilds.
 
 ---
 
@@ -1885,13 +1888,13 @@ with Play again, Change players and Look at the board.
 - [ ] **8.3 Sound**
   - Build: dice, money and turn sounds, with a mute button.
   - Achieve: sound helps and can be switched off.
-- [ ] **8.4 Phones and tablets**
+- [ ] **8.4 Phones and tablets** (after 11.9)
   - Build: a layout for small screens.
   - Achieve: a full game is playable on a phone.
-- [ ] **8.5 Accessibility**
+- [ ] **8.5 Accessibility** (after 11.9)
   - Build: keyboard controls, screen-reader labels, good contrast, reduced motion.
   - Achieve: the game can be played with the keyboard only.
-- [ ] **8.6 Speed**
+- [ ] **8.6 Speed** (after 11.9)
   - Build: check load time and smoothness; fix slow spots.
   - Achieve: fast loading and smooth animation on a mid-range phone.
 
@@ -1989,6 +1992,56 @@ does what). It doesn't wait for Phase 9.
 **Phase done when:**
 - [ ] A host picks Last Encore and a whole online game is played on it, with no
   General name or picture left.
+
+## Phase 11: Model city look · L
+
+**Goal:** every page looks like the design the owner approved on 16 December 2026.
+**Plan:** [docs/MODEL-CITY.md](docs/MODEL-CITY.md) (what was decided, what each
+step holds, what to watch out for). The rules don't change.
+
+It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
+
+- [ ] **11.1 Pictures, fonts and colours** · S
+  - Build: the pictures and fonts in the project; colours and buttons as CSS
+    variables in a new `client/src/city.css`.
+  - Achieve: a test finds every picture; the page looks as it did before.
+- [ ] **11.2 Pieces and buildings on the board** · M
+  - Build: 3D coins and characters, the new house and hotel, and the rules for
+    several pieces on one tile.
+  - Achieve: one to six pieces can be told apart on every kind of tile; four
+    houses fit a strip on every side of the board.
+- [ ] **11.3 The game screen** · M
+  - Build: chat, players, properties and the middle of the board; the coin flip
+    when the turn passes.
+  - Achieve: your turn, waiting, jail, owing, lost connection and after
+    bankruptcy all match the design.
+- [ ] **11.4 The property card, buying and auctions** · M
+  - Build: the new card, 260 by 458 px, with its buttons beside it; the Buy and
+    auction windows.
+  - Achieve: every amount on the 28 cards equals the engine's; the card is the
+    same size on every screen.
+- [ ] **11.5 Cards that open and close together** · M
+  - Build: picture cards for Surprise, Treasure, tax and paying rent, with no OK
+    button; the dice roll for the same time in every browser.
+  - Achieve: a test shows two browsers open and close each card at the same time,
+    also with reduced motion.
+- [ ] **11.6 Trades, offers and questions** · S
+  - Build: the trade and offer windows; our own windows instead of the browser's
+    question boxes.
+  - Achieve: no `window.confirm` is left.
+- [ ] **11.7 Lobby pages** · M
+  - Build: home, waiting room, invite, messages and the one-screen setup.
+  - Achieve: two browsers create, join and start a room as before, in the new look.
+- [ ] **11.8 Results** · S
+  - Build: the results page.
+  - Achieve: a win, a last place and a turn limit all match the design.
+- [ ] **11.9 Clean up and playtest** · S
+  - Build: remove the old styles and pictures; play whole games.
+  - Achieve: the owner plays one game on one screen and one online, and signs the
+    look off.
+
+**Phase done when:**
+- [ ] No page shows the old look, and `check:pr` passes.
 
 ## Later ideas
 
