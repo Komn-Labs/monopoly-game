@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 12 December 2026.* **65 of 74 steps done.**
+*Updated 12 December 2026.* **65 of 82 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -208,6 +208,9 @@ How we get from today's board demo to a finished online multiplayer game.
   flies from the payer to the receiver, and a tile shows when it is bought,
   built on, sold from, mortgaged or drawn from.
   **Next: 8.4 Phones and tablets** (Ravimal).
+- 🎸 **Phase 10, Theme boards**: planned, 0 of 8. Today's design becomes the
+  **General** theme; the first new one is **Last Encore**, a rock world tour
+  ([docs/THEMES.md](docs/THEMES.md)). 10.1 and 10.2 can start now.
 - 🚀 **Phase 9, Launch**: 1 of 5. **9.1** done early (before Phase 8): the
   page and the server are hosted apart (page on Cloudflare Pages, server on
   Render), set by `VITE_GAME_SERVER_URL` and `CLIENT_ORIGIN`; a sleeping
@@ -285,6 +288,7 @@ with Play again, Change players and Look at the board.
 | 7 | Lobby and room screens | M | 6 / 6 ✅ | Join a game from a link |
 | 8 | Polish | M | 2 / 7 | Looks and feels finished |
 | 9 | Launch | S | 1 / 5 | Live on the internet |
+| 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 
 ---
 
@@ -1942,6 +1946,49 @@ with Play again, Change players and Look at the board.
 
 **Phase done when:**
 - [ ] 🚀 Anyone with the link can play a full game online.
+
+## Phase 10: Theme boards · L
+
+**Goal:** the host picks a themed board; the rules are the same on every one.
+**Plan:** [docs/THEMES.md](docs/THEMES.md) (names, card texts, colours, who
+does what). It doesn't wait for Phase 9.
+
+- [ ] **10.1 Design sheet** (Prabashana; #110)
+  - Build: a mock-up page of the whole board, a tile card, a drawn card, the
+    dice and the pieces, from sections 4 to 6.
+  - Achieve: the team agrees on the look and the names.
+- [ ] **10.2 Themes in the engine** (Gaya; #111)
+  - Build: a game knows its theme; tile names and card texts come from it.
+  - How: `themeId` in the settings, `shared/src/themes/`, a `tileName` helper
+    for the engine's messages. The saved-game version goes up.
+  - Achieve: tests show every theme has all 40 names and 32 cards; a General
+    game reads as it does today.
+- [ ] **10.3 Themes on the screen** (Ravimal, after 8.4 and 10.2; #112)
+  - Build: colours, icons, dice, pieces and the centre come from the theme.
+  - How: turn the fixed colours in `client/src/styles.css` into CSS variables.
+  - Achieve: General looks the same as before, checked with screenshots.
+- [ ] **10.4 Choosing a theme** (Ravimal; #113)
+  - Build: a picker with a preview on the setup screen and in the waiting room.
+  - How: one more room setting (`room:settings`), set by the host.
+  - Achieve: everyone in a room sees the host's choice before the game starts.
+- [ ] **10.5 Last Encore: words** (Prabashana; #114)
+  - Build: sections 4 and 5 in `shared/src/themes/`.
+  - Achieve: a whole game shows no General name anywhere, the log included.
+- [ ] **10.6 Last Encore: board** (Prabashana; #115)
+  - Build: colours, logo, centre art, tile cards and card backs.
+  - Achieve: it matches the design sheet and every tile is readable.
+- [ ] **10.7 Last Encore: dice, pieces, icons** (Prabashana; #116)
+  - Build: the dice colours, 8 pieces and the icons in section 6, as SVG files.
+  - Achieve: every piece can be told apart on the board.
+- [ ] **10.8 Playtest** (everyone; #117)
+  - Build: whole games on a computer and a phone, one of them online with 4
+    players; fix what they show.
+  - Achieve: **Last Encore is finished.** A later theme needs only its words
+    and pictures.
+
+**Phase done when:**
+- [ ] A host picks Last Encore and a whole online game is played on it, with no
+  General name or picture left.
 
 ## Later ideas
 
