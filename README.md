@@ -59,8 +59,18 @@ http://127.0.0.1:3001/health answers `{ "ok": true, "version": "…" }`.
 
 ## Deploying
 
+The game is live at https://monopoly-game-9ht.pages.dev; its server is
+https://monopoly-game-ndw8.onrender.com (`/health` says if it is up).
+
 Deploy both from the **same commit**: a page and a server of different game
 versions can't play together (the page asks to reload until both are out).
+
+**Until the public launch, both deploy by themselves from `main`**, so merging a
+pull request updates the live game. Keep the setting the same in both services:
+Render → Settings → Build & Deploy → Auto-Deploy, and Cloudflare → the project →
+Settings → Builds. After a merge, check that both deploys succeeded: if one
+fails, the versions can differ and online play stops. Don't merge during a game:
+the server restarts (SPEC.md Part 2, E).
 
 **Server: Render, free web service** (Node 24, from `.node-version`)
 
@@ -74,9 +84,12 @@ versions can't play together (the page asks to reload until both are out).
 
 **Page: Cloudflare Pages**
 
+Create a **Pages** project, not a Worker: a Worker also asks for a deploy
+command (`npx wrangler deploy`), which fails in this repository.
+
 | Field | Value |
 | --- | --- |
-| Build command | `npm ci && npm run build -w @game/client` |
+| Build command | `npm run build -w @game/client` (Cloudflare runs `npm ci` itself first) |
 | Build output directory | `client/dist` |
 | `VITE_GAME_SERVER_URL` | the server's address, e.g. `https://boardgame-server.onrender.com`; read when the page is built, so a change needs a new build |
 | `NODE_VERSION` | `24` |
@@ -105,6 +118,8 @@ server is waking up.
 A whole game can be played on one screen, from setup to the results page:
 buying, rent, building, mortgages, auctions, trading, debts, bankruptcy and
 winning. Online play works too: friends join a room from a link and play, or
-watch, on their own computers. It is not hosted on the internet yet (Phase 9).
+watch, on their own computers. It is live at
+https://monopoly-game-9ht.pages.dev, for testing with friends before the public
+launch (Phase 9).
 See [ROADMAP.md](ROADMAP.md) for the full plan and progress, and
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code works.
