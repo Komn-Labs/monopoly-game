@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 16 December 2026.* **66 of 91 steps done.**
+*Updated 16 December 2026.* **67 of 92 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -203,10 +203,13 @@ How we get from today's board demo to a finished online multiplayer game.
   screen with Try again; a lost connection during a game or in the waiting
   room a banner (the seat is kept). A player taken out of the game is told
   why, and can watch on or leave. A crash anywhere shows a page with Reload.
-- 🎨 **Phase 8, Polish**: 2 of 7. **8.0** done (tokens and tile icons).
+- 🎨 **Phase 8, Polish**: 3 of 8. **8.0** done (tokens and tile icons).
   **8.2** done (taken before 8.1, which waits for the game's name): money
   flies from the payer to the receiver, and a tile shows when it is bought,
-  built on, sold from, mortgaged or drawn from.
+  built on, sold from, mortgaged or drawn from. **8.7** done: the dice roll
+  like real dice (thrown, tumbling, bouncing, rolling over an edge and
+  settling on the number), each theme its own way, and Model city has dice of
+  its own.
   **Next: 8.4 Phones and tablets** (Ravimal).
 - 🎸 **Phase 10, Theme boards**: started, 0 of 8. A game has a theme now: the
   host picks it in the waiting room (or the players on the setup screen), and
@@ -294,7 +297,7 @@ with Play again, Change players and Look at the board.
 | 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
 | 7 | Lobby and room screens | M | 6 / 6 ✅ | Join a game from a link |
-| 8 | Polish | M | 2 / 7 | Looks and feels finished |
+| 8 | Polish | M | 3 / 8 | Looks and feels finished |
 | 9 | Launch | S | 1 / 5 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 | 11 | Model city look | L | 1 / 9 | The approved new design, as a theme |
@@ -1889,7 +1892,7 @@ Phase 11 comes before 8.4, 8.5, 8.6 and 10.3: they work on the pages it rebuilds
     Lying still the dice are flat, showing only the top; while they roll they
     are CSS cubes (`game/Dice.tsx`). Each turns its own random way for its
     own random time, 1 to 3 s, never both the same way (`game/diceTumble.ts`),
-    and slows onto the number.
+    and slows onto the number. (8.7 replaced this movement with real rolls.)
   - Achieve: ✓ tests for every effect and for the board (both fail when the
     rule is broken); checked in a real browser mid-animation, with no console
     errors; `check:pr` passes.
@@ -1905,6 +1908,38 @@ Phase 11 comes before 8.4, 8.5, 8.6 and 10.3: they work on the pages it rebuilds
 - [ ] **8.6 Speed** (after 11.9)
   - Build: check load time and smoothness; fix slow spots.
   - Achieve: fast loading and smooth animation on a mid-range phone.
+- [x] **8.7 Dice that roll like real dice** *(added 16 December, #130)*
+  - Build: the dice are thrown, tumble about a changing axis, land, bounce
+    and settle on the number, starting from the number they showed; no jump
+    between the rolling cube and the die lying still; the shadow follows the
+    height; both themes.
+  - How, as built: screen only (nothing in `shared/` or `server/`).
+    `client/src/game/diceTumble.ts` works out each die's movement before the
+    roll as frames, a small simulation: in the air a die turns at a steady
+    speed about one axis, a new axis and a slower spin after each bounce; it
+    never goes through the table (it stands on a corner or an edge when it
+    touches it); once landed it rolls over an edge or two into its place
+    and rocks to a stop. Only the last hop depends on the number, so the
+    first part of a roll can't give it away; of the ways to end on it
+    (edges, and the turns that look the same), the one nearest to how the
+    die lies is used. `THROWS` gives each theme its throw: General a hard
+    die thrown high and fast; Model city a toy block, lower and slower, that
+    squashes as it lands and bounces three times. `dieKeyframes.ts` turns the
+    frames into keyframes (the cube, the light on each face, the die's own
+    shadow on the table and a soft one that follows its height), and
+    `Dice.tsx` plays them with the Web Animations API, no library. A roll
+    starts and ends on frames that look like the flat die (checked pixel by
+    pixel in a browser). The dice's look is in theme variables (`--die-face`,
+    `--die-radius`, `--die-shadow`, …, in `styles.css`); Model city sets its
+    own: cream toy blocks with round corners, drilled pips and a big blue
+    one. The time is still 1 to 3 s from `random`, for 11.5 to take from the
+    game's random state.
+  - Achieve: ✓ every number on both dice in both themes ends on the right
+    face, pips the right way round (a die broken to end on the wrong face,
+    one that slides instead of rolling, and one whose start depends on the
+    number each fail the tests); ✓ the first third of a roll is the same
+    whatever the number; ✓ smooth in a real browser (60 frames a second, no
+    console errors); `check:browser` passes in both themes.
 
 **Phase done when:**
 - [ ] People who try it understand the game without explanation.
