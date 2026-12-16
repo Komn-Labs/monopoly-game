@@ -9,6 +9,7 @@ import {
 import { freshDeck } from "./cards.js";
 import { randomSeed, seedRng } from "./rng.js";
 import { recordChances } from "./rules/winning.js";
+import { isThemeId } from "./themes.js";
 import { SERVER_ID, type GameState, type PlayerId, type PropertyState } from "./types.js";
 
 /** A player joining a new game. Turn order follows the order given. */
@@ -91,13 +92,14 @@ export function createGame({ players, settings: overrides, seed = randomSeed() }
 }
 
 function validateSettings(settings: GameSettings): void {
-  const { maxPlayers, startingCash } = settings;
+  const { maxPlayers, startingCash, themeId } = settings;
   if (!Number.isInteger(maxPlayers) || maxPlayers < MIN_PLAYERS || maxPlayers > MAX_PLAYERS) {
     throw new GameSetupError(`Max players must be a whole number from ${MIN_PLAYERS} to ${MAX_PLAYERS}`);
   }
   if (!Number.isInteger(startingCash) || startingCash <= 0) {
     throw new GameSetupError("Starting cash must be a whole number above 0");
   }
+  if (!isThemeId(themeId)) throw new GameSetupError("That theme doesn't exist");
 }
 
 /** Used in payment events for money going to or from the bank and the Holiday pot, and for the server's moves. */

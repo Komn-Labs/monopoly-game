@@ -1,13 +1,20 @@
 import { useState, type FormEvent } from "react";
-import { GameSetupError, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from "@game/shared";
+import { GameSetupError, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type ThemeId } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { PlayerToken } from "../board/PlayerToken.js";
+import { ThemePicker } from "./ThemePicker.js";
 import { ColorPicker } from "./ColorPicker.js";
 import type { LocalGameSetup } from "../game/useLocalGame.js";
 import { addRow, initialRows, removeRow, toNewPlayers, updateRow, type SetupRow } from "./setupRows.js";
 
-/** Choose 2–6 players, each with a name and a colour, then start a local game. */
-export function SetupScreen({ setup }: { setup: LocalGameSetup }) {
+interface SetupScreenProps {
+  setup: LocalGameSetup;
+  theme: ThemeId;
+  onPickTheme: (theme: ThemeId) => void;
+}
+
+/** Choose 2–6 players, each with a name and a colour, and a theme, then start a local game. */
+export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
   const [rows, setRows] = useState(() => initialRows(setup.lastPlayers));
   const [error, setError] = useState<string | null>(null);
 
@@ -20,7 +27,7 @@ export function SetupScreen({ setup }: { setup: LocalGameSetup }) {
   const start = (event: FormEvent) => {
     event.preventDefault();
     try {
-      setup.startGame(toNewPlayers(rows));
+      setup.startGame(toNewPlayers(rows), theme);
     } catch (thrown) {
       // The engine's setup messages are written to be shown as they are.
       if (thrown instanceof GameSetupError) setError(thrown.message);
@@ -71,6 +78,8 @@ export function SetupScreen({ setup }: { setup: LocalGameSetup }) {
               + Add player
             </button>
           )}
+
+          <ThemePicker value={theme} onPick={onPickTheme} />
 
           {error && (
             <p className="error" role="alert">

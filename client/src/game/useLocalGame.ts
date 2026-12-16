@@ -18,6 +18,7 @@ import {
   type GameSettings,
   type GameState,
   type NewPlayer,
+  type ThemeId,
   type TurnActionType,
 } from "@game/shared";
 import type { GamePlaying } from "./gamePlaying.js";
@@ -31,8 +32,8 @@ export { AUCTION_MS, CARD_MS } from "./usePlayback.js";
 const STORAGE_KEY = "boardGame.localGame";
 /** The log is saved on its own, so the saved game stays as the engine made it. */
 const LOG_KEY = "boardGame.localGame.log";
-/** 2: trade offers wait in the state (4.5). 3: debts (5.1). 4: winning (5.3). 5: jail rules (5.4). An older saved game is dropped. */
-const SAVE_VERSION = 7;
+/** 2: trade offers wait in the state (4.5). 3: debts (5.1). 4: winning (5.3). 5: jail rules (5.4). 8: the theme. An older saved game is dropped. */
+const SAVE_VERSION = 8;
 
 interface SavedGame {
   version: number;
@@ -46,7 +47,7 @@ function urlSeed(): string | null {
 }
 
 /** A new game for these players. Throws `GameSetupError` if the engine refuses them. */
-function newGame(players: NewPlayer[], settings?: GameSettings): SavedGame {
+function newGame(players: NewPlayer[], settings?: Partial<GameSettings>): SavedGame {
   const seed = urlSeed() ?? randomSeed();
   return { version: SAVE_VERSION, seed, state: createGame({ players, settings, seed }) };
 }
@@ -99,7 +100,7 @@ export interface LocalGameSetup {
   /** Players of the game just left, to fill in the form again. */
   lastPlayers: NewPlayer[];
   /** Start a game. Throws `GameSetupError` (with a readable message) if the engine refuses the players. */
-  startGame: (players: NewPlayer[]) => void;
+  startGame: (players: NewPlayer[], themeId: ThemeId) => void;
 }
 
 /** What the game screen needs: a game in progress (on one screen, `me` is null and `seed` is set). */
@@ -204,7 +205,7 @@ export function useLocalGame(): LocalGame {
     switchTo(newGame(players, state.settings));
   }, [switchTo]);
 
-  const startGame = useCallback((players: NewPlayer[]) => switchTo(newGame(players)), [switchTo]);
+  const startGame = useCallback((players: NewPlayer[], themeId: ThemeId) => switchTo(newGame(players, { themeId })), [switchTo]);
 
   const leaveGame = useCallback(() => {
     const players = gameRef.current?.state.players ?? [];

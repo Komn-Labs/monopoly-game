@@ -3,6 +3,8 @@ import { BOARD, type GameState, type Player } from "@game/shared";
 import type { Effect, TileEffect } from "../game/effects.js";
 import { setKey } from "../game/fullSets.js";
 import type { VanState } from "../game/policeVan.js";
+import { useLook } from "../themes/ThemeRoot.js";
+import { Pieces } from "./Pieces.js";
 import { Tile } from "./Tile.js";
 
 interface BoardProps {
@@ -24,6 +26,8 @@ interface BoardProps {
 }
 
 export function Board({ players, currentPlayerId, properties, onTileClick, van, newSets, effects = [], children }: BoardProps) {
+  // A theme with figures draws them over the board (Pieces) instead of on the tiles.
+  const look = useLook();
   const carried = van?.carrying ? players.find((p) => p.id === van.carrying) : undefined;
   return (
     <div className="board">
@@ -38,6 +42,7 @@ export function Board({ players, currentPlayerId, properties, onTileClick, van, 
             tile={tile}
             // A player in the van rides in it, not on the tile.
             players={players.filter((p) => !p.bankrupt && p.position === tile.index && p.id !== carried?.id)}
+            showTokens={!look}
             currentPlayerId={currentPlayerId}
             owner={ownerId ? players.find((p) => p.id === ownerId) : undefined}
             property={property}
@@ -48,7 +53,10 @@ export function Board({ players, currentPlayerId, properties, onTileClick, van, 
           />
         );
       })}
-      <div className="board__center">{children}</div>
+      {look && <Pieces players={players.filter((p) => !p.bankrupt && p.id !== carried?.id)} currentPlayerId={currentPlayerId} />}
+      <div className="board__center" style={look ? { backgroundImage: `url("${look.centre}")` } : undefined}>
+        {children}
+      </div>
     </div>
   );
 }

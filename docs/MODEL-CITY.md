@@ -1,11 +1,15 @@
 # The Model city look: the plan
 
-*Design approved by the owner on 16 December 2026. None of it is in the code yet.*
+*Design approved by the owner on 16 December 2026. The first part is built: Model
+city can be chosen as a theme (section 2).*
 
-This is Phase 11. The whole page gets a new look called **Model city**: a warm
-orange page, cream panels, 3D characters, and a city of little 3D houses. It
-**never changes the rules**. Board tiles keep today's look; only the pieces,
-houses and hotels standing on them change.
+This is Phase 11. **Model city** is a look: a warm orange page, cream panels, 3D
+characters, and a city of little 3D houses. It **never changes the rules**. Board
+tiles keep their look; only the pieces, houses and hotels standing on them change.
+
+**It is a theme, not a replacement** (the owner, 16 December 2026). The look the
+game had before stays as the theme **General**, the default. The host picks one in
+the waiting room, or the players do on the one-screen setup page.
 
 **Design:** <https://claude.ai/artifact/QUWvhDTTmFSadpP7URuZ1N> (private to the
 owner until shared). The parts marked "1 Model city" are the approved ones. Each
@@ -37,6 +41,22 @@ about the look, the design is right.
 
 ## 2. The order
 
+**Built so far**, all of it only while the Model city theme is on:
+
+- The theme setting and the picker, in the waiting room and on the setup page
+  (docs/THEMES.md, section 7).
+- 11.1: the pictures and fonts, and the colours and buttons in
+  `client/src/themes/city/`. Still missing: the pictures of the lobby pages.
+- 11.2: all of it.
+- From 11.3: the colours of the game screen, the skyline in the middle of the board,
+  and the coin flip.
+- From 11.4: the property card, with its buttons beside it, for buying and for
+  clicking a tile.
+- From 11.5: picture cards for Surprise, Treasure and both taxes.
+
+The design's layout and its new behaviour (what is in 11.3 to 11.8 and not in this
+list) are still to do.
+
 The game isn't live yet, so `main` may show old and new pages side by side for a
 while.
 
@@ -63,24 +83,21 @@ while.
   because the new styles use CSS variables from the start (11.1).
 - **10.1, 10.2 and 10.5** don't touch these files and can go on now.
 
-**General** (docs/THEMES.md) will then mean the Model city look.
-
 ## 3. The steps
 
 ### 11.1 Pictures, fonts and colours
 
-Nothing on the page changes yet.
+Nothing changes in General.
 
-- Copy the pictures into `client/src/assets/city/`: 8 characters (standing, head,
+- Copy the pictures into `client/src/themes/city/art/`: 8 characters (standing, head,
   board piece), 8 coins, the house and the hotel, 28 property scenes, the card and
   tax scenes, and the lobby pictures.
-  The characters and buildings come from the owner's art folder. **Some of the
-  scenes exist only on the design canvas today, so save them first.**
+  The characters, buildings and scenes come from the owner's art folder.
 - Put the fonts (Red Hat Display and Red Hat Text, open licence) in the project,
   with their licence. The page must not load them from Google.
-- `client/src/city.css`: the colours, round corners, shadows and button styles as
-  CSS variables, under their own class names. `styles.css` stays for pages not
-  rebuilt yet.
+- `client/src/themes/city/city.css`: the colours, round corners, shadows and button styles as
+  CSS variables, only under `:root[data-theme="city"]`. `styles.css` holds General
+  and everything the two looks share.
 - A test that every piece, ownable tile and tax tile has its picture.
 
 ### 11.2 Pieces and buildings on the board
@@ -169,8 +186,7 @@ you lost connection · invite page · message page · play on one screen*
 
 ### 11.9 Clean up and playtest
 
-- Remove the old styles and the old piece and house pictures. Update the icon
-  licence file if an icon is no longer used.
+- Remove styles no theme uses any more. General's pieces, houses and styles stay.
 - Compare every page with the design, side by side.
 - Play a whole game on one screen and one online with four players.
 - Measure how much the page loads, and note it in 8.6. Scenes load when a card
@@ -185,10 +201,18 @@ you lost connection · invite page · message page · play on one screen*
   check in the same pull request. From 11.5, cards have no button to press, so it
   has to wait for them.
 - Keep today's labels for screen readers, and keyboard use.
+- **General must look as it did.** Check both themes in the browser;
+  `npm run check:pr` plays a game in each.
 - Put screenshots of the built page in the pull request.
 
 ## 5. To decide
 
+- **Pages with no theme yet.** The home and invite pages come before anyone has
+  picked a theme, so they show General. Should they get the Model city look for
+  everyone (11.7)?
+- **New behaviour, in which themes?** No OK button, the same times for everyone
+  (11.5), the place of Declare bankruptcy (11.3) and our own question windows (11.6)
+  are about how the game plays, not how it looks. Proposed: the same in every theme.
 - **Pictures for the Surprise and Treasure cards.** Only 3 of the 32 have their own
   scene. Proposed: the others use one picture for each deck at first, and their own
   scenes can be drawn later without changing code.

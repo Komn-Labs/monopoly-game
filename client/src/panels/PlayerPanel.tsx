@@ -93,7 +93,7 @@ function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge, conne
       aria-current={current ? "step" : undefined}
     >
       <div className="player__head">
-        <PlayerToken color={player.color} className="player__token" />
+        <PlayerToken color={player.color} className="player__token" up={current} />
         <span className="player__name">{player.name}</span>
         {connection && <ConnectionIcon name={player.name} />}
         {current && <span className="player__turn">{view.status === "finished" ? "Winner" : "Turn"}</span>}

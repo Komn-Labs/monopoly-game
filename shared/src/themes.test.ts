@@ -1,0 +1,37 @@
+/** A theme is only a look: which one a game uses never changes how it plays. */
+import { describe, expect, it } from "vitest";
+import { DEFAULT_SETTINGS, GameSetupError, THEMES, createGame, isThemeId } from "./index.js";
+import { playGame, standardPlans } from "./testing/gameCheck.js";
+
+const players = [
+  { id: "a", name: "Ann", color: "#ef4444" },
+  { id: "b", name: "Bob", color: "#3b82f6" },
+];
+
+describe("themes", () => {
+  it("have their own ids and names, and General is the default", () => {
+    expect(new Set(THEMES.map((t) => t.id)).size).toBe(THEMES.length);
+    expect(new Set(THEMES.map((t) => t.name)).size).toBe(THEMES.length);
+    expect(DEFAULT_SETTINGS.themeId).toBe("general");
+    expect(createGame({ players }).settings.themeId).toBe("general");
+  });
+
+  it.each(["nope", "", 1, null, undefined])("%j is not a theme", (value) => {
+    expect(isThemeId(value)).toBe(false);
+  });
+
+  it("can't be one that doesn't exist", () => {
+    expect(() => createGame({ players, settings: { themeId: "nope" } as never })).toThrow(GameSetupError);
+  });
+
+  it("never change the game: the same seed plays the same in every theme", () => {
+    const plan = standardPlans("themes", 60)[2]!;
+    const runs = THEMES.map(({ id }) => playGame({ ...plan, settings: { themeId: id } }));
+    for (const [i, run] of runs.entries()) {
+      expect(run.problems).toEqual([]);
+      expect(run.state.settings.themeId).toBe(THEMES[i]!.id);
+      expect(run.steps).toEqual(runs[0]!.steps);
+      expect({ ...run.state, settings: null }).toEqual({ ...runs[0]!.state, settings: null });
+    }
+  });
+});

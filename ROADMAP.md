@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 16 December 2026.* **65 of 91 steps done.**
+*Updated 16 December 2026.* **66 of 91 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -208,9 +208,16 @@ How we get from today's board demo to a finished online multiplayer game.
   flies from the payer to the receiver, and a tile shows when it is bought,
   built on, sold from, mortgaged or drawn from.
   **Next: 8.4 Phones and tablets** (Ravimal).
-- 🎸 **Phase 10, Theme boards**: planned, 0 of 8. Today's design becomes the
-  **General** theme; the first new one is **Last Encore**, a rock world tour
-  ([docs/THEMES.md](docs/THEMES.md)). 10.1 and 10.2 can start now.
+- 🎸 **Phase 10, Theme boards**: started, 0 of 8. A game has a theme now: the
+  host picks it in the waiting room (or the players on the setup screen), and
+  the board, pieces, houses and cards change for everyone. There are two: **General**, the look
+  the game always had, and **Model city** (Phase 11). Next is **Last Encore**, a
+  rock world tour ([docs/THEMES.md](docs/THEMES.md)). 10.1 and the rest of 10.2
+  can start now.
+- 🏙️ **Phase 11, Model city look**: 1 of 9. **11.2** done, and parts of 11.1,
+  11.3, 11.4 and 11.5 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
+  them): 3D characters, houses and hotels, the new property card and picture
+  cards, all in the Model city theme. **Next: 11.3.**
 - 🚀 **Phase 9, Launch**: 1 of 5. **9.1** done early (before Phase 8): the
   page and the server are hosted apart (page on Cloudflare Pages, server on
   Render), set by `VITE_GAME_SERVER_URL` and `CLIENT_ORIGIN`; a sleeping
@@ -220,7 +227,8 @@ How we get from today's board demo to a finished online multiplayer game.
   two-browser trading check.)
 
 **What you see in the browser today:** a setup screen where you choose 2–6
-players (names and colours), then a hot-seat game played by the real rules:
+players (names and colours) and a theme, General or Model city, then a hot-seat
+game played by the real rules:
 rolling, moving, buying, rent, tax, cards and jail, with one button per allowed
 action. Declining a tile opens an auction (see below). A panel beside the board
 shows every player's cash (with a brief "+$200" / "−$14" as it changes), their
@@ -289,7 +297,7 @@ with Play again, Change players and Look at the board.
 | 8 | Polish | M | 2 / 7 | Looks and feels finished |
 | 9 | Launch | S | 1 / 5 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
-| 11 | Model city look | L | 0 / 9 | The approved new design, on every page |
+| 11 | Model city look | L | 1 / 9 | The approved new design, as a theme |
 
 Phase 11 comes before 8.4, 8.5, 8.6 and 10.3: they work on the pages it rebuilds.
 
@@ -1964,6 +1972,7 @@ does what). It doesn't wait for Phase 9.
   - Build: a game knows its theme; tile names and card texts come from it.
   - How: `themeId` in the settings, `shared/src/themes/`, a `tileName` helper
     for the engine's messages. The saved-game version goes up.
+  - So far: `themeId`, checked by the engine and the server. Left: the words.
   - Achieve: tests show every theme has all 40 names and 32 cards; a General
     game reads as it does today.
 - [ ] **10.3 Themes on the screen** (Ravimal, after 8.4 and 10.2; #112)
@@ -1973,6 +1982,7 @@ does what). It doesn't wait for Phase 9.
 - [ ] **10.4 Choosing a theme** (Ravimal; #113)
   - Build: a picker with a preview on the setup screen and in the waiting room.
   - How: one more room setting (`room:settings`), set by the host.
+  - So far: all of this. Left: the theme in the home page's list of public rooms.
   - Achieve: everyone in a room sees the host's choice before the game starts.
 - [ ] **10.5 Last Encore: words** (Prabashana; #114)
   - Build: sections 4 and 5 in `shared/src/themes/`.
@@ -1995,7 +2005,8 @@ does what). It doesn't wait for Phase 9.
 
 ## Phase 11: Model city look · L
 
-**Goal:** every page looks like the design the owner approved on 16 December 2026.
+**Goal:** the Model city theme looks like the design the owner approved on 16
+December 2026, on every page. General stays as it is.
 **Plan:** [docs/MODEL-CITY.md](docs/MODEL-CITY.md) (what was decided, what each
 step holds, what to watch out for). The rules don't change.
 
@@ -2003,9 +2014,10 @@ It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
 
 - [ ] **11.1 Pictures, fonts and colours** · S (#119)
   - Build: the pictures and fonts in the project; colours and buttons as CSS
-    variables in a new `client/src/city.css`.
-  - Achieve: a test finds every picture; the page looks as it did before.
-- [ ] **11.2 Pieces and buildings on the board** · M (#120)
+    variables in `client/src/themes/city/`.
+  - Achieve: a test finds every picture; General looks as it did before.
+  - So far: all but the pictures of the lobby pages.
+- [x] **11.2 Pieces and buildings on the board** · M (#120)
   - Build: 3D coins and characters, the new house and hotel, and the rules for
     several pieces on one tile.
   - Achieve: one to six pieces can be told apart on every kind of tile; four
@@ -2036,12 +2048,12 @@ It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
   - Build: the results page.
   - Achieve: a win, a last place and a turn limit all match the design.
 - [ ] **11.9 Clean up and playtest** · S (#127)
-  - Build: remove the old styles and pictures; play whole games.
+  - Build: remove styles no theme uses; play whole games.
   - Achieve: the owner plays one game on one screen and one online, and signs the
     look off.
 
 **Phase done when:**
-- [ ] No page shows the old look, and `check:pr` passes.
+- [ ] In Model city no page shows General's look, and `check:pr` passes.
 
 ## Later ideas
 

@@ -4,6 +4,7 @@ import { MIN_PLAYERS } from "@game/shared";
 import { ColorPicker } from "./ColorPicker.js";
 import { InviteLink } from "./InviteLink.js";
 import { ConnectionBanner } from "./ErrorScreens.js";
+import { ThemePicker } from "./ThemePicker.js";
 import { RoomSettings } from "./RoomSettings.js";
 import { LobbyPage } from "./LobbyPage.js";
 import { PlayerToken } from "../board/PlayerToken.js";
@@ -48,7 +49,7 @@ export function WaitingScreen({ waiting }: { waiting: OnlineWaiting }) {
       <ol className="setup__rows lobby__seats">
         {room.seats.map((seat) => (
           <li key={seat.id} className="setup__row">
-            <PlayerToken color={seat.color} className="setup__token" />
+            <PlayerToken color={seat.color} className="setup__token" up={seat.id === me} />
             <span>
               {seat.name}
               {seat.id === me && " (you)"}
@@ -69,6 +70,11 @@ export function WaitingScreen({ waiting }: { waiting: OnlineWaiting }) {
           />
         </div>
       )}
+      <ThemePicker
+        value={room.settings.themeId}
+        canChange={isHost}
+        onPick={(themeId) => void waiting.changeSettings({ themeId })}
+      />
       <RoomSettings room={room} canChange={isHost} onChange={(change) => void waiting.changeSettings(change)} />
       {watching ? (
         <p className="online__note">You are watching: the game shows here when the host starts it.</p>

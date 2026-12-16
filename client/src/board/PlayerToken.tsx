@@ -1,4 +1,6 @@
+import type { CSSProperties } from "react";
 import { PLAYER_COLORS } from "@game/shared";
+import { useLook } from "../themes/ThemeRoot.js";
 import carUrl from "../assets/icons/automobile.svg";
 import catUrl from "../assets/icons/cat-face.svg";
 import crownUrl from "../assets/icons/crown.svg";
@@ -46,11 +48,32 @@ interface PlayerTokenProps {
   /** Names the token for screen readers and the hover text; leave out when the name is written next to it. */
   name?: string;
   className?: string;
+  /** It is this player's turn, or the colour just picked: in a theme with coins, the character jumps out of it. */
+  up?: boolean;
 }
 
-/** A round token in the player's colour with their icon on it. Sized by its CSS class (1em by default). */
-export function PlayerToken({ color, name, className = "ptoken" }: PlayerTokenProps) {
+/**
+ * A round token in the player's colour with their icon on it, or the theme's
+ * coin for them. Sized by its CSS class (1em by default).
+ */
+export function PlayerToken({ color, name, className = "ptoken", up = false }: PlayerTokenProps) {
   const token = tokenFor(color);
+  const look = useLook();
+  if (look) {
+    const coin = look.coin(token.name);
+    return (
+      <span
+        className={`${className} coin ${up ? "coin--up" : ""}`}
+        style={{ "--coin": `url("${up ? coin.empty : coin.whole}")`, "--player-color": color } as CSSProperties}
+        role={name ? "img" : undefined}
+        aria-label={name ? `${name}, the ${token.name}` : undefined}
+        title={name}
+        aria-hidden={name ? undefined : true}
+      >
+        {up && <img className="coin__character" src={coin.jumping} alt="" draggable={false} />}
+      </span>
+    );
+  }
   return (
     <svg
       className={className}

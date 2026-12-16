@@ -1,6 +1,7 @@
 # Theme boards: the plan
 
-*Agreed 12 December 2026. No theme code is written yet.*
+*Agreed 12 December 2026. Changed 16 December 2026: Model city is a theme too, and
+the first one built. Last Encore isn't built yet.*
 
 This is Phase 10. A game can be played on different **theme boards**. A theme
 changes how the game looks and what things are called. It **never changes the
@@ -9,9 +10,10 @@ every board.
 
 ## 1. Decided
 
-- **General** is the game's own board and design, and the default. Phase 11
-  ([MODEL-CITY.md](MODEL-CITY.md)) gives it a new look; its tiles stay as they are.
-- **Theme 1 is Last Encore**, a rock world tour.
+- **General** is the look the game had from the start, and the default.
+- **Model city** has 3D characters, houses and picture cards, with General's tile
+  names and cards. Its plan is [MODEL-CITY.md](MODEL-CITY.md) (Phase 11).
+- **Last Encore** is a rock world tour, with its own names and cards too.
 - **The host chooses** the theme for a room. On one screen it is chosen on the
   setup screen.
 - **Vector art first** (SVG). Painted pictures can replace it later without
@@ -139,15 +141,30 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 
 ## 7. How it is built
 
-| Folder or file | Holds |
-| --- | --- |
-| `shared/src/themes/` | each theme's words: tile names, deck names, card texts, the words for buildings and jail |
-| `client/src/themes/<id>/` | each theme's look: colours, pictures, dice, pieces |
-| `GameSettings.themeId` | which theme a game uses |
+| Folder or file | Holds | Built |
+| --- | --- | --- |
+| `shared/src/themes.ts` | the list of themes (id and name) | yes |
+| `GameSettings.themeId` | which theme a game uses: a room setting like any other | yes |
+| `client/src/themes/<id>/` | each theme's look: a style sheet, fonts and pictures | Model city |
+| `client/src/themes/ThemeRoot.tsx` | puts a theme on the page; `LOOKS` lists each theme's pictures | yes |
+| `client/src/screens/ThemePicker.tsx` | the picker, with a small preview of each theme | yes |
+| `shared/src/themes/` | each theme's words: tile names, deck names, card texts, the words for buildings and jail | no (10.2) |
+
+**To add a look:**
+
+1. Add its id and name to `THEMES`. It is then in the picker, and the server accepts it.
+2. Make `client/src/themes/<id>/look.ts`, a `Look` (`client/src/themes/look.ts` says
+   which pictures it needs), and add it to `LOOKS`.
+3. Make its style sheet, every rule under `:root[data-theme="<id>"]`, and import it
+   in `main.tsx`.
+4. `npm test` then checks its pictures; `npm run check:browser -- --theme <id>`
+   plays a game in it.
 
 - The words are in `shared/` because the engine's own messages name tiles ("To
   build on …"). No rule reads a name.
-- Colours become CSS variables, so a theme only sets their values.
+- General has no `Look` (null): the components draw it themselves.
+- Colours in `styles.css` become CSS variables in 10.3, so a theme only sets their
+  values. Until then a theme's style sheet overrides the rules it changes.
 - Cards find their target tile by its General name today (`tileNamed`); this
   keeps working, since General stays.
 
@@ -162,9 +179,9 @@ full task list, under [#109](https://github.com/RanaweeraYHGR/monopoly-game/issu
 | Step | Issue | Who | Size | Starts after |
 | --- | --- | --- | --- | --- |
 | 10.1 Design sheet | #110 | Prabashana | S | now |
-| 10.2 Themes in the engine | #111 | Gaya | M | now |
-| 10.3 Themes on the screen | #112 | Ravimal | M | 8.4 and 10.2 |
-| 10.4 Choosing a theme | #113 | Ravimal | S | 10.3 |
+| 10.2 Themes in the engine | #111 | Gaya | M | now; the setting is built, the words aren't |
+| 10.3 Themes on the screen | #112 | Ravimal | M | 8.4 and 10.2; pieces, houses, cards and the centre already come from the theme |
+| 10.4 Choosing a theme | #113 | Ravimal | S | the picker is built; left: the theme in the list of public rooms |
 | 10.5 Last Encore: words | #114 | Prabashana | S | 10.1 and 10.2 |
 | 10.6 Last Encore: board | #115 | Prabashana | M | 10.1 and 10.3 |
 | 10.7 Last Encore: dice, pieces, icons | #116 | Prabashana | M | drawing after 10.1; adding to the game after 10.3 |
