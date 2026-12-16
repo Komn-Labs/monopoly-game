@@ -431,7 +431,7 @@
   --die-cast: rgb(122 63 18 / 0.45);
   --pip-color: var(--ink);
   --pip-size: 1.2em;
-  --pip-depth: inset 0 0.16em 0 rgb(0 0 0 / 0.4);
+  --pip-depth: inset 0 0 0.12em 0.08em rgb(0 0 0 / 0.4);
 }
 
 :root[data-theme="city"] [data-pips="1"] .pip {

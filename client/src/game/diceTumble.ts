@@ -29,7 +29,7 @@ export const MAX_ROLL_MS = 3000;
 export const SIDE = 6;
 const HALF = SIDE / 2;
 
-/** About this often a frame is worked out, and never turning more than this between two: the browser fills in between, turning the short way. */
+/** About this often a frame is worked out, and never turning more than this between two: the browser fills in between (`steady` in dieKeyframes.ts sees that it turns the short way). */
 const FRAME_MS = 25;
 const MAX_STEP = Math.PI / 6;
 
