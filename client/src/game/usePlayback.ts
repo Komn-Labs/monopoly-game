@@ -1,5 +1,5 @@
 /**
- * Plays the engine's events on a separate "view" of the game: dice shake,
+ * Plays the engine's events on a separate "view" of the game: dice rolls,
  * tile-by-tile moves, the police van, cards that wait to be read, cash
  * changes, and the short effects of `effects.ts`. The engine's state stays the truth; when a move's events are
  * played, the view becomes that state. Moves are played one after another, in
@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CardDeck, DiceRoll, GameEvent, GameState } from "@game/shared";
 import { newsAfter } from "../dialogs/offerInfo.js";
-import { randomTumble, tumbleMs, type Tumble } from "./diceTumble.js";
+import { THROWS, randomTumble, tumbleMs, type Tumble } from "./diceTumble.js";
 import { EFFECT_MS, effectsOf, type Effect } from "./effects.js";
 import { applyEventToView, hopPath, viewDifferences, withPosition } from "./eventQueue.js";
 import { addToLog, logEntry, type LogEntry } from "./log.js";
@@ -112,7 +112,13 @@ export interface Playback {
 
 export function usePlayback(initialState: GameState | null, initialLog: () => LogEntry[]): Playback {
   const [view, setView] = useState<GameState | null>(initialState);
-  const [dice, setDice] = useState<DiceRoll>(initialState?.turn.lastRoll ?? [1, 1]);
+  const [dice, setShownDice] = useState<DiceRoll>(initialState?.turn.lastRoll ?? [1, 1]);
+  // What the dice show now, for a roll to start from: read inside playback, which a render can't wait for.
+  const shownDice = useRef(dice);
+  const setDice = useCallback((roll: DiceRoll) => {
+    shownDice.current = roll;
+    setShownDice(roll);
+  }, []);
   const [tumble, setTumble] = useState<Tumble | null>(null);
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<LogEntry[]>(initialLog);
@@ -173,9 +179,9 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
 
       for (const event of events) {
         if (event.type === "diceRolled" && !reduceMotion) {
-          // The dice are turned to the roll as they start, so they slow down onto it.
+          // Each die starts on the number it shows and ends on the rolled one, thrown the theme's way.
+          const roll = randomTumble(shownDice.current, event.dice, THROWS[shown.settings.themeId]);
           setDice(event.dice);
-          const roll = randomTumble();
           setTumble(roll);
           await wait(tumbleMs(roll));
           if (stopped()) return false;
@@ -225,7 +231,7 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
       setView(after);
       return true;
     },
-    [addLog, showEffects],
+    [addLog, setDice, showEffects],
   );
 
   /** Plays the queued moves one by one until none are left. */
@@ -272,7 +278,7 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
     setBusy(false);
     logId.current = Math.max(0, ...fresh.map((entry) => entry.id));
     setLog(fresh);
-  }, [clearEffects]);
+  }, [clearEffects, setDice]);
 
   const isBusy = useCallback(() => running.current, []);
   const dismissCard = useCallback(() => cardPause.current?.dismiss(), []);

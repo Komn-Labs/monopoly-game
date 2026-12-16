@@ -1,15 +1,19 @@
-/** The dice lie flat while still and are cubes while they roll. */
+/** The dice lie flat while still, and roll as cubes that start and end looking just like the flat dice. */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Dice } from "./Dice.js";
-import type { Tumble } from "./diceTumble.js";
+import { FACES, THROWS, combine, restingTurn, randomTumble, turnAbout, Y, type DieTumble } from "./diceTumble.js";
+import { cubeTransform, dieKeyframes, restShadow, shade } from "./dieKeyframes.js";
 
-const tumble: Tumble = [
-  { ms: 1200, spin: [360, -360, 0], drift: 0.3, lift: 0.4 },
-  { ms: 2700, spin: [-1080, 1080, 360], drift: -0.5, lift: 0.2 },
-];
+/** A repeatable stand-in for Math.random. */
+function sequence(seed: number) {
+  let n = seed;
+  return () => (n = (n * 16807) % 2147483647) / 2147483647;
+}
 
 const count = (html: string, part: string) => html.split(part).length - 1;
+/** The cube transform of a die lying still, its top where the flat die's is. */
+const REST = "translate3d(0em, 0em, -3em) scale3d(1, 1, 1)";
 
 describe("the dice", () => {
   it("lie flat while still: one side each, with its value", () => {
@@ -21,18 +25,78 @@ describe("the dice", () => {
     expect(html).not.toContain("die--rolling");
   });
 
-  it("are cubes while rolling, turned to the roll from the start", () => {
+  it("are cubes while rolling, and don't say the number until they stop", () => {
+    const tumble = randomTumble([2, 3], [4, 6], THROWS.general, sequence(1));
     const html = renderToStaticMarkup(<Dice dice={[4, 6]} tumble={tumble} />);
     expect(count(html, "die--rolling")).toBe(2);
     expect(count(html, "die__face ")).toBe(12);
     expect(count(html, 'class="pip"')).toBe(42);
-    expect(html).toContain("die__cube--show-4");
-    expect(html).toContain("die__cube--show-6");
+    expect(count(html, "Die rolling")).toBe(2);
+    expect(html).not.toContain("Die showing");
   });
 
-  it("move each its own way", () => {
+  it("start rolling from the number each die showed, lying just as the flat die did", () => {
+    const tumble = randomTumble([2, 3], [4, 6], THROWS.city, sequence(2));
     const html = renderToStaticMarkup(<Dice dice={[4, 6]} tumble={tumble} />);
-    expect(html).toContain("--roll-time:1200ms;--spin-x:360deg;--spin-y:-360deg");
-    expect(html).toContain("--roll-time:2700ms;--spin-x:-1080deg;--spin-y:1080deg");
+    // Drawn at the first frame: the old number on top, nothing moved, the flat die's shadow.
+    expect(html).toContain(`transform:${cubeTransform(tumble[0].frames[0]!)}`);
+    expect(cubeTransform(tumble[0].frames[0]!)).toBe(cubeTransform({ x: 0, y: 0, z: 0, turn: restingTurn(2), squash: 0 }));
+    expect(count(html, 'class="die__rest" style="opacity:1"')).toBe(2);
+    expect(count(html, 'class="die__cast" style="opacity:0"')).toBe(2);
+  });
+});
+
+describe("a rolling die's keyframes", () => {
+  const rolls: DieTumble[] = [];
+  for (const [, style] of Object.entries(THROWS)) {
+    for (const from of FACES) for (const to of FACES) rolls.push(randomTumble([from, to], [to, from], style, sequence(from * 6 + to))[0]);
+  }
+
+  it("follow the movement frame by frame, from the start to the end", () => {
+    for (const die of rolls) {
+      const keyframes = dieKeyframes(die);
+      for (const list of [keyframes.cube, keyframes.rest, keyframes.cast, ...Object.values(keyframes.shades)]) {
+        expect(list).toHaveLength(die.frames.length);
+        expect(list[0]!.offset).toBe(0);
+        expect(list.at(-1)!.offset).toBe(1);
+        list.slice(1).forEach((frame, i) => expect(frame.offset!).toBeGreaterThanOrEqual(list[i]!.offset!));
+      }
+    }
+  });
+
+  it("start and end looking just like the flat die: unmoved, its shadow, the top face fully lit", () => {
+    for (const die of rolls) {
+      const keyframes = dieKeyframes(die);
+      for (const [at, value] of [[0, die.from], [die.frames.length - 1, die.to]] as const) {
+        expect(keyframes.cube[at]!.transform).toMatch(new RegExp(`^${REST.replace(/[()]/g, "\\$&")} rotate3d`));
+        expect(keyframes.rest[at]!.opacity).toBe(1);
+        expect(keyframes.cast[at]!.opacity).toBe(0);
+        expect(keyframes.shades[value]![at]!.opacity).toBe(0);
+        // The sides are darker, so the edges of the cube show as it turns.
+        for (const face of FACES.filter((f) => f !== value && f !== 7 - value)) expect(keyframes.shades[face]![at]!.opacity).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("show the die's own shadow only on the table, and a soft one further off and paler the higher it goes", () => {
+    expect(restShadow(0)).toBe(1);
+    expect(restShadow(0.1)).toBeGreaterThan(0);
+    expect(restShadow(1)).toBe(0);
+    const die = rolls[0]!;
+    const keyframes = dieKeyframes(die);
+    const highest = die.frames.reduce((best, frame, i) => (frame.z > die.frames[best]!.z ? i : best), 0);
+    expect(keyframes.rest[highest]!.opacity).toBe(0);
+    expect(Number(keyframes.cast[highest]!.opacity)).toBeGreaterThan(0.2);
+    const [dx] = /translate\(([-\d.]+)em/.exec(String(keyframes.cast[highest]!.transform))!.slice(1).map(Number);
+    expect(dx!).toBeGreaterThan(die.frames[highest]!.x);
+  });
+
+  it("light a face by how it faces the light, which comes from the top left", () => {
+    const still = restingTurn(1);
+    expect(shade(still, 1)).toBe(0); // on top
+    expect(shade(combine(turnAbout(Y, -0.3), still), 1)).toBe(0); // leaning toward the light: still fully lit
+    // Of the sides, the left (5) faces the light more than the right (2), and the top of the screen (3) more than the bottom (4).
+    expect(shade(still, 5)).toBeLessThan(shade(still, 2));
+    expect(shade(still, 3)).toBeLessThan(shade(still, 4));
   });
 });
