@@ -218,9 +218,11 @@ How we get from today's board demo to a finished online multiplayer game.
   rock world tour ([docs/THEMES.md](docs/THEMES.md)). 10.1 and the rest of 10.2
   can start now.
 - 🏙️ **Phase 11, Model city look**: 1 of 9. **11.2** done, and parts of 11.1,
-  11.3, 11.4 and 11.5 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
+  11.3, 11.4, 11.5 and 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
   them): 3D characters, houses and hotels, the new property card and picture
-  cards, all in the Model city theme. **Next: 11.3.**
+  cards, all in the Model city theme; and a new home page, waiting room and
+  invite page, the same for every theme. **Next: the rest of 11.7 (message pages
+  and the one-screen setup page), then 11.3.**
 - 🚀 **Phase 9, Launch**: 2 of 5. **9.1** done early (before Phase 8): the
   page and the server are hosted apart (page on Cloudflare Pages, server on
   Render), set by `VITE_GAME_SERVER_URL` and `CLIENT_ORIGIN`; a sleeping
@@ -2063,7 +2065,7 @@ It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
   - Build: the pictures and fonts in the project; colours and buttons as CSS
     variables in `client/src/themes/city/`.
   - Achieve: a test finds every picture; General looks as it did before.
-  - So far: all but the pictures of the lobby pages.
+  - So far: the lobby pictures, the last ones missing, came with 11.7.
 - [x] **11.2 Pieces and buildings on the board** · M (#120)
   - Build: 3D coins and characters, the new house and hotel, and the rules for
     several pieces on one tile.
@@ -2091,6 +2093,7 @@ It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
 - [ ] **11.7 Lobby pages** · M (#125)
   - Build: home, waiting room, invite, messages and the one-screen setup.
   - Achieve: two browsers create, join and start a room as before, in the new look.
+  - So far: home, waiting room and invite. Left: message pages and the one-screen setup.
 - [ ] **11.8 Results** · S (#126)
   - Build: the results page.
   - Achieve: a win, a last place and a turn limit all match the design.

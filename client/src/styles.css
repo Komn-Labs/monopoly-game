@@ -2855,41 +2855,12 @@ button.chip:focus-visible {
   }
 }
 
-/* ---------- Online: create, join and wait  ---------- */
+/* ---------- Online ---------- */
 
 .online__note {
   margin: 0;
   font-size: 0.7em;
   color: #59617a;
-}
-
-.online__row {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.6em;
-}
-
-.online__field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2em;
-  font-size: 0.75em;
-  color: #3b4256;
-}
-
-.online__field select {
-  font: inherit;
-  padding: 0.3em;
-}
-
-.online__code {
-  width: 6em;
-  text-transform: uppercase;
-}
-
-.online__room {
-  font-family: monospace;
-  letter-spacing: 0.15em;
 }
 
 .offers__waiting--reading {
@@ -3066,7 +3037,7 @@ button.chip:focus-visible {
   color: #c62828;
 }
 
-/* ---------- Lobby pages (7.2): home, waiting room. The board comes with the game. ---------- */
+/* ---------- Message pages (screens/LobbyPage.tsx). The lobby itself is in screens/lobby.css. ---------- */
 
 .lobby-page {
   --stage: min(96vh, 1400px);
@@ -3076,11 +3047,6 @@ button.chip:focus-visible {
   justify-content: center;
   gap: 2vmin;
   padding: 2vmin;
-}
-
-/* The chat beside the waiting room is as tall as the card, not the window. */
-.lobby-page .chat-column {
-  height: min(var(--stage), 30rem);
 }
 
 .lobby {
@@ -3096,10 +3062,6 @@ button.chip:focus-visible {
   font-size: 1.15rem;
 }
 
-.lobby--wide {
-  width: min(100%, 52rem);
-}
-
 .lobby__title {
   margin: 0;
   font-size: 2.2em;
@@ -3111,183 +3073,12 @@ button.chip:focus-visible {
   font-size: 1.3em;
 }
 
-.lobby__seats {
-  width: 100%;
-  max-width: 22rem;
-}
-
-.lobby__colors {
-  display: flex;
-  align-items: center;
-  gap: 0.8em;
-  margin: 0.8em 0;
-}
-
-.lobby__columns {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.6rem;
-  align-items: start;
-}
-
-.lobby__play {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.7rem;
-}
-
-@media (max-width: 760px) {
-  .lobby__columns {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* The buttons of the online screens: the same round buttons, smaller than the dice button. */
 .online .roll-button {
   background: #1a7f37;
   font-size: 1.05em;
   padding: 0.4em 1.3em;
   white-space: nowrap;
-}
-
-.online .home__play {
-  font-size: 1.5em;
-  padding: 0.35em 2.2em;
-}
-
-.online .home__watch {
-  background: #59617a;
-}
-
-.home__heading {
-  margin: 0 0 0.3em;
-  font-size: 1em;
-  color: #3b4256;
-}
-
-.home__rooms {
-  width: 100%;
-  font-size: 0.9em;
-}
-
-.home__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: 20rem;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35em;
-}
-
-.home__room {
-  display: flex;
-  align-items: center;
-  gap: 0.6em;
-  padding: 0.4em 0.6em;
-  border: 1px solid #d3d7e3;
-  border-radius: 6px;
-  background: #fff;
-}
-
-.home__info {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.home__host {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.online .home__room .roll-button {
-  padding: 0.15em 0.9em;
-  font-size: 0.9em;
-}
-
-/* The waiting room's house rules (7.4): the host's controls, shut for everyone else. */
-.room-settings {
-  width: 100%;
-  max-width: 26rem;
-  margin: 0.6em 0;
-  padding: 0.6em 1em 0.8em;
-  border: 1px solid rgba(0, 0, 0, 0.15);
-  border-radius: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4em;
-}
-
-.room-settings legend {
-  font-weight: 600;
-  padding: 0 0.3em;
-}
-
-.room-settings .online__note {
-  margin: 0;
-}
-
-.room-settings__switch {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-}
-
-.room-settings:disabled .room-settings__switch,
-.room-settings:disabled .online__field {
-  opacity: 0.75;
-}
-
-/* The invite link in the waiting room, and the invite page a link opens (7.5). */
-.invite {
-  width: 100%;
-  max-width: 26rem;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: end;
-  gap: 0.3em 0.6em;
-}
-
-.invite__field {
-  min-width: 0;
-}
-
-.invite__link {
-  width: 100%;
-  font-family: monospace;
-  font-size: 0.9em;
-  padding: 0.35em 0.5em;
-}
-
-.invite__status {
-  grid-column: 1 / -1;
-  min-height: 1.3em;
-  margin: 0;
-  font-size: 0.9em;
-  color: #1f7a3a;
-}
-
-.invite__form {
-  display: flex;
-  align-items: end;
-  gap: 0.6em;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.invite__watch {
-  padding: 0;
-  font-size: inherit;
-}
-
-.invite__status--failed {
-  color: #b3261e;
 }
 
 /* Error screens, the connection banner and the "you're out" notice (7.6). */
@@ -3354,10 +3145,6 @@ button.chip:focus-visible {
   font-weight: 700;
 }
 
-.themes .online__note {
-  margin: 0 0 0.6em;
-}
-
 .themes__choices {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -3382,10 +3169,6 @@ button.chip:focus-visible {
 .themes__choice:focus-within:has(:focus-visible) {
   outline: 3px solid #1f2330;
   outline-offset: 4px;
-}
-
-.themes:disabled .themes__choice {
-  cursor: default;
 }
 
 /* Still there for the keyboard and screen readers. */

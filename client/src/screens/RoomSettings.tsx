@@ -1,10 +1,11 @@
 /**
  * The room's house rules in the waiting room (step 7.4). The host changes
- * them; everyone else sees the same controls, shut, so all know what the game
- * will start with. Each change goes to the server, which tells the room.
+ * them; everyone else reads them, so all know what the game will start with.
+ * Each change goes to the server, which tells the room.
  */
 import { MAX_PLAYERS, MIN_PLAYERS, STARTING_CASH_CHOICES, type GameSettings, type Room, type RoomRules } from "@game/shared";
 import { formatMoney } from "../game/format.js";
+import { Stepper } from "./Stepper.js";
 
 type Switch = { [K in keyof RoomRules]: RoomRules[K] extends boolean ? K : never }[keyof RoomRules];
 
@@ -20,44 +21,59 @@ interface RoomSettingsProps {
   room: Room;
   /** Only the host may change them. */
   canChange: boolean;
-  onChange: (change: Partial<GameSettings>) => void;
+  onChange: (change: Partial<GameSettings>) => Promise<void>;
+}
+
+/** How many players the room can be set to take: never fewer than are in it. */
+export function roomSizes(seated: number): number[] {
+  const fewest = Math.max(MIN_PLAYERS, seated);
+  return Array.from({ length: MAX_PLAYERS - fewest + 1 }, (_, i) => fewest + i);
 }
 
 export function RoomSettings({ room, canChange, onChange }: RoomSettingsProps) {
   const { settings } = room;
-  const fewest = Math.max(MIN_PLAYERS, room.seats.length);
+  const host = room.seats.find((seat) => seat.id === room.hostId);
   return (
-    <fieldset className="room-settings" disabled={!canChange}>
-      <legend>House rules</legend>
-      {!canChange && <p className="online__note">The host chooses these.</p>}
-      <div className="online__row">
-        <label className="online__field">
-          Starting cash
-          <select value={settings.startingCash} onChange={(e) => onChange({ startingCash: Number(e.target.value) })}>
-            {STARTING_CASH_CHOICES.map((cash) => (
-              <option key={cash} value={cash}>
-                {formatMoney(cash)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="online__field">
-          Players
-          <select value={room.maxPlayers} onChange={(e) => onChange({ maxPlayers: Number(e.target.value) })}>
-            {Array.from({ length: MAX_PLAYERS - fewest + 1 }, (_, i) => fewest + i).map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
+    <section className="sheet rules" aria-labelledby="rules-title">
+      <div className="sheet__head">
+        <h2 id="rules-title">House rules</h2>
+        {!canChange && <span className="rules__who">{host?.name ?? "The host"} chooses these</span>}
       </div>
-      {SWITCHES.map(({ key, label }) => (
-        <label key={key} className="room-settings__switch">
-          <input type="checkbox" checked={settings[key]} onChange={(e) => onChange({ [key]: e.target.checked })} />
-          {label}
-        </label>
-      ))}
-    </fieldset>
+      <div className="rules__row">
+        <span>Starting cash</span>
+        {canChange ? (
+          <Stepper
+            label="Starting cash"
+            choices={STARTING_CASH_CHOICES}
+            value={settings.startingCash}
+            format={formatMoney}
+            onPick={(startingCash) => onChange({ startingCash })}
+          />
+        ) : (
+          <strong>{formatMoney(settings.startingCash)}</strong>
+        )}
+      </div>
+      <div className="rules__row">
+        <span>Players</span>
+        {canChange ? (
+          <Stepper label="Players" choices={roomSizes(room.seats.length)} value={room.maxPlayers} onPick={(maxPlayers) => onChange({ maxPlayers })} />
+        ) : (
+          <strong>{room.maxPlayers}</strong>
+        )}
+      </div>
+      {SWITCHES.map(({ key, label }) =>
+        canChange ? (
+          <label key={key} className="rules__row rules__row--switch">
+            <span>{label}</span>
+            <input type="checkbox" role="switch" className="switch" checked={settings[key]} onChange={(e) => void onChange({ [key]: e.target.checked })} />
+          </label>
+        ) : (
+          <div key={key} className="rules__row">
+            <span>{label}</span>
+            <strong>{settings[key] ? "On" : "Off"}</strong>
+          </div>
+        ),
+      )}
+    </section>
   );
 }

@@ -1,14 +1,13 @@
 import { useState } from "react";
 import type { ThemeId } from "@game/shared";
 import { useLocalGame } from "./game/useLocalGame.js";
-import { useOnlineGame } from "./game/useOnlineGame.js";
+import { useOnlineGame, type OnlineGame, type OnlineLobby } from "./game/useOnlineGame.js";
 import { GameScreen } from "./screens/GameScreen.js";
 import { HomeScreen } from "./screens/HomeScreen.js";
 import { InviteScreen } from "./screens/InviteScreen.js";
 import { CrashGuard, ProblemScreen, ServerDownScreen } from "./screens/ErrorScreens.js";
 import { OutdatedScreen, WaitingScreen } from "./screens/OnlineScreens.js";
 import { SetupScreen } from "./screens/SetupScreen.js";
-
 import { ThemeRoot } from "./themes/ThemeRoot.js";
 import { useRoute } from "./route.js";
 
@@ -39,27 +38,36 @@ function LocalApp() {
   );
 }
 
+/**
+ * The theme the lobby is drawn in: everyone sees the same lobby, whichever
+ * theme a room's host picks for its game.
+ */
+const LOBBY_THEME: ThemeId = "city";
+
 /** `code`: the room the address names (a shared link), or null. */
 function OnlineApp({ code }: { code: string | null }) {
-  const game = useOnlineGame();
-  if (game.status === "lobby") {
-    // An error screen first (7.6): a server that can't be reached, then a room that refused or let this tab go.
-    if (game.server === "down") return <ServerDownScreen onRetry={game.retry} />;
-    if (game.problem) return <ProblemScreen problem={game.problem} onWatch={(room) => void game.watch(room)} onHome={game.dismissProblem} />;
-    return code ? <InviteScreen lobby={game} code={code} /> : <HomeScreen lobby={game} />;
-  }
-  // The room is shown in the theme its host chose; everything before it is in General.
-  if (game.status === "waiting") {
+  return <OnlinePage game={useOnlineGame()} code={code} />;
+}
+
+/** The page for where online play is (given, so it can be shown without a server). */
+export function OnlinePage({ game, code }: { game: OnlineGame; code: string | null }) {
+  if (game.status === "playing") {
     return (
-      <ThemeRoot theme={game.room.settings.themeId}>
-        <WaitingScreen waiting={game} />
+      <ThemeRoot theme={game.state.settings.themeId}>
+        <GameScreen key={game.gameNumber} game={game} />
       </ThemeRoot>
     );
   }
-  if (game.status === "outdated") return <OutdatedScreen />;
   return (
-    <ThemeRoot theme={game.state.settings.themeId}>
-      <GameScreen key={game.gameNumber} game={game} />
+    <ThemeRoot theme={LOBBY_THEME}>
+      {game.status === "waiting" ? <WaitingScreen waiting={game} /> : game.status === "outdated" ? <OutdatedScreen /> : <Lobby game={game} code={code} />}
     </ThemeRoot>
   );
+}
+
+function Lobby({ game, code }: { game: OnlineLobby; code: string | null }) {
+  // An error screen first (7.6): a server that can't be reached, then a room that refused or let this tab go.
+  if (game.server === "down") return <ServerDownScreen onRetry={game.retry} />;
+  if (game.problem) return <ProblemScreen problem={game.problem} onWatch={(room) => void game.watch(room)} onHome={game.dismissProblem} />;
+  return code ? <InviteScreen lobby={game} code={code} /> : <HomeScreen lobby={game} />;
 }

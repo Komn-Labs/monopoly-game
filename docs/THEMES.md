@@ -147,7 +147,8 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 | `GameSettings.themeId` | which theme a game uses: a room setting like any other | yes |
 | `client/src/themes/<id>/` | each theme's look: a style sheet, fonts and pictures | Model city |
 | `client/src/themes/ThemeRoot.tsx` | puts a theme on the page; `LOOKS` lists each theme's pictures | yes |
-| `client/src/screens/ThemePicker.tsx` | the picker, with a small preview of each theme | yes |
+| `client/src/screens/RoomTheme.tsx` | the picker in the waiting room; its pictures are `THEME_PICTURES` in `lobbyArt.ts` | yes |
+| `client/src/screens/ThemePicker.tsx` | the picker on the one-screen setup page, with a small preview of each theme | yes |
 | `shared/src/themes/` | each theme's words: tile names, deck names, card texts, the words for buildings and jail | no (10.2) |
 
 **To add a look:**
@@ -155,6 +156,7 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 1. Add its id and name to `THEMES`. It is then in the picker, and the server accepts it.
 2. Make `client/src/themes/<id>/look.ts`, a `Look` (`client/src/themes/look.ts` says
    which pictures it needs), and add it to `LOOKS`.
+   Add its picture for the waiting room to `THEME_PICTURES` (`client/src/screens/lobbyArt.ts`).
 3. Make its style sheet, every rule under `:root[data-theme="<id>"]`, and import it
    in `main.tsx`.
 4. `npm test` then checks its pictures; `npm run check:browser -- --theme <id>`
@@ -163,6 +165,8 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 - The words are in `shared/` because the engine's own messages name tiles ("To
   build on …"). No rule reads a name.
 - General has no `Look` (null): the components draw it themselves.
+- The pages before an online game (home, invite, waiting room) look the same for
+  everyone, in the Model city look. The theme changes only the game.
 - Colours in `styles.css` become CSS variables in 10.3, so a theme only sets their
   values. Until then a theme's style sheet overrides the rules it changes.
 - Cards find their target tile by its General name today (`tileNamed`); this

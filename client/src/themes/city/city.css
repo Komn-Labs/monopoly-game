@@ -396,7 +396,7 @@
   letter-spacing: -0.03em;
 }
 
-:root[data-theme="city"] :is(.setup__heading, .home__heading, .next-step, .online__field, .player__name) {
+:root[data-theme="city"] :is(.setup__heading, .next-step, .player__name) {
   color: var(--ink);
 }
 
@@ -839,19 +839,19 @@
   box-shadow: 0 8px 0 var(--edge);
 }
 
-:root[data-theme="city"] :is(.setup__name, .lobby input:not([type]), .lobby input[type="text"], .lobby select, .chat__input, .trade__cash-box) {
+:root[data-theme="city"] :is(.setup__name, .chat__input, .trade__cash-box) {
   color: var(--ink);
   border: 2px solid var(--ink);
   border-radius: 12px;
   background: var(--paper);
 }
 
-:root[data-theme="city"] :is(.setup__token, .lobby .setup__token) {
+:root[data-theme="city"] .setup__token {
   width: 2.2em;
   height: 2.2em;
 }
 
-:root[data-theme="city"] :is(.room-settings, .themes) {
+:root[data-theme="city"] .themes {
   border: 0;
   border-radius: 18px;
   background: var(--sand-light);
