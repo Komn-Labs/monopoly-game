@@ -2001,41 +2001,41 @@ step holds, what to watch out for). The rules don't change.
 
 It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
 
-- [ ] **11.1 Pictures, fonts and colours** · S
+- [ ] **11.1 Pictures, fonts and colours** · S (#119)
   - Build: the pictures and fonts in the project; colours and buttons as CSS
     variables in a new `client/src/city.css`.
   - Achieve: a test finds every picture; the page looks as it did before.
-- [ ] **11.2 Pieces and buildings on the board** · M
+- [ ] **11.2 Pieces and buildings on the board** · M (#120)
   - Build: 3D coins and characters, the new house and hotel, and the rules for
     several pieces on one tile.
   - Achieve: one to six pieces can be told apart on every kind of tile; four
     houses fit a strip on every side of the board.
-- [ ] **11.3 The game screen** · M
+- [ ] **11.3 The game screen** · M (#121)
   - Build: chat, players, properties and the middle of the board; the coin flip
     when the turn passes.
   - Achieve: your turn, waiting, jail, owing, lost connection and after
     bankruptcy all match the design.
-- [ ] **11.4 The property card, buying and auctions** · M
+- [ ] **11.4 The property card, buying and auctions** · M (#122)
   - Build: the new card, 260 by 458 px, with its buttons beside it; the Buy and
     auction windows.
   - Achieve: every amount on the 28 cards equals the engine's; the card is the
     same size on every screen.
-- [ ] **11.5 Cards that open and close together** · M
+- [ ] **11.5 Cards that open and close together** · M (#123)
   - Build: picture cards for Surprise, Treasure, tax and paying rent, with no OK
     button; the dice roll for the same time in every browser.
   - Achieve: a test shows two browsers open and close each card at the same time,
     also with reduced motion.
-- [ ] **11.6 Trades, offers and questions** · S
+- [ ] **11.6 Trades, offers and questions** · S (#124)
   - Build: the trade and offer windows; our own windows instead of the browser's
     question boxes.
   - Achieve: no `window.confirm` is left.
-- [ ] **11.7 Lobby pages** · M
+- [ ] **11.7 Lobby pages** · M (#125)
   - Build: home, waiting room, invite, messages and the one-screen setup.
   - Achieve: two browsers create, join and start a room as before, in the new look.
-- [ ] **11.8 Results** · S
+- [ ] **11.8 Results** · S (#126)
   - Build: the results page.
   - Achieve: a win, a last place and a turn limit all match the design.
-- [ ] **11.9 Clean up and playtest** · S
+- [ ] **11.9 Clean up and playtest** · S (#127)
   - Build: remove the old styles and pictures; play whole games.
   - Achieve: the owner plays one game on one screen and one online, and signs the
     look off.

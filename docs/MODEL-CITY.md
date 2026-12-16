@@ -40,17 +40,17 @@ about the look, the design is right.
 The game isn't live yet, so `main` may show old and new pages side by side for a
 while.
 
-| Step | What | Size | Starts after |
-| --- | --- | --- | --- |
-| 11.1 | Pictures, fonts and colours | S | pull requests #108 and #118 are merged |
-| 11.2 | Pieces and buildings on the board | M | 11.1 |
-| 11.3 | The game screen | M | 11.2 |
-| 11.4 | The property card, buying and auctions | M | 11.3 |
-| 11.5 | Cards that open and close together | M | 11.4 |
-| 11.6 | Trades, offers and questions | S | 11.4 |
-| 11.7 | Lobby pages | M | 11.2 |
-| 11.8 | Results | S | 11.2 |
-| 11.9 | Clean up and playtest | S | all of the above |
+| Step | Issue | What | Size | Starts after |
+| --- | --- | --- | --- | --- |
+| 11.1 | #119 | Pictures, fonts and colours | S | pull requests #108 and #118 are merged |
+| 11.2 | #120 | Pieces and buildings on the board | M | 11.1 |
+| 11.3 | #121 | The game screen | M | 11.2 |
+| 11.4 | #122 | The property card, buying and auctions | M | 11.3 |
+| 11.5 | #123 | Cards that open and close together | M | 11.4 |
+| 11.6 | #124 | Trades, offers and questions | S | 11.4 |
+| 11.7 | #125 | Lobby pages | M | 11.2 |
+| 11.8 | #126 | Results | S | 11.2 |
+| 11.9 | #127 | Clean up and playtest | S | all of the above |
 
 **What waits for this phase**
 
