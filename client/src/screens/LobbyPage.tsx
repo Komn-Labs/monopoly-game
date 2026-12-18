@@ -1,15 +1,10 @@
 import type { ReactNode } from "react";
 
-/**
- * The page around the lobby screens (home, waiting room, "new version"): a card
- * on the plain page. The board only appears once the game starts. `aside` (the
- * chat) goes to the left of the card.
- */
-export function LobbyPage({ children, wide = false, aside }: { children: ReactNode; wide?: boolean; aside?: ReactNode }) {
+/** The page around a message (a problem, the server can't be reached, a new version): a card on the plain page. */
+export function LobbyPage({ children }: { children: ReactNode }) {
   return (
     <div className="lobby-page">
-      {aside}
-      <div className={`lobby online ${wide ? "lobby--wide" : ""}`}>
+      <div className="lobby online">
         <h1 className="lobby__title">Board Game</h1>
         {children}
       </div>

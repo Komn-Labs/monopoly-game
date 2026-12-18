@@ -1,0 +1,1126 @@
+/*
+ * The lobby: home, invite page and waiting room (docs/MODEL-CITY.md, 11.7).
+ * One look for everyone, whichever theme the room's host picks. Its colours are
+ * Model city's variables (themes/city/city.css): App shows the lobby in that theme.
+ */
+
+/* ---------- What the three pages share ---------- */
+
+:is(.front, .room) {
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+/* (No weight of its own, so any rule below can set a margin.) */
+:where(.front, .room) :where(p, h1, h2) {
+  margin: 0;
+}
+
+:is(.front, .room) p {
+  text-wrap: pretty;
+}
+
+:is(.front, .room) :is(h1, h2),
+.brand,
+.big-button {
+  font-family: var(--heading);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+
+:is(.front, .room) h2 {
+  font-size: 1.375rem;
+}
+
+.brand {
+  font-size: 1.625rem;
+}
+
+.room-code {
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+}
+
+.sheet {
+  min-width: 0;
+  padding: 20px 22px;
+  border-radius: 24px;
+  background: var(--paper);
+}
+
+.sheet__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.field,
+.field__label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.field__label {
+  margin-bottom: 6px;
+}
+
+.field input,
+.invite__link {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 1.125rem;
+  color: var(--ink);
+  border: 2px solid #8d7690;
+  border-radius: 12px;
+  background: #0d0714;
+}
+
+:is(.field input, .invite__link):focus-visible {
+  border-color: var(--brass);
+}
+
+.field input {
+  margin-top: 6px;
+}
+
+.big-button {
+  display: block;
+  width: 100%;
+  min-height: 68px;
+  padding: 6px 12px;
+  font-size: 1.75rem;
+  color: #fff;
+  border: 0;
+  border-radius: 18px;
+  background: var(--accent);
+  box-shadow: 0 6px 0 var(--accent-dark);
+  cursor: pointer;
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+
+.big-button:hover:enabled,
+.home__join:hover:enabled {
+  background: #dd2238;
+}
+
+.big-button:active:enabled {
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 var(--accent-dark);
+}
+
+.big-button:disabled {
+  color: #c3aec3;
+  background: #3b2b42;
+  box-shadow: none;
+  cursor: default;
+}
+
+.dark-button,
+.line-button {
+  min-height: 48px;
+  padding: 0 20px;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  white-space: nowrap;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.dark-button {
+  color: var(--paper);
+  border: 0;
+  background: var(--ink);
+}
+
+.dark-button:hover:enabled {
+  background: #fff;
+}
+
+.line-button {
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  background: transparent;
+}
+
+.line-button:hover:enabled {
+  background: var(--sand-light);
+}
+
+:is(.dark-button, .line-button, .home__join, .text-button):disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.text-button {
+  min-height: 44px;
+  padding: 0 8px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.text-button:hover:enabled {
+  color: var(--brass);
+}
+
+.segments {
+  display: flex;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--sand);
+}
+
+.segments button {
+  flex: 1 1 auto;
+  min-width: 36px;
+  height: 44px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.segments button:hover {
+  background: var(--sand-dark);
+}
+
+.segments button[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+/* ---------- The home and invite pages: the parts in their dialog (the page itself is in night.css) ---------- */
+
+.front {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.front__corner {
+  position: absolute;
+  top: 32px;
+  right: clamp(20px, 4.5vw, 64px);
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 18px;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.front__corner:hover {
+  text-decoration: underline;
+  background: var(--sand);
+}
+
+.front__note {
+  font-size: 0.9375rem;
+}
+
+.big-button + .front__note {
+  margin-top: 14px;
+}
+
+.front__note .text-button {
+  padding: 0 2px;
+}
+
+.front__or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.front__or::before,
+.front__or::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  background: #4a3355;
+}
+
+.front__ways {
+  display: grid;
+  margin-top: 14px;
+}
+
+.front__way {
+  grid-area: 1 / 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.front__way--off {
+  visibility: hidden;
+}
+
+.front__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.front__choices > div {
+  flex: 1 1 160px;
+}
+
+.front__choices > div:first-child {
+  flex-basis: 210px;
+}
+
+.front__pair {
+  display: flex;
+  gap: 10px;
+}
+
+.front__pair .dark-button {
+  flex: 2;
+}
+
+.front__pair .line-button {
+  flex: 1;
+}
+
+.home__code.home__code {
+  height: 52px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+:is(.front, .room) .error {
+  color: #ffb3ac;
+  background: #4a1420;
+  margin-top: 12px;
+}
+
+.front .server-note {
+  margin-top: 12px;
+}
+
+.front .online__note:not(.server-note) {
+  margin-top: 12px;
+  font-size: 0.9375rem;
+}
+
+/* The public rooms (where they stand is in night.css). */
+.home__list {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  display: grid;
+}
+
+.home__room {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 12px 18px;
+  border-radius: 16px;
+  background: var(--sand);
+}
+
+.home__info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 0.875rem;
+}
+
+.home__host {
+  display: flex;
+  gap: 5px;
+  white-space: nowrap;
+  font-size: 1.0625rem;
+}
+
+/* A long name is cut short, never the room's code. */
+.home__host strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home__host .room-code {
+  font-weight: 600;
+}
+
+.home__pips {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.home__pip {
+  width: 16px;
+  height: 8px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px #8d7690;
+}
+
+.home__pip--taken {
+  background: var(--ink);
+  box-shadow: none;
+}
+
+.home__join {
+  min-height: 44px;
+  padding: 0 18px;
+  font: inherit;
+  font-weight: 700;
+  color: #fff;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+/* ---------- The waiting room ---------- */
+
+/*
+ * The page leans towards the theme the host picked: a blue night for General, a
+ * plum one for Model city. Both are dark, and one fades into the other (smooth.css).
+ */
+.room {
+  --sky: #4a1830;
+  background: var(--page);
+}
+
+.room[data-picked="general"] {
+  --page: #0d111d;
+  --paper: #171d2e;
+  --sand: #27304a;
+  --sand-light: #1e2539;
+  --sand-dark: #384466;
+  --sky: #26264f;
+}
+
+.room {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 304px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 16px 22px;
+  padding: 22px 32px 26px;
+}
+
+.room__brand {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+}
+
+.room__main {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.room__head {
+  min-height: 64px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.room__title {
+  flex: 1 1 250px;
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.room__title h1 {
+  margin-bottom: 4px;
+  font-size: 2.625rem;
+}
+
+.invite {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  gap: 12px;
+}
+
+.invite__link {
+  flex: 0 1 auto;
+  width: 292px;
+  padding: 0 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.invite__copy {
+  min-width: 122px;
+}
+
+/* The button says it was copied; this is read out, and shown only when it couldn't be. */
+.room .invite__status:not(.invite__status--failed) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.invite__status--failed {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 4px);
+  right: 0;
+  padding: 6px 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #ffb3ac;
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: 0 3px 10px rgb(42 26 58 / 0.25);
+}
+
+/* The stage: the players' figures in front of a street at night. */
+.stage {
+  position: relative;
+  flex: 1 1 396px;
+  min-height: 396px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 28px;
+  background: radial-gradient(circle at 50% 24%, #a52c2a 0 74px, rgb(165 44 42 / 0.4) 77px, transparent 250px), linear-gradient(var(--page), var(--sky) 60%);
+  box-shadow: inset 0 0 0 1px rgb(216 165 72 / 0.35);
+}
+
+.stage__street,
+.stage__floor {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+}
+
+.stage__street {
+  top: 0;
+  bottom: 37%;
+  filter: brightness(0.2) saturate(1.3) hue-rotate(-22deg);
+  background: url("../assets/lobby/street.webp") 50% 100% / cover no-repeat;
+}
+
+.stage__floor {
+  bottom: 0;
+  height: 37%;
+  background: linear-gradient(var(--sand), var(--paper));
+  transition: background-color var(--fade);
+}
+
+.stage__seats {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  padding: 0 14px 18px;
+  list-style: none;
+}
+
+.stage__seat {
+  flex: 0 1 250px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+/* The picture has room around the stand for its shadow: it may reach over its neighbours'. */
+.stage__seat > img,
+.stage__pic {
+  display: block;
+  width: 124%;
+  max-width: 310px;
+  height: auto;
+  margin: 0 -12% -1%;
+  mask-image: linear-gradient(#000 95%, transparent);
+}
+
+.stage__pic {
+  position: relative;
+  aspect-ratio: 1;
+}
+
+.stage__pic img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Until the picture is here it stays invisible (so its alt text doesn't show) and doesn't drop yet. */
+.stage__pic--loading img,
+.stage__pic--failed img {
+  opacity: 0;
+  animation: none;
+}
+
+.stage__pic--loaded .stage__figure {
+  animation: stage-drop 0.6s cubic-bezier(0.3, 0.8, 0.4, 1) backwards;
+}
+
+/* The stand-in: a pale stand with a spinner above it. */
+.stage__loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stage__loading::before {
+  content: "";
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 14%;
+  height: 17%;
+  border-radius: 50%;
+  background: rgb(246 234 216 / 0.28);
+  box-shadow: 0 6px 0 rgb(0 0 0 / 0.3);
+  animation: stage-pulse 1.4s ease-in-out infinite;
+}
+
+.stage__spinner {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  margin-top: -8%;
+  border: 4px solid rgb(246 234 216 / 0.2);
+  border-top-color: var(--brass);
+  border-radius: 50%;
+  animation: stage-spin 0.8s linear infinite;
+}
+
+.stage__failed {
+  position: relative;
+  margin-top: -8%;
+  font-size: 0.875rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+@keyframes stage-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes stage-pulse {
+  50% { opacity: 0.45; }
+}
+
+@keyframes stage-drop {
+  0% { opacity: 0; transform: translateY(-46px) scale(0.9, 1.08); }
+  55% { opacity: 1; transform: none; }
+  72% { transform: scale(1.05, 0.94); }
+  100% { transform: none; }
+}
+
+.stage__seat--away img {
+  opacity: 0.45;
+  filter: grayscale(0.8);
+}
+
+/* An open seat waits in the dark. */
+.stage__seat > img {
+  filter: brightness(0.5);
+}
+
+.stage__name {
+  max-width: 100%;
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.stage__note {
+  min-height: 20px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Under the stage. */
+.room__low {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr) 282px;
+  gap: 16px;
+}
+
+.room__low--watching {
+  grid-template-columns: minmax(0, 1fr) 282px;
+}
+
+.room__piece {
+  display: flex;
+  flex-direction: column;
+}
+
+.room__piece .setup__colors {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 50px);
+  align-content: center;
+  justify-content: space-between;
+  gap: 38px 8px;
+  padding-top: 26px;
+}
+
+.room__piece .swatch {
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  font-size: 1rem;
+  border-radius: 50%;
+  transition: transform 0.18s;
+}
+
+.room__piece .swatch:hover:enabled {
+  transform: translateY(-3px);
+}
+
+.room__piece .swatch:disabled {
+  opacity: 0.3;
+  filter: grayscale(0.7);
+}
+
+.rules {
+  padding-bottom: 10px;
+}
+
+.rules .sheet__head {
+  margin-bottom: 6px;
+}
+
+.rules__who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.rules__row {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  line-height: 1.25;
+}
+
+.rules__row + .rules__row {
+  border-top: 1.5px solid #4a3355;
+}
+
+.rules__row--switch {
+  cursor: pointer;
+}
+
+.stepper {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 12px;
+  background: var(--sand);
+}
+
+.stepper button {
+  width: 40px;
+  height: 36px;
+  font: inherit;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.stepper button:hover:enabled {
+  background: var(--sand-dark);
+}
+
+.stepper button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.stepper output {
+  min-width: 62px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.switch {
+  appearance: none;
+  flex: 0 0 48px;
+  position: relative;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  border-radius: 14px;
+  background: #66526d;
+  cursor: pointer;
+}
+
+.switch::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.switch:checked {
+  background: var(--accent);
+}
+
+.switch:checked::before {
+  transform: translateX(20px);
+}
+
+.room__end {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.room__end .error {
+  margin: 0;
+}
+
+.room__end .big-button {
+  min-height: 76px;
+  margin-bottom: 6px;
+  font-size: 1.5625rem;
+}
+
+.room__waiting {
+  min-height: 82px;
+  display: grid;
+  place-items: center;
+  padding: 12px 16px;
+  font-family: var(--heading);
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-align: center;
+  overflow-wrap: anywhere;
+  border: 2px dashed var(--brass);
+  border-radius: 18px;
+}
+
+.room-theme {
+  flex: 1 1 auto;
+}
+
+.room-theme__choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.room-theme__choice {
+  position: relative;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-align: center;
+  border-radius: 14px;
+  background: var(--sand);
+  cursor: pointer;
+}
+
+.room-theme__choice:hover {
+  background: var(--sand-dark);
+}
+
+.room-theme__choice--picked,
+.room-theme__choice--picked:hover {
+  background: var(--sand-dark);
+  box-shadow: 0 0 0 3px var(--brass);
+}
+
+.room-theme__choice:has(:focus-visible) {
+  outline: 3px solid var(--brass);
+  outline-offset: 5px;
+}
+
+/* Still there for the keyboard and screen readers. */
+.room-theme__choice input {
+  position: absolute;
+  opacity: 0;
+}
+
+.room-theme img {
+  display: block;
+  width: 100%;
+  height: 118px;
+  object-fit: cover;
+  object-position: 0 100%;
+}
+
+.room-theme__choice span {
+  display: block;
+  padding: 8px 4px 9px;
+}
+
+.room-theme__picked {
+  margin-top: 12px;
+}
+
+.room-theme__picked img {
+  height: 112px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+}
+
+/* The chat is as tall as the page: its messages scroll, the page doesn't grow with them. */
+.room__chat {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+:root[data-theme="city"] .room__chat .chat {
+  gap: 10px;
+  padding: 0;
+  font-size: 1rem;
+  border-radius: 0;
+  background: none;
+}
+
+.room__chat .chat__messages {
+  flex: 1 1 0;
+  height: 0;
+  min-height: 120px;
+  gap: 14px;
+}
+
+.room__chat .chat__line {
+  display: grid;
+  grid-template-columns: 34px auto minmax(0, 1fr);
+  column-gap: 10px;
+}
+
+.room__chat :is(.chat__piece, .chat__dot) {
+  grid-row: 1 / 3;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+}
+
+.room__chat .chat__time {
+  align-self: center;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.room__chat .chat__line--mine .chat__name {
+  color: var(--brass);
+}
+
+.room__chat :is(.chat__text, .chat__voice) {
+  grid-column: 2 / -1;
+}
+
+.room__chat .chat__voice .chat__text {
+  display: block;
+}
+
+.room__chat .chat__form {
+  gap: 8px;
+}
+
+.room__chat .chat__form .chat__input.chat__input {
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: #0d0714;
+}
+
+.room__chat .chat__form :is(.chat__mic, .chat__send) {
+  flex: 0 0 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+/* ---------- Smaller screens ---------- */
+
+@media (max-width: 1180px) {
+  .room__low {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .room__end {
+    grid-column: 1 / -1;
+    flex-flow: row wrap;
+    align-items: flex-end;
+  }
+
+  .room__end > * {
+    flex: 1 1 240px;
+  }
+
+  .room__low--watching .rules {
+    grid-column: 1 / -1;
+  }
+}
+
+/* One column: the chat comes last. */
+@media (max-width: 900px) {
+  .room {
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .room__brand {
+    min-height: 0;
+  }
+
+  .room__chat {
+    order: 1;
+    height: 400px;
+  }
+
+  .invite {
+    flex: 1 1 260px;
+  }
+
+  .invite__link {
+    flex: 1 1 0;
+    width: 0;
+  }
+
+  .stage {
+    flex: none;
+    min-height: 0;
+  }
+
+  .stage__seats {
+    flex-wrap: wrap;
+    gap: 10px 0;
+    padding: 22px 8px 18px;
+  }
+
+  .stage__seat {
+    flex: 0 0 33.3%;
+  }
+
+  .stage__seats:is([data-seats="2"], [data-seats="4"]) .stage__seat {
+    flex-basis: 50%;
+  }
+
+  .stage__seat > img,
+  .stage__pic {
+    max-width: 180px;
+  }
+
+  .stage__street {
+    bottom: auto;
+    height: 150px;
+  }
+
+  .stage__floor {
+    top: 150px;
+    height: auto;
+  }
+}
+
+@media (max-width: 620px) {
+  .room__low {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .room__end {
+    flex-flow: column;
+    align-items: stretch;
+  }
+
+  .room__end > * {
+    flex: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage__figure,
+  .stage__pic--loaded .stage__figure,
+  .stage__loading::before {
+    animation: none;
+  }
+
+  .stage__spinner {
+    animation-duration: 2.4s;
+  }
+
+  .big-button,
+  .switch::before,
+  .room__piece .swatch {
+    transition: none;
+  }
+}

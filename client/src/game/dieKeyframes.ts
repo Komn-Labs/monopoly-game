@@ -9,7 +9,7 @@
  *     still (the theme's, from styles.css), and a soft one that grows paler,
  *     smaller and further off as the die goes higher.
  */
-import { FACES, SIDE, axisAngle, faceDirection, type DieFrame, type DieTumble, type Turn, type Vec } from "./diceTumble.js";
+import { FACES, SIDE, Z, faceDirection, type DieFrame, type DieTumble, type Turn, type Vec } from "./diceTumble.js";
 
 /** The light comes from the top left, and from in front. */
 const LIGHT: Vec = normalize([-0.3, -0.45, 1]);
@@ -30,10 +30,32 @@ const round = (n: number, places: number) => {
 };
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
 
-/** CSS `rotate3d` for a turn. */
-export function rotate3d(turn: Turn): string {
-  const { axis, angle } = axisAngle(turn);
-  return `rotate3d(${axis.map((n) => round(n, 5)).join(", ")}, ${round(angle, 5)}rad)`;
+/**
+ * CSS `rotate3d` for a turn. The angle runs from 0 to 2π, not only to π: a
+ * quaternion and its negative are the same turn, but are written here as the
+ * two ways round to it, and `steady` needs those kept apart.
+ */
+export function rotate3d([w, x, y, z]: Turn): string {
+  const s = Math.hypot(x, y, z);
+  const axis: Vec = s < 1e-9 ? Z : [x / s, y / s, z / s];
+  return `rotate3d(${axis.map((n) => round(n, 5)).join(", ")}, ${round(2 * Math.atan2(s, w), 5)}rad)`;
+}
+
+/**
+ * The same turns, each written (as itself or its negative) the way nearest to
+ * the one before. Between two frames Firefox turns the way they are written,
+ * even if that is the long way round; Chrome always takes the short way.
+ * Written like this, the two are the same.
+ */
+export function steady(turns: readonly Turn[]): Turn[] {
+  const written: Turn[] = [];
+  for (const turn of turns) {
+    const [w, x, y, z] = turn;
+    const before = written.at(-1) ?? turn;
+    const opposite = w * before[0] + x * before[1] + y * before[2] + z * before[3] < 0;
+    written.push(opposite ? [-w, -x, -y, -z] : turn);
+  }
+  return written;
 }
 
 /** The cube's transform: its centre is half a side below the top of the flat die. */
@@ -64,10 +86,11 @@ export interface DieKeyframes {
 
 export function dieKeyframes({ ms, frames }: DieTumble): DieKeyframes {
   const offset = (frame: DieFrame) => round(frame.at / ms, 5);
+  const turns = steady(frames.map((f) => f.turn));
   const shades: Record<number, Keyframe[]> = {};
   for (const face of FACES) shades[face] = frames.map((f) => ({ offset: offset(f), opacity: shade(f.turn, face) }));
   return {
-    cube: frames.map((f) => ({ offset: offset(f), transform: cubeTransform(f) })),
+    cube: frames.map((f, i) => ({ offset: offset(f), transform: cubeTransform({ ...f, turn: turns[i]! }) })),
     rest: frames.map((f) => ({ offset: offset(f), opacity: restShadow(f.z), transform: `translate(${em(f.x)}, ${em(f.y)})` })),
     cast: frames.map((f) => ({
       offset: offset(f),

@@ -52,7 +52,8 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
 - How a game looks is its theme (`settings.themeId`: General or Model city; the
   host picks it). A change to the screen must work in both: General is drawn by the
   components and `styles.css`, Model city by `client/src/themes/city/`
-  (docs/THEMES.md, section 7). No rule may read the theme.
+  (docs/THEMES.md, section 7). The pages before an online game look the same for
+  everyone (`screens/lobby.css`, always the Model city look). No rule may read the theme.
 - `shared/` has no build step: the other packages import its TypeScript source,
   and relative imports end in `.js`.
 

@@ -410,17 +410,22 @@ export function useOnlineGame(): OnlineGame {
   }, [connected, tries]);
   const server = serverWait(connected, waitedMs);
 
+  // Without a connection these are refused at once. Kept for later, they would reach the
+  // server before this tab has its seat back, and be lost without a word.
   const changeSettings = useCallback(async (settings: Partial<GameSettings>) => {
+    if (!socket.connected) return setError(LOST);
     const reply = await socket.emitWithAck("room:settings", { settings });
     setError(reply.ok ? null : reply.error.message);
   }, []);
 
   const start = useCallback(async () => {
+    if (!socket.connected) return setError(LOST);
     const reply = await socket.emitWithAck("game:start");
     if (!reply.ok) setError(reply.error.message);
   }, []);
 
   const chooseColor = useCallback(async (color: string) => {
+    if (!socket.connected) return setError(LOST);
     const reply = await socket.emitWithAck("seat:color", { color });
     setError(reply.ok ? null : reply.error.message);
   }, []);

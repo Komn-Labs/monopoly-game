@@ -1,11 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { PLAYER_COLORS, type Room, type RoomListing } from "@game/shared";
+import { PLAYER_COLORS, THEMES, type Room, type RoomListing } from "@game/shared";
 import type { OnlineLobby, OnlineWaiting } from "../game/useOnlineGame.js";
 import type { RoomList as RoomListState } from "../game/useRoomList.js";
+import { OnlinePage } from "../App.js";
 import { HomeView } from "./HomeScreen.js";
 import { OutdatedScreen, WaitingScreen } from "./OnlineScreens.js";
-import { RoomSettings } from "./RoomSettings.js";
 
 const lobby: OnlineLobby = {
   status: "lobby",
@@ -33,14 +33,36 @@ describe("HomeView", () => {
   it("has a name box, Play, Create a room, and a way to join or watch with a code", () => {
     const html = home();
     expect(html).toContain("Your name");
-    expect(buttons(html).map((b) => b.text)).toEqual(["Play", "Create a room", "Join", "Watch"]);
+    expect(buttons(html).map((b) => b.text)).toEqual(
+      ["Play", "New room", "I have a code", "2", "3", "4", "5", "6", "Friends", "Anyone", "Create a room", "Join", "Watch"],
+    );
     expect(html).toContain('href="/local"');
   });
 
   it("can't Watch without a code, and buttons wait while the server isn't connected", () => {
     expect(buttons(home()).find((b) => b.text === "Watch")!.disabled).toBe(true);
     const offline = buttons(home({ lobby: { ...lobby, connected: false } }));
-    expect(offline.every((b) => b.disabled)).toBe(true);
+    for (const text of ["Play", "Create a room", "Join", "Watch"]) expect(offline.find((b) => b.text === text)!.disabled).toBe(true);
+  });
+
+  it("has the rooms in the same dialog as Play, and a background screen readers skip", () => {
+    const html = home({ list: list([open]) });
+    const dialog = html.slice(html.indexOf('class="home__dialog"'), html.indexOf('href="/local"'));
+    expect(dialog).toContain(">Play<");
+    expect(dialog).toContain("Public rooms");
+    expect(dialog).toContain("ABCD");
+    expect(html).toContain('<div class="night" aria-hidden="true">');
+    expect(html).toContain('<h1 aria-label="Board Game">');
+  });
+
+  it("starts on a new private room for 4, with the form for a code out of reach", () => {
+    const html = home();
+    expect([...html.matchAll(/aria-pressed="true">([^<]*)</g)].map((m) => m[1])).toEqual(["New room", "4", "Friends"]);
+    const [, first, second] = html.split("<form ");
+    expect(first).toContain("Create a room");
+    expect(first).not.toContain("front__way--off");
+    expect(second).toContain("Room code");
+    expect(second).toContain("front__way--off");
   });
 });
 
@@ -65,17 +87,13 @@ describe("the public room list", () => {
     expect(rows[2]).toContain("in progress, 3 playing");
     expect(buttons(rows[2]!).map((b) => b.text)).toEqual(["Watch"]);
   });
+
+  it("marks the seats taken and the seats left", () => {
+    const row = home({ list: list([open]) }).split('<li class="home__room">')[1]!;
+    expect(row.match(/class="home__pip home__pip--taken"/g)).toHaveLength(2);
+    expect(row.match(/class="home__pip"/g)).toHaveLength(2);
+  });
 });
-
-type Found = { type: unknown; props: { onChange: (event: unknown) => void; children?: unknown } };
-
-/** Every element in a tree of plain elements (no components to run), to call their handlers. */
-function elements(node: unknown): Found[] {
-  if (Array.isArray(node)) return node.flatMap(elements);
-  if (typeof node !== "object" || node === null || !("props" in node)) return [];
-  const element = node as Found;
-  return [element, ...elements(element.props.children)];
-}
 
 describe("the lobby pages have no board (it comes with the game)", () => {
   const room = {
@@ -100,7 +118,7 @@ describe("the lobby pages have no board (it comes with the game)", () => {
   });
 
   it("the home page", () => {
-    expect(home()).not.toContain("board");
+    expect(home()).not.toMatch(/class="[^"]*\bboard\b/);
   });
 
   it("the waiting room, for a player and for a watcher", () => {
@@ -119,48 +137,81 @@ describe("the lobby pages have no board (it comes with the game)", () => {
     }
   });
 
-  it("the waiting room offers a player their colour, with the colours others have shut", () => {
-    const two = { ...room, seats: [...room.seats, { id: "b", name: "Bo", color: PLAYER_COLORS[1]!.value }] } as unknown as Room;
-    const html = renderToStaticMarkup(<WaitingScreen waiting={{ ...waiting("a"), room: two }} />);
-    expect(html).toContain("Your colour");
+  const show = (me: string | null, changes: Partial<Room> = {}) =>
+    renderToStaticMarkup(<WaitingScreen waiting={{ ...waiting(me), room: { ...room, ...changes } as Room }} />);
+  const bo = { id: "b", name: "Bo", color: PLAYER_COLORS[1]!.value };
+
+  it("the waiting room looks the same whichever theme the host picks for the game", () => {
+    for (const { id } of THEMES) {
+      const game = { ...waiting("a"), room: { ...room, settings: { ...room.settings, themeId: id } } as Room };
+      const html = renderToStaticMarkup(<OnlinePage game={game} code={null} />);
+      expect(html.match(/swatch--coin/g)).toHaveLength(PLAYER_COLORS.length);
+    }
+  });
+
+  it("names the pieces as the stage does, where they are shown as coins", () => {
+    const html = renderToStaticMarkup(<OnlinePage game={{ ...waiting("a"), room: { ...room, seats: [...room.seats, bo] } as Room }} code={null} />);
+    expect(html).toContain('aria-label="Cat (taken)"');
+    expect(html).toContain('aria-label="Car"');
+  });
+
+  it("the waiting room offers a player their piece, with the ones others have shut", () => {
+    const html = show("a", { seats: [...room.seats, bo] });
+    expect(html).toContain("Your piece");
     expect(html).toContain(`aria-label="${PLAYER_COLORS[1]!.name} (taken)"`);
     expect(html).toContain(`aria-label="${PLAYER_COLORS[2]!.name}"`);
   });
 
-  it("the waiting room shows the theme to everyone, and only the host can change it", () => {
-    const shut = (me: string | null) => /<fieldset[^>]*class="themes"[^>]*disabled/.test(renderToStaticMarkup(<WaitingScreen waiting={waiting(me)} />));
-    expect(shut("a")).toBe(false);
-    for (const me of ["b", null]) expect(shut(me)).toBe(true);
+  it("the waiting room offers a watcher no piece", () => {
+    expect(show(null)).not.toContain("Your piece");
+  });
+
+  it("the stage stands each player's own piece on it, and an empty stand for each open seat", () => {
+    const html = show("b", { seats: [{ ...bo, id: "a", name: "Ann", color: PLAYER_COLORS[0]!.value }, bo], away: ["a"] });
+    const seats = html.split('<li class="stage__seat').slice(1);
+    expect(seats).toHaveLength(4);
+    expect(seats[0]).toContain('alt="The dog"');
+    expect(seats[0]).toContain("host, connection lost");
+    expect(seats[0]).toMatch(/^ stage__seat--away/);
+    expect(seats[1]).toContain('alt="The cat"');
+    expect(seats[1]).toContain(">you<");
+    for (const seat of seats.slice(2)) expect(seat).toContain("Open seat");
+  });
+
+  it("the host starts the game once there are enough players; the others are told who they wait for", () => {
+    const start = (html: string) => buttons(html).find((b) => /Start the game|Waiting for/.test(b.text));
+    expect(start(show("a"))).toEqual({ text: "Waiting for 2 players", disabled: true });
+    expect(start(show("a", { seats: [...room.seats, bo] }))).toEqual({ text: "Start the game", disabled: false });
+    expect(start(show("b", { seats: [...room.seats, bo] }))).toBeUndefined();
+    expect(show("b", { seats: [...room.seats, bo] })).toContain("Waiting for Ann to start the game");
+    expect(show(null)).toContain("You are watching. The game shows here when Ann starts it.");
+  });
+
+  it("the waiting room shows the theme to everyone, and only the host can pick another", () => {
+    expect(show("a")).toMatch(/<input[^>]*name="room-theme"[^>]*checked=""[^>]*value="general"|<input[^>]*name="room-theme"[^>]*value="general"[^>]*checked=""/);
+    expect(show("a").match(/name="room-theme"/g)).toHaveLength(THEMES.length);
+    for (const me of ["b", null]) {
+      expect(show(me)).not.toContain('name="room-theme"');
+      expect(show(me)).toContain("<strong>General</strong>");
+    }
   });
 
   it("the waiting room shows the house rules to everyone, and only the host can change them", () => {
-    const shut = (me: string | null) => /<fieldset[^>]*class="room-settings"[^>]*disabled/.test(renderToStaticMarkup(<WaitingScreen waiting={waiting(me)} />));
-    expect(shut("a")).toBe(false);
-    for (const me of ["b", null]) expect(shut(me)).toBe(true);
-
-    const html = renderToStaticMarkup(<WaitingScreen waiting={waiting(null)} />);
-    expect(html).toContain("House rules");
-    expect(html).toContain("The host chooses these.");
-    expect(html).toMatch(/<option value="1500" selected="">\$1,500<\/option>/);
-    expect(html).toMatch(/checked=""\/>Auction a property nobody buys/);
-    expect(html).not.toMatch(/checked=""\/>Taxes and fees go to a pot on Holiday/);
-  });
-
-  it("the house rules send each change, and offer no size below the seats taken", () => {
-    const changes: object[] = [];
-    const three = { ...room, seats: ["a", "b", "c"].map((id) => ({ id, name: id, color: "" })) } as unknown as Room;
-    const tree = RoomSettings({ room: three, canChange: true, onChange: (change) => changes.push(change) });
-    const found = elements(tree);
-    const [cash, size] = found.filter((e) => e.type === "select");
-    cash!.props.onChange({ target: { value: "2000" } });
-    size!.props.onChange({ target: { value: "5" } });
-    found.find((e) => e.type === "input")!.props.onChange({ target: { checked: false } });
-    expect(changes).toEqual([{ startingCash: 2000 }, { maxPlayers: 5 }, { auctions: false }]);
-    expect(renderToStaticMarkup(tree)).not.toMatch(/<option value="2">/);
-  });
-
-  it("the waiting room offers a watcher no colour", () => {
-    expect(renderToStaticMarkup(<WaitingScreen waiting={waiting(null)} />)).not.toContain("Your colour");
+    const row = (html: string, label: string) => html.split(/class="rules__row/).find((part) => part.includes(`<span>${label}</span>`))!;
+    const host = show("a");
+    expect(row(host, "Starting cash")).toContain("<output>$1,500</output>");
+    expect(row(host, "Auction a property nobody buys")).toContain('checked=""');
+    expect(row(host, "Taxes and fees go to a pot on Holiday")).toContain('type="checkbox"');
+    expect(row(host, "Taxes and fees go to a pot on Holiday")).not.toContain('checked=""');
+    expect(host).not.toContain("Ann chooses these");
+    for (const me of ["b", null]) {
+      const html = show(me);
+      expect(html).toContain("Ann chooses these");
+      expect(html).not.toMatch(/type="checkbox"|class="stepper"/);
+      expect(row(html, "Starting cash")).toContain("<strong>$1,500</strong>");
+      expect(row(html, "Auction a property nobody buys")).toContain("<strong>On</strong>");
+      expect(row(html, "Taxes and fees go to a pot on Holiday")).toContain("<strong>Off</strong>");
+    }
   });
 
   it("the page about a new version", () => {

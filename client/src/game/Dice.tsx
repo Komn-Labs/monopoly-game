@@ -85,14 +85,27 @@ function RollingDie({ tumble, onStop }: { tumble: DieTumble; onStop: () => void 
   );
 }
 
-function Die({ value, tumble }: { value: number; tumble?: DieTumble }) {
-  // The roll this die has finished: it lies still while the other may still be rolling.
-  const [stopped, setStopped] = useState<DieTumble>();
-  if (!tumble || stopped === tumble) return <FlatDie value={value} />;
-  return <RollingDie tumble={tumble} onStop={() => setStopped(tumble)} />;
+/**
+ * The roll a die is in, given the one it was in and the one it is told of now
+ * (undefined once the game moves on). The game moves on by a clock of its own,
+ * which can be a little ahead of the page on a slow phone: the die then still
+ * finishes its roll, unless it must show another number.
+ */
+export function rollToShow(current: DieTumble | undefined, told: DieTumble | undefined, value: number): DieTumble | undefined {
+  return told ?? (current?.to === value ? current : undefined);
 }
 
-/** `tumble` is how they are moving, or null while they lie still. */
+function Die({ value, tumble }: { value: number; tumble?: DieTumble }) {
+  const [current, setCurrent] = useState<DieTumble>();
+  // The roll this die has finished: it lies still while the other may still be rolling.
+  const [stopped, setStopped] = useState<DieTumble>();
+  const roll = rollToShow(current, tumble, value);
+  if (roll !== current) setCurrent(roll);
+  if (!roll || roll === stopped) return <FlatDie value={value} />;
+  return <RollingDie tumble={roll} onStop={() => setStopped(roll)} />;
+}
+
+/** `tumble` is how they are moving, or null once the roll is over. */
 export function Dice({ dice, tumble }: { dice: DiceRoll; tumble: Tumble | null }) {
   return (
     <div className="dice">
