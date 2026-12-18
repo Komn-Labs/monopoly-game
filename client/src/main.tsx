@@ -5,6 +5,8 @@ import "./styles.css";
 import "./effects.css";
 import "./themes/city/city.css";
 import "./screens/lobby.css";
+import "./screens/night.css";
+import "./themes/smooth.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -2,6 +2,8 @@
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   color: #1f2330;
   background: #1c1f2e;
+  /* Panels and the middle of the board: a soft grey, easy on the eyes. */
+  --surface: #dde1ea;
 }
 
 * {
@@ -42,7 +44,7 @@ body {
   position: relative;
   grid-row: 2 / 11;
   grid-column: 2 / 11;
-  background: #eef1f6;
+  background: var(--surface);
   border-radius: 6px;
   display: flex;
   flex-direction: column;
@@ -780,7 +782,7 @@ img.glyph {
 
 .player {
   padding: 0.7rem 0.8rem;
-  background: #eef1f6;
+  background: var(--surface);
   border-radius: 10px;
   border-left: 0.35rem solid var(--player-color);
   transition: box-shadow 0.2s;
@@ -1347,7 +1349,7 @@ button.chip:focus-visible {
   display: flex;
   flex-direction: column;
   margin: 0 4px 4px;
-  background: #eef1f6;
+  background: var(--surface);
   border-radius: 10px;
   overflow: hidden;
 }
@@ -1409,7 +1411,7 @@ button.chip:focus-visible {
   display: flex;
   flex-direction: column;
   margin: 0 4px 4px;
-  background: #eef1f6;
+  background: var(--surface);
   border-radius: 10px;
   overflow: hidden;
 }
@@ -1430,7 +1432,7 @@ button.chip:focus-visible {
   margin: 0;
   padding: 0 0.8rem 0.5rem;
   font-size: 0.75rem;
-  color: #6b7285;
+  color: #565d70;
   border-bottom: 1px solid #dde1ea;
 }
 
@@ -1509,7 +1511,7 @@ button.chip:focus-visible {
 
 .deed:not([style]) .deed__band {
   height: 1.15rem;
-  background: #eef1f6;
+  background: var(--surface);
   border-bottom: 1px solid #e1e5ec;
 }
 
@@ -2204,7 +2206,7 @@ button.chip:focus-visible {
   padding: 0.25em 0.8em 0.25em 0.3em;
   font-weight: 700;
   color: #1f2330;
-  background: #eef1f6;
+  background: var(--surface);
   border: 2px solid transparent;
   border-radius: 999px;
   cursor: pointer;
@@ -2425,7 +2427,7 @@ button.chip:focus-visible {
   flex-direction: column;
   margin: 0 4px;
   padding: 0.5rem 0.6rem;
-  background: #eef1f6;
+  background: var(--surface);
   border-radius: 10px;
 }
 
@@ -2534,7 +2536,7 @@ button.chip:focus-visible {
 }
 
 .offers__button:hover:not(:disabled) {
-  background: #eef1f6;
+  background: var(--surface);
 }
 
 .offers__button:focus-visible {
@@ -2684,7 +2686,7 @@ button.chip:focus-visible {
   gap: 6px;
   padding: 6px 12px;
   border-radius: 999px;
-  background: #eef1f6;
+  background: var(--surface);
 }
 
 .results__place--winner {
@@ -2737,7 +2739,7 @@ button.chip:focus-visible {
 .results__tiles li {
   padding: 3px 8px;
   border-radius: 6px;
-  background: #eef1f6;
+  background: var(--surface);
 }
 
 .results__log .game-log {
@@ -3056,7 +3058,7 @@ button.chip:focus-visible {
   align-items: center;
   gap: 0.9rem;
   padding: 1.6rem 1.8rem;
-  background: #eef1f6;
+  background: var(--surface);
   border-radius: 14px;
   box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.35);
   font-size: 1.15rem;
@@ -3163,7 +3165,7 @@ button.chip:focus-visible {
 }
 
 .themes__choice--picked {
-  box-shadow: 0 0 0 3px #2447d6;
+  box-shadow: 0 0 0 3px var(--brass, #2447d6);
 }
 
 .themes__choice:focus-within:has(:focus-visible) {
@@ -3180,11 +3182,11 @@ button.chip:focus-visible {
 .themes__sample {
   display: flex;
   flex-direction: column;
-  background: #eef1f6;
+  background: var(--surface);
 }
 
 .themes__sample--city {
-  background: #ffc27a;
+  background: #35233f;
 }
 
 .themes__strip {

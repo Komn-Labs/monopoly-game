@@ -221,7 +221,9 @@ How we get from today's board demo to a finished online multiplayer game.
   11.3, 11.4, 11.5 and 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
   them): 3D characters, houses and hotels, the new property card and picture
   cards, all in the Model city theme; and a new home page, waiting room and
-  invite page, the same for every theme. **Next: the rest of 11.7 (message pages
+  invite page, the same for every theme. Since 18 December 2026 it is a night
+  look: all of these pages and the Model city theme are dark, and colours fade
+  from one theme to the next. **Next: the rest of 11.7 (message pages
   and the one-screen setup page), then 11.3.**
 - 🚀 **Phase 9, Launch**: 2 of 5. **9.1** done early (before Phase 8): the
   page and the server are hosted apart (page on Cloudflare Pages, server on

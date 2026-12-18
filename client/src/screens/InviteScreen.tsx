@@ -10,8 +10,8 @@ import { MAX_NAME_LENGTH } from "@game/shared";
 import type { OnlineLobby } from "../game/useOnlineGame.js";
 import { useNickname } from "../game/useNickname.js";
 import { HOME, goTo } from "../route.js";
-import { CityPicture } from "./CityPicture.js";
 import { ServerNote } from "./ErrorScreens.js";
+import { NightStreet } from "./NightStreet.js";
 
 export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string }) {
   const [name, setName] = useNickname();
@@ -29,18 +29,18 @@ export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string
   const disabled = sending || !lobby.connected || lobby.comingBack;
 
   return (
-    <main className="front front--invite">
-      <div className="front__top">
-        <header className="front__title">
-          <p className="brand">Board Game</p>
-          <h1>Come and play</h1>
-          <p>
-            You're invited to room <strong className="room-code">{code}</strong>.
-          </p>
-        </header>
-        <CityPicture />
+    <main className="front front--night">
+      <NightStreet />
+      <header className="home__title">
+        <p className="brand">Board Game</p>
+        <h1>Come and play</h1>
+        <p>
+          You're invited to room <strong className="room-code">{code}</strong>.
+        </p>
+      </header>
 
-        <form className="sheet front__panel" onSubmit={(event) => void send(() => lobby.join(code, name))(event)}>
+      <div className="home__dialog home__dialog--invite">
+        <form className="home__start" onSubmit={(event) => void send(() => lobby.join(code, name))(event)}>
           {lobby.comingBack ? (
             <p>Getting back to your game…</p>
           ) : (
@@ -67,17 +67,18 @@ export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string
             </p>
           )}
         </form>
-        <a
-          className="front__corner"
-          href={HOME}
-          onClick={(event) => {
-            event.preventDefault();
-            goTo(HOME);
-          }}
-        >
-          Go to the home page
-        </a>
       </div>
+
+      <a
+        className="front__corner"
+        href={HOME}
+        onClick={(event) => {
+          event.preventDefault();
+          goTo(HOME);
+        }}
+      >
+        Go to the home page
+      </a>
     </main>
   );
 }

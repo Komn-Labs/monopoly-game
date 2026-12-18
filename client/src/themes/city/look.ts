@@ -1,5 +1,5 @@
 /**
- * Model city: a warm orange page, 3D characters on lacquered coins, and every
+ * Model city: a dark plum page, 3D characters on lacquered coins, and every
  * place as a small model. The pictures are our own (docs/MODEL-CITY.md); their
  * colours and sizes are in city.css.
  */
