@@ -42,6 +42,7 @@ import { HOME, goTo, parseRoute, roomPath } from "../route.js";
 import { retryNow, socket } from "../socket.js";
 import { clearSession, loadSession, replay, restoreAfter, saveSession, type Session } from "./onlineSession.js";
 import type { ChatView, Connections, GamePlaying } from "./gamePlaying.js";
+import { voicePlayer } from "./voicePlayer.js";
 import { receiveMove, type Truth } from "./onlineMoves.js";
 import { startingLog } from "./log.js";
 import { NOBODY } from "./viewer.js";
@@ -167,6 +168,7 @@ export function useOnlineGame(): OnlineGame {
       setComingBack(false);
       setClock(null);
       setChatMessages([]);
+      voicePlayer.clear();
       reset(null, []);
       setOutOfStep(false);
       setError(null);
@@ -287,7 +289,13 @@ export function useOnlineGame(): OnlineGame {
     // The server counts from when it sent this; close enough to when it arrives.
     const onClock = (view: ClockView | null) =>
       setClock(view && { playerId: view.playerId, removeAt: Date.now() + view.removeInMs, reason: view.reason, canExtend: view.canExtend });
-    const onChat = (message: ChatMessage) => setChatMessages((old) => [...old, message].slice(-CHAT_KEPT));
+    const onChat = (message: ChatMessage) => {
+      setChatMessages((old) => [...old, message].slice(-CHAT_KEPT));
+      // Someone else's voice plays by itself; the sender doesn't hear their own.
+      if (message.voice?.audio && message.from !== meRef.current) {
+        voicePlayer.add({ name: message.name, audio: message.voice.audio, mime: message.voice.mime });
+      }
+    };
     // What the server remembers replaces what this tab has; nothing (a restarted server) keeps what it has.
     const onChatHistory = (messages: ChatMessage[]) => setChatMessages((old) => (messages.length > 0 ? messages : old));
     const onReplaced = () => leaveRoom("Your seat was opened in another tab or browser, which has it now");

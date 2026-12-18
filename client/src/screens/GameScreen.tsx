@@ -20,6 +20,7 @@ import { PlayerPanel } from "../panels/PlayerPanel.js";
 import { PropertiesPanel } from "../panels/PropertiesPanel.js";
 import { useNewFullSets } from "../game/useNewFullSets.js";
 import { setSoundOn, soundOn } from "../game/sound.js";
+import { voicePlayer } from "../game/voicePlayer.js";
 import { useServerConnected } from "../socket.js";
 import { actsAs, offersToAnswer } from "../game/viewer.js";
 import { ResultsScreen } from "./ResultsScreen.js";
@@ -262,6 +263,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
             aria-pressed={sound}
             onClick={() => {
               setSoundOn(!sound);
+              if (sound) voicePlayer.clear();
               setSound(!sound);
             }}
           >

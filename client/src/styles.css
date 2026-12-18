@@ -2955,6 +2955,21 @@ button.chip:focus-visible {
   font-weight: 600;
 }
 
+/* Whose voice message is playing by itself. */
+.chat__playing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.9em;
+  font-weight: 600;
+}
+
+.chat__playing-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .chat__rec-dot {
   width: 0.6rem;
   height: 0.6rem;
