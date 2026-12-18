@@ -2,34 +2,38 @@
  * The loading page (loading/): its panel, the street that builds itself as
  * the progress bar, the steps, the tips, and "Lap the block". Every class
  * starts with loading, street or lap, so nothing here styles another page.
- * Each look sets the palette in variables: General on its dark page, Model
- * city in cream and orange with its fonts (themes/city/city.css).
+ * Each look sets the palette in variables, both in low light: General in dark
+ * blue, Model city in dark plum with its fonts (themes/city/city.css).
  */
 
 [data-look] {
-  --l-ink: #1f2330;
-  --l-soft: #5b6275;
-  --l-paper: #fff;
-  --l-line: #dfe4ee;
-  --l-ground: #e6eaf2;
-  --l-accent: #3b82f6;
-  --l-done: #16a34a;
+  --l-ink: #e6e9f2;
+  --l-soft: #a7afc6;
+  --l-paper: #1b2133;
+  --l-line: #38425f;
+  --l-ground: #272f47;
+  --l-accent: #7ea6ff;
+  --l-done: #5cc98a;
   --l-page: #1c1f2e;
   --l-title: #eef1f6;
+  /* The little board's tiles: printed light, like the real ones, with the glare taken off. */
+  --l-tile: #d5d8e0;
+  --l-tile-ink: #3b4256;
   --l-radius: 14px;
   --l-heading: inherit;
 }
 
 [data-look="city"] {
-  --l-ink: #2a1a3a;
-  --l-soft: #6a5570;
-  --l-paper: #fffaf2;
-  --l-line: #f1d3a6;
-  --l-ground: #ffe9c8;
-  --l-accent: #2447d6;
-  --l-done: #1f9d55;
-  --l-page: #ffc27a;
-  --l-title: #2a1a3a;
+  --l-ink: #f6ead8;
+  --l-soft: #c3aec3;
+  --l-paper: #1f1428;
+  --l-line: #4a3355;
+  --l-ground: #2c1d37;
+  --l-accent: #d8a548;
+  --l-page: #120a1a;
+  --l-title: #f6ead8;
+  --l-tile: #d9d3d6;
+  --l-tile-ink: #3d2b49;
   --l-radius: 22px;
   --l-heading: "Red Hat Display", system-ui, sans-serif;
   font-family: "Red Hat Text", system-ui, sans-serif;
@@ -169,8 +173,8 @@
 [data-look="city"] .street__house {
   inset: auto 12% 0;
   height: 72%;
-  background: #fff6e6;
-  border: 2px solid #e3bd8a;
+  background: #7d6a80;
+  border: 2px solid #a58fa6;
   border-bottom: none;
   border-radius: 0.25rem 0.25rem 0 0;
   opacity: calc(0.25 + var(--share) * 0.75);
@@ -289,7 +293,7 @@
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #fff;
+  color: var(--l-paper);
   background: var(--l-accent);
   border-radius: 999px;
 }
@@ -363,11 +367,11 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: var(--l-paper);
+  background: var(--l-tile);
   border-radius: 0.3rem;
   font-size: 0.6rem;
   font-weight: 700;
-  color: var(--l-soft);
+  color: var(--l-tile-ink);
   text-align: center;
   line-height: 1.05;
 }
@@ -511,7 +515,7 @@
 .lap__roll.roll-button {
   font-size: 1.1rem;
   padding: 0.5em 1.4em;
-  background: var(--l-accent);
+  background: #c8172b;
 }
 
 .lap__note {
