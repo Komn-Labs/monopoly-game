@@ -875,36 +875,52 @@
 }
 
 .room-theme__choices {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 10px -8px 0;
+}
+
+.room-theme__choice,
+.room-theme__picked {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-weight: 600;
 }
 
 .room-theme__choice {
   position: relative;
-  overflow: hidden;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  text-align: center;
-  border-radius: 14px;
-  background: var(--sand);
+  padding: 0 12px 0 8px;
+  border-radius: 12px;
   cursor: pointer;
+  transition: background-color 0.2s;
 }
 
 .room-theme__choice:hover {
-  background: var(--sand-dark);
+  background: var(--sand-light);
 }
 
 .room-theme__choice--picked,
 .room-theme__choice--picked:hover {
-  background: var(--sand-dark);
-  box-shadow: 0 0 0 3px var(--brass);
+  background: var(--sand);
+}
+
+/* A small tick at the end of the picked one, so it isn't told by colour alone. */
+.room-theme__choice--picked::after {
+  content: "";
+  width: 6px;
+  height: 11px;
+  margin: -3px 4px 0 auto;
+  border: solid var(--brass);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 
 .room-theme__choice:has(:focus-visible) {
   outline: 3px solid var(--brass);
-  outline-offset: 5px;
+  outline-offset: 2px;
 }
 
 /* Still there for the keyboard and screen readers. */
@@ -913,27 +929,19 @@
   opacity: 0;
 }
 
-.room-theme img {
-  display: block;
-  width: 100%;
-  height: 118px;
-  object-fit: cover;
-  object-position: 0 100%;
+.room-theme__icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  color: var(--ink-soft);
 }
 
-.room-theme__choice span {
-  display: block;
-  padding: 8px 4px 9px;
+:is(.room-theme__choice--picked, .room-theme__picked) .room-theme__icon {
+  color: var(--brass);
 }
 
 .room-theme__picked {
-  margin-top: 12px;
-}
-
-.room-theme__picked img {
-  height: 112px;
-  margin-bottom: 8px;
-  border-radius: 14px;
+  margin-top: 10px;
 }
 
 /* The chat is as tall as the page: its messages scroll, the page doesn't grow with them. */
