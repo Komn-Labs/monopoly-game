@@ -1,9 +1,9 @@
 /** The dice lie flat while still, and roll as cubes that start and end looking just like the flat dice. */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Dice } from "./Dice.js";
+import { Dice, rollToShow } from "./Dice.js";
 import { FACES, THROWS, combine, restingTurn, randomTumble, turnAbout, Y, type DieTumble } from "./diceTumble.js";
-import { cubeTransform, dieKeyframes, restShadow, shade } from "./dieKeyframes.js";
+import { cubeTransform, dieKeyframes, restShadow, rotate3d, shade } from "./dieKeyframes.js";
 
 /** A repeatable stand-in for Math.random. */
 function sequence(seed: number) {
@@ -46,6 +46,22 @@ describe("the dice", () => {
   });
 });
 
+describe("the roll a die shows", () => {
+  const [roll] = randomTumble([2, 3], [4, 6], THROWS.general, sequence(3));
+  const [next] = randomTumble([4, 6], [1, 1], THROWS.general, sequence(4));
+
+  it("is the one it is told of, and goes on to its end if the game moves on first", () => {
+    expect(rollToShow(undefined, undefined, 4)).toBeUndefined();
+    expect(rollToShow(undefined, roll, 4)).toBe(roll);
+    expect(rollToShow(roll, undefined, 4)).toBe(roll);
+    expect(rollToShow(roll, next, 1)).toBe(next);
+  });
+
+  it("is dropped if the die must show another number (a new game, say)", () => {
+    expect(rollToShow(roll, undefined, 1)).toBeUndefined();
+  });
+});
+
 describe("a rolling die's keyframes", () => {
   const rolls: DieTumble[] = [];
   for (const [, style] of Object.entries(THROWS)) {
@@ -62,6 +78,28 @@ describe("a rolling die's keyframes", () => {
         list.slice(1).forEach((frame, i) => expect(frame.offset!).toBeGreaterThanOrEqual(list[i]!.offset!));
       }
     }
+  });
+
+  it("never turn the long way round between two frames, in any browser", () => {
+    /** The turn as a browser reads it: a quaternion, whose sign says which way round it goes. */
+    const read = (transform: unknown) => {
+      const [x, y, z, angle] = /rotate3d\((.*), (.*), (.*), (.*)rad\)/.exec(String(transform))!.slice(1).map(Number) as [number, number, number, number];
+      const s = Math.sin(angle / 2);
+      return [Math.cos(angle / 2), x * s, y * s, z * s];
+    };
+    for (const die of rolls) {
+      const turns = dieKeyframes(die).cube.map((frame) => read(frame.transform));
+      // At most 30° apart (MAX_STEP), the way they are written.
+      for (let i = 1; i < turns.length; i++) {
+        const dot = turns[i]!.reduce((sum, n, j) => sum + n * turns[i - 1]![j]!, 0);
+        expect(dot).toBeGreaterThan(Math.cos(Math.PI / 12) - 1e-3);
+      }
+    }
+  });
+
+  it("write a turn and its negative as the two ways round", () => {
+    expect(rotate3d(turnAbout(Y, 1))).toBe("rotate3d(0, 1, 0, 1rad)");
+    expect(rotate3d(turnAbout(Y, 1 - 2 * Math.PI))).toBe("rotate3d(0, -1, 0, 5.28319rad)");
   });
 
   it("start and end looking just like the flat die: unmoved, its shadow, the top face fully lit", () => {

@@ -130,7 +130,8 @@ body {
  *   --die-core     the inside, seen at the rounded edges of the turning cube
  *   --die-shading  the colour a face darkens toward when it turns from the light
  *   --die-cast     the soft shadow of a die in the air
- *   --pip-color, --pip-size, --pip-depth (a pip's inner shadow, for drilled pips)
+ *   --pip-color, --pip-size, --pip-depth (a pip's inner shadow, for drilled pips;
+ *     the same all round, as a die may stop turned a quarter or a half)
  */
 .dice {
   --die-face: #fff;
