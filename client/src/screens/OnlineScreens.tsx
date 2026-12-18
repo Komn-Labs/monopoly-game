@@ -34,8 +34,9 @@ export function WaitingScreen({ waiting }: { waiting: OnlineWaiting }) {
   const mine = room.seats.find((seat) => seat.id === me);
   const host = room.seats.find((seat) => seat.id === room.hostId)?.name ?? "the host";
   const enough = room.seats.length >= MIN_PLAYERS;
+  // data-picked: the page leans a little towards the picked theme's colours, and fades over when it changes.
   return (
-    <main className="room">
+    <main className="room" data-picked={room.settings.themeId}>
       <p className="brand room__brand">Board Game</p>
       <aside className="sheet room__chat">
         <h2>Chat</h2>

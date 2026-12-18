@@ -45,6 +45,16 @@ describe("HomeView", () => {
     for (const text of ["Play", "Create a room", "Join", "Watch"]) expect(offline.find((b) => b.text === text)!.disabled).toBe(true);
   });
 
+  it("has the rooms in the same dialog as Play, and a background screen readers skip", () => {
+    const html = home({ list: list([open]) });
+    const dialog = html.slice(html.indexOf('class="home__dialog"'), html.indexOf('href="/local"'));
+    expect(dialog).toContain(">Play<");
+    expect(dialog).toContain("Public rooms");
+    expect(dialog).toContain("ABCD");
+    expect(html).toContain('<div class="night" aria-hidden="true">');
+    expect(html).toContain('<h1 aria-label="Board Game">');
+  });
+
   it("starts on a new private room for 4, with the form for a code out of reach", () => {
     const html = home();
     expect([...html.matchAll(/aria-pressed="true">([^<]*)</g)].map((m) => m[1])).toEqual(["New room", "4", "Friends"]);

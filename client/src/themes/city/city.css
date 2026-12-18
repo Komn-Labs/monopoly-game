@@ -18,16 +18,20 @@
 }
 
 :root[data-theme="city"] {
-  --ink: #2a1a3a;
-  --ink-soft: #6a5570;
-  --page: #ffc27a;
-  --paper: #fffaf2;
-  --sand: #ffe0b4;
-  --sand-light: #fff1da;
-  --window: #ffdfb3;
-  --edge: #d9a566;
-  --blue: #2447d6;
-  --blue-dark: #162d8f;
+  /* The city at night: light words on dark plum, brass lines, one red for the main button. */
+  --ink: #f6ead8;
+  --ink-soft: #c3aec3;
+  --page: #120a1a;
+  --paper: #1f1428;
+  --sand: #3a2745;
+  --sand-light: #2c1d37;
+  --sand-dark: #4a3355;
+  --window: #26172f;
+  --edge: #0b0611;
+  --accent: #c8172b;
+  --accent-dark: #740a18;
+  --brass: #d8a548;
+  color-scheme: dark;
   --heading: "Red Hat Display", system-ui, sans-serif;
   font-family: "Red Hat Text", system-ui, sans-serif;
   color: var(--ink);
@@ -353,11 +357,13 @@
 :root[data-theme="city"] .board {
   position: relative;
   border-radius: 12px;
-  box-shadow: 0 8px 0 #27407f;
+  box-shadow: 0 8px 0 #0b0611, 0 0 60px rgb(190 30 35 / 0.18);
 }
 
 :root[data-theme="city"] .board__center {
-  background-color: #ffe0b4;
+  /* The skyline is drawn in daylight colours: multiplied by plum, it is night there too. */
+  background-color: #3d2648;
+  background-blend-mode: multiply;
   background-position: center;
   background-size: cover;
 }
@@ -367,8 +373,9 @@
   filter: none;
 }
 
-/* The tiles keep their own lettering: their words are fitted to it. */
+/* The tiles keep their own lettering, dark on white: their words are fitted to it. */
 :root[data-theme="city"] .tile {
+  color: #1f2330;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
@@ -417,7 +424,7 @@
 
 /*
  * The dice: chunky cream toy blocks with round corners, drilled pips and a
- * warm edge; the one is a big blue dot. How they are thrown is in
+ * warm edge; the one is a big red dot. How they are thrown is in
  * game/diceTumble.ts (THROWS.city): lower, slower and bouncier than General's.
  */
 :root[data-theme="city"] .dice {
@@ -429,14 +436,14 @@
   --die-core: #ecc58f;
   --die-shading: #7a3f12;
   --die-cast: rgb(122 63 18 / 0.45);
-  --pip-color: var(--ink);
+  --pip-color: #2a1a3a;
   --pip-size: 1.2em;
   --pip-depth: inset 0 0 0.12em 0.08em rgb(0 0 0 / 0.4);
 }
 
 :root[data-theme="city"] [data-pips="1"] .pip {
   --pip-size: 1.7em;
-  --pip-color: var(--blue);
+  --pip-color: var(--accent);
 }
 
 :root[data-theme="city"] .roll-button,
@@ -447,9 +454,9 @@
   font-weight: 900;
   color: #fff;
   /* Over the player's colour, which General gives these buttons on the element. */
-  background: var(--blue) !important;
+  background: var(--accent) !important;
   border-radius: 14px;
-  box-shadow: 0 0.25em 0 var(--blue-dark);
+  box-shadow: 0 0.25em 0 var(--accent-dark);
 }
 
 :root[data-theme="city"]
@@ -462,7 +469,7 @@
 
 :root[data-theme="city"] .dialog .secondary-button,
 :root[data-theme="city"] .dialog .tile-controls__button:not(.tile-controls__button--build) {
-  background: var(--paper);
+  background: var(--sand-dark);
   box-shadow: 0 0.25em 0 var(--edge);
 }
 
@@ -488,7 +495,7 @@
 }
 
 :root[data-theme="city"] :is(button, input, select, a):focus-visible {
-  outline: 3px solid var(--blue);
+  outline: 3px solid var(--brass);
   outline-offset: 2px;
 }
 
@@ -498,6 +505,14 @@
 
 :root[data-theme="city"] .footer {
   color: var(--ink-soft);
+}
+
+:root[data-theme="city"] :is(.status--ok, .cash-change--up) {
+  color: #7fd6a0;
+}
+
+:root[data-theme="city"] :is(.status--bad, .cash-change--down) {
+  color: #ff9c94;
 }
 
 /* ---------- The panels beside the board ---------- */
@@ -544,7 +559,7 @@
   order: 1;
   margin-top: 0;
   padding: 0.5rem 0.8rem;
-  background: #ffd39a;
+  background: var(--sand-dark);
 }
 
 :root[data-theme="city"] .player > :is(.player__away, .player__kick, .player__badges) {
@@ -554,7 +569,7 @@
 }
 
 :root[data-theme="city"] .player--current {
-  background: #fff;
+  background: var(--sand);
 }
 
 :root[data-theme="city"] .player__token {
@@ -589,11 +604,11 @@
 }
 
 :root[data-theme="city"] .props__help {
-  border-bottom-color: #eadfd3;
+  border-bottom-color: #4a3355;
 }
 
 :root[data-theme="city"] .chat__line--mine .chat__name {
-  color: var(--blue);
+  color: var(--brass);
 }
 
 :root[data-theme="city"] .props__set--full {
@@ -604,7 +619,7 @@
 :root[data-theme="city"] .deed {
   border: 0;
   border-radius: 12px;
-  box-shadow: 0 3px 0 #e3bd8a;
+  box-shadow: 0 3px 0 var(--edge);
 }
 
 :root[data-theme="city"] .deed:not([style]) .deed__band {
@@ -626,8 +641,8 @@
 
 :root[data-theme="city"] .deed__can-build {
   color: #fff;
-  background: var(--blue);
-  border-color: var(--blue);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 :root[data-theme="city"] .offers__item {
@@ -726,7 +741,7 @@
 }
 
 :root[data-theme="city"] :is(.tile-facts th, .tile-facts td) {
-  border-bottom-color: #eac391;
+  border-bottom-color: #4a3355;
 }
 
 :root[data-theme="city"] .tile-facts th {
@@ -781,7 +796,7 @@
 }
 
 :root[data-theme="city"] .game-card--chance {
-  background: var(--blue);
+  background: var(--accent);
 }
 
 :root[data-theme="city"] .game-card--chest {
@@ -841,9 +856,9 @@
 
 :root[data-theme="city"] :is(.setup__name, .chat__input, .trade__cash-box) {
   color: var(--ink);
-  border: 2px solid var(--ink);
+  border: 2px solid #8d7690;
   border-radius: 12px;
-  background: var(--paper);
+  background: #0d0714;
 }
 
 :root[data-theme="city"] .setup__token {
@@ -858,7 +873,7 @@
 }
 
 :root[data-theme="city"] input:is([type="checkbox"], [type="radio"]) {
-  accent-color: var(--blue);
+  accent-color: var(--accent);
 }
 
 :root[data-theme="city"] .results__place {
@@ -875,6 +890,56 @@
 
 :root[data-theme="city"] .results__head {
   color: var(--ink);
+}
+
+/* ---------- General's dark words and pale lines, for a dark page ---------- */
+
+:root[data-theme="city"] :is(.game-log__turn, .auction__line, .jail-panel__prompt) {
+  color: var(--ink);
+}
+
+:root[data-theme="city"] :is(.results__out, .chat__text--gone, .setup__remove) {
+  color: var(--ink-soft);
+}
+
+:root[data-theme="city"] :is(.auction__raise, .offers__waiting--reading) {
+  color: #7fd6a0;
+}
+
+:root[data-theme="city"]
+  :is(.player__connection, .player__away, .player__cash--negative, .jail-panel__reason, .bankrupt-link, .next-step--owing, .chat__recording, .chat__problem) {
+  color: #ff9c94;
+}
+
+:root[data-theme="city"] .setup__remove:hover:not(:disabled) {
+  background: var(--sand);
+}
+
+:root[data-theme="city"] .offers__news {
+  color: var(--ink);
+  background: var(--sand-dark);
+}
+
+:root[data-theme="city"] .tax-info__panel {
+  color: var(--ink);
+  background: var(--sand);
+}
+
+:root[data-theme="city"] :is(.results__table th, .results__table td) {
+  border-color: #4a3355;
+}
+
+:root[data-theme="city"] .graph__grid {
+  stroke: #4a3355;
+}
+
+:root[data-theme="city"] .graph__tick {
+  fill: var(--ink-soft);
+}
+
+:root[data-theme="city"] .graph__name {
+  fill: var(--ink);
+  stroke: var(--paper);
 }
 
 .setup__colors:has(.swatch--coin) {

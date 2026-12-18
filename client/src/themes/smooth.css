@@ -1,0 +1,63 @@
+/*
+ * Low light and gentle changes, in every theme. Every page is dark or dimmed,
+ * so none of them flashes after another: a theme's colours fade into the next
+ * theme's, and a page fades in from the dark.
+ */
+
+/* Registered as colours, so the browser can fade a whole palette by changing only these. */
+@property --page { syntax: "<color>"; inherits: true; initial-value: #1c1f2e; }
+@property --paper { syntax: "<color>"; inherits: true; initial-value: #dde1ea; }
+@property --window { syntax: "<color>"; inherits: true; initial-value: #dde1ea; }
+@property --sand { syntax: "<color>"; inherits: true; initial-value: #dde1ea; }
+@property --sand-light { syntax: "<color>"; inherits: true; initial-value: #dde1ea; }
+@property --sand-dark { syntax: "<color>"; inherits: true; initial-value: #dde1ea; }
+
+:root {
+  --fade: 0.9s ease-in-out;
+}
+
+:root,
+.room {
+  transition:
+    --page var(--fade),
+    --paper var(--fade),
+    --window var(--fade),
+    --sand var(--fade),
+    --sand-light var(--fade),
+    --sand-dark var(--fade),
+    background-color var(--fade);
+}
+
+.board__center {
+  transition: background-color var(--fade);
+}
+
+:is(.app, .results, .lobby-page, .room, .front) {
+  animation: page-in 0.7s ease-out;
+}
+
+@keyframes page-in {
+  from { opacity: 0; }
+}
+
+/* The board's tiles are white, as printed: a thin shade over the game takes the glare off. */
+:is(.app, .results)::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+  background: rgb(10 7 20 / 0.15);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  .room,
+  .board__center {
+    transition: none;
+  }
+
+  :is(.app, .results, .lobby-page, .room, .front) {
+    animation: none;
+  }
+}

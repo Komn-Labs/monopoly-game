@@ -2,11 +2,12 @@
  * The home page (step 7.2): a nickname, quick play, a new room, a code to
  * join or watch, and the public rooms to join or watch. Opened at `/`; a
  * room's invite link (`/room/CODE`) opens the invite page instead
- * (`InviteScreen.tsx`).
+ * (`InviteScreen.tsx`). It fills one screen and never scrolls: everything is in
+ * one dialog in the middle, and a long list of rooms scrolls inside it.
  */
 import { useState, type FormEvent } from "react";
 import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type RoomListing, type RoomVisibility } from "@game/shared";
-import { CityPicture } from "./CityPicture.js";
+import { NightStreet } from "./NightStreet.js";
 import { Segments } from "./Segments.js";
 import { ServerNote } from "./ErrorScreens.js";
 import { describeListing, pickRoomToJoin } from "../game/rooms.js";
@@ -63,15 +64,18 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
   });
 
   return (
-    <main className="front">
-      <div className="front__top">
-        <header className="front__title">
-          <h1>Board Game</h1>
-          <p>Roll, buy and trade with {MIN_PLAYERS} to {MAX_PLAYERS} players.</p>
-        </header>
-        <CityPicture />
+    <main className="front front--night">
+      <NightStreet />
+      <header className="home__title">
+        {/* One letter of the sign is failing; screen readers hear the name whole. */}
+        <h1 aria-label="Board Game">
+          Board G<span className="home__failing">a</span>me
+        </h1>
+        <p>Roll, buy and trade with {MIN_PLAYERS} to {MAX_PLAYERS} players.</p>
+      </header>
 
-        <div className="sheet front__panel">
+      <div className="home__dialog">
+        <div className="home__start">
           {lobby.comingBack && <p className="front__note">Getting back to your game…</p>}
           <label className="field">
             Your name
@@ -127,18 +131,19 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
             </p>
           )}
         </div>
-        <a className="front__corner" href={LOCAL}>
-          Play on one screen
-        </a>
+
+        <RoomList
+          rooms={list.rooms}
+          problem={list.problem}
+          disabled={disabled}
+          onJoin={(room) => void send(() => lobby.join(room.code, name))()}
+          onWatch={(room) => void send(() => lobby.watch(room.code))()}
+        />
       </div>
 
-      <RoomList
-        rooms={list.rooms}
-        problem={list.problem}
-        disabled={disabled}
-        onJoin={(room) => void send(() => lobby.join(room.code, name))()}
-        onWatch={(room) => void send(() => lobby.watch(room.code))()}
-      />
+      <a className="front__corner" href={LOCAL}>
+        Play on one screen
+      </a>
     </main>
   );
 }
@@ -159,42 +164,44 @@ export function RoomList({
 }) {
   return (
     <section className="home__rooms" aria-labelledby="rooms-title">
-      <h2 id="rooms-title">Public rooms</h2>
-      {rooms === null ? (
-        <p>{problem ?? "Looking for rooms…"}</p>
-      ) : rooms.length === 0 ? (
-        <p>No public rooms right now. Press Play to open one.</p>
-      ) : (
-        <ul className="home__list">
-          {rooms.map((room) => {
-            const full = !room.started && room.players >= room.maxPlayers;
-            return (
-              <li key={room.code} className="home__room">
-                <span className="home__info">
-                  <span className="home__host">
-                    <strong>{room.host}</strong> <span className="room-code">{room.code}</span>
+      <div className="home__roomsInner">
+        <h2 id="rooms-title">Public rooms</h2>
+        {rooms === null ? (
+          <p className="home__empty">{problem ?? "Looking for rooms…"}</p>
+        ) : rooms.length === 0 ? (
+          <p className="home__empty">No public rooms right now. Press Play to open one.</p>
+        ) : (
+          <ul className="home__list">
+            {rooms.map((room) => {
+              const full = !room.started && room.players >= room.maxPlayers;
+              return (
+                <li key={room.code} className="home__room">
+                  <span className="home__info">
+                    <span className="home__host">
+                      <strong>{room.host}</strong> <span className="room-code">{room.code}</span>
+                    </span>
+                    <span>{describeListing(room)}</span>
+                    <span className="home__pips" aria-hidden>
+                      {Array.from({ length: room.maxPlayers }, (_, i) => (
+                        <i key={i} className={i < room.players ? "home__pip home__pip--taken" : "home__pip"} />
+                      ))}
+                    </span>
                   </span>
-                  <span>{describeListing(room)}</span>
-                  <span className="home__pips" aria-hidden>
-                    {Array.from({ length: room.maxPlayers }, (_, i) => (
-                      <i key={i} className={i < room.players ? "home__pip home__pip--taken" : "home__pip"} />
-                    ))}
-                  </span>
-                </span>
-                {!room.started && (
-                  <button type="button" className="home__join" disabled={disabled || full} onClick={() => onJoin(room)}>
-                    {full ? "Full" : "Join"}
+                  {!room.started && (
+                    <button type="button" className="home__join" disabled={disabled || full} onClick={() => onJoin(room)}>
+                      {full ? "Full" : "Join"}
+                    </button>
+                  )}
+                  <button type="button" className="text-button" disabled={disabled} onClick={() => onWatch(room)}>
+                    Watch
                   </button>
-                )}
-                <button type="button" className="text-button" disabled={disabled} onClick={() => onWatch(room)}>
-                  Watch
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {rooms !== null && problem && <p>{problem}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {rooms !== null && problem && <p>{problem}</p>}
+      </div>
     </section>
   );
 }

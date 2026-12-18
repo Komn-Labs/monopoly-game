@@ -3,7 +3,7 @@
 *Design approved by the owner on 16 December 2026. The first part is built: Model
 city can be chosen as a theme (section 2).*
 
-This is Phase 11. **Model city** is a look: a warm orange page, cream panels, 3D
+This is Phase 11. **Model city** is a look: a dark plum page and panels (orange and cream until 18 December 2026), 3D
 characters, and a city of little 3D houses. It **never changes the rules**. Board
 tiles keep their look; only the pieces, houses and hotels standing on them change.
 
@@ -58,6 +58,15 @@ about the look, the design is right.
 - From 11.5: picture cards for Surprise, Treasure and both taxes.
 - From 11.7: home, the waiting room and the invite page, **for everyone**, whichever
   theme the host picks. Still to do: message pages and the one-screen setup page.
+- **Night look, 18 December 2026** (the owner asked for it; it replaces the design's
+  colours and its home page). Home is one screen with no scrolling: one dialog with Play
+  and the public rooms, over the toy city at night with chips and dice
+  (`screens/NightStreet.tsx`, `screens/night.css`); the invite page has the same street.
+  The waiting room is dark and leans a little towards the picked theme's colours. Model
+  city is a dark plum theme with red main buttons, in place of warm orange; General keeps
+  its look with softer greys. Colours fade from one theme to the next, pages fade in, and
+  a thin shade takes the glare off the white tiles (`themes/smooth.css`). Property cards
+  don't change.
 - From 8.7: the dice, cream toy blocks with a throw of their own (lower,
   slower and bouncier than General's).
 
