@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { MAX_CHAT_LENGTH, type ChatMessage, type PlayerId, type VoiceClip } from "@game/shared";
 import { PlayerToken } from "../board/PlayerToken.js";
 import type { ChatView } from "../game/gamePlaying.js";
 import { canRecord, formatDuration, useVoiceRecorder } from "../game/voiceRecorder.js";
+import { voicePlayer } from "../game/voicePlayer.js";
 
 interface ChatPanelProps {
   chat: ChatView;
@@ -29,6 +30,8 @@ export function ChatPanel({ chat, colorOf, drawn = false }: ChatPanelProps) {
     void chat.sendVoice(clip).then(setVoiceProblem);
   });
   const microphone = useMemo(canRecord, []);
+  // Others' messages wait while this player records, or the microphone would pick them up.
+  useEffect(() => (recorder.recording ? voicePlayer.hold() : undefined), [recorder.recording]);
 
   // The newest message stays in view. Only the list scrolls: in the waiting room on a
   // phone the chat is far down, and the page must stay where the player is.
@@ -56,6 +59,7 @@ export function ChatPanel({ chat, colorOf, drawn = false }: ChatPanelProps) {
           <Line key={`${message.at}-${message.id}`} message={message} mine={message.from === chat.me} color={colorOf(message.from)} piece={drawn} />
         ))}
       </ol>
+      <NowPlaying />
       {chat.readOnly ? (
         <p className="chat__empty">You are watching: you can read the chat but not write in it.</p>
       ) : recorder.recording ? (
@@ -114,6 +118,22 @@ export function ChatPanel({ chat, colorOf, drawn = false }: ChatPanelProps) {
   );
 }
 
+/** Whose voice message is playing by itself, with a way to stop it. */
+function NowPlaying() {
+  const playing = useSyncExternalStore(voicePlayer.subscribe, voicePlayer.status, () => null);
+  if (!playing) return null;
+  return (
+    <div className="chat__playing">
+      <span className="chat__playing-name">{playing.blocked ? `🔈 Click anywhere to hear ${playing.name}` : `🔊 ${playing.name} is speaking`}</span>
+      {!playing.blocked && (
+        <button type="button" className="chat__cancel" onClick={voicePlayer.skip}>
+          Stop
+        </button>
+      )}
+    </div>
+  );
+}
+
 const MicIcon = () => (
   <svg width="20" height="22" viewBox="0 0 20 22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
     <rect x="6.5" y="1.5" width="7" height="11" rx="3.5" />
@@ -146,18 +166,37 @@ function Line({ message, mine, color, piece }: { message: ChatMessage; mine: boo
 
 /** A voice message to play, or a note that its sound is no longer kept. */
 function Voice({ clip }: { clip: VoiceClip }) {
-  const url = useMemo(
-    () => (clip.audio ? URL.createObjectURL(new Blob([clip.audio as BlobPart], { type: clip.mime })) : null),
-    [clip.audio, clip.mime],
-  );
-  useEffect(() => () => {
-    if (url) URL.revokeObjectURL(url);
-  }, [url]);
-  if (!url) return <span className="chat__text chat__text--gone">🎤 Voice message ({formatDuration(clip.ms)}), no longer available</span>;
+  // Made and given back in the same effect, so the address always works while it is shown.
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    if (!clip.audio) return;
+    const made = URL.createObjectURL(new Blob([clip.audio as BlobPart], { type: clip.mime }));
+    setUrl(made);
+    return () => URL.revokeObjectURL(made);
+  }, [clip.audio, clip.mime]);
+  // Played by hand: the ones that play by themselves wait until it ends.
+  const release = useRef<(() => void) | null>(null);
+  const letGo = () => {
+    release.current?.();
+    release.current = null;
+  };
+  useEffect(() => letGo, []);
+  if (!clip.audio) return <span className="chat__text chat__text--gone">🎤 Voice message ({formatDuration(clip.ms)}), no longer available</span>;
   return (
     <span className="chat__voice">
       <span className="chat__text">🎤 Voice message ({formatDuration(clip.ms)})</span>
-      <audio className="chat__audio" controls preload="metadata" src={url} aria-label={`Voice message, ${formatDuration(clip.ms)}`} />
+      <audio
+        className="chat__audio"
+        controls
+        preload="metadata"
+        src={url}
+        aria-label={`Voice message, ${formatDuration(clip.ms)}`}
+        onPlay={() => {
+          release.current ??= voicePlayer.hold();
+        }}
+        onPause={letGo}
+        onEnded={letGo}
+      />
     </span>
   );
 }
