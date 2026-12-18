@@ -5,7 +5,7 @@
  * (`InviteScreen.tsx`). It fills one screen and never scrolls: everything is in
  * one dialog in the middle, and a long list of rooms scrolls inside it.
  */
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type RoomListing, type RoomVisibility } from "@game/shared";
 import { NightStreet } from "./NightStreet.js";
 import { Segments } from "./Segments.js";
@@ -124,7 +124,6 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
             </form>
           </div>
 
-          <ServerNote server={lobby.server} />
           {lobby.error && (
             <p className="error" role="alert">
               {lobby.error}
@@ -136,6 +135,8 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
           rooms={list.rooms}
           problem={list.problem}
           disabled={disabled}
+          waiting={lobby.server !== "connected"}
+          note={<ServerNote server={lobby.server} />}
           onJoin={(room) => void send(() => lobby.join(room.code, name))()}
           onWatch={(room) => void send(() => lobby.watch(room.code))()}
         />
@@ -153,12 +154,17 @@ export function RoomList({
   rooms,
   problem,
   disabled,
+  waiting,
+  note,
   onJoin,
   onWatch,
 }: {
   rooms: readonly RoomListing[] | null;
   problem: string | null;
   disabled: boolean;
+  /** The server isn't connected yet: the note says so, and there is no list to wait for. */
+  waiting: boolean;
+  note: ReactNode;
   onJoin: (room: RoomListing) => void;
   onWatch: (room: RoomListing) => void;
 }) {
@@ -166,7 +172,8 @@ export function RoomList({
     <section className="home__rooms" aria-labelledby="rooms-title">
       <div className="home__roomsInner">
         <h2 id="rooms-title">Public rooms</h2>
-        {rooms === null ? (
+        {note}
+        {rooms === null && waiting && !problem ? null : rooms === null ? (
           <p className="home__empty">{problem ?? "Looking for rooms…"}</p>
         ) : rooms.length === 0 ? (
           <p className="home__empty">No public rooms right now. Press Play to open one.</p>

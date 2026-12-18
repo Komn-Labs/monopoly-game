@@ -460,6 +460,20 @@ development; the server lets in the pages named in `CLIENT_ORIGIN`
 (`client/src/game/problems.ts`) moves from connecting to waking up (a free
 server sleeps) to down, by time alone.
 
+The loading page (`client/src/loading/`) shows those waits. `index.html` has a
+plain HTML and CSS loader for the moment before the scripts arrive; React
+replaces it. On the home and invite pages, which stay usable, `ServerNote`
+shows a line while connecting and the wait panel (`WaitPanel.tsx`) while the
+server wakes: a street of ten lots that builds itself as the progress bar
+(`waitProgress.ts`: it follows the time waited, eases toward the end, and
+fills when the server answers), the steps in the theme's words, the time and
+what to expect, a tip made from the engine's own numbers (`loadingTips.ts`),
+and "Lap the block", a little game with the real dice whose rules are the
+game's in miniature (`lapGame.ts`). Getting back into your own game after a
+reload gets the whole page (`LoadingScreen.tsx`). Before a page knows its
+theme, it waits in the theme of the last game seen in this browser
+(`lastLook.ts`, written by `ThemeRoot`).
+
 | From | Message | Carries |
 | --- | --- | --- |
 | Browser | `room:create`, `room:join`, `room:leave` | name and player limit, or code and name; the reply gives the `Room` and your `seatId` |

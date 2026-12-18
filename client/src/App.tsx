@@ -8,6 +8,7 @@ import { InviteScreen } from "./screens/InviteScreen.js";
 import { CrashGuard, ProblemScreen, ServerDownScreen } from "./screens/ErrorScreens.js";
 import { OutdatedScreen, WaitingScreen } from "./screens/OnlineScreens.js";
 import { SetupScreen } from "./screens/SetupScreen.js";
+import { LoadingScreen } from "./loading/LoadingScreen.js";
 import { ThemeRoot } from "./themes/ThemeRoot.js";
 import { useRoute } from "./route.js";
 
@@ -59,7 +60,7 @@ export function OnlinePage({ game, code }: { game: OnlineGame; code: string | nu
     );
   }
   return (
-    <ThemeRoot theme={LOBBY_THEME}>
+    <ThemeRoot theme={LOBBY_THEME} remember={false}>
       {game.status === "waiting" ? <WaitingScreen waiting={game} /> : game.status === "outdated" ? <OutdatedScreen /> : <Lobby game={game} code={code} />}
     </ThemeRoot>
   );
@@ -69,5 +70,7 @@ function Lobby({ game, code }: { game: OnlineLobby; code: string | null }) {
   // An error screen first (7.6): a server that can't be reached, then a room that refused or let this tab go.
   if (game.server === "down") return <ServerDownScreen onRetry={game.retry} />;
   if (game.problem) return <ProblemScreen problem={game.problem} onWatch={(room) => void game.watch(room)} onHome={game.dismissProblem} />;
+  // Getting back into this tab's own game: a loading page until it arrives, not a home page that can't be used.
+  if (game.comingBack) return <LoadingScreen kind="rejoin" server={game.server} />;
   return code ? <InviteScreen lobby={game} code={code} /> : <HomeScreen lobby={game} />;
 }

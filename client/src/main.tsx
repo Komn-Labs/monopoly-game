@@ -4,6 +4,7 @@ import { App } from "./App.js";
 import "./styles.css";
 import "./effects.css";
 import "./themes/city/city.css";
+import "./loading/loading.css";
 import "./screens/lobby.css";
 import "./screens/night.css";
 import "./themes/smooth.css";
