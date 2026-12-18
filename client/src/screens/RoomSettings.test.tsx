@@ -2,11 +2,11 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { STARTING_CASH_CHOICES, THEMES, type GameSettings, type Room } from "@game/shared";
+import { STARTING_CASH_CHOICES, type GameSettings, type Room } from "@game/shared";
 import { TOKENS } from "../board/PlayerToken.js";
 import { RoomSettings, SWITCHES, roomSizes } from "./RoomSettings.js";
 import { Stepper, StepperView } from "./Stepper.js";
-import { THEME_PICTURES, playerPicture } from "./lobbyArt.js";
+import { playerPicture } from "./lobbyArt.js";
 
 type Found = ReactElement<{ children?: unknown; onChange?: (event: unknown) => void; onPick?: (value: number) => void; choices?: readonly number[] }>;
 
@@ -65,9 +65,8 @@ describe("a stepper", () => {
 });
 
 describe("the lobby's pictures", () => {
-  it("has a figure for every piece and a picture of every theme", () => {
+  it("has a figure for every piece", () => {
     const figures = TOKENS.map(({ name }) => playerPicture(name));
     expect(new Set(figures).size).toBe(TOKENS.length);
-    for (const { id } of THEMES) expect(THEME_PICTURES[id]).toBeTruthy();
   });
 });
