@@ -68,8 +68,8 @@ describe("a game in each theme", () => {
     const html = board("city");
     expect(html).not.toContain("tile__tokens");
     expect(html.match(/class="piece /g)).toHaveLength(2);
-    expect(html).toContain('alt="Ann, the dog"');
-    expect(html).toContain('alt="Bob, the cat"');
+    expect(html).toContain('aria-label="Ann, the dog"');
+    expect(html).toContain('aria-label="Bob, the cat"');
     expect(html.match(/src="[^"]*small-house/g)).toHaveLength(2);
     expect(html.match(/src="[^"]*small-hotel/g)).toHaveLength(1);
   });

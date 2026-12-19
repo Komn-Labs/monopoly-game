@@ -2078,6 +2078,8 @@ It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
     several pieces on one tile.
   - Achieve: one to six pieces can be told apart on every kind of tile; four
     houses fit a strip on every side of the board.
+  - Added 19 December 2026 (the owner's frames): pieces stand without a disc, with a
+    shadow, and play 8 frames while they move.
 - [x] **11.3 The game screen** · M (#121)
   - Build: chat, players, properties and the middle of the board; the coin flip
     when the turn passes.

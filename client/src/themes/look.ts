@@ -10,7 +10,7 @@ import type { TokenName } from "../board/PlayerToken.js";
 export interface Look {
   /** The round coin for a piece: whole, and the empty coin with the character that jumps out of it on its turn. */
   coin: (piece: TokenName) => { whole: string; empty: string; jumping: string };
-  /** The piece as it stands on the board. */
+  /** The piece on the board: a strip of 8 square frames side by side. It stands on the first and plays them all while it moves. */
   figure: (piece: TokenName) => string;
   house: string;
   hotel: string;

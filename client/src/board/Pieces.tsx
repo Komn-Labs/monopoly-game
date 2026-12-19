@@ -1,7 +1,13 @@
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Player } from "@game/shared";
 import { useLook } from "../themes/ThemeRoot.js";
-import { tokenNameFor } from "./PlayerToken.js";
-import { BARS_AREA, placePieces } from "./standing.js";
+import { tokenNameFor, type TokenName } from "./PlayerToken.js";
+import { BARS_AREA, placePieces, type Piece } from "./standing.js";
+
+/** A piece that hasn't reached a new tile for this long has stopped (a step takes 160 ms: STEP_MS in usePlayback.ts). */
+const STOPPED_MS = 250;
+
+const share = (value: number) => `${value.toFixed(3)}%`;
 
 /**
  * The players' figures, standing over the tiles (a theme that has figures).
@@ -12,21 +18,11 @@ export function Pieces({ players, currentPlayerId }: { players: Player[]; curren
   const look = useLook();
   if (!look) return null;
   const pieces = placePieces(players, currentPlayerId);
-  const share = (value: number) => `${value.toFixed(3)}%`;
   return (
     <div className="pieces">
-      {pieces.map(({ player, current, left, top, width, z }) => {
-        const token = tokenNameFor(player.color);
-        return (
-          <span
-            key={player.id}
-            className={`piece ${current ? "piece--current" : ""}`}
-            style={{ left: share(left), top: share(top), width: share(width), zIndex: z }}
-          >
-            <span className="piece__ring" aria-hidden />
-            <img src={look.figure(token)} alt={`${player.name}, the ${token}`} draggable={false} />
-          </span>
-        );
+      {pieces.map((piece) => {
+        const token = tokenNameFor(piece.player.color);
+        return <Figure key={piece.player.id} piece={piece} token={token} strip={look.figure(token)} />;
       })}
       {pieces.some((piece) => piece.inCell) && (
         <span
@@ -36,5 +32,47 @@ export function Pieces({ players, currentPlayerId }: { players: Player[]; curren
         />
       )}
     </div>
+  );
+}
+
+/**
+ * One piece: its strip of frames, and the shadows that stand it on the board.
+ * The strip plays while the piece moves. Once it has stopped, the round it is
+ * in plays to its end, so the piece always comes to rest on the first frame.
+ */
+function Figure({ piece, token, strip }: { piece: Piece; token: TokenName; strip: string }) {
+  const { player, current, facesLeft, left, top, width, z } = piece;
+  const [moving, setMoving] = useState(false);
+  const lastTile = useRef(player.position);
+  const movedAt = useRef(0);
+
+  useEffect(() => {
+    if (lastTile.current === player.position) return;
+    lastTile.current = player.position;
+    movedAt.current = performance.now();
+    setMoving(true);
+  }, [player.position]);
+
+  const classes = ["piece", current && "piece--current", facesLeft && "piece--left", moving && "piece--moving"].filter(Boolean).join(" ");
+  return (
+    <span
+      className={classes}
+      style={
+        { left: share(left), top: share(top), width: share(width), zIndex: z, "--strip": `url("${strip}")`, "--player-color": player.color } as CSSProperties
+      }
+    >
+      <span className="piece__ground" aria-hidden />
+      <span className="piece__frames piece__cast" aria-hidden />
+      <span className="piece__body">
+        <span
+          className="piece__frames piece__figure"
+          role="img"
+          aria-label={`${player.name}, the ${token}`}
+          onAnimationIteration={() => {
+            if (performance.now() - movedAt.current > STOPPED_MS) setMoving(false);
+          }}
+        />
+      </span>
+    </span>
   );
 }
