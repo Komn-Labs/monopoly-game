@@ -1,6 +1,6 @@
 import { useId } from "react";
 import type { Tile } from "@game/shared";
-import { CityIcon, iconName, placeName } from "./CityIcon.js";
+import { CityIcon, iconName } from "./CityIcon.js";
 import { SET_COLORS } from "./colors.js";
 
 const PICTURES = new Map(
@@ -10,33 +10,27 @@ const PICTURES = new Map(
   ]),
 );
 
-/** The places with a painting of their own. The others show the bay at dusk with their landmark, until they are painted. */
-const PAINTED = ["amber-hill", "royal-heights", "north-station"];
-
 const FRAMES: Partial<Record<Tile["type"], string>> = { chance: "surprise", chest: "treasure", station: "station", utility: "utility" };
 const GLOWS: Partial<Record<Tile["type"], string>> = { chance: "#d0605a", chest: "#63a878" };
 
-/** The frame a tile's card is printed on, and whether the painting is part of it. */
-export function cardFrame(tile: Tile): { url: string; painted: boolean } {
-  const painted = PAINTED.includes(placeName(tile));
+/** The gold frame a tile's card is printed on, in its set's colour. */
+export function cardFrame(tile: Tile): string {
   // The taxes and the corners share one.
-  const name = painted ? placeName(tile) : tile.type === "property" ? tile.group : (FRAMES[tile.type] ?? "tax");
+  const name = tile.type === "property" ? tile.group : (FRAMES[tile.type] ?? "tax");
   const url = PICTURES.get(name);
   if (!url) throw new Error(`Model city has no card called ${name}`);
-  return { url, painted };
+  return url;
 }
 
 /** Everything on a card but its words: the picture, the gold frame, and the tile's icon in a gold ring. */
 export function CardArt({ tile }: { tile: Tile }) {
-  const frame = cardFrame(tile);
   const glow = tile.type === "property" ? SET_COLORS[tile.group] : (GLOWS[tile.type] ?? "#c98a6a");
   return (
     <div className="card-art" aria-hidden>
       <div className="card-art__picture">
-        {!frame.painted && <Dusk icon={iconName(tile)} glow={glow} seed={tile.index + 3} />}
-        <img className="card-art__frame" src={frame.url} alt="" draggable={false} />
+        <Dusk icon={iconName(tile)} glow={glow} seed={tile.index + 3} />
+        <img className="card-art__frame" src={cardFrame(tile)} alt="" draggable={false} />
       </div>
-      {placeName(tile) === "north-station" && <img className="card-art__spire" src={PICTURES.get("spire")} alt="" draggable={false} />}
       <span className="card-art__badge">
         <CityIcon name={iconName(tile)} />
       </span>
@@ -46,7 +40,7 @@ export function CardArt({ tile }: { tile: Tile }) {
 
 const times = <T,>(n: number, draw: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => draw(i));
 
-/** The bay at dusk, as in the paintings, with the tile's landmark lit on the headland. `seed` moves the hills, stars and lights. */
+/** The bay at dusk, with the tile's landmark lit on the headland. `seed` moves the hills, stars and lights. */
 function Dusk({ icon, glow, seed }: { icon: string; glow: string; seed: number }) {
   const sky = useId();
   const n = (i: number) => ((seed * 37 + i * 53) % 97) / 97;

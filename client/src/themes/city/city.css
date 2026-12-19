@@ -276,15 +276,6 @@
   color: #ffe9b8;
 }
 
-/* The steeple of the painted station stands out over the frame. */
-.card-art__spire {
-  position: absolute;
-  left: calc(270 * var(--c));
-  top: calc(-31 * var(--c));
-  width: calc(70 * var(--c));
-  height: calc(70 * var(--c));
-}
-
 /* The tile's icon, in a gold ring. */
 .card-art__badge {
   position: absolute;

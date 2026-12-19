@@ -1,8 +1,8 @@
 import type { Tile } from "@game/shared";
 import { ICONS } from "./icons.js";
 
-/** "Amber Hill" → amber-hill: the name of a place's own icon and painting. */
-export const placeName = (tile: Tile) => tile.name.toLowerCase().replaceAll(" ", "-");
+/** "Amber Hill" → amber-hill: the name of a place's own icon. */
+const placeName = (tile: Tile) => tile.name.toLowerCase().replaceAll(" ", "-");
 
 /** Which icon a tile wears: every place has its own landmark, and every station the same train. */
 export function iconName(tile: Tile): string {

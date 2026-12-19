@@ -51,8 +51,9 @@ describe("Model city's icons", () => {
     for (const t of BOARD) expect(draw("city", LOOKS.city!.cardArt(t))).toContain(`data-icon="${iconName(t)}"`);
   });
 
-  it("show the painting where there is one", () => {
-    expect(BOARD.filter((t) => cardFrame(t).painted).map((t) => t.name)).toEqual(["North Station", "Amber Hill", "Royal Heights"]);
+  it("glow over the bay at dusk on every card, with one frame for each set", () => {
+    for (const t of BOARD) expect(draw("city", LOOKS.city!.cardArt(t)), t.name).toContain("card-art__landmark");
+    expect(new Set(BOARD.filter((t) => t.type === "property").map(cardFrame)).size).toBe(8);
   });
 });
 
