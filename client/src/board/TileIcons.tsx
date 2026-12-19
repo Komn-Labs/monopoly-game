@@ -8,6 +8,7 @@ import receiptUrl from "../assets/icons/receipt.svg";
 import ringUrl from "../assets/icons/ring.svg";
 import questionUrl from "../assets/icons/red-question-mark.svg";
 import moneyUrl from "../assets/icons/money-bag.svg";
+import { useLook } from "../themes/ThemeRoot.js";
 import { tileIcon } from "./theme.js";
 
 /**
@@ -39,9 +40,11 @@ function iconFor(tile: Tile): string | null {
 /**
  * The icon of a tile, sized 1em, or null for a property. The Jail and Go to
  * Jail corners keep their own drawings on the board (Tile.tsx), so here they
- * fall back to the text icon.
+ * fall back to the text icon. A theme may have its own icon for every tile.
  */
 export function TileGlyph({ tile, className = "glyph" }: { tile: Tile; className?: string }) {
+  const look = useLook();
+  if (look) return look.icon(tile, className);
   const url = iconFor(tile);
   if (url) return <img className={className} src={url} alt="" draggable={false} />;
   const text = tileIcon(tile);

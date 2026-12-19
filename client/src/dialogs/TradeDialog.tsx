@@ -9,6 +9,7 @@ import {
   type TradeSide,
 } from "@game/shared";
 import { PlayerToken } from "../board/PlayerToken.js";
+import { useSetColors } from "../themes/ThemeRoot.js";
 import { TileGlyph } from "../board/TileIcons.js";
 import { formatMoney } from "../game/format.js";
 import { counterDraft, sameTrade } from "./offerInfo.js";
@@ -172,6 +173,7 @@ interface TradeColumnProps {
 
 /** One side of the offer: a cash box, jail cards and the owner's tiles to tick. */
 function TradeColumn({ title, owner, side, groups, onChange }: TradeColumnProps) {
+  const setColors = useSetColors();
   const cards = owner.jailCards.length;
   const cashId = `trade-cash-${owner.id}`;
   return (
@@ -261,7 +263,7 @@ function TradeColumn({ title, owner, side, groups, onChange }: TradeColumnProps)
                         ]
                           .filter(Boolean)
                           .join(" ")}
-                        style={group.color ? ({ "--group-color": group.color } as CSSProperties) : undefined}
+                        style={group.color ? ({ "--group-color": tile.type === "property" ? setColors[tile.group] : group.color } as CSSProperties) : undefined}
                         aria-pressed={picked}
                         disabled={row.locked !== null && !picked}
                         title={label}

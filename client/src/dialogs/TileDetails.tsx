@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { BOARD, isOwnable, type GameAction, type GameState, type PlayerId, type TileActionType } from "@game/shared";
 import { TileGlyph } from "../board/TileIcons.js";
 import { manageRow, type ManageButton } from "./manageInfo.js";
+import { PictureCard } from "./PictureCard.js";
 import { TileCard } from "./TileCard.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { currentRentRow, tileExplanation, tileFacts } from "./tileInfo.js";
@@ -51,7 +52,6 @@ export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = f
   const look = useLook();
   const tile = BOARD[tileIndex];
   if (!tile) return null;
-  const scene = look?.scene(tile);
   const titleId = "tile-details-title";
   // The current player's own tile: what they can do with it, from the engine.
   const controls = actingPlayerId && onAct ? manageRow(view, actingPlayerId, tileIndex) : null;
@@ -103,9 +103,12 @@ export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = f
               </div>
             )}
           </>
+        ) : look ? (
+          <PictureCard tile={tile} titleId={titleId}>
+            <p className="place-card__says place-card__says--long">{tileExplanation(tile, view)}</p>
+          </PictureCard>
         ) : (
           <div className="tile-card">
-            {scene && <img className="tile-card__scene" src={scene} alt="" />}
             <header className="tile-card__head">
               <h2 className="tile-card__name" id={titleId}>
                 <TileGlyph tile={tile} />{" "}

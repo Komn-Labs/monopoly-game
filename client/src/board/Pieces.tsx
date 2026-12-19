@@ -35,6 +35,13 @@ export function Pieces({ players, currentPlayerId }: { players: Player[]; curren
   );
 }
 
+/** A player's figure big beside their name, in the middle of the board: it plays its strip once as it appears. Null in General. */
+export function TurnFigure({ color }: { color: string }) {
+  const look = useLook();
+  if (!look) return null;
+  return <span className="piece__frames turn__figure" style={{ "--strip": `url("${look.figure(tokenNameFor(color))}")` } as CSSProperties} aria-hidden />;
+}
+
 /**
  * One piece: its strip of frames, and the shadows that stand it on the board.
  * The strip plays while the piece moves. Once it has stopped, the round it is

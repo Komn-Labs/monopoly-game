@@ -10,7 +10,9 @@ import { TileCard } from "../dialogs/TileCard.js";
 import { rentRows } from "../dialogs/tileInfo.js";
 import { ColorPicker } from "../screens/ColorPicker.js";
 import { ThemePicker } from "../screens/ThemePicker.js";
-import { OWN_SCENES } from "./city/look.js";
+import { cardFrame } from "./city/CardArt.js";
+import { iconName } from "./city/CityIcon.js";
+import { ICONS } from "./city/icons.js";
 import { LOOKS, LookOf } from "./ThemeRoot.js";
 
 const draw = (theme: ThemeId, what: ReactElement) => renderToStaticMarkup(<LookOf theme={theme}>{what}</LookOf>);
@@ -25,26 +27,32 @@ describe.each(THEMES.filter((t) => LOOKS[t.id]).map((t) => [t.name, LOOKS[t.id]!
     expect(pictures.every(Boolean)).toBe(true);
   });
 
-  it("has a scene of its own for every tile that can be owned, and for both taxes", () => {
-    const scenes = BOARD.filter((t) => isOwnable(t) || t.type === "tax").map((t) => look.scene(t));
-    expect(scenes).toHaveLength(30);
-    expect(scenes.every(Boolean)).toBe(true);
-    expect(new Set(scenes).size).toBe(30);
+  it("has an icon for every tile, a house and a hotel, a colour for every set, and a middle for the board", () => {
+    for (const what of [...BOARD, "house", "hotel"] as const) expect(renderToStaticMarkup(look.icon(what))).toMatch(/<svg.*<(path|circle|g)/s);
+    const groups = BOARD.flatMap((t) => (t.type === "property" ? [t.group] : []));
+    expect(new Set(groups.map((group) => look.sets[group])).size).toBe(8);
+    expect(look.centre).toBeTruthy();
   });
 
-  it("has a picture for every card, a house, a hotel and the middle of the board", () => {
-    for (const deck of decks) for (const id of CARDS[deck].keys()) expect(look.cardScene(deck, id)).toBeTruthy();
-    expect(new Set([look.house, look.hotel, look.centre]).size).toBe(3);
+  it("has a card for every tile", () => {
+    for (const t of BOARD) expect(renderToStaticMarkup(look.cardArt(t))).toContain("<img");
   });
 });
 
-describe("Model city's cards with a scene of their own", () => {
-  it("are the cards the scenes were drawn for", () => {
-    const words: Record<string, RegExp> = { garden: /garden/i, "go-back": /go back 3/i, "jail-free": /jail/i };
-    for (const [card, scene] of Object.entries(OWN_SCENES)) {
-      const [deck, id] = card.split(":") as [CardDeck, string];
-      expect(CARDS[deck][Number(id)]!.text).toMatch(words[scene]!);
-    }
+describe("Model city's icons", () => {
+  it("give every place its own landmark, and every station the same train", () => {
+    const names = (type: string) => new Set(BOARD.filter((t) => t.type === type).map(iconName));
+    expect(names("property").size).toBe(22);
+    expect(names("station").size).toBe(1);
+    for (const t of BOARD) expect(ICONS[iconName(t)], t.name).toBeTruthy();
+  });
+
+  it("wear the same icon on a tile's card as on the tile", () => {
+    for (const t of BOARD) expect(draw("city", LOOKS.city!.cardArt(t))).toContain(`data-icon="${iconName(t)}"`);
+  });
+
+  it("show the painting where there is one", () => {
+    expect(BOARD.filter((t) => cardFrame(t).painted).map((t) => t.name)).toEqual(["North Station", "Amber Hill", "Royal Heights"]);
   });
 });
 
@@ -70,8 +78,10 @@ describe("a game in each theme", () => {
     expect(html.match(/class="piece /g)).toHaveLength(2);
     expect(html).toContain('aria-label="Ann, the dog"');
     expect(html).toContain('aria-label="Bob, the cat"');
-    expect(html.match(/src="[^"]*small-house/g)).toHaveLength(2);
-    expect(html.match(/src="[^"]*small-hotel/g)).toHaveLength(1);
+    expect(html.match(/data-icon="house"/g)).toHaveLength(2);
+    expect(html.match(/data-icon="hotel"/g)).toHaveLength(1);
+    // The owner's coin, on both of Ann's tiles.
+    expect(html.match(/tile__coin/g)).toHaveLength(2);
   });
 
   it("Model city's colours are picked by their coin", () => {
@@ -92,17 +102,23 @@ describe("Model city's property card", () => {
     }
   });
 
-  it("draws the houses on each row", () => {
-    const lines = rentLines(tile("Mudbrook"), DEFAULT_SETTINGS);
-    expect(lines.map((l) => l.label)).toEqual(["No houses", "Whole set, no houses", "1 house", "2 houses", "3 houses", "4 houses", "Hotel"]);
-    expect(lines.map((l) => l.houses)).toEqual([0, 0, 1, 2, 3, 4, 0]);
-    expect(lines.map((l) => l.hotel)).toEqual([false, false, false, false, false, false, true]);
-    expect(rentLines(tile("Mudbrook"), { ...DEFAULT_SETTINGS, doubleRentOnFullSet: false }).map((l) => l.houses)).toEqual([0, 1, 2, 3, 4, 0]);
+  it("names each row", () => {
+    const labels = (doubleRentOnFullSet: boolean) => rentLines(tile("Mudbrook"), { ...DEFAULT_SETTINGS, doubleRentOnFullSet }).map((l) => l.label);
+    expect(labels(true)).toEqual(["No houses", "Whole set", "1 house", "2 houses", "3 houses", "4 houses", "Hotel"]);
+    expect(labels(false)).toEqual(["No houses", "1 house", "2 houses", "3 houses", "4 houses", "Hotel"]);
+  });
+
+  it("says what a house or hotel costs on every place, and only there", () => {
+    for (const t of BOARD.filter(isOwnable)) {
+      const html = draw("city", <TileCard tile={t} settings={DEFAULT_SETTINGS} />);
+      if (t.type === "property") expect(html).toContain(`<dt>Each house or hotel</dt><dd>$${t.houseCost}</dd>`);
+      else expect(html).not.toContain("Each house or hotel");
+    }
   });
 
   it("marks the rent charged now, and turns over when mortgaged", () => {
     const now = draw("city", <TileCard tile={tile("Mudbrook")} settings={DEFAULT_SETTINGS} currentRow={3} />);
-    expect(now).toMatch(/aria-current="true"><dt><span>2 houses<\/span>/);
+    expect(now).toMatch(/aria-current="true"><dt>2 houses<\/dt>/);
     const mortgaged = draw("city", <TileCard tile={tile("Mudbrook")} settings={DEFAULT_SETTINGS} mortgaged />);
     expect(mortgaged).toContain("No rent for now");
     expect(mortgaged).toContain("$33");
@@ -120,7 +136,7 @@ describe("ThemePicker", () => {
       expect(html).toContain(`>${name}<`);
     }
     expect(html).toMatch(/<input[^>]*checked=""[^>]*value="city"|<input[^>]*value="city"[^>]*checked=""/);
-    expect(html).toContain("small-hotel");
+    expect(html).toContain('data-icon="hotel"');
     expect(html).toMatch(/themes__sample--general.*<svg/);
   });
 });

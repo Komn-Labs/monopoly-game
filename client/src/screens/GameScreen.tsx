@@ -23,6 +23,7 @@ import { voicePlayer } from "../game/voicePlayer.js";
 import { useServerConnected } from "../socket.js";
 import { actsAs, offersToAnswer } from "../game/viewer.js";
 import { ResultsScreen } from "./ResultsScreen.js";
+import { TurnFigure } from "../board/Pieces.js";
 import { PlayerToken } from "../board/PlayerToken.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { GameMenu } from "../panels/GameMenu.js";
@@ -143,8 +144,8 @@ export function GameScreen({ game }: { game: GamePlaying }) {
 
         {current && (
           <p className="turn" aria-live="polite">
-            {/* A new piece each turn, so a theme's coin flips when the turn passes. */}
-            <PlayerToken key={current.id} color={current.color} className="turn__dot" up />
+            {/* A new one each turn, so a theme's figure moves when the turn passes. */}
+            {look ? <TurnFigure key={current.id} color={current.color} /> : <PlayerToken color={current.color} className="turn__dot" />}
             <strong>{turnHeading(view, me)}</strong>
           </p>
         )}

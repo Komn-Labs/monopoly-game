@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { GameState, PlayerId } from "@game/shared";
-import { GROUP_COLORS } from "../board/theme.js";
+import { useSetColors } from "../themes/ThemeRoot.js";
 import { PlayerToken } from "../board/PlayerToken.js";
 import { TileGlyph } from "../board/TileIcons.js";
 import { formatMoney } from "../game/format.js";
@@ -61,6 +61,7 @@ export function AuctionDialog({ state, me = null, busy, countdownMs, onBid }: Au
     previous.current = highBid;
   }, [highBid]);
 
+  const setColors = useSetColors();
   if (!status) return null;
   const { tile, minimum } = status;
 
@@ -71,7 +72,7 @@ export function AuctionDialog({ state, me = null, busy, countdownMs, onBid }: Au
   const afterBidder = me === null && bidderId ? nextBidder(state, bidderId) : null;
   const bids = bidder ? quickBids(state, bidder.id) : [];
   const stuck = !bidder ? "Nobody can bid any more" : bids.every((bid) => bid.reason !== null) ? bids[0]?.reason : null;
-  const groupColor = tile.type === "property" ? GROUP_COLORS[tile.group] : "#8a93a8";
+  const groupColor = tile.type === "property" ? setColors[tile.group] : "#8a93a8";
   const icon = tile.type === "property" ? null : <TileGlyph tile={tile} />;
 
   return (

@@ -17,6 +17,13 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Cabin";
+  src: url("./fonts/cabin-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 :root[data-theme="city"] {
   /* The city at night: light words on dark plum, brass lines, one red for the main button. */
   --ink: #f6ead8;
@@ -36,6 +43,23 @@
   font-family: "Red Hat Text", system-ui, sans-serif;
   color: var(--ink);
   background: var(--page);
+}
+
+/* A game (not the pages before one, which keep the night city): dark teal round a wood and gold board. */
+:root[data-theme="city"]:not([data-lobby]) {
+  --ink-soft: #b9cdc8;
+  --page: #041f22;
+  --paper: #0a2e32;
+  --sand: #17494c;
+  --sand-light: #103a3e;
+  --sand-dark: #22595c;
+  --window: #0a2c30;
+  --edge: #021315;
+  --accent: #3f6b5d;
+  --accent-dark: #2c4f44;
+  --brass: #d9b25f;
+  --heading: "Cabin", system-ui, sans-serif;
+  font-family: "Cabin", system-ui, sans-serif;
 }
 
 /* ---------- Coins: a player's piece, wherever a name is ---------- */
@@ -193,241 +217,479 @@
 .pieces__bars {
   position: absolute;
   z-index: 300;
-  background: repeating-linear-gradient(90deg, transparent 0 0.75em, #4b5161 0.75em 0.98em);
 }
 
-/* ---------- A place's card (dialogs/PlaceCard.tsx): one size everywhere ---------- */
+/* ---------- A card (dialogs/PictureCard.tsx): one size everywhere ---------- */
 
+/* Drawn on a card 436 wide and 704 high: every size is a share of that. 290 px wide, or less where the board is small. */
 .place-card {
+  --c: min(290px / 436, 0.084cqmin);
+  position: relative;
   box-sizing: border-box;
   flex: none;
-  width: 260px;
-  height: 458px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 8px solid #fff;
-  border-radius: 16px;
-  background: #fff;
-  color: #2a1a3a;
-  font-size: 14.5px;
-  line-height: 1.25;
+  width: calc(436 * var(--c));
+  height: calc(704 * var(--c));
+  color: #12302f;
+  font-family: Cabin, system-ui, sans-serif;
+  font-size: calc(22 * var(--c));
+  line-height: 1.1;
   text-align: left;
-  box-shadow:
-    0 0 0 1px rgb(42 26 58 / 0.1),
-    0 3px 6px rgb(42 26 58 / 0.22),
-    0 20px 34px rgb(42 26 58 / 0.34);
+  filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.4));
 }
 
-.place-card__picture {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 0;
-  overflow: hidden;
-  border-radius: 9px 9px 0 0;
-}
-
-.place-card__picture img {
+.card-art__picture,
+.card-art__frame {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: 50% 38%;
 }
 
-.place-card--mortgaged .place-card__picture img {
-  filter: grayscale(1) brightness(0.72);
+.place-card--mortgaged .card-art__picture {
+  filter: grayscale(1) brightness(0.92);
+}
+
+.card-art__dusk {
+  position: absolute;
+  left: calc(6 * var(--c));
+  top: calc(6 * var(--c));
+  width: calc(424 * var(--c));
+  height: calc(290 * var(--c));
+  border-radius: calc(24 * var(--c)) calc(24 * var(--c)) 0 0;
+}
+
+.city-icon {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+
+.city-icon.glyph {
+  vertical-align: -0.16em;
+}
+
+.city-icon.card-art__landmark {
+  --hole: #253a66;
+  width: 100%;
+  height: 100%;
+  color: #ffe9b8;
+}
+
+/* The steeple of the painted station stands out over the frame. */
+.card-art__spire {
+  position: absolute;
+  left: calc(270 * var(--c));
+  top: calc(-31 * var(--c));
+  width: calc(70 * var(--c));
+  height: calc(70 * var(--c));
+}
+
+/* The tile's icon, in a gold ring. */
+.card-art__badge {
+  position: absolute;
+  left: calc(178 * var(--c));
+  top: calc(234 * var(--c));
+  width: calc(80 * var(--c));
+  height: calc(80 * var(--c));
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: calc(4 * var(--c)) solid #d9b25f;
+  border-radius: 50%;
+  color: #10393a;
+  background: #f6ead8;
+  box-shadow: 0 0 0 1px #8d6a24, inset 0 0 0 1px #a37c30, 0 3px 5px rgb(0 0 0 / 0.4);
+}
+
+.card-art__badge .city-icon {
+  width: calc(54 * var(--c));
+  height: calc(54 * var(--c));
 }
 
 .place-card__stamp {
   position: absolute;
   left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%) rotate(-12deg);
-  padding: 6px 16px;
-  font-family: var(--heading, inherit);
-  font-size: 29px;
-  font-weight: 900;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
+  top: calc(146 * var(--c));
+  transform: translate(-50%, -50%) rotate(-10deg);
+  padding: calc(8 * var(--c)) calc(18 * var(--c));
+  font-size: calc(38 * var(--c));
+  font-weight: 700;
+  text-transform: uppercase;
   color: #a3161b;
-  background: #fffaf2;
-  border: 3px solid #a3161b;
-  border-radius: 12px;
+  background: #fbf2e2;
+  border: calc(4 * var(--c)) solid #a3161b;
+  border-radius: calc(12 * var(--c));
 }
 
-.place-card__head {
+.dialog .place-card__name,
+.place-card__name {
+  position: absolute;
+  left: calc(16 * var(--c));
+  right: calc(16 * var(--c));
+  top: calc(319 * var(--c));
+  height: calc(36 * var(--c));
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  font-size: calc(30 * var(--c));
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  color: #fdf3df;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+.dialog .place-card__name--long,
+.place-card__name--long {
+  font-size: calc(27 * var(--c));
+}
+
+.place-card__body {
+  position: absolute;
+  inset: calc(364 * var(--c)) calc(30 * var(--c)) calc(26 * var(--c));
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  padding: 8px 12px 9px;
-  border-radius: 0 0 9px 9px;
-  color: #fffaf2;
-  background: #2a1a3a;
-}
-
-.place-card__top {
-  margin: 0;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.3;
-}
-
-.place-card__price {
-  font-family: var(--heading, inherit);
-  font-size: 19px;
-  font-weight: 900;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-
-.place-card__name {
-  margin: 0;
-  font-family: var(--heading, inherit);
-  font-size: 24px;
-  font-weight: 900;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
 }
 
 .place-card__list {
-  margin: 0 4px;
-  padding: 4px 0;
+  flex: 1;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .place-card__list > div {
-  box-sizing: border-box;
-  height: 26px;
-  padding: 0 7px;
+  flex: 1;
+  max-height: calc(44 * var(--c));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  padding: 0 calc(12 * var(--c));
+  border-top: 1px solid #cfae6c;
 }
 
-.place-card__list > div + div {
-  border-top: 1px solid #eadfd3;
-}
-
-.place-card__list dt {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-}
-
-.place-card__list dt > span:first-child {
-  min-width: 57px;
+.place-card__list > div:first-child {
+  border-top: 0;
 }
 
 .place-card__list dd {
   margin: 0;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.place-card__list > div[aria-current] {
-  color: #fff;
-  background: #2a1a3a;
-  border-radius: 7px;
+.place-card__price dd {
+  font-size: calc(25 * var(--c));
+  font-weight: 700;
 }
 
-.place-card__list > div[aria-current],
+/* The rent charged now. */
+.place-card__list > div[aria-current] {
+  color: #f6ead8;
+  font-weight: 700;
+  background: #01413f;
+  border-top-color: transparent;
+  border-radius: calc(7 * var(--c));
+}
+
 .place-card__list > div[aria-current] + div {
   border-top-color: transparent;
 }
 
-.place-card__list > div[aria-current] dt {
-  font-weight: 700;
-}
-
-.place-card__houses {
-  display: flex;
-  gap: 1px;
-}
-
-.place-card__house {
-  width: 18px;
-  height: 20px;
-  object-fit: contain;
-}
-
-.place-card__hotel {
-  width: 19px;
-  height: 25px;
-  object-fit: contain;
-}
-
+/* What it costs to build, and gives to mortgage. */
 .place-card__costs {
-  padding: 3px 0 0;
-  border-top: 2px solid #2a1a3a;
+  flex: none;
+  border-top: 2px solid #b98f3f;
 }
 
-.place-card__back {
-  padding: 16px 14px 12px;
-  font-size: 16px;
-  line-height: 1.45;
+.place-card__costs > div {
+  flex: none;
+  height: calc(34 * var(--c));
 }
 
-.place-card__back strong {
-  font-family: var(--heading, inherit);
-  font-size: 25px;
-  font-weight: 900;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+.place-card__says {
+  flex: 1;
+  margin: 0;
+  padding: 0 calc(16 * var(--c));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(16 * var(--c));
+  font-size: calc(31 * var(--c));
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
 }
 
-.place-card__back p {
-  margin: 6px 0 0;
+.place-card__says--long {
+  font-size: calc(25 * var(--c));
+  font-weight: 600;
 }
 
-/* ---------- The board ---------- */
+.place-card__says p {
+  margin: 0;
+  font-size: calc(23 * var(--c));
+  font-weight: 500;
+  line-height: 1.35;
+}
 
+.place-card--drawn {
+  animation: card-flip 0.35s ease-out;
+}
+
+/* ---------- The board: wood and gold round cream tiles ---------- */
+
+/* --w is the board's width; the frame is a share of it. Inside, --u is one unit of a board 1340 wide. */
 :root[data-theme="city"] .board {
+  --w: min(96vmin, 1400px);
   position: relative;
-  border-radius: 12px;
-  box-shadow: 0 8px 0 #0b0611, 0 0 60px rgb(190 30 35 / 0.18);
+  width: var(--w);
+  padding: 0.22cqmin;
+  gap: 0.3cqmin;
+  border: calc(var(--w) * 0.0282) solid transparent;
+  border-image: url("./art/board-frame.webp") 31 34 35 33 stretch;
+  border-radius: calc(var(--w) * 0.025);
+  background: #1c140d padding-box;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
 }
 
+:root[data-theme="city"] .tile,
 :root[data-theme="city"] .board__center {
-  /* The skyline is drawn in daylight colours: multiplied by plum, it is night there too. */
-  background-color: #3d2648;
-  background-blend-mode: multiply;
+  --u: calc(100cqmin / 1340);
+}
+
+/* The middle is light and quiet: the game is on the tiles. */
+:root[data-theme="city"] .board__center {
+  --ink: #35544f;
+  --ink-soft: #4c6a64;
+  color: var(--ink);
+  background-color: #d3dccf;
   background-position: center;
   background-size: cover;
+  border-radius: calc(4 * var(--u));
+  box-shadow: 0 0 0 calc(3 * var(--u)) #d9b25f, inset 0 2px 14px rgb(0 0 0 / 0.14);
 }
 
-:root[data-theme="city"] :is(.tile__house, .tile__hotel) {
-  object-fit: contain;
-  filter: none;
+/* The windows over it are dark, as the panels are. */
+:root[data-theme="city"] .board__center > .dialog-backdrop {
+  --ink: #f6ead8;
+  --ink-soft: #b9cdc8;
+  color: var(--ink);
 }
 
-/* The tiles keep their own lettering, dark on white: their words are fitted to it. */
 :root[data-theme="city"] .tile {
-  color: #1f2330;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #10393a;
+  font-family: Cabin, system-ui, sans-serif;
+  background: #f6ead8;
+  border-radius: calc(6 * var(--u));
+  box-shadow:
+    inset 0 calc(2 * var(--u)) calc(1 * var(--u)) rgb(255 255 255 / 0.75),
+    inset 0 calc(-2 * var(--u)) calc(2 * var(--u)) rgb(120 84 40 / 0.28);
 }
 
-/* Four houses must fit along the strip. */
 :root[data-theme="city"] .tile__strip {
-  gap: 0;
+  flex-basis: calc(38 * var(--u));
+  gap: calc(1 * var(--u));
+  color: #10393a;
+  box-shadow: inset 0 calc(2 * var(--u)) calc(2 * var(--u)) rgb(255 255 255 / 0.35), inset 0 calc(-2 * var(--u)) calc(2 * var(--u)) rgb(0 0 0 / 0.22);
+}
+
+:root[data-theme="city"] :is(.tile--left, .tile--right) .tile__strip {
+  flex-basis: calc(40 * var(--u));
+}
+
+:root[data-theme="city"] :is(.tile__strip--brown, .tile__strip--red, .tile__strip--green, .tile__strip--darkBlue) {
+  color: #f6ead8;
 }
 
 :root[data-theme="city"] .tile__house {
-  width: 1.6em;
-  height: 1.65em;
+  width: calc(25 * var(--u));
+  height: calc(25 * var(--u));
+  filter: none;
 }
 
 :root[data-theme="city"] .tile__hotel {
-  width: 2.1em;
-  height: 2.3em;
+  width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
+  filter: none;
 }
+
+/*
+ * On every side of the board the icons end on one line, the names start under
+ * it and the prices stand under those: --line is where the icon ends, --size
+ * how big it is, --two the room for a name on two lines.
+ */
+:root[data-theme="city"] .tile:not(.tile--corner) {
+  --size: calc(50 * var(--u));
+  --two: calc(36 * var(--u));
+  --left: calc(2 * var(--u));
+  --right: calc(2 * var(--u));
+}
+
+:root[data-theme="city"] .tile--bottom {
+  --line: calc(85 * var(--u));
+}
+
+:root[data-theme="city"] .tile--top {
+  --line: calc(71 * var(--u));
+}
+
+:root[data-theme="city"] :is(.tile--top, .tile--property):not(.tile--corner) {
+  --size: calc(42 * var(--u));
+}
+
+:root[data-theme="city"] :is(.tile--left, .tile--right):not(.tile--corner) {
+  --line: calc(44 * var(--u));
+  --size: calc(36 * var(--u));
+  --two: calc(34 * var(--u));
+  --left: calc(30 * var(--u));
+  --right: calc(40 * var(--u));
+}
+
+:root[data-theme="city"] .tile--right:not(.tile--corner) {
+  --left: calc(40 * var(--u));
+  --right: calc(30 * var(--u));
+}
+
+:root[data-theme="city"] .tile:not(.tile--corner) .tile__body {
+  position: static;
+  padding: 0;
+}
+
+:root[data-theme="city"] .tile:not(.tile--corner) :is(.tile__icon, .tile__name, .tile__caption) {
+  position: absolute;
+  left: var(--left);
+  right: var(--right);
+  margin: 0 auto;
+}
+
+:root[data-theme="city"] .tile:not(.tile--corner) .tile__icon {
+  top: calc(var(--line) - var(--size));
+  width: var(--size);
+  height: var(--size);
+}
+
+:root[data-theme="city"] .tile:not(.tile--corner) .tile__name {
+  top: calc(var(--line) + 2 * var(--u));
+  height: var(--two);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(17 * var(--u));
+  line-height: 1.04;
+  overflow-wrap: normal;
+}
+
+:root[data-theme="city"] :is(.tile--left, .tile--right):not(.tile--corner) .tile__name {
+  font-size: calc(16 * var(--u));
+}
+
+:root[data-theme="city"] .tile:not(.tile--corner) .tile__caption {
+  top: calc(var(--line) + var(--two) + 2 * var(--u));
+  font-size: calc(16 * var(--u));
+  line-height: 1.1;
+  white-space: nowrap;
+  color: inherit;
+}
+
+:root[data-theme="city"] .tile:not(.tile--corner) .tile__caption--mortgaged {
+  font-size: calc(13 * var(--u));
+  letter-spacing: 0;
+  color: #a3161b;
+}
+
+:root[data-theme="city"] .tile--mortgaged {
+  background: repeating-linear-gradient(135deg, #ddd8cf 0 calc(9 * var(--u)), #cfc9bf calc(9 * var(--u)) calc(18 * var(--u)));
+}
+
+/* The corners: a big icon, the name, and what it does. */
+:root[data-theme="city"] .tile--corner .tile__body {
+  gap: calc(6 * var(--u));
+}
+
+:root[data-theme="city"] .tile--corner .tile__icon {
+  width: calc(74 * var(--u));
+  height: calc(74 * var(--u));
+  color: inherit;
+}
+
+:root[data-theme="city"] .tile--corner .tile__name {
+  font-size: calc(25 * var(--u));
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+:root[data-theme="city"] .tile--corner .tile__caption {
+  font-size: calc(15 * var(--u));
+  font-weight: 500;
+  line-height: 1.15;
+  color: inherit;
+}
+
+:root[data-theme="city"] .tile--goToJail .tile__name {
+  color: #b3161c;
+}
+
+:root[data-theme="city"] .jail__cell {
+  border-color: #10393a;
+  border-bottom-left-radius: calc(8 * var(--u));
+  background: #e2cda6;
+}
+
+:root[data-theme="city"] .jail__bars,
+.pieces__bars {
+  background: repeating-linear-gradient(90deg, transparent 0 0.97em, #10393a 0.97em 1.23em);
+}
+
+:root[data-theme="city"] .jail__name {
+  top: calc(3 * var(--u));
+  padding: calc(1 * var(--u)) calc(10 * var(--u));
+  font-size: calc(22 * var(--u));
+  font-weight: 700;
+  color: inherit;
+  background: #f6ead8;
+}
+
+:root[data-theme="city"] .jail__visiting {
+  font-size: calc(14 * var(--u));
+  line-height: 1.15;
+  color: inherit;
+}
+
+/* Whose it is: their coin on the outer edge, over a line in their colour. */
+:root[data-theme="city"] :is(.tile--top, .tile--bottom) .tile__owner {
+  height: calc(7 * var(--u));
+}
+
+:root[data-theme="city"] :is(.tile--left, .tile--right) .tile__owner {
+  width: calc(7 * var(--u));
+}
+
+:root[data-theme="city"] .tile__coin {
+  position: absolute;
+  width: calc(28 * var(--u));
+  height: calc(28 * var(--u));
+}
+
+:root[data-theme="city"] :is(.tile--top, .tile--bottom) .tile__coin {
+  left: calc(50% - 14 * var(--u));
+}
+
+:root[data-theme="city"] :is(.tile--left, .tile--right) .tile__coin {
+  top: calc(50% - 14 * var(--u));
+}
+
+:root[data-theme="city"] .tile--top .tile__coin { top: calc(1 * var(--u)); }
+:root[data-theme="city"] .tile--bottom .tile__coin { bottom: calc(1 * var(--u)); }
+:root[data-theme="city"] .tile--left .tile__coin { left: calc(2 * var(--u)); }
+:root[data-theme="city"] .tile--right .tile__coin { right: calc(2 * var(--u)); }
 
 /* ---------- Headings, the turn, the dice, the buttons ---------- */
 
@@ -454,9 +716,12 @@
   line-height: 1.05;
 }
 
-:root[data-theme="city"] .turn > .turn__dot {
-  width: 1.9em;
-  height: 1.9em;
+:root[data-theme="city"] .turn__figure {
+  flex: none;
+  width: 2.5em;
+  margin: -0.4em 0;
+  filter: drop-shadow(0 0.12em 0.12em rgb(0 0 0 / 0.35));
+  animation: piece-frames 1s steps(8, jump-none) 1 backwards;
 }
 
 :root[data-theme="city"] .game .dice {
@@ -688,11 +953,11 @@
 }
 
 :root[data-theme="city"] .game .board {
-  width: min(var(--stage), 100vw - var(--side) - 18px - 4vmin);
+  --w: min(var(--stage), 100vw - var(--side) - 18px - 4vmin);
 }
 
 :root[data-theme="city"] .game--chat .board {
-  width: min(var(--stage), 100vw - var(--chat) - var(--side) - 36px - 4vmin);
+  --w: min(var(--stage), 100vw - var(--chat) - var(--side) - 36px - 4vmin);
 }
 
 :root[data-theme="city"] .side {
@@ -745,7 +1010,7 @@
 }
 
 :root[data-theme="city"] .game-menu .game-menu__out {
-  border: 2px solid #8d7690;
+  border: 2px solid color-mix(in srgb, var(--ink-soft) 65%, transparent);
 }
 
 :root[data-theme="city"] .game-menu__why {
@@ -1011,7 +1276,7 @@
 
 :root[data-theme="city"] .offers__item + .offers__item {
   padding-top: 10px;
-  border-top: 1px solid #4a3355;
+  border-top: 1px solid var(--sand-dark);
 }
 
 :root[data-theme="city"] .offers__waiting {
@@ -1090,6 +1355,8 @@
 }
 
 :root[data-theme="city"] .deed {
+  color: #10393a;
+  background: #f6ead8;
   min-height: 78px;
   border: 0;
   border-radius: 12px;
@@ -1110,6 +1377,7 @@
   height: 30px;
   font-size: 1.1rem;
   border-bottom: 0;
+  color: var(--ink);
   background: var(--sand-dark);
 }
 
@@ -1144,7 +1412,7 @@
 /* The place's card on the left, everything about it on the right. */
 :root[data-theme="city"] .dialog.dialog--tile:has(> .place-card) {
   display: grid;
-  grid-template-columns: 260px minmax(0, 15rem);
+  grid-template-columns: auto minmax(0, 15rem);
   grid-template-rows: 1fr repeat(5, auto) 1fr;
   align-items: center;
   justify-content: center;
@@ -1214,7 +1482,7 @@
 }
 
 :root[data-theme="city"] :is(.tile-facts th, .tile-facts td) {
-  border-bottom-color: #4a3355;
+  border-bottom-color: var(--sand-dark);
 }
 
 :root[data-theme="city"] .tile-facts th {
@@ -1225,73 +1493,17 @@
   padding: 0;
 }
 
-/* A tile nobody can own, and a drawn card. */
-:root[data-theme="city"] .tile-card {
-  border: 8px solid #fff;
-  border-radius: 16px;
-  background: var(--paper);
-  box-shadow:
-    0 0 0 1px rgb(42 26 58 / 0.1),
-    0 12px 24px rgb(42 26 58 / 0.28);
+/* The bidding and the card always stand side by side. */
+:root[data-theme="city"] .auction__body {
+  flex-wrap: nowrap;
 }
 
-:root[data-theme="city"] .tile-card__head {
-  color: var(--paper);
-  background: var(--ink);
+:root[data-theme="city"] .auction__left {
+  min-width: 0;
 }
 
-.tile-card__scene,
-.game-card__scene {
-  display: block;
-  width: 100%;
-  object-fit: cover;
-}
-
-.tile-card__scene {
-  height: 10em;
-  object-position: 50% 45%;
-}
-
-:root[data-theme="city"] .game-card {
-  width: 20em;
-  padding: 0 0 1.3em;
-  overflow: hidden;
-  border: 8px solid #fff;
-  border-radius: 18px;
-  color: #fff;
-  box-shadow:
-    0 0 0 1px rgb(42 26 58 / 0.1),
-    0 20px 34px rgb(42 26 58 / 0.34);
-}
-
-.game-card__scene {
-  height: 11em;
-}
-
-:root[data-theme="city"] .game-card--chance {
-  background: var(--accent);
-}
-
-:root[data-theme="city"] .game-card--chest {
-  background: #14623a;
-}
-
-:root[data-theme="city"] .game-card__deck {
-  width: max-content;
-  margin: -1em auto 0.7em;
-  position: relative;
-  padding: 0.25em 0.8em;
-  border-radius: 10px;
-  color: var(--ink);
-  background: var(--paper);
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-:root[data-theme="city"] .game-card__text {
-  padding: 0 1em;
-  font-weight: 600;
-  color: #fff;
+:root[data-theme="city"] .auction__card .place-card {
+  --c: min(290px / 436, 0.07cqmin);
 }
 
 :root[data-theme="city"] .card-timer {
@@ -1329,9 +1541,9 @@
 
 :root[data-theme="city"] :is(.setup__name, .chat__input, .trade__cash-box) {
   color: var(--ink);
-  border: 2px solid #8d7690;
+  border: 2px solid color-mix(in srgb, var(--ink-soft) 65%, transparent);
   border-radius: 12px;
-  background: #0d0714;
+  background: color-mix(in srgb, var(--page) 75%, black);
 }
 
 :root[data-theme="city"] .setup__token {
@@ -1399,11 +1611,11 @@
 }
 
 :root[data-theme="city"] :is(.results__table th, .results__table td) {
-  border-color: #4a3355;
+  border-color: var(--sand-dark);
 }
 
 :root[data-theme="city"] .graph__grid {
-  stroke: #4a3355;
+  stroke: var(--sand-dark);
 }
 
 :root[data-theme="city"] .graph__tick {
@@ -1440,6 +1652,7 @@
 @media (prefers-reduced-motion: reduce) {
   .coin--up,
   .coin__character,
+  .turn .turn__figure,
   .piece .piece__body,
   .piece .piece__frames {
     animation: none;

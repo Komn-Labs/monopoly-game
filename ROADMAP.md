@@ -2090,6 +2090,8 @@ It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
     auction windows.
   - Achieve: every amount on the 28 cards equals the engine's; the card is the
     same size on every screen.
+  - Added 19 December 2026: the harbour look (the owner's board and cards) for a game in Model
+    city; 25 places still need a painting on their card.
 - [ ] **11.5 Cards that open and close together** · M (#123)
   - Build: picture cards for Surprise, Treasure, tax and paying rent, with no OK
     button; the dice roll for the same time in every browser.
