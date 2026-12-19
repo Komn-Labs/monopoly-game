@@ -38,6 +38,9 @@ about the look, the design is right.
   large over the bay at dusk, the same on every card. The pages before a game
   keep the night city. Where this page says otherwise (the tiles keep their look, the
   260 by 458 card, the plum colours), this line wins.
+- **Buttons and dice** (the owner, 19 December 2026): the main button is glossy green and the
+  other choices cream, both in a gold rim, with a gold star on each side of the big one; the
+  dice are cream with a gold edge and green dots, lying a little askew.
 - **Pieces on the board** (the owner, 19 December 2026): no disc under them. Each is a
   strip of 8 frames that plays while the piece moves, with a shadow that stands it on
   the board.

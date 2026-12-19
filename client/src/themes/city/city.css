@@ -55,8 +55,8 @@
   --sand-dark: #22595c;
   --window: #0a2c30;
   --edge: #021315;
-  --accent: #3f6b5d;
-  --accent-dark: #2c4f44;
+  --accent: #00604c;
+  --accent-dark: #01392d;
   --brass: #d9b25f;
   --heading: "Cabin", system-ui, sans-serif;
   font-family: "Cabin", system-ui, sans-serif;
@@ -716,7 +716,7 @@
 }
 
 :root[data-theme="city"] .game .dice {
-  margin: 0.3em 0 0.2em;
+  margin: 0.3em 0 0.6em;
   font-size: 1.5em;
 }
 
@@ -839,31 +839,35 @@
 }
 
 /*
- * The dice: chunky cream toy blocks with round corners, drilled pips and a
- * warm edge; the one is a big red dot. How they are thrown is in
- * game/diceTumble.ts (THROWS.city): lower, slower and bouncier than General's.
- * `[data-look="city"]` is the loading page in this theme (loading/), which
- * can show before the page's theme is set.
+ * The dice: cream blocks with a gold edge and green drilled dots, each lying a
+ * little askew (the owner's picture, 19 December 2026). How they are thrown is
+ * in game/diceTumble.ts (THROWS.city): lower, slower and bouncier than
+ * General's. `[data-look="city"]` is the loading page in this theme (loading/),
+ * which can show before the page's theme is set.
  */
 :root[data-theme="city"] .dice,
 [data-look="city"] .dice {
-  --die-face: #fff8ec;
-  --die-radius: 1.5em;
+  --die-face: linear-gradient(160deg, #fffaf0, #fbefdc 55%, #f3e2c8);
+  --die-radius: 1.25em;
   --die-shadow:
-    0 0.35em 0 #e3bd8a,
-    0 0.55em 0.9em rgb(122 63 18 / 0.22);
-  --die-core: #ecc58f;
-  --die-shading: #7a3f12;
-  --die-cast: rgb(122 63 18 / 0.45);
-  --pip-color: #2a1a3a;
+    0 0.16em 0 #f3d9a8,
+    0 0.46em 0 #d59f4b,
+    0 0.85em 0.9em rgb(40 50 35 / 0.35);
+  --die-core: #e6bd78;
+  --die-shading: #7a4a12;
+  --die-cast: rgb(40 50 35 / 0.45);
+  --pip-color: linear-gradient(150deg, #00392c, #04634e 60%, #15806a);
   --pip-size: 1.2em;
-  --pip-depth: inset 0 0 0.12em 0.08em rgb(0 0 0 / 0.4);
+  --pip-depth: inset 0 0.16em 0.16em rgb(0 25 18 / 0.6), 0 0.07em 0.03em rgb(255 255 255 / 0.9);
+  gap: 1.7em;
 }
 
-:root[data-theme="city"] [data-pips="1"] .pip,
-[data-look="city"] [data-pips="1"] .pip {
-  --pip-size: 1.7em;
-  --pip-color: var(--accent);
+:is(:root[data-theme="city"], [data-look="city"]) .dice > :first-child {
+  rotate: -8deg;
+}
+
+:is(:root[data-theme="city"], [data-look="city"]) .dice > :last-child {
+  rotate: 7deg;
 }
 
 :root[data-theme="city"] .roll-button,
@@ -905,6 +909,66 @@
 
 :root[data-theme="city"] :is(.tile-controls__button, .player__trade, .offers__button):disabled {
   opacity: 0.5;
+}
+
+/*
+ * The buttons of a game (the owner's picture): glossy green for the main one
+ * and cream for the other choices, both in a gold rim.
+ */
+:root[data-theme="city"]:not([data-lobby])
+  :is(.roll-button, .auction__bid, .results__again, .tile-controls__button--build, .secondary-button, .tile-controls__button) {
+  --rim: linear-gradient(#f6dc9c, #c8923a 45%, #f0cf86 75%, #b27c2a);
+  border: 3px solid transparent;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 0 0 1px rgb(90 55 10 / 0.55),
+    0 2px 0 #8f611d,
+    0 6px 10px rgb(0 0 0 / 0.3);
+}
+
+:root[data-theme="city"]:not([data-lobby]) :is(.roll-button, .auction__bid, .results__buttons .results__again, .tile-controls__button--build) {
+  color: #fdf3df;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+  background:
+    radial-gradient(60% 30% at 18% 9%, rgb(255 255 255 / 0.42), transparent) padding-box,
+    linear-gradient(#0f6d5b, #00513f 32%, #004a39 80%, #0a6350) padding-box,
+    var(--rim) border-box !important;
+}
+
+:root[data-theme="city"]:not([data-lobby]) :is(.secondary-button, .tile-controls__button:not(.tile-controls__button--build)),
+:root[data-theme="city"]:not([data-lobby]) .game .jail-panel .roll-button + .roll-button {
+  color: #10443a;
+  text-shadow: none;
+  background:
+    linear-gradient(#fffaf0, #f6ead3 70%, #ecdcbd) padding-box,
+    var(--rim) border-box !important;
+}
+
+:root[data-theme="city"]:not([data-lobby]) :is(.secondary-button, .tile-controls__button:not(.tile-controls__button--build)):hover:not(:disabled) {
+  color: #10443a;
+}
+
+/* A gold star on each side of the big button. */
+:root[data-theme="city"] .game .action-bar .actions > .roll-button {
+  position: relative;
+  padding: 0 2.1em;
+}
+
+:root[data-theme="city"] .game .action-bar .actions > .roll-button::before,
+:root[data-theme="city"] .game .action-bar .actions > .roll-button::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 0.32em);
+  left: 0.85em;
+  width: 0.64em;
+  height: 0.64em;
+  background: linear-gradient(135deg, #fff0c4, #d9a648);
+  clip-path: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%);
+}
+
+:root[data-theme="city"] .game .action-bar .actions > .roll-button::after {
+  left: auto;
+  right: 0.85em;
 }
 
 :root[data-theme="city"] .chat__send {
