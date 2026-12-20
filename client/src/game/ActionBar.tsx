@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
-import { actionRejection, getCurrentPlayer, mustPayFirst, taxChoices, type TurnActionType, type GameState } from "@game/shared";
+import { useEffect } from "react";
+import { getCurrentPlayer, mustPayFirst, taxChoices, type TurnActionType, type GameState } from "@game/shared";
 import { actionLabel, blockedByDebt, nextStep, shortcutAction } from "./actionLabels.js";
-import { bankruptcyQuestion } from "./debtText.js";
 import { JailControls } from "./JailControls.js";
 import { TaxInfo } from "./TaxInfo.js";
 
@@ -27,15 +26,17 @@ interface ActionBarProps {
   nudge: number;
   /** Once the game is over: opens the results again. */
   onShowResults?: () => void;
-  /** Online, the name of the player on turn when it isn't this screen's player: no buttons, just a wait. */
-  waitingFor?: string | null;
+  /** Online, when it isn't this screen's player's turn: the line shown instead of buttons. */
+  waiting?: string | null;
+  /** Online, the connection is lost: the buttons show faded until it is back. */
+  offline?: boolean;
 }
 
 /**
  * What the current player can do now: one button per allowed action, the jail
  * choices, or what is happening while events play, plus a line saying what
  * comes next. Space takes the main action (roll or end turn). Declaring
- * bankruptcy is a quiet link under them, and asks first. A player who owes
+ * bankruptcy stands over the players (panels/GameMenu.tsx). A player who owes
  * sees the buttons their debt holds back, faded: pressing one (or Space) plays
  * nothing and points at the money.
  */
@@ -52,14 +53,13 @@ export function ActionBar({
   onBlocked,
   nudge,
   onShowResults,
-  waitingFor = null,
+  waiting = null,
+  offline = false,
 }: ActionBarProps) {
-  const watching = waitingFor !== null;
-  const shortcut = busy || dialogOpen || watching ? null : shortcutAction(state, available);
+  const watching = waiting !== null;
+  const shortcut = busy || dialogOpen || watching || offline ? null : shortcutAction(state, available);
   const blocked = busy || watching ? [] : blockedByDebt(state, available);
-  const blockedShortcut = busy || dialogOpen || watching ? null : shortcutAction(state, blocked);
-  // The state in which bankruptcy was asked for too early, to say why until something changes.
-  const [askedTooEarly, setAskedTooEarly] = useState<GameState | null>(null);
+  const blockedShortcut = busy || dialogOpen || watching || offline ? null : shortcutAction(state, blocked);
 
   useEffect(() => {
     if (!shortcut && !blockedShortcut) return;
@@ -105,7 +105,7 @@ export function ActionBar({
   if (watching) {
     return (
       <div className="action-bar">
-        <p className="next-step">Waiting for {waitingFor}…</p>
+        <p className="next-step">{waiting}</p>
       </div>
     );
   }
@@ -116,30 +116,10 @@ export function ActionBar({
   // The Buy dialog has its own buttons.
   if (state.turn.stage.type === "awaitingBuyDecision") return <div className="action-bar" />;
 
-  // Bankruptcy is a link that asks first. Owing a player, it shows faded until it is allowed.
-  const mayLeave = available.includes("declareBankruptcy");
-  const tooEarly = paying && !mayLeave ? actionRejection(state, player.id, { type: "declareBankruptcy" }) : null;
-  const bankruptcy = (mayLeave || tooEarly) && (
-    <button
-      type="button"
-      className={`link-button bankrupt-link ${mayLeave ? "" : "bankrupt-link--blocked"}`}
-      aria-disabled={!mayLeave}
-      onClick={() => {
-        if (!mayLeave) {
-          setAskedTooEarly(state);
-          onBlocked();
-        } else if (window.confirm(bankruptcyQuestion(state, player.id))) onAct("declareBankruptcy");
-      }}
-    >
-      {actionLabel("declareBankruptcy", state)}
-    </button>
-  );
-
   if (state.turn.stage.type === "awaitingRoll" && player.inJail && !paying) {
     return (
       <div className="action-bar">
-        <JailControls state={state} available={available} onAct={onAct} />
-        {bankruptcy}
+        <JailControls state={state} available={available} offline={offline} onAct={onAct} />
       </div>
     );
   }
@@ -152,6 +132,7 @@ export function ActionBar({
           <button
             key={type}
             type="button"
+            disabled={offline}
             className="roll-button roll-button--blocked"
             style={{ background: color }}
             aria-disabled="true"
@@ -161,7 +142,7 @@ export function ActionBar({
           </button>
         ))}
         {available.filter((type) => type !== "declareBankruptcy").map((type) => (
-          <button key={type} className="roll-button" style={{ background: color }} onClick={() => onAct(type)}>
+          <button key={type} className="roll-button" disabled={offline} style={{ background: color }} onClick={() => onAct(type)}>
             {actionLabel(type, state)}
             {type === shortcut && (
               <kbd className="shortcut" title="Shortcut: Space">
@@ -181,12 +162,6 @@ export function ActionBar({
       >
         {nextStep(state)}
       </p>
-      {bankruptcy}
-      {tooEarly && askedTooEarly === state && (
-        <p className="jail-panel__reason" role="alert">
-          {tooEarly.reason}
-        </p>
-      )}
     </div>
   );
 }

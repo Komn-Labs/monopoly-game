@@ -770,6 +770,49 @@ img.glyph {
   padding: 4px;
 }
 
+/* Over the players: the sound, and the way out of the game (panels/GameMenu.tsx). It stands on the dark page. */
+.game-menu {
+  flex: none;
+  padding: 0 4px;
+  font-size: 0.85rem;
+}
+
+.game-menu__title {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.game-menu__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1.1rem;
+}
+
+.game-menu .link-button {
+  color: #d5dbea;
+}
+
+.game-menu .link-button:focus-visible {
+  outline-color: #fff;
+}
+
+.game-menu__out {
+  margin-left: auto;
+}
+
+.game-menu .bankrupt-link {
+  color: #ff9c94;
+}
+
+.game-menu__why {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.7rem;
+  color: #1f2330;
+  background: var(--surface);
+  border-radius: 10px;
+}
+
 /* ---------- Player panel ---------- */
 
 .players {
@@ -874,6 +917,12 @@ img.glyph {
   white-space: nowrap;
 }
 
+.player__you {
+  font-size: 0.8rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
 .player__turn {
   font-size: 0.7rem;
   font-weight: 700;
@@ -905,7 +954,8 @@ img.glyph {
   font-size: 0.8rem;
   white-space: nowrap;
   pointer-events: none;
-  animation: cash-change 1.6s ease-out forwards;
+  /* It only fades: money must not draw the eye away from the board. */
+  animation: cash-change-fade 1.6s ease-out forwards;
 }
 
 .cash-change--up {
@@ -914,13 +964,6 @@ img.glyph {
 
 .cash-change--down {
   color: #c62828;
-}
-
-@keyframes cash-change {
-  0% { opacity: 0; transform: translateX(0.4rem); }
-  15% { opacity: 1; transform: translateX(0); }
-  70% { opacity: 1; }
-  100% { opacity: 0; }
 }
 
 .player__badges {
@@ -947,12 +990,6 @@ img.glyph {
 @keyframes cash-change-fade {
   0%, 70% { opacity: 1; }
   100% { opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cash-change {
-    animation-name: cash-change-fade;
-  }
 }
 
 /* ---------- Dialogs (over the middle of the board) ---------- */
@@ -1437,12 +1474,16 @@ button.chip:focus-visible {
   border-bottom: 1px solid #dde1ea;
 }
 
-.props__sets {
+.props__scroll {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.props__sets {
   margin: 0;
   padding: 0.5rem 0.6rem 0.7rem;
   list-style: none;
-  overflow-y: auto;
 }
 
 /* One set per line, its cards side by side (stations wrap after three). */
@@ -2550,10 +2591,9 @@ button.chip:focus-visible {
   cursor: not-allowed;
 }
 
-/* Leaving the game: out of the way of the turn's buttons. */
+/* Giving up: with the sound, out of the way of the turn's buttons. */
 .bankrupt-link {
-  font-size: 0.8rem;
-  color: #b91c1c;
+  transition: opacity 0.3s;
 }
 
 /* ---------- Owing: faded buttons and the flashing money ---------- */

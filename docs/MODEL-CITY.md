@@ -51,8 +51,10 @@ about the look, the design is right.
   `client/src/themes/city/`. The lobby pictures are in
   `client/src/assets/lobby/`.
 - 11.2: all of it.
-- From 11.3: the colours of the game screen, the skyline in the middle of the board,
-  and the coin flip.
+- 11.3: all of it. Three things differ from the design: the colours are the night look's,
+  the board keeps as much of the window's height as fits (the design stops at 800 px), and
+  Send in the chat is an arrow, as in the waiting room. Where Declare bankruptcy and Leave
+  game stand, and what they do, is the same in every theme.
 - From 11.4: the property card, with its buttons beside it, for buying and for
   clicking a tile.
 - From 11.5: picture cards for Surprise, Treasure and both taxes.
@@ -70,7 +72,7 @@ about the look, the design is right.
 - From 8.7: the dice, cream toy blocks with a throw of their own (lower,
   slower and bouncier than General's).
 
-The design's layout and its new behaviour (what is in 11.3 to 11.8 and not in this
+The design's layout and its new behaviour (what is in 11.4 to 11.8 and not in this
 list) are still to do.
 
 The game isn't live yet, so `main` may show old and new pages side by side for a
@@ -226,7 +228,7 @@ waiting room and the invite page, the row "New lobby, 16 December" replaces thes
 ## 5. To decide
 
 - **New behaviour, in which themes?** No OK button, the same times for everyone
-  (11.5), the place of Declare bankruptcy (11.3) and our own question windows (11.6)
+  (11.5) and our own question windows (11.6)
   are about how the game plays, not how it looks. Proposed: the same in every theme.
 - **Pictures for the Surprise and Treasure cards.** Only 3 of the 32 have their own
   scene. Proposed: the others use one picture for each deck at first, and their own

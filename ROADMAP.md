@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 16 December 2026.* **68 of 92 steps done.**
+*Updated 18 December 2026.* **69 of 92 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -217,14 +217,14 @@ How we get from today's board demo to a finished online multiplayer game.
   the game always had, and **Model city** (Phase 11). Next is **Last Encore**, a
   rock world tour ([docs/THEMES.md](docs/THEMES.md)). 10.1 and the rest of 10.2
   can start now.
-- 🏙️ **Phase 11, Model city look**: 1 of 9. **11.2** done, and parts of 11.1,
-  11.3, 11.4, 11.5 and 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
+- 🏙️ **Phase 11, Model city look**: 2 of 9. **11.2** and **11.3** done, and parts of 11.1,
+  11.4, 11.5 and 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
   them): 3D characters, houses and hotels, the new property card and picture
   cards, all in the Model city theme; and a new home page, waiting room and
   invite page, the same for every theme. Since 18 December 2026 it is a night
   look: all of these pages and the Model city theme are dark, and colours fade
-  from one theme to the next. **Next: the rest of 11.7 (message pages
-  and the one-screen setup page), then 11.3.**
+  from one theme to the next. **Next: 11.4; the rest of 11.7
+  (message pages and the one-screen setup page) comes later.**
 - 🚀 **Phase 9, Launch**: 2 of 5. **9.1** done early (before Phase 8): the
   page and the server are hosted apart (page on Cloudflare Pages, server on
   Render), set by `VITE_GAME_SERVER_URL` and `CLIENT_ORIGIN`; a sleeping
@@ -1899,6 +1899,9 @@ Phase 11 comes before 8.4, 8.5, 8.6 and 10.3: they work on the pages it rebuilds
     are CSS in `client/src/effects.css`, kept apart from `styles.css` while
     8.4 changes that file. With reduced motion no money flies and a tile gets
     a still outline.
+    The flying money was taken out on 18 December 2026 (the owner: it draws
+    the eye away from the game): a payment only shows "+$200" beside the
+    player's cash for a moment, without moving.
     Lying still the dice are flat, showing only the top; while they roll they
     are CSS cubes (`game/Dice.tsx`). Each turns its own random way for its
     own random time, 1 to 3 s, never both the same way (`game/diceTumble.ts`),
@@ -2075,7 +2078,7 @@ It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
     several pieces on one tile.
   - Achieve: one to six pieces can be told apart on every kind of tile; four
     houses fit a strip on every side of the board.
-- [ ] **11.3 The game screen** · M (#121)
+- [x] **11.3 The game screen** · M (#121)
   - Build: chat, players, properties and the middle of the board; the coin flip
     when the turn passes.
   - Achieve: your turn, waiting, jail, owing, lost connection and after

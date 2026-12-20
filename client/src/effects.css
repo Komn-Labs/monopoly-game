@@ -1,57 +1,7 @@
 /*
- * The effects of game/effects.ts: money in flight, and what happens on a tile.
+ * The effects of game/effects.ts: what happens on a tile.
  * Every animation ends within EFFECT_MS (1200 ms), when the element is removed.
  */
-
-/* Money flying from the payer to the receiver, above the dialogs. */
-.money-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.money-note {
-  position: absolute;
-  left: 0;
-  top: 0;
-  padding: 0.25rem 0.6rem;
-  border: 2px solid #1a7f37;
-  border-radius: 6px;
-  background: #e6f6ea;
-  color: #12602a;
-  font-weight: 800;
-  white-space: nowrap;
-  box-shadow: 0 4px 12px rgb(31 35 48 / 30%);
-  opacity: 0;
-}
-
-.money-note--flying {
-  animation: money-fly 1s cubic-bezier(0.45, 0.05, 0.35, 1) forwards;
-}
-
-/* A small arc: up and larger half way, then into the receiver. */
-@keyframes money-fly {
-  0% {
-    opacity: 0;
-    transform: translate(var(--from-x), var(--from-y)) translate(-50%, -50%) scale(0.6);
-  }
-  12% {
-    opacity: 1;
-  }
-  50% {
-    transform: translate(calc((var(--from-x) + var(--to-x)) / 2), calc((var(--from-y) + var(--to-y)) / 2 - 60px))
-      translate(-50%, -50%) scale(1.25);
-  }
-  88% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(var(--to-x), var(--to-y)) translate(-50%, -50%) scale(0.7);
-  }
-}
 
 /* A layer over the tile, one look for each thing that can happen to it. */
 .tile__effect {
@@ -134,12 +84,8 @@
   100% { transform: scale(1); }
 }
 
-/* Less motion: no money in flight, and a still outline on the tile. */
+/* Less motion: a still outline on the tile. */
 @media (prefers-reduced-motion: reduce) {
-  .money-note {
-    display: none;
-  }
-
   .tile__effect {
     animation: none;
     opacity: 1;

@@ -20,7 +20,7 @@ function owing(to: string): GameState {
   return state;
 }
 
-const buttons = (state: GameState) => {
+const buttons = (state: GameState, offline = false) => {
   const html = renderToStaticMarkup(
     <ActionBar
       state={state}
@@ -33,6 +33,7 @@ const buttons = (state: GameState) => {
       onAct={() => {}}
       onBlocked={() => {}}
       nudge={0}
+      offline={offline}
     />,
   );
   // Each button as [its words, whether it is faded, whether it can't be pressed at all].
@@ -48,18 +49,12 @@ describe("ActionBar for a player who owes", () => {
     expect(buttons(owing("bank"))[0]).toEqual(["Roll dice", true, false]);
   });
 
-  it("offers bankruptcy at once when the bank is owed", () => {
-    expect(buttons(owing("bank"))[1]).toEqual(["Declare bankruptcy", false, false]);
-  });
-
-  it("fades bankruptcy while a player is owed and there is something to sell", () => {
-    expect(buttons(owing("b"))[1]).toEqual(["Declare bankruptcy", true, false]);
-  });
-
   it("fades nothing for a player who owes nothing", () => {
-    expect(buttons(game)).toEqual([
-      ["Roll dice", false, false],
-      ["Declare bankruptcy", false, false],
-    ]);
+    expect(buttons(game)).toEqual([["Roll dice", false, false]]);
+  });
+
+  it("can't be pressed while the connection is lost", () => {
+    expect(buttons(game, true)).toEqual([["Roll dice", false, true]]);
+    expect(buttons(owing("bank"), true)[0]).toEqual(["Roll dice", true, true]);
   });
 });

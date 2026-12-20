@@ -50,7 +50,7 @@ describe("the action bar", () => {
       onAct={() => {}}
       onBlocked={() => {}}
       nudge={0}
-      waitingFor={waitingFor}
+      waiting={waitingFor && `Waiting for ${waitingFor}…`}
     />
   );
 

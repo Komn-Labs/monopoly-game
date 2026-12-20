@@ -10,7 +10,6 @@ import { TileDetails } from "../dialogs/TileDetails.js";
 import { TradeDialog } from "../dialogs/TradeDialog.js";
 import { canOfferTrade } from "../dialogs/tradeInfo.js";
 import { Dice } from "../game/Dice.js";
-import { MoneyLayer } from "../game/MoneyLayer.js";
 import { ActionBar } from "../game/ActionBar.js";
 import { AUCTION_MS, CARD_MS } from "../game/usePlayback.js";
 import type { GamePlaying } from "../game/gamePlaying.js";
@@ -25,11 +24,19 @@ import { useServerConnected } from "../socket.js";
 import { actsAs, offersToAnswer } from "../game/viewer.js";
 import { ResultsScreen } from "./ResultsScreen.js";
 import { PlayerToken } from "../board/PlayerToken.js";
+import { useLook } from "../themes/ThemeRoot.js";
+import { GameMenu } from "../panels/GameMenu.js";
+import { turnHeading, waitingLine } from "../game/turnText.js";
 import { ConnectionBanner, RemovedNotice } from "./ErrorScreens.js";
 import { removalToShow } from "../game/problems.js";
 
+/** A placeholder: the game has no name yet. */
+const TITLE = "Board Game";
+
 export function GameScreen({ game }: { game: GamePlaying }) {
   const connected = useServerConnected();
+  // A theme with pictures has the name in the columns; General has it in the middle of the board.
+  const look = useLook();
   const { state, view, dice, rolling, tumble, busy, error, seed, card, van, effects, dismissCard, news, dismissNews } = game;
   const { me, act, leaveGame, endCelebration, looking, lookAt } = game;
   // Whether this screen plays the player whose turn it is (on one screen, always).
@@ -114,7 +121,13 @@ export function GameScreen({ game }: { game: GamePlaying }) {
       {/* Online: the chat stands to the left of the board, not on it. */}
       {game.chat && (
         <aside className="chat-column">
-          <ChatPanel chat={game.chat} colorOf={(id) => view.players.find((p) => p.id === id)?.color} />
+          {look && <h1 className="game-menu__title">{TITLE}</h1>}
+          <ChatPanel
+            chat={game.chat}
+            colorOf={(id) => view.players.find((p) => p.id === id)?.color}
+            drawn={look !== null}
+            title={look ? "Chat" : undefined}
+          />
         </aside>
       )}
       <Board
@@ -126,19 +139,13 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         newSets={newSets}
         effects={effects}
       >
-        {/* Money paid to or by the bank flies to and from the title. */}
-        <h1 className="board__title" data-money="bank">
-          Board Game
-        </h1>
+        {!look && <h1 className="board__title">{TITLE}</h1>}
 
         {current && (
-          <p className="turn">
+          <p className="turn" aria-live="polite">
             {/* A new piece each turn, so a theme's coin flips when the turn passes. */}
             <PlayerToken key={current.id} color={current.color} className="turn__dot" up />
-            <span>
-              <strong>{current.name}</strong>
-              {view.status === "finished" ? " wins the game" : "’s turn"}
-            </span>
+            <strong>{turnHeading(view, me)}</strong>
           </p>
         )}
 
@@ -157,7 +164,8 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           onBlocked={onBlocked}
           nudge={nudge}
           onShowResults={() => setLookingAtBoard(false)}
-          waitingFor={myTurn ? null : (current?.name ?? null)}
+          waiting={myTurn ? null : waitingLine(view, me)}
+          offline={game.connections !== undefined && !connected}
         />
 
         {game.connections && <ConnectionBanner outOfStep={game.outOfStep} />}
@@ -249,38 +257,37 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           />
         )}
 
-        <p className="footer">
-          <span className={`status ${connected ? "status--ok" : "status--bad"}`}>
-            ● Server {connected ? "connected" : "disconnected"}
-          </span>
-          {seed !== null && (
-            <span className="seed" title="Add ?seed=… to the address to replay this game">
-              Seed {seed}
-            </span>
-          )}
-          <button
-            className="link-button"
-            aria-pressed={sound}
-            onClick={() => {
-              setSoundOn(!sound);
-              if (sound) voicePlayer.clear();
-              setSound(!sound);
-            }}
-          >
-            {sound ? "🔊 Sound on" : "🔇 Sound off"}
-          </button>
-          <button
-            className="link-button"
-            onClick={() => {
-              const question = me === null ? "Start a new game? The current game will be lost." : "Leave this game? You can't come back to it, and your property goes back to the bank.";
-              if (state.status === "finished" || game.watching || removal || window.confirm(question)) leaveGame();
-            }}
-          >
-            {me === null ? "New game" : game.watching ? "Stop watching" : "Leave game"}
-          </button>
-        </p>
+        {!look && (
+          <p className="footer">
+            <span className={`status ${connected ? "status--ok" : "status--bad"}`}>● Server {connected ? "connected" : "disconnected"}</span>
+            {seed !== null && (
+              <span className="seed" title="Add ?seed=… to the address to replay this game">
+                Seed {seed}
+              </span>
+            )}
+          </p>
+        )}
       </Board>
       <aside className="side">
+        <GameMenu
+          state={state}
+          view={view}
+          me={me}
+          busy={busy}
+          watching={game.watching}
+          // Online the name stands over the chat.
+          title={look && !game.chat ? TITLE : undefined}
+          seed={seed}
+          sound={sound}
+          onSound={() => {
+            setSoundOn(!sound);
+            if (sound) voicePlayer.clear();
+            setSound(!sound);
+          }}
+          onBankrupt={() => onAct("declareBankruptcy")}
+          onBlocked={onBlocked}
+          onLeave={leaveGame}
+        />
         <PlayerPanel
           view={view}
           trade={myTurn ? { enabled: canTrade, onOpen: openBuilder } : undefined}
@@ -301,9 +308,10 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           onWithdraw={(offerId, fromId) => void act({ type: "cancelTrade", offerId }, fromId)}
         />
         {/* The game log is kept (and saved) but shown only on the results page. */}
-        {current && <PropertiesPanel view={view} player={current} busy={busy} newSets={newSets} onTileClick={setDetailsTile} />}
+        {current && (
+          <PropertiesPanel view={view} player={current} isMe={me === current.id} mine={actsAs(me, current.id)} busy={busy} newSets={newSets} onTileClick={setDetailsTile} />
+        )}
       </aside>
-      <MoneyLayer effects={effects} />
     </main>
   );
 }

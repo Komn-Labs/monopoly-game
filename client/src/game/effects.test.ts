@@ -12,13 +12,12 @@ const view = createGame({
 });
 
 const tiles = (event: GameEvent) =>
-  effectsOf(event, view).map((effect) => (effect.kind === "tile" ? `${effect.tileIndex} ${effect.how}` : effect.kind));
+  effectsOf(event, view).map((effect) => `${effect.tileIndex} ${effect.how}`);
 
 describe("effects of events", () => {
-  it("flies money from the payer to the receiver", () => {
+  it("shows nothing for a payment: the cash itself changes", () => {
     const paid: GameEvent = { type: "payment", from: "a", to: "b", amount: 14, reason: "rent" };
-    expect(effectsOf(paid, view)).toEqual([{ kind: "money", from: "a", to: "b", amount: 14 }]);
-    expect(effectsOf({ ...paid, amount: 0 }, view)).toEqual([]);
+    expect(effectsOf(paid, view)).toEqual([]);
   });
 
   it("marks a tile bought, at the buy price or at auction", () => {
