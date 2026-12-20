@@ -694,9 +694,10 @@
   animation: piece-frames 1s steps(8, jump-none) 1 backwards;
 }
 
+/* A die is about as wide as a tile of the street. */
 :root[data-theme="city"] .game .dice {
   margin: 0.3em 0 0.6em;
-  font-size: 1.5em;
+  font-size: 1.1em;
 }
 
 :root[data-theme="city"] .game .action-bar {
@@ -707,7 +708,7 @@
 :root[data-theme="city"] .game .action-bar .roll-button {
   min-height: max(44px, 2.4em);
   padding: 0 1.15em;
-  font-size: 2.4em;
+  font-size: 1.8em;
 }
 
 :root[data-theme="city"] .game .shortcut {
