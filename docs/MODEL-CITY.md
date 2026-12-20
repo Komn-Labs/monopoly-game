@@ -82,6 +82,7 @@ about the look, the design is right.
   frame, a line for each player (portrait, name, money, Your turn or Trade), a box for
   each set with its colour down the left edge, and the trades in a drawer at the foot
   (`.side__frame` in `city.css`). The figure no longer jumps out of its coin there.
+  The chat on the left has the same frame, with a box and a portrait for each message.
 - From 11.4: the property card, alone in the middle of the board, for buying, for
   clicking a tile and for an auction. Since 20 December 2026 (the owner's pictures) its
   buttons stand on green at its foot, inside the gold frame: Buy and Auction; build, sell

@@ -1,8 +1,9 @@
 /** The room's chat panel: the lines, who they are from, and the box to write in. */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { MAX_CHAT_LENGTH, type ChatMessage } from "@game/shared";
+import { MAX_CHAT_LENGTH, PLAYER_COLORS, type ChatMessage, type ThemeId } from "@game/shared";
 import type { ChatView } from "../game/gamePlaying.js";
+import { LookOf } from "../themes/ThemeRoot.js";
 import { ChatPanel } from "./ChatPanel.js";
 
 const message = (id: number, from: string, name: string, text: string): ChatMessage => ({ id, from, name, text, at: 1_700_000_000_000 + id });
@@ -45,5 +46,29 @@ describe("the chat panel", () => {
     expect(gone).toContain("no longer available");
     expect(gone).toContain("0:07");
     expect(gone).not.toContain("<audio");
+  });
+});
+
+describe("the chat of a game with pictures", () => {
+  const chat: ChatView = { messages: [message(1, "a", "Ann", "Hi"), message(2, "b", "Bob", "Hello")], me: "a", send: async () => null, sendVoice: async () => null };
+  const draw = (theme: ThemeId, title?: string) =>
+    renderToStaticMarkup(
+      <LookOf theme={theme}>
+        <ChatPanel chat={chat} colorOf={(id) => PLAYER_COLORS[id === "a" ? 0 : 1]!.value} drawn title={title} />
+      </LookOf>,
+    );
+
+  it("has a heading, and each player's portrait by their message", () => {
+    const page = draw("city", "Chat");
+    expect(page).toMatch(/<h2 class="panel-title chat__title">.*?Chat<\/h2>/s);
+    expect(page.match(/class="portrait"/g)).toHaveLength(2);
+    expect(page).not.toContain("chat__piece");
+  });
+
+  it("keeps the pieces in the waiting room, which has a heading of its own", () => {
+    const page = draw("city");
+    expect(page).not.toContain("chat__title");
+    expect(page.match(/chat__piece/g)).toHaveLength(2);
+    expect(page).not.toContain("portrait");
   });
 });

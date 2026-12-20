@@ -45,8 +45,8 @@ export function PropertiesPanel({ view, player, isMe = false, mine = true, busy,
     const count = groups.reduce((sum, group) => sum + group.rows.length, 0);
     return (
       <section className="holdings" aria-labelledby="props-title">
-        <h2 className="holdings__title" id="props-title">
-          {look.icon("house", "holdings__home")}
+        <h2 className="panel-title" id="props-title">
+          {look.icon("house", "panel-title__icon")}
           <span className="holdings__whose">{isMe ? "Your" : `${player.name}’s`} properties</span>
           <span>({count})</span>
         </h2>
