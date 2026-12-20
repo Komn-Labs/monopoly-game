@@ -97,6 +97,12 @@ about the look, the design is right.
   a glowing bill, "Which costs less?", and its two ways to pay at its foot. It never says
   how the percentage is worked out, or what it comes to. Clicking the tile shows the same
   card without the buttons.
+- From 11.6: the trade builder and the window that answers an offer (the owner's picture, 20
+  December 2026; `dialogs/TradeWindow.tsx`). They lie over the whole board, because two columns
+  need more room than its middle. Always "You give" and "You receive", with a line for each
+  place. Added to the picture: the price on each line, the cash each player has after
+  the trade, a star for a place that completes a colour set, and small portraits to pick
+  someone else to trade with. Still to do: our own windows in place of `window.confirm`.
 - From 11.7: home, the waiting room and the invite page, **for everyone**, whichever
   theme the host picks. Still to do: message pages and the one-screen setup page.
 - **Night look, 18 December 2026** (the owner asked for it; it replaces the design's

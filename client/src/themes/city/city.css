@@ -2340,6 +2340,606 @@
   background: var(--paper);
 }
 
+/* ---------- The two trade windows (dialogs/TradeWindow.tsx) ---------- */
+
+/*
+ * The owner's picture of 20 December 2026. Two columns need more room than the
+ * middle of the board has, so the window lies over the whole board, which shows
+ * dimmed round it. Everything in it is in em, and the em grows with the board.
+ */
+:root[data-theme="city"] .board__center > .deal-backdrop {
+  --tiles: calc(-13.6cqmin);
+  inset: var(--tiles);
+  border-radius: calc(10 * var(--u));
+  background: rgb(0 14 13 / 0.6);
+}
+
+:root[data-theme="city"] .deal {
+  --line: #4d8069;
+  --c: 0.048em;
+  position: relative;
+  box-sizing: border-box;
+  width: min(97cqmin, 58em);
+  max-width: none;
+  max-height: 97cqmin;
+  align-items: stretch;
+  gap: 0.7em;
+  padding: 0.8em 1.2em 1em;
+  font-size: clamp(12px, 2.05cqmin, 17px);
+  line-height: 1.2;
+  text-align: left;
+  color: #fbf3df;
+  border: 2px solid transparent;
+  border-radius: 1.6em;
+  background:
+    linear-gradient(#003a30, #002a24 45%, #00231e) padding-box,
+    linear-gradient(160deg, #f8dd9a, #b27c2a 35%, #e6bd63 65%, #a87326) border-box;
+  box-shadow: 0 0 0 1px #5d3c0d, 0 0.8em 2em rgb(0 0 0 / 0.5);
+  overflow: hidden;
+}
+
+.deal:focus {
+  outline: none;
+}
+
+.deal .deal__title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8em;
+  margin: 0 2em;
+  font-size: 1.65em;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+:is(.deal__title, .deal__players)::before,
+:is(.deal__title, .deal__players)::after {
+  content: "";
+  height: 2px;
+  background: linear-gradient(90deg, #b27c2a, #f3d48a, #b27c2a);
+}
+
+.deal__title::before,
+.deal__title::after {
+  flex: 0 1 6em;
+  border-radius: 2px;
+}
+
+.deal > .card-close {
+  position: absolute;
+  top: 0.8em;
+  right: 0.9em;
+  width: 2.3em;
+  height: 2.3em;
+  background: #012521;
+}
+
+/* The two players over their columns, with the arrows on the line between. */
+.deal__players {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.4em 3.2em 1.4em minmax(0, 1fr);
+  align-items: center;
+}
+
+.deal__players::before {
+  grid-area: 1 / 2;
+}
+
+.deal__players::after {
+  grid-area: 1 / 4;
+}
+
+.deal__players > .deal__player:first-child {
+  grid-area: 1 / 1;
+}
+
+.deal__players > .deal__swap {
+  grid-area: 1 / 3;
+}
+
+.deal__players > .deal__player:last-child {
+  grid-area: 1 / 5;
+}
+
+.deal__player {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0 0.1em 0 0.4em;
+}
+
+.deal__player > .portrait {
+  flex: none;
+  width: 4em;
+  height: 4em;
+  border: 0.2em solid var(--player-color);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 0.2em 0.5em rgb(0 0 0 / 0.4);
+}
+
+.deal__who {
+  flex: 1;
+  min-width: 0;
+}
+
+.deal__name {
+  display: block;
+  overflow: hidden;
+  font-size: 1.25em;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deal__cash-now {
+  font-size: 1.05em;
+  white-space: nowrap;
+  color: #d9e3d8;
+  font-variant-numeric: tabular-nums;
+}
+
+.deal__more {
+  color: #8fe0ab;
+}
+
+.deal__less {
+  color: #ffc07d;
+}
+
+.deal__others {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25em;
+  max-width: 4.7em;
+}
+
+.deal__other {
+  padding: 0;
+  font: inherit;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.deal__other .portrait {
+  display: block;
+  width: 2.1em;
+  height: 2.1em;
+  border-color: var(--player-color);
+}
+
+.deal__other:hover {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+.deal__swap {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  font-size: 2em;
+  color: #f3d48a;
+}
+
+.deal__swap--ring {
+  box-sizing: border-box;
+  width: 1.6em;
+  height: 1.6em;
+  font-size: 2em;
+  border: 2px solid #dcae55;
+  border-radius: 50%;
+  background: #012521;
+}
+
+.deal__swap--ring .city-icon {
+  font-size: 0.9em;
+}
+
+/* The two sides, with a gold line between them. Long lists scroll; the rest stays. */
+.deal__halves {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 1.6em;
+  background: linear-gradient(#dcae55, rgb(220 174 85 / 0.3)) 50% 0 / 1px 100% no-repeat;
+}
+
+.deal__half {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+}
+
+.deal .deal__band {
+  flex: none;
+  margin: 0;
+  padding: 0.3em;
+  font-size: 1.2em;
+  font-weight: 700;
+  text-align: center;
+  border: 1.5px solid #dcae55;
+  border-radius: 0.6em;
+  background: linear-gradient(#00644d, #00432f);
+}
+
+.deal__money {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0 0.2em;
+  font-weight: 700;
+}
+
+.deal__coins {
+  --hole: #002a24;
+  font-size: 1.9em;
+  color: #f0bd4f;
+}
+
+.deal__cash-box {
+  flex: 1 1 4em;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 2.2em;
+  padding: 0 0.2em 0 0.6em;
+  border: 1.5px solid #d9d2b8;
+  border-radius: 0.6em;
+  background: #000f0d;
+}
+
+.deal__cash-box:focus-within {
+  border-color: #f3d48a;
+  box-shadow: 0 0 0 2px rgb(243 212 138 / 0.4);
+}
+
+.deal__cash-box input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 0 0.1em;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  appearance: textfield;
+}
+
+.deal__cash-box input::placeholder {
+  color: inherit;
+  opacity: 1;
+}
+
+.deal__cash-box input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.deal__clear {
+  flex: none;
+  width: 1.5em;
+  padding: 0;
+  font: inherit;
+  font-size: 1.15em;
+  color: #b9cdc8;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.deal__step {
+  flex: none;
+  min-width: 2.2em;
+  height: 2.2em;
+  padding: 0 0.5em;
+  font: inherit;
+  color: inherit;
+  border: 1.5px solid #dcae55;
+  border-radius: 0.65em;
+  background: #002a24;
+  cursor: pointer;
+}
+
+.deal__step:hover:not(:disabled) {
+  background: #00523f;
+}
+
+.deal__step:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.deal__cards {
+  flex: 1;
+}
+
+.deal__list {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #b08a45 transparent;
+}
+
+.deal__list > li {
+  flex: none;
+}
+
+.deal__line {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.65em;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.25em 0.7em 0.25em 0.45em;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 0.6em;
+  background: linear-gradient(#00302a, #00221d);
+}
+
+button.deal__line {
+  cursor: pointer;
+}
+
+button.deal__line:hover:not([aria-disabled="true"], .deal__line--picked) {
+  background: #00483a;
+}
+
+.deal__bar {
+  flex: none;
+  align-self: stretch;
+  width: 0.65em;
+  border-radius: 0.25em;
+}
+
+.deal__icon {
+  --hole: #002a24;
+  font-size: 1.9em;
+}
+
+.deal__place {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.1em;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.deal__price {
+  color: #b9cdc8;
+  font-variant-numeric: tabular-nums;
+}
+
+.deal__amount {
+  font-size: 1.2em;
+}
+
+.deal__mortgaged {
+  font-size: 0.9em;
+  color: #ff9c94;
+}
+
+:is(.deal__star, .deal__set) .city-icon {
+  display: block;
+  color: #f6c54e;
+}
+
+.deal__tick {
+  flex: none;
+  box-sizing: border-box;
+  width: 1.5em;
+  height: 1.5em;
+  border: 2px solid #f1e6c9;
+  border-radius: 50%;
+}
+
+.deal__lock {
+  font-size: 1.3em;
+}
+
+/* Picked: cream, with a green tick. */
+.deal__line--picked {
+  color: #10393a;
+  border-color: #e7c983;
+  background: linear-gradient(#fff3d8, #f1dcb1);
+}
+
+.deal__line--picked .deal__icon {
+  --hole: #f8e8c5;
+}
+
+.deal__line--picked .deal__price {
+  color: #35544f;
+}
+
+.deal__line--picked .deal__star .city-icon {
+  color: #a86d06;
+}
+
+.deal__line--picked .deal__mortgaged {
+  color: #a3161b;
+}
+
+.deal__line--picked .deal__tick {
+  border: 0;
+  background: #12713f;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 12.5l3.8 3.8 7.5-8.2'/%3E%3C/svg%3E");
+}
+
+.deal__line--locked {
+  cursor: not-allowed;
+}
+
+.deal__line--locked > * {
+  opacity: 0.5;
+}
+
+.deal__none {
+  margin: 0;
+  padding: 0.8em;
+  text-align: center;
+  color: #b9cdc8;
+}
+
+/* What it comes to. */
+.deal__sum {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.8em;
+  min-height: 4.2em;
+  box-sizing: border-box;
+  padding: 0.5em 0.9em;
+  border: 1.5px solid #dcae55;
+  border-radius: 0.9em;
+  background: linear-gradient(#1f6f5c, #0b4c3e);
+}
+
+.deal__sum-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15em;
+  text-align: center;
+}
+
+.deal__sum-things {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.1em 0.8em;
+  max-height: 3.6em;
+  overflow-y: auto;
+  font-size: 1.15em;
+  font-weight: 700;
+}
+
+.deal__thing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.deal__dot {
+  flex: none;
+  width: 0.8em;
+  height: 0.8em;
+  border: 1px solid rgb(255 255 255 / 0.7);
+  border-radius: 50%;
+}
+
+.deal__set {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  font-weight: 600;
+  color: #fbe3a4;
+}
+
+.deal__note {
+  flex: none;
+  min-height: 1.2em;
+  margin: -0.4em 0;
+  text-align: center;
+  color: #b9cdc8;
+}
+
+.deal__note--problem {
+  font-weight: 600;
+  color: #ffb3ab;
+}
+
+.deal__actions {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 1em;
+}
+
+.deal__button {
+  flex: 0 1 12em;
+  min-height: 2.7em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 0 1em;
+  font: inherit;
+  font-size: 1.15em;
+  font-weight: 700;
+  color: #fbf3df;
+  white-space: nowrap;
+  border: 2px solid #dcae55;
+  border-radius: 0.95em;
+  background: linear-gradient(#00443a, #002c22);
+  cursor: pointer;
+}
+
+.deal__button:hover:not(:disabled) {
+  background: #00594a;
+}
+
+.deal__button--gold {
+  flex-basis: 15em;
+  color: #0b3330;
+  background: linear-gradient(#fbe3a0, #e9bc5c 60%, #d9a648);
+}
+
+.deal__button--gold:hover:not(:disabled) {
+  background: linear-gradient(#fff0c0, #f0c96f);
+}
+
+.deal__button .city-icon {
+  font-size: 1.4em;
+}
+
+.deal__button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.deal :is(.deal__button, .deal__step, .deal__other, .deal__clear, .card-close):focus-visible {
+  outline: 2px solid #fff0c4;
+  outline-offset: 2px;
+}
+
+.deal .deal__line:focus-visible {
+  outline: 2px solid #fff0c4;
+  outline-offset: -2px;
+}
+
+.deal__foot {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 1.5em;
+}
+
 /* ---------- The waiting room, the setup page and the results ---------- */
 
 :root[data-theme="city"] .lobby {

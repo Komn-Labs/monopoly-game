@@ -8,8 +8,8 @@ import type { ReactElement } from "react";
 import type { ColorGroup, Tile, TileActionType } from "@game/shared";
 import type { TokenName } from "../board/PlayerToken.js";
 
-/** What else has an icon: the buildings, an auction, and what a player does with a place of their own. */
-export type LookIcon = "house" | "hotel" | "auction" | TileActionType;
+/** What else has an icon: the buildings, an auction, what a player does with a place of their own, and the trade windows' signs. */
+export type LookIcon = "house" | "hotel" | "auction" | "swap" | "send" | "coins" | "lock" | "star" | TileActionType;
 
 export interface Look {
   /** The round coin for a piece: whole, and the empty coin with the character that jumps out of it on its turn. */
