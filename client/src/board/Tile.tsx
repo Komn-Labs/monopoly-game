@@ -107,7 +107,6 @@ export function Tile({ tile, players, showTokens = true, currentPlayerId, owner,
         </>
       )}
       {owner && <span className="tile__owner" style={{ background: owner.color }} aria-hidden />}
-      {owner && look && <PlayerToken color={owner.color} className="tile__coin" />}
       {effect && <span key={effect.id} className={`tile__effect tile__effect--${effect.how}`} aria-hidden />}
       {van && <PoliceVan heading={van.heading} carrying={van.carrying} />}
     </div>

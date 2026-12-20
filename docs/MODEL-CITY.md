@@ -33,7 +33,8 @@ about the look, the design is right.
   the board that piece is a little bigger, with a glow in the player's colour.
 - **The harbour look** (the owner, 19 December 2026) replaces the board, the cards and the
   colours of a game: a wood and gold frame, cream tiles with one icon each (a landmark for
-  every place, the same train for every station), the owner's coin on the tile, a light and
+  every place, the same train for every station), a line in the owner's colour on the
+  tile (no character), white houses and hotels, a light and
   quiet middle, and gold-framed cards with "Each house or hotel" and the tile's icon, also lit
   large over the bay at dusk, the same on every card. The pages before a game
   keep the night city. Where this page says otherwise (the tiles keep their look, the

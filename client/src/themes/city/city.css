@@ -488,7 +488,9 @@
 :root[data-theme="city"] .tile__strip {
   flex-basis: calc(38 * var(--u));
   gap: calc(1 * var(--u));
-  color: #10393a;
+  /* Houses and hotels are white on every set; their dark edge keeps them clear on yellow and light blue. */
+  --edge-line: drop-shadow(0 0 calc(1 * var(--u)) rgb(10 30 30 / 0.85)) drop-shadow(0 calc(1 * var(--u)) calc(1 * var(--u)) rgb(10 30 30 / 0.55));
+  color: #fff;
   box-shadow: inset 0 calc(2 * var(--u)) calc(2 * var(--u)) rgb(255 255 255 / 0.35), inset 0 calc(-2 * var(--u)) calc(2 * var(--u)) rgb(0 0 0 / 0.22);
 }
 
@@ -496,20 +498,16 @@
   flex-basis: calc(40 * var(--u));
 }
 
-:root[data-theme="city"] :is(.tile__strip--brown, .tile__strip--red, .tile__strip--green, .tile__strip--darkBlue) {
-  color: #f6ead8;
-}
-
 :root[data-theme="city"] .tile__house {
   width: calc(25 * var(--u));
   height: calc(25 * var(--u));
-  filter: none;
+  filter: var(--edge-line);
 }
 
 :root[data-theme="city"] .tile__hotel {
   width: calc(34 * var(--u));
   height: calc(34 * var(--u));
-  filter: none;
+  filter: var(--edge-line);
 }
 
 /*
@@ -540,13 +538,13 @@
   --line: calc(44 * var(--u));
   --size: calc(36 * var(--u));
   --two: calc(34 * var(--u));
-  --left: calc(30 * var(--u));
+  --left: calc(14 * var(--u));
   --right: calc(40 * var(--u));
 }
 
 :root[data-theme="city"] .tile--right:not(.tile--corner) {
   --left: calc(40 * var(--u));
-  --right: calc(30 * var(--u));
+  --right: calc(14 * var(--u));
 }
 
 :root[data-theme="city"] .tile:not(.tile--corner) .tile__body {
@@ -654,33 +652,14 @@
   color: inherit;
 }
 
-/* Whose it is: their coin on the outer edge, over a line in their colour. */
+/* Whose it is: a line in their colour along the outer edge, and nothing else. */
 :root[data-theme="city"] :is(.tile--top, .tile--bottom) .tile__owner {
-  height: calc(7 * var(--u));
+  height: calc(12 * var(--u));
 }
 
 :root[data-theme="city"] :is(.tile--left, .tile--right) .tile__owner {
-  width: calc(7 * var(--u));
+  width: calc(12 * var(--u));
 }
-
-:root[data-theme="city"] .tile__coin {
-  position: absolute;
-  width: calc(28 * var(--u));
-  height: calc(28 * var(--u));
-}
-
-:root[data-theme="city"] :is(.tile--top, .tile--bottom) .tile__coin {
-  left: calc(50% - 14 * var(--u));
-}
-
-:root[data-theme="city"] :is(.tile--left, .tile--right) .tile__coin {
-  top: calc(50% - 14 * var(--u));
-}
-
-:root[data-theme="city"] .tile--top .tile__coin { top: calc(1 * var(--u)); }
-:root[data-theme="city"] .tile--bottom .tile__coin { bottom: calc(1 * var(--u)); }
-:root[data-theme="city"] .tile--left .tile__coin { left: calc(2 * var(--u)); }
-:root[data-theme="city"] .tile--right .tile__coin { right: calc(2 * var(--u)); }
 
 /* ---------- Headings, the turn, the dice, the buttons ---------- */
 

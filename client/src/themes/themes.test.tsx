@@ -81,8 +81,9 @@ describe("a game in each theme", () => {
     expect(html).toContain('aria-label="Bob, the cat"');
     expect(html.match(/data-icon="house"/g)).toHaveLength(2);
     expect(html.match(/data-icon="hotel"/g)).toHaveLength(1);
-    // The owner's coin, on both of Ann's tiles.
-    expect(html.match(/tile__coin/g)).toHaveLength(2);
+    // Ann's two tiles show her colour only, not her piece.
+    expect(html.match(/tile__owner/g)).toHaveLength(2);
+    expect(html).not.toContain("coin");
   });
 
   it("Model city's colours are picked by their coin", () => {
