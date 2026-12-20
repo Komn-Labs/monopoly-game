@@ -22,7 +22,8 @@ about the look, the design is right.
   same card opens when a player lands on a property and when anyone clicks one.
   Its buttons stand beside it, not under it.
 - **Buttons on the card:** Buy and Auction on landing. For the owner: Build,
-  Sell and Mortgage, also straight after buying.
+  Sell and Mortgage, when they click it. It doesn't open by itself after buying (the
+  owner, 20 December 2026).
 - **Everyone sees the card** while one player decides, but only that player has
   the buttons.
 - **Messages** (Surprise, Treasure, tax) have no OK button. They stay open for
@@ -89,7 +90,7 @@ about the look, the design is right.
   and mortgage as icons, which say the price, or why not, when pointed at; or the three
   bids. At the top are the owner (or who bids the most) and Close (or the time left).
   While one player decides, the others see the same card with "Ann is deciding" and
-  nothing to press. After buying, the card stays until its owner closes it. Who holds the rest
+  nothing to press. After buying it closes, and opens again only with a click. Who holds the rest
   of the set isn't on the card: the owner's picture has no place for it.
 - From 11.5: picture cards for Surprise, Treasure and both taxes.
 - From 11.7: home, the waiting room and the invite page, **for everyone**, whichever
@@ -187,8 +188,8 @@ Nothing changes in General.
   that applies now is the dark row.
 - Windows fill the middle of the board and don't dim the rest of the page.
 - Buying: the card with Buy and Auction beside it, and who holds the rest of the
-  set. After buying, the same card stays with Build, Sell and Mortgage until the
-  player closes it.
+  set. After buying, the card closes; a click on the tile opens it with Build, Sell and
+  Mortgage (the owner, 20 December 2026).
 - The other players see the same card without buttons while one decides.
 - Auction: the new bid buttons and the countdown.
 

@@ -423,9 +423,8 @@ words what stands on a tile for labels and tooltips.
   action would restart the countdown. How offers ended is told beside the
   board (`newsAfter`). The logic is in `dialogs/offerInfo.ts`.
 - **A place for sale.** The player deciding gets `BuyDialog`. In a theme with
-  pictures the others see the same card without buttons (`WatchedSale`), and after
-  buying, the tile's own card opens for the buyer. When each shows is in
-  `dialogs/buyInfo.ts`.
+  pictures the others see the same card without buttons (`WatchedSale`; when is in
+  `dialogs/buyInfo.ts`). Nothing opens by itself after buying.
 - **The police van.** Before a `wentToJail` event from the Go to Jail tile is
   applied, the hook drives a van (`van`, route from `game/policeVan.ts`) from
   the Jail to the player and back, with a siren (`game/sound.ts`); the board

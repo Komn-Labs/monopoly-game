@@ -2114,8 +2114,8 @@ It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
     city.
   - As built: the card and its buttons are from the owner's pictures of 20 December 2026. It is
     340 px wide, and less where the board is small. The other players see the card, with who
-    is deciding, and after buying it stays open with build, sell and mortgage
-    (`dialogs/buyInfo.ts`). Who holds the rest of the set isn't on it: the owner's picture
+    is deciding (`dialogs/buyInfo.ts`). After buying it closes: build, sell and mortgage
+    are on the card that a click on the tile opens (the owner, 20 December 2026). Who holds the rest of the set isn't on it: the owner's picture
     has no place for it.
   - Achieve: ✓ a test compares every amount on the 28 cards with what the engine charges or pays
     (`PlaceCard.test.tsx`); checked between two browsers in one room.
