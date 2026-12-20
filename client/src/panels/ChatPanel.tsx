@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { MAX_CHAT_LENGTH, type ChatMessage, type PlayerId, type VoiceClip } from "@game/shared";
-import { PlayerToken } from "../board/PlayerToken.js";
+import { PlayerPortrait, PlayerToken } from "../board/PlayerToken.js";
 import type { ChatView } from "../game/gamePlaying.js";
 import { canRecord, formatDuration, useVoiceRecorder } from "../game/voiceRecorder.js";
 import { voicePlayer } from "../game/voicePlayer.js";
+import type { Look } from "../themes/look.js";
+import { useLook } from "../themes/ThemeRoot.js";
 
 interface ChatPanelProps {
   chat: ChatView;
@@ -11,7 +13,7 @@ interface ChatPanelProps {
   colorOf: (id: PlayerId) => string | undefined;
   /** As in the waiting room: the player's piece beside each message, and drawn pictures on the buttons. */
   drawn?: boolean;
-  /** A heading over the messages; the waiting room has its own. */
+  /** A heading over the messages, in a game with pictures: the chat is then framed as the panel on the other side of the board. The waiting room has its own. */
   title?: string;
 }
 
@@ -23,6 +25,7 @@ const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: "2-dig
  * only. The text is shown as plain text (React escapes it), never as markup.
  */
 export function ChatPanel({ chat, colorOf, drawn = false, title }: ChatPanelProps) {
+  const look = useLook();
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -55,11 +58,16 @@ export function ChatPanel({ chat, colorOf, drawn = false, title }: ChatPanelProp
 
   return (
     <section className="chat" aria-label="Chat">
-      {title && <h2 className="chat__title">{title}</h2>}
+      {title && (
+        <h2 className="panel-title chat__title">
+          <ChatIcon />
+          {title}
+        </h2>
+      )}
       <ol ref={list} className="chat__messages" role="log" aria-live="polite">
         {chat.messages.length === 0 && <li className="chat__empty">No messages yet</li>}
         {chat.messages.map((message) => (
-          <Line key={`${message.at}-${message.id}`} message={message} mine={message.from === chat.me} color={colorOf(message.from)} piece={drawn} />
+          <Line key={`${message.at}-${message.id}`} message={message} mine={message.from === chat.me} color={colorOf(message.from)} piece={drawn} portrait={title ? look : null} />
         ))}
       </ol>
       <NowPlaying />
@@ -137,6 +145,12 @@ function NowPlaying() {
   );
 }
 
+const ChatIcon = () => (
+  <svg className="panel-title__icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+    <path d="M5 3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 4.5V17H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z" />
+  </svg>
+);
+
 const MicIcon = () => (
   <svg width="20" height="22" viewBox="0 0 20 22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
     <rect x="6.5" y="1.5" width="7" height="11" rx="3.5" />
@@ -150,10 +164,21 @@ const SendIcon = () => (
   </svg>
 );
 
-function Line({ message, mine, color, piece }: { message: ChatMessage; mine: boolean; color: string | undefined; piece: boolean }) {
+interface LineProps {
+  message: ChatMessage;
+  mine: boolean;
+  color: string | undefined;
+  piece: boolean;
+  /** Their portrait in a gold ring, as in the players' panel, in place of the piece. */
+  portrait: Look | null;
+}
+
+function Line({ message, mine, color, piece, portrait }: LineProps) {
   return (
     <li className={`chat__line ${mine ? "chat__line--mine" : ""}`}>
-      {piece && color ? (
+      {portrait && color ? (
+        <PlayerPortrait look={portrait} color={color} />
+      ) : piece && color ? (
         <PlayerToken color={color} className="chat__piece" />
       ) : (
         <span className="chat__dot" style={{ background: color ?? "#9aa1b5" }} aria-hidden />

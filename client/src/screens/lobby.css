@@ -956,6 +956,7 @@
   gap: 10px;
   padding: 0;
   font-size: 1rem;
+  border: 0;
   border-radius: 0;
   background: none;
 }
