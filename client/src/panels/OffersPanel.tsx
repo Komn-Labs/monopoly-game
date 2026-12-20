@@ -121,7 +121,7 @@ export function OffersPanel({ view, news, onDismissNews, waitReason, onOpen, can
         </h2>
         {open && (nothing ? <p className="offers__none">No trades to show.</p> : list)}
         {/* The list says it itself while the drawer is open. */}
-        <p className="offers__spoken" role="status">
+        <p className="spoken" role="status">
           {open ? "" : news.join(" ")}
         </p>
       </section>

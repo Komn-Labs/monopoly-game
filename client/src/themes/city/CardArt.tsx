@@ -22,14 +22,48 @@ export function cardFrame(tile: Tile): string {
   return url;
 }
 
+/**
+ * The frame is drawn 704 high. A card with buttons at its foot (732 high) is
+ * made of four strips of it, so its corners and gold edges keep their shape:
+ * less of the picture's window, and more of the paper. `from` and `tall` are
+ * on the drawing, `top` and `high` on the card.
+ */
+const STRIPS = [
+  { from: 0, tall: 120, top: 0, high: 120 },
+  { from: 160, tall: 440, top: 120, high: 440 },
+  { from: 600, tall: 40, top: 560, high: 108 },
+  { from: 640, tall: 64, top: 668, high: 64 },
+];
+
+function FootFrame({ url }: { url: string }) {
+  const units = (n: number) => `calc(${n} * var(--c))`;
+  return STRIPS.map(({ from, tall, top, high }, i) => {
+    const stretch = high / tall;
+    return (
+      <span
+        key={top}
+        className="card-art__strip"
+        style={{
+          top: units(top),
+          // One unit over the next strip, so no line shows between them.
+          height: units(high + (i < STRIPS.length - 1 ? 1 : 0)),
+          backgroundImage: `url("${url}")`,
+          backgroundSize: `100% ${units(704 * stretch)}`,
+          backgroundPosition: `0 ${units(-from * stretch)}`,
+        }}
+      />
+    );
+  });
+}
+
 /** Everything on a card but its words: the picture, the gold frame, and the tile's icon in a gold ring. */
-export function CardArt({ tile }: { tile: Tile }) {
+export function CardArt({ tile, foot = false }: { tile: Tile; foot?: boolean }) {
   const glow = tile.type === "property" ? SET_COLORS[tile.group] : (GLOWS[tile.type] ?? "#c98a6a");
   return (
     <div className="card-art" aria-hidden>
       <div className="card-art__picture">
         <Dusk icon={iconName(tile)} glow={glow} seed={tile.index + 3} />
-        <img className="card-art__frame" src={cardFrame(tile)} alt="" draggable={false} />
+        {foot ? <FootFrame url={cardFrame(tile)} /> : <img className="card-art__frame" src={cardFrame(tile)} alt="" draggable={false} />}
       </div>
       <span className="card-art__badge">
         <CityIcon name={iconName(tile)} />

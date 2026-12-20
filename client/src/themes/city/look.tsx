@@ -38,6 +38,6 @@ export const CITY: Look = {
   motions: (piece) => MOTION_SHEETS[piece],
   icon: (what, className) => <CityIcon name={typeof what === "string" ? what : iconName(what)} className={className} />,
   sets: SET_COLORS,
-  cardArt: (tile) => <CardArt tile={tile} />,
+  cardArt: (tile, foot) => <CardArt tile={tile} foot={foot} />,
   centre,
 };

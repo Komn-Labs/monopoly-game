@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { mortgageValue, unmortgageCost, type GameSettings, type OwnableTile } from "@game/shared";
 import { formatMoney } from "../game/format.js";
 import { PictureCard } from "./PictureCard.js";
@@ -10,13 +11,15 @@ interface PlaceCardProps {
   /** The rent row that applies now (see `currentRentRow`): the dark one. */
   currentRow: number | null;
   mortgaged: boolean;
+  /** Buttons at the foot of the card. */
+  foot?: ReactNode;
 }
 
 /**
  * A tile's card in a theme with pictures: the place, its price, every rent,
  * and what it costs to build and gives to mortgage.
  */
-export function PlaceCard({ tile, settings, titleId, currentRow, mortgaged }: PlaceCardProps) {
+export function PlaceCard({ tile, settings, titleId, currentRow, mortgaged, foot }: PlaceCardProps) {
   if (mortgaged) {
     return (
       <PictureCard tile={tile} titleId={titleId} className="place-card--mortgaged" stamp="Mortgaged">
@@ -32,7 +35,7 @@ export function PlaceCard({ tile, settings, titleId, currentRow, mortgaged }: Pl
     { label: "Mortgage value", value: formatMoney(mortgageValue(tile)) },
   ];
   return (
-    <PictureCard tile={tile} titleId={titleId}>
+    <PictureCard tile={tile} titleId={titleId} foot={foot}>
       <dl className="place-card__list">
         <div className="place-card__price">
           <dt>Price</dt>
