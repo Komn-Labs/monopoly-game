@@ -62,6 +62,10 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const auctionOpen = state.turn.stage.type === "auction";
   const onAct = useCallback((type: TurnActionType) => void act(type), [act]);
   const [detailsTile, setDetailsTile] = useState<number | null>(null);
+  // A drawn card is on screen for a few seconds only: an open tile would hide it. One opened after it stays.
+  useEffect(() => {
+    if (card) setDetailsTile(null);
+  }, [card]);
   // The trade builder: who the Trade button was clicked on, while it is open.
   const [tradeWith, setTradeWith] = useState<PlayerId | null>(null);
   const canTrade = !busy && myTurn && current !== undefined && canOfferTrade(state, current.id);
@@ -242,6 +246,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
             card={card}
             view={view}
             autoMs={CARD_MS}
+            me={me}
             onDismiss={dismissCard}
             escapeCloses={detailsTile === null}
           />
