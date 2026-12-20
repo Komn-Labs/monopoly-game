@@ -104,7 +104,7 @@ const TILES: WithoutIndex<Tile>[] = [
   { type: "start", name: "Start" },
   property("Mudbrook", "brown", 60, 50, [2, 10, 30, 90, 160, 250]),
   treasure,
-  property("Clayton Row", "brown", 60, 50, [4, 20, 60, 180, 320, 450]),
+  property("Clayton Row", "brown", 70, 50, [4, 20, 60, 180, 320, 450]),
   { type: "tax", name: "Income Tax", amount: 200, percent: 10 },
   station("North Station"),
   property("Seabreeze", "lightBlue", 100, 50, [6, 30, 90, 270, 400, 550]),

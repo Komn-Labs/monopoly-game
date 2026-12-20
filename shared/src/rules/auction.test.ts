@@ -14,7 +14,7 @@ import {
 } from "../index.js";
 import { atStage, deepFreeze, giveSet, newGame, play, playAs, withRolls } from "../testUtils.js";
 
-const CLAYTON_ROW = 3; // property, $60 — roll [1, 2] from Start
+const CLAYTON_ROW = 3; // property, $70 — roll [1, 2] from Start
 const NORTH_STATION = 5; // station, $200 — roll [2, 3]
 const SEABREEZE = 6; // property, $100 — roll [3, 3] (doubles)
 

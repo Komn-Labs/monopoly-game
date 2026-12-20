@@ -105,8 +105,8 @@ describe("total value", () => {
     game.properties[MUDBROOK]!.buildings = 2;
     game.properties[CLAYTON_ROW]!.buildings = 5; // a hotel counts as five
 
-    // $1500 + $60 + $60 + 7 × $50
-    expect(totalValue(game, "p1")).toBe(1970);
+    // $1500 + $60 + $70 + 7 × $50
+    expect(totalValue(game, "p1")).toBe(1980);
   });
 
   it("counts a mortgaged tile at half, and takes off what is owed", () => {
@@ -176,7 +176,7 @@ describe("win chances", () => {
     });
 
     // The whole set doubles the base rents of $2 and $4.
-    expect(p1).toBeCloseTo(against1500(1500 + 120 + (12 * 5) / 7), 10);
+    expect(p1).toBeCloseTo(against1500(1500 + 130 + (12 * 5) / 7), 10);
   });
 
   it("never count a player below nothing, and are level when nobody has anything", () => {

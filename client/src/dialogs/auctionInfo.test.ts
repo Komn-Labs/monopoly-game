@@ -8,7 +8,7 @@ const players = [
   { id: "c", name: "Cy", color: "#0f0" },
 ];
 
-/** Ann stands on Clayton Row ($60) and has declined it: the auction is open. */
+/** Ann stands on Clayton Row ($70) and has declined it: the auction is open. */
 function auction(): GameState {
   const game = createGame({ players, seed: "auction-screen" });
   game.players[0]!.position = 3;

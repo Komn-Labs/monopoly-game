@@ -43,15 +43,16 @@ describe("board", () => {
     }
   });
 
-  it("has prices and rents that rise from place to place in every set of three", () => {
+  it("has prices and rents that rise from place to place in every set", () => {
     const groups = [...new Set(BOARD.flatMap((t) => (t.type === "property" ? [t.group] : [])))];
-    const sets = groups.map((group) => groupTiles(group).map((i) => BOARD[i] as PropertyTile)).filter((tiles) => tiles.length === 3);
-    expect(sets).toHaveLength(6);
-    for (const [first, second, third] of sets as [PropertyTile, PropertyTile, PropertyTile][]) {
-      for (const [cheap, dear] of [[first, second], [second, third]] as const) {
+    expect(groups).toHaveLength(8);
+    for (const group of groups) {
+      const tiles = groupTiles(group).map((i) => BOARD[i] as PropertyTile);
+      tiles.slice(1).forEach((dear, i) => {
+        const cheap = tiles[i]!;
         expect(dear.price, `${dear.name} against ${cheap.name}`).toBeGreaterThan(cheap.price);
         dear.rent.forEach((rent, houses) => expect(rent, `${dear.name} with ${houses}`).toBeGreaterThan(cheap.rent[houses]!));
-      }
+      });
     }
   });
 

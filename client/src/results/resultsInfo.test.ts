@@ -89,7 +89,7 @@ describe("holdings", () => {
       ],
       houses: 3,
       hotels: 1,
-      total: 1500 + 120 + 8 * 50,
+      total: 1500 + 130 + 8 * 50,
     });
   });
 

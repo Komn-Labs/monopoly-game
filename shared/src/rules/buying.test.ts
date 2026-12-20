@@ -3,7 +3,7 @@ import { BOARD, applyAction, availableActions, ownedTiles, type GameState, type 
 import { atStage, newGame, play, withRolls } from "../testUtils.js";
 
 // Tiles reached from Start with one roll.
-const CLAYTON_ROW = 3; // property, $60 — roll [1, 2]
+const CLAYTON_ROW = 3; // property, $70 — roll [1, 2]
 const INCOME_TAX = 4; // tax — roll [1, 3]
 const NORTH_STATION = 5; // station, $200 — roll [2, 3]
 const SEABREEZE = 6; // property, $100 — roll [3, 3] (doubles)
@@ -56,8 +56,8 @@ describe("buying", () => {
     expect(ownedTiles(state, "p1")).toEqual([CLAYTON_ROW]);
     expect(state.turn.stage).toEqual({ type: "awaitingEndTurn" });
     expect(events).toEqual([
-      { type: "bought", playerId: "p1", tileIndex: CLAYTON_ROW, price: 60 },
-      { type: "payment", from: "p1", to: "bank", amount: 60, reason: "purchase", tileIndex: CLAYTON_ROW },
+      { type: "bought", playerId: "p1", tileIndex: CLAYTON_ROW, price: 70 },
+      { type: "payment", from: "p1", to: "bank", amount: 70, reason: "purchase", tileIndex: CLAYTON_ROW },
     ]);
   });
 
@@ -72,7 +72,7 @@ describe("buying", () => {
   });
 
   it("works with exactly enough cash, leaving $0", () => {
-    const state = onClaytonRow((game) => (game.players[0]!.cash = 60));
+    const state = onClaytonRow((game) => (game.players[0]!.cash = 70));
 
     expect(play(state, "buy").state.players[0]!.cash).toBe(0);
   });
@@ -127,13 +127,13 @@ describe("declining with auctions off", () => {
 
 describe("buying is refused", () => {
   it("without enough cash, and only declining is offered", () => {
-    const state = onClaytonRow((game) => (game.players[0]!.cash = 59));
+    const state = onClaytonRow((game) => (game.players[0]!.cash = 69));
     const result = applyAction(state, "p1", { type: "buy" });
 
     expect(result).toMatchObject({ ok: false, code: "notAllowed" });
-    if (!result.ok) expect(result.reason).toBe("You need $60 to buy Clayton Row and you have $59");
+    if (!result.ok) expect(result.reason).toBe("You need $70 to buy Clayton Row and you have $69");
     expect(availableActions(state, "p1")).toEqual(["decline", "declareBankruptcy"]);
-    expect(play(state, "decline").state.players[0]!.cash).toBe(59);
+    expect(play(state, "decline").state.players[0]!.cash).toBe(69);
   });
 
   it("for a tile someone already owns: it isn't offered", () => {

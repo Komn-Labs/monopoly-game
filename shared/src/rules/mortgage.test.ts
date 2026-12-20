@@ -15,7 +15,7 @@ import {
 import { atStage, deepFreeze, giveSet, newGame, play, withRolls, actionsExceptTrade } from "../testUtils.js";
 
 const MUDBROOK = 1; // $60
-const CLAYTON_ROW = 3; // $60, reached from Start with a roll of [1, 2]
+const CLAYTON_ROW = 3; // $70, reached from Start with a roll of [1, 2]
 const NORTH_STATION = 5; // $200, reached from Start with a roll of [2, 3]
 const POWER_COMPANY = 12; // $150
 const START = 0;
