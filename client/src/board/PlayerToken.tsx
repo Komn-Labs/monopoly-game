@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { PLAYER_COLORS } from "@game/shared";
+import type { Look } from "../themes/look.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import carUrl from "../assets/icons/automobile.svg";
 import catUrl from "../assets/icons/cat-face.svg";
@@ -40,6 +41,15 @@ function tokenFor(color: string): (typeof TOKENS)[number] {
 /** The token's name for a player colour (one of PLAYER_COLORS; any other colour gets one by its letters). */
 export function tokenNameFor(color: string): TokenName {
   return tokenFor(color).name;
+}
+
+/** A player's character in a gold ring, over their colour: the players' rows of a theme with pictures. */
+export function PlayerPortrait({ look, color }: { look: Look; color: string }) {
+  return (
+    <span className="portrait" style={{ "--player-color": color } as CSSProperties} aria-hidden>
+      <img src={look.coin(tokenNameFor(color)).jumping} alt="" draggable={false} />
+    </span>
+  );
 }
 
 interface PlayerTokenProps {

@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { GameState, Player, PlayerId } from "@game/shared";
 import type { Connections, KickView } from "../game/gamePlaying.js";
 import type { Viewer } from "../game/viewer.js";
-import { PlayerToken } from "../board/PlayerToken.js";
+import { PlayerPortrait, PlayerToken } from "../board/PlayerToken.js";
 import { formatChange, formatMoney } from "../game/format.js";
+import { useLook } from "../themes/ThemeRoot.js";
 import { balance, playerBadges } from "./playerSummary.js";
 
 interface PlayerPanelProps {
@@ -81,6 +82,7 @@ function connectionOf(connections: Connections, playerId: PlayerId, me: Viewer):
 }
 
 function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge, connection, kick, isMe }: PlayerCardProps) {
+  const look = useLook();
   const money = balance(view, player);
   const change = useCashChange(money);
   const badges = playerBadges(view, player);
@@ -93,11 +95,15 @@ function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge, conne
       aria-current={current ? "step" : undefined}
     >
       <div className="player__head">
-        <PlayerToken color={player.color} className="player__token" up={current} />
-        <span className="player__name">{player.name}</span>
-        {isMe && <span className="player__you">you</span>}
-        {connection && <ConnectionIcon name={player.name} />}
-        {current && <span className="player__turn">{view.status === "finished" ? "Winner" : "Turn"}</span>}
+        {look ? <PlayerPortrait look={look} color={player.color} /> : <PlayerToken color={player.color} className="player__token" up={current} />}
+        <span className="player__who">
+          <span className="player__name" title={player.name}>
+            {player.name}
+          </span>
+          {isMe && <span className="player__you">{look ? "(You)" : "you"}</span>}
+          {connection && <ConnectionIcon name={player.name} />}
+        </span>
+        {current && <span className="player__turn">{view.status === "finished" ? "Winner" : look && isMe ? "Your turn" : "Turn"}</span>}
         {/* A new key on each press restarts the flash. */}
         <span
           key={nudge}

@@ -109,6 +109,21 @@ export function GameScreen({ game }: { game: GamePlaying }) {
     if (offer) showOffer(offer.id);
   }, [boardClear, me, state.offers, poppedUpTo, showOffer]);
 
+  // Offers wait for an auction to end, so no answer restarts its countdown.
+  const offersPanel = (
+    <OffersPanel
+      view={view}
+      news={news}
+      onDismissNews={dismissNews}
+      onOpen={showOffer}
+      waitReason={auctionOpen ? "Wait for the auction to end" : busy ? "Wait for the move to finish" : null}
+      canWithdraw={(offer) => actsAs(me, offer.from)}
+      // Online, the sender sees when the player it is made to has it open.
+      isBeingRead={(offer) => me !== null && me === offer.from && looking?.[offer.to] === offer.id}
+      onWithdraw={(offerId, fromId) => void act({ type: "cancelTrade", offerId }, fromId)}
+    />
+  );
+
   if (showResults) {
     return (
       <ResultsScreen
@@ -295,29 +310,22 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           onBlocked={onBlocked}
           onLeave={leaveGame}
         />
-        <PlayerPanel
-          view={view}
-          trade={myTurn ? { enabled: canTrade, onOpen: openBuilder } : undefined}
-          nudge={nudge}
-          connections={game.connections}
-          me={me}
-        />
-        {/* Offers wait for an auction to end, so no answer restarts its countdown. */}
-        <OffersPanel
-          view={view}
-          news={news}
-          onDismissNews={dismissNews}
-          onOpen={showOffer}
-          waitReason={auctionOpen ? "Wait for the auction to end" : busy ? "Wait for the move to finish" : null}
-          canWithdraw={(offer) => actsAs(me, offer.from)}
-          // Online, the sender sees when the player it is made to has it open.
-          isBeingRead={(offer) => me !== null && me === offer.from && looking?.[offer.to] === offer.id}
-          onWithdraw={(offerId, fromId) => void act({ type: "cancelTrade", offerId }, fromId)}
-        />
-        {/* The game log is kept (and saved) but shown only on the results page. */}
-        {current && (
-          <PropertiesPanel view={view} player={current} isMe={me === current.id} mine={actsAs(me, current.id)} busy={busy} newSets={newSets} onTileClick={setDetailsTile} />
-        )}
+        {/* A frame of its own in a theme with pictures; General lets its panels stand on the page. */}
+        <div className="side__frame">
+          <PlayerPanel
+            view={view}
+            trade={myTurn ? { enabled: canTrade, onOpen: openBuilder } : undefined}
+            nudge={nudge}
+            connections={game.connections}
+            me={me}
+          />
+          {!look && offersPanel}
+          {/* The game log is kept (and saved) but shown only on the results page. */}
+          {current && (
+            <PropertiesPanel view={view} player={current} isMe={me === current.id} mine={actsAs(me, current.id)} busy={busy} newSets={newSets} onTileClick={setDetailsTile} />
+          )}
+          {look && offersPanel}
+        </div>
       </aside>
     </main>
   );

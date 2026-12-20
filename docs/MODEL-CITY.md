@@ -78,6 +78,10 @@ about the look, the design is right.
   the board keeps as much of the window's height as fits (the design stops at 800 px), and
   Send in the chat is an arrow, as in the waiting room. Where Declare bankruptcy and Leave
   game stand, and what they do, is the same in every theme.
+  **The right panel was redrawn on 20 December 2026** from the owner's picture: one gold
+  frame, a line for each player (portrait, name, money, Your turn or Trade), a box for
+  each set with its colour down the left edge, and the trades in a drawer at the foot
+  (`.side__frame` in `city.css`). The figure no longer jumps out of its coin there.
 - From 11.4: the property card, with its buttons beside it, for buying and for
   clicking a tile.
 - From 11.5: picture cards for Surprise, Treasure and both taxes.
