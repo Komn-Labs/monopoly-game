@@ -189,11 +189,15 @@ const PLAY_STEP = `(() => {
   return "waiting";
 })()`;
 
-const GIVE_UP = `(() => {
+/** Gives up: presses Declare bankruptcy, then the same in the window that asks. False if it can't be pressed now. */
+const GIVE_UP = `(async () => {
   const link = document.querySelector(".bankrupt-link:not(.bankrupt-link--blocked)");
   if (!link) return false;
   link.click();
-  return true;
+  await new Promise((done) => setTimeout(done, 100));
+  const go = document.querySelector(".question__go:not([disabled])");
+  go?.click();
+  return Boolean(go);
 })()`;
 
 const PAGE_STATE = `(() => ({
@@ -245,8 +249,11 @@ async function main(): Promise<void> {
       problem(`Console error: ${params.args.map((a: any) => a.value ?? a.description ?? "").join(" ").slice(0, 300)}`);
     }
     if (method === "Log.entryAdded" && params.entry.level === "error") problem(`Browser error: ${params.entry.text} ${params.entry.url ?? ""}`);
-    // The page asks "Really go bankrupt?": say yes (only reached when stuck owing).
-    if (method === "Page.javascriptDialogOpening") void page.send("Page.handleJavaScriptDialog", { accept: true });
+    // The game asks in its own windows: the browser's question boxes stop the whole page (11.6).
+    if (method === "Page.javascriptDialogOpening") {
+      problem(`The page opened the browser's own box: "${params.message}"`);
+      void page.send("Page.handleJavaScriptDialog", { accept: true });
+    }
   });
   await Promise.all(["Runtime", "Log", "Page"].map((domain) => page.send(`${domain}.enable`)));
   await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });

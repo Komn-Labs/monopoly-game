@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 20 December 2026.* **72 of 92 steps done.**
+*Updated 20 December 2026.* **73 of 92 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -219,14 +219,14 @@ How we get from today's board demo to a finished online multiplayer game.
   the game always had, and **Model city** (Phase 11). Next is **Last Encore**, a
   rock world tour ([docs/THEMES.md](docs/THEMES.md)). 10.1 and the rest of 10.2
   can start now.
-- 🏙️ **Phase 11, Model city look**: 4 of 9. **11.2** to **11.5** done, and parts of 11.1,
-  11.6 and 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
+- 🏙️ **Phase 11, Model city look**: 5 of 9. **11.2** to **11.6** done, and parts of 11.1
+  and 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
   them): 3D characters, houses and hotels, the new property card and picture
   cards, all in the Model city theme; and a new home page, waiting room and
   invite page, the same for every theme. Since 18 December 2026 it is a night
   look: all of these pages and the Model city theme are dark, and colours fade
-  from one theme to the next. **Next: the rest of 11.6; the rest of 11.7
-  (message pages and the one-screen setup page) comes later.**
+  from one theme to the next. **Next: the rest of 11.7
+  (message pages and the one-screen setup page).**
 - 🚀 **Phase 9, Launch**: 2 of 5. **9.1** done early (before Phase 8): the
   page and the server are hosted apart (page on Cloudflare Pages, server on
   Render), set by `VITE_GAME_SERVER_URL` and `CLIENT_ORIGIN`; a sleeping
@@ -2127,10 +2127,14 @@ It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
     4 ms apart.
   - As built: no OK in every theme; Luxury Tax has a card in Model city. The card for
     paying rent is left out until the owner decides (docs/MODEL-CITY.md, section 5).
-- [ ] **11.6 Trades, offers and questions** · S (#124)
+- [x] **11.6 Trades, offers and questions** · S (#124)
   - Build: the trade and offer windows; our own windows instead of the browser's
     question boxes.
-  - Achieve: no `window.confirm` is left.
+  - Achieve: ✓ no `window.confirm` is left (a test looks, and the browser check fails
+    if the page opens one).
+  - As built: the question windows are the same in every theme. They ask before
+    bankruptcy, before a new game, and before a player who is out leaves a game that is
+    still going; the safe answer has the keyboard.
 - [ ] **11.7 Lobby pages** · M (#125)
   - Build: home, waiting room, invite, messages and the one-screen setup.
   - Achieve: two browsers create, join and start a room as before, in the new look.

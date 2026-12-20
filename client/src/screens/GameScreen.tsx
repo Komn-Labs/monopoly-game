@@ -7,6 +7,7 @@ import { watchedSale } from "../dialogs/buyInfo.js";
 import { TaxDialog } from "../dialogs/TaxDialog.js";
 import { CardPopup } from "../dialogs/CardPopup.js";
 import { OfferDialog } from "../dialogs/OfferDialog.js";
+import { QuestionDialog } from "../dialogs/QuestionDialog.js";
 import { nextPopup } from "../dialogs/offerInfo.js";
 import { TileDetails } from "../dialogs/TileDetails.js";
 import { TradeDialog } from "../dialogs/TradeDialog.js";
@@ -24,6 +25,7 @@ import { setSoundOn, soundOn, wakeSound } from "../game/sound.js";
 import { voicePlayer } from "../game/voicePlayer.js";
 import { useServerConnected } from "../socket.js";
 import { actsAs, offersToAnswer } from "../game/viewer.js";
+import { questionFor, type Asked } from "../game/questions.js";
 import { ResultsScreen } from "./ResultsScreen.js";
 import { TurnFigure } from "../board/Pieces.js";
 import { PlayerToken } from "../board/PlayerToken.js";
@@ -96,8 +98,12 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const [poppedUpTo, setPoppedUpTo] = useState(() => state.nextOfferId - 1);
   // Gone from the state (answered, withdrawn or cancelled) means gone from the screen.
   const openOffer = offerWindow && !auctionOpen ? findOffer(state, offerWindow.offerId) : undefined;
+  // Asked before going bankrupt, leaving or starting again. Once there is nothing left to ask it is gone for good.
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const question = asked && questionFor(asked, state, view, me);
+  if (asked && !question) setAsked(null);
   const boardClear =
-    !busy && !auctionOpen && !buyDialogOpen && !taxDialogOpen && card === null && van === null && detailsTile === null && !tradeOpen && !openOffer;
+    !busy && !auctionOpen && !buyDialogOpen && !taxDialogOpen && card === null && van === null && detailsTile === null && !tradeOpen && !openOffer && !question;
 
   // Online, the others are told which offer this player has open, so its sender sees it is being read.
   const openOfferId = openOffer?.id ?? null;
@@ -192,7 +198,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           rolling={rolling}
           readingCard={card !== null}
           policeComing={van !== null}
-          dialogOpen={buyDialogOpen || taxDialogOpen || auctionOpen || card !== null || detailsTile !== null || tradeOpen || openOffer !== undefined}
+          dialogOpen={buyDialogOpen || taxDialogOpen || auctionOpen || card !== null || detailsTile !== null || tradeOpen || openOffer !== undefined || question !== null}
           color={current?.color}
           onAct={onAct}
           onBlocked={onBlocked}
@@ -291,6 +297,20 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           />
         )}
 
+        {/* Last, so it lies over any other window. */}
+        {asked && question && (
+          <QuestionDialog
+            question={question}
+            busy={busy && asked.about === "bankruptcy"}
+            onClose={() => setAsked(null)}
+            onGo={() => {
+              setAsked(null);
+              if (asked.about === "bankruptcy") onAct("declareBankruptcy");
+              else leaveGame();
+            }}
+          />
+        )}
+
         {!look && (
           <p className="footer">
             <span className={`status ${connected ? "status--ok" : "status--bad"}`}>● Server {connected ? "connected" : "disconnected"}</span>
@@ -318,7 +338,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
             if (sound) voicePlayer.clear();
             setSound(!sound);
           }}
-          onBankrupt={() => onAct("declareBankruptcy")}
+          onAsk={setAsked}
           onBlocked={onBlocked}
           onLeave={leaveGame}
         />

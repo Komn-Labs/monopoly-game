@@ -80,7 +80,7 @@ describe("whose turn it is, as this screen's player reads it", () => {
 describe("the buttons over the players", () => {
   const html = (state: GameState, me: Viewer) =>
     renderToStaticMarkup(
-      <GameMenu state={state} view={state} me={me} busy={false} sound onSound={() => {}} onBankrupt={() => {}} onBlocked={() => {}} onLeave={() => {}} />,
+      <GameMenu state={state} view={state} me={me} busy={false} sound onSound={() => {}} onAsk={() => {}} onBlocked={() => {}} onLeave={() => {}} />,
     );
 
   it("online has no way to leave but bankruptcy, until the player is out", () => {

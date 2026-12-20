@@ -3193,6 +3193,28 @@ button.chip:focus-visible {
   background: #2f5bd3;
 }
 
+/* Our own question before something that can't be taken back (dialogs/QuestionDialog.tsx): the same window, the dangerous answer in red. */
+.question {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.question h2 {
+  margin: 0;
+}
+
+.question .removed__ways {
+  gap: 0.9em;
+}
+
+.question__text p {
+  margin: 0 0 0.4em;
+}
+
+.question .question__go {
+  color: #a3161b;
+}
+
 /* While a sleeping server wakes (9.1): the page stays usable, this says why its buttons wait. */
 .server-note {
   max-width: 28rem;

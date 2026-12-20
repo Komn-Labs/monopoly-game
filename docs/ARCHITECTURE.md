@@ -458,9 +458,15 @@ words what stands on a tile for labels and tooltips.
   buttons their debt holds back, faded (`blockedByDebt`: what the engine would
   offer with no debts). They stay pressable (`aria-disabled`): pressing one, or
   Space, plays nothing and flashes the money. "Declare bankruptcy" stands
-  over the players (`panels/GameMenu.tsx`) and asks first (`bankruptcyQuestion`).
+  over the players (`panels/GameMenu.tsx`) and asks first.
   While it isn't allowed (someone else's turn, or owing a player with something
   left to sell) it is faded, and pressing it says why.
+- **Questions** (`game/questions.ts`, `dialogs/QuestionDialog.tsx`) come before what
+  can't be taken back: bankruptcy, a new game, and leaving a game still going.
+  `GameScreen` keeps what was asked; `questionFor` gives the words, or null once
+  there is nothing left to ask (the turn passed, the game ended), and then the
+  window closes by itself. Never use the browser's `confirm`: it stops the whole
+  page, online too.
 - **The way out of a game** (`wayOut` in `game/turnText.ts`): Declare bankruptcy
   while the player is in the game, Leave game only after it, Stop watching for a
   watcher, and New game too on one screen. Anyone else leaves by closing the page,
