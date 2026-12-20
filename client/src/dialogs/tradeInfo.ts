@@ -7,14 +7,18 @@
 import {
   BOARD,
   actionRejection,
+  applyAction,
   availableActions,
   checkOffer,
   emptySide,
   getPlayer,
+  isOwnable,
+  ownsWholeGroup,
   type GameAction,
   type GameState,
   type Player,
   type PlayerId,
+  type ColorGroup,
   type TradeOffer,
   type TradeSide,
 } from "@game/shared";
@@ -111,6 +115,42 @@ export function tradeTileGroups(state: GameState, ownerId: PlayerId, fromId: Pla
       return { tileIndex: row.tileIndex, name: row.name, mortgaged: row.mortgaged, buildings: row.buildings, locked: problem };
     }),
   }));
+}
+
+/** What a trade would lead to: each player's cash, and the colour sets they would newly have whole. */
+export interface TradeOutcome {
+  cash: Record<PlayerId, number>;
+  sets: Record<PlayerId, ColorGroup[]>;
+}
+
+/** The offer as it would turn out if it was accepted now, played by the engine on a copy; null when it can't be. */
+export function offerOutcome(state: GameState, offer: TradeOffer): TradeOutcome | null {
+  const done = applyAction(state, offer.to, { type: "acceptTrade", offerId: offer.id });
+  if (!done.ok) return null;
+  const sets = (game: GameState, id: PlayerId) =>
+    new Set(BOARD.flatMap((tile) => (tile.type === "property" && ownsWholeGroup(game, id, tile.index) ? [tile.group] : [])));
+  const outcome: TradeOutcome = { cash: {}, sets: {} };
+  for (const id of [offer.from, offer.to]) {
+    const before = sets(state, id);
+    outcome.cash[id] = getPlayer(done.state, id)!.cash;
+    outcome.sets[id] = [...sets(done.state, id)].filter((group) => !before.has(group));
+  }
+  return outcome;
+}
+
+/** The same for a draft: it is sent on a copy of the game, then accepted. Null while it can't be sent. */
+export function draftOutcome(state: GameState, fromId: PlayerId, draft: TradeDraft, answering?: number): TradeOutcome | null {
+  const sent = applyAction(state, fromId, offerAction(draft, answering));
+  const offer = sent.ok ? sent.state.offers.at(-1) : undefined;
+  return sent.ok && offer ? offerOutcome(sent.state, offer) : null;
+}
+
+/** Whether this one tile would give `playerId` a whole colour set they don't have yet. */
+export function wouldComplete(state: GameState, playerId: PlayerId, tileIndex: number): boolean {
+  const tile = BOARD[tileIndex];
+  const property = state.properties[tileIndex];
+  if (!tile || !isOwnable(tile) || !property || property.owner === playerId) return false;
+  return ownsWholeGroup({ ...state, properties: { ...state.properties, [tileIndex]: { ...property, owner: playerId } } }, playerId, tileIndex);
 }
 
 /** "Ann gives Mudbrook and $30 and gets nothing". */

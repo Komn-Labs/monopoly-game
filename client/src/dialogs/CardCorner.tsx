@@ -13,10 +13,10 @@ export function CardPlayer({ look, player, children }: { look: Look; player?: Pl
   );
 }
 
-/** At the top right: closes the card. */
-export function CardClose({ onClose }: { onClose: () => void }) {
+/** At the top right: closes the card. `focus`: it has the keyboard when the card opens. */
+export function CardClose({ onClose, focus = true }: { onClose: () => void; focus?: boolean }) {
   return (
-    <button type="button" className="card-close" aria-label="Close" title="Close" autoFocus onClick={onClose}>
+    <button type="button" className="card-close" aria-label="Close" title="Close" autoFocus={focus} onClick={onClose}>
       <svg viewBox="0 0 24 24" aria-hidden>
         <path d="M6 6l12 12M18 6L6 18" />
       </svg>

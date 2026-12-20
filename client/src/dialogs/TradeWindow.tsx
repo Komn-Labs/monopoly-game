@@ -1,0 +1,130 @@
+/**
+ * The parts of the two trade windows in a theme with pictures (the owner's
+ * picture, 20 December 2026): the one that builds an offer (TradeDialog) and
+ * the one that answers it (OfferDialog). Two sides next to each other, always
+ * "You give" and "You receive" for the player using it. Only drawing: what is
+ * allowed and what a trade leads to is in tradeInfo.ts, from the engine.
+ */
+import type { CSSProperties, ReactNode, Ref } from "react";
+import { BOARD, isOwnable, type Player } from "@game/shared";
+import { PlayerPortrait } from "../board/PlayerToken.js";
+import { formatMoney } from "../game/format.js";
+import type { Look } from "../themes/look.js";
+import { CardClose } from "./CardCorner.js";
+
+interface TradeWindowProps {
+  title: string;
+  titleId: string;
+  onClose: () => void;
+  box?: Ref<HTMLDivElement>;
+  children: ReactNode;
+}
+
+/** The window itself: over the board, with its title between two gold lines and Close at the top right. */
+export function TradeWindow({ title, titleId, onClose, box, children }: TradeWindowProps) {
+  return (
+    <div className="dialog-backdrop deal-backdrop">
+      <div className="dialog deal" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} ref={box}>
+        <h2 className="deal__title" id={titleId}>
+          {title}
+        </h2>
+        <CardClose onClose={onClose} focus={false} />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+interface TradePlayerProps {
+  look: Look;
+  player: Player;
+  you: boolean;
+  /** Their cash once the trade is made; null when it can't be made as it is. */
+  cashAfter: number | null;
+  /** Beside their name: the other players to trade with. */
+  children?: ReactNode;
+}
+
+/** One of the two players: portrait, name and cash, and what is left after the trade. */
+export function TradePlayer({ look, player, you, cashAfter, children }: TradePlayerProps) {
+  return (
+    <div className="deal__player">
+      <PlayerPortrait look={look} color={player.color} />
+      <div className="deal__who">
+        <strong className="deal__name">
+          {player.name}
+          {you && " (You)"}
+        </strong>
+        <span className="deal__cash-now">
+          {formatMoney(player.cash)}{" "}
+          {cashAfter === null || cashAfter === player.cash ? (
+            "available"
+          ) : (
+            <>
+              → <b className={cashAfter > player.cash ? "deal__more" : "deal__less"}>{formatMoney(cashAfter)}</b> after
+            </>
+          )}
+        </span>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** The two arrows between the sides. */
+export const TradeSwap = ({ look, ring = false }: { look: Look; ring?: boolean }) => (
+  <span className={`deal__swap ${ring ? "deal__swap--ring" : ""}`} aria-hidden>
+    {look.icon("swap")}
+  </span>
+);
+
+/** The colour on a tile's line: its set's, or one for all stations and one for both utilities. */
+export function tileColor(look: Look, tileIndex: number): string {
+  const tile = BOARD[tileIndex]!;
+  if (tile.type === "property") return look.sets[tile.group];
+  return tile.type === "station" ? "#6fdcc0" : "#f2c65c";
+}
+
+interface TradeTileLineProps {
+  look: Look;
+  tileIndex: number;
+  mortgaged: boolean;
+  /** It would give the player who gets it a whole colour set. */
+  completes: boolean;
+  /** At the end of the line: the tick, or nothing. */
+  children?: ReactNode;
+}
+
+/** What is on a tile's line: its colour, its icon, its name and its price. */
+export function TradeTileLine({ look, tileIndex, mortgaged, completes, children }: TradeTileLineProps) {
+  const tile = BOARD[tileIndex]!;
+  return (
+    <>
+      <span className="deal__bar" style={{ background: tileColor(look, tileIndex) }} aria-hidden />
+      {look.icon(tile, "deal__icon")}
+      <span className="deal__place">{tile.name}</span>
+      {completes && <span className="deal__star">{look.icon("star")}</span>}
+      {mortgaged ? <span className="deal__mortgaged">Mortgaged</span> : isOwnable(tile) && <span className="deal__price">{formatMoney(tile.price)}</span>}
+      {children}
+    </>
+  );
+}
+
+/** One side of the trade, under its green heading. */
+export function TradeHalf({ title, color, children }: { title: string; color: string; children: ReactNode }) {
+  return (
+    <section className="deal__half" aria-label={title} style={{ "--player-color": color } as CSSProperties}>
+      <h3 className="deal__band">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** "★ Completes your orange set". */
+export function SetLine({ look, children }: { look: Look; children: ReactNode }) {
+  return (
+    <span className="deal__set">
+      {look.icon("star")} {children}
+    </span>
+  );
+}
