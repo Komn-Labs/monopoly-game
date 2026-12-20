@@ -544,7 +544,6 @@ export function useOnlineGame(): OnlineGame {
     van: playback.van,
     travel: playback.travel,
     effects: playback.effects,
-    dismissCard: playback.dismissCard,
     news: playback.news,
     dismissNews: playback.dismissNews,
     act,

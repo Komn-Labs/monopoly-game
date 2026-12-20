@@ -313,6 +313,8 @@ simulation test checks this after every action.
 | `usePlayback.ts` | Plays each move's events on the view, one move after another (dice, hops, van, cards, log, sounds, trade news, celebration); used by both games |
 | `sounds.ts` | What each sound is made of, and `soundOf`: the sound of an event on the screen of `me`, or none. `Spacing` puts the events of one moment one after another |
 | `sound.ts` | Plays them with Web Audio (no sound files), the dice knocks and the siren; Sound on/off |
+| `playMove.ts` | Plays one move on a `Stage` (the screen, or a pretend one in tests): dice, the way to the tile, van, cards, and each event's change |
+| `timeline.ts` | `Timeline`: waits that end at moments worked out beforehand |
 | `gamePlaying.ts` | `GamePlaying`, what the game screen needs from either game (`me`, `state`, `view`, `act`, …) |
 | `eventQueue.ts` | Pure helpers: `applyEventToView` (one event onto the view), `hopPath`, `viewDifferences` |
 | `describeEvent.ts` | One log sentence per event (or none, e.g. a purchase's payment) |
@@ -404,10 +406,16 @@ words what stands on a tile for labels and tooltips.
   buttons in the tile details window; they come from `actionTiles` and their
   reasons from `actionRejection` (worded in `dialogs/manageInfo.ts`).
   `act` takes a turn action by name or a whole action.
-- **Cards pause playback.** After a `drewCard` event the hook shows the card
-  (`card`, `dismissCard`) and waits (`game/pause.ts`: OK, Escape or
-  `CARD_MS`) before playing the events after it, so the card is read before
-  its effect.
+- **Cards pause playback.** After a `drewCard` event the card is shown (`card`)
+  for `CARD_MS` before the events after it play, so it is read before its effect.
+  In a theme with pictures a flat tax is a card too, shown before it is paid. No
+  player can close one sooner.
+- **The same time on every screen.** How long a move takes depends only on the
+  move and the theme (`game/playMove.ts`): the dice take their time and their
+  tumble from the game's random state after the move (`showRandom`), and with
+  reduced motion everything waits as long without moving. Waits are kept against
+  a clock (`game/timeline.ts`), so a slow page catches up instead of falling behind.
+  Never make a wait there depend on the browser, the player or `Math.random()`.
 - **The auction countdown.** While the stage is `auction` the hook runs a timer
   (`AUCTION_MS`, 10 s) keyed on the stage's highest bid and bidder: each new
   bid restarts it, and when it ends the hook sends `closeAuction`. The engine

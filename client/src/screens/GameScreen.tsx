@@ -40,7 +40,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const connected = useServerConnected();
   // A theme with pictures has the name in the columns; General has it in the middle of the board.
   const look = useLook();
-  const { state, view, dice, rolling, tumble, busy, error, seed, card, van, effects, dismissCard, news, dismissNews } = game;
+  const { state, view, dice, rolling, tumble, busy, error, seed, card, van, effects, news, dismissNews } = game;
   const { me, act, leaveGame, endCelebration, looking, lookAt } = game;
   // Whether this screen plays the player whose turn it is (on one screen, always).
   const myTurn = actsAs(me, getCurrentPlayer(state).id);
@@ -277,14 +277,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         )}
 
         {card && (
-          <CardPopup
-            card={card}
-            view={view}
-            autoMs={CARD_MS}
-            me={me}
-            onDismiss={dismissCard}
-            escapeCloses={detailsTile === null}
-          />
+          <CardPopup card={card} view={view} autoMs={CARD_MS} />
         )}
 
         {detailsTile !== null && (

@@ -77,11 +77,13 @@ export function planTrip(from: number, steps: number): Leg[] {
   return legs;
 }
 
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 /** Plays a trip: shows each leg and waits for it. Returns false if it was stopped on the way. */
-export async function playTrip(legs: readonly Leg[], show: (leg: Leg) => void, stopped: () => boolean): Promise<boolean> {
+export async function playTrip(legs: readonly Leg[], show: (leg: Leg) => void, stopped: () => boolean, wait: (ms: number) => Promise<void> = sleep): Promise<boolean> {
   for (const leg of legs) {
     show(leg);
-    await new Promise((resolve) => setTimeout(resolve, leg.ms));
+    await wait(leg.ms);
     if (stopped()) return false;
   }
   return true;

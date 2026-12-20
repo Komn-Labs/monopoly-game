@@ -92,7 +92,9 @@ about the look, the design is right.
   While one player decides, the others see the same card with "Ann is deciding" and
   nothing to press. After buying it closes, and opens again only with a click. Who holds the rest
   of the set isn't on the card: the owner's picture has no place for it.
-- From 11.5: picture cards for Surprise, Treasure and both taxes. Income Tax has a wider
+- 11.5: all of it but the card for rent (section 5). Cards open and close at the same time
+  for everyone, in every theme, and have no button. Picture cards for Surprise, Treasure and
+  both taxes; Luxury Tax opens its card for 5 seconds, then it is paid. Income Tax has a wider
   card of its own (the owner's picture, 20 December 2026): the harbour at night in gold with
   a glowing bill, "Which costs less?", and its two ways to pay at its foot. It never says
   how the percentage is worked out, or what it comes to. Clicking the tile shows the same
@@ -220,11 +222,12 @@ fixed here:
   its two ways to pay, but not how the percentage is worked out (the owner, 20 December
   2026; this replaces the design, which explained it). *Built.*
 - Landing on someone's property shows its card with "You pay $22". It closes by
-  itself after 3 seconds, at the same time for everyone.
+  itself after 3 seconds, at the same time for everyone. *Not built: see section 5.*
 - A test plays the same online move in two playbacks, one with reduced motion, and
   compares when each card opens and closes.
 - The turn clock counts this time as the player's own. Check that 90 seconds is
-  still enough after a roll, a move and a card.
+  still enough after a roll, a move and a card. *It is: the longest move of 2,000 tried
+  takes 16.5 seconds, and a vote to kick opens after 30.*
 
 ### 11.6 Trades, offers and questions
 
@@ -273,9 +276,12 @@ waiting room and the invite page, the row "New lobby, 16 December" replaces thes
 
 ## 5. To decide
 
-- **New behaviour, in which themes?** No OK button, the same times for everyone
-  (11.5) and our own question windows (11.6)
-  are about how the game plays, not how it looks. Proposed: the same in every theme.
+- **The card for paying rent.** On 16 December 2026 the owner wanted it open for 3 seconds;
+  on 20 December they said a property's card opens only when a player clicks it. Left out
+  until they say which.
+- **New behaviour, in which themes?** No OK button and the same times for everyone
+  (11.5) are built in every theme. Our own question windows (11.6)
+  are also about how the game plays, not how it looks. Proposed: the same in every theme.
 - **Pictures for the Surprise and Treasure cards.** Only 3 of the 32 have their own
   scene. Proposed: the others use one picture for each deck at first, and their own
   scenes can be drawn later without changing code.
