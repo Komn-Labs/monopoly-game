@@ -5,8 +5,11 @@
  * components ask `useLook()` for them. Nothing here knows any rules.
  */
 import type { ReactElement } from "react";
-import type { ColorGroup, Tile } from "@game/shared";
+import type { ColorGroup, Tile, TileActionType } from "@game/shared";
 import type { TokenName } from "../board/PlayerToken.js";
+
+/** What else has an icon: the buildings, an auction, and what a player does with a place of their own. */
+export type LookIcon = "house" | "hotel" | "auction" | TileActionType;
 
 export interface Look {
   /** The round coin for a piece: whole, and the empty coin with the character that jumps out of it on its turn. */
@@ -15,12 +18,12 @@ export interface Look {
   figure: (piece: TokenName) => string;
   /** A piece with legs: its sheet of motions (dog/motions.ts), which it uses on the board instead of `figure`. Undefined for a piece without one. */
   motions: (piece: TokenName) => string | undefined;
-  /** The icon of a tile, a building or an auction, in the colour of the text around it. */
-  icon: (what: Tile | "house" | "hotel" | "auction", className?: string) => ReactElement;
+  /** The icon of a tile, a building or something to do, in the colour of the text around it. */
+  icon: (what: Tile | LookIcon, className?: string) => ReactElement;
   /** The sets' colours. */
   sets: Readonly<Record<ColorGroup, string>>;
-  /** Everything on a tile's card but its words (dialogs/PictureCard.tsx). `foot`: the card with room for buttons at its foot. */
-  cardArt: (tile: Tile, foot?: boolean) => ReactElement;
+  /** Everything on a tile's card but its words (dialogs/PictureCard.tsx). `foot`: how much room it has for buttons at its foot, in units of the card (436 wide); none when left out. */
+  cardArt: (tile: Tile, foot?: number) => ReactElement;
   /** The middle of the board. */
   centre: string;
 }

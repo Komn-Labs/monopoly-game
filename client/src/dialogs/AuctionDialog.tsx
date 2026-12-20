@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { GameState, PlayerId } from "@game/shared";
-import { useSetColors } from "../themes/ThemeRoot.js";
+import { useLook, useSetColors } from "../themes/ThemeRoot.js";
 import { PlayerToken } from "../board/PlayerToken.js";
 import { TileGlyph } from "../board/TileIcons.js";
 import { formatMoney } from "../game/format.js";
 import { auctionStatus, cannotBid, defaultBidder, nextBidder, quickBids } from "./auctionInfo.js";
+import { CardPlayer } from "./CardCorner.js";
+import { PlaceCard } from "./PlaceCard.js";
 import { TileCard } from "./TileCard.js";
 import type { Viewer } from "../game/viewer.js";
 
@@ -62,6 +64,7 @@ export function AuctionDialog({ state, me = null, busy, countdownMs, onBid }: Au
   }, [highBid]);
 
   const setColors = useSetColors();
+  const look = useLook();
   if (!status) return null;
   const { tile, minimum } = status;
 
@@ -74,6 +77,93 @@ export function AuctionDialog({ state, me = null, busy, countdownMs, onBid }: Au
   const stuck = !bidder ? "Nobody can bid any more" : bids.every((bid) => bid.reason !== null) ? bids[0]?.reason : null;
   const groupColor = tile.type === "property" ? setColors[tile.group] : "#8a93a8";
   const icon = tile.type === "property" ? null : <TileGlyph tile={tile} />;
+
+  const bidButtons = bids.map((bid) => (
+    <button
+      key={bid.label}
+      className="auction__bid"
+      style={{ background: bidder?.color }}
+      disabled={busy || bid.reason !== null}
+      title={bid.reason ?? `${bidder?.name} bids ${formatMoney(bid.amount)}`}
+      aria-label={`${bidder?.name} bids ${formatMoney(bid.amount)}`}
+      onClick={() => bidder && onBid(bidder.id, bid.amount)}
+    >
+      <span className="auction__bid-total">{formatMoney(bid.amount)}</span>
+      <span className="auction__bid-raise">{bid.label}</span>
+    </button>
+  ));
+
+  // A theme with pictures: one card. Who is in front and the time left are on its picture, the bid over its price, the bids at its foot.
+  if (look) {
+    return (
+      <div className="dialog-backdrop">
+        <div className="dialog dialog--card" role="dialog" aria-modal="true" aria-labelledby="auction-kicker auction-title">
+          <p className="spoken" id="auction-kicker">
+            Auction
+          </p>
+          <PlaceCard
+            tile={tile}
+            settings={state.settings}
+            titleId="auction-title"
+            currentRow={null}
+            mortgaged={false}
+            footHeight={112}
+            top={
+              <>
+                <CardPlayer look={look} player={leader}>
+                  No bids yet
+                </CardPlayer>
+                <span className="card-clock" role="timer" aria-live="off" aria-label={`Closing in ${secondsLeft} seconds`}>
+                  <svg key={round} viewBox="0 0 48 48" aria-hidden>
+                    <circle cx="24" cy="24" r="21" pathLength="100" style={{ animationDuration: `${countdownMs}ms` }} />
+                  </svg>
+                  {secondsLeft}
+                </span>
+              </>
+            }
+            lead={{
+              label: (
+                <>
+                  {look.icon("auction")} {leader ? "Highest bid" : "First bid from"}
+                </>
+              ),
+              value: (
+                <>
+                  {raise > 0 && (
+                    <span className="auction__raise" key={`raise-${round}`}>
+                      +{formatMoney(raise)}
+                    </span>
+                  )}
+                  <span className="place-card__bid" key={round}>
+                    {formatMoney(leader ? highBid : minimum)}
+                  </span>
+                </>
+              ),
+            }}
+            foot={
+              <div className="card-bids">
+                <p className="card-bids__turn">
+                  {stuck ? (
+                    <span>{stuck}</span>
+                  ) : (
+                    <span>
+                      <strong>{me === null ? `${bidder?.name}’s` : "Your"}</strong> bid
+                    </span>
+                  )}
+                  {afterBidder && afterBidder !== bidderId && (
+                    <button className="link-button" disabled={busy} onClick={() => setPicked(afterBidder)}>
+                      Pass ›
+                    </button>
+                  )}
+                </p>
+                {bidButtons}
+              </div>
+            }
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="dialog-backdrop">
@@ -133,22 +223,7 @@ export function AuctionDialog({ state, me = null, busy, countdownMs, onBid }: Au
               </p>
             )}
 
-            <div className="auction__bids">
-              {bids.map((bid) => (
-                <button
-                  key={bid.label}
-                  className="auction__bid"
-                  style={{ background: bidder?.color }}
-                  disabled={busy || bid.reason !== null}
-                  title={bid.reason ?? `${bidder?.name} bids ${formatMoney(bid.amount)}`}
-                  aria-label={`${bidder?.name} bids ${formatMoney(bid.amount)}`}
-                  onClick={() => bidder && onBid(bidder.id, bid.amount)}
-                >
-                  <span className="auction__bid-total">{formatMoney(bid.amount)}</span>
-                  <span className="auction__bid-raise">{bid.label}</span>
-                </button>
-              ))}
-            </div>
+            <div className="auction__bids">{bidButtons}</div>
             {stuck && (
               <p className="dialog__reason" role="note">
                 {stuck}

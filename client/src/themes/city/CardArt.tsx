@@ -23,21 +23,21 @@ export function cardFrame(tile: Tile): string {
 }
 
 /**
- * The frame is drawn 704 high. A card with buttons at its foot (732 high) is
- * made of four strips of it, so its corners and gold edges keep their shape:
- * less of the picture's window, and more of the paper. `from` and `tall` are
- * on the drawing, `top` and `high` on the card.
+ * The frame is drawn 704 high. A card with buttons at its foot is made of four
+ * strips of it, so its corners and gold edges keep their shape: less of the
+ * picture's window, and more of the paper. `from` and `tall` are on the
+ * drawing, `top` and `high` on the card.
  */
-const STRIPS = [
+const strips = (foot: number) => [
   { from: 0, tall: 120, top: 0, high: 120 },
   { from: 160, tall: 440, top: 120, high: 440 },
-  { from: 600, tall: 40, top: 560, high: 108 },
-  { from: 640, tall: 64, top: 668, high: 64 },
+  { from: 600, tall: 40, top: 560, high: foot + 4 },
+  { from: 640, tall: 64, top: foot + 564, high: 64 },
 ];
 
-function FootFrame({ url }: { url: string }) {
+function FootFrame({ url, foot }: { url: string; foot: number }) {
   const units = (n: number) => `calc(${n} * var(--c))`;
-  return STRIPS.map(({ from, tall, top, high }, i) => {
+  return strips(foot).map(({ from, tall, top, high }, i) => {
     const stretch = high / tall;
     return (
       <span
@@ -46,7 +46,7 @@ function FootFrame({ url }: { url: string }) {
         style={{
           top: units(top),
           // One unit over the next strip, so no line shows between them.
-          height: units(high + (i < STRIPS.length - 1 ? 1 : 0)),
+          height: units(high + (i < 3 ? 1 : 0)),
           backgroundImage: `url("${url}")`,
           backgroundSize: `100% ${units(704 * stretch)}`,
           backgroundPosition: `0 ${units(-from * stretch)}`,
@@ -57,13 +57,13 @@ function FootFrame({ url }: { url: string }) {
 }
 
 /** Everything on a card but its words: the picture, the gold frame, and the tile's icon in a gold ring. */
-export function CardArt({ tile, foot = false }: { tile: Tile; foot?: boolean }) {
+export function CardArt({ tile, foot }: { tile: Tile; foot?: number }) {
   const glow = tile.type === "property" ? SET_COLORS[tile.group] : (GLOWS[tile.type] ?? "#c98a6a");
   return (
     <div className="card-art" aria-hidden>
       <div className="card-art__picture">
         <Dusk icon={iconName(tile)} glow={glow} seed={tile.index + 3} />
-        {foot ? <FootFrame url={cardFrame(tile)} /> : <img className="card-art__frame" src={cardFrame(tile)} alt="" draggable={false} />}
+        {foot ? <FootFrame url={cardFrame(tile)} foot={foot} /> : <img className="card-art__frame" src={cardFrame(tile)} alt="" draggable={false} />}
       </div>
       <span className="card-art__badge">
         <CityIcon name={iconName(tile)} />
