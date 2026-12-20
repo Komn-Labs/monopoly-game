@@ -433,9 +433,14 @@ words what stands on a tile for labels and tooltips.
   player on turn owes, the action bar says what to do and shows the turn
   buttons their debt holds back, faded (`blockedByDebt`: what the engine would
   offer with no debts). They stay pressable (`aria-disabled`): pressing one, or
-  Space, plays nothing and flashes the money. "Declare bankruptcy" is a link
-  under the buttons that asks first (`bankruptcyQuestion`); owing a player, it
-  is faded until allowed and shows the engine's reason.
+  Space, plays nothing and flashes the money. "Declare bankruptcy" stands
+  over the players (`panels/GameMenu.tsx`) and asks first (`bankruptcyQuestion`).
+  While it isn't allowed (someone else's turn, or owing a player with something
+  left to sell) it is faded, and pressing it says why.
+- **The way out of a game** (`wayOut` in `game/turnText.ts`): Declare bankruptcy
+  while the player is in the game, Leave game only after it, Stop watching for a
+  watcher, and New game too on one screen. Anyone else leaves by closing the page,
+  and the turn clock deals with it.
 - **The end of a game.** Once the last move has played, `GameScreen` shows
   `ResultsScreen` in place of the board; "Look at the board" brings the board
   back with a "Show results" button. `celebrate` (and the tune) is set only

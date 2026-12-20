@@ -314,7 +314,7 @@ player is left, that player wins.
 
 | Case | What happens |
 | --- | --- |
-| Presses "Leave game" | Removed at once. |
+| Presses "Leave game" | Removed at once. The button shows only once the player is out of the game (11.3); before that they declare bankruptcy, or close the page. |
 | Closes the tab, refreshes or loses connection | Counts as a connection problem (a browser can't tell a closed tab from a lost connection), so the wait below applies. |
 | Not playing on their own turn | At 30 s the **Kick** button appears for the others. Everyone else must agree. |
 | Connection lost | The player has 30 s to return. Another player may press **+1 minute**. |
@@ -613,14 +613,15 @@ The same way as at any other time:
 | Sell a house or hotel | Click the property, then Sell |
 | Mortgage | Click the property, then Mortgage |
 | Sell a property to a player | The Trade button on that player's card |
-| Declare bankruptcy | The button under the action buttons |
+| Declare bankruptcy | The button over the players |
 
 The bank does **not** buy properties back. When the money is raised it pays the
 debt at once and the faded buttons work again.
 
 ### Declare bankruptcy
 
-- Visible on the debtor's turn even before it is allowed, then **faded**.
+- Always in sight for a player still in the game; **faded** while it isn't allowed
+  (another player's turn, or a debt to a player with something left to sell).
 - Pressing it too early shows the engine's reason, for example "You owe Blue:
   sell your houses and mortgage your tiles first".
 - When allowed, it asks "are you sure?" first, as now.

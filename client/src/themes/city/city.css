@@ -407,19 +407,144 @@
   color: var(--ink);
 }
 
-:root[data-theme="city"] .game .board__title {
-  font-size: 2em;
+/* The middle of the board: whose turn, the dice, one big button, and what to do. The skyline stays clear under them. */
+:root[data-theme="city"] .game .board__center {
+  padding: 0 4em 8em;
+  gap: 1.6em;
 }
 
 :root[data-theme="city"] .turn {
   gap: 0.6em;
-  margin-top: 0.6em;
-  font-size: 2.4em;
+  font-size: 4.2em;
+  line-height: 1.05;
 }
 
 :root[data-theme="city"] .turn > .turn__dot {
-  width: 2.1em;
-  height: 2.1em;
+  width: 1.9em;
+  height: 1.9em;
+}
+
+:root[data-theme="city"] .game .dice {
+  margin: 0.3em 0 0.2em;
+  font-size: 1.5em;
+}
+
+:root[data-theme="city"] .game .action-bar {
+  gap: 1.5em;
+  min-height: 11em;
+}
+
+:root[data-theme="city"] .game .action-bar .roll-button {
+  min-height: max(44px, 2.4em);
+  padding: 0 1.15em;
+  font-size: 2.4em;
+}
+
+:root[data-theme="city"] .game .shortcut {
+  font-size: 0.5em;
+  border-color: rgb(255 255 255 / 0.55);
+}
+
+:root[data-theme="city"] .game .next-step {
+  max-width: 25em;
+  font-size: max(14px, 1.75em);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+:root[data-theme="city"] .game .next-step--owing {
+  padding: 0.8em 1.2em;
+  border-radius: 0.8em;
+  color: #ffc2bb;
+  background: var(--paper);
+}
+
+/* In jail the heading says so: what is left is the choices, the first one the main button. */
+:root[data-theme="city"] .game .jail-panel {
+  padding: 0;
+  gap: 1.5em;
+  border: 0;
+  background: none;
+}
+
+:root[data-theme="city"] .game .jail-panel__title {
+  display: none;
+}
+
+:root[data-theme="city"] .game .jail-panel__prompt {
+  order: 1;
+  max-width: 25em;
+  font-size: max(14px, 1.75em);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+:root[data-theme="city"] .game .jail-panel__reason {
+  order: 2;
+  font-size: max(14px, 1.4em);
+}
+
+:root[data-theme="city"] .game .jail-panel .roll-button + .roll-button {
+  color: var(--ink);
+  background: var(--sand-dark) !important;
+  box-shadow: 0 0.25em 0 var(--edge);
+}
+
+/* Taken out of the game: why, and whether to stay and watch. */
+:root[data-theme="city"] .removed {
+  max-width: 30rem;
+  gap: 14px;
+  padding: 0 24px;
+  font-size: 1.06rem;
+  line-height: 1.45;
+}
+
+:root[data-theme="city"] .removed :is(h2, p) {
+  margin: 0;
+}
+
+:root[data-theme="city"] .removed h2 {
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+:root[data-theme="city"] .removed__ways {
+  margin-top: 8px;
+}
+
+:root[data-theme="city"] .removed__ways > button {
+  min-height: 48px;
+  padding: 0 22px;
+  font-size: 1.1rem;
+}
+
+/* The connection is lost: across the top of the middle, and in sight until it is back. */
+:root[data-theme="city"] .game .banner {
+  position: absolute;
+  z-index: 11;
+  inset: 14px 14px auto;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  margin: 0;
+  padding: 10px 10px 10px 18px;
+  border: 0;
+  border-radius: 16px;
+  font-size: 1rem;
+  text-align: left;
+  color: var(--page);
+  background: var(--brass);
+}
+
+/* The rest moves down out of its way. */
+:root[data-theme="city"] .game .board__center:has(> .banner) {
+  padding-top: 9em;
+}
+
+:root[data-theme="city"] .game .banner .secondary-button {
+  flex: none;
+  font-size: 1rem;
+  min-height: 44px;
+  padding: 0 14px;
 }
 
 /*
@@ -521,75 +646,224 @@
 
 /* ---------- The panels beside the board ---------- */
 
-:root[data-theme="city"] .player {
-  border-left: 0;
-  border-radius: 18px;
+:root[data-theme="city"] .game {
+  --chat: clamp(15.5rem, 17vw, 20rem);
+  --side: clamp(20rem, 22vw, 25rem);
+  gap: 18px;
+}
+
+:root[data-theme="city"] .game .board {
+  width: min(var(--stage), 100vw - var(--side) - 18px - 4vmin);
+}
+
+:root[data-theme="city"] .game--chat .board {
+  width: min(var(--stage), 100vw - var(--chat) - var(--side) - 36px - 4vmin);
+}
+
+:root[data-theme="city"] .side {
+  width: var(--side);
+  gap: 12px;
+}
+
+:root[data-theme="city"] .chat-column {
+  width: var(--chat);
+  gap: 10px;
+}
+
+:root[data-theme="city"] .game-menu__title {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-family: var(--heading);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+:root[data-theme="city"] .game-menu__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+:root[data-theme="city"] .game-menu__buttons {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+:root[data-theme="city"] .game-menu .link-button {
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--ink);
+  border-radius: 12px;
+}
+
+:root[data-theme="city"] .game-menu .link-button:hover:not([aria-disabled="true"]) {
   background: var(--sand-light);
 }
 
+:root[data-theme="city"] .game-menu .link-button:first-child {
+  margin-left: -10px;
+}
+
+:root[data-theme="city"] .game-menu .game-menu__out {
+  border: 2px solid #8d7690;
+}
+
+:root[data-theme="city"] .game-menu__why {
+  margin-top: 8px;
+  padding: 10px 14px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  background: var(--sand);
+  border-radius: 12px;
+}
+
+:root[data-theme="city"] .players {
+  gap: 10px;
+}
+
+/* The coin, with the name over the money beside it; then Turn or Trade at the end of the same row. */
 :root[data-theme="city"] .player {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 0.6rem;
-  padding: 0.55rem 0.7rem;
-}
-
-/* The coin, with the name over the money beside it; Trade at the end of the same row. */
-:root[data-theme="city"] .player__head {
-  flex: 1 1 0;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: auto auto auto 1fr;
-  gap: 0 0.5rem;
-  justify-items: start;
-}
-
-:root[data-theme="city"] .player__token {
-  grid-row: 1 / 3;
-}
-
-:root[data-theme="city"] .player__name {
-  max-width: 100%;
-}
-
-:root[data-theme="city"] .player__head > .player__cash {
-  grid-row: 2;
-  grid-column: 2 / -1;
-  margin-left: 0;
-}
-
-:root[data-theme="city"] .player__trade {
-  order: 1;
-  margin-top: 0;
-  padding: 0.5rem 0.8rem;
-  background: var(--sand-dark);
-}
-
-:root[data-theme="city"] .player > :is(.player__away, .player__kick, .player__badges) {
-  order: 2;
-  flex: 1 1 100%;
-  margin-top: 0;
+  gap: 8px;
+  padding: 10px 10px 10px 12px;
+  border-left: 0;
+  border-radius: 18px;
+  background: var(--sand-light);
 }
 
 :root[data-theme="city"] .player--current {
   background: var(--sand);
 }
 
+:root[data-theme="city"] .player__head {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto fit-content(100%) auto auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  justify-items: start;
+}
+
 :root[data-theme="city"] .player__token {
-  width: 2.6rem;
-  height: 2.6rem;
+  grid-row: 1 / 3;
+  width: 46px;
+  height: 46px;
+}
+
+:root[data-theme="city"] .player__name {
+  grid-row: 1;
+  grid-column: 2;
+  max-width: 100%;
+}
+
+:root[data-theme="city"] :is(.player__you, .player__connection) {
+  grid-row: 1;
+}
+
+:root[data-theme="city"] .player__you {
+  font-size: 0.875rem;
+  opacity: 1;
+  color: var(--ink-soft);
+}
+
+:root[data-theme="city"] .player__head > .player__cash {
+  grid-row: 2;
+  grid-column: 2 / -1;
+  margin-left: 0;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+:root[data-theme="city"] .player__cash .cash-change {
+  right: auto;
+  left: 100%;
+  margin: 0 0 0 0.4rem;
+  font-size: 0.95rem;
 }
 
 :root[data-theme="city"] .player__turn {
+  grid-row: 1 / 3;
+  grid-column: 5;
+  justify-self: end;
+  padding: 5px 11px;
+  font-size: 0.875rem;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--paper);
   background: var(--ink);
   border-radius: 10px;
 }
 
-:root[data-theme="city"] .player__cash {
-  font-size: 1.3rem;
-  letter-spacing: -0.02em;
+:root[data-theme="city"] .player__trade {
+  order: 1;
+  min-height: 44px;
+  margin-top: 0;
+  padding: 0 12px;
+  font-size: 0.95rem;
+  background: var(--sand-dark);
+}
+
+/* What is going on with them, in a strip under the row: jail, a debt, a lost connection, a vote. */
+:root[data-theme="city"] .player > :is(.player__away, .player__kick, .player__badges) {
+  order: 2;
+  flex: 1 1 100%;
+  box-sizing: border-box;
+  min-height: 32px;
+  margin-top: 0;
+  padding: 6px 6px 6px 12px;
+  align-items: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  background: var(--window);
+  border-radius: 10px;
+}
+
+:root[data-theme="city"] .player > :is(.player__away, .player__kick) {
+  justify-content: space-between;
+}
+
+:root[data-theme="city"] .player__kick {
+  flex-wrap: nowrap;
+  color: var(--ink);
+}
+
+:root[data-theme="city"] .player__badges {
+  gap: 2px 0;
+}
+
+:root[data-theme="city"] .player__badges .badge {
+  padding: 0;
+  font-size: inherit;
+  color: var(--ink);
+  background: none;
+}
+
+:root[data-theme="city"] .player__badges .badge + .badge::before {
+  content: "·";
+  margin: 0 0.5em;
+}
+
+:root[data-theme="city"] .player__extend {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  font-weight: 700;
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  border-radius: 10px;
 }
 
 :root[data-theme="city"] :is(.chat, .props, .offers, .game-log, .results__card) {
@@ -602,62 +876,222 @@
   color: var(--ink);
 }
 
-:root[data-theme="city"]
-  :is(.props__help, .props__empty, .chat__empty, .chat__time, .chat__count, .online__note, .results__note, .auction__label, .auction__kicker, .auction__seconds, .auction__none, .trade__hint, .trade__has, .trade__none, .trade__heading, .offers__waiting, .tile-controls__hint) {
-  color: var(--ink-soft);
+/* ---------- The chat beside the board ---------- */
+
+:root[data-theme="city"] .chat-column .chat {
+  gap: 12px;
+  padding: 14px;
+  font-size: 1rem;
+}
+
+:root[data-theme="city"] .chat__title {
+  margin: 0;
+  font-size: 1.06rem;
+}
+
+:root[data-theme="city"] .chat-column .chat__messages {
+  gap: 14px;
+}
+
+:root[data-theme="city"] .chat-column .chat__line {
+  display: grid;
+  grid-template-columns: 34px auto minmax(0, 1fr);
+  column-gap: 10px;
+}
+
+:root[data-theme="city"] .chat-column :is(.chat__piece, .chat__dot) {
+  grid-row: 1 / 3;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+}
+
+:root[data-theme="city"] .chat-column .chat__time {
+  align-self: center;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+:root[data-theme="city"] .chat-column :is(.chat__text, .chat__voice) {
+  grid-column: 2 / -1;
+  line-height: 1.4;
+}
+
+:root[data-theme="city"] .chat-column .chat__voice .chat__text {
+  display: block;
+}
+
+/* The box to write in has a line of its own; the microphone and Send stand under it. */
+:root[data-theme="city"] .chat-column .chat__form {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:root[data-theme="city"] .chat-column .chat__input {
+  order: -1;
+  flex: 1 1 100%;
+  height: 48px;
+  padding: 0 14px;
+}
+
+:root[data-theme="city"] .chat-column .chat__form :is(.chat__mic, .chat__send) {
+  flex: 0 0 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+:root[data-theme="city"] .chat-column .chat__form .chat__send {
+  flex: 1 1 auto;
+}
+
+/* ---------- The offers and the properties ---------- */
+
+:root[data-theme="city"] :is(.offers, .props) {
+  margin: 0 4px;
+}
+
+:root[data-theme="city"] .offers {
+  padding: 12px 14px;
+}
+
+:root[data-theme="city"] .offers__title {
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--brass);
+}
+
+:root[data-theme="city"] .offers__item {
+  padding: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  border-left: 0;
+  border-radius: 0;
+  background: none;
+}
+
+:root[data-theme="city"] .offers__item + .offers__item {
+  padding-top: 10px;
+  border-top: 1px solid #4a3355;
+}
+
+:root[data-theme="city"] .offers__waiting {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+:root[data-theme="city"] .offers__button {
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+:root[data-theme="city"] .offers__news {
+  font-size: 0.9rem;
+}
+
+:root[data-theme="city"] .props__title {
+  padding: 14px 14px 2px;
+  font-size: 1.06rem;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 :root[data-theme="city"] .props__help {
-  border-bottom-color: #4a3355;
+  padding: 0 14px 10px;
+  font-size: 0.875rem;
+  border-bottom: 0;
+}
+
+:root[data-theme="city"] .props__sets {
+  padding: 2px 14px 14px;
+}
+
+:root[data-theme="city"] .props__set {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+:root[data-theme="city"] .props__set + .props__set {
+  margin-top: 10px;
+}
+
+:root[data-theme="city"] :is(.props__cards, .props__sets--loose) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 8px;
+}
+
+/* Tiles of sets that aren't whole yet follow each other, with no line for each set. */
+:root[data-theme="city"] .props__sets--loose :is(.props__set, .props__cards) {
+  display: contents;
+}
+
+:root[data-theme="city"] .props__more {
+  margin: 0;
+  padding: 0 14px 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+:root[data-theme="city"] .props__empty {
+  padding: 6px 14px 14px;
+  font-size: 0.95rem;
+}
+
+:root[data-theme="city"]
+  :is(.props__help, .props__empty, .chat__empty, .chat__time, .chat__count, .online__note, .results__note, .auction__label, .auction__kicker, .auction__seconds, .auction__none, .trade__hint, .trade__has, .trade__none, .trade__heading, .offers__waiting, .tile-controls__hint) {
+  color: var(--ink-soft);
 }
 
 :root[data-theme="city"] .chat__line--mine .chat__name {
   color: var(--brass);
 }
 
-:root[data-theme="city"] .props__set--full {
-  border-color: transparent;
-  background: var(--sand-light);
-}
-
 :root[data-theme="city"] .deed {
+  min-height: 78px;
   border: 0;
   border-radius: 12px;
   box-shadow: 0 3px 0 var(--edge);
 }
 
-:root[data-theme="city"] .deed:not([style]) .deed__band {
-  border-bottom: 0;
-  background: var(--sand-light);
+:root[data-theme="city"] .deed__name {
+  padding: 6px 4px;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
 }
 
 :root[data-theme="city"] .deed__band {
-  height: 0.7rem;
+  height: 14px;
 }
 
 :root[data-theme="city"] .deed:not([style]) .deed__band {
-  height: 1.2rem;
+  height: 30px;
+  font-size: 1.1rem;
+  border-bottom: 0;
+  background: var(--sand-dark);
 }
 
 :root[data-theme="city"] :is(.deed__house, .deed__hotel) {
   object-fit: contain;
 }
 
+/* "Build", across the foot of a card that can be built on. */
 :root[data-theme="city"] .deed__can-build {
+  position: static;
+  justify-content: center;
+  padding: 3px 0;
+  font-size: 0.82rem;
   color: #fff;
   background: var(--accent);
-  border-color: var(--accent);
-}
-
-:root[data-theme="city"] .offers__item {
-  color: var(--paper);
-  border-left: 0;
-  border-radius: 14px;
-  background: var(--ink);
-}
-
-:root[data-theme="city"] .offers__item .offers__waiting {
-  color: var(--sand);
+  border: 0;
+  border-radius: 0;
 }
 
 /* ---------- Windows: they fill the middle of the board and don't dim it ---------- */

@@ -11,6 +11,8 @@ interface ChatPanelProps {
   colorOf: (id: PlayerId) => string | undefined;
   /** As in the waiting room: the player's piece beside each message, and drawn pictures on the buttons. */
   drawn?: boolean;
+  /** A heading over the messages; the waiting room has its own. */
+  title?: string;
 }
 
 /** A message's time as the person reads it: hours and minutes. */
@@ -20,7 +22,7 @@ const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: "2-dig
  * The room's chat: the messages, oldest first, and a box to write in. Online
  * only. The text is shown as plain text (React escapes it), never as markup.
  */
-export function ChatPanel({ chat, colorOf, drawn = false }: ChatPanelProps) {
+export function ChatPanel({ chat, colorOf, drawn = false, title }: ChatPanelProps) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -53,6 +55,7 @@ export function ChatPanel({ chat, colorOf, drawn = false }: ChatPanelProps) {
 
   return (
     <section className="chat" aria-label="Chat">
+      {title && <h2 className="chat__title">{title}</h2>}
       <ol ref={list} className="chat__messages" role="log" aria-live="polite">
         {chat.messages.length === 0 && <li className="chat__empty">No messages yet</li>}
         {chat.messages.map((message) => (

@@ -5,6 +5,8 @@ interface JailControlsProps {
   /** The engine's state, with the current player in jail and about to roll. */
   state: GameState;
   available: TurnActionType[];
+  /** The connection is lost: nothing can be pressed. */
+  offline?: boolean;
   onAct: (type: TurnActionType) => void;
 }
 
@@ -13,7 +15,7 @@ interface JailControlsProps {
  * The buttons come from `available`; paying the fine stays visible when it
  * isn't allowed, with the engine's reason.
  */
-export function JailControls({ state, available, onAct }: JailControlsProps) {
+export function JailControls({ state, available, offline = false, onAct }: JailControlsProps) {
   const player = getCurrentPlayer(state);
   const canPay = available.includes("payJailFine");
   const whyNotPay = canPay ? null : actionRejection(state, player.id, { type: "payJailFine" })?.reason;
@@ -34,7 +36,7 @@ export function JailControls({ state, available, onAct }: JailControlsProps) {
               key={type}
               className="roll-button"
               style={{ background: player.color }}
-              disabled={!available.includes(type)}
+              disabled={offline || !available.includes(type)}
               onClick={() => onAct(type)}
             >
               {actionLabel(type, state)}

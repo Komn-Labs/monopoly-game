@@ -46,7 +46,7 @@ export interface GamePlaying {
   card: DrawnCard | null;
   /** The police van, while it fetches a player from the Go to Jail tile. */
   van: VanState | null;
-  /** Money in flight and tiles just bought, built on and so on. */
+  /** Tiles just bought, built on and so on. */
   effects: Effect[];
   dismissCard: () => void;
   /** How trade offers just ended, as sentences; cleared by a new offer or when the turn passes. */

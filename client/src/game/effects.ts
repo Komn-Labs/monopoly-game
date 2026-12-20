@@ -1,22 +1,15 @@
 /**
- * What an event looks like on screen, beyond the change it makes: money flying
- * from the payer to the receiver, and a short effect on a tile that is bought,
- * built on, mortgaged or drawn from. Pure: `usePlayback` shows each effect for
+ * What an event looks like on screen, beyond the change it makes: a short effect
+ * on a tile that is bought, built on, mortgaged or drawn from. Money has none
+ * (the owner, 18 December 2026): it would draw the eye away from the board. Pure: `usePlayback` shows each effect for
  * EFFECT_MS as it plays the event, so nothing replays after a refresh.
  */
-import type { Account, GameEvent, GameState } from "@game/shared";
+import type { GameEvent, GameState } from "@game/shared";
 
 /** How long an effect stays on screen. The animations in effects.css fit inside it. */
 export const EFFECT_MS = 1200;
 
 export type TileEffectKind = "bought" | "built" | "sold" | "mortgaged" | "unmortgaged" | "drew";
-
-export interface MoneyEffect {
-  kind: "money";
-  from: Account;
-  to: Account;
-  amount: number;
-}
 
 export interface TileEffect {
   kind: "tile";
@@ -24,7 +17,7 @@ export interface TileEffect {
   how: TileEffectKind;
 }
 
-export type EffectSpec = MoneyEffect | TileEffect;
+export type EffectSpec = TileEffect;
 /** An effect on screen: the id restarts its animation when the same thing happens again. */
 export type Effect = EffectSpec & { id: number };
 
@@ -33,8 +26,6 @@ const tile = (tileIndex: number, how: TileEffectKind): TileEffect => ({ kind: "t
 /** The effects of one event. `view` is the game as shown just before it. */
 export function effectsOf(event: GameEvent, view: GameState): EffectSpec[] {
   switch (event.type) {
-    case "payment":
-      return event.amount > 0 ? [{ kind: "money", from: event.from, to: event.to, amount: event.amount }] : [];
     case "bought":
     case "auctionWon":
       return [tile(event.tileIndex, "bought")];

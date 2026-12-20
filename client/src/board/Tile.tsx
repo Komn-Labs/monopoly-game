@@ -66,7 +66,6 @@ export function Tile({ tile, players, showTokens = true, currentPlayerId, owner,
       style={{ gridRow: row, gridColumn: col }}
       title={label}
       // Money paid into the Holiday pot flies here.
-      data-money={tile.type === "holiday" ? "pot" : undefined}
       {...button}
     >
       {tile.type === "jail" ? (
