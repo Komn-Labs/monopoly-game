@@ -1,0 +1,40 @@
+/* The dog on the board (Walker.tsx). What every piece has is in themes/city/city.css. */
+
+/* Its sheet has a row of frames for each motion (motions.ts). Still, it shows the row's last frame. */
+.piece__frames.dog {
+  --last: calc((var(--frames) - 1) / 7 * 100%);
+  background-size: 800% calc(var(--rows) * 100%);
+  background-position: var(--last) calc(var(--row) / (var(--rows) - 1) * 100%);
+}
+
+.dog--once {
+  animation: dog-frames var(--play-time) steps(var(--frames), jump-none);
+}
+
+.dog--loops {
+  animation: dog-frames var(--play-time) calc(var(--first-frame) / var(--frames) * -1 * var(--play-time)) steps(var(--frames), jump-none) infinite;
+}
+
+@keyframes dog-frames {
+  from { background-position-x: 0; }
+  to { background-position-x: var(--last); }
+}
+
+/* On its way it goes at one speed, from tile to tile without a stop. */
+.piece--travelling {
+  --slowing: cubic-bezier(0.33, 0.67, 0.67, 1);
+  --starting: cubic-bezier(0.33, 0, 0.67, 0.33);
+  transition:
+    left var(--leg-time) linear,
+    top var(--leg-time) linear,
+    width 0.3s;
+}
+
+/* Round a corner: one way dies out while the other way starts, which makes a curve. */
+.piece--rowToSide {
+  transition-timing-function: var(--slowing), var(--starting), ease;
+}
+
+.piece--sideToRow {
+  transition-timing-function: var(--starting), var(--slowing), ease;
+}

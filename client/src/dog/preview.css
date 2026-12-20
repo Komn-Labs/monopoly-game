@@ -1,0 +1,64 @@
+/* The page to watch the dog (Preview.tsx). */
+.dog-page {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-start;
+  padding: 16px;
+}
+
+.dog-page__controls {
+  display: grid;
+  gap: 8px;
+  width: 80%;
+  margin: auto;
+  font-size: 14px;
+  color: #14302c;
+}
+
+.dog-page__controls :is(h1, h2, p) {
+  margin: 0;
+}
+
+.dog-page__controls h2 {
+  font-size: 1.1em;
+}
+
+.dog-page__controls div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dog-page__controls button {
+  padding: 5px 10px;
+  border: 1px solid #14302c;
+  border-radius: 6px;
+  background: #fff8ea;
+  color: #14302c;
+  font: inherit;
+  cursor: pointer;
+}
+
+.dog-page__controls button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.dog-page__motions {
+  flex: 1;
+  min-width: 320px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+}
+
+.dog-page__motions figure {
+  margin: 0;
+  padding: 6px;
+  border-radius: 8px;
+  background: #cfc6b4;
+  color: #14302c;
+  font-size: 13px;
+  text-align: center;
+}

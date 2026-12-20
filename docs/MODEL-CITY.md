@@ -45,6 +45,12 @@ about the look, the design is right.
 - **Pieces on the board** (the owner, 19 December 2026): no disc under them. Each is a
   strip of 8 frames that plays while the piece moves, with a shadow that stands it on
   the board.
+- **The dog has legs** (the owner, 20 December 2026): it sits, stands up before it moves, walks
+  up to 4 tiles and runs further than that, then sits down. While it waits it scratches its ear, tilts
+  its head or yawns, at random, every 2.5 to 7 seconds. It is seen
+  from behind up the left side and from the front down the right side, and rounds the corners
+  in a curve. All of it is in `client/src/dog/` (README there), with a page to watch it:
+  `dog.html` while `npm run dev` runs.
 - **The lobby** (every page before an online game) has the Model city look for
   everyone. The theme the host picks changes only the game.
 - **The chat** is always open, to the left of the board.

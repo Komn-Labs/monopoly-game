@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Player } from "@game/shared";
+import type { Travel } from "../dog/trip.js";
+import { Walker } from "../dog/Walker.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { tokenNameFor, type TokenName } from "./PlayerToken.js";
 import { BARS_AREA, placePieces, type Piece } from "./standing.js";
@@ -14,7 +16,7 @@ const share = (value: number) => `${value.toFixed(3)}%`;
  * One layer over the whole board, so a piece glides from tile to tile and may
  * stand taller than its tile.
  */
-export function Pieces({ players, currentPlayerId }: { players: Player[]; currentPlayerId?: string }) {
+export function Pieces({ players, currentPlayerId, travel }: { players: Player[]; currentPlayerId?: string; travel?: Travel | null }) {
   const look = useLook();
   if (!look) return null;
   const pieces = placePieces(players, currentPlayerId);
@@ -22,6 +24,11 @@ export function Pieces({ players, currentPlayerId }: { players: Player[]; curren
     <div className="pieces">
       {pieces.map((piece) => {
         const token = tokenNameFor(piece.player.color);
+        const motions = look.motions(token);
+        if (motions) {
+          const going = travel?.playerId === piece.player.id ? travel : null;
+          return <Walker key={piece.player.id} piece={piece} name={token} sheet={motions} travel={going} />;
+        }
         return <Figure key={piece.player.id} piece={piece} token={token} strip={look.figure(token)} />;
       })}
       {pieces.some((piece) => piece.inCell) && (

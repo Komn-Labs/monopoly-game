@@ -8,7 +8,10 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CardDeck, DiceRoll, GameEvent, GameState } from "@game/shared";
+import { tokenNameFor } from "../board/PlayerToken.js";
+import { planTrip, playTrip, type Leg, type Travel } from "../dog/trip.js";
 import { newsAfter } from "../dialogs/offerInfo.js";
+import { LOOKS } from "../themes/ThemeRoot.js";
 import { THROWS, randomTumble, tumbleMs, type Tumble } from "./diceTumble.js";
 import { EFFECT_MS, effectsOf, type Effect } from "./effects.js";
 import { applyEventToView, hopPath, viewDifferences, withPosition } from "./eventQueue.js";
@@ -72,6 +75,12 @@ async function fetchWithVan(
   }
 }
 
+/** Whether a player's piece stands up and walks in this game's theme, instead of hopping. */
+function hasLegs(view: GameState, playerId: string): boolean {
+  const player = view.players.find((p) => p.id === playerId);
+  return !!player && !!LOOKS[view.settings.themeId]?.motions(tokenNameFor(player.color));
+}
+
 /** One move to play: the state before it, its events, and the state after. */
 interface QueuedMove {
   before: GameState;
@@ -93,6 +102,8 @@ export interface Playback {
   card: DrawnCard | null;
   /** The police van, while it fetches a player from the Go to Jail tile. */
   van: VanState | null;
+  /** A piece with legs on its way to its tile. */
+  travel: Travel | null;
   /** Money in flight and tiles just bought, built on and so on; each goes by itself. */
   effects: Effect[];
   /** How trade offers just ended, as sentences; cleared by a new offer or when the turn passes. */
@@ -124,6 +135,7 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
   const [log, setLog] = useState<LogEntry[]>(initialLog);
   const [card, setCard] = useState<DrawnCard | null>(null);
   const [van, setVan] = useState<VanState | null>(null);
+  const [travel, setTravel] = useState<Travel | null>(null);
   const [news, setNews] = useState<string[]>([]);
   const [effects, setEffects] = useState<Effect[]>([]);
   const [celebrate, setCelebrate] = useState(false);
@@ -189,7 +201,17 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
         }
         if (event.type === "diceRolled") setDice(event.dice);
 
-        if (event.type === "moved" && !reduceMotion) {
+        if (event.type === "moved" && !reduceMotion && hasLegs(shown, event.playerId)) {
+          const { playerId } = event;
+          const show = (leg: Leg) => {
+            shown = withPosition(shown, playerId, leg.position);
+            setTravel({ ...leg, playerId });
+            setView(shown);
+          };
+          if (!(await playTrip(planTrip(event.from, event.steps), show, stopped))) return false;
+          // There: it sits down by itself, while the game goes on.
+          setTravel(null);
+        } else if (event.type === "moved" && !reduceMotion) {
           const path = hopPath(event.from, event.steps);
           const stepMs = Math.min(STEP_MS, MAX_MOVE_MS / Math.max(path.length, 1));
           for (const position of path) {
@@ -269,6 +291,7 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
     cardPause.current?.dismiss();
     setCard(null);
     setVan(null);
+    setTravel(null);
     setNews([]);
     clearEffects();
     setCelebrate(false);
@@ -294,6 +317,7 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
     log,
     card,
     van,
+    travel,
     effects,
     news,
     celebrate,

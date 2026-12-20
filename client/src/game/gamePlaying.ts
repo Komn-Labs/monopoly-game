@@ -9,6 +9,7 @@ import type { DrawnCard } from "./usePlayback.js";
 import type { Effect } from "./effects.js";
 import type { Tumble } from "./diceTumble.js";
 import type { VanState } from "./policeVan.js";
+import type { Travel } from "../dog/trip.js";
 import type { Viewer } from "./viewer.js";
 
 export interface GamePlaying {
@@ -46,6 +47,8 @@ export interface GamePlaying {
   card: DrawnCard | null;
   /** The police van, while it fetches a player from the Go to Jail tile. */
   van: VanState | null;
+  /** A piece with legs on its way to its tile. */
+  travel: Travel | null;
   /** Tiles just bought, built on and so on. */
   effects: Effect[];
   dismissCard: () => void;
