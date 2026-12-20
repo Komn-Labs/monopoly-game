@@ -24,6 +24,8 @@ export interface Look {
   sets: Readonly<Record<ColorGroup, string>>;
   /** Everything on a tile's card but its words (dialogs/PictureCard.tsx). `foot`: how much room it has for buttons at its foot, in units of the card (436 wide); none when left out. */
   cardArt: (tile: Tile, foot?: number) => ReactElement;
+  /** Everything on the Income Tax card but its words (dialogs/TaxCard.tsx). `foot`: it has its two buttons at its foot. */
+  taxArt: (foot: boolean) => ReactElement;
   /** The middle of the board. */
   centre: string;
 }

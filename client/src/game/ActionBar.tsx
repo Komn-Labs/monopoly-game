@@ -3,6 +3,7 @@ import { getCurrentPlayer, mustPayFirst, taxChoices, type TurnActionType, type G
 import { actionLabel, blockedByDebt, nextStep, shortcutAction } from "./actionLabels.js";
 import { JailControls } from "./JailControls.js";
 import { TaxInfo } from "./TaxInfo.js";
+import { useLook } from "../themes/ThemeRoot.js";
 
 interface ActionBarProps {
   /** The engine's state (the truth). */
@@ -56,6 +57,7 @@ export function ActionBar({
   waiting = null,
   offline = false,
 }: ActionBarProps) {
+  const look = useLook();
   const watching = waiting !== null;
   const shortcut = busy || dialogOpen || watching || offline ? null : shortcutAction(state, available);
   const blocked = busy || watching ? [] : blockedByDebt(state, available);
@@ -113,8 +115,9 @@ export function ActionBar({
   // A debtor must raise money first.
   const paying = mustPayFirst(state, player.id);
 
-  // The Buy dialog has its own buttons.
-  if (state.turn.stage.type === "awaitingBuyDecision") return <div className="action-bar" />;
+  // The Buy dialog has its own buttons, and so has the Income Tax card of a theme with pictures.
+  const { type: stage } = state.turn.stage;
+  if (stage === "awaitingBuyDecision" || (look && stage === "awaitingTaxChoice")) return <div className="action-bar" />;
 
   if (state.turn.stage.type === "awaitingRoll" && player.inJail && !paying) {
     return (

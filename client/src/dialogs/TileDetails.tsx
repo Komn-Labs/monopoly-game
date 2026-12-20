@@ -5,6 +5,7 @@ import { manageRow, type ManageButton } from "./manageInfo.js";
 import { CardClose, CardPlayer } from "./CardCorner.js";
 import { PictureCard } from "./PictureCard.js";
 import { PlaceCard } from "./PlaceCard.js";
+import { TaxCard } from "./TaxCard.js";
 import { TileCard } from "./TileCard.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { currentRentRow, tileExplanation, tileFacts } from "./tileInfo.js";
@@ -111,6 +112,10 @@ export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = f
                 )
               }
             />
+          ) : tile.type === "tax" && tile.percent !== undefined ? (
+            <TaxCard tile={tile} titleId={titleId} top={top}>
+              <p>{tileExplanation(tile, view)}</p>
+            </TaxCard>
           ) : (
             <PictureCard tile={tile} titleId={titleId} top={top}>
               <p className="place-card__says place-card__says--long">{tileExplanation(tile, view)}</p>
