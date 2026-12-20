@@ -15,6 +15,7 @@ const byName = (files: Record<string, string>): Map<string, string> =>
 
 const COINS = byName(import.meta.glob<string>("./art/coins/*.webp", { eager: true, query: "?url", import: "default" }));
 const FIGURES = byName(import.meta.glob<string>("./art/figures/*.webp", { eager: true, query: "?url", import: "default" }));
+const MOTIONS = byName(import.meta.glob<string>("./art/motions/*.webp", { eager: true, query: "?url", import: "default" }));
 
 function picture(from: Map<string, string>, name: string): string {
   const url = from.get(name);
@@ -29,6 +30,7 @@ export const CITY: Look = {
     jumping: picture(COINS, `pop-${piece}`),
   }),
   figure: (piece) => picture(FIGURES, piece),
+  motions: (piece) => MOTIONS.get(piece),
   icon: (what, className) => <CityIcon name={typeof what === "string" ? what : iconName(what)} className={className} />,
   sets: SET_COLORS,
   cardArt: (tile) => <CardArt tile={tile} />,

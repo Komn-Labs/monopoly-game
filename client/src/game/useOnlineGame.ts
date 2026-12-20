@@ -542,6 +542,7 @@ export function useOnlineGame(): OnlineGame {
     seed: null,
     card: playback.card,
     van: playback.van,
+    travel: playback.travel,
     effects: playback.effects,
     dismissCard: playback.dismissCard,
     news: playback.news,

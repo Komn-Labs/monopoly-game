@@ -137,6 +137,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         properties={view.properties}
         onTileClick={setDetailsTile}
         van={van}
+        travel={game.travel}
         newSets={newSets}
         effects={effects}
       >

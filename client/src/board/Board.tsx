@@ -3,6 +3,7 @@ import { BOARD, type GameState, type Player } from "@game/shared";
 import type { Effect, TileEffect } from "../game/effects.js";
 import { setKey } from "../game/fullSets.js";
 import type { VanState } from "../game/policeVan.js";
+import type { Travel } from "../game/trip.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { Pieces } from "./Pieces.js";
 import { Tile } from "./Tile.js";
@@ -17,6 +18,8 @@ interface BoardProps {
   onTileClick?: (tileIndex: number) => void;
   /** The police van on its way to or from the Go to Jail tile, if it is out. */
   van?: VanState | null;
+  /** A piece with legs on its way to its tile. */
+  travel?: Travel | null;
   /** Colour sets just completed ("orange:p2"): their tiles shine once. */
   newSets?: Set<string>;
   /** What just happened on the tiles (bought, built, …). */
@@ -25,7 +28,7 @@ interface BoardProps {
   children?: ReactNode;
 }
 
-export function Board({ players, currentPlayerId, properties, onTileClick, van, newSets, effects = [], children }: BoardProps) {
+export function Board({ players, currentPlayerId, properties, onTileClick, van, travel, newSets, effects = [], children }: BoardProps) {
   // A theme with figures draws them over the board (Pieces) instead of on the tiles.
   const look = useLook();
   const carried = van?.carrying ? players.find((p) => p.id === van.carrying) : undefined;
@@ -53,7 +56,7 @@ export function Board({ players, currentPlayerId, properties, onTileClick, van, 
           />
         );
       })}
-      {look && <Pieces players={players.filter((p) => !p.bankrupt && p.id !== carried?.id)} currentPlayerId={currentPlayerId} />}
+      {look && <Pieces players={players.filter((p) => !p.bankrupt && p.id !== carried?.id)} currentPlayerId={currentPlayerId} travel={travel} />}
       <div className="board__center" style={look ? { backgroundImage: `url("${look.centre}")` } : undefined}>
         {children}
       </div>

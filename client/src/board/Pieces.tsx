@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Player } from "@game/shared";
+import type { Travel } from "../game/trip.js";
 import { useLook } from "../themes/ThemeRoot.js";
+import { MOTIONS } from "./motions.js";
 import { tokenNameFor, type TokenName } from "./PlayerToken.js";
 import { BARS_AREA, placePieces, type Piece } from "./standing.js";
 
@@ -14,7 +16,7 @@ const share = (value: number) => `${value.toFixed(3)}%`;
  * One layer over the whole board, so a piece glides from tile to tile and may
  * stand taller than its tile.
  */
-export function Pieces({ players, currentPlayerId }: { players: Player[]; currentPlayerId?: string }) {
+export function Pieces({ players, currentPlayerId, travel }: { players: Player[]; currentPlayerId?: string; travel?: Travel | null }) {
   const look = useLook();
   if (!look) return null;
   const pieces = placePieces(players, currentPlayerId);
@@ -22,6 +24,11 @@ export function Pieces({ players, currentPlayerId }: { players: Player[]; curren
     <div className="pieces">
       {pieces.map((piece) => {
         const token = tokenNameFor(piece.player.color);
+        const motions = look.motions(token);
+        if (motions) {
+          const going = travel?.playerId === piece.player.id ? travel : null;
+          return <Walker key={piece.player.id} piece={piece} token={token} sheet={motions} travel={going} />;
+        }
         return <Figure key={piece.player.id} piece={piece} token={token} strip={look.figure(token)} />;
       })}
       {pieces.some((piece) => piece.inCell) && (
@@ -79,6 +86,49 @@ function Figure({ piece, token, strip }: { piece: Piece; token: TokenName; strip
             if (performance.now() - movedAt.current > STOPPED_MS) setMoving(false);
           }}
         />
+      </span>
+    </span>
+  );
+}
+
+/**
+ * A piece with legs (motions.ts). It sits; on its way it stands up, then walks
+ * or runs, looking where it goes (`travel`); once there it sits down.
+ */
+function Walker({ piece, token, sheet, travel }: { piece: Piece; token: TokenName; sheet: string; travel: Travel | null }) {
+  const { player, current, left, top, width, z } = piece;
+  // Until its first trip there is nothing to sit down from: it just sits.
+  const [hasTravelled, setHasTravelled] = useState(false);
+  if (travel && !hasTravelled) setHasTravelled(true);
+
+  const motion = travel?.motion ?? "sit";
+  const { row, frames, frameMs } = MOTIONS[motion];
+  const facesLeft = travel?.heading === "left" || (travel?.heading !== "right" && piece.facesLeft);
+  const classes = ["piece", "piece--walker", current && "piece--current", facesLeft && "piece--left", travel && "piece--travelling"].filter(Boolean).join(" ");
+  const strip = `piece__frames piece__motion ${travel || hasTravelled ? `piece__motion--${motion}` : ""}`;
+  return (
+    <span
+      className={classes}
+      style={
+        {
+          left: share(left),
+          top: share(top),
+          width: share(width),
+          zIndex: z,
+          "--strip": `url("${sheet}")`,
+          "--row": row,
+          "--frames": frames,
+          "--frame-time": `${frameMs}ms`,
+          "--step-time": `${travel?.stepMs ?? 0}ms`,
+          "--player-color": player.color,
+        } as CSSProperties
+      }
+    >
+      <span className="piece__ground" aria-hidden />
+      {/* A new element for each motion, so it starts on its first frame. */}
+      <span key={`cast ${motion}`} className={`${strip} piece__cast`} aria-hidden />
+      <span className="piece__body">
+        <span key={motion} className={`${strip} piece__figure`} role="img" aria-label={`${player.name}, the ${token}`} />
       </span>
     </span>
   );

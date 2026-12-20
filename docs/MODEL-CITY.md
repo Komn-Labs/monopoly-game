@@ -45,6 +45,10 @@ about the look, the design is right.
 - **Pieces on the board** (the owner, 19 December 2026): no disc under them. Each is a
   strip of 8 frames that plays while the piece moves, with a shadow that stands it on
   the board.
+- **The dog has legs** (the owner, 20 December 2026): it sits, stands up before it moves, walks
+  up to 4 tiles and runs further than that, then sits down. Its four strips are one sheet,
+  `art/motions/dog.webp`, a row each. Another piece gets the same by adding its sheet there.
+  Still to come: small random motions while it waits.
 - **The lobby** (every page before an online game) has the Model city look for
   everyone. The theme the host picks changes only the game.
 - **The chat** is always open, to the left of the board.

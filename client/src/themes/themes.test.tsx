@@ -2,7 +2,7 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BOARD, CARDS, DEFAULT_SETTINGS, HOTEL, THEMES, createGame, isOwnable, tileNamed, type CardDeck, type OwnableTile, type ThemeId } from "@game/shared";
+import { BOARD, CARDS, DEFAULT_SETTINGS, HOTEL, PLAYER_COLORS, THEMES, createGame, isOwnable, tileNamed, type CardDeck, type OwnableTile, type ThemeId } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { TOKENS } from "../board/PlayerToken.js";
 import { rentLines } from "../dialogs/PlaceCard.js";
@@ -36,6 +36,21 @@ describe.each(THEMES.filter((t) => LOOKS[t.id]).map((t) => [t.name, LOOKS[t.id]!
 
   it("has a card for every tile", () => {
     for (const t of BOARD) expect(renderToStaticMarkup(look.cardArt(t))).toContain("<img");
+  });
+});
+
+describe("Model city's pieces", () => {
+  it("show the dog sitting, then walking the way it goes, and the others as before", () => {
+    // The first colour is the dog's, the second the cat's.
+    const seats = ["Ann", "Ben"].map((name, i) => ({ id: name, name, color: PLAYER_COLORS[i]!.value }));
+    const players = createGame({ players: seats }).players.map((p) => ({ ...p, position: 5 }));
+    const still = draw("city", <Board players={players} />);
+    expect(still.match(/piece--walker/g)).toHaveLength(1);
+    expect(still).not.toMatch(/piece__motion--|piece--travelling/);
+    // Sent back along the bottom, it looks right.
+    const going = draw("city", <Board players={players} travel={{ playerId: "Ann", motion: "walk", heading: "right", stepMs: 300 }} />);
+    expect(going).toContain('class="piece piece--walker piece--travelling"');
+    expect(going).toContain("piece__motion--walk");
   });
 });
 
