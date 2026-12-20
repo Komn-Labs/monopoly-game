@@ -51,6 +51,9 @@ about the look, the design is right.
   from behind up the left side and from the front down the right side, and rounds the corners
   in a curve. All of it is in `client/src/dog/` (README there), with a page to watch it:
   `dog.html` while `npm run dev` runs.
+- **So has the cat** (the owner, 20 December 2026): it moves just as the dog does, and while it
+  waits it licks its paw, tilts its head or yawns. Its pictures are in `client/src/cat/`, and its
+  page is `cat.html`.
 - **The lobby** (every page before an online game) has the Model city look for
   everyone. The theme the host picks changes only the game.
 - **The chat** is always open, to the left of the board.
