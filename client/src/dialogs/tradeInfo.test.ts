@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyAction, createGame, tileNamed, type GameState } from "@game/shared";
 import {
   canOfferTrade,
+  draftOutcome,
   draftSummary,
   isEmptyDraft,
   newDraft,
@@ -15,6 +16,7 @@ import {
   withCash,
   withJailCards,
   withPartner,
+  wouldComplete,
 } from "./tradeInfo.js";
 
 const players = [
@@ -190,5 +192,45 @@ describe("the words", () => {
   it("tells a waiting offer", () => {
     const offer = { id: 1, from: "a", to: "b", give: { cash: 10, tiles: [], jailCards: 0 }, get: { cash: 0, tiles: [north], jailCards: 0 } };
     expect(offerText(game(), offer)).toBe("Ann offered Bob a trade: $10 for North Station");
+  });
+});
+
+describe("what a trade would lead to", () => {
+  const side = (cash: number, ...tiles: number[]) => ({ cash, tiles, jailCards: 0 });
+
+  it("is each player's cash after it, and the sets it completes", () => {
+    const state = game();
+    state.properties[clayton]!.owner = "b";
+    const before = structuredClone(state);
+    const draft = { to: "b", give: side(120), get: side(0, clayton) };
+    expect(draftOutcome(state, "a", draft)).toEqual({ cash: { a: 1380, b: 1620 }, sets: { a: ["brown"], b: [] } });
+    // The other way round, the set is the other player's.
+    expect(draftOutcome(state, "a", { to: "b", give: side(0, mud), get: side(30) })).toEqual({ cash: { a: 1530, b: 1470 }, sets: { a: [], b: ["brown"] } });
+    expect(state).toEqual(before);
+  });
+
+  it("says nothing about a set they already have", () => {
+    expect(draftOutcome(game(), "a", { to: "b", give: side(10), get: side(0, north) })!.sets).toEqual({ a: [], b: [] });
+  });
+
+  it("is unknown while the offer can't be made", () => {
+    expect(draftOutcome(game(), "a", newDraft("b"))).toBeNull();
+    expect(draftOutcome(game(), "a", { to: "b", give: side(5000), get: side(0) })).toBeNull();
+  });
+
+  it("works for an offer that is being changed", () => {
+    const sent = applyAction(game(), "a", { type: "offerTrade", to: "b", give: side(10), get: side(0, north) });
+    if (!sent.ok) throw new Error(sent.reason);
+    const id = sent.state.offers[0]!.id;
+    expect(draftOutcome(sent.state, "b", { to: "a", give: side(0, north), get: side(50) }, id)!.cash).toEqual({ a: 1450, b: 1550 });
+  });
+
+  it("marks a tile that completes a set for the player who gets it", () => {
+    const state = game();
+    state.properties[clayton]!.owner = "b";
+    expect([wouldComplete(state, "a", clayton), wouldComplete(state, "b", mud)]).toEqual([true, true]);
+    expect([wouldComplete(state, "c", mud), wouldComplete(state, "a", mud), wouldComplete(state, "a", north)]).toEqual([false, false, false]);
+    // Ann has the whole brown set here: it isn't news.
+    expect(wouldComplete(game(), "a", mud)).toBe(false);
   });
 });

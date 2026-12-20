@@ -1,11 +1,15 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { BOARD, getPlayer, type GameState, type Player, type TradeOffer, type TradeSide } from "@game/shared";
-import { useSetColors } from "../themes/ThemeRoot.js";
+import { useLook, useSetColors } from "../themes/ThemeRoot.js";
 import { TileGlyph } from "../board/TileIcons.js";
 import { formatMoney } from "../game/format.js";
 import { actsAs, type Viewer } from "../game/viewer.js";
+import { GROUP_NAMES } from "./manageInfo.js";
+import { offerOutcome } from "./tradeInfo.js";
+import { SetLine, TradeHalf, TradePlayer, TradeSwap, TradeTileLine, TradeWindow } from "./TradeWindow.js";
 import { actsFor, answerProblem, offerTiles, type AnswerType } from "./offerInfo.js";
 import { PlayerToken } from "../board/PlayerToken.js";
+import type { Look } from "../themes/look.js";
 
 interface OfferDialogProps {
   /** The engine's state, with this offer waiting in it. */
@@ -52,6 +56,7 @@ export function OfferDialog({ state, offer, me = null, busy, escapeCloses = true
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const look = useLook();
   const from = getPlayer(state, offer.from);
   const to = getPlayer(state, offer.to);
   if (!from || !to) return null;
@@ -62,6 +67,67 @@ export function OfferDialog({ state, offer, me = null, busy, escapeCloses = true
   const who = (name: string) => (me === null ? `${name}: ` : "");
   const problem = (type: AnswerType) => answerProblem(state, offer, type);
   const blocked = (type: AnswerType) => busy || problem(type) !== null;
+
+  if (look) {
+    // Seen from the player who reads it; on one screen that is the one who must answer.
+    const mine = !answers && cancels;
+    const [left, right] = mine ? [from, to] : [to, from];
+    const [gives, gets] = mine ? [offer.give, offer.get] : [offer.get, offer.give];
+    const reads = answers || cancels;
+    const outcome = offerOutcome(state, offer);
+    const sets = (receiver: Player, whose: string) =>
+      outcome?.sets[receiver.id]?.map((group) => (
+        <SetLine key={group} look={look}>
+          Completes {whose} {GROUP_NAMES[group].toLowerCase()} set
+        </SetLine>
+      ));
+    return (
+      <TradeWindow title={mine ? `Your offer to ${to.name}` : `An offer from ${from.name}`} titleId="offer-title" onClose={close} box={box}>
+        <div className="deal__players">
+          <TradePlayer look={look} player={left} you={reads} cashAfter={outcome?.cash[left.id] ?? null} />
+          <TradeSwap look={look} ring />
+          <TradePlayer look={look} player={right} you={false} cashAfter={outcome?.cash[right.id] ?? null} />
+        </div>
+        <div className="deal__halves">
+          <OfferHalf look={look} title={reads ? "You give" : `${left.name} gives`} state={state} owner={left} side={gives}>
+            {sets(right, `${right.name}’s`)}
+          </OfferHalf>
+          <OfferHalf look={look} title={reads ? "You receive" : `${right.name} gives`} state={state} owner={right} side={gets}>
+            {sets(left, reads ? "your" : `${left.name}’s`)}
+          </OfferHalf>
+        </div>
+
+        {answers && problem("acceptTrade") && (
+          <p className="deal__note deal__note--problem" role="note">
+            {problem("acceptTrade")}
+          </p>
+        )}
+        {answers && (
+          <div className="deal__actions">
+            <button type="button" className="deal__button" disabled={blocked("declineTrade")} onClick={() => onAnswer("declineTrade", actsFor(offer, "declineTrade"))}>
+              Decline
+            </button>
+            <button type="button" className="deal__button" disabled={blocked("counterTrade")} onClick={onChange}>
+              Change offer
+            </button>
+            <button type="button" className="deal__button deal__button--gold" disabled={blocked("acceptTrade")} onClick={() => onAnswer("acceptTrade", actsFor(offer, "acceptTrade"))}>
+              Accept
+            </button>
+          </div>
+        )}
+        <div className="deal__foot">
+          {cancels && (
+            <button type="button" className="link-button" disabled={blocked("cancelTrade")} onClick={() => onAnswer("cancelTrade", actsFor(offer, "cancelTrade"))}>
+              {me === null ? `${from.name}: cancel this offer` : "Cancel this offer"}
+            </button>
+          )}
+          <button type="button" className="link-button" onClick={close}>
+            {answers ? "Answer later" : "Close"}
+          </button>
+        </div>
+      </TradeWindow>
+    );
+  }
 
   return (
     <div className="dialog-backdrop">
@@ -128,6 +194,38 @@ interface OfferColumnProps {
   /** The player who hands these over. */
   owner: Player;
   side: TradeSide;
+}
+
+/** The same in a theme with pictures: a line for each thing that changes hands, and the set it completes. */
+function OfferHalf({ look, title, state, owner, side, children }: OfferColumnProps & { look: Look; title: string; children?: ReactNode }) {
+  const tiles = offerTiles(state, owner.id, side);
+  const nothing = side.cash === 0 && side.jailCards === 0 && tiles.length === 0;
+  return (
+    <TradeHalf title={title} color={owner.color}>
+      {nothing && <p className="deal__none">Nothing</p>}
+      <ul className="deal__list">
+        {side.cash > 0 && (
+          <li className="deal__line">
+            {look.icon("coins", "deal__coins")}
+            <span className="deal__place">Cash</span>
+            <strong className="deal__amount">{formatMoney(side.cash)}</strong>
+          </li>
+        )}
+        {side.jailCards > 0 && (
+          <li className="deal__line">
+            {look.icon(BOARD.find((tile) => tile.type === "jail")!, "deal__coins")}
+            <span className="deal__place">{side.jailCards === 1 ? "1 jail card" : `${side.jailCards} jail cards`}</span>
+          </li>
+        )}
+        {tiles.map((tile) => (
+          <li key={tile.tileIndex} className="deal__line">
+            <TradeTileLine look={look} tileIndex={tile.tileIndex} mortgaged={tile.mortgaged} completes={false} />
+          </li>
+        ))}
+      </ul>
+      {children}
+    </TradeHalf>
+  );
 }
 
 /** What one player gives: cash, jail cards and tiles, as they stand now. */

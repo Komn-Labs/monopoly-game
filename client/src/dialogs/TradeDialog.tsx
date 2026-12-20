@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import {
   BOARD,
   type GameAction,
@@ -8,12 +8,16 @@ import {
   type TradeOffer,
   type TradeSide,
 } from "@game/shared";
-import { PlayerToken } from "../board/PlayerToken.js";
-import { useSetColors } from "../themes/ThemeRoot.js";
+import { PlayerPortrait, PlayerToken } from "../board/PlayerToken.js";
+import { useLook, useSetColors } from "../themes/ThemeRoot.js";
 import { TileGlyph } from "../board/TileIcons.js";
 import { formatMoney } from "../game/format.js";
+import type { Look } from "../themes/look.js";
+import { GROUP_NAMES } from "./manageInfo.js";
 import { counterDraft, sameTrade } from "./offerInfo.js";
+import { SetLine, TradeHalf, TradePlayer, TradeSwap, TradeTileLine, TradeWindow, tileColor } from "./TradeWindow.js";
 import {
+  draftOutcome,
   draftSummary,
   isEmptyDraft,
   newDraft,
@@ -26,6 +30,7 @@ import {
   withCash,
   withJailCards,
   withPartner,
+  wouldComplete,
   type TradeDraft,
 } from "./tradeInfo.js";
 
@@ -84,6 +89,7 @@ export function TradeDialog({
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const look = useLook();
   const from = state.players.find((p) => p.id === fromId);
   const to = state.players.find((p) => p.id === draft.to);
   const partners = tradePartnerList(state, fromId);
@@ -94,6 +100,77 @@ export function TradeDialog({
   // Sending back the very same trade would only be a roundabout way of accepting it.
   const unchanged = answering !== undefined && sameTrade(draft, counterDraft(answering));
   const canSend = !busy && problem === null && !unchanged;
+
+  const send = () => canSend && onSend(offerAction(draft, answering?.id));
+
+  if (look) {
+    const outcome = draftOutcome(state, fromId, draft, answering?.id);
+    const note = problem ?? (unchanged ? "Change something to send it back" : null);
+    const others = answering ? [] : partners.filter((p) => p.id !== to.id);
+    return (
+      <TradeWindow title={answering ? "Change the offer" : "Trade"} titleId="trade-title" onClose={close}>
+        <div className="deal__players">
+          <TradePlayer look={look} player={from} you cashAfter={outcome?.cash[from.id] ?? null} />
+          <TradeSwap look={look} ring />
+          <TradePlayer look={look} player={to} you={false} cashAfter={outcome?.cash[to.id] ?? null}>
+            {others.length > 0 && (
+              <div className="deal__others" role="group" aria-label="Trade with someone else">
+                {others.map((player) => (
+                  <button
+                    key={player.id}
+                    type="button"
+                    className="deal__other"
+                    aria-label={`Trade with ${player.name}`}
+                    title={`Trade with ${player.name}`}
+                    onClick={() => setDraft(withPartner(draft, player.id))}
+                  >
+                    <PlayerPortrait look={look} color={player.color} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </TradePlayer>
+        </div>
+
+        <div className="deal__halves">
+          <BuilderHalf look={look} title="You give" state={state} owner={from} receiver={to} side={draft.give} groups={tradeTileGroups(state, from.id, from.id, to.id)} onChange={(give) => setDraft({ ...draft, give })} />
+          <BuilderHalf look={look} title="You receive" state={state} owner={to} receiver={from} side={draft.get} groups={tradeTileGroups(state, to.id, from.id, to.id)} onChange={(get) => setDraft({ ...draft, get })} />
+        </div>
+
+        <div className="deal__sum" aria-live="polite">
+          <SumSide look={look} title="You give" side={draft.give}>
+            {outcome?.sets[to.id]?.map((group) => (
+              <SetLine key={group} look={look}>
+                Completes {to.name}’s {GROUP_NAMES[group].toLowerCase()} set
+              </SetLine>
+            ))}
+          </SumSide>
+          <TradeSwap look={look} />
+          <SumSide look={look} title="You receive" side={draft.get}>
+            {outcome?.sets[from.id]?.map((group) => (
+              <SetLine key={group} look={look}>
+                Completes your {GROUP_NAMES[group].toLowerCase()} set
+              </SetLine>
+            ))}
+          </SumSide>
+        </div>
+
+        {/* Always there, so the window doesn't jump when there is something to say. */}
+        <p className={`deal__note ${problem && !empty ? "deal__note--problem" : ""}`} role="note">
+          {note}
+        </p>
+
+        <div className="deal__actions">
+          <button type="button" className="deal__button" onClick={close}>
+            {answering ? "Back" : "Cancel"}
+          </button>
+          <button type="button" className="deal__button deal__button--gold" disabled={!canSend} onClick={send}>
+            {look.icon("send")} {answering ? "Send back" : "Send offer"}
+          </button>
+        </div>
+      </TradeWindow>
+    );
+  }
 
   return (
     <div className="dialog-backdrop">
@@ -150,7 +227,7 @@ export function TradeDialog({
         )}
 
         <div className="dialog__actions">
-          <button className="roll-button" style={{ background: from.color }} disabled={!canSend} onClick={() => canSend && onSend(offerAction(draft, answering?.id))}>
+          <button className="roll-button" style={{ background: from.color }} disabled={!canSend} onClick={send}>
             {answering ? "Send back" : "Send offer"}
           </button>
           <button className="secondary-button" onClick={close}>
@@ -159,6 +236,124 @@ export function TradeDialog({
         </div>
       </div>
     </div>
+  );
+}
+
+/** What one side of the draft comes to, in the box at the foot of the window. */
+function SumSide({ look, title, side, children }: { look: Look; title: string; side: TradeSide; children?: ReactNode }) {
+  const nothing = side.cash === 0 && side.jailCards === 0 && side.tiles.length === 0;
+  return (
+    <div className="deal__sum-side">
+      <span className="deal__sum-title">{title}</span>
+      <strong className="deal__sum-things">
+        {nothing && "Nothing"}
+        {side.tiles.map((index) => (
+          <span key={index} className="deal__thing">
+            <span className="deal__dot" style={{ background: tileColor(look, index) }} aria-hidden />
+            {BOARD[index]!.name}
+          </span>
+        ))}
+        {side.cash > 0 && <span className="deal__thing">{formatMoney(side.cash)}</span>}
+        {side.jailCards > 0 && <span className="deal__thing">{side.jailCards === 1 ? "1 jail card" : `${side.jailCards} jail cards`}</span>}
+      </strong>
+      {children}
+    </div>
+  );
+}
+
+interface BuilderHalfProps extends TradeColumnProps {
+  look: Look;
+  state: GameState;
+  /** Who gets what is picked here. */
+  receiver: Player;
+}
+
+/** One side of the builder in a theme with pictures: cash, jail cards, and a line for each of the owner's tiles. */
+function BuilderHalf({ look, title, state, owner, receiver, side, groups, onChange }: BuilderHalfProps) {
+  const cards = owner.jailCards.length;
+  const cashId = `trade-cash-${owner.id}`;
+  return (
+    <TradeHalf title={title} color={owner.color}>
+      <div className="deal__money">
+        {look.icon("coins", "deal__coins")}
+        <label htmlFor={cashId}>Cash</label>
+        <div className="deal__cash-box">
+          <span aria-hidden>$</span>
+          <input
+            id={cashId}
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={Math.max(0, owner.cash)}
+            step={1}
+            value={side.cash === 0 ? "" : side.cash}
+            placeholder="0"
+            onChange={(event) => onChange(withCash(side, parseCash(event.target.value)))}
+          />
+          {side.cash > 0 && (
+            <button type="button" className="deal__clear" aria-label="No cash" title="No cash" onClick={() => onChange(withCash(side, 0))}>
+              ×
+            </button>
+          )}
+        </div>
+        {CASH_STEPS.map((step) => (
+          <button key={step} type="button" className="deal__step" onClick={() => onChange(withCash(side, side.cash + step))}>
+            +{step}
+          </button>
+        ))}
+      </div>
+
+      {cards > 0 && (
+        <div className="deal__money">
+          {look.icon(BOARD.find((tile) => tile.type === "jail")!, "deal__coins")}
+          <span className="deal__cards">Jail cards</span>
+          <button type="button" className="deal__step" aria-label="One fewer jail card" disabled={side.jailCards === 0} onClick={() => onChange(withJailCards(side, side.jailCards - 1, cards))}>
+            −
+          </button>
+          <strong aria-live="polite">
+            {side.jailCards} of {cards}
+          </strong>
+          <button type="button" className="deal__step" aria-label="One more jail card" disabled={side.jailCards >= cards} onClick={() => onChange(withJailCards(side, side.jailCards + 1, cards))}>
+            +
+          </button>
+        </div>
+      )}
+
+      {groups.length === 0 ? (
+        <p className="deal__none">No properties</p>
+      ) : (
+        <ul className="deal__list">
+          {groups.flatMap((group) =>
+            group.rows.map((row) => {
+              const picked = side.tiles.includes(row.tileIndex);
+              const locked = row.locked !== null && !picked;
+              const completes = wouldComplete(state, receiver.id, row.tileIndex);
+              const label = [row.name, row.mortgaged && "mortgaged", completes && `completes ${receiver.name}’s set`, row.locked].filter(Boolean).join(", ");
+              return (
+                <li key={row.tileIndex}>
+                  <button
+                    type="button"
+                    className={["deal__line", picked && "deal__line--picked", locked && "deal__line--locked"].filter(Boolean).join(" ")}
+                    aria-pressed={picked}
+                    // Not `disabled`, so pointing at it still says why.
+                    aria-disabled={locked}
+                    aria-label={label}
+                    title={label}
+                    onClick={() => {
+                      if (!locked) onChange(toggleTile(side, row.tileIndex));
+                    }}
+                  >
+                    <TradeTileLine look={look} tileIndex={row.tileIndex} mortgaged={row.mortgaged} completes={completes}>
+                      {locked ? look.icon("lock", "deal__lock") : <span className="deal__tick" aria-hidden />}
+                    </TradeTileLine>
+                  </button>
+                </li>
+              );
+            }),
+          )}
+        </ul>
+      )}
+    </TradeHalf>
   );
 }
 
