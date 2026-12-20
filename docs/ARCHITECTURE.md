@@ -329,7 +329,8 @@ null and a component draws what it always drew. In a theme with pictures, the
 pieces stand over the board (`board/Pieces.tsx`, placed by `board/standing.ts`)
 instead of inside the tiles (each is a strip of 8 frames that plays while the piece
 moves and always stops on the first; a piece with a sheet in `art/motions/`, so far
-the dog, sits, stands up, walks up to 4 tiles or runs further, and sits down again:
+the dog, sits, stands up, walks up to 4 tiles or runs further, sits down again, and
+now and then scratches, tilts its head or yawns while it waits:
 `board/motions.ts`, `game/trip.ts`), the tiles wear the theme's icons, and every card is a `PictureCard`. How to add a theme:
 [THEMES.md](THEMES.md), section 7.
 

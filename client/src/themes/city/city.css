@@ -163,12 +163,13 @@
 /* A piece with legs: a sheet with a row of frames for each motion (board/motions.ts). Still, it shows the row's last frame. */
 .piece__motion {
   --last: calc((var(--frames) - 1) / 7 * 100%);
-  background-size: 800% 400%;
-  background-position: var(--last) calc(var(--row) / 3 * 100%);
+  /* 7 rows. */
+  background-size: 800% 700%;
+  background-position: var(--last) calc(var(--row) / 6 * 100%);
 }
 
-.piece__motion--stand,
-.piece__motion--sit {
+/* Once: standing up, sitting down, and what it does while it waits. */
+[class*="piece__motion--"] {
   animation: piece-motion calc(var(--frames) * var(--frame-time)) steps(var(--frames), jump-none);
 }
 

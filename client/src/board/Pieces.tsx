@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Player } from "@game/shared";
 import type { Travel } from "../game/trip.js";
 import { useLook } from "../themes/ThemeRoot.js";
-import { MOTIONS } from "./motions.js";
+import { MOTIONS, nextIdle, type IdleMotion } from "./motions.js";
 import { tokenNameFor, type TokenName } from "./PlayerToken.js";
 import { BARS_AREA, placePieces, type Piece } from "./standing.js";
 
@@ -93,19 +93,35 @@ function Figure({ piece, token, strip }: { piece: Piece; token: TokenName; strip
 
 /**
  * A piece with legs (motions.ts). It sits; on its way it stands up, then walks
- * or runs, looking where it goes (`travel`); once there it sits down.
+ * or runs, looking where it goes (`travel`); once there it sits down. While it
+ * sits it scratches, tilts its head or yawns now and then.
  */
 function Walker({ piece, token, sheet, travel }: { piece: Piece; token: TokenName; sheet: string; travel: Travel | null }) {
   const { player, current, left, top, width, z } = piece;
-  // Until its first trip there is nothing to sit down from: it just sits.
-  const [hasTravelled, setHasTravelled] = useState(false);
-  if (travel && !hasTravelled) setHasTravelled(true);
+  // Sitting down is played only after a trip; at the start and after an idle motion it already sits.
+  const [arriving, setArriving] = useState(false);
+  const [idle, setIdle] = useState<IdleMotion | null>(null);
+  const lastIdle = useRef<IdleMotion | null>(null);
+  const travelling = travel !== null;
+  if (travelling && !arriving) setArriving(true);
+  if (travelling && idle) setIdle(null);
 
-  const motion = travel?.motion ?? "sit";
+  useEffect(() => {
+    if (travelling || idle || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const { motion, waitMs } = nextIdle(lastIdle.current);
+    const timer = setTimeout(() => {
+      lastIdle.current = motion;
+      setArriving(false);
+      setIdle(motion);
+    }, waitMs);
+    return () => clearTimeout(timer);
+  }, [travelling, idle]);
+
+  const motion = travel?.motion ?? idle ?? "sit";
   const { row, frames, frameMs } = MOTIONS[motion];
   const facesLeft = travel?.heading === "left" || (travel?.heading !== "right" && piece.facesLeft);
   const classes = ["piece", "piece--walker", current && "piece--current", facesLeft && "piece--left", travel && "piece--travelling"].filter(Boolean).join(" ");
-  const strip = `piece__frames piece__motion ${travel || hasTravelled ? `piece__motion--${motion}` : ""}`;
+  const strip = `piece__frames piece__motion ${travel || idle || arriving ? `piece__motion--${motion}` : ""}`;
   return (
     <span
       className={classes}
@@ -128,7 +144,7 @@ function Walker({ piece, token, sheet, travel }: { piece: Piece; token: TokenNam
       {/* A new element for each motion, so it starts on its first frame. */}
       <span key={`cast ${motion}`} className={`${strip} piece__cast`} aria-hidden />
       <span className="piece__body">
-        <span key={motion} className={`${strip} piece__figure`} role="img" aria-label={`${player.name}, the ${token}`} />
+        <span key={motion} className={`${strip} piece__figure`} role="img" aria-label={`${player.name}, the ${token}`} onAnimationEnd={() => setIdle(null)} />
       </span>
     </span>
   );
