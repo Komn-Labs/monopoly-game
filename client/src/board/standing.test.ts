@@ -1,7 +1,7 @@
 /** Every piece has its own place on its tile, whoever it shares it with. */
 import { describe, expect, it } from "vitest";
 import { PLAYER_COLORS, createGame, type Player } from "@game/shared";
-import { placePieces, tileBox, type Piece } from "./standing.js";
+import { FEET, placePieces, tileBox, type Piece } from "./standing.js";
 
 const JAIL = 10;
 const SIZE = 1728;
@@ -11,10 +11,10 @@ function players(n: number, position: number, jailed = 0): Player[] {
   return game.players.slice(0, n).map((p, i) => ({ ...p, position, inJail: i < jailed }));
 }
 
-/** The middle of a piece's base, on the 1728-wide board. */
+/** Between a piece's feet, on the 1728-wide board. */
 function base(piece: Piece) {
   const width = (piece.width / 100) * SIZE;
-  return { x: (piece.left / 100) * SIZE + width / 2, y: (piece.top / 100) * SIZE + width * 0.789 };
+  return { x: (piece.left / 100) * SIZE + width / 2, y: (piece.top / 100) * SIZE + width * FEET };
 }
 
 describe("tileBox", () => {
@@ -50,6 +50,12 @@ describe("placePieces", () => {
     for (const piece of pieces) expect(base(piece).x > 88).toBe(piece.inCell);
     // The bars are drawn at 300, between them (themes/city/city.css).
     for (const piece of pieces) expect(piece.z < 300).toBe(piece.inCell);
+  });
+
+  it("turns a piece to look the way play goes along the bottom and the top, and in towards the board on the sides", () => {
+    const looksLeft = (tile: number) => placePieces(players(1, tile))[0]!.facesLeft;
+    expect([0, 5, 9, 31, 39].map(looksLeft)).toEqual([true, true, true, true, true]);
+    expect([10, 15, 20, 25, 29].map(looksLeft)).toEqual([false, false, false, false, false]);
   });
 
   it("makes the piece of the player whose turn it is bigger, and only that one", () => {

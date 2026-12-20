@@ -30,7 +30,10 @@ about the look, the design is right.
 - **"You pay $22"**, the card shown after landing on someone's property, stays open
   for 3 seconds, also the same for everyone.
 - **Whose turn it is:** the player's coin flips and the character jumps out. On
-  the board that piece is a little bigger, on a white ring.
+  the board that piece is a little bigger, with a glow in the player's colour.
+- **Pieces on the board** (the owner, 19 December 2026): no disc under them. Each is a
+  strip of 8 frames that plays while the piece moves, with a shadow that stands it on
+  the board.
 - **The lobby** (every page before an online game) has the Model city look for
   everyone. The theme the host picks changes only the game.
 - **The chat** is always open, to the left of the board.

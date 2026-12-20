@@ -12,6 +12,10 @@ import { tilePlacement } from "./layout.js";
 const BOARD_SIZE = 1728;
 const JAIL = 10;
 
+/** A frame of a piece's strip beside the piece's `size`, and how far down the frame its feet are. */
+const FRAME = 0.92;
+export const FEET = 0.922;
+
 interface Box {
   x: number;
   y: number;
@@ -19,7 +23,7 @@ interface Box {
   h: number;
 }
 interface Spot {
-  /** The middle of the piece's base. */
+  /** Between the piece's feet. */
   x: number;
   y: number;
   size: number;
@@ -27,10 +31,12 @@ interface Spot {
 
 export interface Piece {
   player: Player;
-  /** It is this player's turn: a little bigger, on a white ring. */
+  /** It is this player's turn: a little bigger, with a glow in their colour. */
   current: boolean;
   /** Behind the bars. */
   inCell: boolean;
+  /** Looks to the left: along the bottom, the way play goes, and down the right side, in towards the board. */
+  facesLeft: boolean;
   left: number;
   top: number;
   width: number;
@@ -103,7 +109,8 @@ export function placePieces(players: readonly Player[], currentPlayerId?: string
     const spot = spots[sharing.indexOf(player)]!;
     const current = player.id === currentPlayerId;
     const size = spot.size * (current ? 1.15 : 1);
-    // The ring of the player whose turn it is stays on the tile.
+    const frame = size * FRAME;
+    // The bigger piece of the player whose turn it is stays on the tile.
     const edge = current ? size * 0.39 + 2 : 0;
     const room = inCell ? CELL : box;
     const x = Math.max(room.x + edge, Math.min(room.x + room.w - edge, spot.x));
@@ -111,9 +118,10 @@ export function placePieces(players: readonly Player[], currentPlayerId?: string
       player,
       current,
       inCell,
-      left: percent(x - size / 2),
-      top: percent(spot.y - size * 0.789),
-      width: percent(size),
+      facesLeft: tile < 10 || tile >= 30,
+      left: percent(x - frame / 2),
+      top: percent(spot.y - frame * FEET),
+      width: percent(frame),
       z: (inCell ? 100 : 510) + Math.round((spot.y - box.y) / 2) + (current ? 60 : 0),
     };
   });
