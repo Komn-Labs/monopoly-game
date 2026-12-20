@@ -3,6 +3,7 @@ import { BOARD, CARDS, DECK_NAMES, getPlayer, type GameState } from "@game/share
 import { TileGlyph } from "../board/TileIcons.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import type { DrawnCard } from "../game/usePlayback.js";
+import { actsAs, type Viewer } from "../game/viewer.js";
 import { PlayerToken } from "../board/PlayerToken.js";
 import { PictureCard } from "./PictureCard.js";
 
@@ -11,13 +12,15 @@ interface CardPopupProps {
   view: GameState;
   /** How long until the game continues by itself, for the countdown bar. */
   autoMs: number;
+  /** Which player this screen plays. The others see the card too, but it leaves their keyboard alone. */
+  me: Viewer;
   onDismiss: () => void;
   /** False while another dialog is open on top, so Escape closes only that one. */
   escapeCloses?: boolean;
 }
 
 /** The card just drawn. The game waits for OK (or a few seconds) before playing its effect. */
-export function CardPopup({ card, view, autoMs, onDismiss, escapeCloses = true }: CardPopupProps) {
+export function CardPopup({ card, view, autoMs, me, onDismiss, escapeCloses = true }: CardPopupProps) {
   useEffect(() => {
     if (!escapeCloses) return;
     const onKey = (event: KeyboardEvent) => {
@@ -62,7 +65,8 @@ export function CardPopup({ card, view, autoMs, onDismiss, escapeCloses = true }
             </p>
           </div>
         )}
-        <button className="roll-button" style={{ background: player?.color }} autoFocus onClick={onDismiss}>
+        {/* Someone else's card may come while this player types in the chat: with the focus here, a space would close it unread. */}
+        <button className="roll-button" style={{ background: player?.color }} autoFocus={actsAs(me, card.playerId)} onClick={onDismiss}>
           OK
         </button>
         <div className="card-timer" aria-hidden>
