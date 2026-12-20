@@ -4,6 +4,7 @@ import { TileGlyph } from "../board/TileIcons.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import type { DrawnCard } from "../game/usePlayback.js";
 import { PlayerToken } from "../board/PlayerToken.js";
+import { PictureCard } from "./PictureCard.js";
 
 interface CardPopupProps {
   card: DrawnCard;
@@ -44,16 +45,23 @@ export function CardPopup({ card, view, autoMs, onDismiss, escapeCloses = true }
             </span>
           </p>
         )}
-        <div className={`game-card game-card--${card.deck}`}>
-          {look && <img className="game-card__scene" src={look.cardScene(card.deck, card.cardId)} alt="" />}
-          <h2 className="game-card__deck" id="card-popup-title">
-            {icon} 
-            {deckName}
-          </h2>
-          <p className="game-card__text" id="card-popup-text">
-            {text}
-          </p>
-        </div>
+        {look && deckTile ? (
+          <PictureCard tile={deckTile} name={deckName} titleId="card-popup-title" className="place-card--drawn">
+            <p className={`place-card__says ${text.length > 45 ? "place-card__says--long" : ""}`} id="card-popup-text">
+              {text}
+            </p>
+          </PictureCard>
+        ) : (
+          <div className={`game-card game-card--${card.deck}`}>
+            <h2 className="game-card__deck" id="card-popup-title">
+              {icon} 
+              {deckName}
+            </h2>
+            <p className="game-card__text" id="card-popup-text">
+              {text}
+            </p>
+          </div>
+        )}
         <button className="roll-button" style={{ background: player?.color }} autoFocus onClick={onDismiss}>
           OK
         </button>

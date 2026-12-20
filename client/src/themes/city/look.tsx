@@ -1,0 +1,36 @@
+/**
+ * Model city: a harbour town on a wood and gold board. Cream tiles with one
+ * icon each, gold-framed cards with painted places, and 3D pieces that move.
+ * The pictures are our own (docs/MODEL-CITY.md); their colours and sizes are in
+ * city.css.
+ */
+import type { Look } from "../look.js";
+import { CardArt } from "./CardArt.js";
+import { CityIcon, iconName } from "./CityIcon.js";
+import { SET_COLORS } from "./colors.js";
+import centre from "./art/scenes/centre.svg?url";
+
+const byName = (files: Record<string, string>): Map<string, string> =>
+  new Map(Object.entries(files).map(([path, url]) => [path.replace(/^.*\/|\.\w+$/g, ""), url]));
+
+const COINS = byName(import.meta.glob<string>("./art/coins/*.webp", { eager: true, query: "?url", import: "default" }));
+const FIGURES = byName(import.meta.glob<string>("./art/figures/*.webp", { eager: true, query: "?url", import: "default" }));
+
+function picture(from: Map<string, string>, name: string): string {
+  const url = from.get(name);
+  if (!url) throw new Error(`Model city has no picture called ${name}`);
+  return url;
+}
+
+export const CITY: Look = {
+  coin: (piece) => ({
+    whole: picture(COINS, `coin-${piece}`),
+    empty: picture(COINS, `empty-${piece}`),
+    jumping: picture(COINS, `pop-${piece}`),
+  }),
+  figure: (piece) => picture(FIGURES, piece),
+  icon: (what, className) => <CityIcon name={typeof what === "string" ? what : iconName(what)} className={className} />,
+  sets: SET_COLORS,
+  cardArt: (tile) => <CardArt tile={tile} />,
+  centre,
+};

@@ -32,8 +32,7 @@ interface TileCardProps {
 /** A tile's card: name, group colour, price and rent table. */
 export function TileCard({ tile, settings, titleId, currentRow = null, mortgaged = false }: TileCardProps) {
   const look = useLook();
-  const scene = look?.scene(tile);
-  if (scene) return <PlaceCard tile={tile} settings={settings} titleId={titleId} currentRow={currentRow} mortgaged={mortgaged} scene={scene} />;
+  if (look) return <PlaceCard tile={tile} settings={settings} titleId={titleId} currentRow={currentRow} mortgaged={mortgaged} />;
 
   const groupColor = tile.type === "property" ? GROUP_COLORS[tile.group] : null;
   const icon = tile.type === "property" ? null : <TileGlyph tile={tile} />;

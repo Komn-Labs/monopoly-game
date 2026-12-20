@@ -8,7 +8,8 @@ import { PoliceVan } from "./PoliceVan.js";
 import { RobberIcon } from "./RobberIcon.js";
 import { PlayerToken } from "./PlayerToken.js";
 import { TileGlyph } from "./TileIcons.js";
-import { GROUP_COLORS, propertyStatus, tileCaption, tileIcon } from "./theme.js";
+import { useLook, useSetColors } from "../themes/ThemeRoot.js";
+import { propertyStatus, tileCaption, tileIcon } from "./theme.js";
 
 interface TileProps {
   tile: TileData;
@@ -32,6 +33,8 @@ interface TileProps {
 }
 
 export function Tile({ tile, players, showTokens = true, currentPlayerId, owner, property, onClick, van, newSet = false, effect }: TileProps) {
+  const look = useLook();
+  const setColors = useSetColors();
   const { row, col, side } = tilePlacement(tile.index);
   const icon = tileIcon(tile);
   const mortgaged = property?.mortgaged ?? false;
@@ -82,7 +85,7 @@ export function Tile({ tile, players, showTokens = true, currentPlayerId, owner,
       ) : (
         <>
           {tile.type === "property" && (
-            <div className="tile__strip" style={{ background: GROUP_COLORS[tile.group] }}>
+            <div className={`tile__strip tile__strip--${tile.group}`} style={{ background: setColors[tile.group] }}>
               {buildings >= HOTEL ? (
                 <HotelIcon key={built?.id} className={`tile__hotel ${built ? "building--new" : ""}`} />
               ) : (
@@ -95,7 +98,8 @@ export function Tile({ tile, players, showTokens = true, currentPlayerId, owner,
             </div>
           )}
           <div className="tile__body">
-            {tile.type === "goToJail" ? <RobberIcon /> : icon && <TileGlyph tile={tile} className="tile__icon" />}
+            {/* A theme with icons has one for every tile, the places too. */}
+            {tile.type === "goToJail" && !look ? <RobberIcon /> : (icon || look) && <TileGlyph tile={tile} className="tile__icon" />}
             <span className="tile__name">{tile.name}</span>
             {caption && <span className={`tile__caption ${mortgaged ? "tile__caption--mortgaged" : ""}`}>{caption}</span>}
           </div>

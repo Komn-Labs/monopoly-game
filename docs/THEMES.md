@@ -154,7 +154,7 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 **To add a look:**
 
 1. Add its id and name to `THEMES`. It is then in the picker, and the server accepts it.
-2. Make `client/src/themes/<id>/look.ts`, a `Look` (`client/src/themes/look.ts` says
+2. Make `client/src/themes/<id>/look.tsx`, a `Look` (`client/src/themes/look.ts` says
    which pictures it needs), and add it to `LOOKS`.
    Draw its small icon for the waiting room in `ICONS` (`client/src/screens/RoomTheme.tsx`).
 3. Make its style sheet, every rule under `:root[data-theme="<id>"]`, and import it

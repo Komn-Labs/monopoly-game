@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { BOARD, getPlayer, type GameState, type Player, type TradeOffer, type TradeSide } from "@game/shared";
+import { useSetColors } from "../themes/ThemeRoot.js";
 import { TileGlyph } from "../board/TileIcons.js";
 import { formatMoney } from "../game/format.js";
 import { actsAs, type Viewer } from "../game/viewer.js";
@@ -132,6 +133,11 @@ interface OfferColumnProps {
 /** What one player gives: cash, jail cards and tiles, as they stand now. */
 function OfferColumn({ state, owner, side }: OfferColumnProps) {
   const tiles = offerTiles(state, owner.id, side);
+  const setColors = useSetColors();
+  const colorOf = ({ tileIndex }: { tileIndex: number }) => {
+    const tile = BOARD[tileIndex];
+    return tile?.type === "property" ? setColors[tile.group] : undefined;
+  };
   const nothing = side.cash === 0 && side.jailCards === 0 && tiles.length === 0;
   const title = `${owner.name} gives`;
   return (
@@ -153,7 +159,7 @@ function OfferColumn({ state, owner, side }: OfferColumnProps) {
             <li key={tile.tileIndex}>
               <div
                 className={`deed offer__deed ${tile.mortgaged ? "deed--mortgaged" : ""}`}
-                style={tile.color ? ({ "--group-color": tile.color } as CSSProperties) : undefined}
+                style={tile.color ? ({ "--group-color": colorOf(tile) } as CSSProperties) : undefined}
               >
                 <span className="deed__band" aria-hidden>
                   {tile.color ? null : <TileGlyph tile={BOARD[tile.tileIndex]!} />}

@@ -31,6 +31,17 @@ about the look, the design is right.
   for 3 seconds, also the same for everyone.
 - **Whose turn it is:** the player's coin flips and the character jumps out. On
   the board that piece is a little bigger, with a glow in the player's colour.
+- **The harbour look** (the owner, 19 December 2026) replaces the board, the cards and the
+  colours of a game: a wood and gold frame, cream tiles with one icon each (a landmark for
+  every place, the same train for every station), a line in the owner's colour on the
+  tile (no character), white houses and hotels, a light and
+  quiet middle, and gold-framed cards with "Each house or hotel" and the tile's icon, also lit
+  large over the bay at dusk, the same on every card. The pages before a game
+  keep the night city. Where this page says otherwise (the tiles keep their look, the
+  260 by 458 card, the plum colours), this line wins.
+- **Buttons and dice** (the owner, 19 December 2026): the main button is glossy green and the
+  other choices cream, both in a gold rim, with a gold star on each side of the big one; the
+  dice are cream with a gold edge and green dots, lying a little askew.
 - **Pieces on the board** (the owner, 19 December 2026): no disc under them. Each is a
   strip of 8 frames that plays while the piece moves, with a shadow that stands it on
   the board.

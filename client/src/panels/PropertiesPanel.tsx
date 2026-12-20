@@ -5,7 +5,7 @@ import { TileGlyph } from "../board/TileIcons.js";
 import { manageGroups, type ManageGroup, type ManageRow } from "../dialogs/manageInfo.js";
 import { setKey } from "../game/fullSets.js";
 import { PlayerToken } from "../board/PlayerToken.js";
-import { useLook } from "../themes/ThemeRoot.js";
+import { useLook, useSetColors } from "../themes/ThemeRoot.js";
 
 interface PropertiesPanelProps {
   /** What the players see now. */
@@ -33,6 +33,7 @@ export function PropertiesPanel({ view, player, isMe = false, mine = true, busy,
   const groups = manageGroups(view, player.id);
   // A theme with pictures puts the whole sets first and the rest together under them; General lists them in board order.
   const look = useLook();
+  const setColors = useSetColors();
   const whole = look ? groups.filter((group) => group.complete) : groups;
   const others = look ? groups.filter((group) => !group.complete) : [];
   const isNew = (group: ManageGroup) => group.group !== null && newSets.has(setKey(group.group, player.id));
@@ -51,7 +52,7 @@ export function PropertiesPanel({ view, player, isMe = false, mine = true, busy,
               <li key={row.tileIndex}>
                 <PropertyCard
                   row={row}
-                  color={group.color}
+                  color={group.group ? setColors[group.group] : group.color}
                   canBuild={mine && !busy && row.buttons.some((b) => b.action.type === "build" && b.enabled)}
                   onClick={() => onTileClick(row.tileIndex)}
                 />
