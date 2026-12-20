@@ -534,6 +534,129 @@
   height: 1.5em;
 }
 
+/*
+ * The Income Tax card (dialogs/TaxCard.tsx): nearly square, drawn on a card 1104
+ * wide. --t is one unit of that; --c only sizes Close.
+ */
+.tax-card {
+  --t: min(460px / 1104, 0.0525cqmin);
+  --c: calc(2.2 * var(--t));
+  position: relative;
+  flex: none;
+  width: calc(1104 * var(--t));
+  height: calc(948 * var(--t));
+  color: #01353a;
+  font-family: Cabin, system-ui, sans-serif;
+  text-align: center;
+  filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.4));
+}
+
+.tax-card--foot {
+  height: calc(1146 * var(--t));
+}
+
+.tax-card__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.dialog .tax-card__name {
+  position: absolute;
+  inset: calc(447 * var(--t)) calc(60 * var(--t)) auto;
+  margin: 0;
+  font-family: inherit;
+  font-size: calc(98 * var(--t));
+  font-weight: 700;
+  line-height: calc(106 * var(--t));
+  letter-spacing: 0.05em;
+  word-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fdf3df;
+  text-shadow: 0 calc(5 * var(--t)) calc(8 * var(--t)) rgb(0 0 0 / 0.45);
+}
+
+.tax-card .place-card__top {
+  inset: calc(42 * var(--t)) calc(48 * var(--t)) auto;
+}
+
+.tax-card__body {
+  position: absolute;
+  inset: calc(574 * var(--t)) calc(56 * var(--t)) auto;
+  height: calc(332 * var(--t));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(26 * var(--t));
+}
+
+.tax-card__body p {
+  margin: 0;
+  font-size: calc(62 * var(--t));
+  font-weight: 700;
+  line-height: 1.24;
+  text-wrap: balance;
+}
+
+/* Between two short gold lines. */
+.tax-card__body .tax-card__asks {
+  display: flex;
+  align-items: center;
+  gap: calc(30 * var(--t));
+  font-size: calc(56 * var(--t));
+  font-style: italic;
+}
+
+.tax-card__asks::before,
+.tax-card__asks::after {
+  content: "";
+  width: calc(146 * var(--t));
+  height: calc(5 * var(--t));
+  border-radius: 9px;
+  background: #cf9530;
+}
+
+.tax-card__foot {
+  position: absolute;
+  inset: calc(936 * var(--t)) calc(38 * var(--t)) auto;
+  height: calc(148 * var(--t));
+  display: flex;
+  gap: calc(16 * var(--t));
+}
+
+/* Two choices that are worth the same: flat green, both in a gold rim. */
+:root[data-theme="city"]:not([data-lobby]) .tax-card .tax-card__foot .roll-button {
+  flex: 601 1 0;
+  width: auto;
+  min-height: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-size: calc(54 * var(--t));
+  font-weight: 700;
+  white-space: nowrap;
+  color: #fdf3df;
+  --green: linear-gradient(#00513a, #003a2c);
+  background: var(--green) padding-box, var(--rim) border-box !important;
+  border-width: calc(7 * var(--t));
+  border-radius: calc(42 * var(--t));
+  box-shadow: 0 0 0 1px #7c4a0b, inset 0 0 0 1px #7c4a0b;
+}
+
+:root[data-theme="city"]:not([data-lobby]) .tax-card .tax-card__foot .roll-button:first-child {
+  flex-grow: 409;
+}
+
+:root[data-theme="city"]:not([data-lobby]) .tax-card .tax-card__foot .roll-button:hover:not(:disabled) {
+  --green: linear-gradient(#006b4d, #004c39);
+}
+
+.dialog--card:focus {
+  outline: none;
+}
+
 /* Why it can't be bought, over the sky of its card. */
 :root[data-theme="city"] .dialog--card {
   position: relative;

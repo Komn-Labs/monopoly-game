@@ -9,6 +9,7 @@ import type { Look } from "../look.js";
 import { CardArt } from "./CardArt.js";
 import { CityIcon, iconName } from "./CityIcon.js";
 import { SET_COLORS } from "./colors.js";
+import { TaxArt } from "./TaxArt.js";
 import catSheet from "../../cat/cat.webp?url";
 import dogSheet from "../../dog/dog.webp?url";
 import centre from "./art/scenes/centre.svg?url";
@@ -39,5 +40,6 @@ export const CITY: Look = {
   icon: (what, className) => <CityIcon name={typeof what === "string" ? what : iconName(what)} className={className} />,
   sets: SET_COLORS,
   cardArt: (tile, foot) => <CardArt tile={tile} foot={foot} />,
+  taxArt: (foot) => <TaxArt foot={foot} />,
   centre,
 };
