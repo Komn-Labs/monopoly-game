@@ -41,17 +41,20 @@ describe.each(THEMES.filter((t) => LOOKS[t.id]).map((t) => [t.name, LOOKS[t.id]!
 });
 
 describe("Model city's pieces", () => {
-  it("show the dog sitting, then walking the way it goes, and the others as before", () => {
-    // The first colour is the dog's, the second the cat's.
-    const seats = ["Ann", "Ben"].map((name, i) => ({ id: name, name, color: PLAYER_COLORS[i]!.value }));
+  it("show the dog and the cat sitting, then walking the way they go, and the others as before", () => {
+    // The first colour is the dog's, the second the cat's; the third has no legs.
+    const seats = ["Ann", "Ben", "Cas"].map((name, i) => ({ id: name, name, color: PLAYER_COLORS[i]!.value }));
     const players = createGame({ players: seats }).players.map((p) => ({ ...p, position: 5 }));
     const still = draw("city", <Board players={players} />);
-    expect(still.match(/piece--walker/g)).toHaveLength(1);
-    expect(still).not.toMatch(/dog--|piece--travelling/);
-    // Sent back along the bottom, it looks right.
-    const going = draw("city", <Board players={players} travel={{ ...planTrip(5, -3)[1]!, playerId: "Ann" }} />);
-    expect(going).toContain('class="piece piece--walker piece--travelling"');
-    expect(going).toContain('data-motion="walk"');
+    expect(still.match(/piece--walker/g)).toHaveLength(2);
+    expect(still).not.toMatch(/walker--|piece--travelling/);
+    for (const [id, sheet] of [["Ann", "dog.webp"], ["Ben", "cat.webp"]] as const) {
+      // Sent back along the bottom, it looks right. Only the one on its way walks, in its own pictures.
+      const going = draw("city", <Board players={players} travel={{ ...planTrip(5, -3)[1]!, playerId: id }} />);
+      const walking = going.match(/<span class="piece piece--walker piece--travelling" data-motion="walk"[^>]*>/g);
+      expect(walking).toHaveLength(1);
+      expect(walking![0]).toContain(sheet);
+    }
   });
 });
 

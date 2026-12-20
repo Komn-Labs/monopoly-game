@@ -4,12 +4,17 @@
  * The pictures are our own (docs/MODEL-CITY.md); their colours and sizes are in
  * city.css.
  */
+import type { TokenName } from "../../board/PlayerToken.js";
 import type { Look } from "../look.js";
 import { CardArt } from "./CardArt.js";
 import { CityIcon, iconName } from "./CityIcon.js";
 import { SET_COLORS } from "./colors.js";
+import catSheet from "../../cat/cat.webp?url";
 import dogSheet from "../../dog/dog.webp?url";
 import centre from "./art/scenes/centre.svg?url";
+
+/** The pieces with legs, and their sheets of motions. */
+const MOTION_SHEETS: Partial<Record<TokenName, string>> = { dog: dogSheet, cat: catSheet };
 
 const byName = (files: Record<string, string>): Map<string, string> =>
   new Map(Object.entries(files).map(([path, url]) => [path.replace(/^.*\/|\.\w+$/g, ""), url]));
@@ -30,7 +35,7 @@ export const CITY: Look = {
     jumping: picture(COINS, `pop-${piece}`),
   }),
   figure: (piece) => picture(FIGURES, piece),
-  motions: (piece) => (piece === "dog" ? dogSheet : undefined),
+  motions: (piece) => MOTION_SHEETS[piece],
   icon: (what, className) => <CityIcon name={typeof what === "string" ? what : iconName(what)} className={className} />,
   sets: SET_COLORS,
   cardArt: (tile) => <CardArt tile={tile} />,

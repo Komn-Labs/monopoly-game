@@ -1,5 +1,5 @@
 /**
- * The dog's way to its tile, leg by leg: standing up, each tile it walks or runs
+ * The dog's or the cat's way to its tile, leg by leg: standing up, each tile it walks or runs
  * over, and each corner, which it rounds in a curve while it turns. Only for
  * show: the engine has already moved it.
  */
@@ -30,7 +30,7 @@ export interface Leg {
   corner?: "rowToSide" | "sideToRow";
 }
 
-/** What a player's dog is doing on its way. Once this is gone it sits down. */
+/** What a player's dog or cat is doing on its way. Once this is gone it sits down. */
 export interface Travel extends Leg {
   playerId: PlayerId;
 }

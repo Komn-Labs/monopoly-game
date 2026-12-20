@@ -328,9 +328,10 @@ page: `data-theme` on the root element, for the theme's style sheet, and
 null and a component draws what it always drew. In a theme with pictures, the
 pieces stand over the board (`board/Pieces.tsx`, placed by `board/standing.ts`)
 instead of inside the tiles (each is a strip of 8 frames that plays while the piece
-moves and always stops on the first; the dog has motions
-of its own, in `client/src/dog/`: it sits, stands up, walks up to 4 tiles or runs
-further, turns on the corners, sits down again, and plays a little while it waits), the tiles wear the theme's icons, and every card is a `PictureCard`. How to add a theme:
+moves and always stops on the first; the dog and the cat have
+motions of their own, in `client/src/dog/` and `client/src/cat/`: they sit, stand up, walk
+up to 4 tiles or run further, turn on the corners, sit down again, and play a little while
+they wait), the tiles wear the theme's icons, and every card is a `PictureCard`. How to add a theme:
 [THEMES.md](THEMES.md), section 7.
 
 `client/src/route.ts` reads the address (no router library): `/` is the home

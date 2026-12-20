@@ -1,11 +1,12 @@
 /**
- * What the dog can do on the board. It sits until it has to go, stands up, walks
- * or runs to its tile and sits down again (trip.ts plans that); while it waits it
- * does something small now and then, picked at random.
+ * What the dog and the cat can do on the board. They sit until they have to go,
+ * stand up, walk or run to their tile and sit down again (trip.ts plans that);
+ * while they wait they do something small now and then, picked at random.
  *
- * Its pictures are one sheet, dog.webp: a row for each motion and 8 square frames
- * wide; a short row leaves the rest empty. "Up" is seen from behind (the left side
- * of the board), "Down" from the front (the right side).
+ * The pictures of each are one sheet, dog.webp and ../cat/cat.webp: a row for each
+ * motion and 8 square frames wide; a short row leaves the rest empty. "Up" is seen
+ * from behind (the left side of the board), "Down" from the front (the right side).
+ * The turns of both end on the same frames, so a trip is planned the same way.
  */
 interface Strip {
   row: number;
@@ -22,7 +23,8 @@ export const MOTIONS = {
   walk: { row: 1, frames: 4, frameMs: 150, loops: true },
   run: { row: 2, frames: 8, frameMs: 70, loops: true },
   sit: { row: 3, frames: 4, frameMs: 110 },
-  scratch: { row: 4, frames: 8, frameMs: 130 },
+  // The dog scratches its ear, the cat licks its paw.
+  groom: { row: 4, frames: 8, frameMs: 130 },
   tilt: { row: 5, frames: 8, frameMs: 160 },
   yawn: { row: 6, frames: 8, frameMs: 190 },
 
@@ -55,8 +57,8 @@ export const stripOf = (motion: Motion): Strip => MOTIONS[motion];
 /** Once through a motion's frames. */
 export const motionMs = (motion: Motion): number => MOTIONS[motion].frames * MOTIONS[motion].frameMs;
 
-/** What it does while it sits and waits: scratch its ear, tilt its head, yawn. Each starts and ends sitting still. */
-export const IDLE_MOTIONS = ["scratch", "tilt", "yawn"] as const;
+/** What it does while it sits and waits: groom itself, tilt its head, yawn. Each starts and ends sitting still. */
+export const IDLE_MOTIONS = ["groom", "tilt", "yawn"] as const;
 export type IdleMotion = (typeof IDLE_MOTIONS)[number];
 
 /** It sits still at least this long between two idle motions, and at most this long. */

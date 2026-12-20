@@ -1,7 +1,8 @@
 /**
  * A page to watch the dog (http://localhost:5173/dog.html while `npm run dev`
- * runs): send it over the real board, and see every motion by itself. Not part
- * of the built game.
+ * runs) or the cat (cat.html): send it over the real board, and see every motion
+ * by itself. The page says which on its root element (data-piece). Not part of the
+ * built game.
  */
 import { useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
@@ -10,15 +11,17 @@ import { Board } from "../board/Board.js";
 import { LookOf } from "../themes/ThemeRoot.js";
 import { MOTIONS, ROWS, motionMs, stripOf, type Motion } from "./motions.js";
 import { planTrip, playTrip, type Travel } from "./trip.js";
-import sheet from "./dog.webp?url";
+import catSheet from "../cat/cat.webp?url";
+import dogSheet from "./dog.webp?url";
 import "../styles.css";
 import "../themes/city/city.css";
 import "./dog.css";
 import "./preview.css";
 
-/** The dog is the piece of the first colour. */
+/** The dog is the piece of the first colour, the cat of the second. */
 const PLAYERS = createGame({ players: ["Dog", "Cat"].map((name, i) => ({ id: name, name, color: PLAYER_COLORS[i]!.value })) }).players;
-const DOG = PLAYERS[0]!.id;
+const root = document.getElementById("root")!;
+const [WATCHED, name, sheet] = root.dataset.piece === "cat" ? [PLAYERS[1]!.id, "cat", catSheet] : [PLAYERS[0]!.id, "dog", dogSheet];
 
 /** Trips that show something: a start and a number of tiles. */
 const SHOWS: readonly (readonly [what: string, from: number, steps: number])[] = [
@@ -49,7 +52,7 @@ function Preview() {
     }
     const show = (leg: Omit<Travel, "playerId">) => {
       setPosition(leg.position);
-      setTravel({ ...leg, playerId: DOG });
+      setTravel({ ...leg, playerId: WATCHED });
     };
     await playTrip(planTrip(from, steps), show, () => false);
     setTravel(null);
@@ -67,9 +70,9 @@ function Preview() {
   return (
     <LookOf theme="city">
       <main className="dog-page">
-        <Board players={PLAYERS.map((p) => (p.id === DOG ? { ...p, position } : p))} currentPlayerId={DOG} travel={travel}>
+        <Board players={PLAYERS.map((p) => (p.id === WATCHED ? { ...p, position } : p))} currentPlayerId={WATCHED} travel={travel}>
           <div className="dog-page__controls">
-            <h1>The dog</h1>
+            <h1>The {name}</h1>
             <p>
               On {BOARD[position]!.name}: {travel?.motion ?? "waiting"}
             </p>
@@ -87,7 +90,7 @@ function Preview() {
           {(Object.keys(MOTIONS) as Motion[]).map((motion) => (
             <figure key={motion}>
               <span
-                className="piece__frames dog dog--loops"
+                className="piece__frames walker walker--loops"
                 style={
                   {
                     "--strip": `url("${sheet}")`,
@@ -108,4 +111,4 @@ function Preview() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<Preview />);
+createRoot(root).render(<Preview />);

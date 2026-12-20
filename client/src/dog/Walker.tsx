@@ -14,7 +14,7 @@ function sitting(heading: Travel["heading"]): Motion {
 }
 
 /**
- * The dog on the board (motions.ts): sitting and waiting, or on its way
+ * The dog or the cat on the board (motions.ts): sitting and waiting, or on its way
  * (`travel`, from trip.ts). Its place is worked out as for any piece
  * (board/standing.ts); its styles are in dog.css.
  */
@@ -51,7 +51,7 @@ export function Walker({ piece, name, sheet, travel }: { piece: Piece; name: str
   const { row, frames, loops } = stripOf(motion);
   const playMs = travel?.corner ? travel.ms : motionMs(motion);
   const plays = travelling || idle || (here && sittingDown);
-  const strip = ["piece__frames", "dog", plays && (loops ? "dog--loops" : "dog--once")].filter(Boolean).join(" ");
+  const strip = ["piece__frames", "walker", plays && (loops ? "walker--loops" : "walker--once")].filter(Boolean).join(" ");
   const classes = ["piece", "piece--walker", current && "piece--current", mirrored && "piece--left", travelling && "piece--travelling", travel?.corner && `piece--${travel.corner}`];
   return (
     <span
