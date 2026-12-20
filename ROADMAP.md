@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 20 December 2026.* **70 of 92 steps done.**
+*Updated 20 December 2026.* **71 of 92 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -219,13 +219,13 @@ How we get from today's board demo to a finished online multiplayer game.
   the game always had, and **Model city** (Phase 11). Next is **Last Encore**, a
   rock world tour ([docs/THEMES.md](docs/THEMES.md)). 10.1 and the rest of 10.2
   can start now.
-- 🏙️ **Phase 11, Model city look**: 2 of 9. **11.2** and **11.3** done, and parts of 11.1,
-  11.4, 11.5 and 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
+- 🏙️ **Phase 11, Model city look**: 3 of 9. **11.2**, **11.3** and **11.4** done, and parts of 11.1,
+  11.5 and 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
   them): 3D characters, houses and hotels, the new property card and picture
   cards, all in the Model city theme; and a new home page, waiting room and
   invite page, the same for every theme. Since 18 December 2026 it is a night
   look: all of these pages and the Model city theme are dark, and colours fade
-  from one theme to the next. **Next: 11.4; the rest of 11.7
+  from one theme to the next. **Next: 11.5; the rest of 11.7
   (message pages and the one-screen setup page) comes later.**
 - 🚀 **Phase 9, Launch**: 2 of 5. **9.1** done early (before Phase 8): the
   page and the server are hosted apart (page on Cloudflare Pages, server on
@@ -2105,13 +2105,20 @@ It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
     when the turn passes.
   - Achieve: your turn, waiting, jail, owing, lost connection and after
     bankruptcy all match the design.
-- [ ] **11.4 The property card, buying and auctions** · M (#122)
+- [x] **11.4 The property card, buying and auctions** · M (#122)
   - Build: the new card, 260 by 458 px, with its buttons beside it; the Buy and
     auction windows.
   - Achieve: every amount on the 28 cards equals the engine's; the card is the
     same size on every screen.
   - Added 19 December 2026: the harbour look (the owner's board and cards) for a game in Model
     city.
+  - As built: the card and its buttons are from the owner's pictures of 20 December 2026. It is
+    340 px wide, and less where the board is small. The other players see the card, with who
+    is deciding (`dialogs/buyInfo.ts`). After buying it closes: build, sell and mortgage
+    are on the card that a click on the tile opens (the owner, 20 December 2026). Who holds the rest of the set isn't on it: the owner's picture
+    has no place for it.
+  - Achieve: ✓ a test compares every amount on the 28 cards with what the engine charges or pays
+    (`PlaceCard.test.tsx`); checked between two browsers in one room.
 - [ ] **11.5 Cards that open and close together** · M (#123)
   - Build: picture cards for Surprise, Treasure, tax and paying rent, with no OK
     button; the dice roll for the same time in every browser.

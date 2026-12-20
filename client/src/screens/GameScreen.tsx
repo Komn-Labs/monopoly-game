@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { findOffer, getCurrentPlayer, type GameAction, type GameState, type PlayerId, type TurnActionType } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { AuctionDialog } from "../dialogs/AuctionDialog.js";
-import { BuyDialog } from "../dialogs/BuyDialog.js";
+import { BuyDialog, WatchedSale } from "../dialogs/BuyDialog.js";
+import { watchedSale } from "../dialogs/buyInfo.js";
 import { TaxDialog } from "../dialogs/TaxDialog.js";
 import { CardPopup } from "../dialogs/CardPopup.js";
 import { OfferDialog } from "../dialogs/OfferDialog.js";
@@ -84,6 +85,10 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const removal = removalToShow(view, me);
   const [watchingOn, setWatchingOn] = useState(false);
   const removedNotice = removal && !busy && !watchingOn ? removal : null;
+
+  // The others see the card too while one decides. It must not hide what this screen has to tell its own player.
+  const inTrouble = error !== null || removedNotice !== null || (game.connections !== undefined && (!connected || game.outOfStep === true));
+  const saleToWatch = look && !inTrouble ? watchedSale(state, me, busy) : null;
 
   // The offer window: which waiting offer it shows, and whether its builder is changing it.
   const [offerWindow, setOfferWindow] = useState<{ offerId: number; changing: boolean } | null>(null);
@@ -204,6 +209,8 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           </p>
         )}
         {removedNotice && <RemovedNotice reason={removedNotice} onWatch={() => setWatchingOn(true)} onLeave={leaveGame} />}
+
+        {saleToWatch !== null && <WatchedSale state={state} tileIndex={saleToWatch} />}
 
         {buyDialogOpen && <BuyDialog state={state} available={available} onAct={onAct} />}
 

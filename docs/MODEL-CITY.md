@@ -22,7 +22,8 @@ about the look, the design is right.
   same card opens when a player lands on a property and when anyone clicks one.
   Its buttons stand beside it, not under it.
 - **Buttons on the card:** Buy and Auction on landing. For the owner: Build,
-  Sell and Mortgage, also straight after buying.
+  Sell and Mortgage, when they click it. It doesn't open by itself after buying (the
+  owner, 20 December 2026).
 - **Everyone sees the card** while one player decides, but only that player has
   the buttons.
 - **Messages** (Surprise, Treasure, tax) have no OK button. They stay open for
@@ -83,11 +84,14 @@ about the look, the design is right.
   each set with its colour down the left edge, and the trades in a drawer at the foot
   (`.side__frame` in `city.css`). The figure no longer jumps out of its coin there.
   The chat on the left has the same frame, with a box and a portrait for each message.
-- From 11.4: the property card, alone in the middle of the board, for buying, for
+- 11.4: all of it. The property card, alone in the middle of the board, for buying, for
   clicking a tile and for an auction. Since 20 December 2026 (the owner's pictures) its
   buttons stand on green at its foot, inside the gold frame: Buy and Auction; build, sell
   and mortgage as icons, which say the price, or why not, when pointed at; or the three
   bids. At the top are the owner (or who bids the most) and Close (or the time left).
+  While one player decides, the others see the same card with "Ann is deciding" and
+  nothing to press. After buying it closes, and opens again only with a click. Who holds the rest
+  of the set isn't on the card: the owner's picture has no place for it.
 - From 11.5: picture cards for Surprise, Treasure and both taxes. Income Tax has a wider
   card of its own (the owner's picture, 20 December 2026): the harbour at night in gold with
   a glowing bill, "Which costs less?", and its two ways to pay at its foot. It never says
@@ -188,8 +192,8 @@ Nothing changes in General.
   that applies now is the dark row.
 - Windows fill the middle of the board and don't dim the rest of the page.
 - Buying: the card with Buy and Auction beside it, and who holds the rest of the
-  set. After buying, the same card stays with Build, Sell and Mortgage until the
-  player closes it.
+  set. After buying, the card closes; a click on the tile opens it with Build, Sell and
+  Mortgage (the owner, 20 December 2026).
 - The other players see the same card without buttons while one decides.
 - Auction: the new bid buttons and the countdown.
 
