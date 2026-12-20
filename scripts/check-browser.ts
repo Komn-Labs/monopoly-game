@@ -174,7 +174,7 @@ const PLAY_STEP = `(() => {
   const dialog = document.querySelector(".dialog-backdrop");
   if (dialog) {
     // An auction closes by itself; leave it alone.
-    if (dialog.querySelector("[aria-labelledby='auction-title']")) return "auction";
+    if (dialog.querySelector("[aria-labelledby~='auction-title']")) return "auction";
     // Buy, or OK on a card; failing that, the other choice (decline).
     const buttons = [...dialog.querySelectorAll("button")].filter(usable);
     const choice = buttons.find((b) => b.classList.contains("roll-button")) || buttons[0];

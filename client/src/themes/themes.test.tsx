@@ -6,8 +6,7 @@ import { BOARD, CARDS, DEFAULT_SETTINGS, HOTEL, PLAYER_COLORS, THEMES, createGam
 import { Board } from "../board/Board.js";
 import { TOKENS } from "../board/PlayerToken.js";
 import { planTrip } from "../dog/trip.js";
-import { rentLines } from "../dialogs/PlaceCard.js";
-import { TileCard } from "../dialogs/TileCard.js";
+import { PlaceCard, rentLines } from "../dialogs/PlaceCard.js";
 import { rentRows } from "../dialogs/tileInfo.js";
 import { ColorPicker } from "../screens/ColorPicker.js";
 import { ThemePicker } from "../screens/ThemePicker.js";
@@ -131,16 +130,16 @@ describe("Model city's property card", () => {
 
   it("says what a house or hotel costs on every place, and only there", () => {
     for (const t of BOARD.filter(isOwnable)) {
-      const html = draw("city", <TileCard tile={t} settings={DEFAULT_SETTINGS} />);
+      const html = draw("city", <PlaceCard tile={t} settings={DEFAULT_SETTINGS} currentRow={null} mortgaged={false} />);
       if (t.type === "property") expect(html).toContain(`<dt>Each house or hotel</dt><dd>$${t.houseCost}</dd>`);
       else expect(html).not.toContain("Each house or hotel");
     }
   });
 
   it("marks the rent charged now, and turns over when mortgaged", () => {
-    const now = draw("city", <TileCard tile={tile("Mudbrook")} settings={DEFAULT_SETTINGS} currentRow={3} />);
+    const now = draw("city", <PlaceCard tile={tile("Mudbrook")} settings={DEFAULT_SETTINGS} currentRow={3} mortgaged={false} />);
     expect(now).toMatch(/aria-current="true"><dt>2 houses<\/dt>/);
-    const mortgaged = draw("city", <TileCard tile={tile("Mudbrook")} settings={DEFAULT_SETTINGS} mortgaged />);
+    const mortgaged = draw("city", <PlaceCard tile={tile("Mudbrook")} settings={DEFAULT_SETTINGS} currentRow={null} mortgaged />);
     expect(mortgaged).toContain("No rent for now");
     expect(mortgaged).toContain("$33");
     expect(mortgaged).not.toContain("2 houses");

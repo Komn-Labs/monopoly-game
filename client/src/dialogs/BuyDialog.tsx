@@ -38,7 +38,7 @@ export function BuyDialog({ state, available, onAct }: BuyDialogProps) {
   if (look) {
     return (
       <div className="dialog-backdrop">
-        <div className="dialog dialog--buy" role="dialog" aria-modal="true" aria-labelledby="buy-dialog-title" aria-describedby="buy-dialog-asks">
+        <div className="dialog dialog--card" role="dialog" aria-modal="true" aria-labelledby="buy-dialog-title" aria-describedby="buy-dialog-asks">
           <p className="spoken" id="buy-dialog-asks">
             {asks}
           </p>

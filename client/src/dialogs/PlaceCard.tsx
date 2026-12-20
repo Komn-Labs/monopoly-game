@@ -11,18 +11,22 @@ interface PlaceCardProps {
   /** The rent row that applies now (see `currentRentRow`): the dark one. */
   currentRow: number | null;
   mortgaged: boolean;
-  /** Buttons at the foot of the card. */
+  /** What else the card holds: see PictureCard. */
   foot?: ReactNode;
+  footHeight?: number;
+  top?: ReactNode;
+  /** A line over the price, dark as the rent charged now: the highest bid of an auction. */
+  lead?: { label: ReactNode; value: ReactNode };
 }
 
 /**
  * A tile's card in a theme with pictures: the place, its price, every rent,
  * and what it costs to build and gives to mortgage.
  */
-export function PlaceCard({ tile, settings, titleId, currentRow, mortgaged, foot }: PlaceCardProps) {
+export function PlaceCard({ tile, settings, titleId, currentRow, mortgaged, foot, footHeight, top, lead }: PlaceCardProps) {
   if (mortgaged) {
     return (
-      <PictureCard tile={tile} titleId={titleId} className="place-card--mortgaged" stamp="Mortgaged">
+      <PictureCard tile={tile} titleId={titleId} className="place-card--mortgaged" stamp="Mortgaged" foot={foot} footHeight={footHeight} top={top}>
         <div className="place-card__says">
           <strong>No rent for now</strong>
           <p>The owner pays {formatMoney(unmortgageCost(tile))} to the bank to turn this card over again.</p>
@@ -35,8 +39,14 @@ export function PlaceCard({ tile, settings, titleId, currentRow, mortgaged, foot
     { label: "Mortgage value", value: formatMoney(mortgageValue(tile)) },
   ];
   return (
-    <PictureCard tile={tile} titleId={titleId} foot={foot}>
+    <PictureCard tile={tile} titleId={titleId} foot={foot} footHeight={footHeight} top={top}>
       <dl className="place-card__list">
+        {lead && (
+          <div className="place-card__lead" aria-live="polite">
+            <dt>{lead.label}</dt>
+            <dd>{lead.value}</dd>
+          </div>
+        )}
         <div className="place-card__price">
           <dt>Price</dt>
           <dd>{formatMoney(tile.price)}</dd>
