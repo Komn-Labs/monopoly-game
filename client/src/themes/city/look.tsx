@@ -8,6 +8,7 @@ import type { Look } from "../look.js";
 import { CardArt } from "./CardArt.js";
 import { CityIcon, iconName } from "./CityIcon.js";
 import { SET_COLORS } from "./colors.js";
+import dogSheet from "../../dog/dog.webp?url";
 import centre from "./art/scenes/centre.svg?url";
 
 const byName = (files: Record<string, string>): Map<string, string> =>
@@ -15,7 +16,6 @@ const byName = (files: Record<string, string>): Map<string, string> =>
 
 const COINS = byName(import.meta.glob<string>("./art/coins/*.webp", { eager: true, query: "?url", import: "default" }));
 const FIGURES = byName(import.meta.glob<string>("./art/figures/*.webp", { eager: true, query: "?url", import: "default" }));
-const MOTIONS = byName(import.meta.glob<string>("./art/motions/*.webp", { eager: true, query: "?url", import: "default" }));
 
 function picture(from: Map<string, string>, name: string): string {
   const url = from.get(name);
@@ -30,7 +30,7 @@ export const CITY: Look = {
     jumping: picture(COINS, `pop-${piece}`),
   }),
   figure: (piece) => picture(FIGURES, piece),
-  motions: (piece) => MOTIONS.get(piece),
+  motions: (piece) => (piece === "dog" ? dogSheet : undefined),
   icon: (what, className) => <CityIcon name={typeof what === "string" ? what : iconName(what)} className={className} />,
   sets: SET_COLORS,
   cardArt: (tile) => <CardArt tile={tile} />,

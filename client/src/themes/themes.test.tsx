@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { BOARD, CARDS, DEFAULT_SETTINGS, HOTEL, PLAYER_COLORS, THEMES, createGame, isOwnable, tileNamed, type CardDeck, type OwnableTile, type ThemeId } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { TOKENS } from "../board/PlayerToken.js";
+import { planTrip } from "../dog/trip.js";
 import { rentLines } from "../dialogs/PlaceCard.js";
 import { TileCard } from "../dialogs/TileCard.js";
 import { rentRows } from "../dialogs/tileInfo.js";
@@ -46,11 +47,11 @@ describe("Model city's pieces", () => {
     const players = createGame({ players: seats }).players.map((p) => ({ ...p, position: 5 }));
     const still = draw("city", <Board players={players} />);
     expect(still.match(/piece--walker/g)).toHaveLength(1);
-    expect(still).not.toMatch(/piece__motion--|piece--travelling/);
+    expect(still).not.toMatch(/dog--|piece--travelling/);
     // Sent back along the bottom, it looks right.
-    const going = draw("city", <Board players={players} travel={{ playerId: "Ann", motion: "walk", heading: "right", stepMs: 300 }} />);
+    const going = draw("city", <Board players={players} travel={{ ...planTrip(5, -3)[1]!, playerId: "Ann" }} />);
     expect(going).toContain('class="piece piece--walker piece--travelling"');
-    expect(going).toContain("piece__motion--walk");
+    expect(going).toContain('data-motion="walk"');
   });
 });
 

@@ -3,7 +3,7 @@ import { BOARD, type GameState, type Player } from "@game/shared";
 import type { Effect, TileEffect } from "../game/effects.js";
 import { setKey } from "../game/fullSets.js";
 import type { VanState } from "../game/policeVan.js";
-import type { Travel } from "../game/trip.js";
+import type { Travel } from "../dog/trip.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { Pieces } from "./Pieces.js";
 import { Tile } from "./Tile.js";

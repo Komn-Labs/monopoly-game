@@ -8,8 +8,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CardDeck, DiceRoll, GameEvent, GameState } from "@game/shared";
-import { motionMs } from "../board/motions.js";
 import { tokenNameFor } from "../board/PlayerToken.js";
+import { planTrip, playTrip, type Leg, type Travel } from "../dog/trip.js";
 import { newsAfter } from "../dialogs/offerInfo.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
 import { THROWS, randomTumble, tumbleMs, type Tumble } from "./diceTumble.js";
@@ -18,7 +18,6 @@ import { applyEventToView, hopPath, viewDifferences, withPosition } from "./even
 import { addToLog, logEntry, type LogEntry } from "./log.js";
 import { startPause, type Pause } from "./pause.js";
 import { vanRoute, type VanState } from "./policeVan.js";
-import { planTrip, type Travel } from "./trip.js";
 import { playFanfare, startSiren } from "./sound.js";
 
 const STEP_MS = 160;
@@ -203,20 +202,13 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
         if (event.type === "diceRolled") setDice(event.dice);
 
         if (event.type === "moved" && !reduceMotion && hasLegs(shown, event.playerId)) {
-          const { gait, stepMs, stops } = planTrip(event.from, event.steps);
-          const going = { playerId: event.playerId, stepMs };
-          if (stops[0]) {
-            setTravel({ ...going, motion: "stand", heading: stops[0].heading });
-            await wait(motionMs("stand"));
-            if (stopped()) return false;
-          }
-          for (const { position, heading } of stops) {
-            shown = withPosition(shown, event.playerId, position);
-            setTravel({ ...going, motion: gait, heading });
+          const { playerId } = event;
+          const show = (leg: Leg) => {
+            shown = withPosition(shown, playerId, leg.position);
+            setTravel({ ...leg, playerId });
             setView(shown);
-            await wait(stepMs);
-            if (stopped()) return false;
-          }
+          };
+          if (!(await playTrip(planTrip(event.from, event.steps), show, stopped))) return false;
           // There: it sits down by itself, while the game goes on.
           setTravel(null);
         } else if (event.type === "moved" && !reduceMotion) {

@@ -4,7 +4,7 @@ import { IDLE_MOTIONS, IDLE_WAIT_MS, MOTIONS, nextIdle, type IdleMotion } from "
 describe("MOTIONS", () => {
   it("gives every motion its own row of the sheet", () => {
     const rows = Object.values(MOTIONS).map((m) => m.row);
-    expect(rows.sort()).toEqual(rows.map((_, i) => i));
+    expect(rows.sort((a, b) => a - b)).toEqual(rows.map((_, i) => i));
   });
 });
 

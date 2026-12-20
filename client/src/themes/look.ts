@@ -13,7 +13,7 @@ export interface Look {
   coin: (piece: TokenName) => { whole: string; empty: string; jumping: string };
   /** The piece on the board: a strip of 8 square frames side by side. It stands on the first and plays them all while it moves. */
   figure: (piece: TokenName) => string;
-  /** A piece with legs: its sheet of motions (board/motions.ts), which it uses on the board instead of `figure`. Undefined for a piece without one. */
+  /** A piece with legs: its sheet of motions (dog/motions.ts), which it uses on the board instead of `figure`. Undefined for a piece without one. */
   motions: (piece: TokenName) => string | undefined;
   /** The icon of a tile or a building, in the colour of the text around it. */
   icon: (what: Tile | "house" | "hotel", className?: string) => ReactElement;

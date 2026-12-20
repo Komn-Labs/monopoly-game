@@ -2081,7 +2081,8 @@ It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
   - Added 19 December 2026 (the owner's frames): pieces stand without a disc, with a
     shadow, and play 8 frames while they move.
   - Added 20 December 2026: the dog stands up, walks (up to 4 tiles) or runs, and sits down;
-    while it waits it scratches, tilts its head or yawns at random.
+    while it waits it scratches, tilts its head or yawns at random. It turns on the corners and
+    goes up and down the sides seen from behind and from the front (`client/src/dog/`).
 - [x] **11.3 The game screen** · M (#121)
   - Build: chat, players, properties and the middle of the board; the coin flip
     when the turn passes.

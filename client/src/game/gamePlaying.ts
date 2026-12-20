@@ -9,7 +9,7 @@ import type { DrawnCard } from "./usePlayback.js";
 import type { Effect } from "./effects.js";
 import type { Tumble } from "./diceTumble.js";
 import type { VanState } from "./policeVan.js";
-import type { Travel } from "./trip.js";
+import type { Travel } from "../dog/trip.js";
 import type { Viewer } from "./viewer.js";
 
 export interface GamePlaying {
