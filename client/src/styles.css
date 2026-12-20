@@ -762,6 +762,11 @@ img.glyph {
   gap: 0.8rem;
 }
 
+/* Only a theme with pictures draws a frame round them (city.css), and puts the name beside its "you" in one column. */
+:is(.side__frame, .player__who) {
+  display: contents;
+}
+
 .panel {
   flex: none;
   max-height: 60%;
