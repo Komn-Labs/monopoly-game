@@ -113,7 +113,7 @@ export function useLocalGame(): LocalGame {
   const [lastPlayers, setLastPlayers] = useState<NewPlayer[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [gameNumber, setGameNumber] = useState(0);
-  const playback = usePlayback(game?.state ?? null, () => (game ? loadSavedLog() : []));
+  const playback = usePlayback(game?.state ?? null, () => (game ? loadSavedLog() : []), null);
   const { view, busy, log, enqueue, reset, isBusy } = playback;
 
   // A ref gives the async action the current game.

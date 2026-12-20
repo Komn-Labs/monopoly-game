@@ -4,6 +4,7 @@ import { useLook, useSetColors } from "../themes/ThemeRoot.js";
 import { PlayerToken } from "../board/PlayerToken.js";
 import { TileGlyph } from "../board/TileIcons.js";
 import { formatMoney } from "../game/format.js";
+import { playSound } from "../game/sound.js";
 import { auctionStatus, cannotBid, defaultBidder, nextBidder, quickBids } from "./auctionInfo.js";
 import { CardPlayer } from "./CardCorner.js";
 import { PlaceCard } from "./PlaceCard.js";
@@ -21,6 +22,9 @@ interface AuctionDialogProps {
   countdownMs: number;
   onBid: (playerId: PlayerId, amount: number) => void;
 }
+
+/** The last seconds of an auction are heard. */
+const TICKS = 3;
 
 /** Whole seconds left of `ms`, counting down from the moment `round` changes. */
 function useSecondsLeft(round: string, ms: number): number {
@@ -54,6 +58,9 @@ export function AuctionDialog({ state, me = null, busy, countdownMs, onBid }: Au
   const leader = status?.leader ?? null;
   const round = `${highBid}:${leader?.id ?? ""}`;
   const secondsLeft = useSecondsLeft(round, countdownMs);
+  useEffect(() => {
+    if (secondsLeft >= 1 && secondsLeft <= TICKS) playSound("tick");
+  }, [secondsLeft]);
 
   // How much the last bid raised the price, shown beside it until the next one.
   const [raise, setRaise] = useState(0);

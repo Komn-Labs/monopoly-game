@@ -196,6 +196,8 @@ export interface DieTumble {
   frames: DieFrame[];
   /** When it hits the table, in ms: at the end of each hop. */
   hits: number[];
+  /** When it drops onto its next face after rolling over an edge, in ms. */
+  drops: number[];
 }
 
 export type Tumble = [DieTumble, DieTumble];
@@ -289,6 +291,7 @@ export function randomDie(
 
   const frames: DieFrame[] = [];
   const hits: number[] = [];
+  const drops: number[] = [];
   let clock = 0;
   /** Works out a stretch of the roll: a frame every FRAME_MS or so, and more if it turns fast. */
   const stretch = (duration: number, radians: number, frame: (u: number, msIn: number) => Omit<DieFrame, "at">) => {
@@ -367,6 +370,7 @@ export function randomDie(
         squash: i === 0 ? squashAfterHit(landingHit, msIn) : 0,
       };
     });
+    drops.push(clock);
     turn = combine(edgeRoll(edge, Math.PI / 2), start);
     at = [startX + dx * way, startY + dy * way];
   });
@@ -384,7 +388,7 @@ export function randomDie(
   // Exactly at rest at both ends, whatever rounding there was on the way.
   frames[0] = { at: 0, x: 0, y: 0, z: 0, turn: restingTurn(from), squash: 0 };
   frames[frames.length - 1] = { at: ms, x: 0, y: 0, z: 0, turn: end, squash: 0 };
-  return { ms, from, to, frames, hits };
+  return { ms, from, to, frames, hits, drops };
 }
 
 /**

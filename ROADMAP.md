@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 18 December 2026.* **69 of 92 steps done.**
+*Updated 20 December 2026.* **70 of 92 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -203,13 +203,15 @@ How we get from today's board demo to a finished online multiplayer game.
   screen with Try again; a lost connection during a game or in the waiting
   room a banner (the seat is kept). A player taken out of the game is told
   why, and can watch on or leave. A crash anywhere shows a page with Reload.
-- 🎨 **Phase 8, Polish**: 3 of 8. **8.0** done (tokens and tile icons).
+- 🎨 **Phase 8, Polish**: 4 of 8. **8.0** done (tokens and tile icons).
   **8.2** done (taken before 8.1, which waits for the game's name): money
   flies from the payer to the receiver, and a tile shows when it is bought,
   built on, sold from, mortgaged or drawn from. **8.7** done: the dice roll
   like real dice (thrown, tumbling, bouncing, rolling over an edge and
   settling on the number), each theme its own way, and Model city has dice of
-  its own.
+  its own. **8.3** done: the dice, steps, money, turns, purchases, cards,
+  auctions, trades and the jail have short, quiet sounds; online a screen is
+  silent about other players' money, turns and offers.
   **Next: 8.4 Phones and tablets** (Ravimal).
 - 🎸 **Phase 10, Theme boards**: started, 0 of 8. A game has a theme now: the
   host picks it in the waiting room (or the players on the setup screen), and
@@ -1909,9 +1911,22 @@ Phase 11 comes before 8.4, 8.5, 8.6 and 10.3: they work on the pages it rebuilds
   - Achieve: ✓ tests for every effect and for the board (both fail when the
     rule is broken); checked in a real browser mid-animation, with no console
     errors; `check:pr` passes.
-- [ ] **8.3 Sound**
+- [x] **8.3 Sound**
   - Build: dice, money and turn sounds, with a mute button.
-  - Achieve: sound helps and can be switched off.
+  - How (as built): every sound is made in the browser, so there are no sound
+    files. `game/sounds.ts` says what each one is made of and which event makes
+    it (`soundOf`); `game/sound.ts` plays them. Each die knocks when it
+    touches the table (`hits` and `drops` in `diceTumble.ts`), and a piece is
+    heard on every tile. Also heard: money in and out, a debt, a purchase,
+    building, a card, an auction (its start, the bids, the last 3 seconds and
+    the hammer), an offer, its answer, going to jail and leaving it, a player
+    out, and the winning tune. Online, your own turn, money and offers are
+    heard and other players' are not. Events of one moment are heard one after
+    another (`Spacing`). The Sound on/off button from 3.8 is the mute button:
+    off now stops what is playing too, and on plays a sound.
+  - Achieve: ✓ tests for which screen hears what, the timing of the dice and
+    switching off (they fail when the rule is broken); checked in a real
+    browser that off is silent and that nothing plays before the first click.
 - [ ] **8.4 Phones and tablets** (after 11.9)
   - Build: a layout for small screens.
   - Achieve: a full game is playable on a phone.

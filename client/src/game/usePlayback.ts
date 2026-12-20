@@ -1,7 +1,7 @@
 /**
  * Plays the engine's events on a separate "view" of the game: dice rolls,
  * tile-by-tile moves, the police van, cards that wait to be read, cash
- * changes, and the short effects of `effects.ts`. The engine's state stays the truth; when a move's events are
+ * changes, the short effects of `effects.ts` and the sounds of `sounds.ts`. The engine's state stays the truth; when a move's events are
  * played, the view becomes that state. Moves are played one after another, in
  * the order they are given, so an online game can hand them over as they
  * arrive. Used by the local and the online game alike.
@@ -18,7 +18,9 @@ import { applyEventToView, hopPath, viewDifferences, withPosition } from "./even
 import { addToLog, logEntry, type LogEntry } from "./log.js";
 import { startPause, type Pause } from "./pause.js";
 import { vanRoute, type VanState } from "./policeVan.js";
-import { playFanfare, startSiren } from "./sound.js";
+import { hush, playDice, playDiceDown, playSound, startSiren } from "./sound.js";
+import { soundOf } from "./sounds.js";
+import type { Viewer } from "./viewer.js";
 
 const STEP_MS = 160;
 /** Long moves (cards sending you across the board) hop faster, to take at most this long. */
@@ -121,7 +123,11 @@ export interface Playback {
   isBusy: () => boolean;
 }
 
-export function usePlayback(initialState: GameState | null, initialLog: () => LogEntry[]): Playback {
+/** `me` is the player this screen plays (null: all of them): it decides which sounds are for them. */
+export function usePlayback(initialState: GameState | null, initialLog: () => LogEntry[], me: Viewer): Playback {
+  // Read inside playback, which outlives a render.
+  const viewer = useRef(me);
+  viewer.current = me;
   const [view, setView] = useState<GameState | null>(initialState);
   const [dice, setShownDice] = useState<DiceRoll>(initialState?.turn.lastRoll ?? [1, 1]);
   // What the dice show now, for a roll to start from: read inside playback, which a render can't wait for.
@@ -195,15 +201,20 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
           const roll = randomTumble(shownDice.current, event.dice, THROWS[shown.settings.themeId]);
           setDice(event.dice);
           setTumble(roll);
+          playDice(roll);
           await wait(tumbleMs(roll));
           if (stopped()) return false;
           setTumble(null);
         }
         if (event.type === "diceRolled") setDice(event.dice);
+        if (event.type === "diceRolled" && reduceMotion) playDiceDown();
 
         if (event.type === "moved" && !reduceMotion && hasLegs(shown, event.playerId)) {
           const { playerId } = event;
           const show = (leg: Leg) => {
+            // A footstep a tile; rounding a corner takes it over two.
+            if (leg.position !== event.from) playSound("step");
+            if (leg.corner) playSound("step", leg.ms / 2);
             shown = withPosition(shown, playerId, leg.position);
             setTravel({ ...leg, playerId });
             setView(shown);
@@ -219,6 +230,7 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
             if (stopped()) return false;
             shown = withPosition(shown, event.playerId, position);
             setView(shown);
+            playSound("step");
           }
         }
 
@@ -230,6 +242,8 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
 
         addLog(event, shown);
         showEffects(event, shown);
+        const sound = soundOf(event, viewer.current);
+        if (sound) playSound(sound);
         shown = applyEventToView(shown, event);
         setVan(null);
         setView(shown);
@@ -269,7 +283,7 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
       setNews((old) => newsAfter(old, move.events, move.after));
       if (move.events.some((e) => e.type === "gameOver")) {
         setCelebrate(true);
-        playFanfare();
+        playSound("win");
       }
     }
     running.current = false;
@@ -294,6 +308,7 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
     setTravel(null);
     setNews([]);
     clearEffects();
+    hush();
     setCelebrate(false);
     setView(state);
     setDice(state?.turn.lastRoll ?? [1, 1]);

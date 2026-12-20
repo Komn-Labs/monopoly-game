@@ -1268,10 +1268,12 @@ describe("safety: faked moves from the browser's dev tools", () => {
     const before = json(ana!.state);
     const pause = () => until(() => browsers.every((b) => b.moves.length === browsers[0]!.moves.length), "everyone to be level");
 
+    // The random moves can leave offers waiting. A player may withdraw their own, so the faker goes for someone else's.
+    const othersOffer = ana!.state!.offers.find((offer) => offer.from !== cy.seatId)?.id ?? 99;
     const fakes: unknown[] = [
       // Not their turn, or nothing to answer.
       { type: "roll" }, { type: "buy" }, { type: "endTurn" }, { type: "declareBankruptcy" }, { type: "payJailFine" },
-      { type: "bid", amount: 5 }, { type: "voteKick" }, { type: "acceptTrade", offerId: 99 }, { type: "cancelTrade", offerId: 1 },
+      { type: "bid", amount: 5 }, { type: "voteKick" }, { type: "acceptTrade", offerId: 99 }, { type: "cancelTrade", offerId: othersOffer },
       { type: "build", tileIndex: 1 }, { type: "mortgage", tileIndex: 3 }, { type: "sellBuilding", tileIndex: 5 },
       { type: "offerTrade", to: victim.seatId, give: { cash: 1_000_000, tiles: [], jailCards: 0 }, get: { cash: 0, tiles: [], jailCards: 0 } },
       { type: "bid", amount: 1e15 },
