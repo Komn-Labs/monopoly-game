@@ -18,7 +18,7 @@ import { ChatPanel } from "../panels/ChatPanel.js";
 import { PlayerPanel } from "../panels/PlayerPanel.js";
 import { PropertiesPanel } from "../panels/PropertiesPanel.js";
 import { useNewFullSets } from "../game/useNewFullSets.js";
-import { setSoundOn, soundOn } from "../game/sound.js";
+import { setSoundOn, soundOn, wakeSound } from "../game/sound.js";
 import { voicePlayer } from "../game/voicePlayer.js";
 import { useServerConnected } from "../socket.js";
 import { actsAs, offersToAnswer } from "../game/viewer.js";
@@ -54,6 +54,11 @@ export function GameScreen({ game }: { game: GamePlaying }) {
     [state],
   );
   const [sound, setSound] = useState(soundOn);
+  useEffect(() => {
+    const events = ["click", "keydown"] as const;
+    events.forEach((event) => document.addEventListener(event, wakeSound, true));
+    return () => events.forEach((event) => document.removeEventListener(event, wakeSound, true));
+  }, []);
   const newSets = useNewFullSets(view);
   const current = view.players[view.currentPlayerIndex];
   // The Buy dialog takes over the buy and decline buttons once the piece has arrived.

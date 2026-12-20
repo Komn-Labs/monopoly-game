@@ -1,12 +1,22 @@
 /**
- * Sound: the police siren, the winning tune, and whether sound is on (saved in
- * the browser).
- * Sounds are made with the Web Audio API, so there are no sound files.
- * Step 8.3 adds the other sounds.
+ * Plays the game's sounds (`sounds.ts` says what they are) and the police
+ * siren, and remembers in the browser whether sound is on. They are made with
+ * the Web Audio API, so there are no sound files.
+ *
+ * A browser allows no sound before the player has clicked or pressed a key on
+ * the page. Until then sounds are dropped, not saved up: after a reload the
+ * first click must not play everything that was missed.
  */
+import type { Tumble } from "./diceTumble.js";
+import { SOUNDS, Spacing, dieKnock, type SoundName, type SoundPart } from "./sounds.js";
+
 const SOUND_KEY = "boardGame.sound";
 
+/** The choice made on this page, for a browser that can't save it. */
+let chosen: boolean | null = null;
+
 export function soundOn(): boolean {
+  if (chosen !== null) return chosen;
   try {
     return localStorage.getItem(SOUND_KEY) !== "off";
   } catch {
@@ -14,26 +24,157 @@ export function soundOn(): boolean {
   }
 }
 
+/** Off is at once, for what is playing too. On is heard, so the player knows how loud it is. */
 export function setSoundOn(on: boolean): void {
+  chosen = on;
   try {
     localStorage.setItem(SOUND_KEY, on ? "on" : "off");
   } catch {
     // Not saved; it still applies until the page is closed.
   }
+  if (on) playSound("turn");
+  else hush();
 }
 
 let context: AudioContext | null = null;
+/** Everything goes through this, so that `hush` can silence what is already on its way. */
+let out: GainNode | null = null;
+let spacing = new Spacing();
+let noise: AudioBuffer | null = null;
+
+/** A sound the browser lets through later than this is dropped: its moment has passed. */
+const LATE_MS = 300;
+
+/**
+ * Runs `make` with the audio ready to play, or not at all: not with the sound
+ * off, without audio in the browser, or before it allows any.
+ */
+function withAudio(make: (audio: AudioContext, out: GainNode) => void): void {
+  if (!soundOn() || typeof AudioContext === "undefined") return;
+  const run = (audio: AudioContext) => {
+    if (!out) {
+      out = audio.createGain();
+      out.connect(audio.destination);
+    }
+    make(audio, out);
+  };
+  const failed = (error: unknown) => console.warn("No sound:", error);
+  try {
+    context ??= new AudioContext();
+    const audio = context;
+    if (audio.state === "running") return run(audio);
+    const asked = performance.now();
+    audio.resume().then(() => {
+      if (soundOn() && performance.now() - asked < LATE_MS) run(audio);
+    }).catch(failed);
+  } catch (error) {
+    failed(error);
+  }
+}
+
+/** Call on a click or key: some browsers start the audio only inside one, and online a sound can come long after it. */
+export function wakeSound(): void {
+  withAudio(() => {});
+}
+
+/** Stops every sound, also those still to come (the rest of a dice roll). */
+export function hush(): void {
+  if (context && out) {
+    const old = out;
+    const now = context.currentTime;
+    old.gain.setValueAtTime(1, now);
+    old.gain.linearRampToValueAtTime(0, now + 0.03);
+    setTimeout(() => old.disconnect(), 100);
+  }
+  out = null;
+  spacing = new Spacing();
+}
+
+/** One second of noise, made once. */
+function noiseOf(audio: BaseAudioContext): AudioBuffer {
+  if (!noise) {
+    noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+    const samples = noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+  }
+  return noise;
+}
+
+/** Puts a sound's parts on the audio's clock, starting at `start`. */
+export function schedule(audio: BaseAudioContext, to: AudioNode, parts: readonly SoundPart[], start: number): void {
+  for (const part of parts) {
+    const from = start + part.at;
+    const end = from + part.length;
+    const volume = audio.createGain();
+    // A very short rise, so it doesn't click, then dying away like something struck.
+    volume.gain.setValueAtTime(0, from);
+    volume.gain.linearRampToValueAtTime(part.volume, from + 0.004);
+    volume.gain.exponentialRampToValueAtTime(0.0005, end);
+    volume.connect(to);
+
+    let source: AudioScheduledSourceNode;
+    let pitch: AudioParam;
+    if (part.kind === "noise") {
+      const puff = audio.createBufferSource();
+      puff.buffer = noiseOf(audio);
+      puff.loop = true;
+      const filter = audio.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.Q.value = 1;
+      puff.connect(filter).connect(volume);
+      source = puff;
+      pitch = filter.frequency;
+    } else {
+      const tone = audio.createOscillator();
+      tone.type = part.kind;
+      tone.connect(volume);
+      source = tone;
+      pitch = tone.frequency;
+    }
+    pitch.setValueAtTime(part.pitch, from);
+    if (part.slideTo) pitch.exponentialRampToValueAtTime(part.slideTo, end);
+    source.start(from);
+    source.stop(end);
+  }
+}
+
+/** Plays a sound now, or `afterMs` from now. */
+export function playSound(name: SoundName, afterMs = 0): void {
+  withAudio((audio, to) => {
+    const start = spacing.place(name, audio.currentTime + afterMs / 1000);
+    if (start !== null) schedule(audio, to, SOUNDS[name], start);
+  });
+}
+
+/** The dice: a knock each time one touches the table, softer each time, and as it drops over an edge. */
+export function playDice(tumble: Tumble): void {
+  withAudio((audio, to) => {
+    tumble.forEach((die, i) => {
+      // Two dice are never quite alike.
+      const pitch = i === 0 ? 1 : 1.12;
+      die.hits.forEach((ms, hit) => schedule(audio, to, dieKnock(0.65 ** hit, pitch), audio.currentTime + ms / 1000));
+      die.drops.forEach((ms) => schedule(audio, to, dieKnock(0.35, pitch * 0.9), audio.currentTime + ms / 1000));
+    });
+  });
+}
+
+/** With reduced motion the dice don't roll: one knock as they show the number. */
+export function playDiceDown(): void {
+  withAudio((audio, to) => {
+    schedule(audio, to, dieKnock(0.8, 1), audio.currentTime);
+    schedule(audio, to, dieKnock(0.6, 1.12), audio.currentTime + 0.07);
+  });
+}
 
 /**
  * Start a police siren: a quiet tone rising and falling. Returns a function
- * that fades it out. Silent when sound is off or the browser has no audio.
+ * that fades it out.
  */
 export function startSiren(): () => void {
-  if (!soundOn() || typeof AudioContext === "undefined") return () => {};
-  try {
-    context ??= new AudioContext();
-    void context.resume();
-    const audio = context;
+  let stopped = false;
+  let stop = () => {};
+  withAudio((audio, to) => {
+    if (stopped) return;
     const now = audio.currentTime;
 
     const tone = audio.createOscillator();
@@ -49,11 +190,11 @@ export function startSiren(): () => void {
     const volume = audio.createGain();
     volume.gain.setValueAtTime(0, now);
     volume.gain.linearRampToValueAtTime(0.05, now + 0.2);
-    tone.connect(volume).connect(audio.destination);
+    tone.connect(volume).connect(to);
     tone.start(now);
     wobble.start(now);
 
-    return () => {
+    stop = () => {
       const end = audio.currentTime;
       volume.gain.cancelScheduledValues(end);
       volume.gain.setValueAtTime(volume.gain.value, end);
@@ -61,34 +202,9 @@ export function startSiren(): () => void {
       tone.stop(end + 0.3);
       wobble.stop(end + 0.3);
     };
-  } catch (error) {
-    console.warn("No siren:", error);
-    return () => {};
-  }
-}
-
-/** A short rising tune for the winner. Silent when sound is off or the browser has no audio. */
-export function playFanfare(): void {
-  if (!soundOn() || typeof AudioContext === "undefined") return;
-  try {
-    context ??= new AudioContext();
-    void context.resume();
-    const audio = context;
-    // C, E, G, then a longer high C.
-    [523, 659, 784, 1047].forEach((frequency, i) => {
-      const start = audio.currentTime + i * 0.14;
-      const length = i === 3 ? 0.6 : 0.16;
-      const tone = audio.createOscillator();
-      tone.type = "triangle";
-      tone.frequency.value = frequency;
-      const volume = audio.createGain();
-      volume.gain.setValueAtTime(0.09, start);
-      volume.gain.exponentialRampToValueAtTime(0.001, start + length);
-      tone.connect(volume).connect(audio.destination);
-      tone.start(start);
-      tone.stop(start + length);
-    });
-  } catch (error) {
-    console.warn("No fanfare:", error);
-  }
+  });
+  return () => {
+    stopped = true;
+    stop();
+  };
 }

@@ -46,7 +46,8 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   a debt blocks it (`WAITS_FOR_DEBT`; forgetting this is not a type error).
 - The screen keeps the engine's state (the truth) apart from a view that replays
   events one at a time. A new event needs handling in `client/src/game/`
-  (`eventQueue.ts`, `describeEvent.ts`) as well as in the game checker.
+  (`eventQueue.ts`, `describeEvent.ts`, and its sound or none in `sounds.ts`)
+  as well as in the game checker.
 - A change to the shape of `GameState` needs a higher `SAVE_VERSION`
   (`client/src/game/useLocalGame.ts`).
 - How a game looks is its theme (`settings.themeId`: General or Model city; the

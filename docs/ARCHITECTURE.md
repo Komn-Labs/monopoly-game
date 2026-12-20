@@ -310,7 +310,9 @@ simulation test checks this after every action.
 | --- | --- |
 | `useLocalGame.ts` | The one-screen game: holds it, calls `applyAction`, runs the auction countdown, saves to `localStorage` |
 | `useOnlineGame.ts` | The online game: the room, then the game started from `game:started`; each `game:move` goes through `receiveMove` (`onlineMoves.ts`: `applyMove`, in `seq` order); `act` sends a move for `me`. The host's browser runs the auction countdown |
-| `usePlayback.ts` | Plays each move's events on the view, one move after another (dice, hops, van, cards, log, trade news, celebration); used by both games |
+| `usePlayback.ts` | Plays each move's events on the view, one move after another (dice, hops, van, cards, log, sounds, trade news, celebration); used by both games |
+| `sounds.ts` | What each sound is made of, and `soundOf`: the sound of an event on the screen of `me`, or none. `Spacing` puts the events of one moment one after another |
+| `sound.ts` | Plays them with Web Audio (no sound files), the dice knocks and the siren; Sound on/off |
 | `gamePlaying.ts` | `GamePlaying`, what the game screen needs from either game (`me`, `state`, `view`, `act`, …) |
 | `eventQueue.ts` | Pure helpers: `applyEventToView` (one event onto the view), `hopPath`, `viewDifferences` |
 | `describeEvent.ts` | One log sentence per event (or none, e.g. a purchase's payment) |
@@ -424,6 +426,13 @@ words what stands on a tile for labels and tooltips.
   applied, the hook drives a van (`van`, route from `game/policeVan.ts`) from
   the Jail to the player and back, with a siren (`game/sound.ts`); the board
   draws it (`board/PoliceVan.tsx`) and hides the carried player's piece.
+- **Sound.** `usePlayback` plays an event's sound as it puts the event on the
+  view. Dice and steps follow the animation instead: `playDice` sets a knock at
+  each time a die touches the table (`hits` and `drops` of its tumble). Online,
+  money, turns and offers are heard only by the players they are about; on one
+  screen (`me` null) all of them are. A browser allows no sound before the first
+  click or key: what came before it is dropped, not saved up. `hush()` silences
+  everything, also what is still to come (Sound off, or another game).
 - **The log follows the playback.** An entry is added as each event plays, not
   when the engine returns, so the log never runs ahead of the board. It is
   saved separately (`boardGame.localGame.log`); a saved log that can't be read

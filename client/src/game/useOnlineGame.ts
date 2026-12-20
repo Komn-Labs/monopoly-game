@@ -131,7 +131,7 @@ export function useOnlineGame(): OnlineGame {
   const [looking, setLooking] = useState<Record<PlayerId, number>>({});
   const [clock, setClock] = useState<Connections["clock"]>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
-  const playback = usePlayback(null, () => []);
+  const playback = usePlayback(null, () => [], me ?? NOBODY);
   const { view, busy, enqueue, reset } = playback;
 
   // Refs give the socket handlers the current values.

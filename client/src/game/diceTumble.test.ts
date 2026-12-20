@@ -198,6 +198,14 @@ describe("a die's roll", () => {
         const rolling = die.frames.filter((frame) => frame.at > die.ms * style.air + 1);
         // On the table all the while: the centre only rises as it tips over an edge.
         expect(rolling.every((frame) => Math.abs(frame.z - standingHeight(frame.turn)) < 1e-9)).toBe(true);
+        // Each edge it rolls over drops it flat onto a face, before it rocks to a stop.
+        expect(die.drops.length).toBeGreaterThanOrEqual(style.edges[0]);
+        expect(die.drops.length).toBeLessThanOrEqual(style.edges[1]);
+        for (const drop of die.drops) {
+          expect(drop).toBeGreaterThan(die.hits.at(-1)!);
+          expect(drop).toBeLessThan(die.ms);
+          expect(standingHeight(die.frames.find((frame) => frame.at === drop)!.turn)).toBeCloseTo(0, 9);
+        }
         // The first die comes back from the left.
         expect(rolling[0]!.x).toBeLessThan(-1);
         const turned = stepDegrees(die).slice(-rolling.length).reduce((sum, step) => sum + step, 0);
