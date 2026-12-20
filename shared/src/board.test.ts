@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOARD, BOARD_SIZE, isOwnable, mortgageValue, tileNamed, type ColorGroup, type PropertyTile } from "./index.js";
+import { BOARD, BOARD_SIZE, groupTiles, isOwnable, mortgageValue, tileNamed, type ColorGroup, type PropertyTile } from "./index.js";
 
 describe("board", () => {
   it("has 40 tiles with matching indexes", () => {
@@ -40,6 +40,19 @@ describe("board", () => {
       for (let i = 1; i < tile.rent.length; i++) {
         expect(tile.rent[i]).toBeGreaterThan(tile.rent[i - 1]!);
       }
+    }
+  });
+
+  it("has prices and rents that rise from place to place in every set", () => {
+    const groups = [...new Set(BOARD.flatMap((t) => (t.type === "property" ? [t.group] : [])))];
+    expect(groups).toHaveLength(8);
+    for (const group of groups) {
+      const tiles = groupTiles(group).map((i) => BOARD[i] as PropertyTile);
+      tiles.slice(1).forEach((dear, i) => {
+        const cheap = tiles[i]!;
+        expect(dear.price, `${dear.name} against ${cheap.name}`).toBeGreaterThan(cheap.price);
+        dear.rent.forEach((rent, houses) => expect(rent, `${dear.name} with ${houses}`).toBeGreaterThan(cheap.rent[houses]!));
+      });
     }
   });
 

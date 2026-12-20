@@ -13,7 +13,7 @@ import {
 import { atStage, deepFreeze, giveSet, newGame, play, playAs, withRolls } from "../testUtils.js";
 
 const MUDBROOK = 1; // brown, $60
-const CLAYTON_ROW = 3; // brown, $60
+const CLAYTON_ROW = 3; // brown, $70
 const SEABREEZE = 6; // light blue, $100
 const NORTH_STATION = 5; // station, $200
 

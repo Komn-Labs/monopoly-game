@@ -79,7 +79,7 @@ describe("manageGroups", () => {
 
     expect(buttons(state, "Mudbrook")).toEqual(["Build hotel $50 (off)", "Sell house +$25", "Mortgage +$30 (off)"]);
     expect(row(state, "Mudbrook").hint).toBe("Build on Clayton Row first: houses go up evenly across a set");
-    expect(buttons(state, "Clayton Row")).toEqual(["Build house $50", "Sell house +$25 (off)", "Mortgage +$30 (off)"]);
+    expect(buttons(state, "Clayton Row")).toEqual(["Build house $50", "Sell house +$25 (off)", "Mortgage +$35 (off)"]);
     expect(row(state, "Clayton Row").hint).toBe(
       "Sell the houses on Mudbrook and Clayton Row first: a set with buildings can't be mortgaged",
     );
@@ -123,7 +123,7 @@ describe("manageRow", () => {
     expect(manageRow(state, "r", tileNamed("Clayton Row"))?.buttons.map((b) => b.label)).toEqual([
       "Build house $50",
       "Sell house +$25",
-      "Mortgage +$30",
+      "Mortgage +$35",
     ]);
   });
 

@@ -34,8 +34,8 @@ describe("the card to buy in Model city", () => {
   it("has both buttons at its foot, inside the card", () => {
     const html = draw(landed("Honey Way"));
     const card = html.slice(html.indexOf("<article"), html.indexOf("</article>"));
-    expect(words(card)).toContain("Honey Way Price $260 No houses $22");
-    expect(buttons(card.slice(card.indexOf("place-card__foot")))).toEqual(["Buy for $260", "Auction"]);
+    expect(words(card)).toContain("Honey Way Price $270 No houses $23");
+    expect(buttons(card.slice(card.indexOf("place-card__foot")))).toEqual(["Buy for $270", "Auction"]);
     expect(html).not.toContain("dialog__reason");
   });
 
@@ -45,12 +45,12 @@ describe("the card to buy in Model city", () => {
 
   it("can't be bought without the money, and says why", () => {
     const html = draw(landed("Honey Way", 90));
-    expect(buttons(html)).toEqual(["Buy for $260 (off)", "Auction"]);
+    expect(buttons(html)).toEqual(["Buy for $270 (off)", "Auction"]);
     expect(html).toMatch(/dialog__reason[^>]*>[^<]*\$90/);
   });
 
   it("doesn't speak of an auction in a game without them", () => {
-    expect(buttons(draw(landed("Honey Way", 1500, false)))).toEqual(["Buy for $260", "Don’t buy"]);
+    expect(buttons(draw(landed("Honey Way", 1500, false)))).toEqual(["Buy for $270", "Don’t buy"]);
   });
 
   it("is the same for a station and a utility", () => {
@@ -70,7 +70,7 @@ describe("the card the other players see", () => {
 
   it("is the same card, with who decides and nothing to press", () => {
     const html = watched("city");
-    expect(words(html)).toMatch(/^Ann is deciding Honey Way Price \$260 No houses \$22/);
+    expect(words(html)).toMatch(/^Ann is deciding Honey Way Price \$270 No houses \$23/);
     expect(buttons(html)).toEqual([]);
     expect(html).not.toMatch(/autofocus/i);
   });
@@ -83,5 +83,5 @@ describe("the card the other players see", () => {
 it("General keeps its own card, with the buttons under it", () => {
   const html = draw(landed("Honey Way"), "general");
   expect(html).not.toContain("place-card");
-  expect(buttons(html)).toEqual(["Buy for $260", "🔨 Auction it"]);
+  expect(buttons(html)).toEqual(["Buy for $270", "🔨 Auction it"]);
 });
