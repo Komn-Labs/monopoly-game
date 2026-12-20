@@ -4,6 +4,7 @@ import { Board } from "../board/Board.js";
 import { AuctionDialog } from "../dialogs/AuctionDialog.js";
 import { BuyDialog, WatchedSale } from "../dialogs/BuyDialog.js";
 import { watchedSale } from "../dialogs/buyInfo.js";
+import { TaxDialog } from "../dialogs/TaxDialog.js";
 import { CardPopup } from "../dialogs/CardPopup.js";
 import { OfferDialog } from "../dialogs/OfferDialog.js";
 import { nextPopup } from "../dialogs/offerInfo.js";
@@ -64,6 +65,8 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const current = view.players[view.currentPlayerIndex];
   // The Buy dialog takes over the buy and decline buttons once the piece has arrived.
   const buyDialogOpen = !busy && myTurn && state.turn.stage.type === "awaitingBuyDecision";
+  // A theme with pictures asks about Income Tax on its card; General beside the dice (ActionBar).
+  const taxDialogOpen = look !== null && !busy && myTurn && state.turn.stage.type === "awaitingTaxChoice";
   // Any player may bid, so the auction window stays up while a bid plays (its buttons wait).
   const auctionOpen = state.turn.stage.type === "auction";
   const onAct = useCallback((type: TurnActionType) => void act(type), [act]);
@@ -94,7 +97,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   // Gone from the state (answered, withdrawn or cancelled) means gone from the screen.
   const openOffer = offerWindow && !auctionOpen ? findOffer(state, offerWindow.offerId) : undefined;
   const boardClear =
-    !busy && !auctionOpen && !buyDialogOpen && card === null && van === null && detailsTile === null && !tradeOpen && !openOffer;
+    !busy && !auctionOpen && !buyDialogOpen && !taxDialogOpen && card === null && van === null && detailsTile === null && !tradeOpen && !openOffer;
 
   // Online, the others are told which offer this player has open, so its sender sees it is being read.
   const openOfferId = openOffer?.id ?? null;
@@ -189,7 +192,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           rolling={rolling}
           readingCard={card !== null}
           policeComing={van !== null}
-          dialogOpen={buyDialogOpen || auctionOpen || card !== null || detailsTile !== null || tradeOpen || openOffer !== undefined}
+          dialogOpen={buyDialogOpen || taxDialogOpen || auctionOpen || card !== null || detailsTile !== null || tradeOpen || openOffer !== undefined}
           color={current?.color}
           onAct={onAct}
           onBlocked={onBlocked}
@@ -210,6 +213,10 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         {saleToWatch !== null && <WatchedSale state={state} tileIndex={saleToWatch} />}
 
         {buyDialogOpen && <BuyDialog state={state} available={available} onAct={onAct} />}
+
+        {taxDialogOpen && (
+          <TaxDialog state={state} available={available} offline={game.connections !== undefined && !connected} onAct={onAct} />
+        )}
 
         {auctionOpen && (
           <AuctionDialog

@@ -92,7 +92,11 @@ about the look, the design is right.
   While one player decides, the others see the same card with "Ann is deciding" and
   nothing to press. After buying it closes, and opens again only with a click. Who holds the rest
   of the set isn't on the card: the owner's picture has no place for it.
-- From 11.5: picture cards for Surprise, Treasure and both taxes.
+- From 11.5: picture cards for Surprise, Treasure and both taxes. Income Tax has a wider
+  card of its own (the owner's picture, 20 December 2026): the harbour at night in gold with
+  a glowing bill, "Which costs less?", and its two ways to pay at its foot. It never says
+  how the percentage is worked out, or what it comes to. Clicking the tile shows the same
+  card without the buttons.
 - From 11.7: home, the waiting room and the invite page, **for everyone**, whichever
   theme the host picks. Still to do: message pages and the one-screen setup page.
 - **Night look, 18 December 2026** (the owner asked for it; it replaces the design's
@@ -207,7 +211,8 @@ fixed here:
 | With reduced motion the dice, the moves and the police van take no time at all | They take the same time as for everyone else, without moving |
 
 - Surprise, Treasure and both taxes get picture cards. The Income Tax choice shows
-  its two amounts, and how the percentage is worked out.
+  its two ways to pay, but not how the percentage is worked out (the owner, 20 December
+  2026; this replaces the design, which explained it). *Built.*
 - Landing on someone's property shows its card with "You pay $22". It closes by
   itself after 3 seconds, at the same time for everyone.
 - A test plays the same online move in two playbacks, one with reduced motion, and
