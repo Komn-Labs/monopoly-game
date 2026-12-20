@@ -15,12 +15,12 @@ export interface Look {
   figure: (piece: TokenName) => string;
   /** A piece with legs: its sheet of motions (dog/motions.ts), which it uses on the board instead of `figure`. Undefined for a piece without one. */
   motions: (piece: TokenName) => string | undefined;
-  /** The icon of a tile or a building, in the colour of the text around it. */
-  icon: (what: Tile | "house" | "hotel", className?: string) => ReactElement;
+  /** The icon of a tile, a building or an auction, in the colour of the text around it. */
+  icon: (what: Tile | "house" | "hotel" | "auction", className?: string) => ReactElement;
   /** The sets' colours. */
   sets: Readonly<Record<ColorGroup, string>>;
-  /** Everything on a tile's card but its words (dialogs/PictureCard.tsx). */
-  cardArt: (tile: Tile) => ReactElement;
+  /** Everything on a tile's card but its words (dialogs/PictureCard.tsx). `foot`: the card with room for buttons at its foot. */
+  cardArt: (tile: Tile, foot?: boolean) => ReactElement;
   /** The middle of the board. */
   centre: string;
 }

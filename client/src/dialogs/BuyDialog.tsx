@@ -1,8 +1,10 @@
 import { BOARD, actionRejection, getCurrentPlayer, isOwnable, type TurnActionType, type GameState } from "@game/shared";
 import { actionLabel } from "../game/actionLabels.js";
 import { formatMoney } from "../game/format.js";
+import { PlaceCard } from "./PlaceCard.js";
 import { TileCard } from "./TileCard.js";
 import { PlayerToken } from "../board/PlayerToken.js";
+import { useLook } from "../themes/ThemeRoot.js";
 
 interface BuyDialogProps {
   /** The engine's state, waiting for a buy decision. */
@@ -16,6 +18,7 @@ interface BuyDialogProps {
  * comes from `available`; when Buy doesn't, the engine says why.
  */
 export function BuyDialog({ state, available, onAct }: BuyDialogProps) {
+  const look = useLook();
   const { stage } = state.turn;
   const tile = stage.type === "awaitingBuyDecision" ? BOARD[stage.tileIndex] : undefined;
   if (!tile || !isOwnable(tile)) return null;
@@ -25,14 +28,53 @@ export function BuyDialog({ state, available, onAct }: BuyDialogProps) {
   const canDecline = available.includes("decline");
   const whyNot = canBuy ? null : actionRejection(state, player.id, { type: "buy" })?.reason;
 
+  const asks = (
+    <>
+      <strong>{player.name}</strong>, buy this? You have {formatMoney(player.cash)}.
+    </>
+  );
+
+  // A theme with pictures: the buttons are part of the card. Whose turn it is, and their money, is beside the board.
+  if (look) {
+    return (
+      <div className="dialog-backdrop">
+        <div className="dialog dialog--buy" role="dialog" aria-modal="true" aria-labelledby="buy-dialog-title" aria-describedby="buy-dialog-asks">
+          <p className="spoken" id="buy-dialog-asks">
+            {asks}
+          </p>
+          <PlaceCard
+            tile={tile}
+            settings={state.settings}
+            titleId="buy-dialog-title"
+            currentRow={null}
+            mortgaged={false}
+            foot={
+              <>
+                <button className="roll-button" disabled={!canBuy} autoFocus={canBuy} onClick={() => onAct("buy")}>
+                  Buy for {formatMoney(tile.price)}
+                </button>
+                <button className="secondary-button" disabled={!canDecline} autoFocus={!canBuy} onClick={() => onAct("decline")}>
+                  {state.settings.auctions ? <>{look.icon("auction")} Auction</> : actionLabel("decline", state)}
+                </button>
+              </>
+            }
+          />
+          {whyNot && (
+            <p className="dialog__reason" role="note">
+              {whyNot}
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="dialog-backdrop">
       <div className="dialog dialog--tile" role="dialog" aria-modal="true" aria-labelledby="buy-dialog-title">
         <p className="dialog__lead">
           <PlayerToken color={player.color} className="turn__dot" />
-          <span>
-            <strong>{player.name}</strong>, buy this? You have {formatMoney(player.cash)}.
-          </span>
+          <span>{asks}</span>
         </p>
 
         <TileCard tile={tile} settings={state.settings} titleId="buy-dialog-title" />

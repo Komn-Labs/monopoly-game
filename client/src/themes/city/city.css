@@ -439,6 +439,113 @@
   line-height: 1.35;
 }
 
+/*
+ * The card to buy (the owner's picture, 20 December 2026): 732 high, with a
+ * shorter picture, and the buttons on green at its foot, inside the frame. It
+ * has the middle of the board to itself, so it can be a little larger.
+ */
+:is(.dialog--buy, .place-card--foot) {
+  --c: min(340px / 436, 0.09cqmin);
+}
+
+.place-card--foot {
+  height: calc(732 * var(--c));
+}
+
+.card-art__strip {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  background-repeat: no-repeat;
+}
+
+/* The picture moves up by the 40 the frame lost there, and the landmark makes room for the sky. */
+.place-card--foot .card-art__dusk {
+  top: calc(-34 * var(--c));
+  border-radius: 0;
+  clip-path: inset(calc(40 * var(--c)) 0 0 round calc(24 * var(--c)) calc(24 * var(--c)) 0 0);
+}
+
+.place-card--foot .card-art__landmark {
+  transform: scale(0.84);
+  transform-origin: 50% 92%;
+}
+
+.place-card--foot .card-art__badge {
+  top: calc(194 * var(--c));
+}
+
+.place-card--foot .place-card__name {
+  top: calc(279 * var(--c));
+}
+
+.place-card--foot .place-card__body {
+  inset: calc(322 * var(--c)) calc(30 * var(--c)) calc(120 * var(--c));
+}
+
+/* Every line about as high as the others. */
+.place-card--foot .place-card__costs > div {
+  height: calc(30 * var(--c));
+}
+
+.place-card__foot {
+  position: absolute;
+  inset: calc(614 * var(--c)) calc(9 * var(--c)) calc(14 * var(--c));
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 222fr 176fr;
+  align-items: center;
+  gap: calc(8 * var(--c));
+  padding: 0 calc(9 * var(--c));
+  border-top: calc(3 * var(--c)) solid #c99a45;
+  border-radius: 0 0 calc(17 * var(--c)) calc(17 * var(--c));
+  background: linear-gradient(#00382d, #002a22);
+}
+
+/* Its size comes from the card, like everything on it. */
+:root[data-theme="city"] .place-card__foot :is(.roll-button, .secondary-button) {
+  width: 100%;
+  min-height: 0;
+  height: calc(68 * var(--c));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  margin: 0;
+  padding: 0;
+  font-size: calc(26 * var(--c));
+  font-weight: 700;
+  white-space: nowrap;
+  border-radius: calc(18 * var(--c));
+}
+
+:root[data-theme="city"] .place-card__foot button:focus-visible {
+  outline-offset: 0;
+}
+
+.place-card__foot .city-icon {
+  width: 1.5em;
+  height: 1.5em;
+}
+
+/* Why it can't be bought, over the sky of its card. */
+:root[data-theme="city"] .dialog--buy {
+  position: relative;
+  padding: 0;
+}
+
+:root[data-theme="city"] .dialog--buy .dialog__reason {
+  position: absolute;
+  top: calc(16 * var(--c));
+  left: calc(20 * var(--c));
+  right: calc(20 * var(--c));
+  padding: calc(5 * var(--c)) calc(8 * var(--c));
+  font-size: max(11px, 19 * var(--c));
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
 /* Smaller than the others, so it fits in the middle of the board with who drew it, OK and the countdown; its words are larger to make up for it. */
 .place-card--drawn {
   --c: min(290px / 436, 0.07cqmin);
@@ -1449,15 +1556,6 @@
   height: 11px;
   border-radius: 50%;
   background: #e5322d;
-}
-
-.offers__spoken {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 
 :root[data-theme="city"] .offers__list {

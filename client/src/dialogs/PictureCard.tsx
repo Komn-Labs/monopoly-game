@@ -12,20 +12,23 @@ interface PictureCardProps {
   /** Printed across the picture ("Mortgaged"). */
   stamp?: string;
   style?: CSSProperties;
+  /** Buttons at the foot of the card, inside its frame. */
+  foot?: ReactNode;
   children: ReactNode;
 }
 
-/** A card in a theme with pictures: the theme draws it, and the name and the words stand on it. One fixed size. */
-export function PictureCard({ tile, name = tile.name, titleId, className = "", stamp, style, children }: PictureCardProps) {
+/** A card in a theme with pictures: the theme draws it, and the name and the words stand on it. One fixed size, and one with buttons at its foot. */
+export function PictureCard({ tile, name = tile.name, titleId, className = "", stamp, style, foot, children }: PictureCardProps) {
   const look = useLook();
   return (
-    <article className={`place-card ${className}`} style={style}>
-      {look?.cardArt(tile)}
+    <article className={`place-card ${foot ? "place-card--foot" : ""} ${className}`} style={style}>
+      {look?.cardArt(tile, foot !== undefined)}
       {stamp && <span className="place-card__stamp">{stamp}</span>}
       <h2 className={`place-card__name ${name.length > 15 ? "place-card__name--long" : ""}`} id={titleId}>
         {name}
       </h2>
       <div className="place-card__body">{children}</div>
+      {foot && <div className="place-card__foot">{foot}</div>}
     </article>
   );
 }

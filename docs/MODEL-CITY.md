@@ -82,8 +82,9 @@ about the look, the design is right.
   frame, a line for each player (portrait, name, money, Your turn or Trade), a box for
   each set with its colour down the left edge, and the trades in a drawer at the foot
   (`.side__frame` in `city.css`). The figure no longer jumps out of its coin there.
-- From 11.4: the property card, with its buttons beside it, for buying and for
-  clicking a tile.
+- From 11.4: the property card, with its buttons beside it, for clicking a tile. The
+  card to **buy** has its buttons on green at its foot, inside the gold frame, since
+  20 December 2026 (the owner's picture): `.place-card--foot` in `city.css`.
 - From 11.5: picture cards for Surprise, Treasure and both taxes.
 - From 11.7: home, the waiting room and the invite page, **for everyone**, whichever
   theme the host picks. Still to do: message pages and the one-screen setup page.

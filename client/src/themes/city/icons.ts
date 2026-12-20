@@ -22,6 +22,7 @@ export const ICONS: Record<string, string> = {
   gotojail: c(12.5, 30, 8.5, 'stroke-width="3.6"') + c(35.5, 30, 8.5, 'stroke-width="3.6"') + p("M8.5 17.5 H16.5 V23 H8.5Z M31.5 17.5 H39.5 V23 H31.5Z", F) + p("M12.5 17 Q12 10 18 9.5 M35.5 17 Q36 10 30 9.5", 'stroke-width="2.4"') + `<ellipse cx="24" cy="9" rx="4.4" ry="2.6"></ellipse>`,
   house: p("M24 5 L44 23 H38 V43 H28 V31 H20 V43 H10 V23 H4Z", F),
   hotel: p("M15 3 H19 V7 H29 V3 H33 V14 H29 V10.5 H19 V14 H15Z", F) + p("M8 16 H40 V45 H28 V37 H20 V45 H8Z M13 20.5 V25.5 H18 V20.5Z M21.5 20.5 V25.5 H26.5 V20.5Z M30 20.5 V25.5 H35 V20.5Z M13 29 V34 H18 V29Z M21.5 29 V34 H26.5 V29Z M30 29 V34 H35 V29Z", E),
+  auction: `<g transform="rotate(-45 20 17)">${p("M12 10 H28 V24 H12Z M7.5 7 H10.5 V27 H7.5Z M29.5 7 H32.5 V27 H29.5Z", F)}${p("M20 25 V46", 'stroke-width="5"')}</g>${p("M4 45 V41 H8 V37 H23 V41 H27 V45Z", F)}`,
   station: p("M27 12 H43 V15 H41 V33 H9 Q6 33 6 30 V25 Q6 22 9 22 H11 V14.5 H9 V12 H18 V14.5 H16 V22 H20 V19 H25 V22 H29 V15 H27Z M32.5 17.5 V23.5 H38 V17.5Z", E) + p("M6 33 L1.5 39 H9Z", F) + c(14, 38, 3.6) + c(24, 38, 3.6) + c(36, 36.4, 5.2) + p("M14 8 q2 -4 6 -2.5 q3 -4 7 -1.5 q4 -2 7 .5", 'stroke-width="3.4"'),
   mudbrook: c(24, 21, 13.5) + c(24, 21, 3.4, F) + rot(8, p("M24 17 V4"), 24, 21) + wave(41),
   "clayton-row": p("M4 41 V21 L11 12 L18 21 V41 M17.5 41 V21 L24 12 L31 21 V41 M30.5 41 V21 L37 12 L44 21 V41Z") + p("M3 41.5 H45", 'stroke-width="3.2"') + p("M9 31 H13 V41 H9Z M22 31 H26 V41 H22Z M35 31 H39 V41 H35Z", F) + p("M9 21 H13 M22 21 H26 M35 21 H39"),
