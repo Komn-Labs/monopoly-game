@@ -3,8 +3,8 @@
  *
  * Plays a real game on the real page. It builds the page, starts the real
  * server, opens headless Chrome, presses Start game and then keeps pressing
- * the buttons a player would (buy, roll, end turn, OK on a card, the jail and
- * tax choices) for a while. While it plays it checks:
+ * the buttons a player would (buy, roll, end turn, the jail and tax choices)
+ * for a while, and waits for cards, which close by themselves. While it plays it checks:
  *   - nothing is printed as an error in the console, and no script throws;
  *   - the game keeps moving (it is never stuck for long);
  *   - the game the page saves obeys the same state rules as `check:games`
@@ -175,7 +175,7 @@ const PLAY_STEP = `(() => {
   if (dialog) {
     // An auction closes by itself; leave it alone.
     if (dialog.querySelector("[aria-labelledby~='auction-title']")) return "auction";
-    // Buy, or OK on a card; failing that, the other choice (decline).
+    // Buy; failing that, the other choice (decline). A drawn card has no button: it closes by itself.
     const buttons = [...dialog.querySelectorAll("button")].filter(usable);
     const choice = buttons.find((b) => b.classList.contains("roll-button")) || buttons[0];
     if (choice) return click(choice, "dialog: " + text(choice));

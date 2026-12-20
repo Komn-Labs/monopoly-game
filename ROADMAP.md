@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 20 December 2026.* **71 of 92 steps done.**
+*Updated 20 December 2026.* **72 of 92 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -219,13 +219,13 @@ How we get from today's board demo to a finished online multiplayer game.
   the game always had, and **Model city** (Phase 11). Next is **Last Encore**, a
   rock world tour ([docs/THEMES.md](docs/THEMES.md)). 10.1 and the rest of 10.2
   can start now.
-- 🏙️ **Phase 11, Model city look**: 3 of 9. **11.2**, **11.3** and **11.4** done, and parts of 11.1,
-  11.5 and 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
+- 🏙️ **Phase 11, Model city look**: 4 of 9. **11.2** to **11.5** done, and parts of 11.1,
+  11.6 and 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
   them): 3D characters, houses and hotels, the new property card and picture
   cards, all in the Model city theme; and a new home page, waiting room and
   invite page, the same for every theme. Since 18 December 2026 it is a night
   look: all of these pages and the Model city theme are dark, and colours fade
-  from one theme to the next. **Next: 11.5; the rest of 11.7
+  from one theme to the next. **Next: the rest of 11.6; the rest of 11.7
   (message pages and the one-screen setup page) comes later.**
 - 🚀 **Phase 9, Launch**: 2 of 5. **9.1** done early (before Phase 8): the
   page and the server are hosted apart (page on Cloudflare Pages, server on
@@ -251,7 +251,7 @@ cost); without enough cash, Buy is disabled and the engine says why. Owned
 tiles have a band in the owner's colour; clicking a tile (or a property in the
 panel) shows its card (the rent charged now highlighted) and owner, or what
 the tile does. A drawn Surprise or Treasure card pops up first; its effect (moving,
-paying) plays after OK, or by itself after 6 seconds. A player starting their
+paying) plays after 5 seconds, at the same time for everyone. A player starting their
 turn in jail sees the attempt number and Roll for doubles, Pay $50 fine and
 Use jail card. On their turn, clicking one of their own tiles adds buttons
 to build houses and hotels (evenly), sell them back, and mortgage or
@@ -1960,7 +1960,7 @@ Phase 11 comes before 8.4, 8.5, 8.6 and 10.3: they work on the pages it rebuilds
     pixel in a browser). The dice's look is in theme variables (`--die-face`,
     `--die-radius`, `--die-shadow`, …, in `styles.css`); Model city sets its
     own: cream toy blocks with round corners, drilled pips and a big blue
-    one. The time is still 1 to 3 s from `random`, for 11.5 to take from the
+    one. The time was 1 to 3 s from `random`; since 11.5 it comes from the
     game's random state.
   - Achieve: ✓ every number on both dice in both themes ends on the right
     face, pips the right way round (a die broken to end on the wrong face,
@@ -2119,11 +2119,14 @@ It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
     has no place for it.
   - Achieve: ✓ a test compares every amount on the 28 cards with what the engine charges or pays
     (`PlaceCard.test.tsx`); checked between two browsers in one room.
-- [ ] **11.5 Cards that open and close together** · M (#123)
+- [x] **11.5 Cards that open and close together** · M (#123)
   - Build: picture cards for Surprise, Treasure, tax and paying rent, with no OK
     button; the dice roll for the same time in every browser.
-  - Achieve: a test shows two browsers open and close each card at the same time,
-    also with reduced motion.
+  - Achieve: ✓ a test shows two browsers open and close each card at the same time,
+    also with reduced motion (`game/playMove.test.ts`); two real browsers were at most
+    4 ms apart.
+  - As built: no OK in every theme; Luxury Tax has a card in Model city. The card for
+    paying rent is left out until the owner decides (docs/MODEL-CITY.md, section 5).
 - [ ] **11.6 Trades, offers and questions** · S (#124)
   - Build: the trade and offer windows; our own windows instead of the browser's
     question boxes.

@@ -5,7 +5,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactElement } from "react";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CARDS, applyAction, availableActions, createGame, emptySide, isTurnActionType, type GameState } from "@game/shared";
+import { CARDS, applyAction, availableActions, createGame, emptySide, isTurnActionType, tileNamed, type GameState } from "@game/shared";
 import { AuctionDialog } from "../dialogs/AuctionDialog.js";
 import { CardPopup } from "../dialogs/CardPopup.js";
 import { OfferDialog } from "../dialogs/OfferDialog.js";
@@ -66,23 +66,25 @@ describe("the action bar", () => {
 });
 
 describe("a drawn card", () => {
-  const popup = (me: Viewer) => (
-    <CardPopup card={{ playerId: "a", deck: "chance", cardId: 0 }} view={game} autoMs={6000} me={me} onDismiss={() => {}} />
-  );
+  const popup = <CardPopup card={{ kind: "drawn", playerId: "a", deck: "chance", cardId: 0 }} view={game} autoMs={5000} />;
 
-  it("shows who drew it and what it says to everyone", () => {
-    const says = CARDS.chance[0]!.text;
-    for (const me of ["a", "b", NOBODY, null]) {
-      const shown = renderToStaticMarkup(popup(me));
-      expect(shown).toContain("<strong>Ann</strong> drew a card");
-      expect(shown).toContain(renderToStaticMarkup(<>{says}</>));
-    }
+  it("shows who drew it and what it says", () => {
+    const shown = renderToStaticMarkup(popup);
+    expect(shown).toContain("<strong>Ann</strong> drew a card");
+    expect(shown).toContain(renderToStaticMarkup(<>{CARDS.chance[0]!.text}</>));
   });
 
-  it("takes the keyboard only from the player who drew it: another may be typing in the chat", () => {
-    const focused = (me: Viewer) => /<button[^>]*autofocus/i.test(renderToStaticMarkup(popup(me)));
-    expect([focused("a"), focused(null)]).toEqual([true, true]);
-    expect([focused("b"), focused(NOBODY)]).toEqual([false, false]);
+  it("has nothing to press, and leaves everyone's keyboard alone: it closes at the same time for all", () => {
+    expect(buttons(popup)).toEqual([]);
+    expect(renderToStaticMarkup(popup)).not.toMatch(/autofocus|tabindex/i);
+    // So a screen reader has to be told.
+    expect(renderToStaticMarkup(popup)).toContain('role="alert"');
+  });
+
+  it("a flat tax says who pays and how much", () => {
+    const tax = <CardPopup card={{ kind: "tax", playerId: "b", tileIndex: tileNamed("Luxury Tax") }} view={game} autoMs={5000} />;
+    expect(text(tax).replace(/\s+/g, " ")).toMatch(/Bob has to pay .*Luxury Tax .*Pay \$100 to the bank\./);
+    expect(buttons(tax)).toEqual([]);
   });
 });
 

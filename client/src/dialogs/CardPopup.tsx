@@ -1,74 +1,65 @@
-import { useEffect } from "react";
-import { BOARD, CARDS, DECK_NAMES, getPlayer, type GameState } from "@game/shared";
+import { BOARD, CARDS, DECK_NAMES, getPlayer, type GameState, type Tile } from "@game/shared";
 import { TileGlyph } from "../board/TileIcons.js";
 import { useLook } from "../themes/ThemeRoot.js";
-import type { DrawnCard } from "../game/usePlayback.js";
-import { actsAs, type Viewer } from "../game/viewer.js";
+import type { Message } from "../game/playMove.js";
 import { PlayerToken } from "../board/PlayerToken.js";
 import { PictureCard } from "./PictureCard.js";
+import { tileExplanation } from "./tileInfo.js";
 
 interface CardPopupProps {
-  card: DrawnCard;
+  card: Message;
   view: GameState;
-  /** How long until the game continues by itself, for the countdown bar. */
+  /** How long it stays, for the countdown bar. */
   autoMs: number;
-  /** Which player this screen plays. The others see the card too, but it leaves their keyboard alone. */
-  me: Viewer;
-  onDismiss: () => void;
-  /** False while another dialog is open on top, so Escape closes only that one. */
-  escapeCloses?: boolean;
 }
 
-/** The card just drawn. The game waits for OK (or a few seconds) before playing its effect. */
-export function CardPopup({ card, view, autoMs, me, onDismiss, escapeCloses = true }: CardPopupProps) {
-  useEffect(() => {
-    if (!escapeCloses) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onDismiss();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onDismiss, escapeCloses]);
+/** What a message says: who it is about, its name, its words, and the tile whose picture it has. */
+function wording(card: Message, view: GameState): { does: string; name: string; text: string; tile: Tile | undefined } {
+  if (card.kind === "tax") {
+    const tile = BOARD[card.tileIndex]!;
+    return { does: "has to pay", name: tile.name, text: tileExplanation(tile, view), tile };
+  }
+  return {
+    does: "drew a card",
+    name: DECK_NAMES[card.deck],
+    text: CARDS[card.deck][card.cardId]?.text ?? "",
+    tile: BOARD.find((tile) => tile.type === card.deck),
+  };
+}
 
+/**
+ * The card just drawn, or a tax to pay. It has no button: it closes by itself,
+ * at the same time for everyone, and then its effect plays. It never takes the
+ * keyboard (someone may be writing in the chat), so it is read out as an alert.
+ */
+export function CardPopup({ card, view, autoMs }: CardPopupProps) {
   const look = useLook();
   const player = getPlayer(view, card.playerId);
-  const text = CARDS[card.deck][card.cardId]?.text ?? "";
-  const deckName = DECK_NAMES[card.deck];
-  const deckTile = BOARD.find((tile) => tile.type === card.deck);
-  const icon = deckTile ? <TileGlyph tile={deckTile} /> : null;
+  const { does, name, text, tile } = wording(card, view);
 
   return (
     <div className="dialog-backdrop">
-      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="card-popup-title" aria-describedby="card-popup-text">
+      <div className="dialog" role="alert">
         {player && (
           <p className="dialog__lead">
             <PlayerToken color={player.color} className="turn__dot" />
             <span>
-              <strong>{player.name}</strong> drew a card
+              <strong>{player.name}</strong> {does}
             </span>
           </p>
         )}
-        {look && deckTile ? (
-          <PictureCard tile={deckTile} name={deckName} titleId="card-popup-title" className="place-card--drawn">
-            <p className={`place-card__says ${text.length > 45 ? "place-card__says--long" : ""}`} id="card-popup-text">
-              {text}
-            </p>
+        {look && tile ? (
+          <PictureCard tile={tile} name={name} className="place-card--drawn">
+            <p className={`place-card__says ${text.length > 45 ? "place-card__says--long" : ""}`}>{text}</p>
           </PictureCard>
         ) : (
-          <div className={`game-card game-card--${card.deck}`}>
-            <h2 className="game-card__deck" id="card-popup-title">
-              {icon} 
-              {deckName}
+          <div className={`game-card ${card.kind === "drawn" ? `game-card--${card.deck}` : ""}`}>
+            <h2 className="game-card__deck">
+              {tile && <TileGlyph tile={tile} />} {name}
             </h2>
-            <p className="game-card__text" id="card-popup-text">
-              {text}
-            </p>
+            <p className="game-card__text">{text}</p>
           </div>
         )}
-        {/* Someone else's card may come while this player types in the chat: with the focus here, a space would close it unread. */}
-        <button className="roll-button" style={{ background: player?.color }} autoFocus={actsAs(me, card.playerId)} onClick={onDismiss}>
-          OK
-        </button>
         <div className="card-timer" aria-hidden>
           <div className="card-timer__bar" style={{ animationDuration: `${autoMs}ms` }} />
         </div>

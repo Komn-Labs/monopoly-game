@@ -1,0 +1,214 @@
+/**
+ * Plays one move's events on a stage (the screen): the dice, the piece's way
+ * to its tile, the police van, the cards, and then each event's change.
+ *
+ * Every browser in a room must open and close a card at the same time, so how
+ * long each part takes depends only on the move and the theme, which are the
+ * same in all of them: never on this browser's own random numbers, its player
+ * or its settings. With reduced motion everything takes as long, without
+ * moving. Nothing here can be skipped by a player.
+ */
+import { BOARD, nextRandom, seedRng, type CardDeck, type DiceRoll, type GameEvent, type GameState, type PlayerId, type RngState } from "@game/shared";
+import { tokenNameFor } from "../board/PlayerToken.js";
+import { planTrip, playTrip, type Leg, type Travel } from "../dog/trip.js";
+import { LOOKS } from "../themes/ThemeRoot.js";
+import { THROWS, randomTumble, tumbleMs, type Tumble } from "./diceTumble.js";
+import { applyEventToView, hopPath, withPosition } from "./eventQueue.js";
+import { vanRoute, type VanState } from "./policeVan.js";
+import type { SoundName } from "./sounds.js";
+import type { Timeline } from "./timeline.js";
+
+const STEP_MS = 160;
+/** Long moves (cards sending you across the board) hop faster, to take at most this long. */
+const MAX_MOVE_MS = 2400;
+/** The police van drives a tile this fast, and waits this long to load the player. */
+const VAN_STEP_MS = 85;
+const VAN_PICKUP_MS = 600;
+/** A message (a drawn card, a flat tax) stays up this long, for everyone; then its effect plays. */
+export const CARD_MS = 5000;
+
+/** The message on screen while playback waits for it to be read. */
+export type Message =
+  | { kind: "drawn"; playerId: PlayerId; deck: CardDeck; cardId: number }
+  /** A tax with nothing to choose (themes with pictures). */
+  | { kind: "tax"; playerId: PlayerId; tileIndex: number };
+
+/** One move to play: the state before it, its events, and the state after. */
+export interface PlayedMove {
+  before: GameState;
+  events: readonly GameEvent[];
+  after: GameState;
+}
+
+/** Where a move is played. */
+export interface Stage {
+  /** What the dice show now. */
+  shownDice: () => DiceRoll;
+  dice: (roll: DiceRoll) => void;
+  /** How the dice are rolling; null once they lie still. */
+  tumble: (tumble: Tumble | null) => void;
+  view: (state: GameState) => void;
+  travel: (travel: Travel | null) => void;
+  van: (van: VanState | null) => void;
+  message: (message: Message | null) => void;
+  /** An event happens now, in the game as `shown`: its line in the log, its effect and its sound. */
+  event: (event: GameEvent, shown: GameState) => void;
+  sound: (name: SoundName, afterMs?: number) => void;
+  /** The dice knock as they roll, or once as they show the number (reduced motion). */
+  diceSound: (tumble: Tumble | null) => void;
+  /** Starts the siren; returns what stops it. */
+  siren: () => () => void;
+  /** Playback was stopped (another game, the page closed): nothing more is shown. */
+  stopped: () => boolean;
+  reducedMotion: boolean;
+}
+
+/** Random numbers for how a move looks, the same in every browser: from the game's own random state after it. */
+export function showRandom(after: GameState): () => number {
+  // Seeded apart from the game's own numbers, so that the movement never hints at the next roll.
+  const holder: { rng: RngState } = { rng: seedRng(`show ${after.rng.join()}`) };
+  return () => nextRandom(holder);
+}
+
+/** Whether a player's piece stands up and walks in this game's theme, instead of hopping. */
+function hasLegs(view: GameState, playerId: string): boolean {
+  const player = view.players.find((p) => p.id === playerId);
+  return !!player && !!LOOKS[view.settings.themeId]?.motions(tokenNameFor(player.color));
+}
+
+/** The message an event shows as it happens, and which the game waits for. */
+function messageOf(event: GameEvent, shown: GameState): Message | null {
+  if (event.type === "drewCard") return { kind: "drawn", playerId: event.playerId, deck: event.deck, cardId: event.cardId };
+  // Landing on a flat tax, also with nothing to pay it with; not paying off what was owed for one.
+  const owes = event.type === "debtOwed" || (event.type === "payment" && !event.debt);
+  if (!owes || event.reason !== "tax" || event.tileIndex === undefined || !LOOKS[shown.settings.themeId]) return null;
+  const tile = BOARD[event.tileIndex];
+  if (tile?.type !== "tax" || tile.percent !== undefined) return null;
+  return { kind: "tax", playerId: event.from, tileIndex: event.tileIndex };
+}
+
+/** Plays the move. Returns the view after its events, or null if it was stopped. */
+export async function playMove({ before, events, after }: PlayedMove, stage: Stage, time: Timeline): Promise<GameState | null> {
+  const { stopped, reducedMotion } = stage;
+  const random = showRandom(after);
+  let shown = before;
+  let taxShown = false;
+
+  for (const event of events) {
+    if (event.type === "diceRolled") {
+      // Each die starts on the number it shows and ends on the rolled one, thrown the theme's way.
+      const roll = randomTumble(stage.shownDice(), event.dice, THROWS[shown.settings.themeId], random);
+      if (!reducedMotion) {
+        stage.dice(event.dice);
+        stage.diceSound(roll);
+      }
+      stage.tumble(roll);
+      await time.wait(tumbleMs(roll));
+      if (stopped()) return null;
+      if (reducedMotion) {
+        // They lay still on the old number until the others' dice have stopped too.
+        stage.dice(event.dice);
+        stage.diceSound(null);
+      }
+      stage.tumble(null);
+    }
+
+    if (event.type === "moved") {
+      const { playerId, from, steps } = event;
+      if (hasLegs(shown, playerId)) {
+        const legs = planTrip(from, steps);
+        if (reducedMotion) {
+          await time.wait(legs.reduce((sum, leg) => sum + leg.ms, 0));
+          if (stopped()) return null;
+        } else {
+          const show = (leg: Leg) => {
+            // A footstep a tile; rounding a corner takes it over two.
+            if (leg.position !== from) stage.sound("step");
+            if (leg.corner) stage.sound("step", leg.ms / 2);
+            shown = withPosition(shown, playerId, leg.position);
+            stage.travel({ ...leg, playerId });
+            stage.view(shown);
+          };
+          if (!(await playTrip(legs, show, stopped, (ms) => time.wait(ms)))) return null;
+          // There: it sits down by itself, while the game goes on.
+          stage.travel(null);
+        }
+      } else {
+        const path = hopPath(from, steps);
+        const stepMs = Math.min(STEP_MS, MAX_MOVE_MS / Math.max(path.length, 1));
+        for (const position of path) {
+          await time.wait(stepMs);
+          if (stopped()) return null;
+          if (reducedMotion) continue;
+          shown = withPosition(shown, playerId, position);
+          stage.view(shown);
+          stage.sound("step");
+        }
+      }
+    }
+
+    // Sent to jail from the Go to Jail tile: the police van fetches the player first.
+    if (event.type === "wentToJail" && event.reason === "goToJailTile") {
+      const pickup = shown.players.find((p) => p.id === event.playerId)?.position;
+      if (pickup !== undefined && !(await fetchWithVan(pickup, event.playerId, stage, time))) return null;
+    }
+
+    const message = messageOf(event, shown);
+    const hold = async (): Promise<boolean> => {
+      stage.message(message);
+      await time.wait(CARD_MS);
+      if (stopped()) return false;
+      stage.message(null);
+      return true;
+    };
+    // A tax is read, then paid. What can't be paid in full comes as two events: one message.
+    if (message?.kind === "tax" && !taxShown) {
+      taxShown = true;
+      if (!(await hold())) return null;
+    }
+
+    stage.event(event, shown);
+    shown = applyEventToView(shown, event);
+    stage.van(null);
+    stage.view(shown);
+
+    // Show the card and hold its effects (the events after it) until it's read.
+    if (message?.kind === "drawn" && !(await hold())) return null;
+  }
+  return shown;
+}
+
+/**
+ * Drive the police van from the Jail to `pickup`, load the player, and drive
+ * back, with the siren on. With reduced motion it only stands by the player
+ * for as long. Returns false if playback was stopped on the way.
+ */
+async function fetchWithVan(pickup: number, playerId: PlayerId, stage: Stage, time: Timeline): Promise<boolean> {
+  const { out, back } = vanRoute(pickup);
+  const stopSiren = stage.siren();
+  try {
+    const last = out.at(-1);
+    if (stage.reducedMotion) {
+      if (last) stage.van({ ...last, carrying: null });
+      await time.wait((out.length + back.length) * VAN_STEP_MS + VAN_PICKUP_MS);
+      return !stage.stopped();
+    }
+    for (const stop of out) {
+      stage.van({ ...stop, carrying: null });
+      await time.wait(VAN_STEP_MS);
+      if (stage.stopped()) return false;
+    }
+    if (last) stage.van({ ...last, carrying: playerId });
+    await time.wait(VAN_PICKUP_MS);
+    if (stage.stopped()) return false;
+    for (const stop of back) {
+      stage.van({ ...stop, carrying: playerId });
+      await time.wait(VAN_STEP_MS);
+      if (stage.stopped()) return false;
+    }
+    return true;
+  } finally {
+    stopSiren();
+    if (stage.stopped()) stage.van(null);
+  }
+}

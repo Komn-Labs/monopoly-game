@@ -26,7 +26,7 @@ import { parseLog, startingLog, type LogEntry } from "./log.js";
 import { AUCTION_MS, usePlayback } from "./usePlayback.js";
 
 export type { LogEntry } from "./log.js";
-export type { DrawnCard } from "./usePlayback.js";
+
 export { AUCTION_MS, CARD_MS } from "./usePlayback.js";
 
 const STORAGE_KEY = "boardGame.localGame";
@@ -238,7 +238,6 @@ export function useLocalGame(): LocalGame {
     van: playback.van,
     travel: playback.travel,
     effects: playback.effects,
-    dismissCard: playback.dismissCard,
     news: playback.news,
     dismissNews: playback.dismissNews,
     act,

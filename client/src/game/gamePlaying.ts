@@ -5,7 +5,7 @@
  */
 import type { ChatMessage, DiceRoll, GameAction, GameState, PlayerId, TurnActionType } from "@game/shared";
 import type { LogEntry } from "./log.js";
-import type { DrawnCard } from "./usePlayback.js";
+import type { Message } from "./playMove.js";
 import type { Effect } from "./effects.js";
 import type { Tumble } from "./diceTumble.js";
 import type { VanState } from "./policeVan.js";
@@ -43,15 +43,14 @@ export interface GamePlaying {
   outOfStep?: boolean;
   /** The seed that replays a local game; online it replays nothing, so there is none. */
   seed: string | null;
-  /** A card just drawn: playback waits until it is dismissed (or times out). */
-  card: DrawnCard | null;
+  /** A card just drawn, or another message: playback waits for it to be read. */
+  card: Message | null;
   /** The police van, while it fetches a player from the Go to Jail tile. */
   van: VanState | null;
   /** A piece with legs on its way to its tile. */
   travel: Travel | null;
   /** Tiles just bought, built on and so on. */
   effects: Effect[];
-  dismissCard: () => void;
   /** How trade offers just ended, as sentences; cleared by a new offer or when the turn passes. */
   news: string[];
   dismissNews: () => void;
