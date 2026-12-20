@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOARD, BOARD_SIZE, isOwnable, mortgageValue, tileNamed, type ColorGroup, type PropertyTile } from "./index.js";
+import { BOARD, BOARD_SIZE, groupTiles, isOwnable, mortgageValue, tileNamed, type ColorGroup, type PropertyTile } from "./index.js";
 
 describe("board", () => {
   it("has 40 tiles with matching indexes", () => {
@@ -39,6 +39,18 @@ describe("board", () => {
       if (tile.type !== "property") continue;
       for (let i = 1; i < tile.rent.length; i++) {
         expect(tile.rent[i]).toBeGreaterThan(tile.rent[i - 1]!);
+      }
+    }
+  });
+
+  it("has prices and rents that rise from place to place in every set of three", () => {
+    const groups = [...new Set(BOARD.flatMap((t) => (t.type === "property" ? [t.group] : [])))];
+    const sets = groups.map((group) => groupTiles(group).map((i) => BOARD[i] as PropertyTile)).filter((tiles) => tiles.length === 3);
+    expect(sets).toHaveLength(6);
+    for (const [first, second, third] of sets as [PropertyTile, PropertyTile, PropertyTile][]) {
+      for (const [cheap, dear] of [[first, second], [second, third]] as const) {
+        expect(dear.price, `${dear.name} against ${cheap.name}`).toBeGreaterThan(cheap.price);
+        dear.rent.forEach((rent, houses) => expect(rent, `${dear.name} with ${houses}`).toBeGreaterThan(cheap.rent[houses]!));
       }
     }
   });

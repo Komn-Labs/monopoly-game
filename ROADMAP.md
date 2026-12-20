@@ -2165,6 +2165,7 @@ These are the defaults we plan to use. The ones marked *setting* can be changed 
 | Income Tax | $200 or 10% (rounded down) of the money received since the end of the player's last turn (also cash received in a trade; not mortgage loans), the player's choice. In a player's first round the starting money counts as received (decided 10 December: it is earned at the start; after the first turn it is an asset, and money held is never taxed). Luxury Tax $100 |
 | Holiday | Ends the turn; the player misses their next turn, unless they arrived on doubles (then only the extra roll is lost) |
 | Declined property | Goes to auction *(setting)*: bids of at least $2, then at least $2 more than the highest; no bids means the bank keeps it; with auctions on there is no "don't buy" |
+| Prices in a set of three | Each place costs more, and earns more rent, than the one before it; the middle one is about halfway *(the owner, 20 December 2026)* |
 | Full colour set | Double base rent *(setting)*; still counts if a tile in the set is mortgaged |
 | Station rent | $25 / $50 / $100 / $200 for 1 / 2 / 3 / 4 stations owned (mortgaged ones count) |
 | Utility rent | 4× dice total with one utility, 10× with both |
