@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PLAYER_COLORS, availableActions, createGame, isTurnActionType, tileNamed, type GameState, type ThemeId } from "@game/shared";
 import { LookOf } from "../themes/ThemeRoot.js";
-import { BuyDialog } from "./BuyDialog.js";
+import { BuyDialog, WatchedSale } from "./BuyDialog.js";
 
 /** Ann stands on a place nobody owns, with this much money. */
 function landed(place: string, cash = 1500, auctions = true): GameState {
@@ -57,6 +57,26 @@ describe("the card to buy in Model city", () => {
     for (const [place, price] of [["North Station", 200], ["Water Works", 150]] as const) {
       expect(buttons(draw(landed(place)))).toEqual([`Buy for $${price}`, "Auction"]);
     }
+  });
+});
+
+describe("the card the other players see", () => {
+  const watched = (theme: ThemeId) =>
+    renderToStaticMarkup(
+      <LookOf theme={theme}>
+        <WatchedSale state={landed("Honey Way")} tileIndex={tileNamed("Honey Way")} />
+      </LookOf>,
+    );
+
+  it("is the same card, with who decides and nothing to press", () => {
+    const html = watched("city");
+    expect(words(html)).toMatch(/^Ann is deciding Honey Way Price \$260 No houses \$22/);
+    expect(buttons(html)).toEqual([]);
+    expect(html).not.toMatch(/autofocus/i);
+  });
+
+  it("isn't shown in General", () => {
+    expect(watched("general")).toBe("");
   });
 });
 

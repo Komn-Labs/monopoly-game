@@ -3,12 +3,12 @@ import type { Player } from "@game/shared";
 import { PlayerPortrait } from "../board/PlayerToken.js";
 import type { Look } from "../themes/look.js";
 
-/** At the top left of a card in a theme with pictures: a player's portrait and name (its owner, or who bids the most), or a few words. */
-export function CardPlayer({ look, player, children }: { look: Look; player?: Player | null; children?: ReactNode }) {
+/** At the top left of a card in a theme with pictures: a player's portrait and name (its owner, or who bids the most), or a few words. `doing` says what they do, where they don't own it. */
+export function CardPlayer({ look, player, doing, children }: { look: Look; player?: Player | null; doing?: string; children?: ReactNode }) {
   return (
     <p className={`card-player ${player ? "" : "card-player--nobody"}`}>
       {player && <PlayerPortrait look={look} color={player.color} />}
-      <span className="card-player__name">{player?.name ?? children}</span>
+      <span className="card-player__name">{player ? (doing ? `${player.name} ${doing}` : player.name) : children}</span>
     </p>
   );
 }

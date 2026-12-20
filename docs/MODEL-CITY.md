@@ -83,11 +83,14 @@ about the look, the design is right.
   each set with its colour down the left edge, and the trades in a drawer at the foot
   (`.side__frame` in `city.css`). The figure no longer jumps out of its coin there.
   The chat on the left has the same frame, with a box and a portrait for each message.
-- From 11.4: the property card, alone in the middle of the board, for buying, for
+- 11.4: all of it. The property card, alone in the middle of the board, for buying, for
   clicking a tile and for an auction. Since 20 December 2026 (the owner's pictures) its
   buttons stand on green at its foot, inside the gold frame: Buy and Auction; build, sell
   and mortgage as icons, which say the price, or why not, when pointed at; or the three
   bids. At the top are the owner (or who bids the most) and Close (or the time left).
+  While one player decides, the others see the same card with "Ann is deciding" and
+  nothing to press. After buying, the card stays until its owner closes it. Who holds the rest
+  of the set isn't on the card: the owner's picture has no place for it.
 - From 11.5: picture cards for Surprise, Treasure and both taxes.
 - From 11.7: home, the waiting room and the invite page, **for everyone**, whichever
   theme the host picks. Still to do: message pages and the one-screen setup page.
