@@ -1339,6 +1339,11 @@
   line-height: 1.1;
 }
 
+:root[data-theme="city"]:not([data-lobby]) .question .question__go,
+:root[data-theme="city"]:not([data-lobby]) .question .question__go:hover:not(:disabled) {
+  color: #a3161b;
+}
+
 :root[data-theme="city"] .removed__ways {
   margin-top: 8px;
 }

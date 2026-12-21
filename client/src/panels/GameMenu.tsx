@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { getCurrentPlayer, type GameState } from "@game/shared";
-import { bankruptcyQuestion } from "../game/debtText.js";
+import type { Asked } from "../game/questions.js";
 import { wayOut } from "../game/turnText.js";
 import type { Viewer } from "../game/viewer.js";
 
@@ -18,7 +18,8 @@ interface GameMenuProps {
   seed?: string | null;
   sound: boolean;
   onSound: () => void;
-  onBankrupt: () => void;
+  /** Something that can't be taken back was pressed: ask first (dialogs/QuestionDialog.tsx). */
+  onAsk: (asked: Asked) => void;
   /** Bankruptcy was pressed while a debt holds it back: draw the player's eye to the money. */
   onBlocked: () => void;
   onLeave: () => void;
@@ -28,9 +29,9 @@ interface GameMenuProps {
  * Over the players: the sound, and the way out of the game. That is Declare
  * bankruptcy while the player is in it (faded when it isn't allowed, and a
  * press says why), and Leave game only after it. On one screen there is a new
- * game to start too.
+ * game to start too. What would lose a game or a seat is asked about first.
  */
-export function GameMenu({ state, view, me, busy, watching, title, seed, sound, onSound, onBankrupt, onBlocked, onLeave }: GameMenuProps) {
+export function GameMenu({ state, view, me, busy, watching, title, seed, sound, onSound, onAsk, onBlocked, onLeave }: GameMenuProps) {
   const way = wayOut(state, view, me, { busy, watching });
   // The state in which bankruptcy was asked for too early, to say why until something changes.
   const [askedAt, setAskedAt] = useState<GameState | null>(null);
@@ -42,9 +43,7 @@ export function GameMenu({ state, view, me, busy, watching, title, seed, sound, 
       type="button"
       className="link-button"
       title={seed ? `Seed ${seed}: add ?seed=… to the address to replay this game` : undefined}
-      onClick={() => {
-        if (view.status === "finished" || window.confirm("Start a new game? The current game will be lost.")) onLeave();
-      }}
+      onClick={() => (view.status === "finished" ? onLeave() : onAsk({ about: "newGame" }))}
     >
       New game
     </button>
@@ -64,7 +63,7 @@ export function GameMenu({ state, view, me, busy, watching, title, seed, sound, 
         </button>
         {!title && newGame}
         {way?.kind === "leave" && (
-          <button type="button" className="link-button game-menu__out" onClick={onLeave}>
+          <button type="button" className="link-button game-menu__out" onClick={() => (watching || view.status === "finished" ? onLeave() : onAsk({ about: "leave" }))}>
             {way.label}
           </button>
         )}
@@ -78,7 +77,7 @@ export function GameMenu({ state, view, me, busy, watching, title, seed, sound, 
               if (blocked) {
                 setAskedAt(state);
                 if (way.owing) onBlocked();
-              } else if (window.confirm(bankruptcyQuestion(state, player.id))) onBankrupt();
+              } else onAsk({ about: "bankruptcy", playerId: player.id });
             }}
           >
             Declare bankruptcy

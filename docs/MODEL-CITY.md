@@ -99,12 +99,14 @@ about the look, the design is right.
   a glowing bill, "Which costs less?", and its two ways to pay at its foot. It never says
   how the percentage is worked out, or what it comes to. Clicking the tile shows the same
   card without the buttons.
-- From 11.6: the trade builder and the window that answers an offer (the owner's picture, 20
+- 11.6: all of it. The trade builder and the window that answers an offer (the owner's picture, 20
   December 2026; `dialogs/TradeWindow.tsx`). They lie over the whole board, because two columns
   need more room than its middle. Always "You give" and "You receive", with a line for each
   place. Added to the picture: the price on each line, the cash each player has after
   the trade, a star for a place that completes a colour set, and small portraits to pick
-  someone else to trade with. Still to do: our own windows in place of `window.confirm`.
+  someone else to trade with. And our own question window in place of the browser's
+  (`dialogs/QuestionDialog.tsx`), in every theme: before bankruptcy, a new game, and leaving
+  a game that is still going. The safe answer is the green one.
 - From 11.7: home, the waiting room and the invite page, **for everyone**, whichever
   theme the host picks. Still to do: message pages and the one-screen setup page.
 - **Night look, 18 December 2026** (the owner asked for it; it replaces the design's
@@ -280,8 +282,8 @@ waiting room and the invite page, the row "New lobby, 16 December" replaces thes
   on 20 December they said a property's card opens only when a player clicks it. Left out
   until they say which.
 - **New behaviour, in which themes?** No OK button and the same times for everyone
-  (11.5) are built in every theme. Our own question windows (11.6)
-  are also about how the game plays, not how it looks. Proposed: the same in every theme.
+  (11.5), and our own question windows (11.6), are built in every theme, as proposed: they
+  are about how the game plays, not how it looks.
 - **Pictures for the Surprise and Treasure cards.** Only 3 of the 32 have their own
   scene. Proposed: the others use one picture for each deck at first, and their own
   scenes can be drawn later without changing code.
