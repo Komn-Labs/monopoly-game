@@ -167,6 +167,12 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 - General has no `Look` (null): the components draw it themselves.
 - The pages before an online game (home, invite, waiting room) look the same for
   everyone, in the Model city look. The theme changes only the game.
+- **On a phone a game is always drawn in Model city** (8.4, the owner's choice of
+  22 December 2026), whichever theme the game has: `useScreenTheme` in
+  `client/src/game/usePhoneLayout.ts`. The phone layout (players along the top,
+  the board, the latest news, a bar of buttons whose sheets slide up, tap the dice
+  to roll) is `client/src/themes/city/phone.css` and `client/src/panels/PhoneParts.tsx`.
+  A new look need not draw a phone screen, and General has none.
 - Colours in `styles.css` become CSS variables in 10.3, so a theme only sets their
   values. Until then a theme's style sheet overrides the rules it changes.
 - Cards find their target tile by its General name today (`tileNamed`); this

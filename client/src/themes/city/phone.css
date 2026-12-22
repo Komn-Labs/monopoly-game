@@ -1,0 +1,901 @@
+/*
+ * The game on a phone (8.4), after the owner's pictures of 22 December 2026.
+ * A phone always shows Model city (game/usePhoneLayout.ts), so these build on
+ * city.css. Everything is on one screen and the screen never scrolls: the
+ * players along the top, the board as wide as the phone, the latest news,
+ * and a bar of big buttons whose sheets slide up over the screen. On its side
+ * the board stands on the left, as tall as the phone, and the rest beside it.
+ */
+
+/*
+ * The board's size is worked out on the board from the room its stage really
+ * has (a size container), so the bars round it may be as tall as the phone's
+ * text makes them. Registered, so the board's windows inherit lengths, not
+ * sums that would be worked out again inside them.
+ */
+@property --board-size {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --board-high {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+:root[data-theme="city"] .game--phone {
+  --gap: 6px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-x: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --top: 46px;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: var(--gap);
+  padding: calc(var(--safe-top) + 2px) calc(var(--safe-x) + 2px) var(--safe-bottom);
+  background:
+    radial-gradient(120% 60% at 50% 45%, #0b3a35 0%, transparent 70%),
+    linear-gradient(#06302b, #021d1a);
+  /* A game, not a page: no double-tap zoom, no bounce, no text picked up by a long press. */
+  touch-action: manipulation;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:root[data-theme="city"]:has(.game--phone) body {
+  overscroll-behavior: none;
+}
+
+:root[data-theme="city"] .game--phone :is(input, textarea) {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* The room between the players and the news; the board stands in its middle. */
+.phone-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
+/*
+ * As wide as the phone and, where there is room, up to a third taller than
+ * wide (the owner, 22 December 2026): the rows down its sides and its middle
+ * get the room.
+ */
+:root[data-theme="city"] .game--phone .board {
+  --board-size: min(100cqw, 100cqh);
+  --board-high: min(100cqh, var(--board-size) * 1.3);
+  --w: var(--board-size);
+  height: var(--board-high);
+  aspect-ratio: auto;
+  flex: none;
+}
+
+/* ---------- The top: menu, the name, chat ---------- */
+
+.phone-top {
+  flex: none;
+  align-self: stretch;
+  height: var(--top);
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.phone-top__title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  overflow: hidden;
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: 1.55rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #f3dca0;
+  text-shadow: 0 2px 6px rgb(0 0 0 / 0.5);
+}
+
+/* A gold line with a bead each side of the name. */
+.phone-top__title::before,
+.phone-top__title::after {
+  content: "";
+  flex: 0 1 3.2rem;
+  height: 5px;
+  background:
+    radial-gradient(circle, #e4bd68 2.5px, transparent 3px) right / 5px 5px no-repeat,
+    linear-gradient(#c99a45, #c99a45) left center / calc(100% - 9px) 1.5px no-repeat;
+}
+
+.phone-top__title::before {
+  transform: scaleX(-1);
+}
+
+.phone-round {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #f0cf86;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 35%, #0c4038, #021b18) padding-box,
+    linear-gradient(160deg, #f0cf86, #b27c2a 45%, #e3c27a) border-box;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.45);
+  cursor: pointer;
+}
+
+.phone-round--empty {
+  visibility: hidden;
+}
+
+.phone-round:active {
+  transform: scale(0.94);
+}
+
+.phone-icon {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.phone-dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #021b18;
+  border-radius: 50%;
+  background: #e5322d;
+}
+
+.phone-count {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 10px);
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  font: 700 0.75rem/19px "Cabin", system-ui, sans-serif;
+  color: #fff;
+  background: #e5322d;
+  border-radius: 10px;
+}
+
+/* ---------- The players along the top: slim pills ---------- */
+
+.phone-players {
+  flex: none;
+  list-style: none;
+  margin: 0;
+  padding: 1px 0;
+  display: flex;
+  gap: 4px;
+}
+
+.phone-player {
+  flex: 1 1 0;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* A small portrait, and the name over the money beside it. */
+.phone-player__button {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 6px;
+  padding: 3px 8px 3px 3px;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  border: 1px solid #3d6b5c;
+  border-radius: 999px;
+  background: linear-gradient(#04302a, #011f1b);
+  cursor: pointer;
+}
+
+.phone-player .portrait {
+  grid-row: 1 / 3;
+  width: 30px;
+  height: 30px;
+  border-width: 2px;
+}
+
+.phone-player__name {
+  min-width: 0;
+  overflow: hidden;
+  /* Sized by the pill's width (cqi), so large text on the phone can't push the money out. */
+  font-size: clamp(9px, 12.5cqi, 12px);
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink-soft);
+}
+
+.phone-player__cash {
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: clamp(10px, 15cqi, 15px);
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #fff6df;
+}
+
+.phone-player__cash--negative {
+  color: #ff8f86;
+}
+
+/* Whose turn it is: a gold edge, and the portrait glows. */
+.phone-player--current .phone-player__button {
+  border-color: #e3c27a;
+  background: linear-gradient(#0c4a3f, #03261f);
+  box-shadow: 0 0 10px rgb(243 200 110 / 0.35);
+}
+
+.phone-player--current .phone-player__name {
+  color: #f3d48a;
+}
+
+.phone-player--current .portrait {
+  border-color: #f3d48a;
+  animation: phone-glow 1.8s ease-in-out infinite;
+}
+
+@keyframes phone-glow {
+  0%, 100% { box-shadow: 0 0 0 2px rgb(243 212 138 / 0.35), 0 0 10px 2px rgb(243 200 110 / 0.55); }
+  50% { box-shadow: 0 0 0 1px rgb(243 212 138 / 0.2), 0 0 4px 1px rgb(243 200 110 / 0.3); }
+}
+
+.phone-player--bankrupt {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+
+/* Five or six players: no room for the name (a tap on the pill says whose it is). */
+@container (max-width: 76px) {
+  .phone-player__button {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    padding: 3px 2px;
+    border-radius: 14px;
+  }
+
+  .phone-player .portrait {
+    grid-row: auto;
+    width: 26px;
+    height: 26px;
+  }
+
+  .phone-player__name {
+    display: none;
+  }
+
+  .phone-player__cash {
+    font-size: clamp(9px, 19cqi, 13px);
+  }
+}
+
+/* ---------- The news under the board ---------- */
+
+.phone-news {
+  flex: none;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  overflow: hidden;
+}
+
+.phone-news {
+  position: relative;
+}
+
+.phone-news__town {
+  position: absolute;
+  inset: auto 0 2px;
+  width: 100%;
+  height: 30px;
+  fill: none;
+  stroke: #c99a45;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.55;
+}
+
+.phone-news__line {
+  position: relative;
+  margin: 0 0 18px;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: phone-news-in 0.35s ease-out;
+}
+
+@keyframes phone-news-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+.phone-news .portrait {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+
+.phone-news__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #f3e3bd;
+}
+
+/* ---------- The bar at the foot ---------- */
+
+.phone-bar {
+  flex: none;
+  align-self: stretch;
+  min-height: 60px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-top: 1px solid transparent;
+  border-image: linear-gradient(90deg, transparent, #c99a45 20%, #f0cf86 50%, #c99a45 80%, transparent) 1;
+}
+
+.phone-bar__button {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #f3e3bd;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.phone-bar__button + .phone-bar__button {
+  background: linear-gradient(transparent 18%, rgb(217 178 95 / 0.5) 50%, transparent 82%) left / 1px 100% no-repeat;
+}
+
+.phone-bar__button .phone-icon {
+  width: 28px;
+  height: 28px;
+  color: #f0cf86;
+}
+
+.phone-bar__button:active {
+  color: #fff;
+  background-color: rgb(255 255 255 / 0.06);
+}
+
+/* ---------- The middle of the board: tap the dice ---------- */
+
+:root[data-theme="city"] .game--phone .board__center {
+  padding: 0 2em 6em;
+  gap: 1.2em;
+}
+
+:root[data-theme="city"] .game--phone .turn {
+  font-size: 5em;
+}
+
+:root[data-theme="city"] .game--phone .dice {
+  font-size: 2em;
+}
+
+.dice--tap {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0.4em 0.8em;
+  border-radius: 1em;
+  cursor: pointer;
+  /* A soft light under the dice, as if they were waiting to be picked up. */
+  background: radial-gradient(closest-side, rgb(243 212 138 / 0.3), rgb(243 212 138 / 0.06) 70%, transparent);
+}
+
+/* Dice that want to be rolled: every couple of seconds each one hops and twists, the second just after the first. */
+.dice--tap > .die {
+  animation: phone-dice-ready 2.6s ease-in-out infinite;
+}
+
+.dice--tap > .die + .die {
+  animation-delay: 0.14s;
+}
+
+@keyframes phone-dice-ready {
+  0%, 62%, 100% { transform: none; }
+  68% { transform: translateY(-0.55em) rotate(-14deg); }
+  74% { transform: translateY(0) rotate(4deg); }
+  79% { transform: translateY(-0.18em) rotate(-3deg); }
+  84% { transform: none; }
+}
+
+.dice--tap:active {
+  transform: scale(0.94);
+}
+
+/* "Tap to roll" comes only when a player hasn't rolled for 15 seconds; until then the dice say it themselves. */
+:root[data-theme="city"] .game--phone .action-bar .actions > .roll-button.roll-button--tap {
+  animation: phone-tap-hint 0.5s ease-out 15s both;
+}
+
+@keyframes phone-tap-hint {
+  from { opacity: 0; transform: translateY(0.3em); }
+  to { opacity: 1; transform: none; }
+}
+
+/* The hand taps, again and again, once the words are there. */
+.roll-button--tap .phone-icon {
+  animation: phone-tap-hand 1.2s ease-in-out 15.5s infinite;
+}
+
+@keyframes phone-tap-hand {
+  0%, 60%, 100% { transform: none; }
+  20% { transform: translateY(0.12em) scale(0.9); }
+}
+
+:root[data-theme="city"] .game--phone .action-bar .actions > .roll-button.roll-button--tap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-height: 0;
+  padding: 0.2em 0.4em;
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: 4.6em;
+  font-style: italic;
+  font-weight: 600;
+  color: #0f3a36;
+  text-shadow: none;
+  /* city.css gives every roll button its green with !important. */
+  background: none !important;
+  border: 0;
+  box-shadow: none;
+}
+
+:root[data-theme="city"] .game--phone .roll-button--tap::before,
+:root[data-theme="city"] .game--phone .roll-button--tap::after {
+  display: none;
+}
+
+.roll-button--tap .phone-icon {
+  width: 1.4em;
+  height: 1.4em;
+  stroke-width: 1.6;
+  color: #0f3a36;
+}
+
+/* No keys on a phone, and the line that says what to do is the button itself. */
+.game--phone .shortcut,
+.game--phone .action-bar:has(.roll-button--tap) .next-step {
+  display: none;
+}
+
+/* ---------- Windows over the board ---------- */
+
+/*
+ * A window lies over the whole board, as large as it lets it be: the middle
+ * alone is too small on a phone, and big buttons are easier to tap.
+ */
+:root[data-theme="city"] .game--phone .board__center > .dialog-backdrop {
+  /* The tiles are 13.6% of the board's width at its sides and of its height at its top and foot. */
+  inset: -13.6cqh -13.6cqw;
+  z-index: 20;
+  overflow-y: auto;
+  border-radius: calc(10 * var(--u));
+  background: var(--window);
+}
+
+:root[data-theme="city"] .game--phone :is(.dialog--card, .dialog--card .place-card) {
+  --c: min(340px / 436, (var(--board-size) * 0.95 - 16px) / 436, (var(--board-high) * 0.95 - 12px) / 720);
+}
+
+/* A drawn card, with who drew it over it and its countdown under it. */
+:root[data-theme="city"] .game--phone .place-card--drawn {
+  --c: min(290px / 436, (var(--board-size) * 0.95 - 16px) / 436, (var(--board-high) * 0.95 - 70px) / 704);
+}
+
+:root[data-theme="city"] .game--phone .deal {
+  max-height: 100%;
+}
+
+:root[data-theme="city"] .game--phone .deal__cash-now {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Who drew a card, over it: readable on a phone. */
+:root[data-theme="city"] .game--phone .dialog-backdrop .dialog__lead {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+/* The cash steps go under the cash box when the two halves are narrow. */
+:root[data-theme="city"] .game--phone .deal__money {
+  flex-wrap: wrap;
+}
+
+:root[data-theme="city"] .game--phone .deal__cash-box {
+  flex-basis: 5em;
+}
+
+/* A tap shows why a card's button can't be used, as pointing at it does on a computer. */
+@media (hover: none) {
+  .card-action:focus::after {
+    opacity: 1;
+  }
+}
+
+/* ---------- Sheets ---------- */
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 8 7 / 0.55);
+  animation: sheet-fade 0.2s ease-out;
+}
+
+@keyframes sheet-fade {
+  from { opacity: 0; }
+}
+
+.sheet {
+  --line: #6f9c84;
+  --row: linear-gradient(#04302a, #011f1b);
+  --gold-text: #f3e3bd;
+  width: min(100%, 560px);
+  max-height: min(78dvh, 100dvh - var(--top) - var(--safe-top) - 12px);
+  display: flex;
+  flex-direction: column;
+  padding: 0 calc(var(--safe-x) + 12px) calc(var(--safe-bottom) + 12px);
+  color: var(--ink);
+  border: 2px solid transparent;
+  border-bottom: 0;
+  border-radius: 24px 24px 0 0;
+  background:
+    linear-gradient(#042a26, #001412) padding-box,
+    linear-gradient(170deg, #f0cf86, #b27c2a 35%, #d9b25f 65%, #a87326) border-box;
+  box-shadow: 0 -10px 30px rgb(0 0 0 / 0.5);
+  outline: none;
+  animation: sheet-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  transition: transform 0.2s;
+}
+
+.sheet--dragging {
+  transition: none;
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+}
+
+/* The top: a handle to pull it down by, the title, and a round X. */
+.sheet__top {
+  flex: none;
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  align-items: center;
+  padding: 16px 0 8px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.sheet__handle {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(243 227 189 / 0.45);
+  transform: translateX(-50%);
+}
+
+.sheet__title {
+  grid-column: 2;
+  margin: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: #f3dca0;
+}
+
+.sheet__close {
+  grid-column: 3;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #f0cf86;
+  border: 1.5px solid #c99a45;
+  border-radius: 50%;
+  background: #021b18;
+  cursor: pointer;
+}
+
+.sheet__close .phone-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* What is in it scrolls; the screen behind it never does. */
+.sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet__body > .panel,
+.sheet__body > .holdings {
+  max-height: none;
+  padding: 0;
+}
+
+/* Whose properties: a portrait for each player. */
+.sheet__players {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.sheet__player {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.sheet__player[aria-pressed="true"] {
+  opacity: 1;
+  box-shadow: 0 0 0 2px #f3d48a, 0 0 12px 2px rgb(243 200 110 / 0.5);
+}
+
+.sheet__player .portrait {
+  display: block;
+  width: 42px;
+  height: 42px;
+}
+
+.sheet__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sheet__heading {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.sheet__partners {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sheet__partner {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 16px 4px 4px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  border: 1.5px solid #c99a45;
+  border-radius: 999px;
+  background: var(--row);
+  cursor: pointer;
+}
+
+.sheet__partner:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sheet__partner .portrait {
+  width: 38px;
+  height: 38px;
+}
+
+.sheet__note {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+/* The trades: no drawer in a sheet. */
+:root[data-theme="city"] .sheet .offers {
+  flex: none;
+  max-height: none;
+  margin: 0;
+  background: none;
+  border: 0;
+}
+
+:root[data-theme="city"] .sheet .offers--sheet :is(.offers__list, .offers__none) {
+  padding: 0;
+}
+
+/* The history: the log without its own heading (the sheet has one). */
+:root[data-theme="city"] .sheet .game-log {
+  padding: 0;
+  background: none;
+}
+
+.sheet .game-log__title {
+  display: none;
+}
+
+:root[data-theme="city"] .sheet .chat {
+  flex: 1;
+  min-height: 50dvh;
+  border: 0;
+  padding: 0;
+  background: none;
+  font-size: 1rem;
+}
+
+/* The menu: big rows, one under the other. */
+.sheet .game-menu {
+  padding: 0;
+}
+
+:root[data-theme="city"] .sheet .game-menu__buttons {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+:root[data-theme="city"] .sheet .game-menu .link-button,
+.sheet__switch {
+  min-height: 50px;
+  margin: 0;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: left;
+  color: var(--ink);
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--row);
+  cursor: pointer;
+}
+
+:root[data-theme="city"] .sheet .game-menu .link-button:first-child {
+  margin-left: 0;
+}
+
+:root[data-theme="city"] .sheet .game-menu .bankrupt-link {
+  color: #ff9c94;
+  border-color: #8a3a35;
+}
+
+.sheet__switches {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sheet__switch[aria-pressed="false"] {
+  color: var(--ink-soft);
+}
+
+/* ---------- On its side: the board on the left, the rest beside it ---------- */
+
+@media (min-aspect-ratio: 9/10) {
+  :root[data-theme="city"] .game--phone {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 42%);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    column-gap: 10px;
+    row-gap: 4px;
+    padding: calc(var(--safe-top) + 4px) calc(var(--safe-x) + 4px) calc(var(--safe-bottom) + 4px);
+  }
+
+  .game--phone .phone-stage {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+
+  /* Square on its side: the phone isn't tall enough for more. */
+  :root[data-theme="city"] .game--phone .board {
+    --board-high: var(--board-size);
+  }
+
+  .game--phone :is(.phone-top, .phone-players, .phone-news, .phone-bar) {
+    grid-column: 2;
+  }
+
+  .game--phone .phone-news {
+    height: auto;
+  }
+
+  /* The sheet comes up beside the board, not over it. */
+  .game--phone .sheet-backdrop {
+    justify-content: flex-end;
+  }
+
+  .game--phone .sheet {
+    width: min(42vw, 520px);
+    max-height: calc(100dvh - 8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-player--current .portrait,
+  .dice--tap > .die,
+  .roll-button--tap .phone-icon,
+  .phone-news__line,
+  .sheet,
+  .sheet-backdrop {
+    animation: none;
+  }
+}

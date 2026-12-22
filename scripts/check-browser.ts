@@ -22,6 +22,8 @@
  *   --seed <text>   the game's seed (default "browser-check")
  *   --players <n>   players, 2 to 6 (default 3)
  *   --theme <id>    the theme to play in (default "general")
+ *   --phone         play on a phone held upright (390 × 844, a touch screen): the
+ *                   phone layout, always in Model city, with tap to roll and sheets (8.4)
  *   --keep          leave the screenshots and files in the scratch folder
  */
 import { spawn, type ChildProcess } from "node:child_process";
@@ -38,6 +40,7 @@ const { values: options } = parseArgs({
     seed: { type: "string", default: "browser-check" },
     players: { type: "string", default: "3" },
     theme: { type: "string", default: "general" },
+    phone: { type: "boolean", default: false },
     keep: { type: "boolean", default: false },
   },
 });
@@ -181,6 +184,9 @@ const PLAY_STEP = `(() => {
     if (choice) return click(choice, "dialog: " + text(choice));
     return "dialog open";
   }
+  // On a phone a tap on the dice rolls them, as a player there would.
+  const dice = document.querySelector(".dice--tap");
+  if (dice) return click(dice, "tap: dice");
   const bar = document.querySelector(".action-bar");
   if (!bar) return "no action bar";
   const buttons = [...bar.querySelectorAll("button")].filter((b) => usable(b) && !b.classList.contains("link-button"));
@@ -191,8 +197,17 @@ const PLAY_STEP = `(() => {
 
 /** Gives up: presses Declare bankruptcy, then the same in the window that asks. False if it can't be pressed now. */
 const GIVE_UP = `(async () => {
+  // On a phone it is in the menu, a sheet that opens from the top.
+  const menu = document.querySelector(".phone-top [aria-label=Menu]");
+  if (menu && !document.querySelector(".sheet")) {
+    menu.click();
+    await new Promise((done) => setTimeout(done, 400));
+  }
   const link = document.querySelector(".bankrupt-link:not(.bankrupt-link--blocked)");
-  if (!link) return false;
+  if (!link) {
+    document.querySelector(".sheet__close")?.click();
+    return false;
+  }
   link.click();
   await new Promise((done) => setTimeout(done, 100));
   const go = document.querySelector(".question__go:not([disabled])");
@@ -201,10 +216,12 @@ const GIVE_UP = `(async () => {
 })()`;
 
 const PAGE_STATE = `(() => ({
-  idle: !document.querySelector(".action-bar .roll-button[disabled]") && !document.querySelector(".dialog-backdrop"),
-  cards: [...document.querySelectorAll(".players .player")].map((el) => ({
-    name: el.querySelector(".player__name")?.textContent ?? "",
-    cash: [...(el.querySelector(".player__cash")?.childNodes ?? [])].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(),
+  // Events still play while the action bar says it is busy (on a phone nothing shows it).
+  idle: !document.querySelector(".action-bar[data-busy], .action-bar .roll-button[disabled]") && !document.querySelector(".dialog-backdrop"),
+  // Beside the board on a computer; along the top on a phone.
+  cards: [...document.querySelectorAll(".players .player, .phone-player")].map((el) => ({
+    name: el.querySelector(".player__name, .phone-player__name")?.textContent ?? "",
+    cash: [...(el.querySelector(".player__cash, .phone-player__cash")?.childNodes ?? [])].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(),
   })),
 }))()`;
 
@@ -256,7 +273,11 @@ async function main(): Promise<void> {
     }
   });
   await Promise.all(["Runtime", "Log", "Page"].map((domain) => page.send(`${domain}.enable`)));
-  await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await page.send(
+    "Emulation.setDeviceMetricsOverride",
+    options.phone ? { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } : { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false },
+  );
+  if (options.phone) await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
 
   // Setup screen: the right number of players, then Start game.
   await page.send("Page.navigate", { url: `http://127.0.0.1:${PAGE_PORT}/local?seed=${encodeURIComponent(options.seed)}` });
@@ -271,11 +292,14 @@ async function main(): Promise<void> {
   await sleep(100);
   await page.evaluate(`document.querySelector(".setup__start").click()`);
   await waitFor("the game to start", async () => (await savedGame(page)) !== null);
-  log(`Playing for ${seconds} s in the ${options.theme} theme…`);
+  log(`Playing for ${seconds} s in the ${options.theme} theme${options.phone ? " on a phone" : ""}…`);
+  // A phone shows every game in Model city, whichever theme the game has.
+  const onPage = options.phone ? "city" : options.theme;
   const checkTheme = async (when: string): Promise<void> => {
     const saved = (await savedGame(page))?.settings.themeId;
     const shown = await page.evaluate<string | undefined>(`document.documentElement.dataset.theme`);
-    if (saved !== options.theme || shown !== options.theme) problem(`${when} the theme is ${saved} in the game and ${shown} on the page, not ${options.theme}`);
+    if (saved !== options.theme || shown !== onPage) problem(`${when} the theme is ${saved} in the game and ${shown} on the page, not ${options.theme} and ${onPage}`);
+    if (options.phone && !(await page.evaluate<boolean>(`!!document.querySelector(".game--phone")`))) problem(`${when} the page doesn't use the phone layout`);
   };
   await checkTheme("At the start");
 
@@ -324,6 +348,18 @@ async function main(): Promise<void> {
           }
         }
       }
+      // On a phone everything is on one screen: the page never scrolls (a sheet's inside may), and nothing is cut off.
+      if (options.phone) {
+        const size = await page.evaluate<{ high: number; wide: number; h: number; w: number; off: string[] }>(`({
+          high: document.documentElement.scrollHeight, wide: document.documentElement.scrollWidth, h: innerHeight, w: innerWidth,
+          off: [".phone-top", ".phone-players", ".board", ".phone-bar"].filter((part) => {
+            const box = document.querySelector(part)?.getBoundingClientRect();
+            return !box || box.top < -1 || box.left < -1 || box.bottom > innerHeight + 1 || box.right > innerWidth + 1;
+          }),
+        })`);
+        if (size.high > size.h + 1 || size.wide > size.w + 1) problem(`On the phone the page scrolls: it is ${size.wide} × ${size.high} on a ${size.w} × ${size.h} screen (turn ${state.turn.number})`);
+        if (size.off.length > 0) problem(`On the phone ${size.off.join(", ")} ${size.off.length === 1 ? "is" : "are"} not wholly on the screen (turn ${state.turn.number})`);
+      }
       if (Date.now() - lastChange > 40000) {
         problem(`The game is stuck: nothing changed for 40 s (turn ${state.turn.number}, ${state.turn.stage.type}; last action "${did}")`);
         await page.screenshot("stuck");
@@ -334,7 +370,7 @@ async function main(): Promise<void> {
         reloaded = true;
         const before = JSON.stringify(await savedGame(page));
         await page.send("Page.reload");
-        await waitFor("the page after a reload", () => page.evaluate<boolean>(`!!document.querySelector(".players")`));
+        await waitFor("the page after a reload", () => page.evaluate<boolean>(`!!document.querySelector(".players, .phone-players")`));
         const after = JSON.stringify(await savedGame(page));
         if (before !== after) problem("After a reload the saved game is not the same game");
         else log("  reload: same game came back");

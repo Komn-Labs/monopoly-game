@@ -141,9 +141,10 @@ while.
 
 **What waits for this phase**
 
-- **8.4 Phones** changes the same pages and the same `styles.css`. Done first, it
-  would have to be done again. It starts after 11.9. The design has no phone
-  pages yet, so 8.4 needs those drawn first.
+- **8.4 Phones** was done first after all (22 December 2026, the owner's request
+  and pictures): a phone always shows Model city, in a layout of its own
+  (`themes/city/phone.css`, ROADMAP 8.4). The steps left here must keep it
+  working: `npm run check:browser -- --phone`.
 - **8.5 Accessibility** and **8.6 Speed** check the finished pages, so they come
   after it too.
 - **10.3 Themes on the screen** also follows 11.9, through 8.4. It gets smaller,

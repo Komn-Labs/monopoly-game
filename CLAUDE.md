@@ -55,6 +55,10 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   components and `styles.css`, Model city by `client/src/themes/city/`
   (docs/THEMES.md, section 7). The pages before an online game look the same for
   everyone (`screens/lobby.css`, always the Model city look). No rule may read the theme.
+- **On a phone** (upright, or under 540 px high) the game screen has its own layout,
+  always in Model city: one screen that never scrolls, sheets instead of side panels,
+  tap the dice to roll (`game/usePhoneLayout.ts`, `themes/city/phone.css`). A change
+  to the game screen must work there too: `npm run check:browser -- --phone`.
 - `shared/` has no build step: the other packages import its TypeScript source,
   and relative imports end in `.js`.
 
@@ -106,7 +110,7 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
 
 One command runs everything a pull request must pass and prints a table of
 what passed: project rules, typecheck, tests, build, the game check, 100 full
-games to a winner, and the browser check in both themes (about 5 minutes; `--quick` is about
+games to a winner, and the browser check in both themes and on a phone (about 6 minutes; `--quick` is about
 1 and is for working, not for merging). CI runs the same checks as separate
 jobs ("Typecheck, test and build", "Project rules", "Full games to a winner",
 "Browser check"); all of them must pass before the merge button works.
@@ -117,7 +121,8 @@ It fails on any console error or script error, a game that stops moving, a
 saved game that breaks the engine's state rules (the same `checkState` as the
 game checker), money on a player's card that differs from the engine's, and a
 reload that doesn't bring back the same game. `--theme city` plays in the Model
-city theme. It uses `CHROME_PATH`, any Chrome
+city theme; `--phone` plays on a phone and also fails if the page scrolls or a
+part of the screen is cut off. It uses `CHROME_PATH`, any Chrome
 on the path, or the cached Playwright one. When the browser check shows
 something, `--keep` leaves its screenshots in a scratch folder.
 

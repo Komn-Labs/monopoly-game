@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 20 December 2026.* **73 of 92 steps done.**
+*Updated 22 December 2026.* **74 of 92 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -203,7 +203,7 @@ How we get from today's board demo to a finished online multiplayer game.
   screen with Try again; a lost connection during a game or in the waiting
   room a banner (the seat is kept). A player taken out of the game is told
   why, and can watch on or leave. A crash anywhere shows a page with Reload.
-- 🎨 **Phase 8, Polish**: 4 of 8. **8.0** done (tokens and tile icons).
+- 🎨 **Phase 8, Polish**: 5 of 8. **8.0** done (tokens and tile icons).
   **8.2** done (taken before 8.1, which waits for the game's name): money
   flies from the payer to the receiver, and a tile shows when it is bought,
   built on, sold from, mortgaged or drawn from. **8.7** done: the dice roll
@@ -212,7 +212,17 @@ How we get from today's board demo to a finished online multiplayer game.
   its own. **8.3** done: the dice, steps, money, turns, purchases, cards,
   auctions, trades and the jail have short, quiet sounds; online a screen is
   silent about other players' money, turns and offers.
-  **Next: 8.4 Phones and tablets** (Ravimal).
+  **8.4** done (22 December 2026, taken before 11.7 at the owner's request): on
+  a phone the game is one screen that never scrolls, after the owner's
+  pictures: the players along the top, the board as wide as the phone (and up
+  to a third taller), the latest news under it, and Properties, Trade and
+  History in a bar at the foot, each a sheet that slides up (the menu and the
+  chat open from the top). The dice hop when they are ready and a tap rolls
+  them ("Tap to roll" comes after 15 s); nothing shows while a piece moves, and
+  a turn passes by itself (no End turn). The phone buzzes on the player's turn
+  online and stays awake while a game is played; the menu has full screen. A phone always
+  shows Model city. Held sideways, the board stands on the left. The browser
+  check plays a game on a phone too.
 - 🎸 **Phase 10, Theme boards**: started, 0 of 8. A game has a theme now: the
   host picks it in the waiting room (or the players on the setup screen), and
   the board, pieces, houses and cards change for everyone. There are two: **General**, the look
@@ -1927,9 +1937,36 @@ Phase 11 comes before 8.4, 8.5, 8.6 and 10.3: they work on the pages it rebuilds
   - Achieve: ✓ tests for which screen hears what, the timing of the dice and
     switching off (they fail when the rule is broken); checked in a real
     browser that off is silent and that nothing plays before the first click.
-- [ ] **8.4 Phones and tablets** (after 11.9)
-  - Build: a layout for small screens.
-  - Achieve: a full game is playable on a phone.
+- [x] **8.4 Phones and tablets** *(done 22 December 2026, before 11.7: the owner asked for it then, and drew the screen)*
+  - Build: a layout for small screens. After the owner's two pictures: one
+    screen that never scrolls, a mobile game rather than a small window. The
+    players along the top in slim pills (portrait, name, money; whose turn it is
+    glows; a tap shows their properties), the board in the middle of the room
+    left, as wide as the phone and up to a third taller than wide where the
+    phone is tall enough (its size is measured, so larger text on the phone
+    can't push anything off the screen), the latest news
+    over a gold skyline, and a bar with Properties, Trade and History; the menu
+    and the chat (online, with a red dot for new messages) are round buttons at
+    the top. Each opens a sheet that slides up and closes with a swipe down, a
+    tap outside or its X. The dice hop and twist when they can be rolled, and a
+    tap rolls them; "Tap to roll" comes only after 15 s without a roll. Nothing
+    shows while the dice roll and a piece moves, and there is no End turn: once
+    a turn has nothing left to do it passes after 2 s, waiting while the player
+    has a card or a sheet open or owes (the owner's suggestions). Windows
+    lie over the whole board, so cards and their buttons are large.
+    Phone features: a buzz on the player's turn online, the screen kept awake
+    during a game, full screen from the menu, room for the notch, no zoom on a
+    double tap. A phone always shows Model city (the owner: General needn't
+    work there). Held sideways, the board stands on the left and the rest beside it.
+  - How: `game/usePhoneLayout.ts` decides (upright, or under 540 px high),
+    `screens/GameScreen.tsx` lays the same parts out for a phone,
+    `panels/PhoneParts.tsx`, `game/phoneFeatures.ts`, `themes/city/phone.css`.
+    11.7 to 11.9 must keep the phone screen working.
+  - Achieve: ✓ a full game is playable on a phone: `npm run check:browser --
+    --phone` plays one at 390 × 844 by tapping, and fails if the page scrolls
+    or the board or a bar is cut off (CI and `check:pr` run it); tests for the
+    parts (they fail when a rule is broken); checked by hand at 375 × 560,
+    390 × 844, 412 × 915, sideways, and online on two phones.
 - [ ] **8.5 Accessibility** (after 11.9)
   - Build: keyboard controls, screen-reader labels, good contrast, reduced motion.
   - Achieve: the game can be played with the keyboard only.
