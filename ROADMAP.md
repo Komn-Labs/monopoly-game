@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 22 December 2026.* **75 of 110 steps done.**
+*Updated 22 December 2026.* **76 of 110 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -250,11 +250,13 @@ How we get from today's board demo to a finished online multiplayer game.
   Both deploy by themselves from `main` until the public launch (SPEC.md Part 2, E).
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
-- 🤖 **Phase 12, Computer players**: planned 22 December 2026, 0 of 9. Bots
+- 🤖 **Phase 12, Computer players**: planned 22 December 2026, 1 of 9. Bots
   with real first names fill public rooms at natural times, can be added by
   the host or to a local game, and play, trade and chat like people, marked
   with a small robot ([docs/BOTS.md](docs/BOTS.md)). Akindu builds it,
-  alongside Phase 11. **Next: 12.1 (the bot brain).**
+  alongside Phase 11. **12.1** done: the bot brain plays a whole game
+  (`shared/src/bots/`), in four styles with human mistakes, and `npm run
+  check:bots` plays tournaments. **Next: 12.2 (trading).**
 - 📱 **Phase 13, Mobile**: planned 22 December 2026, 0 of 10. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
@@ -334,7 +336,7 @@ with Play again, Change players and Look at the board.
 | 9 | Launch | S | 2 / 5 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 | 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
-| 12 | Computer players (bots) | L | 0 / 9 | Bots fill rooms and play like people |
+| 12 | Computer players (bots) | L | 1 / 9 | Bots fill rooms and play like people |
 | 13 | Mobile | L | 0 / 10 | Every page on a phone, then an app to install |
 
 Phase 11 comes before 8.5 and 10.3: they work on the pages it rebuilds.
@@ -2214,7 +2216,7 @@ engine (12.4), then local games (12.5), then online (12.6 to 12.8), then the
 checks and a playtest (12.9). Steps 12.5 to 12.8 touch pages Phase 11 also
 changes: pull `main` before each (docs/BOTS.md, section 11).
 
-- [ ] **12.1 Bot brain: playing a game** · M (#160)
+- [x] **12.1 Bot brain: playing a game** · M (#160)
   - Build: `chooseBotMove(state, botId, personality, random)` returns the move
     a bot makes now, or null when the game isn't waiting for it: rolling,
     buying or declining, auction bids, jail, Income Tax, building, raising
@@ -2222,18 +2224,44 @@ changes: pull `main` before each (docs/BOTS.md, section 11).
     left. It turns down every trade offer for now. Four personalities
     (Careful, Steady, Bold, Trader) and a skill that sets how often it makes
     small mistakes.
-  - How: `shared/src/bots/brain.ts`, `value.ts`, `personality.ts`; choose only
-    from `availableActions()` and `actionTiles`; its own `random`, never
-    `state.rng`. A tournament script, `scripts/check-bots.ts` (`npm run
-    check:bots`), plays bot games from ordinary starts and prints wins by
-    personality, game length and the slowest decision.
-  - Achieve: unit tests for set positions (it buys what its personality
-    should, never goes bankrupt while it can mortgage, takes the cheaper tax);
-    `check:bots` plays 200 four-bot games, every one ends with a winner
-    within the turn limit, no bot is ever stuck, no decision takes over
-    20 ms, each personality wins 15–35 %, and one bot against three of the
-    game checker's "play to win" players wins at least 40 % (a fair share is
-    25 %). Breaking a choice on purpose fails the tests.
+  - How, as built: `shared/src/bots/brain.ts` (`chooseBotMove`, and
+    `explainBotMove` with the reason and any mistake), `value.ts` (a tile's
+    worth to a player: more when it completes a set, blocks one or starts one,
+    less in a set already split; stations by count; the worst and average rent
+    on the next roll; the money it could raise), `personality.ts` (the numbers
+    of docs/BOTS.md, section 4; bids are the price times the style's factor
+    plus half what a tile adds to a set, all of it for a trader; a skill of
+    0.6 to 1.0 makes a mistake on 8 % to 2 % of the choices where one can
+    happen, such as skipping a house or bidding $10 over its limit). It
+    chooses only from `availableActions`, `actionTiles` and `actionOffers`,
+    checks its own move before returning it, and never buys, bids or builds so
+    that it couldn't pay the worst rent it could land on next, not even by
+    mistake. Owing, it mortgages lone tiles first, then stations, then whole
+    sets, and sells houses last. `shared/src/testing/botGames.ts`
+    (`playBotGame`) plays a game with bots and the game checker's players at
+    any seats, runs the auction countdown, and checks every bot move against
+    the brain's promises (`botPromiseBroken`). `npm run check:bots`
+    (`scripts/check-bots.ts`) plays 200 four-bot games and 200 of one bot
+    against three of the checker's players; `check:pr` and CI run it.
+  - Decided (22 December, with the owner): the checker's players trade with
+    each other at random, which is how they complete most colour sets, so a
+    bot that can't trade yet wins about 8 % against them (and its fair share,
+    about 26 %, when they don't trade either). Winning at least 40 % against
+    them moved to 12.2; `check:bots` reports both now.
+  - Achieve: ✓ unit tests for set positions (it buys what its personality
+    should, never goes bankrupt while it can mortgage, takes the cheaper tax,
+    jail, auctions, building, raising money) and in more than 5,000 positions
+    from random games every style always has a move the engine allows;
+    ✓ `check:bots`: 200 four-bot games all end with a winner (about a third by
+    the last player left, the rest at the turn limit, where the richest wins:
+    without trading, sets are rarely completed), no bot is ever stuck, the
+    slowest decision 2 ms (5 ms over four seeds; the limit is 20 ms), and each
+    style wins 20–31 % over four seeds; with `--check` every action of 600
+    games also passes the game checker's checks; ✓ breaking a choice on
+    purpose (the dearer tax, bankruptcy while it could mortgage, buying into a
+    rent it couldn't pay, ignoring a careful bot's reserve, selling houses
+    first) fails the tests. ✗ moved to 12.2: one bot against three of the
+    checker's players wins at least 40 %.
 - [ ] **12.2 Bot brain: trading** · M (#161)
   - Build: bots answer offers (accept when they gain by their own value,
     never give a full set away cheaply) and send their own on their turn,
@@ -2244,7 +2272,9 @@ changes: pull `main` before each (docs/BOTS.md, section 11).
   - Achieve: unit tests (a fair offer is accepted, a lopsided one refused, a
     set-completing offer is made); `check:bots` shows offers sent and
     accepted, games still all end with a winner, and personalities stay
-    within 15–35 %.
+    within 15–35 %; and (moved from 12.1) one bot against three of the game
+    checker's "play to win" players, who trade with each other, wins at least
+    40 % (a fair share is 25 %), checked by `check:bots`.
 - [ ] **12.3 Human timing and names** · S (#162)
   - Build: how long a bot waits before each kind of move (1–4 s simple, 3–8 s
     choices, 5–15 s for an offer, sometimes a longer pause, never over 20 s),

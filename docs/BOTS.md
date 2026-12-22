@@ -84,6 +84,7 @@ often it makes mistakes. Starting numbers, to tune with `check:bots`:
 | --- | --- | --- | --- | --- |
 | Buys a tile when cash after it stays above | $350 | $200 | $50 | $150 |
 | Bids in an auction up to | 0.9 × price | 1.0 × | 1.3 × | 1.1 × (more for a tile it needs for a set) |
+| …plus, for a tile that completes or blocks a set, this share of what it adds (`value.ts`) | half | half | half | all |
 | Builds | slowly, keeps $300 | evenly, keeps $200 | as fast as it can | keeps $150 |
 | Jail | pays early in the game, stays late in the game | pays | pays at once | pays |
 | Sends trade offers | rarely | sometimes | sometimes | often |
@@ -194,10 +195,27 @@ removed after 90 s, and a bot must never come close. Quick bots run about
 
 - **Unit tests** next to each part (the brain's choices in set positions, the
   value of trades, delays inside their limits, names unique).
-- **`npm run check:bots`** (new): plays many bot games and prints a table:
-  wins by personality, game length, offers sent and accepted, slowest
-  decision. It fails if a game has no winner within the turn limit, a bot is
-  asked to move and returns nothing, or a decision takes over 20 ms.
+- **`npm run check:bots`** (`scripts/check-bots.ts`, from 12.1): plays 200
+  four-bot games (one of each style, seats and skills at random, the rules
+  changing between standard, house rules and no auctions) and 200 games of one
+  bot against three of the game checker's "play to win" players, then prints
+  wins by style, game length, how each style plays (buys, houses, bids, jail,
+  mortgages, bankruptcies), mistakes by skill and the slowest decision. Every
+  bot move is checked against the brain's promises (`botPromiseBroken` in
+  `shared/src/testing/botGames.ts`): bankruptcy only owing and with nothing
+  left, the cheaper Income Tax, and no purchase, bid, house or payoff that
+  leaves it unable to pay the rent it could land on next. It fails if a game
+  has no winner (the turn limit counts: the richest wins), a bot is stuck,
+  makes a move the engine refuses, falls back from its plan or breaks a
+  promise, a decision takes over 20 ms, or a style wins under 15 % or over
+  35 % of the four-bot games. `--check` also runs the game checker's
+  `checkStep` and `checkState` on every action; `check:pr` and CI run it.
+- **Against the checker's players** (decided 22 December 2026, in 12.1): they
+  trade with each other at random, which is how they complete most colour
+  sets, so a bot that can't trade yet wins far less than its share (about
+  8 %); with their trading off, a like-for-like game, it wins its fair share
+  (about 26 %). `check:bots` reports both. Winning at least 40 % against them
+  becomes a requirement in 12.2, when bots trade.
 - **The game checker** (`gameCheck.ts`) learns the `bot` flag and the
   `onlyBotsLeft` event, and gets games where bots play against its random
   players; `check:full` adds full games played by bots.

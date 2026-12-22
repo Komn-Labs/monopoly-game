@@ -62,6 +62,9 @@ jobs:
       - run: npm ci
       # 100 whole games, each from the start until someone wins (see CLAUDE.md).
       - run: npm run check:full
+      # The bot tournament: bots play whole games, every bot move checked (docs/BOTS.md).
+      - name: Bot games (check:bots)
+        run: npm run check:bots
 
   browser:
     name: Browser check
