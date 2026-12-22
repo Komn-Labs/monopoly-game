@@ -1,4 +1,4 @@
-import type { ThemeId } from "./themes.js";
+import { DEFAULT_THEME, type ThemeId } from "./themes.js";
 
 /** A game's house rules and its theme. Online, the room's host chooses them before the start (step 7.4). */
 export interface GameSettings {
@@ -23,7 +23,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   doubleRentOnFullSet: true,
   holidayPot: false,
   collectRentInJail: true,
-  themeId: "general",
+  themeId: DEFAULT_THEME,
 };
 
 /** A room's house rules and theme: the settings without the room's size, which the room keeps itself (`Room.maxPlayers`). */

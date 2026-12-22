@@ -1,8 +1,8 @@
 /**
- * What a theme's look is made of (docs/THEMES.md). General has none: it is the
- * page as the components draw it. Any other theme gives its pictures here and
- * its colours in a style sheet under `:root[data-theme="<id>"]`, and the
- * components ask `useLook()` for them. Nothing here knows any rules.
+ * What a theme's look is made of (docs/THEMES.md). Each theme gives its
+ * pictures here and its colours in a style sheet under
+ * `:root[data-theme="<id>"]`, and the components ask `useLook()` for them.
+ * Nothing here knows any rules.
  */
 import type { ReactElement } from "react";
 import type { ColorGroup, Tile, TileActionType } from "@game/shared";

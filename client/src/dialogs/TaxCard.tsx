@@ -13,12 +13,12 @@ interface TaxCardProps {
   children: ReactNode;
 }
 
-/** The Income Tax card in a theme with pictures: wider than the others, with room for its two ways to pay. */
+/** The Income Tax card: wider than the others, with room for its two ways to pay. */
 export function TaxCard({ tile, titleId, top, foot, children }: TaxCardProps) {
   const look = useLook();
   return (
     <article className={`tax-card ${foot ? "tax-card--foot" : ""}`}>
-      {look?.taxArt(foot !== undefined)}
+      {look.taxArt(foot !== undefined)}
       {top && <div className="place-card__top">{top}</div>}
       <h2 className="tax-card__name" id={titleId}>
         {tile.name}

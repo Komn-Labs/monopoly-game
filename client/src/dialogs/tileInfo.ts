@@ -113,11 +113,6 @@ export function rentRows(tile: OwnableTile, settings: GameSettings): InfoRow[] {
   }
 }
 
-/** A line under the rent table, or null. */
-export function tileFootnote(tile: OwnableTile): string | null {
-  return tile.type === "property" ? `Houses and hotels cost ${formatMoney(tile.houseCost)} each` : null;
-}
-
 /**
  * Which row of `rentRows(tile, settings)` landing on the tile costs now, from
  * the engine's `rentQuote`; null when nobody owns it or no rent is charged.

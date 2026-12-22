@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { GameState, Player, PlayerId } from "@game/shared";
 import type { Connections, KickView } from "../game/gamePlaying.js";
 import type { Viewer } from "../game/viewer.js";
-import { PlayerPortrait, PlayerToken } from "../board/PlayerToken.js";
+import { PlayerPortrait } from "../board/PlayerToken.js";
 import { formatChange, formatMoney } from "../game/format.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { balance, playerBadges } from "./playerSummary.js";
@@ -95,15 +95,15 @@ function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge, conne
       aria-current={current ? "step" : undefined}
     >
       <div className="player__head">
-        {look ? <PlayerPortrait look={look} color={player.color} /> : <PlayerToken color={player.color} className="player__token" up={current} />}
+        <PlayerPortrait look={look} color={player.color} />
         <span className="player__who">
           <span className="player__name" title={player.name}>
             {player.name}
           </span>
-          {isMe && <span className="player__you">{look ? "(You)" : "you"}</span>}
+          {isMe && <span className="player__you">(You)</span>}
           {connection && <ConnectionIcon name={player.name} />}
         </span>
-        {current && <span className="player__turn">{view.status === "finished" ? "Winner" : look && isMe ? "Your turn" : "Turn"}</span>}
+        {current && <span className="player__turn">{view.status === "finished" ? "Winner" : isMe ? "Your turn" : "Turn"}</span>}
         {/* A new key on each press restarts the flash. */}
         <span
           key={nudge}

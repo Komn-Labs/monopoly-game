@@ -1,7 +1,6 @@
 /**
- * Player tokens and tile icons are standard icons. The token follows the
- * player's colour, so two players in one game never share a token, and every
- * tile that has an icon draws one.
+ * The token follows the player's colour, so two players in one game never
+ * share a token, and every tile has an icon of the theme's.
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -29,24 +28,13 @@ describe("PlayerToken", () => {
   });
 
   it("is drawn in the player's colour", () => {
-    expect(renderToStaticMarkup(<PlayerToken color="#abcdef" />)).toContain('fill="#abcdef"');
+    expect(renderToStaticMarkup(<PlayerToken color="#abcdef" />)).toContain("--player-color:#abcdef");
   });
 });
 
 describe("TileGlyph", () => {
-  it("draws an icon for every tile that has one, and nothing for a property", () => {
-    for (const tile of BOARD) {
-      const html = renderToStaticMarkup(<TileGlyph tile={tile} />);
-      if (tile.type === "property") expect(html, tile.name).toBe("");
-      else expect(html, tile.name).not.toBe("");
-    }
-  });
-
-  it("shows an image rather than an emoji (the Jail corners keep their own art)", () => {
-    for (const tile of BOARD) {
-      if (tile.type === "property" || tile.type === "jail" || tile.type === "goToJail") continue;
-      expect(renderToStaticMarkup(<TileGlyph tile={tile} />), tile.name).toContain("<img");
-    }
+  it("draws the theme's icon for every tile, the places too", () => {
+    for (const tile of BOARD) expect(renderToStaticMarkup(<TileGlyph tile={tile} />), tile.name).toContain("<svg");
   });
 
   it("tells the two taxes apart", () => {

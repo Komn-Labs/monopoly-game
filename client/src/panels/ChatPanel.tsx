@@ -13,7 +13,7 @@ interface ChatPanelProps {
   colorOf: (id: PlayerId) => string | undefined;
   /** As in the waiting room: the player's piece beside each message, and drawn pictures on the buttons. */
   drawn?: boolean;
-  /** A heading over the messages, in a game with pictures: the chat is then framed as the panel on the other side of the board. The waiting room has its own. */
+  /** A heading over the messages, in a game: the chat is then framed as the panel on the other side of the board. The waiting room has its own. */
   title?: string;
 }
 

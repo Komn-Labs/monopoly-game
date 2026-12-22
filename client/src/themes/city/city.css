@@ -1,7 +1,7 @@
 /*
- * The Model city theme (docs/MODEL-CITY.md): everything here is under
- * :root[data-theme="city"], so General keeps styles.css as it is. The sizes of
- * coins, pieces and the property card hold for any theme that has them.
+ * The Model city theme (docs/MODEL-CITY.md), drawn over the plain page in
+ * styles.css: the theme's colours are under :root[data-theme="city"]. The sizes
+ * of coins, pieces and the property card hold for any theme that has them.
  */
 @font-face {
   font-family: "Red Hat Display";
@@ -82,7 +82,7 @@
   box-shadow: 0 0.12em 0.25em -0.03em rgb(42 26 58 / 0.45);
 }
 
-/* General's tokens have a shadow of their own; a coin has one in its picture. */
+/* A coin has its shadow in its picture. */
 .coin.coin {
   filter: none;
 }
@@ -1386,8 +1386,8 @@
 /*
  * The dice: cream blocks with a gold edge and green drilled dots, each lying a
  * little askew (the owner's picture, 19 December 2026). How they are thrown is
- * in game/diceTumble.ts (THROWS.city): lower, slower and bouncier than
- * General's. `[data-look="city"]` is the loading page in this theme (loading/),
+ * in game/diceTumble.ts (THROWS.city): low, slow and bouncy.
+ * `[data-look="city"]` is the loading page in this theme (loading/),
  * which can show before the page's theme is set.
  */
 :root[data-theme="city"] .dice,
@@ -1421,14 +1421,14 @@
   font-family: var(--heading);
   font-weight: 900;
   color: #fff;
-  /* Over the player's colour, which General gives these buttons on the element. */
+  /* Over the player's colour, which the button has on the element. */
   background: var(--accent) !important;
   border-radius: 14px;
   box-shadow: 0 0.25em 0 var(--accent-dark);
 }
 
 :root[data-theme="city"]
-  :is(.secondary-button, .offers__button, .results__button, .trade__step, .tax-info__button, .chat__mic, .chat__cancel) {
+  :is(.secondary-button, .offers__button, .results__button, .chat__mic, .chat__cancel) {
   color: var(--ink);
   background: var(--sand);
   border: 0;
@@ -1441,7 +1441,7 @@
 }
 
 :root[data-theme="city"]
-  :is(.secondary-button, .offers__button, .results__button, .trade__step, .tax-info__button):hover:not(:disabled) {
+  :is(.secondary-button, .offers__button, .results__button):hover:not(:disabled) {
   color: var(--ink);
   filter: brightness(1.05);
 }
@@ -1526,15 +1526,11 @@
   color: var(--ink);
 }
 
-:root[data-theme="city"] .footer {
-  color: var(--ink-soft);
-}
-
-:root[data-theme="city"] :is(.status--ok, .cash-change--up) {
+:root[data-theme="city"] .cash-change--up {
   color: #7fd6a0;
 }
 
-:root[data-theme="city"] :is(.status--bad, .cash-change--down) {
+:root[data-theme="city"] .cash-change--down {
   color: #ff9c94;
 }
 
@@ -2263,43 +2259,12 @@
 }
 
 :root[data-theme="city"]
-  :is(.chat__empty, .chat__time, .chat__count, .online__note, .results__note, .trade__hint, .trade__has, .trade__none, .trade__heading, .offers__waiting) {
+  :is(.chat__empty, .chat__time, .chat__count, .online__note, .results__note, .offers__waiting) {
   color: var(--ink-soft);
 }
 
 :root[data-theme="city"] .chat__line--mine .chat__name {
   color: var(--brass);
-}
-
-:root[data-theme="city"] .deed {
-  color: #10393a;
-  background: #f6ead8;
-  min-height: 78px;
-  border: 0;
-  border-radius: 12px;
-  box-shadow: 0 3px 0 var(--edge);
-}
-
-:root[data-theme="city"] .deed__name {
-  padding: 6px 4px;
-  font-size: 0.82rem;
-  overflow-wrap: anywhere;
-}
-
-:root[data-theme="city"] .deed__band {
-  height: 14px;
-}
-
-:root[data-theme="city"] .deed:not([style]) .deed__band {
-  height: 30px;
-  font-size: 1.1rem;
-  border-bottom: 0;
-  color: var(--ink);
-  background: var(--sand-dark);
-}
-
-:root[data-theme="city"] :is(.deed__house, .deed__hotel) {
-  object-fit: contain;
 }
 
 /* ---------- Windows: they fill the middle of the board and don't dim it ---------- */
@@ -2332,16 +2297,6 @@
 :root[data-theme="city"] .jail-panel {
   border: 0;
   border-radius: 18px;
-  background: var(--paper);
-}
-
-:root[data-theme="city"] .trade__column {
-  border-radius: 14px;
-  background: var(--paper);
-}
-
-:root[data-theme="city"] .trade__partner {
-  color: var(--ink);
   background: var(--paper);
 }
 
@@ -2953,7 +2908,7 @@ button.deal__line:hover:not([aria-disabled="true"], .deal__line--picked) {
   box-shadow: 0 8px 0 var(--edge);
 }
 
-:root[data-theme="city"] :is(.setup__name, .chat__input, .trade__cash-box) {
+:root[data-theme="city"] :is(.setup__name, .chat__input) {
   color: var(--ink);
   border: 2px solid color-mix(in srgb, var(--ink-soft) 65%, transparent);
   border-radius: 12px;
@@ -2991,7 +2946,7 @@ button.deal__line:hover:not([aria-disabled="true"], .deal__line--picked) {
   color: var(--ink);
 }
 
-/* ---------- General's dark words and pale lines, for a dark page ---------- */
+/* ---------- styles.css's dark words and pale lines, for a dark page ---------- */
 
 :root[data-theme="city"] :is(.game-log__turn, .jail-panel__prompt) {
   color: var(--ink);
@@ -3017,11 +2972,6 @@ button.deal__line:hover:not([aria-disabled="true"], .deal__line--picked) {
 :root[data-theme="city"] .offers__news {
   color: var(--ink);
   background: var(--sand-dark);
-}
-
-:root[data-theme="city"] .tax-info__panel {
-  color: var(--ink);
-  background: var(--sand);
 }
 
 :root[data-theme="city"] :is(.results__table th, .results__table td) {

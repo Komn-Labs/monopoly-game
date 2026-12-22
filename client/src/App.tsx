@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ThemeId } from "@game/shared";
+import { DEFAULT_THEME, type ThemeId } from "@game/shared";
 import { useLocalGame } from "./game/useLocalGame.js";
 import { useOnlineGame, type OnlineGame, type OnlineLobby } from "./game/useOnlineGame.js";
 import { GameScreen } from "./screens/GameScreen.js";
@@ -27,7 +27,7 @@ export function App() {
 function LocalApp() {
   const game = useLocalGame();
   // Kept while a game is played, so leaving it offers the same theme again.
-  const [picked, pickTheme] = useState<ThemeId>(game.status === "playing" ? game.state.settings.themeId : "general");
+  const [picked, pickTheme] = useState<ThemeId>(game.status === "playing" ? game.state.settings.themeId : DEFAULT_THEME);
   const chosen = game.status === "playing" ? game.state.settings.themeId : picked;
   // A phone shows a game in Model city; the setup page keeps the one picked.
   const screenTheme = useScreenTheme(chosen);

@@ -10,9 +10,12 @@ every board.
 
 ## 1. Decided
 
-- **General** is the look the game had from the start, and the default.
-- **Model city** has 3D characters, houses and picture cards, with General's tile
-  names and cards. Its plan is [MODEL-CITY.md](MODEL-CITY.md) (Phase 11).
+- **General**, the look the game had from the start, **was removed on 22 December
+  2026** (the owner: new themes come later). The tables below still call the
+  game's own tile names and cards "General".
+- **Model city** has 3D characters, houses and picture cards, with the game's own
+  tile names and cards. It is the only theme now, and the default. Its plan is
+  [MODEL-CITY.md](MODEL-CITY.md) (Phase 11).
 - **Last Encore** is a rock world tour, with its own names and cards too.
 - **The host chooses** the theme for a room. On one screen it is chosen on the
   setup screen.
@@ -153,7 +156,8 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 
 **To add a look:**
 
-1. Add its id and name to `THEMES`. It is then in the picker, and the server accepts it.
+1. Add its id and name to `THEMES`. The server then accepts it, and with two
+   themes the pickers show again (setup page and waiting room).
 2. Make `client/src/themes/<id>/look.tsx`, a `Look` (`client/src/themes/look.ts` says
    which pictures it needs), and add it to `LOOKS`.
    Draw its small icon for the waiting room in `ICONS` (`client/src/screens/RoomTheme.tsx`).
@@ -164,7 +168,9 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 
 - The words are in `shared/` because the engine's own messages name tiles ("To
   build on …"). No rule reads a name.
-- General has no `Look` (null): the components draw it themselves.
+- Every theme has a `Look`; `useLook()` gives Model city's outside any theme.
+- A game saved in a theme that no longer exists (General) goes on in the default
+  one (`knownTheme`).
 - The pages before an online game (home, invite, waiting room) look the same for
   everyone, in the Model city look. The theme changes only the game.
 - **On a phone a game is always drawn in Model city** (8.4, the owner's choice of
@@ -172,11 +178,11 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
   `client/src/game/usePhoneLayout.ts`. The phone layout (players along the top,
   the board, the latest news, a bar of buttons whose sheets slide up, tap the dice
   to roll) is `client/src/themes/city/phone.css` and `client/src/panels/PhoneParts.tsx`.
-  A new look need not draw a phone screen, and General has none.
+  A new look need not draw a phone screen.
 - Colours in `styles.css` become CSS variables in 10.3, so a theme only sets their
   values. Until then a theme's style sheet overrides the rules it changes.
-- Cards find their target tile by its General name today (`tileNamed`); this
-  keeps working, since General stays.
+- Cards find their target tile by the game's own name today (`tileNamed`); a
+  theme's names only change what the screen shows.
 
 ## 8. Steps and who does them
 

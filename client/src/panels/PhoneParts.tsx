@@ -28,7 +28,7 @@ export function PlayerRow({ view, me, onOpen }: { view: GameState; me: Viewer; o
         return (
           <li key={player.id} className={classes.filter(Boolean).join(" ")} style={{ "--player-color": player.color } as CSSProperties} aria-current={current ? "step" : undefined}>
             <button type="button" className="phone-player__button" aria-label={`${name}: ${formatMoney(money)}. Show their properties`} onClick={() => onOpen(player.id)}>
-              {look && <PlayerPortrait look={look} color={player.color} />}
+              <PlayerPortrait look={look} color={player.color} />
               <span className="phone-player__name">{name}</span>
               <span className={`phone-player__cash ${money < 0 ? "phone-player__cash--negative" : ""}`}>{formatMoney(money)}</span>
             </button>
@@ -49,7 +49,7 @@ export function NewsLine({ log, view }: { log: LogEntry[]; view: GameState }) {
       <Skyline />
       {latest && (
         <p key={latest.id} className="phone-news__line">
-          {look && player && <PlayerPortrait look={look} color={player.color} />}
+          {player && <PlayerPortrait look={look} color={player.color} />}
           <span className="phone-news__text">{latest.text}</span>
         </p>
       )}

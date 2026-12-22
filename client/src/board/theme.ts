@@ -11,31 +11,6 @@ export const GROUP_COLORS: Record<ColorGroup, string> = {
   darkBlue: "#3156c9",
 };
 
-export function tileIcon(tile: Tile): string | null {
-  switch (tile.type) {
-    case "start":
-      return "➜";
-    case "jail":
-      return "⛓️"; // The board draws a barred cell instead (board/Tile.tsx); this is for text.
-    case "holiday":
-      return "🏖️";
-    case "goToJail":
-      return "🚓"; // The board draws a robber instead (RobberIcon); this is for text.
-    case "station":
-      return "🚆";
-    case "utility":
-      return tile.kind === "power" ? "⚡" : "💧";
-    case "tax":
-      return tile.percent !== undefined ? "🧾" : "💎";
-    case "chance":
-      return "❓";
-    case "chest":
-      return "🎁";
-    case "property":
-      return null;
-  }
-}
-
 /** Short text under the name: the price, or what the tile does. */
 export function tileCaption(tile: Tile): string | null {
   switch (tile.type) {

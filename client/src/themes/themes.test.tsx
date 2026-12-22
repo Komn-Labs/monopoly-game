@@ -85,13 +85,7 @@ describe("a game in each theme", () => {
   const properties = { ...game.properties, 1: { owner: "a", buildings: 2, mortgaged: false }, 3: { owner: "a", buildings: HOTEL, mortgaged: false } };
   const board = (theme: ThemeId) => draw(theme, <Board players={game.players} currentPlayerId="a" properties={properties} />);
 
-  it("General draws its own tokens on the tiles, and no pictures of a theme", () => {
-    const html = board("general");
-    expect(html).toContain("tile__tokens");
-    expect(html).not.toMatch(/class="pieces"|coin|\.webp/);
-  });
-
-  it("Model city stands each player's figure over the board instead", () => {
+  it("Model city stands each player's figure over the board, not on the tiles", () => {
     const html = board("city");
     expect(html).not.toContain("tile__tokens");
     expect(html.match(/class="piece /g)).toHaveLength(2);
@@ -107,12 +101,11 @@ describe("a game in each theme", () => {
   it("Model city's colours are picked by their coin", () => {
     const picker = <ColorPicker label="Colour" value="#ef4444" taken={[]} onPick={() => {}} />;
     expect(draw("city", picker).match(/swatch__coin/g)).toHaveLength(8);
-    expect(draw("general", picker)).not.toContain("swatch__coin");
   });
 });
 
 describe("Model city's property card", () => {
-  it("shows the same rents as General's, in the same order, in every kind of tile and rule", () => {
+  it("shows the same rents as the rent table, in the same order, in every kind of tile and rule", () => {
     for (const settings of [DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, doubleRentOnFullSet: false }]) {
       for (const t of BOARD.filter(isOwnable)) {
         const lines = rentLines(t, settings);
@@ -149,14 +142,8 @@ describe("Model city's property card", () => {
 describe("ThemePicker", () => {
   const picker = (value: ThemeId) => renderToStaticMarkup(<ThemePicker value={value} onPick={() => {}} />);
 
-  it("offers every theme, with the chosen one picked, each drawn in its own look", () => {
-    const html = picker("city");
-    for (const { id, name } of THEMES) {
-      expect(html).toContain(`value="${id}"`);
-      expect(html).toContain(`>${name}<`);
-    }
-    expect(html).toMatch(/<input[^>]*checked=""[^>]*value="city"|<input[^>]*value="city"[^>]*checked=""/);
-    expect(html).toContain('data-icon="hotel"');
-    expect(html).toMatch(/themes__sample--general.*<svg/);
+  it("isn't shown while there is only one theme", () => {
+    expect(THEMES).toHaveLength(1);
+    expect(picker("city")).toBe("");
   });
 });

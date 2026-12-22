@@ -30,7 +30,7 @@ export const CARD_MS = 5000;
 /** The message on screen while playback waits for it to be read. */
 export type Message =
   | { kind: "drawn"; playerId: PlayerId; deck: CardDeck; cardId: number }
-  /** A tax with nothing to choose (themes with pictures). */
+  /** A tax with nothing to choose. */
   | { kind: "tax"; playerId: PlayerId; tileIndex: number };
 
 /** One move to play: the state before it, its events, and the state after. */
@@ -81,7 +81,7 @@ function messageOf(event: GameEvent, shown: GameState): Message | null {
   if (event.type === "drewCard") return { kind: "drawn", playerId: event.playerId, deck: event.deck, cardId: event.cardId };
   // Landing on a flat tax, also with nothing to pay it with; not paying off what was owed for one.
   const owes = event.type === "debtOwed" || (event.type === "payment" && !event.debt);
-  if (!owes || event.reason !== "tax" || event.tileIndex === undefined || !LOOKS[shown.settings.themeId]) return null;
+  if (!owes || event.reason !== "tax" || event.tileIndex === undefined) return null;
   const tile = BOARD[event.tileIndex];
   if (tile?.type !== "tax" || tile.percent !== undefined) return null;
   return { kind: "tax", playerId: event.from, tileIndex: event.tileIndex };

@@ -50,10 +50,11 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   as well as in the game checker.
 - A change to the shape of `GameState` needs a higher `SAVE_VERSION`
   (`client/src/game/useLocalGame.ts`).
-- How a game looks is its theme (`settings.themeId`: General or Model city; the
-  host picks it). A change to the screen must work in both: General is drawn by the
-  components and `styles.css`, Model city by `client/src/themes/city/`
-  (docs/THEMES.md, section 7). The pages before an online game look the same for
+- How a game looks is its theme (`settings.themeId`). Model city is the only one
+  now: General was removed on 22 December 2026, and new themes come later (the
+  host will pick one; with one theme the screens offer no choice). The components
+  and `styles.css` draw the plain page; Model city's pictures and colours are
+  `client/src/themes/city/` (docs/THEMES.md, section 7). The pages before an online game look the same for
   everyone (`screens/lobby.css`, always the Model city look). No rule may read the theme.
 - **On a phone** (upright, or under 540 px high) the game screen has its own layout,
   always in Model city: one screen that never scrolls, sheets instead of side panels,
@@ -110,7 +111,7 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
 
 One command runs everything a pull request must pass and prints a table of
 what passed: project rules, typecheck, tests, build, the game check, 100 full
-games to a winner, and the browser check in both themes and on a phone (about 6 minutes; `--quick` is about
+games to a winner, and the browser check on a computer and on a phone (about 5 minutes; `--quick` is about
 1 and is for working, not for merging). CI runs the same checks as separate
 jobs ("Typecheck, test and build", "Project rules", "Full games to a winner",
 "Browser check"); all of them must pass before the merge button works.

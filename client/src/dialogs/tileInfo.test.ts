@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOARD, DEFAULT_SETTINGS, createGame, isOwnable, tileNamed, type GameState, type OwnableTile } from "@game/shared";
-import { currentRentRow, rentRows, tileExplanation, tileFacts, tileFootnote } from "./tileInfo.js";
+import { currentRentRow, rentRows, tileExplanation, tileFacts } from "./tileInfo.js";
 
 const tile = (name: string): OwnableTile => {
   const found = BOARD[tileNamed(name)];
@@ -41,13 +41,6 @@ describe("rentRows", () => {
       { label: "1 utility owned", value: "4 × dice total" },
       { label: "Both utilities owned", value: "10 × dice total" },
     ]);
-  });
-});
-
-describe("tileFootnote", () => {
-  it("gives the house cost for properties only", () => {
-    expect(tileFootnote(tile("Royal Heights"))).toBe("Houses and hotels cost $200 each");
-    expect(tileFootnote(tile("North Station"))).toBeNull();
   });
 });
 

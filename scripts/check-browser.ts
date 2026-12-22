@@ -21,7 +21,7 @@
  *   --seconds <n>   how long to play (default 90)
  *   --seed <text>   the game's seed (default "browser-check")
  *   --players <n>   players, 2 to 6 (default 3)
- *   --theme <id>    the theme to play in (default "general")
+ *   --theme <id>    the theme to play in (default: the first, Model city)
  *   --phone         play on a phone held upright (390 × 844, a touch screen): the
  *                   phone layout, always in Model city, with tap to roll and sheets (8.4)
  *   --keep          leave the screenshots and files in the scratch folder
@@ -31,7 +31,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "nod
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { THEMES, amountOwed, isThemeId, type GameState } from "../shared/src/index.js";
+import { DEFAULT_THEME, THEMES, amountOwed, isThemeId, type GameState } from "../shared/src/index.js";
 import { checkState } from "../shared/src/testing/gameCheck.js";
 
 const { values: options } = parseArgs({
@@ -39,7 +39,7 @@ const { values: options } = parseArgs({
     seconds: { type: "string", default: "90" },
     seed: { type: "string", default: "browser-check" },
     players: { type: "string", default: "3" },
-    theme: { type: "string", default: "general" },
+    theme: { type: "string", default: DEFAULT_THEME },
     phone: { type: "boolean", default: false },
     keep: { type: "boolean", default: false },
   },
@@ -288,7 +288,8 @@ async function main(): Promise<void> {
     await page.evaluate(`document.querySelector(".setup__add")?.click()`);
     await sleep(100);
   }
-  await page.evaluate(`document.querySelector(".themes input[value=${options.theme}]").click()`);
+  // The setup page offers a theme only when there is more than one.
+  await page.evaluate(`document.querySelector(".themes input[value=${options.theme}]")?.click()`);
   await sleep(100);
   await page.evaluate(`document.querySelector(".setup__start").click()`);
   await waitFor("the game to start", async () => (await savedGame(page)) !== null);

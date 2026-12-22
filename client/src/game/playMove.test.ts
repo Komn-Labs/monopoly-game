@@ -110,7 +110,7 @@ describe.each(THEMES.map((t) => t.id))("one online move on every screen (%s)", (
 
 describe("with reduced motion", () => {
   it("nothing moves: the piece goes straight to its tile, and the dice show the number only once the others' have stopped", async () => {
-    for (const theme of ["general", "city"] as const) {
+    for (const theme of THEMES.map((t) => t.id)) {
       const move = rollWith(game(theme), 12, (e) => e.type === "moved" && e.to === 12);
       const { seen, positions, at } = await play(move, { reducedMotion: true });
       // Where it was, and where it lands.
@@ -120,17 +120,16 @@ describe("with reduced motion", () => {
       expect(number.at).toBe(at("dice lie still")[0]);
       expect(number.at).toBeGreaterThanOrEqual(1000);
     }
-    expect((await play(rollWith(game("general"), 30, jailed), { reducedMotion: true })).at("van")).toHaveLength(1);
+    expect((await play(rollWith(game("city"), 30, jailed), { reducedMotion: true })).at("van")).toHaveLength(1);
   });
 });
 
 describe("a flat tax", () => {
-  it("is read, then paid, in a theme with pictures; General has no card for it", async () => {
+  it("is read, then paid", async () => {
     const { seen, messages } = await play(rollWith(game("city"), luxury, landsOnLuxury));
     expect(messages).toEqual([{ kind: "tax", playerId: "ann", tileIndex: luxury }]);
     const names = seen.map((s) => s.what);
     expect(names.indexOf("payment")).toBeGreaterThan(names.indexOf("closes"));
-    expect((await play(rollWith(game("general"), luxury, landsOnLuxury))).messages).toEqual([]);
   });
 
   it("is one message for a player who can't pay it all, or anything", async () => {
@@ -151,7 +150,7 @@ describe("a flat tax", () => {
 });
 
 it("a move's look comes from the game after it, and is another one for another move", () => {
-  const state = game("general");
+  const state = game("city");
   const numbers = (after: GameState) => Array.from({ length: 4 }, showRandom(after));
   const one = roll(state, 0, 1).after;
   expect(numbers(structuredClone(one))).toEqual(numbers(one));
@@ -160,7 +159,7 @@ it("a move's look comes from the game after it, and is another one for another m
 
 it("leaves the player well over 10 seconds of the 30 before a vote to kick them can open", async () => {
   let longest = 0;
-  for (const theme of ["general", "city"] as const) {
+  for (const theme of THEMES.map((t) => t.id)) {
     const state = game(theme);
     for (const card of [7, 22, 30, 36]) {
       for (let random = 0; random < 250; random++) longest = Math.max(longest, (await play(roll(state, card - 7, random), { reducedMotion: true })).ms);

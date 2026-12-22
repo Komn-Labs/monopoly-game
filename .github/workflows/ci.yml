@@ -76,8 +76,6 @@ jobs:
       - run: npm ci
       # Plays a real game on the built page in the Chrome that GitHub's runner has.
       - run: npm run check:browser
-      # The same in the other theme: its board, pieces and cards are drawn by other code.
-      - run: npm run check:browser -- --theme city --seconds 60
       # On a phone held upright: its own layout, all on one screen, the dice tapped to roll (8.4).
       - run: npm run check:browser -- --phone --seconds 60
       - name: Screenshots, if it failed

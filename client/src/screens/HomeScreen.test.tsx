@@ -101,7 +101,7 @@ describe("the lobby pages have no board (it comes with the game)", () => {
     visibility: "public" as const,
     hostId: "a",
     maxPlayers: 4,
-    settings: { startingCash: 1500, auctions: true, doubleRentOnFullSet: true, holidayPot: false, collectRentInJail: true, themeId: "general" },
+    settings: { startingCash: 1500, auctions: true, doubleRentOnFullSet: true, holidayPot: false, collectRentInJail: true, themeId: "city" },
     away: [],
     seats: [{ id: "a", name: "Ann", color: "#e53935" }],
   } as unknown as Room;
@@ -158,8 +158,8 @@ describe("the lobby pages have no board (it comes with the game)", () => {
   it("the waiting room offers a player their piece, with the ones others have shut", () => {
     const html = show("a", { seats: [...room.seats, bo] });
     expect(html).toContain("Your piece");
-    expect(html).toContain(`aria-label="${PLAYER_COLORS[1]!.name} (taken)"`);
-    expect(html).toContain(`aria-label="${PLAYER_COLORS[2]!.name}"`);
+    expect(html).toContain('aria-label="Cat (taken)"');
+    expect(html).toContain('aria-label="Car"');
   });
 
   it("the waiting room offers a watcher no piece", () => {
@@ -187,12 +187,11 @@ describe("the lobby pages have no board (it comes with the game)", () => {
     expect(show(null)).toContain("You are watching. The game shows here when Ann starts it.");
   });
 
-  it("the waiting room shows the theme to everyone, and only the host can pick another", () => {
-    expect(show("a")).toMatch(/<input[^>]*name="room-theme"[^>]*checked=""[^>]*value="general"|<input[^>]*name="room-theme"[^>]*value="general"[^>]*checked=""/);
-    expect(show("a").match(/name="room-theme"/g)).toHaveLength(THEMES.length);
-    for (const me of ["b", null]) {
+  it("the waiting room offers no theme while there is only one", () => {
+    expect(THEMES).toHaveLength(1);
+    for (const me of ["a", "b", null]) {
       expect(show(me)).not.toContain('name="room-theme"');
-      expect(show(me)).toContain("<strong>General</strong>");
+      expect(show(me)).not.toContain("room-theme");
     }
   });
 
