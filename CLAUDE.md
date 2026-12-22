@@ -115,7 +115,8 @@ what passed: project rules, typecheck, tests, build, the game check, 100 full
 games to a winner, and the browser check in both themes and on a phone (about 6 minutes; `--quick` is about
 1 and is for working, not for merging). CI runs the same checks as separate
 jobs ("Typecheck, test and build", "Project rules", "Full games to a winner",
-"Browser check"); all of them must pass before the merge button works.
+"Browser check"); all of them must pass before a PR is merged (GitHub enforces
+this only while `main` is protected, see "Git and pull requests").
 
 `npm run check:browser` builds the page, starts the real server, opens headless
 Chrome and plays a real game by pressing the buttons a player would, for 90 s.
@@ -174,12 +175,17 @@ runs the same checks, so `--no-verify` doesn't get a change merged.
   and its PR together say what was really built.
 - **No Claude attribution**: no `Co-Authored-By` trailer in commits and no
   "Generated with Claude Code" line in PR descriptions. CI rejects both.
-- **`main` is protected.** Changes go in only through a PR whose CI checks pass
-  ("Typecheck, test and build" and "Project rules", in `.github/workflows/ci.yml`).
-  No force-push to `main`. Only merge commits are allowed (squash and rebase are
-  off), and merged branches are deleted automatically. Fill in the PR template.
-- The repository is private: `RanaweeraYHGR/monopoly-game`. The git author is set
-  for this repository only (GitHub noreply email).
+- **Changes to `main` go in only through a PR whose CI checks pass**
+  (`.github/workflows/ci.yml`). No direct push and no force-push to `main`.
+  Since the move to Komn-Labs (22 December 2026) GitHub no longer enforces this:
+  the organisation is on the Free plan, which has no branch protection for
+  private repositories. Keep to it by hand until the plan is upgraded; then turn
+  the protection back on (the four CI jobs as required checks). Only merge
+  commits are allowed (squash and rebase are off), and merged branches are
+  deleted automatically. Fill in the PR template.
+- The repository is private: `Komn-Labs/monopoly-game` (moved from
+  `RanaweeraYHGR/monopoly-game` on 22 December 2026; old links redirect).
+  The git author is set for this repository only (GitHub noreply email).
 
 ## Pitfalls we have hit
 
