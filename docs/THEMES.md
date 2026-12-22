@@ -182,7 +182,7 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 
 The steps, with what to build and when each is done, are Phase 10 in
 [ROADMAP.md](../ROADMAP.md); tick them there. Each has a GitHub issue with the
-full task list, under [#109](https://github.com/RanaweeraYHGR/monopoly-game/issues/109).
+full task list, under [#109](https://github.com/Komn-Labs/monopoly-game/issues/109).
 
 **Sizes:** S = an evening or two · M = about a week
 
