@@ -255,11 +255,13 @@ describe("building", () => {
 });
 
 describe("trade offers", () => {
-  it("turns every offer down (trading comes in 12.2), on or off its turn", () => {
+  it("answers an offer made to it, on or off its turn (a $900 offer for a $100 tile: accepted; trading itself is in trading.test.ts)", () => {
     const state = position({ type: "awaitingRoll" }, (game) => {
       game.properties[SEABREEZE] = { owner: "p3", buildings: 0, mortgaged: false };
       game.offers.push({ id: 7, from: "p2", to: "p3", give: { cash: 900, tiles: [], jailCards: 0 }, get: { cash: 0, tiles: [SEABREEZE], jailCards: 0 } });
     });
+    expect(move(state, "trader", sure, "p3")).toEqual({ type: "acceptTrade", offerId: 7 });
+    state.offers[0]!.give.cash = 10; // $10 for it: turned down
     expect(move(state, "trader", sure, "p3")).toEqual({ type: "declineTrade", offerId: 7 });
   });
 });

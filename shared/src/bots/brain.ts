@@ -16,7 +16,10 @@
  *     left to sell or mortgage;
  *   - it never buys, bids or builds so that it couldn't pay the worst rent it
  *     could land on next, even by mistake;
- *   - trade offers are turned down (trading comes in 12.2).
+ *   - trades (trading.ts): it accepts only trades worth more to it than what
+ *     it gives up, never gives a whole set away cheaply, and sends its own
+ *     offers rarely, mostly to complete a set. It needs a `BotMemory`, kept by
+ *     whoever runs it, to send offers; without one it only answers them.
  */
 import type { GameAction, GameActionType } from "../actions.js";
 import { actionOffers, actionTiles, availableActions } from "../applyAction.js";
@@ -26,6 +29,7 @@ import { amountOwed } from "../rules/debt.js";
 import { taxChoices } from "../rules/tax.js";
 import type { GameState, Player, PlayerId } from "../types.js";
 import { STYLES, mistakeChance, type BotPersonality, type StyleNumbers } from "./personality.js";
+import { answerOffer, makeOffer, type BotMemory } from "./trading.js";
 import { boardDanger, ownedOfType, raisableMoney, rentAhead, setStanding, tileValue } from "./value.js";
 
 /** A bot's move and, for tests and the tournament, why it chose it. */
@@ -42,12 +46,12 @@ export interface BotChoice {
  * The move bot `botId` makes now, or null when the game isn't waiting for it
  * (another player's turn, or an auction it doesn't want to bid in).
  */
-export function chooseBotMove(state: GameState, botId: PlayerId, personality: BotPersonality, random: () => number): GameAction | null {
-  return explainBotMove(state, botId, personality, random).action;
+export function chooseBotMove(state: GameState, botId: PlayerId, personality: BotPersonality, random: () => number, memory?: BotMemory): GameAction | null {
+  return explainBotMove(state, botId, personality, random, memory).action;
 }
 
 /** `chooseBotMove`, with the reason for the choice. */
-export function explainBotMove(state: GameState, botId: PlayerId, personality: BotPersonality, random: () => number): BotChoice {
+export function explainBotMove(state: GameState, botId: PlayerId, personality: BotPersonality, random: () => number, memory?: BotMemory): BotChoice {
   if (state.status !== "playing") return { action: null, reason: "the game is over" };
   const me = state.players.find((p) => p.id === botId);
   if (!me || me.bankrupt) return { action: null, reason: "not in the game" };
@@ -59,6 +63,7 @@ export function explainBotMove(state: GameState, botId: PlayerId, personality: B
     style: STYLES[personality.style],
     allowed,
     random,
+    memory,
     chances: 0,
     mistake: null,
     slip: () => {
@@ -67,10 +72,14 @@ export function explainBotMove(state: GameState, botId: PlayerId, personality: B
     },
   };
 
-  // Offers made to it are turned down (trading comes in 12.2).
-  const offerToMe = state.offers.find((o) => o.to === botId);
-  if (offerToMe && actionOffers(state, botId, "declineTrade").includes(offerToMe.id)) {
-    return { action: { type: "declineTrade", offerId: offerToMe.id }, reason: "turns down trade offers" };
+  // An offer made to it: accept it or turn it down (at once; the screen adds a person's pause).
+  const canDecline = actionOffers(state, botId, "declineTrade");
+  const canAccept = actionOffers(state, botId, "acceptTrade");
+  for (const offer of state.offers) {
+    if (offer.to !== botId || !canDecline.includes(offer.id)) continue;
+    const answer = answerOffer(ctx, offer, canAccept.includes(offer.id));
+    if (answer?.mistake) ctx.mistake = answer.mistake;
+    if (answer) return { action: answer.action, reason: answer.reason, chances: ctx.chances, ...(ctx.mistake ? { mistake: ctx.mistake } : {}) };
   }
 
   const stage = state.turn.stage;
@@ -91,6 +100,8 @@ interface Context {
   style: StyleNumbers;
   allowed: Set<GameActionType>;
   random: () => number;
+  /** What it remembers of its own offers (trading.ts), when its runner keeps it. */
+  memory: BotMemory | undefined;
   /** True now and then (2–8 % by skill): this choice is a small mistake. */
   slip: () => boolean;
   /** Choices weighed where a mistake could happen, and the mistake made, if any. */
@@ -113,12 +124,19 @@ function turnMove(ctx: Context): BotChoice {
     case "awaitingTaxChoice":
       return payTax(ctx);
     case "awaitingRoll":
-      return improve(ctx) ?? (me.inJail ? leaveJail(ctx) : { action: { type: "roll" }, reason: "rolls" });
+      return offerSomething(ctx) ?? improve(ctx) ?? (me.inJail ? leaveJail(ctx) : { action: { type: "roll" }, reason: "rolls" });
     case "awaitingEndTurn":
-      return improve(ctx) ?? { action: { type: "endTurn" }, reason: "ends its turn" };
+      return offerSomething(ctx) ?? improve(ctx) ?? { action: { type: "endTurn" }, reason: "ends its turn" };
     default:
       return { action: null, reason: "nothing to do" };
   }
+}
+
+/** A trade offer of its own, now and then (trading.ts). */
+function offerSomething(ctx: Context): BotChoice | null {
+  if (!ctx.allowed.has("offerTrade")) return null;
+  const offer = makeOffer(ctx, ctx.memory);
+  return offer ? { action: offer.action, reason: offer.reason } : null;
 }
 
 /** The worst rent it could land on next, and the money it could find to pay it. */

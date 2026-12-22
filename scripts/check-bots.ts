@@ -17,12 +17,10 @@
  * decision takes over 20 ms, or a style wins under 15 % or over 35 % of the
  * four-bot games.
  *
- * Against the checker's players it only reports, for now: they trade with
- * each other at random, which is how they complete most colour sets, and a
- * bot that can't trade yet wins far less than its share. Beating them at
- * least 40 % of the time is a goal of 12.2, when bots trade (decided
- * 22 December 2026). The same games with their trading off show how the bot
- * does in a like-for-like game.
+ * Against the checker's players (who trade with each other at random, which is
+ * how they complete most colour sets) a bot must win at least 40 % of the
+ * games (a fair share is 25 %): it fails below that. The same games with
+ * their trading off are reported, as a like-for-like game.
  *
  * Options:
  *   --games <n>    four-bot games (default 200)
@@ -51,7 +49,7 @@ const { values: options } = parseArgs({
 /** The limits the issue (#160) sets. */
 const SLOWEST_ALLOWED_MS = 20;
 const STYLE_SHARE = { least: 0.15, most: 0.35 };
-/** The goal against the checker's players, from 12.2 (bots that trade). Reported, not checked, until then. */
+/** The least a bot must win against three of the checker's players, who trade with each other (12.2). */
 const VERSUS_GOAL = 0.4;
 
 const RULES: { name: string; settings?: Partial<GameSettings> }[] = [
@@ -161,6 +159,21 @@ function main(): void {
   console.log(`  Game length: ${lengths(four.results)}`);
   console.log(`  Ended by the last player left: ${fourGames - byTurnLimit}, by the turn limit (richest wins): ${byTurnLimit}`);
 
+  // Trading: offers sent and accepted, by style.
+  console.log("\n  Trading, by style (four-bot games; offers a bot sent, and how many the other side accepted):");
+  for (const style of BOT_STYLES) {
+    let sent = 0;
+    let accepted = 0;
+    for (const result of four.results) {
+      for (const [id, bot] of result.byBot) {
+        if (result.plan.bots[id]!.style !== style) continue;
+        sent += bot.offersSent;
+        accepted += bot.offersAccepted;
+      }
+    }
+    console.log(`    ${pad(style, 8)} ${padLeft((sent / Math.max(1, fourGames)).toFixed(1), 5)} sent a game, ${padLeft(percent(accepted, sent), 7)} accepted`);
+  }
+
   // How each style plays: what it did with the choices it had, and its mistakes by skill.
   console.log("\n  How each style plays (four-bot games):");
   console.log(`    ${pad("", 8)} ${padLeft("buys", 7)} ${padLeft("houses", 7)} ${padLeft("bids", 6)} ${padLeft("jail: pays", 11)} ${padLeft("mortgages", 10)} ${padLeft("bankrupt", 9)}`);
@@ -191,7 +204,7 @@ function main(): void {
     if (total) console.log(`    skill ${band}: ${percent(total.mistakes, total.chances)} of ${total.chances.toLocaleString("en-US")} choices`);
   }
 
-  // ---- One bot against three of the checker's players: reported (a goal of 12.2) ----
+  // ---- One bot against three of the checker's players: at least 40 % with trading on ----
   const versusRuns: { label: string; summary: Summary }[] = [];
   for (const [label, playersTrade] of [["they trade with each other", true], ["nobody trades (like for like)", false]] as const) {
     const summary = play(versusPlans(Number(options.versus), options.seed), `one bot vs three players, ${label}`, playersTrade);
@@ -199,7 +212,13 @@ function main(): void {
     const games = summary.results.length;
     const wins = summary.results.filter((r) => r.winnerId && r.plan.bots[r.winnerId]).length;
     console.log(`\n  One bot against three "play to win" players, ${label} (fair share 25 %):`);
-    console.log(`    the bot won ${wins} of ${games}: ${percent(wins, games)}`);
+    const ok = !playersTrade || games === 0 || wins / games >= VERSUS_GOAL;
+    console.log(`    ${playersTrade ? (ok ? "✓" : "✗") + " " : ""}the bot won ${wins} of ${games}: ${percent(wins, games)}`);
+    if (!ok) failures.push(`A bot won only ${percent(wins, games)} of the games against three "play to win" players who trade, under ${VERSUS_GOAL * 100} %`);
+    let sent = 0;
+    let accepted = 0;
+    for (const r of summary.results) for (const bot of r.byBot.values()) { sent += bot.offersSent; accepted += bot.offersAccepted; }
+    console.log(`        offers sent ${(sent / Math.max(1, games)).toFixed(1)} a game, ${percent(accepted, sent)} accepted`);
     for (const style of BOT_STYLES) {
       const own = summary.results.filter((r) => Object.values(r.plan.bots)[0]?.style === style);
       const ownWins = own.filter((r) => r.winnerId && r.plan.bots[r.winnerId]).length;
@@ -207,7 +226,6 @@ function main(): void {
     }
     console.log(`  Game length: ${lengths(summary.results)}`);
   }
-  console.log(`  (Winning at least ${VERSUS_GOAL * 100} % against them is a goal of 12.2, when bots trade: reported, not checked.)`);
   const versus = { ...versusRuns[0]!.summary };
   const versusLikeForLike = versusRuns[1]!.summary;
 

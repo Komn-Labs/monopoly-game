@@ -112,6 +112,18 @@ when nothing is left.
   to complete a set (offering cash, or a tile the other side needs). Never the
   same offer again after a refusal; no offers to someone who has turned down
   its last three.
+- **Built in 12.2** (`shared/src/bots/trading.ts`, and `tradeGain` in
+  `value.ts`, which prices a whole deal as the change in what a player's tiles
+  are worth, plus cash): it answers every offer made to it at once (`answerOffer`);
+  `makeOffer` looks for colour sets it is one tile short of, where another
+  player holds the missing tile, and offers cash (or a tile of its own, with
+  cash to even it) so that both sides gain, giving them a bigger share each
+  time the same tile is refused. `chooseBotMove(state, id, personality, random,
+  memory)` takes a `BotMemory`; whoever runs the bot keeps it and calls
+  `rememberEvents(memory, id, events, turn)` after every action. Without a
+  memory a bot only answers offers. Offers per style: careful 20 % of the
+  chances and 5 rounds apart, steady and bold 50 % and 3, trader 70 % and 2.
+  It does not counter-offer yet: it accepts or declines.
 - **Speed:** the brain must decide in a few milliseconds on a mid-range phone,
   even with 5 bots: try a short list of candidate trades, not every one.
 
@@ -214,8 +226,9 @@ removed after 90 s, and a bot must never come close. Quick bots run about
   trade with each other at random, which is how they complete most colour
   sets, so a bot that can't trade yet wins far less than its share (about
   8 %); with their trading off, a like-for-like game, it wins its fair share
-  (about 26 %). `check:bots` reports both. Winning at least 40 % against them
-  becomes a requirement in 12.2, when bots trade.
+  (about 26 %). `check:bots` reports both. Since 12.2, when bots trade,
+  `check:bots` fails if a bot wins under 40 % against them with their trading
+  on (it wins about 70 %).
 - **The game checker** (`gameCheck.ts`) learns the `bot` flag and the
   `onlyBotsLeft` event, and gets games where bots play against its random
   players; `check:full` adds full games played by bots.
