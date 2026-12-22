@@ -1,5 +1,5 @@
 /**
- * The parts of the two trade windows in a theme with pictures (the owner's
+ * The parts of the two trade windows (the owner's
  * picture, 20 December 2026): the one that builds an offer (TradeDialog) and
  * the one that answers it (OfferDialog). Two sides next to each other, always
  * "You give" and "You receive" for the player using it. Only drawing: what is

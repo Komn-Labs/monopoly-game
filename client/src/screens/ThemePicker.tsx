@@ -1,12 +1,12 @@
 /**
  * Which theme a game on one screen is played in: how the board, pieces, houses
  * and cards look. The setup page behind it changes at once. Online the host
- * picks in the waiting room instead (RoomTheme.tsx).
+ * picks in the waiting room instead (RoomTheme.tsx). Not shown while there is
+ * only one theme to play in.
  */
 import { PLAYER_COLORS, THEMES, type ThemeId } from "@game/shared";
 import { HotelIcon, HouseIcon } from "../board/BuildingIcons.js";
 import { PlayerToken } from "../board/PlayerToken.js";
-import { GROUP_COLORS } from "../board/theme.js";
 import { LOOKS, LookOf } from "../themes/ThemeRoot.js";
 
 /** The pieces shown on each choice: the first three colours. */
@@ -18,6 +18,7 @@ interface ThemePickerProps {
 }
 
 export function ThemePicker({ value, onPick }: ThemePickerProps) {
+  if (THEMES.length < 2) return null;
   return (
     <fieldset className="themes">
       <legend>Theme</legend>
@@ -28,7 +29,7 @@ export function ThemePicker({ value, onPick }: ThemePickerProps) {
             {/* Drawn in that theme, whichever one the page is in. */}
             <LookOf theme={id}>
               <span className={`themes__sample themes__sample--${id}`} aria-hidden>
-                <span className="themes__strip" style={{ background: (LOOKS[id]?.sets ?? GROUP_COLORS).lightBlue }}>
+                <span className="themes__strip" style={{ background: LOOKS[id].sets.lightBlue }}>
                   <HouseIcon className="themes__house" />
                   <HouseIcon className="themes__house" />
                   <HotelIcon className="themes__hotel" />

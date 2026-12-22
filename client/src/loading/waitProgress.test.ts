@@ -39,8 +39,8 @@ describe("the progress of a wait", () => {
     for (const { id } of THEMES) {
       for (const kind of ["server", "rejoin"] as const) expect(waitSteps(id, kind)).toHaveLength(4);
     }
-    expect(waitSteps("city", "server")[2]!.label).not.toBe(waitSteps("general", "server")[2]!.label);
-    expect(waitSteps("general", "rejoin")[3]!.label).toBe("Finding your seat");
+    expect(waitSteps("city", "server")[2]!.label).toBe("Switching the streetlights on");
+    expect(waitSteps("city", "rejoin")[3]!.label).toBe("Finding your seat");
   });
 });
 

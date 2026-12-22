@@ -134,10 +134,3 @@ describe("answering an offer in Model city", () => {
     expect(words(html)).not.toContain("after");
   });
 });
-
-it("General keeps its own windows", () => {
-  for (const html of [build(game(), "general"), answer("ann", "general")]) {
-    expect(html).not.toContain("deal");
-    expect(html).toContain("trade__columns");
-  }
-});

@@ -231,9 +231,9 @@ describe("a die's roll", () => {
 describe("both dice", () => {
   it("move each their own way: the first lands on the left, the second on the right", () => {
     for (let seed = 1; seed <= 100; seed++) {
-      const [first, second] = randomTumble([1, 1], [6, 6], THROWS.general, sequence(seed));
+      const [first, second] = randomTumble([1, 1], [6, 6], THROWS.city, sequence(seed));
       expect(first.frames).not.toEqual(second.frames);
-      const landing = (die: DieTumble) => die.frames.find((frame) => frame.at > die.ms * THROWS.general.air)!;
+      const landing = (die: DieTumble) => die.frames.find((frame) => frame.at > die.ms * THROWS.city.air)!;
       expect(landing(first).x).toBeLessThan(0);
       expect(landing(second).x).toBeGreaterThan(0);
     }
@@ -245,18 +245,10 @@ describe("both dice", () => {
     expect([tumble[0].from, tumble[0].to, tumble[1].from, tumble[1].to]).toEqual([2, 4, 3, 5]);
   });
 
-  it("are thrown each theme's way: Model city lower, slower and bouncier than General", () => {
+  it("are thrown each theme's way: Model city's toy block squashes as it lands", () => {
     expect(Object.keys(THROWS).sort()).toEqual(THEMES.map((theme) => theme.id).sort());
-    const highest = (style: ThrowStyle) => {
-      const peaks = Array.from({ length: 50 }, (_, i) => Math.max(...randomDie(1, 2, -1, style, sequence(i + 1)).frames.map((f) => f.z)));
-      return peaks.reduce((sum, peak) => sum + peak, 0) / peaks.length;
-    };
-    expect(highest(THROWS.city)).toBeLessThan(highest(THROWS.general));
-    expect(THROWS.city.spin).toBeLessThan(THROWS.general.spin);
-    expect(THROWS.city.hops).toBeGreaterThan(THROWS.general.hops);
-    // Only the toy squashes as it lands.
     const squash = (style: ThrowStyle) => Math.max(...randomDie(1, 2, 1, style, sequence(5)).frames.map((f) => f.squash));
-    expect(squash(THROWS.general)).toBe(0);
     expect(squash(THROWS.city)).toBeGreaterThan(0.03);
+    expect(squash({ ...THROWS.city, squash: 0 })).toBe(0);
   });
 });

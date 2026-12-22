@@ -29,7 +29,7 @@ interface BoardProps {
 }
 
 export function Board({ players, currentPlayerId, properties, onTileClick, van, travel, newSets, effects = [], children }: BoardProps) {
-  // A theme with figures draws them over the board (Pieces) instead of on the tiles.
+  // The figures stand over the board (Pieces), not on the tiles.
   const look = useLook();
   const carried = van?.carrying ? players.find((p) => p.id === van.carrying) : undefined;
   return (
@@ -45,8 +45,6 @@ export function Board({ players, currentPlayerId, properties, onTileClick, van, 
             tile={tile}
             // A player in the van rides in it, not on the tile.
             players={players.filter((p) => !p.bankrupt && p.position === tile.index && p.id !== carried?.id)}
-            showTokens={!look}
-            currentPlayerId={currentPlayerId}
             owner={ownerId ? players.find((p) => p.id === ownerId) : undefined}
             property={property}
             effect={effect}
@@ -56,8 +54,8 @@ export function Board({ players, currentPlayerId, properties, onTileClick, van, 
           />
         );
       })}
-      {look && <Pieces players={players.filter((p) => !p.bankrupt && p.id !== carried?.id)} currentPlayerId={currentPlayerId} travel={travel} />}
-      <div className="board__center" style={look ? { backgroundImage: `url("${look.centre}")` } : undefined}>
+      <Pieces players={players.filter((p) => !p.bankrupt && p.id !== carried?.id)} currentPlayerId={currentPlayerId} travel={travel} />
+      <div className="board__center" style={{ backgroundImage: `url("${look.centre}")` }}>
         {children}
       </div>
     </div>

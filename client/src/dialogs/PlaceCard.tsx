@@ -20,7 +20,7 @@ interface PlaceCardProps {
 }
 
 /**
- * A tile's card in a theme with pictures: the place, its price, every rent,
+ * A tile's card: the place, its price, every rent,
  * and what it costs to build and gives to mortgage.
  */
 export function PlaceCard({ tile, settings, titleId, currentRow, mortgaged, foot, footHeight, top, lead }: PlaceCardProps) {

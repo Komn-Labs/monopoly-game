@@ -93,12 +93,6 @@ describe("a tile that was clicked", () => {
     jailed.players[1]!.inJail = true;
     expect(words(open("Honey Way", { view: jailed }))).toContain("None while Bob is in jail");
   });
-
-  it("keeps its window in General", () => {
-    const html = open("Mudbrook", { theme: "general" });
-    expect(html).toContain("tile-controls");
-    expect(html).not.toContain("place-card");
-  });
 });
 
 describe("an auction", () => {
@@ -134,12 +128,5 @@ describe("an auction", () => {
     expect(words(open(at(0, null), null))).toContain("Bob’s bid");
     expect(buttons(open(at(0, null), null))).toContain("Pass ›");
     expect(buttons(open(at(0, null), "bob"))).not.toContain("Pass ›");
-  });
-
-  it("keeps its window in General, with the same bids", () => {
-    const html = open(at(120, "ann"), "bob", "general");
-    expect(html).toContain("auction__body");
-    expect(html).not.toContain("place-card");
-    expect(buttons(html)).toEqual(["Bob bids $122", "Bob bids $130", "Bob bids $220"]);
   });
 });

@@ -1,9 +1,7 @@
 import { useEffect } from "react";
-import { getCurrentPlayer, mustPayFirst, taxChoices, type TurnActionType, type GameState } from "@game/shared";
+import { getCurrentPlayer, mustPayFirst, type TurnActionType, type GameState } from "@game/shared";
 import { actionLabel, blockedByDebt, nextStep, shortcutAction } from "./actionLabels.js";
 import { JailControls } from "./JailControls.js";
-import { TaxInfo } from "./TaxInfo.js";
-import { useLook } from "../themes/ThemeRoot.js";
 import { PhoneIcon } from "../panels/PhoneParts.js";
 
 interface ActionBarProps {
@@ -66,7 +64,6 @@ export function ActionBar({
   offline = false,
   phone = false,
 }: ActionBarProps) {
-  const look = useLook();
   const watching = waiting !== null;
   const shortcut = busy || dialogOpen || watching || offline ? null : shortcutAction(state, available);
   const blocked = busy || watching ? [] : blockedByDebt(state, available);
@@ -126,9 +123,9 @@ export function ActionBar({
   // A debtor must raise money first.
   const paying = mustPayFirst(state, player.id);
 
-  // The Buy dialog has its own buttons, and so has the Income Tax card of a theme with pictures.
+  // The Buy dialog has its own buttons, and so has the Income Tax card.
   const { type: stage } = state.turn.stage;
-  if (stage === "awaitingBuyDecision" || (look && stage === "awaitingTaxChoice")) return <div className="action-bar" />;
+  if (stage === "awaitingBuyDecision" || stage === "awaitingTaxChoice") return <div className="action-bar" />;
 
   if (state.turn.stage.type === "awaitingRoll" && player.inJail && !paying) {
     return (
@@ -138,7 +135,6 @@ export function ActionBar({
     );
   }
 
-  const tax = taxChoices(state, player);
   return (
     <div className="action-bar">
       <div className="actions">
@@ -179,7 +175,6 @@ export function ActionBar({
           </button>
         ))}
       </div>
-      {tax && !paying && <TaxInfo flat={tax.flat} rate={tax.rate} />}
       {/* A new key on each press, so the line is announced and moves again. On a phone only a debt needs words. */}
       {(!phone || paying) && (
         <p

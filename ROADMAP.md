@@ -225,8 +225,10 @@ How we get from today's board demo to a finished online multiplayer game.
   check plays a game on a phone too.
 - 🎸 **Phase 10, Theme boards**: started, 0 of 8. A game has a theme now: the
   host picks it in the waiting room (or the players on the setup screen), and
-  the board, pieces, houses and cards change for everyone. There are two: **General**, the look
-  the game always had, and **Model city** (Phase 11). Next is **Last Encore**, a
+  the board, pieces, houses and cards change for everyone. There is one now,
+  **Model city** (Phase 11): **General**, the look the game always had, was removed on
+  22 December 2026 (the owner: new themes come later), and with one theme the
+  screens offer no choice. Next is **Last Encore**, a
   rock world tour ([docs/THEMES.md](docs/THEMES.md)). 10.1 and the rest of 10.2
   can start now.
 - 🏙️ **Phase 11, Model city look**: 6 of 9. **11.1** to **11.6** done, and part
@@ -261,8 +263,8 @@ How we get from today's board demo to a finished online multiplayer game.
   Ravimal builds it, alongside Phase 11. **Next: 13.1 (join on a phone).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
-players (names and colours) and a theme, General or Model city, then a hot-seat
-game played by the real rules:
+players (names and colours), then a hot-seat game in Model city, played by
+the real rules:
 rolling, moving, buying, rent, tax, cards and jail, with one button per allowed
 action. Declining a tile opens an auction (see below). A panel beside the board
 shows every player's cash (with a brief "+$200" / "−$14" as it changes), their

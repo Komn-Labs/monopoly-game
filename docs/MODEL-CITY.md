@@ -8,8 +8,10 @@ characters, and a city of little 3D houses. It **never changes the rules**. Boar
 tiles keep their look; only the pieces, houses and hotels standing on them change.
 
 **It is a theme, not a replacement** (the owner, 16 December 2026). The look the
-game had before stays as the theme **General**, the default. The host picks one in
-the waiting room, or the players do on the one-screen setup page.
+game had before stayed as the theme **General**, the default, until **22 December
+2026, when the owner had General removed**: Model city is now the only theme and
+the default, and new themes come later. What this page says about General is
+history.
 
 **Design:** <https://claude.ai/artifact/QUWvhDTTmFSadpP7URuZ1N> (private to the
 owner until shared). The parts marked "1 Model city" are the approved ones. Each

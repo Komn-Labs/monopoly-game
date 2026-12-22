@@ -13,6 +13,7 @@ import {
   createGame,
   getCurrentPlayer,
   isTurnActionType,
+  knownTheme,
   randomSeed,
   type GameAction,
   type GameSettings,
@@ -69,7 +70,9 @@ function loadSavedGame(): SavedGame | null {
     if (!usable) throw new Error("unexpected format");
     const seed = urlSeed();
     if (seed && seed !== saved.seed) return null;
-    return saved as SavedGame;
+    // A game saved in a theme that is gone (General, removed 22 December 2026) goes on in the default one.
+    const settings = { ...saved.state!.settings, themeId: knownTheme(saved.state!.settings?.themeId) };
+    return { ...saved, state: { ...saved.state!, settings } } as SavedGame;
   } catch (error) {
     console.warn("Discarding a saved game that can't be loaded:", error);
     localStorage.removeItem(STORAGE_KEY);

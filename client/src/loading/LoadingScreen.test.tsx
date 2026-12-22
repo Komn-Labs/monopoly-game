@@ -21,11 +21,11 @@ describe("the street that builds itself", () => {
 
 describe("the wait panel", () => {
   it("while the server wakes: the title, the steps so far, the one going on, and a tip", () => {
-    const html = renderToStaticMarkup(<WaitPanel kind="server" server="waking" look="general" />);
-    expect(html).toContain("Waking up the game server");
+    const html = renderToStaticMarkup(<WaitPanel kind="server" server="waking" look="city" />);
+    expect(html).toContain("The city is waking up");
     expect(count(html, "loading__step--done")).toBe(2);
     expect(html).toContain('aria-current="step"');
-    expect(html).toContain("The game server naps when nobody is playing");
+    expect(html).toContain("The game server sleeps when the city is quiet");
     expect(html).toContain('role="status"');
     expect(html).toContain("loading__tip");
   });
@@ -38,8 +38,8 @@ describe("the wait panel", () => {
   });
 
   it("shows the game at once on a page of its own, and folds it away on a page that stays usable", () => {
-    expect(renderToStaticMarkup(<WaitPanel kind="rejoin" server="waking" look="general" />)).toContain("Roll the dice");
-    const compact = renderToStaticMarkup(<WaitPanel kind="server" server="waking" look="general" compact note="You can type your name meanwhile." />);
+    expect(renderToStaticMarkup(<WaitPanel kind="rejoin" server="waking" look="city" />)).toContain("Roll the dice");
+    const compact = renderToStaticMarkup(<WaitPanel kind="server" server="waking" look="city" compact note="You can type your name meanwhile." />);
     expect(compact).not.toContain("Roll the dice");
     expect(compact).toContain("Play while you wait");
     expect(compact).toContain('aria-expanded="false"');
@@ -47,8 +47,8 @@ describe("the wait panel", () => {
   });
 
   it("says when the server is ready: every step done, the street built, a way to close it", () => {
-    const html = renderToStaticMarkup(<WaitPanel kind="server" server="connected" look="general" compact onFinished={() => {}} />);
-    expect(html).toContain("Open for business");
+    const html = renderToStaticMarkup(<WaitPanel kind="server" server="connected" look="city" compact onFinished={() => {}} />);
+    expect(html).toContain("Doors open");
     expect(count(html, "loading__step--done")).toBe(4);
     expect(count(html, "street__lot--built")).toBe(10);
     expect(html).toContain(">Close<");

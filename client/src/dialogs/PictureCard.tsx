@@ -21,12 +21,12 @@ interface PictureCardProps {
   children: ReactNode;
 }
 
-/** A card in a theme with pictures: the theme draws it, and the name and the words stand on it. One fixed size, and one with buttons at its foot. */
+/** A card with pictures: the theme draws it, and the name and the words stand on it. One fixed size, and one with buttons at its foot. */
 export function PictureCard({ tile, name = tile.name, titleId, className = "", stamp, style, foot, footHeight = 104, top, children }: PictureCardProps) {
   const look = useLook();
   return (
     <article className={`place-card ${foot ? "place-card--foot" : ""} ${className}`} style={{ ...style, "--foot": footHeight } as CSSProperties}>
-      {look?.cardArt(tile, foot ? footHeight : undefined)}
+      {look.cardArt(tile, foot ? footHeight : undefined)}
       {top && <div className="place-card__top">{top}</div>}
       {stamp && <span className="place-card__stamp">{stamp}</span>}
       <h2 className={`place-card__name ${name.length > 15 ? "place-card__name--long" : ""}`} id={titleId}>

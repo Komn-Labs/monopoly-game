@@ -410,22 +410,10 @@
 
 /* ---------- The waiting room ---------- */
 
-/*
- * The page leans towards the theme the host picked: a blue night for General, a
- * plum one for Model city. Both are dark, and one fades into the other (smooth.css).
- */
+/* A plum night, the Model city one. */
 .room {
   --sky: #4a1830;
   background: var(--page);
-}
-
-.room[data-picked="general"] {
-  --page: #0d111d;
-  --paper: #171d2e;
-  --sand: #27304a;
-  --sand-light: #1e2539;
-  --sand-dark: #384466;
-  --sky: #26264f;
 }
 
 .room {

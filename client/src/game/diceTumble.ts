@@ -163,13 +163,11 @@ export interface ThrowStyle {
 }
 
 /**
- * General: a hard white die, thrown high and spinning fast; two bounces, a
- * roll over an edge or two and a small rock. Model city: a chunky toy block,
- * lobbed lower and spinning slower; it squashes each time it lands, bounces
+ * Model city: a chunky toy block, lobbed low and spinning slowly; it squashes
+ * each time it lands, bounces
  * three times, and rocks further as it stops.
  */
 export const THROWS: Readonly<Record<ThemeId, ThrowStyle>> = {
-  general: { lift: [1.8, 2.8], spin: 2.4, spinKept: 0.55, hops: 3, bounce: 0.3, air: 0.5, roll: 0.34, edges: [1, 2], rock: 7, squash: 0 },
   city: { lift: [1.5, 2.0], spin: 1.5, spinKept: 0.5, hops: 4, bounce: 0.45, air: 0.54, roll: 0.32, edges: [1, 2], rock: 10, squash: 0.09 },
 };
 
@@ -238,7 +236,7 @@ export function randomDie(
   from: number,
   to: number,
   side: -1 | 1,
-  style: ThrowStyle = THROWS.general,
+  style: ThrowStyle = THROWS.city,
   random: () => number = Math.random,
 ): DieTumble {
   // Every draw happens whatever the numbers are, in the same order, and the
@@ -445,7 +443,7 @@ function turnsAbout(angle: number, wanted: number, backward: boolean): number {
 export function randomTumble(
   from: readonly [number, number],
   to: readonly [number, number],
-  style: ThrowStyle = THROWS.general,
+  style: ThrowStyle = THROWS.city,
   random: () => number = Math.random,
 ): Tumble {
   return [randomDie(from[0], to[0], -1, style, random), randomDie(from[1], to[1], 1, style, random)];

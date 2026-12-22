@@ -1,6 +1,5 @@
 /**
- * When a place is for sale, which card a screen shows in a theme with
- * pictures: the player deciding has the buttons, and everyone else sees the same
+ * When a place is for sale, which card a screen shows: the player deciding has the buttons, and everyone else sees the same
  * card without them. Once they have decided it goes; a click on the tile opens it.
  * Pure: the facts are the engine's.
  */

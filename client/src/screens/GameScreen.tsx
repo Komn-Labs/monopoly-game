@@ -28,7 +28,7 @@ import { actsAs, offersToAnswer } from "../game/viewer.js";
 import { questionFor, type Asked } from "../game/questions.js";
 import { ResultsScreen } from "./ResultsScreen.js";
 import { TurnFigure } from "../board/Pieces.js";
-import { PlayerPortrait, PlayerToken } from "../board/PlayerToken.js";
+import { PlayerPortrait } from "../board/PlayerToken.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { GameMenu } from "../panels/GameMenu.js";
 import { turnHeading, waitingLine } from "../game/turnText.js";
@@ -52,7 +52,7 @@ export const PASS_TURN_MS = 2000;
 
 export function GameScreen({ game }: { game: GamePlaying }) {
   const connected = useServerConnected();
-  // A theme with pictures has the name in the columns; General has it in the middle of the board.
+  // The game's name stands in the columns beside the board.
   const look = useLook();
   // A phone (upright, or on its side): the players over the board, the rest in sheets (8.4).
   const phone = usePhoneLayout();
@@ -82,8 +82,8 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const current = view.players[view.currentPlayerIndex];
   // The Buy dialog takes over the buy and decline buttons once the piece has arrived.
   const buyDialogOpen = !busy && myTurn && state.turn.stage.type === "awaitingBuyDecision";
-  // A theme with pictures asks about Income Tax on its card; General beside the dice (ActionBar).
-  const taxDialogOpen = look !== null && !busy && myTurn && state.turn.stage.type === "awaitingTaxChoice";
+  // Income Tax is asked about on its card.
+  const taxDialogOpen = !busy && myTurn && state.turn.stage.type === "awaitingTaxChoice";
   // Any player may bid, so the auction window stays up while a bid plays (its buttons wait).
   const auctionOpen = state.turn.stage.type === "auction";
   const onAct = useCallback((type: TurnActionType) => void act(type), [act]);
@@ -105,7 +105,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
 
   // The others see the card too while one decides. It must not hide what this screen has to tell its own player.
   const inTrouble = error !== null || removedNotice !== null || (game.connections !== undefined && (!connected || game.outOfStep === true));
-  const saleToWatch = look && !inTrouble ? watchedSale(state, me, busy) : null;
+  const saleToWatch = !inTrouble ? watchedSale(state, me, busy) : null;
 
   // The offer window: which waiting offer it shows, and whether its builder is changing it.
   const [offerWindow, setOfferWindow] = useState<{ offerId: number; changing: boolean } | null>(null);
@@ -218,12 +218,10 @@ export function GameScreen({ game }: { game: GamePlaying }) {
       newSets={newSets}
       effects={effects}
     >
-      {!look && <h1 className="board__title">{TITLE}</h1>}
-
       {current && (
         <p className="turn" aria-live="polite">
           {/* A new one each turn, so a theme's figure moves when the turn passes. */}
-          {look ? <TurnFigure key={current.id} color={current.color} /> : <PlayerToken color={current.color} className="turn__dot" />}
+          <TurnFigure key={current.id} color={current.color} />
           <strong>{turnHeading(view, me)}</strong>
         </p>
       )}
@@ -352,16 +350,6 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         />
       )}
 
-      {!look && (
-        <p className="footer">
-          <span className={`status ${connected ? "status--ok" : "status--bad"}`}>● Server {connected ? "connected" : "disconnected"}</span>
-          {seed !== null && (
-            <span className="seed" title="Add ?seed=… to the address to replay this game">
-              Seed {seed}
-            </span>
-          )}
-        </p>
-      )}
     </Board>
   );
 
@@ -373,7 +361,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
       busy={busy}
       watching={game.watching}
       // Online the name stands over the chat.
-      title={look && !game.chat && !phone ? TITLE : undefined}
+      title={!game.chat && !phone ? TITLE : undefined}
       seed={seed}
       sound={sound}
       onSound={() => {
@@ -461,7 +449,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
                   style={{ "--player-color": player.color } as CSSProperties}
                   onClick={() => setSheet({ kind: "properties", playerId: player.id })}
                 >
-                  {look && <PlayerPortrait look={look} color={player.color} />}
+                  <PlayerPortrait look={look} color={player.color} />
                 </button>
               ))}
             </div>
@@ -483,7 +471,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
                       style={{ "--player-color": player.color } as CSSProperties}
                       onClick={() => openBuilder(player.id)}
                     >
-                      {look && <PlayerPortrait look={look} color={player.color} />}
+                      <PlayerPortrait look={look} color={player.color} />
                       {player.name}
                     </button>
                   ))}
@@ -501,7 +489,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         )}
         {sheet?.kind === "chat" && game.chat && (
           <Sheet title="Chat" onClose={close}>
-            <ChatPanel chat={game.chat} colorOf={colorOf} drawn={look !== null} />
+            <ChatPanel chat={game.chat} colorOf={colorOf} drawn />
           </Sheet>
         )}
         {sheet?.kind === "menu" && (
@@ -538,19 +526,17 @@ export function GameScreen({ game }: { game: GamePlaying }) {
       {/* Online: the chat stands to the left of the board, not on it. */}
       {game.chat && (
         <aside className="chat-column">
-          {look && <h1 className="game-menu__title">{TITLE}</h1>}
-          <ChatPanel chat={game.chat} colorOf={colorOf} drawn={look !== null} title={look ? "Chat" : undefined} />
+          <h1 className="game-menu__title">{TITLE}</h1>
+          <ChatPanel chat={game.chat} colorOf={colorOf} drawn title="Chat" />
         </aside>
       )}
       {board}
       <aside className="side">
         {menu}
-        {/* A frame of its own in a theme with pictures; General lets its panels stand on the page. */}
         <div className="side__frame">
           {players}
-          {!look && offersPanel}
           {properties}
-          {look && offersPanel}
+          {offersPanel}
         </div>
       </aside>
     </main>

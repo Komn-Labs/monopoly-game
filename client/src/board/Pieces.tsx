@@ -12,13 +12,12 @@ const STOPPED_MS = 250;
 const share = (value: number) => `${value.toFixed(3)}%`;
 
 /**
- * The players' figures, standing over the tiles (a theme that has figures).
+ * The players' figures, standing over the tiles.
  * One layer over the whole board, so a piece glides from tile to tile and may
  * stand taller than its tile.
  */
 export function Pieces({ players, currentPlayerId, travel }: { players: Player[]; currentPlayerId?: string; travel?: Travel | null }) {
   const look = useLook();
-  if (!look) return null;
   const pieces = placePieces(players, currentPlayerId);
   return (
     <div className="pieces">
@@ -42,10 +41,9 @@ export function Pieces({ players, currentPlayerId, travel }: { players: Player[]
   );
 }
 
-/** A player's figure big beside their name, in the middle of the board: it plays its strip once as it appears. Null in General. */
+/** A player's figure big beside their name, in the middle of the board: it plays its strip once as it appears. */
 export function TurnFigure({ color }: { color: string }) {
   const look = useLook();
-  if (!look) return null;
   return <span className="piece__frames turn__figure" style={{ "--strip": `url("${look.figure(tokenNameFor(color))}")` } as CSSProperties} aria-hidden />;
 }
 

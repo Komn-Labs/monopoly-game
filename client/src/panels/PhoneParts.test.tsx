@@ -50,12 +50,12 @@ describe("the phone layout", () => {
     }
   });
 
-  it("shows a game in Model city whichever theme was picked; a computer shows the one picked", () => {
-    const Theme = () => <>{useScreenTheme("general")}</>;
+  it("shows a game in Model city on a phone and on a computer, the only theme there is", () => {
+    const Theme = () => <>{useScreenTheme("city")}</>;
     windowOf(390, 844);
     expect(renderToStaticMarkup(<Theme />)).toBe("city");
     windowOf(1280, 900);
-    expect(renderToStaticMarkup(<Theme />)).toBe("general");
+    expect(renderToStaticMarkup(<Theme />)).toBe("city");
   });
 });
 

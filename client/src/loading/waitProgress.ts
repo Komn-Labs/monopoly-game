@@ -26,20 +26,6 @@ export interface WaitStep {
 }
 
 const STEPS: Record<ThemeId, Record<WaitKind, WaitStep[]>> = {
-  general: {
-    server: [
-      { label: "Setting out the board" },
-      { label: "Calling the bank" },
-      { label: "Waking the banker", detail: "The game server naps when nobody is playing." },
-      { label: "Open for business" },
-    ],
-    rejoin: [
-      { label: "Setting out the board" },
-      { label: "Calling the bank" },
-      { label: "Waking the banker", detail: "The game server naps when nobody is playing." },
-      { label: "Finding your seat" },
-    ],
-  },
   city: {
     server: [
       { label: "Unpacking the city" },

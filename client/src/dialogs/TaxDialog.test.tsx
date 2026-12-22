@@ -58,9 +58,8 @@ describe("the Income Tax card in Model city", () => {
     expect(paid.ok && dialog(paid.state)).toBe("");
   });
 
-  it("is the only place with the buttons; General keeps them beside the dice", () => {
+  it("is the only place with the buttons: none beside the dice", () => {
     expect(buttons(bar(onTax(480), "city"))).toEqual([]);
-    expect(buttons(bar(onTax(480), "general")).slice(0, 2)).toEqual(["Pay $200", "Pay 10% of income"]);
   });
 
   it("opens without its buttons when the tile is clicked", () => {
