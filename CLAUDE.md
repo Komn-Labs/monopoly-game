@@ -59,6 +59,8 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   always in Model city: one screen that never scrolls, sheets instead of side panels,
   tap the dice to roll (`game/usePhoneLayout.ts`, `themes/city/phone.css`). A change
   to the game screen must work there too: `npm run check:browser -- --phone`.
+  Making every page work on phones and tablets, then an installable app, is
+  Phase 13, the main target now: [docs/MOBILE.md](docs/MOBILE.md).
 - `shared/` has no build step: the other packages import its TypeScript source,
   and relative imports end in `.js`.
 

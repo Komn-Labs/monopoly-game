@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 22 December 2026.* **74 of 101 steps done.**
+*Updated 22 December 2026.* **75 of 110 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -229,8 +229,8 @@ How we get from today's board demo to a finished online multiplayer game.
   the game always had, and **Model city** (Phase 11). Next is **Last Encore**, a
   rock world tour ([docs/THEMES.md](docs/THEMES.md)). 10.1 and the rest of 10.2
   can start now.
-- 🏙️ **Phase 11, Model city look**: 5 of 9. **11.2** to **11.6** done, and parts of 11.1
-  and 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
+- 🏙️ **Phase 11, Model city look**: 6 of 9. **11.1** to **11.6** done, and part
+  of 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
   them): 3D characters, houses and hotels, the new property card and picture
   cards, all in the Model city theme; and a new home page, waiting room and
   invite page, the same for every theme. Since 18 December 2026 it is a night
@@ -253,6 +253,12 @@ How we get from today's board demo to a finished online multiplayer game.
   the host or to a local game, and play, trade and chat like people, marked
   with a small robot ([docs/BOTS.md](docs/BOTS.md)). Akindu builds it,
   alongside Phase 11. **Next: 12.1 (the bot brain).**
+- 📱 **Phase 13, Mobile**: planned 22 December 2026, 0 of 10. **The main
+  target now.** Every page works in a phone browser (upright, sideways, and
+  tablets with the computer layout made for touch), then the game installs to
+  the home screen like an app and sends notifications
+  ([docs/MOBILE.md](docs/MOBILE.md)). It builds on 8.4's phone game screen.
+  Ravimal builds it, alongside Phase 11. **Next: 13.1 (join on a phone).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours) and a theme, General or Model city, then a hot-seat
@@ -322,13 +328,15 @@ with Play again, Change players and Look at the board.
 | 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
 | 7 | Lobby and room screens | M | 6 / 6 ✅ | Join a game from a link |
-| 8 | Polish | M | 3 / 8 | Looks and feels finished |
+| 8 | Polish | M | 5 / 7 | Looks and feels finished |
 | 9 | Launch | S | 2 / 5 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
-| 11 | Model city look | L | 1 / 9 | The approved new design, as a theme |
+| 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
 | 12 | Computer players (bots) | L | 0 / 9 | Bots fill rooms and play like people |
+| 13 | Mobile | L | 0 / 10 | Every page on a phone, then an app to install |
 
-Phase 11 comes before 8.4, 8.5, 8.6 and 10.3: they work on the pages it rebuilds.
+Phase 11 comes before 8.5 and 10.3: they work on the pages it rebuilds.
+Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds working on a phone.
 
 ---
 
@@ -1943,7 +1951,7 @@ Phase 11 comes before 8.4, 8.5, 8.6 and 10.3: they work on the pages it rebuilds
   - Achieve: ✓ tests for which screen hears what, the timing of the dice and
     switching off (they fail when the rule is broken); checked in a real
     browser that off is silent and that nothing plays before the first click.
-- [x] **8.4 Phones and tablets** *(done 22 December 2026, before 11.7: the owner asked for it then, and drew the screen)*
+- [x] **8.4 Phones and tablets** *(done 22 December 2026, before 11.7: the owner asked for it then, and drew the screen; the game screen only: tablets and the other pages are Phase 13)*
   - Build: a layout for small screens. After the owner's two pictures: one
     screen that never scrolls, a mobile game rather than a small window. The
     players along the top in slim pills (portrait, name, money; whose turn it is
@@ -1976,9 +1984,7 @@ Phase 11 comes before 8.4, 8.5, 8.6 and 10.3: they work on the pages it rebuilds
 - [ ] **8.5 Accessibility** (after 11.9)
   - Build: keyboard controls, screen-reader labels, good contrast, reduced motion.
   - Achieve: the game can be played with the keyboard only.
-- [ ] **8.6 Speed** (after 11.9)
-  - Build: check load time and smoothness; fix slow spots.
-  - Achieve: fast loading and smooth animation on a mid-range phone.
+- **8.6 Speed**: moved into 13.7 on 22 December 2026 (#62 closed): it measures on a phone, fixes the slowest parts and adds a size budget.
 - [x] **8.7 Dice that roll like real dice** *(added 16 December, #130)*
   - Build: the dice are thrown, tumble about a changing axis, land, bounce
     and settle on the number, starting from the number they showed; no jump
@@ -2089,11 +2095,11 @@ does what). It doesn't wait for Phase 9.
   - So far: `themeId`, checked by the engine and the server. Left: the words.
   - Achieve: tests show every theme has all 40 names and 32 cards; a General
     game reads as it does today.
-- [ ] **10.3 Themes on the screen** (Ravimal, after 8.4 and 10.2; #112)
+- [ ] **10.3 Themes on the screen** (Gaya, after 10.2; #112)
   - Build: colours, icons, dice, pieces and the centre come from the theme.
   - How: turn the fixed colours in `client/src/styles.css` into CSS variables.
   - Achieve: General looks the same as before, checked with screenshots.
-- [ ] **10.4 Choosing a theme** (Ravimal; #113)
+- [ ] **10.4 Choosing a theme** (Gaya; #113)
   - Build: a picker with a preview on the setup screen and in the waiting room.
   - How: one more room setting (`room:settings`), set by the host.
   - So far: all of this. Left: the theme in the home page's list of public rooms.
@@ -2124,9 +2130,9 @@ December 2026, on every page. General stays as it is.
 **Plan:** [docs/MODEL-CITY.md](docs/MODEL-CITY.md) (what was decided, what each
 step holds, what to watch out for). The rules don't change.
 
-It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
+It comes **before 8.5 and 10.3**, which work on the same pages (8.4 was done first, at the owner's request; 8.6 moved into 13.7).
 
-- [ ] **11.1 Pictures, fonts and colours** · S (#119)
+- [x] **11.1 Pictures, fonts and colours** · S (#119)
   - Build: the pictures and fonts in the project; colours and buttons as CSS
     variables in `client/src/themes/city/`.
   - Achieve: a test finds every picture; General looks as it did before.
@@ -2317,6 +2323,108 @@ changes: pull `main` before each (docs/BOTS.md, section 11).
 - [ ] A person alone can open a public room, see it fill with bots at
   natural times, and play a whole game against them, on a computer and a phone.
 - [ ] Every bot is marked, and `check:pr` passes.
+
+## Phase 13: Mobile · L
+
+**Goal:** the game feels like a mobile game. Every page works in a phone
+browser, upright and sideways, and on tablets; then the game installs to the
+home screen like an app and tells players when it needs them.
+**Plan:** [docs/MOBILE.md](docs/MOBILE.md) (the owner's decisions of 22
+December 2026, how a mobile game feels, the sizes to check, and each step).
+**Built by Ravimal**, alongside Phase 11. It builds on 8.4, the phone game
+screen. Every pull request has phone screenshots for the owner to approve.
+
+Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
+(13.8 to 13.10) turns it into an installable app. 13.3 waits for the owner's
+11.7 and 11.8; if they aren't merged, 13.4 goes first.
+
+**Part A: the phone browser**
+
+- [ ] **13.1 Join on a phone** · M (#171)
+  - Build: the invite link opened on a phone, to the start of the game: the
+    invite page, typing a name, the waiting room (host's settings, theme
+    picker, chat, Start), watching, lost connection; the host shares the link
+    with the phone's share sheet.
+  - How: `screens/` (invite, lobby, room settings) and `lobby.css`, phone
+    rules in `@media` blocks; `navigator.share` with Copy as the fallback.
+  - Achieve: `check:browser --phone` gets an online part (one page makes a
+    room, a second phone page joins by the link, they start and play);
+    screenshots at three sizes.
+- [ ] **13.2 Windows in a game on a phone** · M (#172)
+  - Build: every window fits a small phone and works with a thumb: the
+    property card (a tap explains what hover explains on a computer), the
+    auction, the trade builder and offer (two tabs instead of two columns),
+    Income Tax, picture cards, debts, bankruptcy, questions, jail, the menu.
+    The phone's Back button closes the top window or sheet.
+  - How: `dialogs/`, `panels/`, `themes/city/phone.css`.
+  - Achieve: the phone browser check also trades and raises money when
+    owing; screenshots of every window at 360 × 640, 390 × 844 and sideways.
+- [ ] **13.3 Home, setup, results and message pages on a phone** · M (#173)
+  - Build: the home page and room list, the setup screen, the results page,
+    the message pages and the loading screen.
+  - How: after the owner's 11.7 and 11.8, which rebuild those pages.
+  - Achieve: the phone browser check goes from the home page to the results.
+- [ ] **13.4 Coming back after switching apps** · M (#174)
+  - Build: the page reconnects at once when it is shown again, jumps over the
+    moves it missed, and a "While you were away" sheet says what happened.
+    The leave rules don't change (the owner).
+  - How: `visibilitychange`, `pageshow` and `online` in `useOnlineGame.ts`;
+    a quick catch-up in the playback; `panels/AwaySheet.tsx`.
+  - Achieve: unit tests for the summary; the browser check freezes the page
+    for 20 s and it comes back caught up, with the engine's money.
+- [ ] **13.5 Gestures and board zoom** · M (#175)
+  - Build: pinch and double-tap to zoom the board, drag to look around, back
+    out by itself when a piece moves or a card opens; long-press a tile for
+    its card; swipe the player row.
+  - How: `game/useBoardZoom.ts`; `touch-action` and `overscroll-behavior`
+    so the browser's own zoom and pull-to-refresh stay out of a game.
+  - Achieve: unit tests for the zoom limits; the browser check pinches and
+    the board stays on the screen.
+- [ ] **13.6 Tablets** · M (#176)
+  - Build: a tablet gets the computer layout made touch-ready (an upright one
+    a taller version), in both themes.
+  - How: `PHONE_LAYOUT` gets a width rule; `pointer: coarse` makes buttons
+    large and tooltips open on a tap.
+  - Achieve: `check:browser --tablet` at 768 × 1024 and 1180 × 820 in both
+    themes; the phone check still passes.
+- [ ] **13.7 Lighter on data and battery** · M (#177)
+  - Build: measure on a mid-range phone, then smaller pictures, only the
+    theme in use, later loading of rarely used parts, nothing running while
+    the page is hidden, fewer effects with the data saver.
+  - How: numbers before and after in docs/MOBILE.md; `scripts/check-size.ts`
+    with a size budget, run by `check:pr` and CI.
+  - Achieve: the numbers improve; the size check fails when a large picture
+    is added on purpose. It replaces 8.6 Speed.
+
+**Part B: the installable app**
+
+- [ ] **13.8 Install to the home screen** · M (#178)
+  - Build: a manifest and icons, a service worker (opens at once; a game on
+    one phone plays without a connection), an Update bar for new versions,
+    and Install in the menu (Android's prompt; how-to on an iPhone).
+  - How: `client/public/`, `client/src/app/`; the app's name from one place,
+    "Board Game" until the owner chooses one.
+  - Achieve: Chrome finds it installable; offline, a game on one phone plays;
+    installed on a real Android phone and iPhone.
+- [ ] **13.9 Notifications** · M (#179)
+  - Build: with permission, a notification for your turn, an offer to you,
+    the game starting and your turn clock nearly out, only while the page is
+    hidden; tapping opens the game.
+  - How: Web Push from the server, which already follows each game for the
+    clock (it never decides a rule); one subscription per seat, dropped with
+    the seat; VAPID keys on Render.
+  - Achieve: server tests with a stand-in sender; a real Android phone and an
+    installed iPhone get all four.
+- [ ] **13.10 Checks and playtest** · S (#180)
+  - Build: `check:pr` and CI play on a small phone, sideways, a tablet and the
+    phone online join; four people play a whole online game on real phones.
+  - Achieve: the owner plays a whole game on a phone and signs it off.
+
+**Phase done when:**
+- [ ] A friend opens an invite link on a phone, plays a whole game, and it
+  feels like a mobile game; it installs to the home screen and tells them
+  when it is their turn.
+- [ ] `check:pr` passes with the phone and tablet checks.
 
 ## Later ideas
 
