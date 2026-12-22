@@ -99,7 +99,9 @@ export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = f
                           aria-disabled={off}
                           aria-label={button.reason ? `${button.label}: ${button.reason}` : button.label}
                           data-tip={button.reason ?? button.label}
-                          onClick={() => {
+                          onClick={(event) => {
+                            // A phone has no pointer to hover with: a tap shows the tip too (iPhones don't focus a tapped button).
+                            event.currentTarget.focus();
                             if (!off) onAct(button.action);
                           }}
                         >

@@ -17,6 +17,8 @@ interface OffersPanelProps {
   /** Whether the player the offer is made to has it open right now (online). */
   isBeingRead?: (offer: TradeOffer) => boolean;
   onWithdraw: (offerId: number, fromId: PlayerId) => void;
+  /** On a phone the list is in a sheet of its own (8.4): no drawer, and it says when it is empty. */
+  inSheet?: boolean;
 }
 
 /**
@@ -25,13 +27,13 @@ interface OffersPanelProps {
  * with pictures it is a drawer at the foot of the panel: always there, closed
  * until pressed, with a red dot while there is something not looked at yet.
  */
-export function OffersPanel({ view, news, onDismissNews, waitReason, onOpen, canWithdraw = () => true, isBeingRead = () => false, onWithdraw }: OffersPanelProps) {
+export function OffersPanel({ view, news, onDismissNews, waitReason, onOpen, canWithdraw = () => true, isBeingRead = () => false, onWithdraw, inSheet = false }: OffersPanelProps) {
   const look = useLook();
   const [open, setOpen] = useState(false);
   // What was there when the drawer was last opened or closed: anything else is new.
   const [seen, setSeen] = useState<{ news: string[]; offers: number[] }>({ news: [], offers: [] });
   const nothing = view.offers.length === 0 && news.length === 0;
-  if (nothing && !look) return null;
+  if (nothing && !look && !inSheet) return null;
 
   const title = view.offers.length > 0 ? "Waiting offers" : "Trade news";
   const list = (
@@ -92,6 +94,14 @@ export function OffersPanel({ view, news, onDismissNews, waitReason, onOpen, can
         })}
       </ul>
   );
+
+  if (inSheet) {
+    return (
+      <section className="offers offers--sheet" aria-label={title}>
+        {nothing ? <p className="offers__none">No offers waiting.</p> : list}
+      </section>
+    );
+  }
 
   if (look) {
     const unseen = !open && ((news.length > 0 && news !== seen.news) || view.offers.some((offer) => !seen.offers.includes(offer.id)));

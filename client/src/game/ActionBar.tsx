@@ -4,6 +4,7 @@ import { actionLabel, blockedByDebt, nextStep, shortcutAction } from "./actionLa
 import { JailControls } from "./JailControls.js";
 import { TaxInfo } from "./TaxInfo.js";
 import { useLook } from "../themes/ThemeRoot.js";
+import { PhoneIcon } from "../panels/PhoneParts.js";
 
 interface ActionBarProps {
   /** The engine's state (the truth). */
@@ -31,6 +32,13 @@ interface ActionBarProps {
   waiting?: string | null;
   /** Online, the connection is lost: the buttons show faded until it is back. */
   offline?: boolean;
+  /**
+   * On a phone: nothing shows while the dice roll and the piece moves, the
+   * roll button says "Tap to roll" with a hand (the dice themselves roll at a
+   * tap), there is no key to press, and no End turn: the turn passes by itself
+   * (GameScreen). A line says what to do only while the player owes.
+   */
+  phone?: boolean;
 }
 
 /**
@@ -56,6 +64,7 @@ export function ActionBar({
   onShowResults,
   waiting = null,
   offline = false,
+  phone = false,
 }: ActionBarProps) {
   const look = useLook();
   const watching = waiting !== null;
@@ -78,9 +87,11 @@ export function ActionBar({
     return () => window.removeEventListener("keydown", onKey);
   }, [shortcut, blockedShortcut, onAct, onBlocked]);
 
+  // `data-busy` says that events still play, also where nothing shows it (a phone); the browser check reads it.
   if (busy) {
+    if (phone) return <div className="action-bar" data-busy="" />;
     return (
-      <div className="action-bar">
+      <div className="action-bar" data-busy="">
         <div className="actions">
           <button className="roll-button" disabled style={{ background: color }}>
             {rolling ? "Rolling…" : readingCard ? "Reading the card…" : policeComing ? "🚨 Police on the way…" : "Moving…"}
@@ -144,10 +155,23 @@ export function ActionBar({
             {actionLabel(type, state)}
           </button>
         ))}
-        {available.filter((type) => type !== "declareBankruptcy").map((type) => (
-          <button key={type} className="roll-button" disabled={offline} style={{ background: color }} onClick={() => onAct(type)}>
-            {actionLabel(type, state)}
-            {type === shortcut && (
+        {available.filter((type) => type !== "declareBankruptcy" && !(phone && type === "endTurn")).map((type) => (
+          <button
+            key={type}
+            className={`roll-button ${phone && type === "roll" ? "roll-button--tap" : ""}`}
+            disabled={offline}
+            style={phone && type === "roll" ? undefined : { background: color }}
+            onClick={() => onAct(type)}
+          >
+            {phone && type === "roll" ? (
+              <>
+                <PhoneIcon name="tap" />
+                Tap to roll
+              </>
+            ) : (
+              actionLabel(type, state)
+            )}
+            {type === shortcut && !phone && (
               <kbd className="shortcut" title="Shortcut: Space">
                 Space
               </kbd>
@@ -156,15 +180,17 @@ export function ActionBar({
         ))}
       </div>
       {tax && !paying && <TaxInfo flat={tax.flat} rate={tax.rate} />}
-      {/* A new key on each press, so the line is announced and moves again. */}
-      <p
-        key={nudge}
-        className={`next-step ${paying ? "next-step--owing" : ""} ${nudge > 0 ? "next-step--nudge" : ""}`}
-        role={nudge > 0 ? "alert" : undefined}
-        aria-live={nudge > 0 ? undefined : "polite"}
-      >
-        {nextStep(state)}
-      </p>
+      {/* A new key on each press, so the line is announced and moves again. On a phone only a debt needs words. */}
+      {(!phone || paying) && (
+        <p
+          key={nudge}
+          className={`next-step ${paying ? "next-step--owing" : ""} ${nudge > 0 ? "next-step--nudge" : ""}`}
+          role={nudge > 0 ? "alert" : undefined}
+          aria-live={nudge > 0 ? undefined : "polite"}
+        >
+          {nextStep(state)}
+        </p>
+      )}
     </div>
   );
 }

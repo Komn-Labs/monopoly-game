@@ -1,0 +1,194 @@
+/** The game on a phone (8.4): the players along the top, the news under the board, sheets, tap to roll, always Model city. */
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PLAYER_COLORS, availableActions, createGame, isTurnActionType, type GameState } from "@game/shared";
+import { ActionBar } from "../game/ActionBar.js";
+import { Dice } from "../game/Dice.js";
+import type { LogEntry } from "../game/log.js";
+import { PHONE_LAYOUT, phoneNow, useScreenTheme } from "../game/usePhoneLayout.js";
+import { LookOf } from "../themes/ThemeRoot.js";
+import { OffersPanel } from "./OffersPanel.js";
+import { NewsLine, PlayerRow, Sheet } from "./PhoneParts.js";
+
+const draw = (what: ReactElement) => renderToStaticMarkup(<LookOf theme="city">{what}</LookOf>);
+const words = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+
+const game = createGame({
+  players: ["Ann", "Bob", "Cat"].map((name, i) => ({ id: name.toLowerCase(), name, color: PLAYER_COLORS[i]!.value })),
+  seed: "phone",
+});
+
+/** A window as wide and high as given, as `matchMedia` sees it. */
+function windowOf(width: number, height: number) {
+  const matches = (query: string) =>
+    query.split(",").some((part) => {
+      const ratio = /max-aspect-ratio:\s*(\d+)\/(\d+)/.exec(part);
+      const high = /max-height:\s*(\d+)px/.exec(part);
+      if (ratio) return width / height <= Number(ratio[1]) / Number(ratio[2]);
+      return high ? height <= Number(high[1]) : false;
+    });
+  vi.stubGlobal("window", { matchMedia: (query: string) => ({ matches: matches(query), addEventListener() {}, removeEventListener() {} }) });
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("the phone layout", () => {
+  it("is for a phone held upright or on its side, not for a computer or a tablet on its side", () => {
+    expect(PHONE_LAYOUT).toContain("max-aspect-ratio");
+    for (const [width, height, phone] of [
+      [390, 844, true],
+      [844, 390, true],
+      [820, 1180, true],
+      [1280, 900, false],
+      [1180, 820, false],
+    ] as const) {
+      windowOf(width, height);
+      expect(phoneNow(), `${width} × ${height}`).toBe(phone);
+    }
+  });
+
+  it("shows a game in Model city whichever theme was picked; a computer shows the one picked", () => {
+    const Theme = () => <>{useScreenTheme("general")}</>;
+    windowOf(390, 844);
+    expect(renderToStaticMarkup(<Theme />)).toBe("city");
+    windowOf(1280, 900);
+    expect(renderToStaticMarkup(<Theme />)).toBe("general");
+  });
+});
+
+describe("the players along the top", () => {
+  it("show each player's name and money in turn order, and the screen's own player as You", () => {
+    const view: GameState = structuredClone(game);
+    view.players[1]!.cash = 980;
+    expect(words(draw(<PlayerRow view={view} me="cat" onOpen={() => {}} />))).toBe("Ann $1,500 Bob $980 You $1,500");
+  });
+
+  it("mark whose turn it is, and are buttons that open a player's properties", () => {
+    const html = draw(<PlayerRow view={game} me={null} onOpen={() => {}} />);
+    expect(html.match(/aria-current="step"/g)).toHaveLength(1);
+    expect(html).toMatch(/phone-player--current"[^>]*aria-current="step"/);
+    expect(html.match(/<button/g)).toHaveLength(3);
+    expect(html).toContain('aria-label="Bob: $1,500. Show their properties"');
+  });
+
+  it("show money owed as less than nothing", () => {
+    const view: GameState = structuredClone(game);
+    view.players[0]!.cash = 10;
+    view.debts = [{ from: "ann", to: "bob", amount: 40, reason: "rent" }];
+    expect(draw(<PlayerRow view={view} me={null} onOpen={() => {}} />)).toContain("phone-player__cash--negative");
+  });
+});
+
+describe("the news under the board", () => {
+  const entry = (id: number, text: string, turn?: number): LogEntry => ({ id, text, color: game.players[1]!.color, turn });
+
+  it("tells the newest thing that happened, by whom, and not whose turn it is (the board says that)", () => {
+    const log = [entry(3, "Bob's turn", 2), entry(2, "Bob bought Coral Bay for $100"), entry(1, "Ann's turn", 1)];
+    const html = draw(<NewsLine log={log} view={game} />);
+    expect(words(html)).toBe("Bob bought Coral Bay for $100");
+    expect(html).toContain('class="portrait"');
+  });
+
+  it("is only the town before anything has happened", () => {
+    expect(words(draw(<NewsLine log={[entry(1, "Ann's turn", 1)]} view={game} />))).toBe("");
+  });
+});
+
+describe("a sheet", () => {
+  it("has a title, a handle and a close button, and what it holds", () => {
+    const html = draw(
+      <Sheet title="Trade" onClose={() => {}}>
+        <p>Inside</p>
+      </Sheet>,
+    );
+    expect(html).toContain('role="dialog"');
+    expect(html).toContain('aria-label="Trade"');
+    expect(html).toContain("sheet__handle");
+    expect(html).toContain('aria-label="Close"');
+    expect(words(html)).toBe("Trade Inside");
+  });
+
+  it("shows the trades without a drawer, and says when there are none", () => {
+    const html = draw(<OffersPanel view={game} news={[]} onDismissNews={() => {}} waitReason={null} onOpen={() => {}} onWithdraw={() => {}} inSheet />);
+    expect(html).not.toContain("offers__toggle");
+    expect(words(html)).toBe("No offers waiting.");
+  });
+});
+
+/** The action bar on a phone or a computer: every button's words, and the line under them. */
+function barOf(state: GameState, { phone = true, busy = false } = {}) {
+  return draw(
+    <ActionBar
+      state={state}
+      available={busy ? [] : availableActions(state, "ann").filter(isTurnActionType)}
+      busy={busy}
+      rolling={busy}
+      readingCard={false}
+      dialogOpen={false}
+      color="#f00"
+      onAct={() => {}}
+      onBlocked={() => {}}
+      nudge={0}
+      phone={phone}
+    />,
+  );
+}
+
+describe("the end of a turn on a phone", () => {
+  const ended = { ...game, turn: { ...game.turn, stage: { type: "awaitingEndTurn" as const } } };
+
+  it("has no End turn button (the turn passes by itself) and no line; a computer has both", () => {
+    expect(availableActions(ended, "ann")).toContain("endTurn");
+    expect(words(barOf(ended))).toBe("");
+    expect(words(barOf(ended, { phone: false }))).toContain("End turn");
+    expect(barOf(ended, { phone: false })).toContain("next-step");
+  });
+
+  it("still shows End turn faded, with what to do, while the player owes", () => {
+    const owing: GameState = structuredClone(ended);
+    owing.players[0]!.cash = 0;
+    owing.debts = [{ from: "ann", to: "bob", amount: 30, reason: "rent" }];
+    const html = barOf(owing);
+    expect(html).toContain('aria-disabled="true"');
+    expect(html).toContain("next-step--owing");
+  });
+
+  it("shows nothing while the dice roll and the piece moves; a computer says Rolling…", () => {
+    expect(words(barOf(game, { busy: true }))).toBe("");
+    expect(words(barOf(game, { busy: true, phone: false }))).toBe("Rolling…");
+  });
+});
+
+describe("tap to roll", () => {
+  it("makes the dice a button only when they can be rolled", () => {
+    expect(renderToStaticMarkup(<Dice dice={[1, 2]} tumble={null} onTap={() => {}} />)).toMatch(/^<button[^>]*class="dice dice--tap"[^>]*aria-label="Roll the dice"/);
+    expect(renderToStaticMarkup(<Dice dice={[1, 2]} tumble={null} />)).toMatch(/^<div class="dice">/);
+  });
+
+  it("says Tap to roll with a hand on a phone, and has no key to press", () => {
+    const bar = (phone: boolean) =>
+      draw(
+        <ActionBar
+          state={game}
+          available={availableActions(game, "ann").filter(isTurnActionType)}
+          busy={false}
+          rolling={false}
+          readingCard={false}
+          dialogOpen={false}
+          color="#f00"
+          onAct={() => {}}
+          onBlocked={() => {}}
+          nudge={0}
+          phone={phone}
+        />,
+      );
+    expect(bar(true)).toContain("roll-button--tap");
+    expect(words(bar(true))).toContain("Tap to roll");
+    expect(bar(true)).not.toContain("<kbd");
+    expect(words(bar(false))).not.toContain("Tap to roll");
+    expect(bar(false)).toContain("<kbd");
+  });
+});
