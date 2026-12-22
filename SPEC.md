@@ -201,7 +201,10 @@ For the two developers and anyone who joins later. Written 8 December 2026.
 | Project | | npm workspaces, Node 24, GitHub, GitHub Actions |
 
 - The browser runs the rules and saves the game in its own storage
-  (`localStorage`). No database and no accounts.
+  (`localStorage`). No database and no accounts. *Planned (Phase 14,
+  [docs/ADMIN.md](docs/ADMIN.md)):* a Postgres database (Neon, free) for the
+  owner's stats only: visits by country and anonymous game records. Still no
+  accounts, and games never depend on it.
 - The server answers `/health` and a `ping`. One-screen play works without it.
 - Locally: `npm run dev` starts the page (port 5173) and server (port 3001).
 - Every change goes through a pull request; checks must pass before merging.
