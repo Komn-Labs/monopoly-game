@@ -28,6 +28,7 @@ server/  @game/server  Express + Socket.IO (port 3001); rooms, and relays moves 
 `npm run dev` (server and client) · `npm test` · `npm run typecheck` · `npm run build`
 · `npm run check:rules` · `npm run check:games` (the game checker, below)
 · `npm run check:full` (100 games to a winner, about 3½ minutes)
+· `npm run check:bots` (the bot tournament, under a minute; docs/BOTS.md, section 10)
 · `npm run check:browser` (a real game on the real page) · `npm run check:pr` (all of it, see below)
 
 Node 24. There is no linter; `npm run typecheck` is the static check.
@@ -106,7 +107,7 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
 
 One command runs everything a pull request must pass and prints a table of
 what passed: project rules, typecheck, tests, build, the game check, 100 full
-games to a winner, and the browser check in both themes (about 5 minutes; `--quick` is about
+games to a winner, the bot tournament, and the browser check in both themes (about 5 minutes; `--quick` is about
 1 and is for working, not for merging). CI runs the same checks as separate
 jobs ("Typecheck, test and build", "Project rules", "Full games to a winner",
 "Browser check"); all of them must pass before the merge button works.

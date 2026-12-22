@@ -16,6 +16,7 @@
     "check:rules": "bash scripts/check-rules.sh",
     "check:games": "tsx scripts/check-games.ts",
     "check:full": "tsx scripts/check-games.ts --full 100",
+    "check:bots": "tsx scripts/check-bots.ts",
     "check:browser": "tsx scripts/check-browser.ts",
     "check:pr": "tsx scripts/check-pr.ts",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"

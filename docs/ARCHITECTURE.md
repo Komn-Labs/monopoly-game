@@ -255,6 +255,14 @@ their explanations and the rules always agree.
 Static data: `board.ts` (40 tiles), `cards.ts` (16 Surprise and 16 Treasure
 cards), `config.ts` (settings and constants).
 
+`shared/src/bots/` (Phase 12, docs/BOTS.md) is a player, not a rule:
+`chooseBotMove(state, botId, personality, random)` in `brain.ts` picks the
+move a computer player makes now from `availableActions`, `actionTiles` and
+`actionOffers`, with its own `random` (never `state.rng`); `value.ts` says
+what a tile is worth to a player, the rent it can see coming and the money it
+could raise; `personality.ts` holds the four styles and the skill that sets
+how often it makes a small mistake. No rule reads anything in it.
+
 ## Events: what the screen does with each one
 
 | Event | Meaning | Screen (Phase 2) |
@@ -577,6 +585,12 @@ theme, it waits in the theme of the last game seen in this browser
   the hook and CI don't run it.
 - `shared/src/simulation.test.ts` runs the standard games and three full games
   inside `npm test`, plus tests of the checker itself.
+- `npm run check:bots` (`scripts/check-bots.ts`, with `playBotGame` in
+  `shared/src/testing/botGames.ts`) plays bot games: four bots, and one bot
+  against three of the checker's players. It checks every bot move against the
+  brain's promises and fails on a game without a winner, a stuck bot, a refused
+  move, a decision over 20 ms or a style far from its share of wins
+  (docs/BOTS.md, section 10). `check:pr` and CI run it.
 - `npm run check:browser` plays a real game on the real page (`--theme city` in the
   Model city theme); `check:pr` and CI run it in both themes.
 - Every rule has been checked by breaking it on purpose and seeing tests fail.
