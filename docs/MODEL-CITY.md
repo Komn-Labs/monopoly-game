@@ -145,8 +145,8 @@ while.
   and pictures): a phone always shows Model city, in a layout of its own
   (`themes/city/phone.css`, ROADMAP 8.4). The steps left here must keep it
   working: `npm run check:browser -- --phone`.
-- **8.5 Accessibility** and **8.6 Speed** check the finished pages, so they come
-  after it too.
+- **8.5 Accessibility** checks the finished pages, so it comes after it too.
+  (8.6 Speed moved into 13.7, docs/MOBILE.md.)
 - **10.3 Themes on the screen** also follows 11.9, through 8.4. It gets smaller,
   because the new styles use CSS variables from the start (11.1).
 - **10.1, 10.2 and 10.5** don't touch these files and can go on now.
@@ -261,7 +261,7 @@ waiting room and the invite page, the row "New lobby, 16 December" replaces thes
 - Remove styles no theme uses any more. General's pieces, houses and styles stay.
 - Compare every page with the design, side by side.
 - Play a whole game on one screen and one online with four players.
-- Measure how much the page loads, and note it in 8.6. Scenes load when a card
+- Measure how much the page loads, and note it in 13.7 (docs/MOBILE.md). Scenes load when a card
   needs them, not all at the start.
 
 ## 4. For every step

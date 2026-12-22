@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 22 December 2026.* **74 of 111 steps done.**
+*Updated 22 December 2026.* **75 of 110 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -229,8 +229,8 @@ How we get from today's board demo to a finished online multiplayer game.
   the game always had, and **Model city** (Phase 11). Next is **Last Encore**, a
   rock world tour ([docs/THEMES.md](docs/THEMES.md)). 10.1 and the rest of 10.2
   can start now.
-- 🏙️ **Phase 11, Model city look**: 5 of 9. **11.2** to **11.6** done, and parts of 11.1
-  and 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
+- 🏙️ **Phase 11, Model city look**: 6 of 9. **11.1** to **11.6** done, and part
+  of 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
   them): 3D characters, houses and hotels, the new property card and picture
   cards, all in the Model city theme; and a new home page, waiting room and
   invite page, the same for every theme. Since 18 December 2026 it is a night
@@ -328,14 +328,14 @@ with Play again, Change players and Look at the board.
 | 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
 | 7 | Lobby and room screens | M | 6 / 6 ✅ | Join a game from a link |
-| 8 | Polish | M | 5 / 8 | Looks and feels finished |
+| 8 | Polish | M | 5 / 7 | Looks and feels finished |
 | 9 | Launch | S | 2 / 5 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
-| 11 | Model city look | L | 5 / 9 | The approved new design, as a theme |
+| 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
 | 12 | Computer players (bots) | L | 0 / 9 | Bots fill rooms and play like people |
 | 13 | Mobile | L | 0 / 10 | Every page on a phone, then an app to install |
 
-Phase 11 comes before 8.5, 8.6 and 10.3: they work on the pages it rebuilds.
+Phase 11 comes before 8.5 and 10.3: they work on the pages it rebuilds.
 Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds working on a phone.
 
 ---
@@ -1984,9 +1984,7 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
 - [ ] **8.5 Accessibility** (after 11.9)
   - Build: keyboard controls, screen-reader labels, good contrast, reduced motion.
   - Achieve: the game can be played with the keyboard only.
-- [ ] **8.6 Speed** (after 11.9; on phones it is 13.7)
-  - Build: check load time and smoothness; fix slow spots.
-  - Achieve: fast loading and smooth animation on a mid-range phone.
+- **8.6 Speed**: moved into 13.7 on 22 December 2026 (#62 closed): it measures on a phone, fixes the slowest parts and adds a size budget.
 - [x] **8.7 Dice that roll like real dice** *(added 16 December, #130)*
   - Build: the dice are thrown, tumble about a changing axis, land, bounce
     and settle on the number, starting from the number they showed; no jump
@@ -2132,9 +2130,9 @@ December 2026, on every page. General stays as it is.
 **Plan:** [docs/MODEL-CITY.md](docs/MODEL-CITY.md) (what was decided, what each
 step holds, what to watch out for). The rules don't change.
 
-It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
+It comes **before 8.5 and 10.3**, which work on the same pages (8.4 was done first, at the owner's request; 8.6 moved into 13.7).
 
-- [ ] **11.1 Pictures, fonts and colours** · S (#119)
+- [x] **11.1 Pictures, fonts and colours** · S (#119)
   - Build: the pictures and fonts in the project; colours and buttons as CSS
     variables in `client/src/themes/city/`.
   - Achieve: a test finds every picture; General looks as it did before.
@@ -2396,7 +2394,7 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - How: numbers before and after in docs/MOBILE.md; `scripts/check-size.ts`
     with a size budget, run by `check:pr` and CI.
   - Achieve: the numbers improve; the size check fails when a large picture
-    is added on purpose.
+    is added on purpose. It replaces 8.6 Speed.
 
 **Part B: the installable app**
 

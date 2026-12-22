@@ -192,7 +192,7 @@ tappable within 3 s on slow 4G) and let `check:pr` fail when the built page
 grows past it. Files: `client/vite.config.ts`, `client/src/assets/`,
 `themes/`, a new `scripts/check-size.ts`. Check: the numbers before and after
 are in this file; the size check fails when a large picture is added on
-purpose.
+purpose. **It replaces 8.6 Speed** (#62, closed): check the computer too.
 
 ### Part B: the installable app
 
