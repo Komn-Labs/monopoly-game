@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 22 December 2026.* **74 of 92 steps done.**
+*Updated 22 December 2026.* **74 of 101 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `RanaweeraYHGR/monopoly-game`), one pull request per phase so far; from
@@ -248,6 +248,11 @@ How we get from today's board demo to a finished online multiplayer game.
   Both deploy by themselves from `main` until the public launch (SPEC.md Part 2, E).
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
+- 🤖 **Phase 12, Computer players**: planned 22 December 2026, 0 of 9. Bots
+  with real first names fill public rooms at natural times, can be added by
+  the host or to a local game, and play, trade and chat like people, marked
+  with a small robot ([docs/BOTS.md](docs/BOTS.md)). Akindu builds it,
+  alongside Phase 11. **Next: 12.1 (the bot brain).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours) and a theme, General or Model city, then a hot-seat
@@ -321,6 +326,7 @@ with Play again, Change players and Look at the board.
 | 9 | Launch | S | 2 / 5 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 | 11 | Model city look | L | 1 / 9 | The approved new design, as a theme |
+| 12 | Computer players (bots) | L | 0 / 9 | Bots fill rooms and play like people |
 
 Phase 11 comes before 8.4, 8.5, 8.6 and 10.3: they work on the pages it rebuilds.
 
@@ -2187,10 +2193,134 @@ It comes **before 8.4, 8.5, 8.6 and 10.3**, which work on the same pages.
 **Phase done when:**
 - [ ] In Model city no page shows General's look, and `check:pr` passes.
 
+## Phase 12: Computer players (bots) · L
+
+**Goal:** nobody waits in an empty room. Bots with real first names join at
+human-looking times and play, trade and chat like people, marked with a small
+robot so nobody is fooled.
+**Plan:** [docs/BOTS.md](docs/BOTS.md) (the owner's decisions of 22 December
+2026, and how each part works). **Built by Akindu**, alongside Phase 11.
+
+The order matters: the brain first (12.1 to 12.3, `shared/` only), then the
+engine (12.4), then local games (12.5), then online (12.6 to 12.8), then the
+checks and a playtest (12.9). Steps 12.5 to 12.8 touch pages Phase 11 also
+changes: pull `main` before each (docs/BOTS.md, section 11).
+
+- [ ] **12.1 Bot brain: playing a game** · M (#160)
+  - Build: `chooseBotMove(state, botId, personality, random)` returns the move
+    a bot makes now, or null when the game isn't waiting for it: rolling,
+    buying or declining, auction bids, jail, Income Tax, building, raising
+    money when owing, ending the turn, and bankruptcy only when nothing is
+    left. It turns down every trade offer for now. Four personalities
+    (Careful, Steady, Bold, Trader) and a skill that sets how often it makes
+    small mistakes.
+  - How: `shared/src/bots/brain.ts`, `value.ts`, `personality.ts`; choose only
+    from `availableActions()` and `actionTiles`; its own `random`, never
+    `state.rng`. A tournament script, `scripts/check-bots.ts` (`npm run
+    check:bots`), plays bot games from ordinary starts and prints wins by
+    personality, game length and the slowest decision.
+  - Achieve: unit tests for set positions (it buys what its personality
+    should, never goes bankrupt while it can mortgage, takes the cheaper tax);
+    `check:bots` plays 200 four-bot games, every one ends with a winner
+    within the turn limit, no bot is ever stuck, no decision takes over
+    20 ms, each personality wins 15–35 %, and one bot against three of the
+    game checker's "play to win" players wins at least 40 % (a fair share is
+    25 %). Breaking a choice on purpose fails the tests.
+- [ ] **12.2 Bot brain: trading** · M (#161)
+  - Build: bots answer offers (accept when they gain by their own value,
+    never give a full set away cheaply) and send their own on their turn,
+    mostly to complete a set, at most one every few turns, never the same one
+    twice after a refusal.
+  - How: `shared/src/bots/trading.ts`, using `value.ts`; a short list of
+    candidate offers, not every possible one.
+  - Achieve: unit tests (a fair offer is accepted, a lopsided one refused, a
+    set-completing offer is made); `check:bots` shows offers sent and
+    accepted, games still all end with a winner, and personalities stay
+    within 15–35 %.
+- [ ] **12.3 Human timing and names** · S (#162)
+  - Build: how long a bot waits before each kind of move (1–4 s simple, 3–8 s
+    choices, 5–15 s for an offer, sometimes a longer pause, never over 20 s),
+    and about 150 real first names with a pick that never repeats a name in
+    the room.
+  - How: `shared/src/bots/timing.ts` (`botDelay`), `names.ts`
+    (`pickBotName`); numbers in docs/BOTS.md, sections 6 and 7.
+  - Achieve: tests that 10,000 delays of each kind stay within their limits
+    and look varied, and that names stay unique ignoring case.
+- [ ] **12.4 Bots in the engine** · S (#163)
+  - Build: a `bot` flag on players, and the game ends at once when only bots
+    are left (the richest wins), with a new `onlyBotsLeft` event.
+  - How: `Player.bot`, `NewPlayer.bot` in `createGame`; the ending runs after
+    every action in `applyAction`, then `endGame` with `rankByWealth`. No
+    other rule reads the flag. `SAVE_VERSION` goes up. The event needs
+    `eventQueue.ts`, `describeEvent.ts`, `sounds.ts` and the game checker
+    (feature list, a check in `checkEvents`, games in `standardPlans` with
+    bot seats whose people go out).
+  - Achieve: unit tests (the last person going bankrupt or leaving ends the
+    game; a bot leaving doesn't); `check:games` reaches `onlyBotsLeft`;
+    breaking the ending on purpose fails the tests and the checker.
+- [ ] **12.5 Bots in a local game** · M (#164)
+  - Build: on the setup page each seat can be a person or a bot (the bot gets
+    a name and a personality at random; at least one person). Bots play by
+    themselves with human timing; the screen shows no buttons for a bot's
+    turn. The robot mark on player cards, the phone's player pills and the
+    results page, in both themes.
+  - How: `client/src/game/useLocalBots.ts` watches the game from
+    `useLocalGame` and waits for the playback to finish before each delay;
+    `BotMark.tsx` used everywhere; `check:browser` gets `--bots`.
+  - Achieve: one person plays a whole local game against three bots, in
+    General, in Model city and on a phone; `npm run check:browser -- --bots`
+    (and with `--theme city`, `--phone`) passes; a reload mid-game keeps the
+    bots playing.
+- [ ] **12.6 Bots in online rooms** · L (#165)
+  - Build: the host's "Add bot" (and remove) in the waiting room; bots
+    run in the host's browser, and when the host leaves or loses the
+    connection another person's browser takes them over; the robot mark in
+    the waiting room and the room list.
+  - How: `room:addBot`, `room:removeBot`, `Seat.bot`, `Room.botRunner`, and an
+    optional `as` on `game:move` and `offer:looking`, accepted only from the
+    runner for a bot seat (`server/src/rooms.ts`, `connections.ts`,
+    `shared/src/protocol.ts`); `client/src/game/useOnlineBots.ts`. The host
+    role never passes to a bot. A short section in SPEC.md Part 2.
+  - Achieve: server tests (only the runner may speak for a bot; the runner
+    changes when it leaves; a late move from the old runner is refused); two
+    browsers and three bots play a game, the host's tab closes mid-game, and
+    the bots play on from the other browser with both screens agreeing.
+- [ ] **12.7 Public rooms fill themselves** · S (#166)
+  - Build: a public room nobody joins for 20–60 s gets a bot, then one more
+    every 5–25 s until full; a person who arrives before the start takes the
+    newest bot's seat; the room list shows "2 players + 3 bots".
+  - How: timers in `server/src/rooms.ts` with a random function passed in, so
+    tests choose the times; private rooms never fill themselves.
+  - Achieve: server tests with chosen times (first bot, the gaps, full, a
+    person replacing a bot, the timer starting again when a person joins);
+    checked by hand: open a public room alone and watch it fill.
+- [ ] **12.8 Bot chat** · M (#167)
+  - Build: short written English lines at game moments (big rent, a set,
+    jail, auctions, trades, bankruptcy, winning) and replies to "hi", "gl",
+    "gg", "lol", their name, and "are you a bot" ("yep, I'm a bot 🤖"); each
+    bot has its own chattiness; no AI.
+  - How: `shared/src/bots/chat.ts` (lines with `{name}`, `{tile}`,
+    `{amount}`), sent by the runner with `chat:send` and `as`; at most one line
+    per bot per 60 s and one bot line per room per 20 s, after 1.5–5 s of
+    "typing"; never repeats what a person wrote.
+  - Achieve: tests for the limits and that every line fits `MAX_CHAT_LENGTH`;
+    in a two-browser game the bots speak now and then and never flood.
+- [ ] **12.9 Checks and playtest** · S (#168)
+  - Build: bot games in `check:full`; the online check gets a room with bots
+    and a runner that leaves; tune the personalities and timing after a
+    playtest.
+  - How: `scripts/check-pr.ts` and the CI workflow run `check:bots`.
+  - Achieve: `check:pr` passes with the bot checks; the owner plays a public
+    room that fills with bots and says the bots feel like people.
+
+**Phase done when:**
+- [ ] A person alone can open a public room, see it fill with bots at
+  natural times, and play a whole game against them, on a computer and a phone.
+- [ ] Every bot is marked, and `check:pr` passes.
+
 ## Later ideas
 
 - Accounts, game history and stats
-- Computer players (bots)
 - Watching a game as a spectator
 - Public room list and quick match
 - More boards and themes
