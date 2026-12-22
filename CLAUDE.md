@@ -51,11 +51,18 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   as well as in the game checker.
 - A change to the shape of `GameState` needs a higher `SAVE_VERSION`
   (`client/src/game/useLocalGame.ts`).
-- How a game looks is its theme (`settings.themeId`: General or Model city; the
-  host picks it). A change to the screen must work in both: General is drawn by the
-  components and `styles.css`, Model city by `client/src/themes/city/`
-  (docs/THEMES.md, section 7). The pages before an online game look the same for
+- How a game looks is its theme (`settings.themeId`). Model city is the only one
+  now: General was removed on 22 December 2026, and new themes come later (the
+  host will pick one; with one theme the screens offer no choice). The components
+  and `styles.css` draw the plain page; Model city's pictures and colours are
+  `client/src/themes/city/` (docs/THEMES.md, section 7). The pages before an online game look the same for
   everyone (`screens/lobby.css`, always the Model city look). No rule may read the theme.
+- **On a phone** (upright, or under 540 px high) the game screen has its own layout,
+  always in Model city: one screen that never scrolls, sheets instead of side panels,
+  tap the dice to roll (`game/usePhoneLayout.ts`, `themes/city/phone.css`). A change
+  to the game screen must work there too: `npm run check:browser -- --phone`.
+  Making every page work on phones and tablets, then an installable app, is
+  Phase 13, the main target now: [docs/MOBILE.md](docs/MOBILE.md).
 - `shared/` has no build step: the other packages import its TypeScript source,
   and relative imports end in `.js`.
 
@@ -107,10 +114,11 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
 
 One command runs everything a pull request must pass and prints a table of
 what passed: project rules, typecheck, tests, build, the game check, 100 full
-games to a winner, the bot tournament, and the browser check in both themes (about 5 minutes; `--quick` is about
+games to a winner, the bot tournament, and the browser check on a computer and on a phone (about 6 minutes; `--quick` is about
 1 and is for working, not for merging). CI runs the same checks as separate
 jobs ("Typecheck, test and build", "Project rules", "Full games to a winner",
-"Browser check"); all of them must pass before the merge button works.
+"Browser check"); all of them must pass before a PR is merged (GitHub enforces
+this only while `main` is protected, see "Git and pull requests").
 
 `npm run check:browser` builds the page, starts the real server, opens headless
 Chrome and plays a real game by pressing the buttons a player would, for 90 s.
@@ -118,7 +126,8 @@ It fails on any console error or script error, a game that stops moving, a
 saved game that breaks the engine's state rules (the same `checkState` as the
 game checker), money on a player's card that differs from the engine's, and a
 reload that doesn't bring back the same game. `--theme city` plays in the Model
-city theme. It uses `CHROME_PATH`, any Chrome
+city theme; `--phone` plays on a phone and also fails if the page scrolls or a
+part of the screen is cut off. It uses `CHROME_PATH`, any Chrome
 on the path, or the cached Playwright one. When the browser check shows
 something, `--keep` leaves its screenshots in a scratch folder.
 
@@ -168,12 +177,17 @@ runs the same checks, so `--no-verify` doesn't get a change merged.
   and its PR together say what was really built.
 - **No Claude attribution**: no `Co-Authored-By` trailer in commits and no
   "Generated with Claude Code" line in PR descriptions. CI rejects both.
-- **`main` is protected.** Changes go in only through a PR whose CI checks pass
-  ("Typecheck, test and build" and "Project rules", in `.github/workflows/ci.yml`).
-  No force-push to `main`. Only merge commits are allowed (squash and rebase are
-  off), and merged branches are deleted automatically. Fill in the PR template.
-- The repository is private: `RanaweeraYHGR/monopoly-game`. The git author is set
-  for this repository only (GitHub noreply email).
+- **Changes to `main` go in only through a PR whose CI checks pass**
+  (`.github/workflows/ci.yml`). No direct push and no force-push to `main`.
+  Since the move to Komn-Labs (22 December 2026) GitHub no longer enforces this:
+  the organisation is on the Free plan, which has no branch protection for
+  private repositories. Keep to it by hand until the plan is upgraded; then turn
+  the protection back on (the four CI jobs as required checks). Only merge
+  commits are allowed (squash and rebase are off), and merged branches are
+  deleted automatically. Fill in the PR template.
+- The repository is private: `Komn-Labs/monopoly-game` (moved from
+  `RanaweeraYHGR/monopoly-game` on 22 December 2026; old links redirect).
+  The git author is set for this repository only (GitHub noreply email).
 
 ## Pitfalls we have hit
 

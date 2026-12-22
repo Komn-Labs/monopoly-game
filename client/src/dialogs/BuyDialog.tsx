@@ -3,8 +3,6 @@ import { actionLabel } from "../game/actionLabels.js";
 import { formatMoney } from "../game/format.js";
 import { CardPlayer } from "./CardCorner.js";
 import { PlaceCard } from "./PlaceCard.js";
-import { TileCard } from "./TileCard.js";
-import { PlayerToken } from "../board/PlayerToken.js";
 import { useLook } from "../themes/ThemeRoot.js";
 
 interface BuyDialogProps {
@@ -22,7 +20,7 @@ interface BuyDialogProps {
 export function WatchedSale({ state, tileIndex }: { state: GameState; tileIndex: number }) {
   const look = useLook();
   const tile = BOARD[tileIndex];
-  if (!look || !tile || !isOwnable(tile)) return null;
+  if (!tile || !isOwnable(tile)) return null;
   return (
     <div className="dialog-backdrop">
       <div className="dialog dialog--card" role="group" aria-labelledby="watched-sale-title">
@@ -60,71 +58,35 @@ export function BuyDialog({ state, available, onAct }: BuyDialogProps) {
     </>
   );
 
-  // A theme with pictures: the buttons are part of the card. Whose turn it is, and their money, is beside the board.
-  if (look) {
-    return (
-      <div className="dialog-backdrop">
-        <div className="dialog dialog--card" role="dialog" aria-modal="true" aria-labelledby="buy-dialog-title" aria-describedby="buy-dialog-asks">
-          <p className="spoken" id="buy-dialog-asks">
-            {asks}
-          </p>
-          <PlaceCard
-            tile={tile}
-            settings={state.settings}
-            titleId="buy-dialog-title"
-            currentRow={null}
-            mortgaged={false}
-            foot={
-              <>
-                <button className="roll-button" disabled={!canBuy} autoFocus={canBuy} onClick={() => onAct("buy")}>
-                  Buy for {formatMoney(tile.price)}
-                </button>
-                <button className="secondary-button" disabled={!canDecline} autoFocus={!canBuy} onClick={() => onAct("decline")}>
-                  {state.settings.auctions ? <>{look.icon("auction")} Auction</> : actionLabel("decline", state)}
-                </button>
-              </>
-            }
-          />
-          {whyNot && (
-            <p className="dialog__reason" role="note">
-              {whyNot}
-            </p>
-          )}
-        </div>
-      </div>
-    );
-  }
-
+  // The buttons are part of the card. Whose turn it is, and their money, is beside the board.
   return (
     <div className="dialog-backdrop">
-      <div className="dialog dialog--tile" role="dialog" aria-modal="true" aria-labelledby="buy-dialog-title">
-        <p className="dialog__lead">
-          <PlayerToken color={player.color} className="turn__dot" />
-          <span>{asks}</span>
+      <div className="dialog dialog--card" role="dialog" aria-modal="true" aria-labelledby="buy-dialog-title" aria-describedby="buy-dialog-asks">
+        <p className="spoken" id="buy-dialog-asks">
+          {asks}
         </p>
-
-        <TileCard tile={tile} settings={state.settings} titleId="buy-dialog-title" />
-
+        <PlaceCard
+          tile={tile}
+          settings={state.settings}
+          titleId="buy-dialog-title"
+          currentRow={null}
+          mortgaged={false}
+          foot={
+            <>
+              <button className="roll-button" disabled={!canBuy} autoFocus={canBuy} onClick={() => onAct("buy")}>
+                Buy for {formatMoney(tile.price)}
+              </button>
+              <button className="secondary-button" disabled={!canDecline} autoFocus={!canBuy} onClick={() => onAct("decline")}>
+                {state.settings.auctions ? <>{look.icon("auction")} Auction</> : actionLabel("decline", state)}
+              </button>
+            </>
+          }
+        />
         {whyNot && (
           <p className="dialog__reason" role="note">
             {whyNot}
           </p>
         )}
-
-        <div className="dialog__actions">
-          <button
-            className="roll-button"
-            style={{ background: player.color }}
-            disabled={!canBuy}
-            autoFocus={canBuy}
-            onClick={() => onAct("buy")}
-          >
-            Buy for {formatMoney(tile.price)}
-          </button>
-          <button className="secondary-button" disabled={!canDecline} autoFocus={!canBuy} onClick={() => onAct("decline")}>
-            {actionLabel("decline", state)}
-          </button>
-        </div>
       </div>
     </div>
   );

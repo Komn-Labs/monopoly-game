@@ -336,8 +336,8 @@ simulation test checks this after every action.
 `shared/src/themes.ts`). It travels with the other settings, so every browser in a
 room shows the same one; no rule reads it. `themes/ThemeRoot.tsx` puts it on the
 page: `data-theme` on the root element, for the theme's style sheet, and
-`useLook()` for its pictures. General has no pictures of its own, so `useLook()` is
-null and a component draws what it always drew. In a theme with pictures, the
+`useLook()` for its pictures. Model city is the only theme (General, the
+first look, was removed on 22 December 2026). The
 pieces stand over the board (`board/Pieces.tsx`, placed by `board/standing.ts`)
 instead of inside the tiles (each is a strip of 8 frames that plays while the piece
 moves and always stops on the first; the dog and the cat have

@@ -1,20 +1,19 @@
 import { createContext, useContext, useLayoutEffect, type ReactNode } from "react";
 import type { ColorGroup, ThemeId } from "@game/shared";
-import { GROUP_COLORS } from "../board/theme.js";
 import { CITY } from "./city/look.js";
 import { rememberLook } from "../loading/lastLook.js";
 import type { Look } from "./look.js";
 
-/** Each theme's look. General has none: the components draw it themselves. */
-export const LOOKS: Readonly<Record<ThemeId, Look | null>> = { general: null, city: CITY };
+/** Each theme's look. */
+export const LOOKS: Readonly<Record<ThemeId, Look>> = { city: CITY };
 
-const LookContext = createContext<Look | null>(null);
+const LookContext = createContext<Look>(CITY);
 
-/** The pictures of the theme in use, or null for General. */
-export const useLook = (): Look | null => useContext(LookContext);
+/** The pictures of the theme in use (Model city outside any ThemeRoot). */
+export const useLook = (): Look => useContext(LookContext);
 
 /** The sets' colours in the theme in use. */
-export const useSetColors = (): Readonly<Record<ColorGroup, string>> => useLook()?.sets ?? GROUP_COLORS;
+export const useSetColors = (): Readonly<Record<ColorGroup, string>> => useLook().sets;
 
 /**
  * Shows everything inside it in a theme. The theme's colours come from its

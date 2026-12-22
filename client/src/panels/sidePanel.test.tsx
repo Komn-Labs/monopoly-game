@@ -101,8 +101,4 @@ describe("the trades", () => {
     expect(words(html)).toContain("Waiting offers (1)");
     expect(html).toContain("offers__new");
   });
-
-  it("are not there in General while there are none", () => {
-    expect(drawer(game, [], "general")).toBe("");
-  });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { findOffer, getCurrentPlayer, type GameAction, type GameState, type PlayerId, type TurnActionType } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { AuctionDialog } from "../dialogs/AuctionDialog.js";
@@ -28,20 +28,35 @@ import { actsAs, offersToAnswer } from "../game/viewer.js";
 import { questionFor, type Asked } from "../game/questions.js";
 import { ResultsScreen } from "./ResultsScreen.js";
 import { TurnFigure } from "../board/Pieces.js";
-import { PlayerToken } from "../board/PlayerToken.js";
+import { PlayerPortrait } from "../board/PlayerToken.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { GameMenu } from "../panels/GameMenu.js";
 import { turnHeading, waitingLine } from "../game/turnText.js";
 import { ConnectionBanner, RemovedNotice } from "./ErrorScreens.js";
 import { removalToShow } from "../game/problems.js";
+import { usePhoneLayout } from "../game/usePhoneLayout.js";
+import { NewsLine, PhoneIcon, PlayerRow, Sheet } from "../panels/PhoneParts.js";
+import { GameLog } from "../panels/GameLog.js";
+import { canFillScreen, canVibrate, setVibrationOn, toggleFillScreen, useBuzzWhen, useScreenAwake, vibrationOn } from "../game/phoneFeatures.js";
 
 /** A placeholder: the game has no name yet. */
 const TITLE = "Board Game";
 
+/** What a sheet on a phone shows: a player's properties, the trades, the game log, the chat or the menu. */
+type PhoneSheet = { kind: "properties"; playerId: PlayerId } | { kind: "trade" | "history" | "chat" | "menu" };
+
+const YOUR_TURN_BUZZ = [70, 60, 70];
+
+/** On a phone, how long a turn with nothing left to do waits before it passes by itself. */
+export const PASS_TURN_MS = 2000;
+
 export function GameScreen({ game }: { game: GamePlaying }) {
   const connected = useServerConnected();
-  // A theme with pictures has the name in the columns; General has it in the middle of the board.
+  // The game's name stands in the columns beside the board.
   const look = useLook();
+  // A phone (upright, or on its side): the players over the board, the rest in sheets (8.4).
+  const phone = usePhoneLayout();
+  const [sheet, setSheet] = useState<PhoneSheet | null>(null);
   const { state, view, dice, rolling, tumble, busy, error, seed, card, van, effects, news, dismissNews } = game;
   const { me, act, leaveGame, endCelebration, looking, lookAt } = game;
   // Whether this screen plays the player whose turn it is (on one screen, always).
@@ -67,8 +82,8 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const current = view.players[view.currentPlayerIndex];
   // The Buy dialog takes over the buy and decline buttons once the piece has arrived.
   const buyDialogOpen = !busy && myTurn && state.turn.stage.type === "awaitingBuyDecision";
-  // A theme with pictures asks about Income Tax on its card; General beside the dice (ActionBar).
-  const taxDialogOpen = look !== null && !busy && myTurn && state.turn.stage.type === "awaitingTaxChoice";
+  // Income Tax is asked about on its card.
+  const taxDialogOpen = !busy && myTurn && state.turn.stage.type === "awaitingTaxChoice";
   // Any player may bid, so the auction window stays up while a bid plays (its buttons wait).
   const auctionOpen = state.turn.stage.type === "auction";
   const onAct = useCallback((type: TurnActionType) => void act(type), [act]);
@@ -90,7 +105,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
 
   // The others see the card too while one decides. It must not hide what this screen has to tell its own player.
   const inTrouble = error !== null || removedNotice !== null || (game.connections !== undefined && (!connected || game.outOfStep === true));
-  const saleToWatch = look && !inTrouble ? watchedSale(state, me, busy) : null;
+  const saleToWatch = !inTrouble ? watchedSale(state, me, busy) : null;
 
   // The offer window: which waiting offer it shows, and whether its builder is changing it.
   const [offerWindow, setOfferWindow] = useState<{ offerId: number; changing: boolean } | null>(null);
@@ -104,6 +119,40 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   if (asked && !question) setAsked(null);
   const boardClear =
     !busy && !auctionOpen && !buyDialogOpen && !taxDialogOpen && card === null && van === null && detailsTile === null && !tradeOpen && !openOffer && !question;
+
+  // A window this player must look at closes the sheet over it (a drawn card only shows, so it doesn't).
+  const needsMe = auctionOpen || buyDialogOpen || taxDialogOpen || detailsTile !== null || tradeOpen || openOffer !== undefined || question !== null;
+  useEffect(() => {
+    if (needsMe) setSheet(null);
+  }, [needsMe]);
+  // What was there when the chat and the trades were last looked at: anything else gets a dot.
+  const chatCount = game.chat?.messages.length ?? 0;
+  const tradeNews = [...view.offers.map((offer) => offer.id), ...news].join("|");
+  const [seenChat, setSeenChat] = useState(chatCount);
+  const [seenTrades, setSeenTrades] = useState(tradeNews);
+  if (sheet?.kind === "chat" && seenChat !== chatCount) setSeenChat(chatCount);
+  if (sheet?.kind === "trade" && seenTrades !== tradeNews) setSeenTrades(tradeNews);
+  // Online, the phone buzzes when the game waits for this player; and the screen stays on while it plays.
+  const [vibration, setVibration] = useState(vibrationOn);
+  useBuzzWhen(phone && me !== null && myTurn && !busy && state.status === "playing", YOUR_TURN_BUZZ);
+  useScreenAwake(phone && state.status === "playing");
+  // A phone has no End turn: once the player's turn has nothing left to do, it passes by itself after a moment.
+  // It waits while they look at a card or a sheet (to build or trade first) and while they owe (End turn waits for the debt).
+  const passTurn =
+    phone &&
+    myTurn &&
+    boardClear &&
+    sheet === null &&
+    state.status === "playing" &&
+    available.includes("endTurn") &&
+    !available.includes("roll") &&
+    game.outOfStep !== true &&
+    (game.connections === undefined || connected);
+  useEffect(() => {
+    if (!passTurn) return;
+    const timer = setTimeout(() => onAct("endTurn"), PASS_TURN_MS);
+    return () => clearTimeout(timer);
+  }, [passTurn, state, onAct]);
 
   // Online, the others are told which offer this player has open, so its sender sees it is being read.
   const openOfferId = openOffer?.id ?? null;
@@ -140,6 +189,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
       // Online, the sender sees when the player it is made to has it open.
       isBeingRead={(offer) => me !== null && me === offer.from && looking?.[offer.to] === offer.id}
       onWithdraw={(offerId, fromId) => void act({ type: "cancelTrade", offerId }, fromId)}
+      inSheet={phone}
     />
   );
 
@@ -155,208 +205,338 @@ export function GameScreen({ game }: { game: GamePlaying }) {
     );
   }
 
+  const connectedOrLocal = game.connections === undefined || connected;
+  const colorOf = (id: PlayerId) => view.players.find((p) => p.id === id)?.color;
+  const board = (
+    <Board
+      players={view.players}
+      currentPlayerId={current?.id}
+      properties={view.properties}
+      onTileClick={setDetailsTile}
+      van={van}
+      travel={game.travel}
+      newSets={newSets}
+      effects={effects}
+    >
+      {current && (
+        <p className="turn" aria-live="polite">
+          {/* A new one each turn, so a theme's figure moves when the turn passes. */}
+          <TurnFigure key={current.id} color={current.color} />
+          <strong>{turnHeading(view, me)}</strong>
+        </p>
+      )}
+
+      {/* On a phone a tap on the dice rolls them. */}
+      <Dice dice={dice} tumble={tumble} onTap={phone && boardClear && !game.outOfStep && connectedOrLocal && available.includes("roll") ? () => onAct("roll") : undefined} />
+
+      <ActionBar
+        state={state}
+        available={available}
+        busy={busy}
+        rolling={rolling}
+        readingCard={card !== null}
+        policeComing={van !== null}
+        dialogOpen={buyDialogOpen || taxDialogOpen || auctionOpen || card !== null || detailsTile !== null || tradeOpen || openOffer !== undefined || question !== null}
+        color={current?.color}
+        onAct={onAct}
+        onBlocked={onBlocked}
+        nudge={nudge}
+        onShowResults={() => setLookingAtBoard(false)}
+        waiting={myTurn ? null : waitingLine(view, me)}
+        offline={game.connections !== undefined && !connected}
+        phone={phone}
+      />
+
+      {game.connections && <ConnectionBanner outOfStep={game.outOfStep} />}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {removedNotice && <RemovedNotice reason={removedNotice} onWatch={() => setWatchingOn(true)} onLeave={leaveGame} />}
+
+      {saleToWatch !== null && <WatchedSale state={state} tileIndex={saleToWatch} />}
+
+      {buyDialogOpen && <BuyDialog state={state} available={available} onAct={onAct} />}
+
+      {taxDialogOpen && (
+        <TaxDialog state={state} available={available} offline={game.connections !== undefined && !connected} onAct={onAct} />
+      )}
+
+      {auctionOpen && (
+        <AuctionDialog
+          state={state}
+          me={me}
+          busy={busy}
+          countdownMs={AUCTION_MS}
+          onBid={(playerId, amount) => void act({ type: "bid", amount }, playerId)}
+        />
+      )}
+
+      {tradeOpen && (
+        <TradeDialog
+          state={state}
+          fromId={current.id}
+          initialPartnerId={tradeWith}
+          busy={busy}
+          onSend={(action) => {
+            setTradeWith(null);
+            void act(action);
+          }}
+          onClose={() => setTradeWith(null)}
+        />
+      )}
+
+      {openOffer && !offerWindow?.changing && (
+        <OfferDialog
+          key={openOffer.id}
+          state={state}
+          offer={openOffer}
+          me={me}
+          busy={busy}
+          escapeCloses={detailsTile === null}
+          onAnswer={(type, playerId) => {
+            closeOffer();
+            void act({ type, offerId: openOffer.id }, playerId);
+          }}
+          onChange={() => setOfferWindow({ offerId: openOffer.id, changing: true })}
+          onClose={closeOffer}
+        />
+      )}
+
+      {openOffer && offerWindow?.changing && (
+        <TradeDialog
+          key={openOffer.id}
+          state={state}
+          fromId={openOffer.to}
+          initialPartnerId={openOffer.from}
+          answering={openOffer}
+          escapeCloses={detailsTile === null}
+          busy={busy}
+          onSend={(action) => {
+            closeOffer();
+            void act(action, openOffer.to);
+          }}
+          onClose={() => setOfferWindow({ offerId: openOffer.id, changing: false })}
+        />
+      )}
+
+      {card && (
+        <CardPopup card={card} view={view} autoMs={CARD_MS} />
+      )}
+
+      {detailsTile !== null && (
+        <TileDetails
+          tileIndex={detailsTile}
+          view={view}
+          onClose={() => setDetailsTile(null)}
+          actingPlayerId={myTurn ? current?.id : undefined}
+          busy={busy}
+          onAct={onTileAct}
+        />
+      )}
+
+      {/* Last, so it lies over any other window. */}
+      {asked && question && (
+        <QuestionDialog
+          question={question}
+          busy={busy && asked.about === "bankruptcy"}
+          onClose={() => setAsked(null)}
+          onGo={() => {
+            setAsked(null);
+            if (asked.about === "bankruptcy") onAct("declareBankruptcy");
+            else leaveGame();
+          }}
+        />
+      )}
+
+    </Board>
+  );
+
+  const menu = (
+    <GameMenu
+      state={state}
+      view={view}
+      me={me}
+      busy={busy}
+      watching={game.watching}
+      // Online the name stands over the chat.
+      title={!game.chat && !phone ? TITLE : undefined}
+      seed={seed}
+      sound={sound}
+      onSound={() => {
+        setSoundOn(!sound);
+        if (sound) voicePlayer.clear();
+        setSound(!sound);
+      }}
+      onAsk={setAsked}
+      onBlocked={onBlocked}
+      onLeave={leaveGame}
+    />
+  );
+  const players = (
+    <PlayerPanel
+      view={view}
+      trade={myTurn ? { enabled: canTrade, onOpen: openBuilder } : undefined}
+      nudge={nudge}
+      connections={game.connections}
+      me={me}
+    />
+  );
+  // The game log is kept (and saved) but shown only on the results page.
+  const properties = current && (
+    <PropertiesPanel view={view} player={current} isMe={me === current.id} mine={actsAs(me, current.id)} busy={busy} newSets={newSets} onTileClick={setDetailsTile} />
+  );
+
+  if (phone) {
+    // On one screen "mine" is whoever's turn it is; online, this screen's own player.
+    const mine = (me !== null ? view.players.find((p) => p.id === me) : undefined) ?? current;
+    const shown = sheet?.kind === "properties" ? view.players.find((p) => p.id === sheet.playerId) : undefined;
+    const close = () => setSheet(null);
+    const others = view.players.filter((p) => !p.bankrupt && p.id !== current?.id);
+    return (
+      <main className={`app game game--phone ${game.chat ? "game--chat" : ""}`}>
+        <header className="phone-top">
+          <button type="button" className="phone-round" aria-label="Menu" onClick={() => setSheet({ kind: "menu" })}>
+            <PhoneIcon name="menu" />
+          </button>
+          <h1 className="phone-top__title">{TITLE}</h1>
+          {game.chat ? (
+            <button type="button" className="phone-round" aria-label="Chat" onClick={() => setSheet({ kind: "chat" })}>
+              <PhoneIcon name="chat" />
+              {chatCount !== seenChat && <span className="phone-dot" role="img" aria-label="New messages" />}
+            </button>
+          ) : (
+            <span className="phone-round phone-round--empty" aria-hidden />
+          )}
+        </header>
+        <PlayerRow view={view} me={me} onOpen={(playerId) => setSheet({ kind: "properties", playerId })} />
+        {/* The board takes the room left between the players and the news, whatever size the text is. */}
+        <div className="phone-stage">{board}</div>
+        <NewsLine log={game.log} view={view} />
+        <nav className="phone-bar" aria-label="Game">
+          {mine && (
+            <button type="button" className="phone-bar__button" onClick={() => setSheet({ kind: "properties", playerId: mine.id })}>
+              <PhoneIcon name="properties" />
+              Properties
+            </button>
+          )}
+          <button type="button" className="phone-bar__button" onClick={() => setSheet({ kind: "trade" })}>
+            <PhoneIcon name="trade" />
+            Trade
+            {view.offers.length > 0 ? (
+              <span className="phone-count">{view.offers.length}</span>
+            ) : (
+              tradeNews !== seenTrades && tradeNews !== "" && <span className="phone-dot" role="img" aria-label="New" />
+            )}
+          </button>
+          <button type="button" className="phone-bar__button" onClick={() => setSheet({ kind: "history" })}>
+            <PhoneIcon name="history" />
+            History
+          </button>
+        </nav>
+
+        {sheet?.kind === "properties" && shown && (
+          <Sheet title={me === shown.id ? "Your properties" : `${shown.name}’s properties`} onClose={close}>
+            <div className="sheet__players" role="group" aria-label="Whose properties">
+              {view.players.map((player) => (
+                <button
+                  key={player.id}
+                  type="button"
+                  className="sheet__player"
+                  aria-pressed={player.id === shown.id}
+                  aria-label={player.name}
+                  style={{ "--player-color": player.color } as CSSProperties}
+                  onClick={() => setSheet({ kind: "properties", playerId: player.id })}
+                >
+                  <PlayerPortrait look={look} color={player.color} />
+                </button>
+              ))}
+            </div>
+            <PropertiesPanel view={view} player={shown} isMe={me === shown.id} mine={actsAs(me, shown.id)} busy={busy} newSets={newSets} onTileClick={setDetailsTile} />
+          </Sheet>
+        )}
+        {sheet?.kind === "trade" && (
+          <Sheet title="Trade" onClose={close}>
+            {myTurn && current && (
+              <div className="sheet__section">
+                <h3 className="sheet__heading">Offer a trade to</h3>
+                <div className="sheet__partners">
+                  {others.map((player) => (
+                    <button
+                      key={player.id}
+                      type="button"
+                      className="sheet__partner"
+                      disabled={!canTrade}
+                      style={{ "--player-color": player.color } as CSSProperties}
+                      onClick={() => openBuilder(player.id)}
+                    >
+                      <PlayerPortrait look={look} color={player.color} />
+                      {player.name}
+                    </button>
+                  ))}
+                </div>
+                {!canTrade && <p className="sheet__note">You can offer a trade before you roll or at the end of your turn.</p>}
+              </div>
+            )}
+            {offersPanel}
+          </Sheet>
+        )}
+        {sheet?.kind === "history" && (
+          <Sheet title="History" onClose={close}>
+            <GameLog log={game.log} />
+          </Sheet>
+        )}
+        {sheet?.kind === "chat" && game.chat && (
+          <Sheet title="Chat" onClose={close}>
+            <ChatPanel chat={game.chat} colorOf={colorOf} drawn />
+          </Sheet>
+        )}
+        {sheet?.kind === "menu" && (
+          <Sheet title="Menu" onClose={close}>
+            {menu}
+            <div className="sheet__switches">
+              {canVibrate() && (
+                <button
+                  type="button"
+                  className="sheet__switch"
+                  aria-pressed={vibration}
+                  onClick={() => {
+                    setVibrationOn(!vibration);
+                    setVibration(!vibration);
+                  }}
+                >
+                  {vibration ? "Vibration on" : "Vibration off"}
+                </button>
+              )}
+              {canFillScreen() && (
+                <button type="button" className="sheet__switch" onClick={toggleFillScreen}>
+                  Full screen
+                </button>
+              )}
+            </div>
+          </Sheet>
+        )}
+      </main>
+    );
+  }
+
   return (
     <main className={`app game ${game.chat ? "game--chat" : ""}`}>
       {/* Online: the chat stands to the left of the board, not on it. */}
       {game.chat && (
         <aside className="chat-column">
-          {look && <h1 className="game-menu__title">{TITLE}</h1>}
-          <ChatPanel
-            chat={game.chat}
-            colorOf={(id) => view.players.find((p) => p.id === id)?.color}
-            drawn={look !== null}
-            title={look ? "Chat" : undefined}
-          />
+          <h1 className="game-menu__title">{TITLE}</h1>
+          <ChatPanel chat={game.chat} colorOf={colorOf} drawn title="Chat" />
         </aside>
       )}
-      <Board
-        players={view.players}
-        currentPlayerId={current?.id}
-        properties={view.properties}
-        onTileClick={setDetailsTile}
-        van={van}
-        travel={game.travel}
-        newSets={newSets}
-        effects={effects}
-      >
-        {!look && <h1 className="board__title">{TITLE}</h1>}
-
-        {current && (
-          <p className="turn" aria-live="polite">
-            {/* A new one each turn, so a theme's figure moves when the turn passes. */}
-            {look ? <TurnFigure key={current.id} color={current.color} /> : <PlayerToken color={current.color} className="turn__dot" />}
-            <strong>{turnHeading(view, me)}</strong>
-          </p>
-        )}
-
-        <Dice dice={dice} tumble={tumble} />
-
-        <ActionBar
-          state={state}
-          available={available}
-          busy={busy}
-          rolling={rolling}
-          readingCard={card !== null}
-          policeComing={van !== null}
-          dialogOpen={buyDialogOpen || taxDialogOpen || auctionOpen || card !== null || detailsTile !== null || tradeOpen || openOffer !== undefined || question !== null}
-          color={current?.color}
-          onAct={onAct}
-          onBlocked={onBlocked}
-          nudge={nudge}
-          onShowResults={() => setLookingAtBoard(false)}
-          waiting={myTurn ? null : waitingLine(view, me)}
-          offline={game.connections !== undefined && !connected}
-        />
-
-        {game.connections && <ConnectionBanner outOfStep={game.outOfStep} />}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        {removedNotice && <RemovedNotice reason={removedNotice} onWatch={() => setWatchingOn(true)} onLeave={leaveGame} />}
-
-        {saleToWatch !== null && <WatchedSale state={state} tileIndex={saleToWatch} />}
-
-        {buyDialogOpen && <BuyDialog state={state} available={available} onAct={onAct} />}
-
-        {taxDialogOpen && (
-          <TaxDialog state={state} available={available} offline={game.connections !== undefined && !connected} onAct={onAct} />
-        )}
-
-        {auctionOpen && (
-          <AuctionDialog
-            state={state}
-            me={me}
-            busy={busy}
-            countdownMs={AUCTION_MS}
-            onBid={(playerId, amount) => void act({ type: "bid", amount }, playerId)}
-          />
-        )}
-
-        {tradeOpen && (
-          <TradeDialog
-            state={state}
-            fromId={current.id}
-            initialPartnerId={tradeWith}
-            busy={busy}
-            onSend={(action) => {
-              setTradeWith(null);
-              void act(action);
-            }}
-            onClose={() => setTradeWith(null)}
-          />
-        )}
-
-        {openOffer && !offerWindow?.changing && (
-          <OfferDialog
-            key={openOffer.id}
-            state={state}
-            offer={openOffer}
-            me={me}
-            busy={busy}
-            escapeCloses={detailsTile === null}
-            onAnswer={(type, playerId) => {
-              closeOffer();
-              void act({ type, offerId: openOffer.id }, playerId);
-            }}
-            onChange={() => setOfferWindow({ offerId: openOffer.id, changing: true })}
-            onClose={closeOffer}
-          />
-        )}
-
-        {openOffer && offerWindow?.changing && (
-          <TradeDialog
-            key={openOffer.id}
-            state={state}
-            fromId={openOffer.to}
-            initialPartnerId={openOffer.from}
-            answering={openOffer}
-            escapeCloses={detailsTile === null}
-            busy={busy}
-            onSend={(action) => {
-              closeOffer();
-              void act(action, openOffer.to);
-            }}
-            onClose={() => setOfferWindow({ offerId: openOffer.id, changing: false })}
-          />
-        )}
-
-        {card && (
-          <CardPopup card={card} view={view} autoMs={CARD_MS} />
-        )}
-
-        {detailsTile !== null && (
-          <TileDetails
-            tileIndex={detailsTile}
-            view={view}
-            onClose={() => setDetailsTile(null)}
-            actingPlayerId={myTurn ? current?.id : undefined}
-            busy={busy}
-            onAct={onTileAct}
-          />
-        )}
-
-        {/* Last, so it lies over any other window. */}
-        {asked && question && (
-          <QuestionDialog
-            question={question}
-            busy={busy && asked.about === "bankruptcy"}
-            onClose={() => setAsked(null)}
-            onGo={() => {
-              setAsked(null);
-              if (asked.about === "bankruptcy") onAct("declareBankruptcy");
-              else leaveGame();
-            }}
-          />
-        )}
-
-        {!look && (
-          <p className="footer">
-            <span className={`status ${connected ? "status--ok" : "status--bad"}`}>● Server {connected ? "connected" : "disconnected"}</span>
-            {seed !== null && (
-              <span className="seed" title="Add ?seed=… to the address to replay this game">
-                Seed {seed}
-              </span>
-            )}
-          </p>
-        )}
-      </Board>
+      {board}
       <aside className="side">
-        <GameMenu
-          state={state}
-          view={view}
-          me={me}
-          busy={busy}
-          watching={game.watching}
-          // Online the name stands over the chat.
-          title={look && !game.chat ? TITLE : undefined}
-          seed={seed}
-          sound={sound}
-          onSound={() => {
-            setSoundOn(!sound);
-            if (sound) voicePlayer.clear();
-            setSound(!sound);
-          }}
-          onAsk={setAsked}
-          onBlocked={onBlocked}
-          onLeave={leaveGame}
-        />
-        {/* A frame of its own in a theme with pictures; General lets its panels stand on the page. */}
+        {menu}
         <div className="side__frame">
-          <PlayerPanel
-            view={view}
-            trade={myTurn ? { enabled: canTrade, onOpen: openBuilder } : undefined}
-            nudge={nudge}
-            connections={game.connections}
-            me={me}
-          />
-          {!look && offersPanel}
-          {/* The game log is kept (and saved) but shown only on the results page. */}
-          {current && (
-            <PropertiesPanel view={view} player={current} isMe={me === current.id} mine={actsAs(me, current.id)} busy={busy} newSets={newSets} onTileClick={setDetailsTile} />
-          )}
-          {look && offersPanel}
+          {players}
+          {properties}
+          {offersPanel}
         </div>
       </aside>
     </main>

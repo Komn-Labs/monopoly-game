@@ -8,8 +8,10 @@ characters, and a city of little 3D houses. It **never changes the rules**. Boar
 tiles keep their look; only the pieces, houses and hotels standing on them change.
 
 **It is a theme, not a replacement** (the owner, 16 December 2026). The look the
-game had before stays as the theme **General**, the default. The host picks one in
-the waiting room, or the players do on the one-screen setup page.
+game had before stayed as the theme **General**, the default, until **22 December
+2026, when the owner had General removed**: Model city is now the only theme and
+the default, and new themes come later. What this page says about General is
+history.
 
 **Design:** <https://claude.ai/artifact/QUWvhDTTmFSadpP7URuZ1N> (private to the
 owner until shared). The parts marked "1 Model city" are the approved ones. Each
@@ -141,11 +143,12 @@ while.
 
 **What waits for this phase**
 
-- **8.4 Phones** changes the same pages and the same `styles.css`. Done first, it
-  would have to be done again. It starts after 11.9. The design has no phone
-  pages yet, so 8.4 needs those drawn first.
-- **8.5 Accessibility** and **8.6 Speed** check the finished pages, so they come
-  after it too.
+- **8.4 Phones** was done first after all (22 December 2026, the owner's request
+  and pictures): a phone always shows Model city, in a layout of its own
+  (`themes/city/phone.css`, ROADMAP 8.4). The steps left here must keep it
+  working: `npm run check:browser -- --phone`.
+- **8.5 Accessibility** checks the finished pages, so it comes after it too.
+  (8.6 Speed moved into 13.7, docs/MOBILE.md.)
 - **10.3 Themes on the screen** also follows 11.9, through 8.4. It gets smaller,
   because the new styles use CSS variables from the start (11.1).
 - **10.1, 10.2 and 10.5** don't touch these files and can go on now.
@@ -260,7 +263,7 @@ waiting room and the invite page, the row "New lobby, 16 December" replaces thes
 - Remove styles no theme uses any more. General's pieces, houses and styles stay.
 - Compare every page with the design, side by side.
 - Play a whole game on one screen and one online with four players.
-- Measure how much the page loads, and note it in 8.6. Scenes load when a card
+- Measure how much the page loads, and note it in 13.7 (docs/MOBILE.md). Scenes load when a card
   needs them, not all at the start.
 
 ## 4. For every step

@@ -97,26 +97,21 @@ describe("the offer window", () => {
     <OfferDialog state={state} offer={offer} me={me} busy={false} onAnswer={() => {}} onChange={() => {}} onClose={() => {}} />
   );
 
-  it("on one screen shows both players' buttons, each naming its player", () => {
-    expect(buttons(window(null))).toEqual([
-      "Bob: Accept",
-      "Bob: Change offer",
-      "Bob: Decline",
-      "Ann: cancel this offer",
-      "Close, answer later",
-    ]);
+  // The first button is the window's ✕ in the corner.
+  it("on one screen shows both players' buttons", () => {
+    expect(buttons(window(null))).toEqual(["", "Decline", "Change offer", "Accept", "Ann: cancel this offer", "Answer later"]);
   });
 
   it("for the player it is made to: accept, change or decline, not cancel", () => {
-    expect(buttons(window("b"))).toEqual(["Accept", "Change offer", "Decline", "Close, answer later"]);
+    expect(buttons(window("b"))).toEqual(["", "Decline", "Change offer", "Accept", "Answer later"]);
   });
 
   it("for the player who made it: only cancel", () => {
-    expect(buttons(window("a"))).toEqual(["Cancel this offer", "Close, answer later"]);
+    expect(buttons(window("a"))).toEqual(["", "Cancel this offer", "Close"]);
   });
 
   it("for anyone else: nothing to press but close", () => {
-    expect(buttons(window("c"))).toEqual(["Close, answer later"]);
+    expect(buttons(window("c"))).toEqual(["", "Close"]);
   });
 
   it("in the waiting list, only the sender can withdraw it", () => {
@@ -129,6 +124,7 @@ describe("the offer window", () => {
         onOpen={() => {}}
         canWithdraw={(o) => me === null || me === o.from}
         onWithdraw={() => {}}
+        inSheet
       />
     );
     expect(buttons(list(null))).toEqual(["Open", "Withdraw"]);
@@ -151,6 +147,7 @@ describe("an offer being read", () => {
         onOpen={() => {}}
         isBeingRead={() => beingRead}
         onWithdraw={() => {}}
+        inSheet
       />,
     );
 
@@ -181,13 +178,13 @@ describe("the auction window", () => {
 
   it("on one screen bids for the next in line, who can pass the bid on", () => {
     const html = text(window(null));
-    expect(html).toContain("Bob ’s bid");
+    expect(html).toMatch(/Bob’s\s+bid/);
     expect(buttons(window(null))).toContain("Pass ›");
   });
 
   it("online bids only as the screen's own player, with no Pass", () => {
     const html = text(window("c"));
-    expect(html).toContain("Cal ’s bid");
+    expect(html).toMatch(/Your\s+bid/);
     expect(buttons(window("c"))).not.toContain("Pass ›");
   });
 });

@@ -2,8 +2,7 @@
  * The loading page's panel: what is being waited for, how far it has got, and
  * something to do meanwhile.
  *
- *   - A street of ten lots is the progress bar: each lot is bought (General) or
- *     gets a house (Model city) as the wait goes on. It keeps moving, and fills
+ *   - A street of ten lots is the progress bar: each lot gets a house as the wait goes on. It keeps moving, and fills
  *     when the wait is over (waitProgress.ts).
  *   - The steps, in the theme's words, with the one going on now; the time
  *     waited and what to expect; a tip about the rules.
@@ -34,7 +33,6 @@ function useElapsed(since?: number): number {
 }
 
 const TITLES: Record<ThemeId, Record<WaitKind, string>> = {
-  general: { server: "Waking up the game server", rejoin: "Getting back to your game" },
   city: { server: "The city is waking up", rejoin: "Getting back to your game" },
 };
 

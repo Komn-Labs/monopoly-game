@@ -5,19 +5,14 @@ import type { Heading } from "../game/policeVan.js";
 import { tilePlacement } from "./layout.js";
 import { HotelIcon, HouseIcon } from "./BuildingIcons.js";
 import { PoliceVan } from "./PoliceVan.js";
-import { RobberIcon } from "./RobberIcon.js";
-import { PlayerToken } from "./PlayerToken.js";
 import { TileGlyph } from "./TileIcons.js";
-import { useLook, useSetColors } from "../themes/ThemeRoot.js";
-import { propertyStatus, tileCaption, tileIcon } from "./theme.js";
+import { useSetColors } from "../themes/ThemeRoot.js";
+import { propertyStatus, tileCaption } from "./theme.js";
 
 interface TileProps {
   tile: TileData;
-  /** Players standing on this tile. */
+  /** Players standing on this tile (their pieces are drawn over the board, Pieces.tsx): only for its label. */
   players: Player[];
-  /** False when the pieces are drawn over the board instead (Pieces.tsx). */
-  showTokens?: boolean;
-  currentPlayerId?: string;
   /** The player who owns this tile, if anyone. */
   owner?: Player;
   /** Its buildings and mortgage, for ownable tiles. */
@@ -32,11 +27,9 @@ interface TileProps {
   effect?: { id: number; how: TileEffectKind };
 }
 
-export function Tile({ tile, players, showTokens = true, currentPlayerId, owner, property, onClick, van, newSet = false, effect }: TileProps) {
-  const look = useLook();
+export function Tile({ tile, players, owner, property, onClick, van, newSet = false, effect }: TileProps) {
   const setColors = useSetColors();
   const { row, col, side } = tilePlacement(tile.index);
-  const icon = tileIcon(tile);
   const mortgaged = property?.mortgaged ?? false;
   const caption = mortgaged ? "Mortgaged" : tileCaption(tile);
   const buildings = property?.buildings ?? 0;
@@ -53,15 +46,6 @@ export function Tile({ tile, players, showTokens = true, currentPlayerId, owner,
   const button = onClick
     ? { role: "button", tabIndex: 0, "aria-label": label, onClick: () => onClick(tile.index), onKeyDown }
     : {};
-  const tokens = (list: Player[]) =>
-    (showTokens ? list : []).map((p) => (
-      <PlayerToken
-        key={p.id}
-        color={p.color}
-        name={p.name}
-        className={`token ${p.id === currentPlayerId ? "token--current" : ""}`}
-      />
-    ));
 
   return (
     <div
@@ -72,15 +56,13 @@ export function Tile({ tile, players, showTokens = true, currentPlayerId, owner,
       {...button}
     >
       {tile.type === "jail" ? (
-        // Prisoners sit behind bars in the cell; visitors stand outside it.
+        // Prisoners stand behind bars in the cell; visitors outside it (Pieces.tsx).
         <div className="jail">
           <div className="jail__cell">
-            <div className="jail__inmates">{tokens(players.filter((p) => p.inJail))}</div>
             <span className="jail__bars" aria-hidden />
             <span className="jail__name">Jail</span>
           </div>
           <span className="jail__visiting">Just visiting</span>
-          <div className="jail__visitors">{tokens(players.filter((p) => !p.inJail))}</div>
         </div>
       ) : (
         <>
@@ -98,12 +80,11 @@ export function Tile({ tile, players, showTokens = true, currentPlayerId, owner,
             </div>
           )}
           <div className="tile__body">
-            {/* A theme with icons has one for every tile, the places too. */}
-            {tile.type === "goToJail" && !look ? <RobberIcon /> : (icon || look) && <TileGlyph tile={tile} className="tile__icon" />}
+            {/* Every tile has an icon, the places too. */}
+            <TileGlyph tile={tile} className="tile__icon" />
             <span className="tile__name">{tile.name}</span>
             {caption && <span className={`tile__caption ${mortgaged ? "tile__caption--mortgaged" : ""}`}>{caption}</span>}
           </div>
-          {showTokens && players.length > 0 && <div className="tile__tokens">{tokens(players)}</div>}
         </>
       )}
       {owner && <span className="tile__owner" style={{ background: owner.color }} aria-hidden />}

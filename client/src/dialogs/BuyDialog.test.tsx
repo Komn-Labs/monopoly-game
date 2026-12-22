@@ -74,14 +74,4 @@ describe("the card the other players see", () => {
     expect(buttons(html)).toEqual([]);
     expect(html).not.toMatch(/autofocus/i);
   });
-
-  it("isn't shown in General", () => {
-    expect(watched("general")).toBe("");
-  });
-});
-
-it("General keeps its own card, with the buttons under it", () => {
-  const html = draw(landed("Honey Way"), "general");
-  expect(html).not.toContain("place-card");
-  expect(buttons(html)).toEqual(["Buy for $270", "🔨 Auction it"]);
 });

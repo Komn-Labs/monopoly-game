@@ -2,15 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Board Game</title>
-    <script>
-      // The look of the loader below: the theme of the last game in this browser (loading/lastLook.ts).
-      try {
-        if (localStorage.getItem("boardGame.lastTheme") === "city") document.documentElement.classList.add("boot-city");
-      } catch (e) {}
-    </script>
     <style>
       /*
        * Shown from the first moment, before the scripts arrive (they replace it):
@@ -20,10 +14,10 @@
         margin: 0;
       }
       .boot {
-        --page: #1c1f2e;
-        --ink: #eef1f6;
-        --tile: #2c3145;
-        --token: #ef4444;
+        --page: #120a1a;
+        --ink: #f6ead8;
+        --tile: #3a2745;
+        --token: #c8172b;
         min-height: 100vh;
         margin: 0;
         display: flex;
@@ -34,12 +28,6 @@
         font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
         color: var(--ink);
         background: var(--page);
-      }
-      .boot-city .boot {
-        --page: #120a1a;
-        --ink: #f6ead8;
-        --tile: #3a2745;
-        --token: #c8172b;
       }
       .boot__board {
         position: relative;

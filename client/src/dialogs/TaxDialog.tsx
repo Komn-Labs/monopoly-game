@@ -14,7 +14,7 @@ interface TaxDialogProps {
 }
 
 /**
- * Income Tax, in a theme with pictures: one card with both ways to pay on it.
+ * Income Tax: one card with both ways to pay on it.
  * It never says what the percent comes to, or how that is worked out (the
  * owner, 20 December 2026): the player judges from what they remember.
  */

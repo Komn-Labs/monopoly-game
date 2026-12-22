@@ -22,7 +22,7 @@ const room = {
   code: "ABCD",
   hostId: "a",
   maxPlayers: 4,
-  settings: { startingCash: 1500, auctions: true, doubleRentOnFullSet: true, holidayPot: false, collectRentInJail: true, themeId: "general" },
+  settings: { startingCash: 1500, auctions: true, doubleRentOnFullSet: true, holidayPot: false, collectRentInJail: true, themeId: "city" },
   away: [],
   seats: ["a", "b", "c"].map((id) => ({ id, name: id, color: "" })),
 } as unknown as Room;

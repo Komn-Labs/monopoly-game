@@ -1,6 +1,6 @@
 import type { ColorGroup } from "@game/shared";
 
-/** The sets' colours in this theme, deeper than General's, for cream tiles and gold cards. */
+/** The sets' colours in this theme, deep, for cream tiles and gold cards. */
 export const SET_COLORS: Record<ColorGroup, string> = {
   brown: "#8a430f",
   lightBlue: "#35b5ea",

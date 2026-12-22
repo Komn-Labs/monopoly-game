@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { BOARD, HOTEL, tileNamed } from "@game/shared";
-import { propertyStatus, tileCaption, tileIcon } from "./theme.js";
+import { propertyStatus, tileCaption } from "./theme.js";
 
-describe("tile icons and captions", () => {
+describe("tile captions", () => {
   const tile = (name: string) => BOARD[tileNamed(name)]!;
 
   it("tells the two taxes apart", () => {
-    expect(tileIcon(tile("Income Tax"))).not.toBe(tileIcon(tile("Luxury Tax")));
     expect(tileCaption(tile("Income Tax"))).toBe("$200 or 10%");
     expect(tileCaption(tile("Luxury Tax"))).toBe("Pay $100");
   });

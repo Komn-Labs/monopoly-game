@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { availableActions, createGame, isTurnActionType, tileNamed, type GameState } from "@game/shared";
-import { actionLabel, blockedByDebt, jailAttempt, jailPrompt, nextStep, shortcutAction, taxInfoLines } from "./actionLabels.js";
+import { actionLabel, blockedByDebt, jailAttempt, jailPrompt, nextStep, shortcutAction } from "./actionLabels.js";
 
 const game = createGame({
   players: [
@@ -91,11 +91,6 @@ describe("nextStep", () => {
     expect(nextStep(onTax(2500))).toBe(line);
     expect(actionLabel("payTaxFlat", onTax(480))).toBe("Pay $200");
     expect(actionLabel("payTaxPercent", onTax(480))).toBe("Pay 10% of income");
-    const info = taxInfoLines(200, 10).map((l) => l.text);
-    expect(info[0]).toBe("10% of all the money you received since the end of your last turn.");
-    expect(info.at(-1)).toBe("10% costs less than $200 if you received less than $2,000.");
-    expect(info.join(" ")).toContain("starting money");
-    expect(info.join(" ")).not.toContain("$480");
   });
 
   it("says a player on holiday misses their next turn", () => {

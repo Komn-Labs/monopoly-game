@@ -26,7 +26,7 @@ describe("the dice", () => {
   });
 
   it("are cubes while rolling, and don't say the number until they stop", () => {
-    const tumble = randomTumble([2, 3], [4, 6], THROWS.general, sequence(1));
+    const tumble = randomTumble([2, 3], [4, 6], THROWS.city, sequence(1));
     const html = renderToStaticMarkup(<Dice dice={[4, 6]} tumble={tumble} />);
     expect(count(html, "die--rolling")).toBe(2);
     expect(count(html, "die__face ")).toBe(12);
@@ -47,8 +47,8 @@ describe("the dice", () => {
 });
 
 describe("the roll a die shows", () => {
-  const [roll] = randomTumble([2, 3], [4, 6], THROWS.general, sequence(3));
-  const [next] = randomTumble([4, 6], [1, 1], THROWS.general, sequence(4));
+  const [roll] = randomTumble([2, 3], [4, 6], THROWS.city, sequence(3));
+  const [next] = randomTumble([4, 6], [1, 1], THROWS.city, sequence(4));
 
   it("is the one it is told of, and goes on to its end if the game moves on first", () => {
     expect(rollToShow(undefined, undefined, 4)).toBeUndefined();

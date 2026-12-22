@@ -10,9 +10,12 @@ every board.
 
 ## 1. Decided
 
-- **General** is the look the game had from the start, and the default.
-- **Model city** has 3D characters, houses and picture cards, with General's tile
-  names and cards. Its plan is [MODEL-CITY.md](MODEL-CITY.md) (Phase 11).
+- **General**, the look the game had from the start, **was removed on 22 December
+  2026** (the owner: new themes come later). The tables below still call the
+  game's own tile names and cards "General".
+- **Model city** has 3D characters, houses and picture cards, with the game's own
+  tile names and cards. It is the only theme now, and the default. Its plan is
+  [MODEL-CITY.md](MODEL-CITY.md) (Phase 11).
 - **Last Encore** is a rock world tour, with its own names and cards too.
 - **The host chooses** the theme for a room. On one screen it is chosen on the
   setup screen.
@@ -26,7 +29,7 @@ every board.
 | Who | GitHub | Owns |
 | --- | --- | --- |
 | Gaya | `RanaweeraYHGR` | The engine part; agrees the design |
-| Ravimal | `RavimalRanathunga` | Phones (8.4), then the screen part and the theme picker |
+| Ravimal | `RavimalRanathunga` | Phase 13, mobile ([docs/MOBILE.md](MOBILE.md)); no Phase 10 steps since 22 December 2026 |
 | Prabashana | *username needed* | The whole Last Encore theme: design, words, board, dice, pieces, icons |
 
 ## 3. What a theme holds
@@ -153,7 +156,8 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 
 **To add a look:**
 
-1. Add its id and name to `THEMES`. It is then in the picker, and the server accepts it.
+1. Add its id and name to `THEMES`. The server then accepts it, and with two
+   themes the pickers show again (setup page and waiting room).
 2. Make `client/src/themes/<id>/look.tsx`, a `Look` (`client/src/themes/look.ts` says
    which pictures it needs), and add it to `LOOKS`.
    Draw its small icon for the waiting room in `ICONS` (`client/src/screens/RoomTheme.tsx`).
@@ -164,19 +168,27 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 
 - The words are in `shared/` because the engine's own messages name tiles ("To
   build on …"). No rule reads a name.
-- General has no `Look` (null): the components draw it themselves.
+- Every theme has a `Look`; `useLook()` gives Model city's outside any theme.
+- A game saved in a theme that no longer exists (General) goes on in the default
+  one (`knownTheme`).
 - The pages before an online game (home, invite, waiting room) look the same for
   everyone, in the Model city look. The theme changes only the game.
+- **On a phone a game is always drawn in Model city** (8.4, the owner's choice of
+  22 December 2026), whichever theme the game has: `useScreenTheme` in
+  `client/src/game/usePhoneLayout.ts`. The phone layout (players along the top,
+  the board, the latest news, a bar of buttons whose sheets slide up, tap the dice
+  to roll) is `client/src/themes/city/phone.css` and `client/src/panels/PhoneParts.tsx`.
+  A new look need not draw a phone screen.
 - Colours in `styles.css` become CSS variables in 10.3, so a theme only sets their
   values. Until then a theme's style sheet overrides the rules it changes.
-- Cards find their target tile by its General name today (`tileNamed`); this
-  keeps working, since General stays.
+- Cards find their target tile by the game's own name today (`tileNamed`); a
+  theme's names only change what the screen shows.
 
 ## 8. Steps and who does them
 
 The steps, with what to build and when each is done, are Phase 10 in
 [ROADMAP.md](../ROADMAP.md); tick them there. Each has a GitHub issue with the
-full task list, under [#109](https://github.com/RanaweeraYHGR/monopoly-game/issues/109).
+full task list, under [#109](https://github.com/Komn-Labs/monopoly-game/issues/109).
 
 **Sizes:** S = an evening or two · M = about a week
 
@@ -184,8 +196,8 @@ full task list, under [#109](https://github.com/RanaweeraYHGR/monopoly-game/issu
 | --- | --- | --- | --- | --- |
 | 10.1 Design sheet | #110 | Prabashana | S | now |
 | 10.2 Themes in the engine | #111 | Gaya | M | now; the setting is built, the words aren't |
-| 10.3 Themes on the screen | #112 | Ravimal | M | 8.4 and 10.2; pieces, houses, cards and the centre already come from the theme |
-| 10.4 Choosing a theme | #113 | Ravimal | S | the picker is built; left: the theme in the list of public rooms |
+| 10.3 Themes on the screen | #112 | Gaya | M | 10.2; pieces, houses, cards and the centre already come from the theme |
+| 10.4 Choosing a theme | #113 | Gaya | S | the picker is built; left: the theme in the list of public rooms |
 | 10.5 Last Encore: words | #114 | Prabashana | S | 10.1 and 10.2 |
 | 10.6 Last Encore: board | #115 | Prabashana | M | 10.1 and 10.3 |
 | 10.7 Last Encore: dice, pieces, icons | #116 | Prabashana | M | drawing after 10.1; adding to the game after 10.3 |

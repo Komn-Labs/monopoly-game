@@ -1,6 +1,6 @@
 /** A theme is only a look: which one a game uses never changes how it plays. */
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, GameSetupError, THEMES, createGame, isThemeId } from "./index.js";
+import { DEFAULT_SETTINGS, GameSetupError, THEMES, createGame, isThemeId, knownTheme } from "./index.js";
 import { playGame, standardPlans } from "./testing/gameCheck.js";
 
 const players = [
@@ -9,15 +9,21 @@ const players = [
 ];
 
 describe("themes", () => {
-  it("have their own ids and names, and General is the default", () => {
+  it("have their own ids and names, and Model city is the default", () => {
     expect(new Set(THEMES.map((t) => t.id)).size).toBe(THEMES.length);
     expect(new Set(THEMES.map((t) => t.name)).size).toBe(THEMES.length);
-    expect(DEFAULT_SETTINGS.themeId).toBe("general");
-    expect(createGame({ players }).settings.themeId).toBe("general");
+    expect(DEFAULT_SETTINGS.themeId).toBe("city");
+    expect(createGame({ players }).settings.themeId).toBe("city");
   });
 
-  it.each(["nope", "", 1, null, undefined])("%j is not a theme", (value) => {
+  it.each(["general", "nope", "", 1, null, undefined])("%j is not a theme", (value) => {
     expect(isThemeId(value)).toBe(false);
+  });
+
+  it("puts a game saved in a theme that no longer exists (General) in the default", () => {
+    expect(knownTheme("general")).toBe("city");
+    expect(knownTheme(undefined)).toBe("city");
+    for (const { id } of THEMES) expect(knownTheme(id)).toBe(id);
   });
 
   it("can't be one that doesn't exist", () => {

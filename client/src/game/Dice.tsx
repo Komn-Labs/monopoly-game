@@ -105,12 +105,20 @@ function Die({ value, tumble }: { value: number; tumble?: DieTumble }) {
   return <RollingDie tumble={roll} onStop={() => setStopped(roll)} />;
 }
 
-/** `tumble` is how they are moving, or null once the roll is over. */
-export function Dice({ dice, tumble }: { dice: DiceRoll; tumble: Tumble | null }) {
-  return (
-    <div className="dice">
+/** `tumble` is how they are moving, or null once the roll is over. `onTap`: on a phone, a tap on the dice rolls them. */
+export function Dice({ dice, tumble, onTap }: { dice: DiceRoll; tumble: Tumble | null; onTap?: () => void }) {
+  const both = (
+    <>
       <Die value={dice[0]} tumble={tumble?.[0]} />
       <Die value={dice[1]} tumble={tumble?.[1]} />
-    </div>
+    </>
   );
+  if (onTap) {
+    return (
+      <button type="button" className="dice dice--tap" aria-label="Roll the dice" onClick={onTap}>
+        {both}
+      </button>
+    );
+  }
+  return <div className="dice">{both}</div>;
 }
