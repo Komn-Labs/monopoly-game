@@ -4,8 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A multiplayer, browser-based property-trading board game (genre: dice, buying,
 rent, trading). Our own game: invent names, wording and art; never copy an
-existing game's names, cards or look. The final game name isn't chosen yet
-("Board Game" is a placeholder).
+existing game's names, cards or look. The game is called **Tyvora** (chosen
+22 December 2026). Its search title and description name Monopoly only to
+compare ("an alternative to Monopoly"); never in the game's name, logo or pages.
 
 ## Read first
 

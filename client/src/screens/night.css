@@ -37,6 +37,13 @@
     0 3px 0 #5c0b14;
 }
 
+/* The rules page (client/how-to-play/), for players and search engines. */
+.home__title a {
+  color: inherit;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
 .home__failing {
   animation: night-failing 7s linear infinite;
 }

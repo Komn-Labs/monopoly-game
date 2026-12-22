@@ -68,10 +68,12 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
       <NightStreet />
       <header className="home__title">
         {/* One letter of the sign is failing; screen readers hear the name whole. */}
-        <h1 aria-label="Board Game">
-          Board G<span className="home__failing">a</span>me
+        <h1 aria-label="Tyvora">
+          Tyv<span className="home__failing">o</span>ra
         </h1>
-        <p>Roll, buy and trade with {MIN_PLAYERS} to {MAX_PLAYERS} players.</p>
+        <p>
+          Roll, buy and trade with {MIN_PLAYERS} to {MAX_PLAYERS} players. <a href="/how-to-play/">How to play</a>
+        </p>
       </header>
 
       <div className="home__dialog">

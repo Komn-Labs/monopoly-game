@@ -206,7 +206,10 @@ How we get from today's board demo to a finished online multiplayer game.
 - 🎨 **Phase 8, Polish**: 4 of 8. **8.0** done (tokens and tile icons).
   **8.2** done (taken before 8.1, which waits for the game's name): money
   flies from the payer to the receiver, and a tile shows when it is bought,
-  built on, sold from, mortgaged or drawn from. **8.7** done: the dice roll
+  built on, sold from, mortgaged or drawn from. **8.1** started (22 December
+  2026): the game is called **Tyvora**, and search engines can find it (a
+  title and description, link previews, a sitemap and a How to play page);
+  the logo and colours are still to do. **8.7** done: the dice roll
   like real dice (thrown, tumbling, bouncing, rolling over an edge and
   settling on the number), each theme its own way, and Model city has dice of
   its own. **8.3** done: the dice, steps, money, turns, purchases, cards,
@@ -1886,6 +1889,18 @@ Phase 11 comes before 8.4, 8.5, 8.6 and 10.3: they work on the pages it rebuilds
     passes.
 - [ ] **8.1 Name and branding**
   - Build: final game name, logo, colours and board theme; replace "Board Game".
+  - So far (22 December 2026, #57): the name is **Tyvora** on every screen
+    (the home page's neon sign, the loader, the waiting room, invite page and
+    game). For search engines: a title and description ("a Monopoly
+    alternative", naming that game only to compare), link preview tags and a
+    picture (`client/public/preview.jpg`), structured data, a canonical address
+    (room links all name the home page), and `robots.txt` and `sitemap.xml`,
+    made when the page is built from `SITE_URL` (README, "Search engines"). A
+    plain How to play page (`client/how-to-play/`, at `/how-to-play/`, linked
+    from the home page) has the rules and questions people search for;
+    `client/src/searchPages.test.ts` checks its numbers against the engine.
+  - Still to do: a logo, the game's colours, and `SITE_URL` once the game has
+    its own domain.
   - Achieve: our own look, nothing copied from other games.
 - [x] **8.2 Animations**
   - Build: money changes, buying, cards, building.

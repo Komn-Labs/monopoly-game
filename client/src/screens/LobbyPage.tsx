@@ -5,7 +5,7 @@ export function LobbyPage({ children }: { children: ReactNode }) {
   return (
     <div className="lobby-page">
       <div className="lobby online">
-        <h1 className="lobby__title">Board Game</h1>
+        <h1 className="lobby__title">Tyvora</h1>
         {children}
       </div>
     </div>

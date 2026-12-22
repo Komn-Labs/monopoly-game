@@ -1,12 +1,11 @@
-# monopoly-game
+# Tyvora
 
 A multiplayer, browser-based property-trading board game in the style of online
 games like richup.io: players roll dice, move around a board, buy properties,
 collect rent, trade, and try to bankrupt each other.
 
-The board, property names, artwork and title will be our own: the mechanics are
-a genre, but the names and look of existing games are not ours to copy. Pick a
-final game name before publishing anything.
+The board, property names, artwork and title are our own: the mechanics are
+a genre, but the names and look of existing games are not ours to copy.
 
 ## Project layout
 
@@ -96,6 +95,23 @@ command (`npx wrangler deploy`), which fails in this repository.
 
 Room links (`/room/CODE`) work by themselves: Cloudflare Pages answers any
 unknown address with `index.html` because the page has no `404.html`.
+
+**Search engines.** The page tells search engines and link previews its public
+address: the canonical links, `og:url`, `robots.txt` and `sitemap.xml` (all made
+when the page is built, `client/vite.config.ts`). It is
+`https://monopoly-game-9ht.pages.dev` until a **`SITE_URL`** variable in the
+Pages project says otherwise (e.g. `https://tyvora.io`, no slash at the end); set
+it when the game gets its own domain, then build again. The rules page,
+`client/how-to-play/index.html` (served at `/how-to-play/`), is plain HTML; a
+test (`client/src/searchPages.test.ts`) checks its numbers against the engine.
+The link preview picture is `client/public/preview.jpg` (1200 × 630, made from the
+home page's street).
+
+To be listed by Google, add the site to
+[Search Console](https://search.google.com/search-console) as a **URL prefix**
+property (a `pages.dev` address can't use the DNS check: verify with the HTML
+file, put in `client/public/`), then submit `sitemap.xml`. Bing Webmaster Tools
+can import the site from Search Console.
 
 **Keeping the server awake:** Render's free server sleeps after 15 quiet
 minutes. `.github/workflows/keep-awake.yml` pings it every 12 minutes in the

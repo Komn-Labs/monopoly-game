@@ -32,7 +32,7 @@ export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string
     <main className="front front--night">
       <NightStreet />
       <header className="home__title">
-        <p className="brand">Board Game</p>
+        <p className="brand">Tyvora</p>
         <h1>Come and play</h1>
         <p>
           You're invited to room <strong className="room-code">{code}</strong>.

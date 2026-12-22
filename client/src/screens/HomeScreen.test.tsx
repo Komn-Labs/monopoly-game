@@ -52,7 +52,8 @@ describe("HomeView", () => {
     expect(dialog).toContain("Public rooms");
     expect(dialog).toContain("ABCD");
     expect(html).toContain('<div class="night" aria-hidden="true">');
-    expect(html).toContain('<h1 aria-label="Board Game">');
+    expect(html).toContain('<h1 aria-label="Tyvora">');
+    expect(html).toContain('href="/how-to-play/"');
   });
 
   it("starts on a new private room for 4, with the form for a code out of reach", () => {

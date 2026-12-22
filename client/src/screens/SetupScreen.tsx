@@ -39,7 +39,7 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
     <main className="app">
       <Board players={[]}>
         <form className="setup" onSubmit={start}>
-          <h1 className="board__title">Board Game</h1>
+          <h1 className="board__title">Tyvora</h1>
           <h2 className="setup__heading">New game</h2>
 
           <ol className="setup__rows">

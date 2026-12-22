@@ -13,7 +13,7 @@ export function LoadingScreen({ kind, server }: { kind: WaitKind; server: Server
   const look = lastLook();
   return (
     <main className="loading-page" data-look={look}>
-      <h1 className="loading-page__title">Board Game</h1>
+      <h1 className="loading-page__title">Tyvora</h1>
       <WaitPanel kind={kind} server={server} look={look} />
     </main>
   );

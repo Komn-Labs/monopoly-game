@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>How to Play Tyvora – Rules of the Free Online Board Game</title>
+    <meta
+      name="description"
+      content="The rules of Tyvora, a free online property trading board game for 2 to 6 players: roll the dice, buy streets, collect rent, build houses and trade."
+    />
+    <link rel="canonical" href="%SITE_URL%/how-to-play/" />
+    <meta name="theme-color" content="#120a1a" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Tyvora" />
+    <meta property="og:title" content="How to Play Tyvora" />
+    <meta property="og:description" content="Roll, buy, build and trade: the rules of a free online property trading board game." />
+    <meta property="og:url" content="%SITE_URL%/how-to-play/" />
+    <meta property="og:image" content="%SITE_URL%/preview.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is Tyvora free?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Tyvora is free to play in your browser, with no sign-up and nothing to download." }
+          },
+          {
+            "@type": "Question",
+            "name": "Is Tyvora the same as Monopoly?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Tyvora is our own game, with its own board, cards and art. It is a property trading board game in the same family, so if you like Monopoly you will feel at home."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How many people can play?",
+            "acceptedAnswer": { "@type": "Answer", "text": "From 2 to 6 players in a room." }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I play Tyvora on my phone?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Tyvora works in the browser on phones, tablets and computers, and players on different devices can share a room." }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I play with friends?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Create a room, choose Private, and send your friends the room link or its code. Everyone joins from their own device."
+            }
+          }
+        ]
+      }
+    </script>
+    <style>
+      :root {
+        --page: #120a1a;
+        --card: #1e1428;
+        --line: #3a2745;
+        --ink: #f6ead8;
+        --soft: #cbbdb0;
+        --accent: #ff6b5e;
+        --gold: #e9b949;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--ink);
+        font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 32px 16px 64px;
+      }
+      header {
+        text-align: center;
+        margin-bottom: 32px;
+      }
+      .brand {
+        display: inline-block;
+        margin-bottom: 8px;
+        color: var(--ink);
+        font-size: 2.5rem;
+        font-weight: 900;
+        letter-spacing: 0.02em;
+        text-decoration: none;
+        text-shadow:
+          0 0 18px rgb(255 60 50 / 0.75),
+          0 3px 0 #5c0b14;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.75rem;
+        line-height: 1.25;
+      }
+      h2 {
+        margin: 40px 0 8px;
+        color: var(--gold);
+        font-size: 1.3rem;
+      }
+      h3 {
+        margin: 20px 0 4px;
+        font-size: 1.05rem;
+      }
+      p,
+      li {
+        color: var(--soft);
+      }
+      strong {
+        color: var(--ink);
+      }
+      a {
+        color: var(--accent);
+      }
+      ul {
+        padding-left: 1.25em;
+      }
+      li + li {
+        margin-top: 4px;
+      }
+      .lead {
+        font-size: 1.1rem;
+      }
+      .play {
+        display: inline-block;
+        margin-top: 12px;
+        padding: 12px 32px;
+        border-radius: 999px;
+        background: #c8172b;
+        color: #fff;
+        font-weight: 700;
+        text-decoration: none;
+        box-shadow: 0 0 24px rgb(200 23 43 / 0.5);
+      }
+      .play:hover,
+      .play:focus-visible {
+        background: #e01f35;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 8px 0;
+      }
+      th,
+      td {
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+        color: var(--soft);
+      }
+      th {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .faq {
+        margin-top: 12px;
+        padding: 4px 18px 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--card);
+      }
+      footer {
+        margin-top: 48px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        font-size: 0.875rem;
+        text-align: center;
+      }
+      footer p {
+        margin: 4px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a class="brand" href="/">Tyvora</a>
+        <h1>How to play Tyvora</h1>
+        <p class="lead">
+          Tyvora is a <strong>free online property trading board game</strong> for 2 to 6 players. Roll the dice, buy
+          streets, collect rent, build houses and hotels, and trade with the other players. The last player with money left
+          wins.
+        </p>
+        <a class="play" href="/">Play now, free</a>
+      </header>
+
+      <h2>Start a game</h2>
+      <ul>
+        <li><strong>Play</strong> puts you in a public room that is waiting for players, or opens one.</li>
+        <li>
+          <strong>Play with friends</strong>: create a room, choose how many players and whether it is public or private,
+          then send your friends the room link or its code. They join from their own phone or computer.
+        </li>
+        <li>The host chooses the house rules, the starting money and how the board looks, then starts the game.</li>
+        <li>Anyone can <strong>watch</strong> a game that has already started.</li>
+      </ul>
+      <p>There is no sign-up and nothing to download: Tyvora runs in the browser on phones, tablets and computers.</p>
+
+      <h2>Your turn</h2>
+      <p>
+        Roll two dice and move that many tiles round the board. Roll a double and you roll again, but three doubles in one
+        turn send you to jail. Pass <strong>Start</strong> and the bank pays you $200; land exactly on Start and it pays
+        $300.
+      </p>
+      <p>What happens next depends on the tile you land on:</p>
+      <table>
+        <tr>
+          <th>Tile</th>
+          <th>What happens</th>
+        </tr>
+        <tr>
+          <td>A street, station or utility nobody owns</td>
+          <td>Buy it for its price. If you don't, it goes to auction (unless the host turned auctions off).</td>
+        </tr>
+        <tr>
+          <td>Someone else's street, station or utility</td>
+          <td>Pay them rent.</td>
+        </tr>
+        <tr>
+          <td>Surprise or Treasure</td>
+          <td>Take a card and do what it says. Some cards get you out of jail; keep them or trade them.</td>
+        </tr>
+        <tr>
+          <td>Income Tax</td>
+          <td>Pay $200, or 10% of the money you received this round: you choose.</td>
+        </tr>
+        <tr>
+          <td>Luxury Tax</td>
+          <td>Pay $100.</td>
+        </tr>
+        <tr>
+          <td>Holiday</td>
+          <td>You miss your next turn (not if you got there with a double).</td>
+        </tr>
+        <tr>
+          <td>Go to Jail</td>
+          <td>Go straight to jail, without passing Start.</td>
+        </tr>
+      </table>
+
+      <h2>Buying and auctions</h2>
+      <p>
+        When you land on an unowned street, station or utility you may buy it. If you say no, every player can bid for it in
+        an <strong>auction</strong> (a house rule, on unless the host turns it off): each bid must beat the highest by at least $2, and the auction closes 10 seconds after
+        the last bid. The highest bidder pays and takes the tile.
+      </p>
+
+      <h2>Rent</h2>
+      <ul>
+        <li><strong>Streets</strong>: each has its own rent. Own the whole colour set and the rent of an empty street doubles. Houses and hotels raise it a lot.</li>
+        <li><strong>Stations</strong>: $25, $50, $100 or $200, for 1, 2, 3 or 4 stations owned.</li>
+        <li><strong>Utilities</strong>: 4 times the dice roll if you own one, 10 times if you own both.</li>
+        <li>A mortgaged tile charges no rent.</li>
+      </ul>
+
+      <h2>Houses and hotels</h2>
+      <p>
+        Once you own <strong>every street of a colour set</strong>, you can build houses on it. Build evenly: a street can't
+        have two more houses than another street of its set. After four houses comes a hotel. You can sell buildings back to
+        the bank for half what they cost, also evenly.
+      </p>
+
+      <h2>Mortgages</h2>
+      <p>
+        Short of cash? Mortgage a tile and the bank pays you half its price. A street can only be mortgaged when no street of
+        its set has buildings. To pay a mortgage off, pay the bank 55% of the tile's price.
+      </p>
+
+      <h2>Trading</h2>
+      <p>
+        Make an offer to any player at any time: streets, stations, utilities, cash and get-out-of-jail cards, in any mix. They
+        can accept, refuse or answer with an offer of their own. Trading is how you finish a colour set, so make good deals.
+      </p>
+
+      <h2>Jail</h2>
+      <p>To get out of jail you can:</p>
+      <ul>
+        <li>pay a $50 fine, or use a get-out-of-jail card, and roll on your next turn; or</li>
+        <li>try to roll a double, for up to three turns. A double lets you out and you move. After a third miss you pay the $50.</li>
+      </ul>
+
+      <h2>Debts, bankruptcy and winning</h2>
+      <p>
+        If you can't pay what you owe, you can raise the money by selling buildings, mortgaging tiles or trading. If you still
+        can't, you are bankrupt and out of the game. <strong>The last player left wins.</strong> A game that goes on for a very
+        long time ends after 200 turns for each player, and then the richest player wins.
+      </p>
+
+      <h2>House rules</h2>
+      <p>The host can turn these on or off before the game:</p>
+      <ul>
+        <li><strong>Auctions</strong> for tiles a player doesn't buy (on unless the host turns it off).</li>
+        <li><strong>Double rent on a full set</strong> of empty streets (on unless the host turns it off).</li>
+        <li><strong>Collect rent in jail</strong> (on unless the host turns it off).</li>
+        <li><strong>Holiday pot</strong>: taxes and fees go into a pot, and whoever lands on Holiday takes it.</li>
+        <li><strong>Starting money</strong>: $500, $1,000, $1,500, $2,000 or $3,000.</li>
+      </ul>
+
+      <h2>Questions</h2>
+      <div class="faq">
+        <h3>Is Tyvora free?</h3>
+        <p>Yes. It is free to play in your browser, with no sign-up and nothing to download.</p>
+        <h3>Is Tyvora the same as Monopoly?</h3>
+        <p>
+          No. Tyvora is our own game, with its own board, cards and art. It is a property trading board game in the same
+          family, so if you like Monopoly you will feel at home.
+        </p>
+        <h3>How many people can play?</h3>
+        <p>From 2 to 6 players in a room.</p>
+        <h3>Can I play Tyvora on my phone?</h3>
+        <p>Yes. Tyvora works in the browser on phones, tablets and computers, and players on different devices can share a room.</p>
+        <h3>How do I play with friends?</h3>
+        <p>Create a room, choose Private, and send your friends the room link or its code. Everyone joins from their own device.</p>
+      </div>
+
+      <p style="text-align: center; margin-top: 40px"><a class="play" href="/">Play Tyvora</a></p>
+
+      <footer>
+        <p><a href="/">Tyvora</a>: a free online property trading board game.</p>
+        <p>
+          Monopoly is a trademark of Hasbro. Tyvora is an independent game and is not affiliated with, endorsed or sponsored by
+          Hasbro.
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>

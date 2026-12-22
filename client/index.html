@@ -4,7 +4,42 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Board Game</title>
+    <title>Tyvora: Free Online Board Game, a Monopoly Alternative</title>
+    <meta
+      name="description"
+      content="Tyvora is a free online property trading board game, an alternative to Monopoly. Buy streets, collect rent and trade with 2 to 6 friends. No sign-up, works on phones."
+    />
+    <!-- The page's public address is filled in when it is built (SITE_URL, vite.config.ts). Every room link is this page, so they all name the home page. -->
+    <link rel="canonical" href="%SITE_URL%/" />
+    <meta name="theme-color" content="#120a1a" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Tyvora" />
+    <meta property="og:title" content="Tyvora: Free Online Board Game" />
+    <meta property="og:description" content="Roll, buy streets, collect rent and trade with 2 to 6 friends in your browser. Free, no sign-up, works on phones." />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:image" content="%SITE_URL%/preview.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Tyvora, a property trading board game, on a street at night" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": ["VideoGame", "WebApplication"],
+        "name": "Tyvora",
+        "url": "%SITE_URL%/",
+        "image": "%SITE_URL%/preview.jpg",
+        "description": "A free online property trading board game for 2 to 6 players: roll the dice, buy streets, collect rent, build houses and trade. An alternative to Monopoly with its own board, cards and art.",
+        "genre": ["Board game", "Property trading game", "Dice game"],
+        "gamePlatform": ["Web browser", "Mobile web browser"],
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Any",
+        "playMode": "MultiPlayer",
+        "numberOfPlayers": { "@type": "QuantitativeValue", "minValue": 2, "maxValue": 6 },
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
     <script>
       // The look of the loader below: the theme of the last game in this browser (loading/lastLook.ts).
       try {
@@ -110,7 +145,10 @@
         <p class="boot__text">Setting out the board…</p>
       </div>
     </div>
-    <noscript>Board Game needs JavaScript to play. Please turn it on and reload.</noscript>
+    <noscript>
+      <p>Tyvora is a free online property trading board game for 2 to 6 players. It needs JavaScript to play: please turn it on and reload.</p>
+      <p><a href="/how-to-play/">How to play Tyvora</a></p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

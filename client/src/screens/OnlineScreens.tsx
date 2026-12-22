@@ -37,7 +37,7 @@ export function WaitingScreen({ waiting }: { waiting: OnlineWaiting }) {
   // data-picked: the page leans a little towards the picked theme's colours, and fades over when it changes.
   return (
     <main className="room" data-picked={room.settings.themeId}>
-      <p className="brand room__brand">Board Game</p>
+      <p className="brand room__brand">Tyvora</p>
       <aside className="sheet room__chat">
         <h2>Chat</h2>
         <ChatPanel chat={waiting.chat} colorOf={(id) => room.seats.find((seat) => seat.id === id)?.color} drawn />

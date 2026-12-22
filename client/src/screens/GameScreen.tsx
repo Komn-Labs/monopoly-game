@@ -36,7 +36,7 @@ import { ConnectionBanner, RemovedNotice } from "./ErrorScreens.js";
 import { removalToShow } from "../game/problems.js";
 
 /** A placeholder: the game has no name yet. */
-const TITLE = "Board Game";
+const TITLE = "Tyvora";
 
 export function GameScreen({ game }: { game: GamePlaying }) {
   const connected = useServerConnected();
