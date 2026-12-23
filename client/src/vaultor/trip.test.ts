@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { planTrip } from "../dog/trip.js";
 import { TURN_MS } from "./motions.js";
-import { MAX_WALK_MS, TILE_MS, planStrides } from "./trip.js";
+import { MAX_WALK_MS, SIDE_TILE_MS, TILE_MS, planStrides } from "./trip.js";
 
 const motions = (from: number, steps: number) => planStrides(from, steps).map((stride) => stride.motion);
 const stops = (from: number, steps: number) => planStrides(from, steps).map((stride) => stride.position);
@@ -33,8 +33,19 @@ describe("planStrides", () => {
     // Back round Go.
     expect(motions(1, -3)).toEqual(["turn-down-right", "turn-right-up", "walk-up"]);
     const corner = planStrides(8, 4)[2]!;
-    expect(corner).toMatchObject({ corner: "rowToSide", ms: 2 * TILE_MS });
+    // Over the last tile of the row and the first of the side.
+    expect(corner).toMatchObject({ corner: "rowToSide", ms: TILE_MS + SIDE_TILE_MS });
     expect(planStrides(18, 4)[3]).toMatchObject({ corner: "sideToRow" });
+  });
+
+  it("goes slower up and down the sides than along the rows, still a step a tile", () => {
+    expect(SIDE_TILE_MS).toBe(450);
+    for (const from of [12, 32, 17]) {
+      for (const stride of planStrides(from, from === 17 ? -3 : 3).filter((s) => s.motion.startsWith("walk-"))) {
+        expect(stride).toMatchObject({ ms: SIDE_TILE_MS, walkMs: 2 * SIDE_TILE_MS });
+      }
+    }
+    for (const stride of planStrides(3, 3).filter((s) => s.motion.startsWith("walk-"))) expect(stride).toMatchObject({ ms: TILE_MS, walkMs: 2 * TILE_MS });
   });
 
   it("each motion starts facing the way the one before ended", () => {

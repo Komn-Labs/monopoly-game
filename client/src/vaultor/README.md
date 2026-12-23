@@ -2,7 +2,7 @@
 
 Vaultor is the piece of the teal colour, in the Model city theme (he took the crown's place on
 23 December 2026). He is big and slow: he stands a third taller than the other pieces, never runs,
-walks a step a tile (360 ms) with a giant's stomp: each footfall shakes him and sounds low ("stomp"),
+walks a step a tile (360 ms along the bottom and top, 450 ms up and down the sides) with a giant's stomp: each footfall shakes him and sounds low ("stomp"),
 and waits 5 to 10 seconds between the things he does while
 he waits: he looks around, waves, flips a coin or bows, at random. He is too heavy to jump: not the
 pack's happy hop, no bounce when his turn comes or when he arrives, and he rises slowly out of his

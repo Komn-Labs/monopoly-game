@@ -8,8 +8,13 @@ import { hopPath } from "../game/eventQueue.js";
 import { headingBetween, type Heading } from "../game/policeVan.js";
 import { FRAME_MS, TURN_MS, turnsBetween, type VaultorMotion } from "./motions.js";
 
-/** A tile at his heavy pace: one step, half his walk (4 of its 8 frames). */
+/** A tile along the bottom and the top, at his heavy pace: one step, half his walk (4 of its 8 frames). */
 export const TILE_MS = 4 * FRAME_MS;
+/**
+ * A tile up the left side or down the right side: slower (the owner). Walking away from us
+ * or towards us his legs show less, so the same pace looked faster there. Still a step a tile.
+ */
+export const SIDE_TILE_MS = 5 * FRAME_MS;
 /** A long trip (a card sending him across the board) goes faster, so his walking takes at most this long. */
 export const MAX_WALK_MS = 3600;
 /** He stands facing us. */
@@ -34,9 +39,11 @@ const isSide = (heading: Heading) => heading === "up" || heading === "down";
 export function planStrides(from: number, steps: number): Stride[] {
   const path = hopPath(from, steps);
   if (path.length === 0) return [];
-  const tileMs = Math.floor(Math.min(TILE_MS, MAX_WALK_MS / path.length));
-  const walkMs = 2 * tileMs;
   const headings = path.map((position, i) => headingBetween(i === 0 ? from : path[i - 1]!, position));
+  // Each tile at its pace, all of them faster if that would take him too long.
+  const pace = Math.min(1, MAX_WALK_MS / headings.reduce((sum, heading) => sum + (isSide(heading) ? SIDE_TILE_MS : TILE_MS), 0));
+  const tileMs = (heading: Heading) => Math.floor((isSide(heading) ? SIDE_TILE_MS : TILE_MS) * pace);
+  const walkMs = 2 * tileMs(headings[0]!);
 
   // On the spot, he turns to the way he goes.
   let facing = RESTING;
@@ -51,9 +58,10 @@ export function planStrides(from: number, steps: number): Stride[] {
       // Over the corner tile to the one after it, in one curve, turning as he goes.
       i++;
       const corner = isSide(next) ? "rowToSide" : "sideToRow";
-      strides.push({ kind: "fourWays", position: path[i]!, motion: `turn-${heading}-${next}` as VaultorMotion, heading: next, ms: 2 * tileMs, walkMs, corner });
+      const ms = tileMs(heading) + tileMs(next);
+      strides.push({ kind: "fourWays", position: path[i]!, motion: `turn-${heading}-${next}` as VaultorMotion, heading: next, ms, walkMs: ms, corner });
     } else {
-      strides.push({ kind: "fourWays", position: path[i]!, motion: `walk-${heading}`, heading, ms: tileMs, walkMs });
+      strides.push({ kind: "fourWays", position: path[i]!, motion: `walk-${heading}`, heading, ms: tileMs(heading), walkMs: 2 * tileMs(heading) });
     }
   }
   return strides;
