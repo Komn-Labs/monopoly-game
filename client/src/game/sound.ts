@@ -8,7 +8,7 @@
  * first click must not play everything that was missed.
  */
 import type { Tumble } from "./diceTumble.js";
-import { SOUNDS, Spacing, VAN_SKID, dieKnock, type SoundName, type SoundPart } from "./sounds.js";
+import { SOUNDS, Spacing, dieKnock, type SoundName, type SoundPart } from "./sounds.js";
 
 const SOUND_KEY = "boardGame.sound";
 
@@ -170,8 +170,6 @@ export function playDiceDown(): void {
 export interface VanSound {
   /** It drives (true), or stands and waits with its engine idling (false). */
   drive(moving: boolean): void;
-  /** Its tyres, as it starts a turn. */
-  skid(): void;
   /** Fades it all out. */
   stop(): void;
 }
@@ -248,7 +246,6 @@ export function startVanSound(): VanSound {
         glide(beat.frequency, engineIs.beat);
         glide(roadVolume.gain, engineIs.road);
       },
-      skid: () => schedule(audio, all, VAN_SKID, audio.currentTime),
       stop: () => {
         glide(all.gain, 0);
         for (const source of sources) source.stop(audio.currentTime + 0.3);
@@ -262,7 +259,6 @@ export function startVanSound(): VanSound {
       moving = driving;
       heard?.drive(driving);
     },
-    skid: () => heard?.skid(),
     stop: () => {
       stopped = true;
       heard?.stop();

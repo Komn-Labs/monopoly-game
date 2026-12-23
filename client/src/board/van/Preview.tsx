@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 import { BOARD, JAIL_INDEX, PLAYER_COLORS, createGame } from "@game/shared";
 import { Board } from "../Board.js";
 import { LookOf } from "../../themes/ThemeRoot.js";
-import { DRIVE_FRAMES, VAN_COLUMNS, VAN_ROWS, VAN_SHEET_ROWS, vanTrip, type VanState, type VanStep } from "../../game/policeVan.js";
+import { DRIVE_FRAMES, VAN_COLUMNS, VAN_ROWS, VAN_SHEET_ROWS, vanTrip, type VanState } from "../../game/policeVan.js";
 import { startVanSound, wakeSound } from "../../game/sound.js";
 import sheet from "./van.webp?url";
 import "../../styles.css";
@@ -51,14 +51,10 @@ function Preview() {
     setJailed(false);
     setPosition(pickup);
     await new Promise((resolve) => setTimeout(resolve, 400));
-    // Heard as in the game (playMove.ts): the engine idles while it waits, the tyres screech as a turn starts.
+    // Heard as in the game (playMove.ts): the engine idles while it waits.
     const sound = startVanSound();
-    const turning = (step?: VanStep) => !!step && step.moving && step.picture.row === VAN_ROWS.turn;
-    let last: VanStep | undefined;
     for (const step of vanTrip(pickup, TAKEN)) {
       sound.drive(step.moving);
-      if (turning(step) && last?.moving && !turning(last)) sound.skid();
-      last = step;
       setVan({ position: step.position, picture: step.picture, carrying: step.carrying });
       await new Promise((resolve) => setTimeout(resolve, step.ms * slow));
     }

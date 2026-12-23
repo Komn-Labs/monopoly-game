@@ -14,7 +14,7 @@ import { planTrip, playTrip, type Leg, type Travel } from "../dog/trip.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
 import { THROWS, randomTumble, tumbleMs, type Tumble } from "./diceTumble.js";
 import { applyEventToView, hopPath, withPosition } from "./eventQueue.js";
-import { VAN_ROWS, vanTrip, type VanState, type VanStep } from "./policeVan.js";
+import { vanTrip, type VanState } from "./policeVan.js";
 import type { VanSound } from "./sound.js";
 import type { SoundName } from "./sounds.js";
 import type { Timeline } from "./timeline.js";
@@ -179,7 +179,7 @@ export async function playMove({ before, events, after }: PlayedMove, stage: Sta
 /**
  * Drive the police van from the Jail to `pickup`, load the player, and drive
  * back, with its siren and engine on (the trip is planned in policeVan.ts): the
- * engine idles while it waits, and the tyres screech as it starts a turn. With
+ * engine idles while it waits. With
  * reduced motion it only stands by the player, facing you, for as long. Returns
  * false if playback was stopped on the way.
  */
@@ -187,7 +187,6 @@ async function fetchWithVan(pickup: number, playerId: PlayerId, stage: Stage, ti
   const trip = vanTrip(pickup, playerId);
   const sound = stage.vanSound();
   const show = ({ position, picture, carrying }: VanState) => stage.van({ position, picture, carrying });
-  const turning = (step: VanStep) => step.picture.row === VAN_ROWS.turn && step.moving;
   try {
     if (stage.reducedMotion) {
       const loading = trip.find((step) => step.carrying !== null);
@@ -196,13 +195,9 @@ async function fetchWithVan(pickup: number, playerId: PlayerId, stage: Stage, ti
       await time.wait(trip.reduce((sum, step) => sum + step.ms, 0));
       return !stage.stopped();
     }
-    let last: VanStep | undefined;
     for (const step of trip) {
       sound.drive(step.moving);
-      // Not when it pulls away from waiting.
-      if (turning(step) && last?.moving && !turning(last)) sound.skid();
       show(step);
-      last = step;
       await time.wait(step.ms);
       if (stage.stopped()) return false;
     }

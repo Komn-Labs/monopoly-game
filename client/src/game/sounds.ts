@@ -104,12 +104,6 @@ export const SOUNDS: Readonly<Record<SoundName, readonly SoundPart[]>> = {
   win: [note(523, 0, 0.16, 0.09), note(659, 0.14, 0.16, 0.09), note(784, 0.28, 0.16, 0.09), note(1047, 0.42, 0.6, 0.09)],
 };
 
-/** The police van's tyres as it starts a turn: a short screech, noise sliding down. */
-export const VAN_SKID: readonly SoundPart[] = [
-  { kind: "noise", pitch: 2600, slideTo: 1700, at: 0, length: 0.22, volume: 0.05 },
-  { kind: "noise", pitch: 1200, at: 0.02, length: 0.12, volume: 0.03 },
-];
-
 /** A die touching the table: `strength` is 1 for the hardest blow, `pitch` makes the two dice differ. */
 export function dieKnock(strength: number, pitch: number): SoundPart[] {
   return [

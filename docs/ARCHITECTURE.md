@@ -444,8 +444,7 @@ words what stands on a tile for labels and tooltips.
 - **The police van.** Before a `wentToJail` event from the Go to Jail tile or a
   card is applied, the hook drives a van (`van`) from the Jail to the player and
   back, the shorter way round the board, with its siren and engine
-  (`startVanSound` in `game/sound.ts`: the engine idles while it waits, the tyres
-  screech as it starts a turn).
+  (`startVanSound` in `game/sound.ts`: the engine idles while it waits).
   `vanTrip` in `game/policeVan.ts` plans it picture by picture: a frame of the
   owner's sheet for each tile, a turn at each corner, and turning to face you
   while it loads the player (`board/van/`). The board draws it

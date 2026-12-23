@@ -144,7 +144,7 @@ describe("sound", () => {
     expect(started.length).toBeGreaterThan(2);
   });
 
-  it("quietens the police van's road while it waits, screeches its tyres on a turn, and fades it all out", async () => {
+  it("quietens the police van's road while it waits, and fades it all out", async () => {
     const page = await openPage();
     const van = page.startVanSound();
     const heard = () => audio().started.filter((source) => source.heard()).length;
@@ -153,9 +153,6 @@ describe("sound", () => {
     expect(heard()).toBe(driving - 1);
     van.drive(true);
     expect(heard()).toBe(driving);
-    const before = audio().started.length;
-    van.skid();
-    expect(audio().started.length).toBe(before + 2);
     van.stop();
     expect(heard()).toBe(0);
   });

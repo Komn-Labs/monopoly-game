@@ -60,7 +60,7 @@ async function play(move: PlayedMove, { reducedMotion = false, lateMs = 0, showe
     event: (event) => note(event.type),
     sound: () => {},
     diceSound: () => {},
-    vanSound: () => ({ drive: (moving) => note(moving ? "engine drives" : "engine idles"), skid: () => note("skid"), stop: () => note("van quiet") }),
+    vanSound: () => ({ drive: (moving) => note(moving ? "engine drives" : "engine idles"), stop: () => note("van quiet") }),
     stopped: () => false,
     reducedMotion,
   };
@@ -125,24 +125,19 @@ describe("with reduced motion", () => {
 });
 
 describe("the police van is heard", () => {
-  it("screeches at each corner and as it stops for the player, not as it pulls away; idles while they get in; then is quiet", async () => {
+  it("drives, idles while the player gets in, drives back, then is quiet", async () => {
     const { seen } = await play(rollWith(game("city"), 30, jailed));
     // The engine is told on every picture; only a change is heard.
     let engine = "";
     const heard = seen
       .map((s) => s.what)
       .filter((what) => {
-        if (!what.startsWith("engine")) return /skid|van quiet/.test(what);
+        if (!what.startsWith("engine")) return what === "van quiet";
         const changed = what !== engine;
         engine = what;
         return changed;
       });
-    expect(heard.filter((what) => what === "skid")).toHaveLength(3);
-    expect(heard.filter((what) => what === "engine idles")).toHaveLength(1);
-    expect(heard.at(-1)).toBe("van quiet");
-    // Waiting, it doesn't screech; after it, it drives off.
-    const idles = heard.indexOf("engine idles");
-    expect(heard[idles + 1]).toBe("engine drives");
+    expect(heard).toEqual(["engine drives", "engine idles", "engine drives", "van quiet"]);
   });
 });
 
