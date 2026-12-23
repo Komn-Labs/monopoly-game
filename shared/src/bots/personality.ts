@@ -34,13 +34,19 @@ export interface StyleNumbers {
   jail: "pay" | "stayLate";
   /** Pays off a mortgage while its cash after stays at least this. */
   unmortgageReserve: number;
+  /** Accepts a trade only if it gains at least this share of what it gives up. */
+  tradeMargin: number;
+  /** How likely it is to think of an offer at each chance on its turn (0 to 1)… */
+  offerChance: number;
+  /** …and how many rounds of the table (one turn each) it waits between two offers. */
+  offerGapRounds: number;
 }
 
 export const STYLES: Readonly<Record<BotStyle, StyleNumbers>> = {
-  careful: { buyReserve: 350, bidFactor: 0.9, setPremium: 0.5, buildReserve: 300, houseCap: 3, richAt: 900, jail: "stayLate", unmortgageReserve: 450 },
-  steady: { buyReserve: 200, bidFactor: 1.0, setPremium: 0.5, buildReserve: 200, houseCap: 5, richAt: 0, jail: "pay", unmortgageReserve: 350 },
-  bold: { buyReserve: 50, bidFactor: 1.3, setPremium: 0.5, buildReserve: 50, houseCap: 5, richAt: 0, jail: "pay", unmortgageReserve: 200 },
-  trader: { buyReserve: 150, bidFactor: 1.1, setPremium: 1, buildReserve: 150, houseCap: 5, richAt: 0, jail: "pay", unmortgageReserve: 300 },
+  careful: { buyReserve: 350, bidFactor: 0.9, setPremium: 0.5, buildReserve: 300, houseCap: 3, richAt: 900, jail: "stayLate", unmortgageReserve: 450, tradeMargin: 0.15, offerChance: 0.2, offerGapRounds: 5 },
+  steady: { buyReserve: 200, bidFactor: 1.0, setPremium: 0.5, buildReserve: 200, houseCap: 5, richAt: 0, jail: "pay", unmortgageReserve: 350, tradeMargin: 0.08, offerChance: 0.5, offerGapRounds: 3 },
+  bold: { buyReserve: 50, bidFactor: 1.3, setPremium: 0.5, buildReserve: 50, houseCap: 5, richAt: 0, jail: "pay", unmortgageReserve: 200, tradeMargin: 0.05, offerChance: 0.5, offerGapRounds: 3 },
+  trader: { buyReserve: 150, bidFactor: 1.1, setPremium: 1, buildReserve: 150, houseCap: 5, richAt: 0, jail: "pay", unmortgageReserve: 300, tradeMargin: 0.05, offerChance: 0.7, offerGapRounds: 2 },
 };
 
 /** A bot's way of playing: its style and its skill (0.6 to 1.0). */

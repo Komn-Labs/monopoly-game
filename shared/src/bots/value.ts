@@ -5,7 +5,7 @@
  * raise. Pure, and quick: a decision must take a few milliseconds at most.
  */
 import { BOARD, BOARD_SIZE, buildingSaleValue, groupTiles, isOwnable, mortgageValue, type ColorGroup, type OwnableTile } from "../board.js";
-import type { GameState, PlayerId } from "../types.js";
+import type { GameState, PlayerId, TradeSide } from "../types.js";
 import { fullRent } from "../rules/rent.js";
 
 /** How the tiles of a colour set are held, seen from one player. */
@@ -136,4 +136,85 @@ export function boardDanger(state: GameState, playerId: PlayerId): { bought: num
     }
   }
   return { bought: owned / ownable, othersBuilt };
+}
+
+// ---------------------------------------------------------------------------
+// Trades: what a whole deal is worth to a player.
+// ---------------------------------------------------------------------------
+
+/** What a "get out of jail" card is worth, in dollars. */
+export const JAIL_CARD_VALUE = 50;
+
+/** Who owns each tile once a trade is done: `give` goes from `from` to `to`, `get` the other way. */
+function ownersAfter(state: GameState, from: PlayerId, to: PlayerId, give: TradeSide, get: TradeSide): (index: number) => PlayerId | null {
+  const moved = new Map<number, PlayerId>();
+  for (const index of give.tiles) moved.set(index, to);
+  for (const index of get.tiles) moved.set(index, from);
+  return (index) => moved.get(index) ?? state.properties[index]?.owner ?? null;
+}
+
+/**
+ * What the tiles `playerId` owns are worth to them, when `ownerOf` says who
+ * owns what: a whole colour set about twice its price; a tile of a set
+ * someone else is one short of (a block), or of a set it is one short of
+ * itself, more than its price; stations and utilities by how many they own;
+ * a mortgaged tile a little less. The same measure as `tileValue`, seen from
+ * the owner's side.
+ */
+export function holdingsValue(state: GameState, playerId: PlayerId, ownerOf: (index: number) => PlayerId | null): number {
+  let total = 0;
+  const stations = BOARD.filter((t) => t.type === "station" && ownerOf(t.index) === playerId).length;
+  const utilities = BOARD.filter((t) => t.type === "utility" && ownerOf(t.index) === playerId).length;
+  for (const tile of BOARD) {
+    if (!isOwnable(tile) || ownerOf(tile.index) !== playerId) continue;
+    let factor: number;
+    if (tile.type === "station") factor = 1 + 0.3 * (stations - 1);
+    else if (tile.type === "utility") factor = 0.75 + 0.35 * (utilities - 1);
+    else {
+      const tiles = groupTiles(tile.group);
+      const counts = new Map<PlayerId | null, number>();
+      for (const index of tiles) counts.set(ownerOf(index), (counts.get(ownerOf(index)) ?? 0) + 1);
+      const mine = counts.get(playerId) ?? 0;
+      const othersMost = Math.max(0, ...[...counts].filter(([id]) => id !== null && id !== playerId).map(([, n]) => n));
+      if (mine === tiles.length) factor = 2.2;
+      else if (mine === 1 && othersMost === tiles.length - 1) factor = 1.7; // the one tile that stops their set
+      else if (othersMost > 0 && mine > 0) factor = mine === tiles.length - 1 && othersMost === 1 ? 1.3 : 0.9; // a split set
+      else factor = mine >= 2 ? 1.4 : 1.2; // nobody else is in it: on the way to a set
+    }
+    let value = tile.price * factor;
+    if (state.properties[tile.index]?.mortgaged) value -= tile.price * 0.1; // the fee to lift it
+    total += value;
+  }
+  return total;
+}
+
+/**
+ * What the trade is worth to `playerId`, in dollars (negative: they lose by
+ * it): `from` gives `give` and gets `get` from `to`, and `playerId` is one of
+ * the two. Tiles count for what they are worth in their hands before and
+ * after (so a tile that completes a set, or hands one over, counts for much
+ * more than its price); cash and jail cards at face value.
+ */
+export function tradeGain(state: GameState, playerId: PlayerId, from: PlayerId, to: PlayerId, give: TradeSide, get: TradeSide): number {
+  const before = holdingsValue(state, playerId, (index) => state.properties[index]?.owner ?? null);
+  const after = holdingsValue(state, playerId, ownersAfter(state, from, to, give, get));
+  const sign = playerId === from ? 1 : -1; // what `from` gives is what `to` gets
+  const cash = sign * (get.cash - give.cash);
+  const cards = sign * (get.jailCards - give.jailCards) * JAIL_CARD_VALUE;
+  return Math.round(after - before + cash + cards);
+}
+
+/**
+ * The colour sets the trade leaves `receiverId` owning whole that they didn't
+ * own whole before (the tile groups), seen as if `from` gave `give` and got `get`.
+ */
+export function setsCompletedBy(state: GameState, receiverId: PlayerId, from: PlayerId, to: PlayerId, give: TradeSide, get: TradeSide): ColorGroup[] {
+  const before = (index: number) => state.properties[index]?.owner ?? null;
+  const after = ownersAfter(state, from, to, give, get);
+  const groups = new Set<ColorGroup>();
+  for (const tile of BOARD) if (tile.type === "property") groups.add(tile.group);
+  return [...groups].filter((group) => {
+    const tiles = groupTiles(group);
+    return tiles.every((i) => after(i) === receiverId) && !tiles.every((i) => before(i) === receiverId);
+  });
 }
