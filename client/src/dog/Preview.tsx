@@ -38,9 +38,9 @@ function gallery(of: Motions): { motion: string; sheet: string; columns: number;
   const walks = (["down", "right", "up", "left"] as const).map((way) => `walk-${way}` as const);
   const turns = (["down-right", "right-up", "up-left", "left-down", "down-left", "right-down", "up-right", "left-up"] as const).map((turn) => `turn-${turn}` as const);
   const { cast } = of;
-  return [...walks, ...turns, ...cast.idleMotions].map((motion) => {
+  return [...walks, ...turns, ...cast.idleMotions, ...(cast.breath ? ["breathe"] : [])].map((motion) => {
     const strip = fourWayStrip(cast, motion);
-    const ms = strip.sheet === "idle" ? cast.idleMs : motion.startsWith("walk-") ? 2 * cast.tileMs : cast.turnMs;
+    const ms = motion === "breathe" ? cast.breath!.ms : strip.sheet === "idle" ? cast.idleMs : motion.startsWith("walk-") ? 2 * cast.tileMs : cast.turnMs;
     return { motion, ...cast.sheets[strip.sheet], row: strip.row, frames: strip.frames, sheet: strip.sheet === "walk" ? of.walk : of.idle, ms };
   });
 }

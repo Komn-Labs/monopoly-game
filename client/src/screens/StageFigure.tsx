@@ -3,8 +3,9 @@
  * on a stand in its colour, and now and then doing something of its own, picked at
  * random (the owner, 23 December 2026). The dog and the cat groom, tilt their head
  * or yawn (dog/motions.ts); Vaultor looks around, waves, flips a coin or bows, and lands
- * heavily on his stand instead of bouncing (vaultor/cast.ts); Vesper sways her lantern
- * (vesper/cast.ts); the other pieces play the 8 frames they play on the board
+ * heavily on his stand instead of bouncing (vaultor/cast.ts); Vesper breathes all the time
+ * and flips her hourglass, tilts her head, bows, hovers or dances a two-step (vesper/cast.ts);
+ * the other pieces play the 8 frames they play on the board
  * when they move. A piece just picked does something at once.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -35,7 +36,7 @@ const PLACE: Readonly<Record<TokenName, { width: number; top: number }>> = {
   // Big, as on the board.
   vaultor: { width: 86, top: 3.2 },
   // Tall: her feet where the fox's were.
-  vesper: { width: 84, top: 5.4 },
+  vesper: { width: 87, top: 2.6 },
 };
 
 /** The other pieces play their frames at this pace, twice over, so it can be seen. */
@@ -44,16 +45,25 @@ const FRAMES_TIMES = 2;
 
 /**
  * The frames to show: how many columns and rows the picture has, which row, how
- * many frames, the one shown when still, and how long once through takes. `motions`:
+ * many frames, the one shown when still, how long once through takes, and how many times
+ * (a figure that breathes does so over and over while it does nothing else). `motions`:
  * the piece's motions in its theme, or none for a piece drawn as a strip of 8 frames.
  */
-export function framesOf(motion: StageMotion, motions: Motions | undefined): { columns: number; rows: number; row: number; frames: number; still: number; ms: number; times: number } {
+export function framesOf(
+  motion: StageMotion,
+  motions: Motions | undefined,
+  quiet = false,
+): { columns: number; rows: number; row: number; frames: number; still: number; ms: number; times: number | "infinite" } {
   if (!motions) return { columns: 8, rows: 1, row: 0, frames: 8, still: 0, ms: 8 * FRAME_MS, times: FRAMES_TIMES };
   if (motions.kind === "fourWays") {
     // Still, it stands facing us: the first frame of what it does while it waits.
     const { cast } = motions;
-    const strip = fourWays.stripOf(cast, motion && cast.idleMotions.includes(motion) ? motion : "still");
-    return { ...cast.sheets.idle, row: strip.row, frames: strip.frames, still: 0, ms: cast.idleMs, times: 1 };
+    if (motion && cast.idleMotions.includes(motion)) {
+      const strip = fourWays.stripOf(cast, motion);
+      return { ...cast.sheets.idle, row: strip.row, frames: strip.frames, still: 0, ms: cast.idleMs, times: 1 };
+    }
+    const strip = fourWays.stripOf(cast, fourWays.standing("down", cast, quiet));
+    return { ...cast.sheets.idle, row: strip.row, frames: strip.frames, still: 0, ms: cast.breath?.ms ?? cast.idleMs, times: "infinite" };
   }
   const sit = MOTIONS.sit;
   const strip = motion && motion in MOTIONS ? MOTIONS[motion as IdleMotion] : sit;
@@ -91,7 +101,9 @@ export function StageFigure({ piece, look }: { piece: TokenName; look: Look }) {
     return () => clearTimeout(timer);
   }, [motion, motions]);
 
-  const { columns, rows, row, frames, still, ms, times } = framesOf(motion, motions);
+  const { columns, rows, row, frames, still, ms, times } = framesOf(motion, motions, quiet());
+  // Doing nothing else, a figure that can breathes.
+  const breathing = !motion && times === "infinite" && frames > 1;
   const place = PLACE[piece];
   const share = (frame: number) => `${((frame / (columns - 1)) * 100).toFixed(3)}%`;
   return (
@@ -100,11 +112,11 @@ export function StageFigure({ piece, look }: { piece: TokenName; look: Look }) {
       {/* Drops onto the stand once; inside, a new element for each motion, so it starts on its own first frame. */}
       <span className="stage-figure__drop" style={{ left: `${(100 - place.width) / 2}%`, top: `${place.top}%`, width: `${place.width}%` }}>
         <span
-          key={motion ?? "still"}
-          className={`stage-figure__frames ${motion ? "stage-figure__frames--playing" : ""}`}
+          key={motion ?? (breathing ? "breathe" : "still")}
+          className={`stage-figure__frames ${motion || breathing ? "stage-figure__frames--playing" : ""}`}
           role="img"
           aria-label={pieceName(piece).replace(/^the/, "The")}
-          data-motion={motion ?? "still"}
+          data-motion={motion ?? (breathing ? "breathe" : "still")}
           style={
             {
               "--sheet": `url("${sheet}")`,

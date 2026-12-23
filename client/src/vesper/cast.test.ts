@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextIdle, stripOf, turnsBetween, type FourWayMotion } from "../fourWays/cast.js";
+import { nextIdle, standing, stripOf, turnsBetween, type FourWayMotion } from "../fourWays/cast.js";
 import { planStrides as planStridesOf, type Stride } from "../fourWays/trip.js";
 import { planTrip } from "../dog/trip.js";
 import { VESPER } from "./cast.js";
@@ -21,10 +21,25 @@ describe("Vesper's pictures", () => {
     expect(stripOf(VESPER, "turn-up-left")).toEqual({ sheet: "walk", row: 11, frames: 8 });
   });
 
-  it("stands still facing us, and sways her lantern now and then, the same thing again since it is all she does", () => {
+  it("breathes whenever she stands facing us, but not with reduced motion, nor facing another way", () => {
+    expect(standing("down", VESPER)).toBe("breathe");
+    expect(stripOf(VESPER, "breathe")).toEqual({ sheet: "idle", row: 5, frames: 40 });
+    expect(VESPER.breath!.ms).toBe(3200);
+    expect(standing("down", VESPER, true)).toBe("still");
+    expect(standing("left", VESPER)).toBe("stand-left");
     expect(stripOf(VESPER, "still")).toEqual({ sheet: "idle", row: 0, frames: 1 });
-    expect(stripOf(VESPER, "lanternSway")).toEqual({ sheet: "idle", row: 0, frames: 20 });
-    expect(nextIdle(VESPER, "lanternSway", () => 0.5).motion).toBe("lanternSway");
+  });
+
+  it("does one of five things now and then, each from its own row of 40 frames, never the same twice in a row", () => {
+    expect(VESPER.idleMotions.map((motion) => stripOf(VESPER, motion))).toEqual(VESPER.idleMotions.map((_, row) => ({ sheet: "idle", row, frames: 40 })));
+    expect(VESPER.idleMotions).toHaveLength(5);
+    // Her breathing is the row after them, the last.
+    expect(VESPER.breath!.row).toBe(VESPER.idleMotions.length);
+    expect(VESPER.sheets.idle).toEqual({ columns: 40, rows: 6 });
+    for (const last of VESPER.idleMotions) {
+      const picked = new Set([0, 0.25, 0.5, 0.75, 0.999].map((value) => nextIdle(VESPER, last, () => value).motion));
+      expect([...picked].sort()).toEqual(VESPER.idleMotions.filter((m) => m !== last).sort());
+    }
     expect(nextIdle(VESPER, null, () => 0).waitMs).toBe(VESPER.idleWaitMs.min);
   });
 });

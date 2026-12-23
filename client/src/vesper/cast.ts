@@ -2,10 +2,14 @@
  * Vesper (README.md): a fox mage with a lantern, tall and stately (the owner, 23 December
  * 2026). She stands a little taller than the other pieces and walks at an unhurried
  * pace, and she rounds the corners of the board without stopping, turning as she walks,
- * as her pack shows. Her pictures are two sheets, from the owner's pack VesperCorners:
+ * as her pack shows. Standing facing us she breathes, all the time, and now and then does
+ * one of five things, at random (the owner). Her pictures are two sheets, from the owner's
+ * packs VesperCorners, VesperIdlePack and VesperBreathing:
  * - walk.webp: 20 frames by 12 rows, her four walks (20 frames each), then her eight
  *   quarter turns (8 frames each, in the first 8 columns);
- * - idle.webp: 20 frames by 1 row: her lantern sway, facing us.
+ * - idle.webp: 40 frames by 6 rows: the five things she does now and then, then her
+ *   breathing (every second frame of the pack's 80). All face us, and start and end on
+ *   how she stands.
  */
 import type { Cast } from "../fourWays/cast.js";
 
@@ -15,7 +19,7 @@ const FRAME_MS = 32;
 const SIDE_FRAME_MS = 40;
 
 export const VESPER: Cast = {
-  sheets: { walk: { columns: 20, rows: 12 }, idle: { columns: 20, rows: 1 } },
+  sheets: { walk: { columns: 20, rows: 12 }, idle: { columns: 40, rows: 6 } },
   walkRows: { down: 0, right: 1, up: 2, left: 3 },
   // In the order of the pack's turns.json.
   turnRows: {
@@ -30,11 +34,14 @@ export const VESPER: Cast = {
   },
   walkFrames: 20,
   turnFrames: 8,
-  idleMotions: ["lanternSway"],
-  idleFrames: 20,
-  // At the pack's pace, 12.5 frames a second.
-  idleMs: 20 * 80,
-  idleWaitMs: { min: 3000, max: 6000 },
+  idleMotions: ["hourglassFlip", "curiousTilt", "royalBow", "magicHover", "twoStep"],
+  idleFrames: 40,
+  // At the pack's pace, 25 frames a second.
+  idleMs: 40 * 40,
+  // Breathing in between, long enough to be seen.
+  idleWaitMs: { min: 4000, max: 8000 },
+  // The pack's 80 frames at 25 a second, of which every second one is kept.
+  breath: { row: 5, frames: 40, ms: 80 * 40 },
   // A quarter turn on the spot: unhurried.
   turnMs: 8 * 60,
   // A tile is a step: half her walk.

@@ -37,7 +37,8 @@ const MOTIONS: Partial<Record<TokenName, Motions>> = {
     walk: vesperWalk,
     idle: vesperIdle,
     cast: VESPER,
-    scale: 1.15,
+    // 1.15 times as tall as the others; her frames have a little more room around her than theirs (vesper.py).
+    scale: 1.19,
     heavy: false,
     footsteps: { start: "creepStart", each: ["creep1", "creep2", "creep3", "creep4"] },
   },

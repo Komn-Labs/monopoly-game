@@ -40,12 +40,16 @@ describe("a piece on its stand", () => {
     VAULTOR_IDLES.forEach((motion, row) => expect(framesOf(motion, vaultor)).toMatchObject({ columns: 16, row, frames: 16, times: 1 }));
   });
 
-  it("Vesper stands facing us on the first frame of her idle sheet, and sways her lantern over its 20 frames", () => {
+  it("Vesper breathes on and on while she does nothing else, and plays each of her five idle motions' 40 frames once", () => {
     const vesper = LOOKS.city.motions("vesper");
-    expect(framesOf(null, vesper)).toMatchObject({ columns: 20, rows: 1, row: 0, frames: 1, still: 0 });
-    expect(framesOf("lanternSway", vesper)).toMatchObject({ columns: 20, row: 0, frames: 20, ms: 1600, times: 1 });
-    // Not one of hers: she stands still.
-    expect(framesOf("wave", vesper)).toMatchObject({ frames: 1 });
+    expect(framesOf(null, vesper)).toMatchObject({ columns: 40, rows: 6, row: 5, frames: 40, ms: 3200, times: "infinite" });
+    // With reduced motion she stands still.
+    expect(framesOf(null, vesper, true)).toMatchObject({ row: 0, frames: 1 });
+    expect(framesOf("royalBow", vesper)).toMatchObject({ columns: 40, row: 2, frames: 40, ms: 1600, times: 1 });
+    // Not one of hers: she breathes.
+    expect(framesOf("wave", vesper)).toMatchObject({ row: 5, frames: 40 });
+    // Vaultor has no breathing: he stands still.
+    expect(framesOf(null, LOOKS.city.motions("vaultor"))).toMatchObject({ row: 0, frames: 1 });
   });
 
   it("is drawn from the theme's own pieces: the dog's sheet of motions, the car's strip", () => {
@@ -66,7 +70,10 @@ describe("a piece on its stand", () => {
     expect(vaultor).toContain("stage-figure--heavy");
     const vesper = renderToStaticMarkup(<StageFigure piece="vesper" look={look} />);
     expect(vesper).toContain('aria-label="Vesper"');
-    expect(vesper).toContain("--size:2000% 100%");
+    expect(vesper).toContain("--size:4000% 600%");
+    expect(vesper).toContain('data-motion="breathe"');
+    expect(vesper).toContain("stage-figure__frames--playing");
+    expect(dog).not.toContain("stage-figure__frames--playing");
     expect(vesper).not.toContain("stage-figure--heavy");
   });
 });

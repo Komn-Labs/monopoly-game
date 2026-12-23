@@ -6,6 +6,7 @@ import { nextIdle, standing, stripOf, turnsBetween, type FourWayMotion, type Idl
 import { restingHeading, type Stride } from "./trip.js";
 
 const share = (value: number) => `${value.toFixed(3)}%`;
+const reducedMotion = () => typeof window !== "undefined" && (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
 /** How close to the board's edge it may stand, in percent of the board: inside its wooden frame. */
 const EDGE = 0.4;
 
@@ -40,7 +41,7 @@ export function FourWayWalker({ piece, name, motions, travel }: { piece: Piece; 
   const acting = !travel && !turn ? idle : null;
 
   useEffect(() => {
-    if (travelling || idle || turn || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (travelling || idle || turn || reducedMotion()) return;
     const { motion, waitMs } = nextIdle(cast, lastIdle.current);
     const timer = setTimeout(() => {
       lastIdle.current = motion;
@@ -49,13 +50,15 @@ export function FourWayWalker({ piece, name, motions, travel }: { piece: Piece; 
     return () => clearTimeout(timer);
   }, [travelling, idle, turn, cast]);
 
-  const motion: FourWayMotion = travel?.motion ?? (turn ? `turn-${turn}` : (acting ?? standing(heading)));
+  const motion: FourWayMotion = travel?.motion ?? (turn ? `turn-${turn}` : (acting ?? standing(heading, cast, reducedMotion())));
   const strip = stripOf(cast, motion);
   const { columns, rows } = cast.sheets[strip.sheet];
   const walking = motion.startsWith("walk-");
-  const playMs = walking ? travel!.walkMs : travel ? travel.ms : turn ? cast.turnMs : cast.idleMs;
+  // Walking and breathing go on and on; a turn and what it does now and then play once.
+  const loops = walking || motion === "breathe";
+  const playMs = walking ? travel!.walkMs : travel ? travel.ms : turn ? cast.turnMs : motion === "breathe" ? cast.breath!.ms : cast.idleMs;
   const plays = strip.frames > 1;
-  const frames = ["piece__frames", "walker", plays && (walking ? "walker--loops" : "walker--once")].filter(Boolean).join(" ");
+  const frames = ["piece__frames", "walker", plays && (loops ? "walker--loops" : "walker--once")].filter(Boolean).join(" ");
   // A giant on his way (Vaultor): each footfall shakes him, a step a tile, from his first step (not while he turns on the spot),
   // so that the shake, his walk and the stomp heard start together.
   const stomping = motions.heavy && (motion.startsWith("walk-") || travel?.corner !== undefined);

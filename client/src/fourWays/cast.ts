@@ -5,8 +5,8 @@
  * (trip.ts), as it does while it waits. Its pictures are two sheets, laid out as its
  * cast says:
  * - walk: its four walks and its eight quarter turns, a row each;
- * - idle: what it does while it waits, a row each. Each starts and ends on the same
- *   frame, facing us, which is also how it stands still.
+ * - idle: what it does while it waits, a row each, and its breathing if it has any. Each
+ *   starts and ends on the same frame, facing us, which is also how it stands still.
  *
  * Its cast says where each motion is, and its pace: everything that differs from one
  * character to another. The code that plays them is the same for all.
@@ -17,8 +17,11 @@ import type { Heading } from "../game/policeVan.js";
 export type Turn = "down-right" | "right-up" | "up-left" | "left-down" | "down-left" | "right-down" | "up-right" | "left-up";
 /** What it does while it waits: a name of its cast's `idleMotions`. */
 export type IdleMotion = string;
-/** Standing still: "still" facing us (the first frame of the idle sheet), or facing another way (the first frame of that walk). */
-export type FourWayMotion = "still" | `stand-${Exclude<Heading, "down">}` | `walk-${Heading}` | `turn-${Turn}` | IdleMotion;
+/**
+ * Standing still: "still" facing us (the first frame of the idle sheet), or facing another way (the first frame of
+ * that walk). "breathe": facing us, breathing over and over, for a cast that has it, in place of "still".
+ */
+export type FourWayMotion = "still" | "breathe" | `stand-${Exclude<Heading, "down">}` | `walk-${Heading}` | `turn-${Turn}` | IdleMotion;
 
 export interface Sheet {
   columns: number;
@@ -58,10 +61,13 @@ export interface Cast {
   corners: Corners;
   /** A long trip (a card sending it across the board) goes faster, so its walking takes at most this long. */
   maxWalkMs: number;
+  /** Its breathing, a row of the idle sheet: facing us, whenever it isn't doing anything else (Vesper). */
+  breath?: { row: number; frames: number; ms: number };
 }
 
-/** Standing still, facing that way. */
-export const standing = (heading: Heading): FourWayMotion => (heading === "down" ? "still" : `stand-${heading}`);
+/** Standing still, facing that way: facing us, it breathes if it can (not with reduced motion: `quiet`). */
+export const standing = (heading: Heading, cast?: Cast, quiet = false): FourWayMotion =>
+  heading !== "down" ? `stand-${heading}` : cast?.breath && !quiet ? "breathe" : "still";
 
 export type SheetName = "walk" | "idle";
 
@@ -73,6 +79,7 @@ export interface Strip {
 
 export function stripOf(cast: Cast, motion: FourWayMotion): Strip {
   if (motion === "still") return { sheet: "idle", row: 0, frames: 1 };
+  if (motion === "breathe") return cast.breath ? { sheet: "idle", row: cast.breath.row, frames: cast.breath.frames } : { sheet: "idle", row: 0, frames: 1 };
   if (motion.startsWith("stand-")) return { sheet: "walk", row: cast.walkRows[motion.slice(6) as Heading], frames: 1 };
   if (motion.startsWith("walk-")) return { sheet: "walk", row: cast.walkRows[motion.slice(5) as Heading], frames: cast.walkFrames };
   if (motion.startsWith("turn-")) return { sheet: "walk", row: cast.turnRows[motion.slice(5) as Turn], frames: cast.turnFrames };
