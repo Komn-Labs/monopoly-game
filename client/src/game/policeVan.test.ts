@@ -54,16 +54,16 @@ describe("vanRoute for a card", () => {
 
 describe("turnFrames", () => {
   it("goes round the short way, ending on the picture of the new way", () => {
-    expect(turnFrames("up", "right")).toEqual([1, 2, 3, 4, 5]);
-    expect(turnFrames("right", "down")).toEqual([6, 7, 8]);
-    expect(turnFrames("down", "left")).toEqual([9, 10, 11]);
-    expect(turnFrames("left", "down")).toEqual([10, 9, 8]);
-    expect(turnFrames("right", "up")).toEqual([4, 3, 2, 1, 0]);
+    expect(turnFrames("up", "right")).toEqual([1, 2, 3, 4]);
+    expect(turnFrames("right", "down")).toEqual([5, 6, 7, 8]);
+    expect(turnFrames("down", "left")).toEqual([9, 10, 11, 12]);
+    expect(turnFrames("left", "down")).toEqual([11, 10, 9, 8]);
+    expect(turnFrames("right", "up")).toEqual([3, 2, 1, 0]);
   });
 
   it("turns past the back without a jump", () => {
-    expect(turnFrames("left", "up")).toEqual([12, 13, 14, 15, 16]);
-    expect(turnFrames("up", "left")).toEqual([15, 14, 13, 12, 11]);
+    expect(turnFrames("left", "up")).toEqual([13, 14, 15, 16]);
+    expect(turnFrames("up", "left")).toEqual([15, 14, 13, 12]);
   });
 });
 
@@ -82,8 +82,8 @@ describe("vanTrip", () => {
   });
 
   it("turns at Holiday each way, and to face you to load the player", () => {
-    expect(turns(holiday)).toEqual([1, 2, 3, 4, 5, 10, 9, 8]);
-    expect(turns(goToJail)).toEqual([6, 7, 8, 9, 10, 11]);
+    expect(turns(holiday)).toEqual([1, 2, 3, 4, 11, 10, 9, 8]);
+    expect(turns(goToJail)).toEqual([5, 6, 7, 8, 9, 10, 11, 12]);
     const loading = trip.filter((s) => s.position === goToJail && s.carrying && s.ms !== VAN_TURN_FRAME_MS);
     expect(loading.reduce((sum, s) => sum + s.ms, 0)).toBe(VAN_PICKUP_MS);
     expect(loading.every((s) => s.picture.row === VAN_ROWS.down || s.picture.frame === TURN_AT.down)).toBe(true);

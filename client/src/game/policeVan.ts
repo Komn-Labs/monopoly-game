@@ -44,14 +44,14 @@ export function vanRoute(pickup: number, jail = JAIL_INDEX): { out: VanStop[]; b
  * The van's sheet, board/van/van.webp: square frames, VAN_COLUMNS wide. Row 0 is
  * a whole turn, from behind (0) round by its right side (4), the front (8) and
  * its left side (12) to behind again (16, the same as 0). The other rows drive
- * one way, over and over.
+ * one way, over and over: left and right seen from the side.
  */
 export const VAN_ROWS = { turn: 0, right: 1, left: 2, down: 3, up: 4 } as const;
 export const VAN_SHEET_ROWS = 5;
 export const VAN_COLUMNS = 17;
-export const DRIVE_FRAMES: Record<Heading, number> = { right: 8, left: 8, down: 4, up: 4 };
-/** The frame of the turn that looks like each way it drives (left and right are seen a little from the front). */
-export const TURN_AT: Record<Heading, number> = { up: 0, right: 5, down: 8, left: 11 };
+export const DRIVE_FRAMES: Record<Heading, number> = { right: 4, left: 4, down: 4, up: 4 };
+/** The frame of the turn that looks like each way it drives: from behind, its right side, the front, its left side. */
+export const TURN_AT: Record<Heading, number> = { up: 0, right: 4, down: 8, left: 12 };
 const TURN_FRAMES = 16;
 
 /** One picture of the van in its sheet. */

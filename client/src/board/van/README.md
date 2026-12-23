@@ -22,16 +22,19 @@ The sheet's rows:
 | Row | Frames | What |
 | --- | --- | --- |
 | 0 `turn` | 17 | A whole turn: from behind (0), its right side (4), the front (8), its left side (12), behind again (16) |
-| 1 `right` | 8 | Driving right, a little from the front |
-| 2 `left` | 8 | Driving left, a little from the front |
+| 1 `right` | 4 | Driving right, seen from the side |
+| 2 `left` | 4 | Driving left, seen from the side |
 | 3 `down` | 4 | Coming towards you |
 | 4 `up` | 4 | Driving away |
 
+Left and right each have two side pictures whose lights differ; they take turns while the van
+bounces a little, so it seems to drive with its lights flashing.
+
 A turn plays the frames of row 0 between the two ways, the short way round. Driving right looks like
-frame 5 of the turn, left like 11, down like 8 and up like 0 (`TURN_AT`), so a turn starts and ends
+frame 4 of the turn, left like 12, down like 8 and up like 0 (`TURN_AT`), so a turn starts and ends
 without a jump.
 
 To change a picture, change the owner's pictures and make the sheet again:
 `python3 van_sheet.py van.webp`. The pictures (`van-drive.png`, 32 frames; `van-turn.png`, the 16
-frames of the turn) and the script are with the owner's art, outside this project
-(`new-look/strips/van/`).
+frames of the turn; `van-back-views.png`, whose side views make the left and right rows) and the
+script are with the owner's art, outside this project (`new-look/strips/van/`).
