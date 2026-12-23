@@ -5,8 +5,8 @@
  *
  * Unlike the dog and the cat he is drawn facing each of the four ways on the
  * screen ("down" faces us), so nothing is turned over, and he turns a quarter at
- * a time with a motion of its own. Standing still he faces the way he goes next
- * (trip.ts), and he turns to face us to do something while he waits. His pictures are
+ * a time with a motion of its own. Standing still he faces us (trip.ts), as he
+ * does while he waits. His pictures are
  * two sheets, from the owner's two packs:
  * - walk.webp: 8 frames by 12 rows, the four walks and the eight quarter turns;
  * - idle.webp: 16 frames by 4 rows, what he does while he waits. Each starts and
@@ -47,8 +47,8 @@ const TURN_ROWS: Readonly<Record<Turn, number>> = {
 
 /** His walks and turns: about 11 frames a second, between the 10 he had first and 12.5, which the owner found too fast. */
 export const FRAME_MS = 90;
-/** A quarter turn on the spot. */
-export const TURN_MS = 8 * FRAME_MS;
+/** A quarter turn on the spot: slow, slower than his walk (the owner). */
+export const TURN_MS = 8 * 120;
 /** What he does while he waits takes this long: slower, 10 frames a second. */
 export const IDLE_MS = 16 * 100;
 

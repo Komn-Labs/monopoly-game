@@ -1,9 +1,10 @@
 /**
  * Vaultor's way to his tile, stride by stride: he walks each tile and rounds each
  * corner in a curve while he turns. Only for show: the engine has already moved
- * him. Standing still he faces the way play goes from his tile (`restingHeading`), so
- * he sets off straight away; sent back, he turns round first. Once there he turns, if
- * he must, to face the way he goes next, by himself (FourWayWalker.tsx), while the game goes on.
+ * him. Standing still he faces us, so he first turns on the spot to the way he goes
+ * (none down the right side). Once there he turns, if he must, to face the way he goes
+ * next (on a corner), then on round to face us again, by himself (FourWayWalker.tsx),
+ * while the game goes on.
  */
 import { hopPath } from "../game/eventQueue.js";
 import { headingBetween, type Heading } from "../game/policeVan.js";
@@ -16,12 +17,14 @@ export const TILE_MS = 4 * FRAME_MS;
  * or towards us his legs show less, so the same pace looked faster there. Still a step a tile.
  */
 export const SIDE_TILE_MS = 5 * FRAME_MS;
+/** Rounding a corner, over two tiles, takes this much longer than walking them: he turns slowly (the owner). */
+export const CORNER_SLOWER = 1.25;
 /** A long trip (a card sending him across the board) goes faster, so his walking takes at most this long. */
 export const MAX_WALK_MS = 3600;
 /**
- * The way he faces standing on a tile: the way play goes from it (the owner: on a corner he
- * turns to face his next way, ready to go, not us). Left along the bottom, up the left side,
- * right along the top, down the right side, towards us.
+ * The way play goes from a tile: left along the bottom, up the left side, right along the top,
+ * down the right side, towards us. Stopped on a corner he turns to face it before he turns on
+ * to face us (the owner).
  */
 export const restingHeading = (position: number): Heading => headingBetween(position, (position + 1) % 40);
 
@@ -42,6 +45,7 @@ export interface Stride {
 }
 
 const isSide = (heading: Heading) => heading === "up" || heading === "down";
+const tileMs = (heading: Heading) => (isSide(heading) ? SIDE_TILE_MS : TILE_MS);
 
 /**
  * A visitor to the Jail stands in the far corner of its tile (board/standing.ts), about twice as far
@@ -55,18 +59,9 @@ export function planStrides(from: number, steps: number): Stride[] {
   const path = hopPath(from, steps);
   if (path.length === 0) return [];
   const headings = path.map((position, i) => headingBetween(i === 0 ? from : path[i - 1]!, position));
-  // Each tile at its pace, all of them faster if that would take him too long.
-  const baseMs = (i: number) => (isSide(headings[i]!) ? SIDE_TILE_MS : TILE_MS) * farStep(i === 0 ? from : path[i - 1]!, path[i]!);
-  const pace = Math.min(1, MAX_WALK_MS / path.reduce((sum, _, i) => sum + baseMs(i), 0));
-  const tileMs = (heading: Heading) => Math.floor((isSide(heading) ? SIDE_TILE_MS : TILE_MS) * pace);
-  const walkMs = 2 * tileMs(headings[0]!);
 
-  // On the spot, he turns to the way he goes: only when sent back.
-  let facing = restingHeading(from);
-  const strides: Stride[] = turnsBetween(facing, headings[0]!).map((turn) => {
-    facing = turn.split("-")[1] as Heading;
-    return { kind: "fourWays", position: from, motion: `turn-${turn}`, heading: facing, ms: TURN_MS, walkMs, firstFrame: 0 };
-  });
+  // His strides at his own pace first: each tile a step, each corner two tiles in one slow curve.
+  const paced: Stride[] = [];
   // Steps since he set off or came out of a corner, which starts his walk again on its first frame.
   let step = 0;
   for (let i = 0; i < path.length; i++) {
@@ -76,13 +71,23 @@ export function planStrides(from: number, steps: number): Stride[] {
       // Over the corner tile to the one after it, in one curve, turning as he goes.
       i++;
       const corner = isSide(next) ? "rowToSide" : "sideToRow";
-      const ms = tileMs(heading) + tileMs(next);
-      strides.push({ kind: "fourWays", position: path[i]!, motion: `turn-${heading}-${next}` as VaultorMotion, heading: next, ms, walkMs: ms, firstFrame: 0, corner });
+      const ms = (tileMs(heading) + tileMs(next)) * CORNER_SLOWER;
+      paced.push({ kind: "fourWays", position: path[i]!, motion: `turn-${heading}-${next}` as VaultorMotion, heading: next, ms, walkMs: ms, firstFrame: 0, corner });
       step = 0;
     } else {
       const ms = tileMs(heading) * farStep(i === 0 ? from : path[i - 1]!, path[i]!);
-      strides.push({ kind: "fourWays", position: path[i]!, motion: `walk-${heading}`, heading, ms, walkMs: 2 * ms, firstFrame: step++ % 2 ? 4 : 0 });
+      paced.push({ kind: "fourWays", position: path[i]!, motion: `walk-${heading}`, heading, ms, walkMs: 2 * ms, firstFrame: step++ % 2 ? 4 : 0 });
     }
   }
-  return strides;
+  // All of them faster if that would take him too long.
+  const pace = Math.min(1, MAX_WALK_MS / paced.reduce((sum, stride) => sum + stride.ms, 0));
+  const strides = paced.map((stride) => ({ ...stride, ms: Math.floor(stride.ms * pace), walkMs: Math.floor(stride.walkMs * pace) }));
+
+  // First, on the spot, he turns from facing us to the way he goes.
+  let facing: Heading = "down";
+  const turns: Stride[] = turnsBetween(facing, headings[0]!).map((turn) => {
+    facing = turn.split("-")[1] as Heading;
+    return { kind: "fourWays", position: from, motion: `turn-${turn}`, heading: facing, ms: TURN_MS, walkMs: TURN_MS, firstFrame: 0 };
+  });
+  return [...turns, ...strides];
 }

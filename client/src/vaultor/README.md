@@ -16,11 +16,12 @@ step onto or off the Jail tile takes twice as long: a visitor stands in its far 
 stands over the board's edge.
 
 Unlike the dog and the cat, he is drawn facing each of the four ways on the screen, so his pictures
-are never turned over. Standing still he faces the way play goes from his tile (left along the
-bottom, up the left side, right along the top, down the right side), so he sets off at once; sent
-back, he turns round first. He rounds each corner while he turns, a quarter at a time, and stopping
-on a corner he turns to face his next way. To do something while he waits he turns to face us, does
-it, and turns back.
+are never turned over. He turns slowly, a quarter at a time (960 ms on the spot). Standing still he
+faces us, so before he sets off he turns to his way (left along the bottom, up the left side, right
+along the top; down the right side he already faces it). He rounds each corner while he turns, a
+quarter of a turn over two tiles, slower than walking them. Once there he turns on round to face us;
+stopping on a corner he first turns to face his next way (at the Jail: left, then up, then round to
+us). What he does while he waits is drawn facing us.
 
 | File | What it holds |
 | --- | --- |
