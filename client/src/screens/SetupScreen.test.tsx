@@ -85,3 +85,41 @@ describe("the setup page on a phone", () => {
     expect(html).toContain("+ Add player");
   });
 });
+
+describe("the setup page with computer players", () => {
+  const withBots: LocalGameSetup = {
+    status: "setup",
+    lastPlayers: [
+      { id: "p1", name: "Ann", color: PLAYER_COLORS[0]!.value },
+      { id: "p2", name: "Nimal", color: PLAYER_COLORS[1]!.value, bot: true },
+      { id: "p3", name: "Aiko", color: PLAYER_COLORS[2]!.value, bot: true },
+    ],
+    startGame: () => {},
+  };
+  const showWith = (game: LocalGameSetup) =>
+    renderToStaticMarkup(
+      <LookOf theme="city">
+        <SetupScreen setup={game} theme="city" onPickTheme={() => {}} />
+      </LookOf>,
+    );
+
+  it("lets each seat be a person or a bot, and adds either", () => {
+    windowOf(1280, 900);
+    const html = showWith(setup);
+    expect(count(html, /class="setup__kind /)).toBe(3);
+    expect(html).toContain("+ Add bot");
+    expect(html).toContain("+ Add player");
+    expect(count(html, /aria-pressed="true"/)).toBe(0);
+  });
+
+  it("shows the last game's bots as bots, with the robot, and keeps the only person from becoming one or being removed", () => {
+    windowOf(1280, 900);
+    const html = showWith(withBots);
+    expect(count(html, /aria-pressed="true"/)).toBe(2);
+    expect(count(html, /aria-label="Computer player"/)).toBe(2);
+    // Player 1 is the only person: their kind button and their remove button are disabled.
+    expect(html).toMatch(/aria-label="Player 1 is a person[^"]*"[^>]*disabled=""/);
+    expect(html).toMatch(/aria-label="Remove player 1"[^>]*disabled=""/);
+    expect(html).not.toMatch(/aria-label="Remove player 2"[^>]*disabled=""/);
+  });
+});

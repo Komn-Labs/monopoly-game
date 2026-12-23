@@ -1014,6 +1014,31 @@
   font-size: 1.05rem;
 }
 
+/* On a phone the kind of player is a round button with just its picture. */
+:root[data-theme="city"] .setup-phone .setup__kind {
+  width: 44px;
+  height: 44px;
+  min-width: 0;
+  padding: 0;
+  font-size: 1.15rem;
+}
+
+:root[data-theme="city"] .setup-phone .setup__kind .bot-mark {
+  width: 26px;
+  height: 26px;
+}
+
+:root[data-theme="city"] .setup-phone .setup__kind-text {
+  display: none;
+}
+
+:root[data-theme="city"] .setup-phone .setup__adds {
+  flex: none;
+  align-self: center;
+  justify-content: center;
+  gap: 18px;
+}
+
 :root[data-theme="city"] .setup-phone .setup__remove {
   flex: none;
   width: 40px;

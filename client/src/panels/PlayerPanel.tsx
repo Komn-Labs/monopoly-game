@@ -3,6 +3,7 @@ import type { GameState, Player, PlayerId } from "@game/shared";
 import type { Connections, KickView } from "../game/gamePlaying.js";
 import type { Viewer } from "../game/viewer.js";
 import { PlayerPortrait } from "../board/PlayerToken.js";
+import { BotMark } from "../game/BotMark.js";
 import { formatChange, formatMoney } from "../game/format.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { balance, playerBadges } from "./playerSummary.js";
@@ -100,6 +101,7 @@ function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge, conne
           <span className="player__name" title={player.name}>
             {player.name}
           </span>
+          {player.bot && <BotMark />}
           {isMe && <span className="player__you">(You)</span>}
           {connection && <ConnectionIcon name={player.name} />}
         </span>

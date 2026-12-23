@@ -115,7 +115,7 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
 
 One command runs everything a pull request must pass and prints a table of
 what passed: project rules, typecheck, tests, build, the game check, 100 full
-games to a winner, the bot tournament, and the browser check on a computer and on a phone (about 6 minutes; `--quick` is about
+games to a winner, the bot tournament, and the browser check on a computer and on a phone, with and without bots (about 8 minutes; `--quick` is about
 1 and is for working, not for merging). CI runs the same checks as separate
 jobs ("Typecheck, test and build", "Project rules", "Full games to a winner",
 "Browser check"); all of them must pass before a PR is merged (GitHub enforces
@@ -128,7 +128,9 @@ saved game that breaks the engine's state rules (the same `checkState` as the
 game checker), money on a player's card that differs from the engine's, and a
 reload that doesn't bring back the same game. `--theme city` plays in the Model
 city theme; `--phone` plays on a phone and also fails if the page scrolls or a
-part of the screen is cut off. It uses `CHROME_PATH`, any Chrome
+part of the screen is cut off; `--bots` plays one person against bots and also fails if a
+bot's turn shows buttons, a bot has no robot mark, or the bots don't carry on after a reload
+(combine it with `--phone`). It uses `CHROME_PATH`, any Chrome
 on the path, or the cached Playwright one. When the browser check shows
 something, `--keep` leaves its screenshots in a scratch folder.
 

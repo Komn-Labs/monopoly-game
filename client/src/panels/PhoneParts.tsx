@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { GameState, PlayerId } from "@game/shared";
 import { PlayerPortrait } from "../board/PlayerToken.js";
+import { BotMark } from "../game/BotMark.js";
 import { formatMoney } from "../game/format.js";
 import type { LogEntry } from "../game/log.js";
 import type { Viewer } from "../game/viewer.js";
@@ -27,9 +28,12 @@ export function PlayerRow({ view, me, onOpen }: { view: GameState; me: Viewer; o
         const name = me === player.id ? "You" : player.name;
         return (
           <li key={player.id} className={classes.filter(Boolean).join(" ")} style={{ "--player-color": player.color } as CSSProperties} aria-current={current ? "step" : undefined}>
-            <button type="button" className="phone-player__button" aria-label={`${name}: ${formatMoney(money)}. Show their properties`} onClick={() => onOpen(player.id)}>
+            <button type="button" className="phone-player__button" aria-label={`${name}${player.bot ? " (computer player)" : ""}: ${formatMoney(money)}. Show their properties`} onClick={() => onOpen(player.id)}>
               <PlayerPortrait look={look} color={player.color} />
-              <span className="phone-player__name">{name}</span>
+              <span className="phone-player__name">
+                {player.bot && <BotMark />}
+                {name}
+              </span>
               <span className={`phone-player__cash ${money < 0 ? "phone-player__cash--negative" : ""}`}>{formatMoney(money)}</span>
             </button>
           </li>

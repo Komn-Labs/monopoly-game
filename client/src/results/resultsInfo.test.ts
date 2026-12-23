@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createGame, tileNamed, turnLimit, type GameState } from "@game/shared";
-import { chanceLines, endedAtTurnLimit, holdings, labelRows, moneyRows, nearestPoint, percent, placeRows } from "./resultsInfo.js";
+import { chanceLines, endedAtTurnLimit, endedByBotsAlone, holdings, labelRows, moneyRows, nearestPoint, percent, placeRows } from "./resultsInfo.js";
 
 const players = [
   { id: "r", name: "Red", color: "#f00" },
@@ -138,5 +138,18 @@ describe("labelRows", () => {
     const at = (x: number) => ({ x, width: 40 });
 
     expect(labelRows([at(100), at(120), at(130), at(200)])).toEqual([0, 1, 2, 0]);
+  });
+});
+
+describe("a game ended because only bots were left", () => {
+  const botPlayers = [{ ...players[0]! }, { ...players[1]!, bot: true as const }, { ...players[2]!, bot: true as const }];
+  it("says so, and is not the turn limit", () => {
+    const game = createGame({ players: botPlayers, seed: "bots-end" });
+    const done = declare(game, "r");
+    expect(done.status).toBe("finished");
+    expect(endedByBotsAlone(done)).toBe(true);
+    expect(endedAtTurnLimit(done)).toBe(false);
+    expect(endedByBotsAlone(finished())).toBe(false);
+    expect(endedAtTurnLimit(endedByLimit())).toBe(true);
   });
 });

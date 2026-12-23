@@ -41,6 +41,8 @@ export function wayOut(state: GameState, view: GameState, me: Viewer, { busy, wa
   const current = getCurrentPlayer(state);
   const blocked = (reason: string, owing = false): WayOut => ({ kind: "bankruptcy", blocked: reason, owing });
   if (me !== null && current.id !== me) return blocked(`It’s ${current.name}’s turn. You can declare bankruptcy on your own turn.`);
+  // On a screen shared by people, nobody declares for a computer player.
+  if (current.bot) return blocked(`It’s ${current.name}’s turn, a computer player. You can declare bankruptcy on your own turn.`);
   if (busy) return blocked("Wait for the move to finish.");
   const refused = actionRejection(state, current.id, { type: "declareBankruptcy" });
   if (refused) return blocked(refused.reason, state.debts.some((debt) => debt.from === current.id));

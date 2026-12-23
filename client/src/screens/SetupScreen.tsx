@@ -7,7 +7,8 @@ import { ThemePicker } from "./ThemePicker.js";
 import { ColorPicker, pieceName } from "./ColorPicker.js";
 import type { LocalGameSetup } from "../game/useLocalGame.js";
 import { playerPicture } from "./lobbyArt.js";
-import { addRow, initialRows, removeRow, toNewPlayers, updateRow, type SetupRow } from "./setupRows.js";
+import { BotMark } from "../game/BotMark.js";
+import { addBotRow, addRow, canBeBot, initialRows, removeRow, setRowKind, toNewPlayers, updateRow, type SetupRow } from "./setupRows.js";
 
 interface SetupScreenProps {
   setup: LocalGameSetup;
@@ -36,6 +37,10 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
 
   const start = (event: FormEvent) => {
     event.preventDefault();
+    if (rows.every((r) => r.bot)) {
+      setError("A game needs at least one person to play it");
+      return;
+    }
     try {
       setup.startGame(toNewPlayers(rows), theme);
     } catch (thrown) {
@@ -73,6 +78,18 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
                 ) : (
                   <PlayerToken color={row.color} className="setup__token" />
                 )}
+                <button
+                  type="button"
+                  className={`setup__kind ${row.bot ? "setup__kind--bot" : ""}`}
+                  aria-pressed={row.bot}
+                  aria-label={row.bot ? `Player ${i + 1} is a computer player. Make them a person` : `Player ${i + 1} is a person. Make them a computer player`}
+                  title={row.bot ? "Computer player (tap to make a person)" : canBeBot(rows, row.key) ? "Person (tap to make a computer player)" : "A game needs at least one person"}
+                  disabled={!row.bot && !canBeBot(rows, row.key)}
+                  onClick={() => change((rs) => setRowKind(rs, row.key, !row.bot, Math.random))}
+                >
+                  {row.bot ? <BotMark /> : <span className="setup__kind-person" aria-hidden>👤</span>}
+                  <span className="setup__kind-text">{row.bot ? "Bot" : "Person"}</span>
+                </button>
                 <input
                   className="setup__name"
                   value={row.name}
@@ -85,8 +102,8 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
                   className="setup__remove"
                   aria-label={`Remove player ${i + 1}`}
                   title="Remove"
-                  disabled={rows.length <= MIN_PLAYERS}
-                  onClick={() => change((rs) => (rs.length > MIN_PLAYERS ? removeRow(rs, row.key) : rs))}
+                  disabled={rows.length <= MIN_PLAYERS || (!row.bot && rows.filter((r) => !r.bot).length === 1)}
+                  onClick={() => change((rs) => (rs.length > MIN_PLAYERS && (row.bot || rs.filter((r) => !r.bot).length > 1) ? removeRow(rs, row.key) : rs))}
                 >
                   ✕
                 </button>
@@ -107,9 +124,14 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
         </ol>
 
         {rows.length < MAX_PLAYERS && (
-          <button type="button" className="link-button setup__add" onClick={() => change((rs) => (rs.length < MAX_PLAYERS ? addRow(rs) : rs))}>
-            + Add player
-          </button>
+          <div className="setup__adds">
+            <button type="button" className="link-button setup__add" onClick={() => change((rs) => (rs.length < MAX_PLAYERS ? addRow(rs) : rs))}>
+              + Add player
+            </button>
+            <button type="button" className="link-button setup__add setup__add-bot" onClick={() => change((rs) => (rs.length < MAX_PLAYERS ? addBotRow(rs, Math.random) : rs))}>
+              + Add bot
+            </button>
+          </div>
         )}
 
         {phone && (

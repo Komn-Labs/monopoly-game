@@ -77,7 +77,8 @@ export function nextBidder(state: GameState, afterId: PlayerId): PlayerId | null
   const from = players.findIndex((p) => p.id === afterId);
   for (let step = 1; step <= players.length; step++) {
     const player = players[(from + step + players.length) % players.length]!;
-    if (!player.bankrupt && cannotBid(state, player.id) === null) return player.id;
+    // A bot bids by itself (on one screen the people share the buttons).
+    if (!player.bankrupt && !player.bot && cannotBid(state, player.id) === null) return player.id;
   }
   return null;
 }
