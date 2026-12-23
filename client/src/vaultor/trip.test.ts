@@ -55,6 +55,11 @@ describe("planStrides", () => {
     expect(feet(7, 6)).toEqual([0, 4, 0, 4]);
   });
 
+  it("takes twice as long over a step onto or off the Jail tile, where a visitor stands in the far corner", () => {
+    expect(planStrides(8, 2).map((s) => s.ms)).toEqual([TURN_MS, TILE_MS, 2 * TILE_MS]);
+    expect(planStrides(10, -2).filter((s) => s.motion.startsWith("walk-")).map((s) => s.ms)).toEqual([2 * TILE_MS, TILE_MS]);
+  });
+
   it("each motion starts facing the way the one before ended", () => {
     for (let from = 0; from < 40; from++) {
       for (const steps of [1, 4, 7, 12, -3]) {

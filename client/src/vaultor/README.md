@@ -10,10 +10,10 @@ coin and lands heavily on his stand instead of springing. To watch him, run
 `npm run dev` and open http://localhost:5173/vaultor.html. That page is only for us: it isn't part
 of the built game.
 
-His steps in the pictures are far shorter than a tile, so gliding at one speed he would seem to slide
-over the board. Instead each tile is one step, from one foot coming down to the other: he stands still
-as each foot comes down (frames 0 and 4 of a walk, where the stomp is), and lunges forward while the
-other leg swings. His walk starts again on each tile, on the right foot, so it never drifts.
+Each tile is one step, from one foot coming down to the other (frames 0 and 4 of a walk, where the
+stomp is); his walk starts again on each tile on the right foot, so it never drifts from the tiles. A
+step onto or off the Jail tile takes twice as long: a visitor stands in its far corner. He never
+stands over the board's edge.
 
 Unlike the dog and the cat, he is drawn facing each of the four ways on the screen, so his pictures
 are never turned over. Standing still he faces us; to go, he turns to the way he goes, a quarter at

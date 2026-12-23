@@ -6,6 +6,8 @@ import { IDLE_MS, SHEETS, TURN_MS, nextIdle, stripOf, turnsBetween, type IdleMot
 import { RESTING, type Stride } from "./trip.js";
 
 const share = (value: number) => `${value.toFixed(3)}%`;
+/** How close to the board's edge he may stand, in percent of the board: inside its wooden frame. */
+const EDGE = 0.4;
 
 /** Where he stopped, and the way he faces there. */
 type Facing = { position: number; heading: Heading };
@@ -51,13 +53,12 @@ export function FourWayWalker({ piece, name, motions, travel }: { piece: Piece; 
   // A giant on his way: each footfall shakes him, a step a tile, from his first step (not while he turns on the spot),
   // so that the shake, his walk and the stomp heard start together.
   const stomping = motions.heavy && (motion.startsWith("walk-") || travel?.corner !== undefined);
-  // His steps are much shorter than a tile, so gliding at one speed he'd seem to slide: he lunges
-  // forward while a leg swings and stands still as each foot comes down (frames 0 and 4 of a walk).
-  const striding = motions.heavy && motion.startsWith("walk-");
-  const classes = ["piece", "piece--walker", motions.heavy && "piece--heavy", current && "piece--current", travelling && "piece--travelling", stomping && "piece--stomping", striding && "piece--striding", travel?.corner && `piece--${travel.corner}`];
+  const classes = ["piece", "piece--walker", motions.heavy && "piece--heavy", current && "piece--current", travelling && "piece--travelling", stomping && "piece--stomping", travel?.corner && `piece--${travel.corner}`];
 
-  // Bigger than the others, standing on the same spot.
+  // Bigger than the others, standing on the same spot, but never over the board's edge (a visitor to the Jail
+  // stands in its very corner).
   const grown = width * motions.scale;
+  const grownLeft = Math.max(EDGE, Math.min(100 - EDGE - grown, left - (grown - width) / 2));
   const ended = () => {
     if (turn) setFacing({ position: player.position, heading: turn.split("-")[1] as Heading });
     else setIdle(null);
@@ -68,7 +69,7 @@ export function FourWayWalker({ piece, name, motions, travel }: { piece: Piece; 
       data-motion={motion}
       style={
         {
-          left: share(left - (grown - width) / 2),
+          left: share(grownLeft),
           top: share(top - (grown - width) * FEET),
           width: share(grown),
           zIndex: z,

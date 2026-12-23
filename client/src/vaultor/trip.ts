@@ -38,12 +38,21 @@ export interface Stride {
 
 const isSide = (heading: Heading) => heading === "up" || heading === "down";
 
+/**
+ * A visitor to the Jail stands in the far corner of its tile (board/standing.ts), about twice as far
+ * from the tile next to it as one tile from another: a step onto it or off it takes twice as long, so
+ * that he doesn't shoot across.
+ */
+const JAIL = 10;
+const farStep = (from: number, to: number): number => (from === JAIL || to === JAIL ? 2 : 1);
+
 export function planStrides(from: number, steps: number): Stride[] {
   const path = hopPath(from, steps);
   if (path.length === 0) return [];
   const headings = path.map((position, i) => headingBetween(i === 0 ? from : path[i - 1]!, position));
   // Each tile at its pace, all of them faster if that would take him too long.
-  const pace = Math.min(1, MAX_WALK_MS / headings.reduce((sum, heading) => sum + (isSide(heading) ? SIDE_TILE_MS : TILE_MS), 0));
+  const baseMs = (i: number) => (isSide(headings[i]!) ? SIDE_TILE_MS : TILE_MS) * farStep(i === 0 ? from : path[i - 1]!, path[i]!);
+  const pace = Math.min(1, MAX_WALK_MS / path.reduce((sum, _, i) => sum + baseMs(i), 0));
   const tileMs = (heading: Heading) => Math.floor((isSide(heading) ? SIDE_TILE_MS : TILE_MS) * pace);
   const walkMs = 2 * tileMs(headings[0]!);
 
@@ -66,7 +75,8 @@ export function planStrides(from: number, steps: number): Stride[] {
       strides.push({ kind: "fourWays", position: path[i]!, motion: `turn-${heading}-${next}` as VaultorMotion, heading: next, ms, walkMs: ms, firstFrame: 0, corner });
       step = 0;
     } else {
-      strides.push({ kind: "fourWays", position: path[i]!, motion: `walk-${heading}`, heading, ms: tileMs(heading), walkMs: 2 * tileMs(heading), firstFrame: step++ % 2 ? 4 : 0 });
+      const ms = tileMs(heading) * farStep(i === 0 ? from : path[i - 1]!, path[i]!);
+      strides.push({ kind: "fourWays", position: path[i]!, motion: `walk-${heading}`, heading, ms, walkMs: 2 * ms, firstFrame: step++ % 2 ? 4 : 0 });
     }
   }
   return strides;
