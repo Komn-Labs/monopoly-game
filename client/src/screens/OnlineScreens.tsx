@@ -82,9 +82,10 @@ export function WaitingScreen({ waiting, phone: phoneGiven, narrow: narrowGiven 
   // Folded away, the chat counts what others have said since it was last open.
   const heard = chat.messages.filter((message) => message.from !== chat.me).length;
   const [seen, setSeen] = useState(0);
+  // What shows on the screen counts as read: the open sheet, or the chat column on a wide computer.
   useEffect(() => {
-    if (sheet === "chat") setSeen(heard);
-  }, [sheet, heard]);
+    if (sheet === "chat" || !chatFolded) setSeen(heard);
+  }, [sheet, heard, chatFolded]);
   const unread = sheet === "chat" || !chatFolded ? 0 : Math.max(0, heard - seen);
 
   const colorOf = (id: PlayerId) => room.seats.find((seat) => seat.id === id)?.color;
