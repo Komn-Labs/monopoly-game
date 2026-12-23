@@ -662,6 +662,11 @@ img.glyph {
   cursor: pointer;
 }
 
+/* On a computer the ✕ ends the row, after the pieces (on a phone the pieces open on a line of their own below it). */
+.app:not(.setup-phone) .setup__remove {
+  order: 1;
+}
+
 .setup__remove:hover:not(:disabled) {
   background: #e2e6ee;
 }
