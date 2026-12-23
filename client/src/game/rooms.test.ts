@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { RoomListing } from "@game/shared";
 import { NICKNAME_KEY, describeListing, loadNickname, pickRoomToJoin, saveNickname } from "./rooms.js";
 
-const room = (code: string, players: number, maxPlayers: number, started = false): RoomListing => ({ code, host: "Ann", players, maxPlayers, started });
+const room = (code: string, players: number, maxPlayers: number, started = false): RoomListing => ({ code, host: "Ann", players, bots: 0, maxPlayers, started });
 
 describe("pickRoomToJoin", () => {
   it("takes the first room that is taking players", () => {

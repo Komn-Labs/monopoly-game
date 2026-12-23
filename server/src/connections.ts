@@ -449,6 +449,25 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
       });
     });
 
+    socket.on("room:addBot", (reply) => {
+      answer(reply, () => {
+        const { code, id } = seat();
+        store.addBot(code, id);
+        roomUpdated(code);
+        return {};
+      });
+    });
+
+    socket.on("room:removeBot", (request: unknown, reply) => {
+      answer(reply, () => {
+        const { code, id } = seat();
+        if (!isRecord(request)) throw badMessage("Removing a bot needs its seat");
+        store.removeBot(code, id, request.seatId);
+        roomUpdated(code);
+        return {};
+      });
+    });
+
     socket.on("game:start", (reply) => {
       answer(reply, () => {
         const { code, id } = seat();
@@ -464,10 +483,12 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
       answer(reply, () => {
         const { code, id } = seat();
         if (!isRecord(request)) throw badMessage("A move needs an action");
-        // The sender is the connection's seat: a playerId in the message is ignored.
-        const move = store.move(code, id, request.action);
+        // The sender is the connection's seat (a playerId in the message is ignored), or, with `as`,
+        // a bot of this room when this connection is the room's bot runner.
+        const sender = store.speaker(code, id, request.as);
+        const move = store.move(code, sender, request.action);
         io.to(code).emit("game:move", move);
-        followClock(code, store.followed(code)?.lastApplied ? id : null);
+        followClock(code, store.followed(code)?.lastApplied ? sender : null);
         return { seq: move.seq };
       });
     });
@@ -478,7 +499,13 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
       if (!held || !store.game(held.code) || !isRecord(request)) return;
       const { offerId } = request;
       if (offerId !== null && !(typeof offerId === "number" && Number.isSafeInteger(offerId))) return;
-      socket.to(held.code).emit("offer:looking", { playerId: held.id, offerId });
+      let playerId = held.id;
+      try {
+        playerId = store.speaker(held.code, held.id, request.as);
+      } catch {
+        return; // not the runner, or not a bot: nothing is passed on
+      }
+      socket.to(held.code).emit("offer:looking", { playerId, offerId });
     });
 
     socket.on("disconnect", lost);

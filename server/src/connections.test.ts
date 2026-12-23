@@ -22,6 +22,7 @@ import {
   OLD_VERSION,
   actionRejection,
   applyMove,
+  availableActions,
   nextFloat,
   seedRng,
   startOnlineGame,
@@ -303,7 +304,7 @@ describe("room kinds and the room list over sockets", () => {
     expect(ana!.room!.code).toMatch(/^[A-Z]{6}$/);
     expect(created.room.code).toMatch(/^[A-Z]{4}$/);
     const listed = await (await openBrowser()).socket.emitWithAck("rooms:list");
-    expect(listed).toEqual({ ok: true, rooms: [{ code: created.room.code, host: "Cy", players: 1, maxPlayers: 3, started: false }] });
+    expect(listed).toEqual({ ok: true, rooms: [{ code: created.room.code, host: "Cy", players: 1, bots: 0, maxPlayers: 3, started: false }] });
   });
 
   it(`stops a connection guessing codes after ${MAX_WRONG_GUESSES} wrong ones`, async () => {
@@ -1356,4 +1357,146 @@ describe("safety: a restart with a key", () => {
     await playRandom(browsers, 5, "after");
     expect(json(ana!.state)).toBe(json(cy!.state));
   }, 30_000);
+});
+
+describe("bots in a room over sockets", () => {
+  /** Ana (host, so the bot runner) and Ben, in a room for four, with Ana's bot in the third seat. */
+  async function roomWithBot() {
+    const [ana, ben] = await Promise.all([openBrowser("Ana"), openBrowser("Ben")]);
+    const created = await ana!.socket.emitWithAck("room:create", { name: "Ana", maxPlayers: 4, visibility: "private" });
+    if (!created.ok) throw new Error(created.error.message);
+    Object.assign(ana!, { seatId: created.seatId, token: created.token, room: created.room });
+    const joined = await ben!.socket.emitWithAck("room:join", { code: created.room.code, name: "Ben" });
+    if (!joined.ok) throw new Error(joined.error.message);
+    Object.assign(ben!, { seatId: joined.seatId, token: joined.token, room: joined.room });
+    expect(await ana!.socket.emitWithAck("room:addBot")).toEqual({ ok: true });
+    await until(() => ben!.room?.seats.length === 3, "Ben to see the bot");
+    return { ana: ana!, ben: ben!, bot: ben!.room!.seats[2]! };
+  }
+  const move = (from: Browser, action: unknown, as?: string) => from.socket.emitWithAck("game:move", { action, as } as never);
+
+  it("only the host adds a bot, everyone sees it, and the host runs it", async () => {
+    const { ana, ben, bot } = await roomWithBot();
+    expect(bot).toMatchObject({ bot: true });
+    expect(ben.room!.botRunner).toBe(ana.seatId);
+    expect(await ben.socket.emitWithAck("room:addBot")).toMatchObject({ ok: false, error: { code: "not-host" } });
+    expect(await ben.socket.emitWithAck("room:removeBot", { seatId: bot.id })).toMatchObject({ ok: false, error: { code: "not-host" } });
+    expect(await ana.socket.emitWithAck("room:removeBot", { seatId: bot.id })).toEqual({ ok: true });
+    await until(() => ben.room?.seats.length === 2 && ben.room.botRunner === undefined, "the bot to be gone");
+  });
+
+  /** Plays the people's turns (the simplest legal moves) until it is the turn of `target`. */
+  async function playUntilTurnOf(target: string, people: Browser[]): Promise<void> {
+    const [first] = people;
+    for (let i = 0; i < 60; i++) {
+      const state = first!.state!;
+      const current = state.players[state.currentPlayerIndex]!;
+      if (current.id === target && state.turn.stage.type === "awaitingRoll") return;
+      if (state.turn.stage.type === "auction") {
+        await new Promise((resolve) => setTimeout(resolve, AUCTION_CLOSE_MS * 2)); // the server closes it
+        continue;
+      }
+      const who = people.find((p) => p.seatId === current.id);
+      if (!who) throw new Error(`${current.name} isn't one of the people: it is not ${target}'s turn yet`);
+      const options = availableActions(state, current.id);
+      const type = (["roll", "decline", "payTaxFlat", "endTurn"] as const).find((t) => options.includes(t));
+      if (!type) throw new Error(`${current.name} has nothing simple to do (${options})`);
+      await send(who, people, { type });
+    }
+    throw new Error(`Never reached ${target}'s turn`);
+  }
+
+  it("the game starts with the bot as a player, and only the runner can send its moves", async () => {
+    const { ana, ben, bot } = await roomWithBot();
+    await startGame([ana, ben]);
+    expect(ben.state!.players.map((p) => !!p.bot)).toEqual([false, false, true]);
+    expect(ben.start!.seats[2]).toMatchObject({ id: bot.id, bot: true });
+
+    // A person can't play for the bot unless they are the runner, and an id that isn't a bot's is refused.
+    expect(await move(ben, { type: "roll" }, bot.id)).toMatchObject({ ok: false, error: { code: "not-allowed" } });
+    expect(await move(ana, { type: "roll" }, ben.seatId)).toMatchObject({ ok: false, error: { code: "not-allowed" } });
+    expect(await move(ana, { type: "roll" }, "ghost")).toMatchObject({ ok: false, error: { code: "not-allowed" } });
+    expect(ben.moves).toHaveLength(0); // nothing of that reached the game
+  });
+
+  it("a bot's move goes out as the bot's, and every browser has the same game", async () => {
+    const { ana, ben, bot } = await roomWithBot();
+    await startGame([ana, ben]);
+    await playUntilTurnOf(bot.id, [ana, ben]);
+
+    expect(await move(ana, { type: "roll" }, bot.id)).toMatchObject({ ok: true });
+    await until(() => ben.moves.some((m) => m.playerId === bot.id) && ana.moves.some((m) => m.playerId === bot.id), "the bot's roll to reach both");
+    const rolled = ben.moves.find((m) => m.playerId === bot.id)!;
+    expect(rolled.action).toEqual({ type: "roll" });
+    expect(ben.refused).not.toContain(rolled.seq); // the bot's roll was its own turn's: every browser applied it
+    expect(json(ana.state)).toBe(json(ben.state));
+    expect(ana.state!.players.find((p) => p.id === bot.id)!.position).toBe(ben.state!.players.find((p) => p.id === bot.id)!.position);
+  });
+
+  it("the runner changes when it leaves or loses its connection, and the old runner's late move is refused", async () => {
+    const { ana, ben, bot } = await roomWithBot();
+    await startGame([ana, ben]);
+    expect(await move(ana, { type: "roll" }, bot.id)).toMatchObject({ ok: true }); // the runner, fine (the rules refuse it elsewhere)
+
+    // Ana's connection drops: Ben, the longest-seated of those connected, runs the bot.
+    ana.socket.disconnect();
+    await until(() => ben.room?.botRunner === ben.seatId, "Ben to become the runner");
+    expect(await move(ben, { type: "roll" }, bot.id)).toMatchObject({ ok: true });
+
+    // Ana comes back: she doesn't get the bots back, and her move for the bot is refused.
+    const back = await openBrowser();
+    const reply = await back.socket.emitWithAck("room:rejoin", { code: ben.room!.code, token: ana.token });
+    expect(reply).toMatchObject({ ok: true });
+    // This browser replays the game so far, as a browser coming back does.
+    if (reply.ok && reply.game) {
+      back.state = reply.game.moves.reduce((state, m) => {
+        const result = applyMove(state, m);
+        return result.ok ? result.state : state;
+      }, startOnlineGame(reply.game.start));
+    }
+    await until(() => ben.room?.away.length === 0, "Ana to be back");
+    expect(ben.room!.botRunner).toBe(ben.seatId);
+    expect(await move(back, { type: "roll" }, bot.id)).toMatchObject({ ok: false, error: { code: "not-allowed" } });
+
+    // Ben leaves for good: Ana, the only person left, runs the bot again.
+    expect(await ben.socket.emitWithAck("room:leave")).toEqual({ ok: true });
+    const updated = await new Promise<Room>((resolve) => back.socket.once("room:updated", resolve));
+    expect(updated.botRunner).toBe(ana.seatId);
+  });
+
+  it("a bot's look at an offer is passed on as the bot's, and only from the runner", async () => {
+    const { ana, ben, bot } = await roomWithBot();
+    await startGame([ana, ben]);
+    const looks: unknown[] = [];
+    ben.socket.on("offer:looking", (look) => looks.push(look));
+    ana.socket.emit("offer:looking", { offerId: 3, as: bot.id });
+    ben.socket.emit("offer:looking", { offerId: 4, as: bot.id }); // not the runner: ignored
+    ana.socket.emit("offer:looking", { offerId: 5, as: ben.seatId }); // not a bot: ignored
+    ana.socket.emit("offer:looking", { offerId: null, as: bot.id });
+    await until(() => looks.length >= 2, "the looks");
+    await new Promise((r) => setTimeout(r, 30));
+    expect(looks).toEqual([
+      { playerId: bot.id, offerId: 3 },
+      { playerId: bot.id, offerId: null },
+    ]);
+  });
+
+  it("a room whose people have all lost their connection closes, though bots are still in it", async () => {
+    const { ana, ben } = await roomWithBot();
+    await startGame([ana, ben]);
+    const closed = new Promise<string>((resolve) => ana.socket.once("room:closed", ({ message }) => resolve(message)));
+    void closed;
+    ana.socket.disconnect();
+    ben.socket.disconnect();
+    await until(() => store.get(ana.room!.code) === undefined, "the room to close");
+  });
+
+  it("when the last person leaves a room that has bots, the room closes", async () => {
+    const [ana] = await Promise.all([openBrowser("Ana")]);
+    const created = await ana!.socket.emitWithAck("room:create", { name: "Ana", maxPlayers: 3, visibility: "private" });
+    if (!created.ok) throw new Error(created.error.message);
+    await ana!.socket.emitWithAck("room:addBot");
+    expect(await ana!.socket.emitWithAck("room:leave")).toEqual({ ok: true });
+    await until(() => store.get(created.room.code) === undefined, "the room to close");
+  });
 });

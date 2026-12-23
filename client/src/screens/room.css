@@ -1532,3 +1532,48 @@ button.room__row > .room-icon {
     transition: none;
   }
 }
+
+/* Bots in the waiting room (12.6): the host adds one from an open seat and can take it out again. */
+.stage__name .bot-mark {
+  width: 0.9em;
+  height: 0.9em;
+  margin: 0 0.35em 0 0;
+  vertical-align: -0.1em;
+}
+
+.stage__add-bot,
+.stage__remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 0 14px;
+  height: 34px;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #e9e2cf;
+  cursor: pointer;
+  border: 1px solid rgb(241 205 120 / 0.55);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.25);
+}
+
+.stage__add-bot .bot-mark {
+  width: 1.1em;
+  height: 1.1em;
+  margin: 0;
+}
+
+.stage__add-bot:hover,
+.stage__remove:hover {
+  background: rgb(241 205 120 / 0.18);
+}
+
+.room--phone .stage__add-bot,
+.room--phone .stage__remove {
+  height: 26px;
+  margin-top: 3px;
+  padding: 0 8px;
+  font-size: 0.6875rem;
+}

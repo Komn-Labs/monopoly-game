@@ -19,8 +19,11 @@ import {
   getCurrentPlayer,
   isTurnActionType,
   kickVoters,
+  newBotMemory,
   openKickVote,
+  rememberEvents,
   startOnlineGame,
+  type BotMemory,
   type ChatMessage,
   type ClockView,
   type ErrorCode,
@@ -47,6 +50,7 @@ import { receiveMove, type Truth } from "./onlineMoves.js";
 import { startingLog } from "./log.js";
 import { NOBODY } from "./viewer.js";
 import { usePlayback } from "./usePlayback.js";
+import { useOnlineBots } from "./useOnlineBots.js";
 import { DOWN_AFTER_MS, WAKING_AFTER_MS, afterDisconnect, joinProblem, lostSeatProblem, serverWait, type Problem, type ServerWait } from "./problems.js";
 
 /** Not in a room yet: create one or join one by its code. */
@@ -82,6 +86,10 @@ export interface OnlineWaiting {
   chooseColor: (color: string) => Promise<void>;
   /** Host only, before the start: change the room's house rules or size; the server tells everyone. */
   changeSettings: (change: Partial<GameSettings>) => Promise<void>;
+  /** Host only, before the start: add a computer player in the next seat; the server picks its name. */
+  addBot: () => Promise<void>;
+  /** Host only, before the start: take a bot out of its seat. */
+  removeBot: (seatId: PlayerId) => Promise<void>;
   /** Host only: start the game with the room's settings. */
   start: () => Promise<void>;
   leave: () => void;
@@ -138,6 +146,10 @@ export function useOnlineGame(): OnlineGame {
   const truthRef = useRef<Truth | null>(null);
   const meRef = useRef<PlayerId | null>(null);
   meRef.current = me;
+  const roomRef = useRef<Room | null>(null);
+  roomRef.current = room;
+  /** What each of the room's bots remembers of its own offers (used when this browser runs the bots). */
+  const botMemories = useRef(new Map<PlayerId, BotMemory>());
   const watchingRef = useRef(false);
   watchingRef.current = watching;
   /** What this tab keeps to come back: updated with every room change and move. */
@@ -158,6 +170,7 @@ export function useOnlineGame(): OnlineGame {
       truthRef.current = null;
       sessionRef.current = null;
       pendingRef.current = null;
+      botMemories.current = new Map();
       const store = storage();
       if (store) clearSession(store);
       setTruth(null);
@@ -192,7 +205,14 @@ export function useOnlineGame(): OnlineGame {
       truthRef.current = received.truth;
       setTruth(received.truth);
       keep((session) => (session.game ? { ...session, game: { ...session.game, moves: [...session.game.moves, move] } } : session));
-      if (received.kind === "applied") enqueue(current.state, received.events, received.truth.state);
+      if (received.kind === "applied") {
+        for (const seat of roomRef.current?.seats ?? []) {
+          if (!seat.bot) continue;
+          if (!botMemories.current.has(seat.id)) botMemories.current.set(seat.id, newBotMemory());
+          rememberEvents(botMemories.current.get(seat.id)!, seat.id, received.events, current.state.turn.number);
+        }
+        enqueue(current.state, received.events, received.truth.state);
+      }
       else if (received.mine) setError(received.reason);
     },
     [enqueue, keep],
@@ -426,6 +446,18 @@ export function useOnlineGame(): OnlineGame {
     setError(reply.ok ? null : reply.error.message);
   }, []);
 
+  const addBot = useCallback(async () => {
+    if (!socket.connected) return setError(LOST);
+    const reply = await socket.emitWithAck("room:addBot");
+    setError(reply.ok ? null : reply.error.message);
+  }, []);
+
+  const removeBot = useCallback(async (seatId: PlayerId) => {
+    if (!socket.connected) return setError(LOST);
+    const reply = await socket.emitWithAck("room:removeBot", { seatId });
+    setError(reply.ok ? null : reply.error.message);
+  }, []);
+
   const start = useCallback(async () => {
     if (!socket.connected) return setError(LOST);
     const reply = await socket.emitWithAck("game:start");
@@ -462,6 +494,18 @@ export function useOnlineGame(): OnlineGame {
     const reply = await socket.emitWithAck("game:move", { action });
     if (!reply.ok) setError(reply.error.message);
   }, []);
+
+  // Only the room's bot runner plays for the bots: a move for a bot goes out with `as`.
+  const sendForBot = useCallback(async (action: GameAction, botId: PlayerId) => {
+    if (!socket.connected || pendingRef.current) return;
+    const reply = await socket.emitWithAck("game:move", { action, as: botId });
+    // Refused because the runner changed in the meantime: the new runner plays on, so this is no one's problem.
+    if (!reply.ok && reply.error.code !== "not-allowed") console.error(`A bot's move was refused: ${reply.error.message}`);
+  }, []);
+  const botReading = useCallback((botId: PlayerId, offerId: number | null) => {
+    if (socket.connected) socket.emit("offer:looking", { offerId, as: botId });
+  }, []);
+  useOnlineBots(outOfStep ? null : (truth?.state ?? null), busy, room, watching ? null : me, botMemories.current, sendForBot, botReading);
 
   // The address follows the seat: a room's link while in it (to copy and share), the online page after leaving.
   const roomCode = room?.code ?? null;
@@ -509,7 +553,7 @@ export function useOnlineGame(): OnlineGame {
   if (!room || (!me && !watching)) {
     return { status: "lobby", connected, comingBack, error, problem, server, dismissProblem, retry, create, join, watch };
   }
-  if (!truth || !view) return { status: "waiting", room, me, error, chooseColor, changeSettings, start, leave, chat: chat! };
+  if (!truth || !view) return { status: "waiting", room, me, error, chooseColor, changeSettings, addBot, removeBot, start, leave, chat: chat! };
 
   const state = truth.state;
   const available = busy ? [] : availableActions(state, getCurrentPlayer(state).id).filter(isTurnActionType);

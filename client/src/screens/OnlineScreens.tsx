@@ -135,7 +135,7 @@ export function WaitingScreen({ waiting, phone: phoneGiven, narrow: narrowGiven 
 
       <section className="room__middle" aria-label="The board and the players">
         <img className="room__board" src={look.room.board} alt={`The board you will play on: ${theme.name}`} draggable={false} />
-        <Stage room={room} me={me} look={look} />
+        <Stage room={room} me={me} look={look} onAddBot={isHost ? () => void waiting.addBot() : undefined} onRemoveBot={isHost ? (id) => void waiting.removeBot(id) : undefined} />
       </section>
 
       {phone ? (

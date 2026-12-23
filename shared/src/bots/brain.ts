@@ -82,6 +82,9 @@ export function explainBotMove(state: GameState, botId: PlayerId, personality: B
     if (answer) return { action: answer.action, reason: answer.reason, chances: ctx.chances, ...(ctx.mistake ? { mistake: ctx.mistake } : {}) };
   }
 
+  // A vote to kick the player who isn't playing needs every other player: a bot agrees (online only; the server opens the vote).
+  if (allowed.has("voteKick")) return { action: { type: "voteKick" }, reason: "votes to kick the player who isn't playing" };
+
   const stage = state.turn.stage;
   const withMistake = (choice: BotChoice): BotChoice => ({ ...choice, chances: ctx.chances, ...(ctx.mistake ? { mistake: ctx.mistake } : {}) });
   if (stage.type === "auction") return withMistake(auctionMove(ctx));

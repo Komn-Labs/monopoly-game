@@ -23,9 +23,9 @@ const lobby: OnlineLobby = {
   watch: async () => {},
 };
 const list = (rooms: RoomListing[] | null, problem: string | null = null): RoomListState => ({ rooms, problem, refresh: async () => rooms ?? [] });
-const open: RoomListing = { code: "ABCD", host: "Ann", players: 2, maxPlayers: 4, started: false };
-const full: RoomListing = { code: "EFGH", host: "Bob", players: 3, maxPlayers: 3, started: false };
-const started: RoomListing = { code: "JKLM", host: "Cal", players: 3, maxPlayers: 4, started: true };
+const open: RoomListing = { code: "ABCD", host: "Ann", players: 2, bots: 0, maxPlayers: 4, started: false };
+const full: RoomListing = { code: "EFGH", host: "Bob", players: 3, bots: 0, maxPlayers: 3, started: false };
+const started: RoomListing = { code: "JKLM", host: "Cal", players: 3, bots: 0, maxPlayers: 4, started: true };
 const home = (props: Partial<Parameters<typeof HomeView>[0]> = {}) => renderToStaticMarkup(<HomeView lobby={lobby} list={list([])} {...props} />);
 /** The words on each button (without its icon) and whether it is disabled. */
 const buttons = (html: string) =>
@@ -114,6 +114,8 @@ describe("the lobby pages have no board (it comes with the game)", () => {
     error: null,
     chooseColor: async () => {},
     changeSettings: async () => {},
+    addBot: async () => {},
+    removeBot: async () => {},
     start: async () => {},
     leave: () => {},
     chat: { messages: [], me: me ?? "", readOnly: me === null, send: async () => null, sendVoice: async () => null },

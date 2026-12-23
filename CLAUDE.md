@@ -115,11 +115,15 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
 
 One command runs everything a pull request must pass and prints a table of
 what passed: project rules, typecheck, tests, build, the game check, 100 full
-games to a winner, the bot tournament, and the browser check on a computer and on a phone, with and without bots (about 8 minutes; `--quick` is about
+games to a winner, the bot tournament, and the browser check on a computer and on a phone, with and without bots, and the online check (about 11 minutes; `--quick` is about
 1 and is for working, not for merging). CI runs the same checks as separate
 jobs ("Typecheck, test and build", "Project rules", "Full games to a winner",
-"Browser check"); all of them must pass before a PR is merged (GitHub enforces
+"Browser check", "Online check"); all of them must pass before a PR is merged (GitHub enforces
 this only while `main` is protected, see "Git and pull requests").
+
+`npm run check:online` plays a real online game in three browser tabs against the real
+server: two people and three bots in a room, the host's tab closes mid-game, and the check
+fails unless the other browser's bots play on and a watching tab shows the same game.
 
 `npm run check:browser` builds the page, starts the real server, opens headless
 Chrome and plays a real game by pressing the buttons a player would, for 90 s.
@@ -136,9 +140,8 @@ something, `--keep` leaves its screenshots in a scratch folder.
 
 A step that changes what the page shows or how a player plays should keep the
 browser check passing; if the buttons it presses change (`PLAY_STEP` in
-`scripts/check-browser.ts`), update it. **Phase 6 adds an online check** to
-`scripts/check-pr.ts` and the workflow: several browsers in one room must show
-the same game after every move (SPEC.md Part 2, H).
+`scripts/browserTools.ts`, shared by both browser checks), update it. The online check
+keeps several browsers in one room showing the same game (SPEC.md Part 2, H).
 
 ## The game checker and the pre-commit hook
 
