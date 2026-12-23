@@ -13,6 +13,9 @@ import { TaxArt } from "./TaxArt.js";
 import catSheet from "../../cat/cat.webp?url";
 import dogSheet from "../../dog/dog.webp?url";
 import centre from "./art/scenes/centre.svg?url";
+import roomBoard from "./art/room/board.webp?url";
+import roomButton from "./art/room/button.webp?url";
+import roomPicture from "./art/room/picture.webp?url";
 
 /** The pieces with legs, and their sheets of motions. */
 const MOTION_SHEETS: Partial<Record<TokenName, string>> = { dog: dogSheet, cat: catSheet };
@@ -42,4 +45,6 @@ export const CITY: Look = {
   cardArt: (tile, foot) => <CardArt tile={tile} foot={foot} />,
   taxArt: (foot) => <TaxArt foot={foot} />,
   centre,
+  // The real board in 3D with the harbour built in its middle (Blender: docs/MODEL-CITY.md, 11.10).
+  room: { board: roomBoard, picture: roomPicture, button: roomButton },
 };

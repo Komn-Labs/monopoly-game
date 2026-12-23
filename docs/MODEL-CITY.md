@@ -252,6 +252,40 @@ waiting room and the invite page, the row "New lobby, 16 December" replaces thes
 - What the buttons do stays as Phase 7 built it. The new lobby design has some new
   words ("New room", "I have a code", "Friends" and "Anyone").
 
+### 11.10 The waiting room shows the theme's board
+
+*Added 23 December 2026. Design: the owner's pictures of that day, drawn again as
+`room3-computer.png` and `room3-phone.png` in `~/monopoly-game-art/lobby/room-design-2026-12-23/`
+(the HTML they were drawn from is in `mock/`).*
+
+- The middle of the waiting room is the picked theme's **real board in 3D**: a photo of the
+  game's own board laid on a wooden board in Blender, with the theme's place built in its
+  middle (for Model city the harbour: town, clock tower, palms, pier, lighthouse, boats).
+  `harbour/board3d.py` makes it from `harbour/board3x.png`; a new theme makes its own.
+- This reverses "the lobby looks the same in every theme" for the **waiting room only**: the
+  owner wants the players to see the board they are about to play on. Home and invite stay
+  the same for everyone.
+- Theme card: the picked theme's picture with its name on it, a round button per theme, and
+  locked "Soon" buttons for themes not built yet (three places in all).
+- House rules with short names and an icon each ("Auctions", "Holiday pot"); the full
+  wording is the row's tooltip.
+- Each player stands on their coloured stand under the board, with "You", "Host" (a crown),
+  "Joined" or "Connection lost". An open seat is a gold ring with Invite (copies the link).
+  "Ready" and "Add bot" in the pictures wait for features that don't exist yet (Phase 12
+  adds bots to rooms).
+- The characters come alive (the owner asked for this while it was being built): a piece
+  plays one of its own motions soon after it is picked, then again at random times (the dog
+  and the cat groom, tilt their heads or yawn; the other pieces play their 8 frames). None
+  move with reduced motion. They stand on their own empty stands (`assets/lobby/stand-*.webp`,
+  rendered from the lobby figures' scenes with the figure left out).
+- The bar at the foot: Your piece (the eight coins, taken ones grey with the owner's name)
+  and Start game, or who the others wait for.
+- On a phone: one screen, never scrolling. The board and the players at the top, then rows
+  for Theme, Your piece, House rules and Chat; rules, theme and chat open as sheets.
+- A computer narrower than 1260 px has no chat column: a Chat button in the top bar (with
+  how many messages are new) opens it as a sheet. Under 860 px high the theme card and the
+  rules draw smaller, so every rule shows without scrolling.
+
 ### 11.8 Results
 
 *Design: results, you won · you came last · turn limit*

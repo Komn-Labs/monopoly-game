@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 22 December 2026.* **77 of 118 steps done.**
+*Updated 23 December 2026.* **78 of 119 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -231,13 +231,15 @@ How we get from today's board demo to a finished online multiplayer game.
   the screens, offering only Model city. Next is **Last Encore**, a
   rock world tour ([docs/THEMES.md](docs/THEMES.md)). 10.1 and the rest of 10.2
   can start now.
-- 🏙️ **Phase 11, Model city look**: 6 of 9. **11.1** to **11.6** done, and part
+- 🏙️ **Phase 11, Model city look**: 7 of 10. **11.1** to **11.6** and **11.10** done, and part
   of 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
   them): 3D characters, houses and hotels, the new property card and picture
   cards, all in the Model city theme; and a new home page, waiting room and
   invite page, the same for every theme. Since 18 December 2026 it is a night
   look: all of these pages and the Model city theme are dark, and colours fade
-  from one theme to the next. **Next: the rest of 11.7
+  from one theme to the next. **11.10** (added 23 December 2026): the waiting room
+  shows the picked theme's board in 3D, with the players' characters standing under it
+  and moving at random. **Next: the rest of 11.7
   (message pages and the one-screen setup page).**
 - 🚀 **Phase 9, Launch**: 2 of 5. **9.1** done early (before Phase 8): the
   page and the server are hosted apart (page on Cloudflare Pages, server on
@@ -2220,6 +2222,26 @@ It comes **before 8.5 and 10.3**, which work on the same pages (8.4 was done fir
   - Achieve: the owner plays one game on one screen and one online, and signs the
     look off.
 
+- [x] **11.10 The waiting room shows the theme's board** · M (#195)
+  - Added 23 December 2026 at the owner's request, from their pictures; comes before 11.9.
+  - Build: the waiting room drawn again: the picked theme's real board in 3D over the
+    players, the theme as a picture with round buttons (themes still to come locked,
+    "Soon"), short house rules with icons, the chat on the right, and a bar at the foot with
+    your piece and Start game. On a phone one screen: the board and players at the top,
+    then Theme, Your piece, House rules and Chat rows (rules and chat open as sheets).
+    The characters on their stands play their own motions at random, and one as soon as a
+    piece is picked. On a computer narrower than 1260 px the chat opens from the top bar.
+  - How: each theme brings its room pictures (`Look.room`: the 3D board, a picture and a
+    round button); Model city's are a Blender render of the real board with the harbour
+    built in its middle (`~/monopoly-game-art/lobby/room-design-2026-12-23/`). Only the
+    waiting room changes with the theme; home and invite stay the same for everyone.
+  - Achieve: ✓ two browsers made, joined and started a room as before, with no console
+    errors; picking a theme changes the board for everyone in the room (a test; Model city
+    is the only theme for now); on a phone (390 × 844, 360 × 740 and sideways) the waiting
+    room fits one screen without scrolling, and on computers from 1024 × 768 to
+    1920 × 1080 nothing is cut off. A piece played a motion within a second of being
+    picked, then more at random. `check:browser` passes on a computer and a phone.
+
 **Phase done when:**
 - [ ] In Model city no page shows General's look, and `check:pr` passes.
 
@@ -2412,6 +2434,8 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     with the phone's share sheet.
   - How: `screens/` (invite, lobby, room settings) and `lobby.css`, phone
     rules in `@media` blocks; `navigator.share` with Copy as the fallback.
+  - Note (23 December 2026): the waiting room's phone layout (one screen, rows that open
+    sheets) comes with 11.10; 13.1 checks it on real phones and sideways.
   - Achieve: `check:browser --phone` gets an online part (one page makes a
     room, a second phone page joins by the link, they start and play);
     screenshots at three sizes.

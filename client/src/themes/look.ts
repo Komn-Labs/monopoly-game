@@ -28,4 +28,13 @@ export interface Look {
   taxArt: (foot: boolean) => ReactElement;
   /** The middle of the board. */
   centre: string;
+  /** The waiting room's pictures of this theme (11.10): what the players are about to play on. */
+  room: {
+    /** The game's own board in 3D, over the players; see-through around it. */
+    board: string;
+    /** A wide picture of the theme, under its name on the theme card. */
+    picture: string;
+    /** A round picture: the theme's button. */
+    button: string;
+  };
 }

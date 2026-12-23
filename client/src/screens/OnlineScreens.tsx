@@ -1,11 +1,16 @@
 /** The screens around an online game: a new version is out, and the waiting room before the host starts. */
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { MIN_PLAYERS, THEMES, type PlayerId } from "@game/shared";
 import { ChatPanel } from "../panels/ChatPanel.js";
-import { MIN_PLAYERS } from "@game/shared";
+import { Sheet } from "../panels/PhoneParts.js";
+import { usePhoneLayout } from "../game/usePhoneLayout.js";
+import { LOOKS } from "../themes/ThemeRoot.js";
 import { ColorPicker } from "./ColorPicker.js";
 import { InviteLink } from "./InviteLink.js";
 import { ConnectionBanner } from "./ErrorScreens.js";
 import { RoomTheme } from "./RoomTheme.js";
-import { RoomSettings } from "./RoomSettings.js";
+import { RoomSettings, rulesSummary } from "./RoomSettings.js";
+import { RoomIcon } from "./RoomIcons.js";
 import { LobbyPage } from "./LobbyPage.js";
 import { Stage } from "./Stage.js";
 import type { OnlineWaiting } from "../game/useOnlineGame.js";
@@ -24,76 +29,218 @@ export function OutdatedScreen() {
 }
 
 /**
- * The waiting room: the chat, the players on their stage, and under it each
- * player's own piece, the house rules, the theme and Start.
+ * A computer too narrow for the chat beside the board (11.10): the chat opens
+ * as a sheet from a button in the top bar instead. room.css changes the layout
+ * at the same width.
  */
-export function WaitingScreen({ waiting }: { waiting: OnlineWaiting }) {
-  const { room, me } = waiting;
+export const ROOM_NARROW = "(max-width: 1260px)";
+
+function watchNarrow(changed: () => void): () => void {
+  const query = typeof window === "undefined" ? undefined : window.matchMedia?.(ROOM_NARROW);
+  query?.addEventListener("change", changed);
+  return () => query?.removeEventListener("change", changed);
+}
+
+const narrowNow = (): boolean => typeof window !== "undefined" && (window.matchMedia?.(ROOM_NARROW).matches ?? false);
+
+/** Which part of the waiting room is open as a sheet (on a phone; the chat also on a narrow computer). */
+type RoomSheet = "theme" | "rules" | "chat";
+
+/** The newest chat message in a few words, for the row that opens the chat on a phone. */
+function lastLine(chat: OnlineWaiting["chat"]): string {
+  const last = chat.messages.at(-1);
+  if (!last) return "No messages yet";
+  const who = last.from === chat.me ? "You" : last.name;
+  return `${who}: ${last.voice ? "Voice message" : last.text}`;
+}
+
+/**
+ * The waiting room (11.10): the board the game will be played on, in 3D, with
+ * the players standing under it; the theme and the house rules on the left, the
+ * chat on the right, and at the foot each player's own piece and Start. On a
+ * phone one screen: the board and the players, then a row each for the theme,
+ * your piece, the rules and the chat (the theme, rules and chat open as sheets).
+ * On a computer too narrow for the chat beside the board, the chat opens as a
+ * sheet from the top bar.
+ * `phone`, `narrow`: draw it for a phone or a narrow computer whatever the screen (tests).
+ */
+export function WaitingScreen({ waiting, phone: phoneGiven, narrow: narrowGiven }: { waiting: OnlineWaiting; phone?: boolean; narrow?: boolean }) {
+  const phoneNow = usePhoneLayout();
+  const phone = phoneGiven ?? phoneNow;
+  const narrowSeen = useSyncExternalStore(watchNarrow, narrowNow, narrowNow);
+  // The chat is folded away (a row on a phone, a button on a narrow computer) and opens as a sheet.
+  const chatFolded = phone || (narrowGiven ?? narrowSeen);
+  const { room, me, chat } = waiting;
   const watching = me === null;
   const isHost = room.hostId === me;
   const mine = room.seats.find((seat) => seat.id === me);
   const host = room.seats.find((seat) => seat.id === room.hostId)?.name ?? "the host";
   const enough = room.seats.length >= MIN_PLAYERS;
-  // data-picked: the page leans a little towards the picked theme's colours, and fades over when it changes.
+  const theme = THEMES.find(({ id }) => id === room.settings.themeId) ?? THEMES[0];
+  const look = LOOKS[theme.id];
+  const [sheet, setSheet] = useState<RoomSheet | null>(null);
+  // Folded away, the chat counts what others have said since it was last open.
+  const heard = chat.messages.filter((message) => message.from !== chat.me).length;
+  const [seen, setSeen] = useState(0);
+  useEffect(() => {
+    if (sheet === "chat") setSeen(heard);
+  }, [sheet, heard]);
+  const unread = sheet === "chat" || !chatFolded ? 0 : Math.max(0, heard - seen);
+
+  const colorOf = (id: PlayerId) => room.seats.find((seat) => seat.id === id)?.color;
+  const here = room.seats.length - room.away.length;
+  const leaveText = watching ? "Stop watching" : "Leave";
+  const themePicker = <RoomTheme value={theme.id} canChange={isHost} onPick={(themeId) => void waiting.changeSettings({ themeId })} />;
+  const rules = <RoomSettings room={room} canChange={isHost} onChange={waiting.changeSettings} />;
+  const chatPanel = <ChatPanel chat={chat} colorOf={colorOf} drawn />;
+  const owners = Object.fromEntries(room.seats.filter((seat) => seat.id !== me).map((seat) => [seat.color, seat.name]));
+  const piece = mine && (
+    <ColorPicker label="Your piece" value={mine.color} taken={room.seats.map((seat) => seat.color)} owners={owners} onPick={(color) => void waiting.chooseColor(color)} />
+  );
+
+  // data-picked: the page leans towards the picked theme's colours, and fades over when it changes.
   return (
-    <main className="room" data-picked={room.settings.themeId}>
-      <p className="brand room__brand">Board Game</p>
-      <aside className="sheet room__chat">
-        <h2>Chat</h2>
-        <ChatPanel chat={waiting.chat} colorOf={(id) => room.seats.find((seat) => seat.id === id)?.color} drawn />
-      </aside>
-
-      <div className="room__main">
-        <ConnectionBanner />
-        <header className="room__head">
-          <div className="room__title">
-            <h1>
-              Room <span className="room-code">{room.code}</span>
-            </h1>
-            <p>
-              {room.visibility === "public" ? "Public" : "Private"} room, {room.seats.length} of {room.maxPlayers} seats taken
-            </p>
-          </div>
-          <InviteLink code={room.code} />
-          <button type="button" className="text-button" onClick={waiting.leave}>
-            {watching ? "Stop watching" : "Leave"}
+    <main className={phone ? "room room--phone" : "room"} data-picked={theme.id}>
+      <header className="room__top">
+        <h1>
+          Room <span className="room-code">{room.code}</span>
+        </h1>
+        <p className="room__meta">
+          <span className="room__dot" aria-hidden />
+          {room.visibility === "public" ? "Public" : "Private"}
+          <span className="room__sep" aria-hidden>
+            •
+          </span>
+          {room.seats.length} of {room.maxPlayers} seats
+        </p>
+        {chatFolded && !phone && (
+          <button type="button" className="room__chat-open" onClick={() => setSheet("chat")} aria-label={unread > 0 ? `Room chat, ${unread} new` : "Room chat"}>
+            <RoomIcon name="chat" />
+            Chat
+            {unread > 0 && (
+              <span className="room__badge" aria-hidden>
+                {unread}
+              </span>
+            )}
           </button>
-        </header>
+        )}
+        <InviteLink code={room.code} label={phone ? "Invite" : "Copy invite link"} className="invite--top" />
+        <button type="button" className="room__leave" onClick={waiting.leave} aria-label={phone ? leaveText : undefined} title={phone ? leaveText : undefined}>
+          <RoomIcon name="leave" />
+          {!phone && leaveText}
+        </button>
+      </header>
+      <ConnectionBanner />
 
-        <Stage room={room} me={me} />
+      <section className="room__middle" aria-label="The board and the players">
+        <img className="room__board" src={look.room.board} alt={`The board you will play on: ${theme.name}`} draggable={false} />
+        <Stage room={room} me={me} look={look} />
+      </section>
 
-        <div className={mine ? "room__low" : "room__low room__low--watching"}>
+      {phone ? (
+        <section className="room-card room__rows">
+          <button type="button" className="room__row" onClick={() => setSheet("theme")}>
+            <img className="room__row-picture" src={look.room.picture} alt="" />
+            <span className="room__row-text">
+              <span className="room__row-key">Board theme</span>
+              <span className="room__row-theme">{theme.name}</span>
+            </span>
+            <RoomIcon name="next" />
+          </button>
           {mine && (
-            <section className="sheet room__piece" aria-labelledby="piece-title">
-              <h2 id="piece-title">Your piece</h2>
-              <ColorPicker
-                label="Your piece"
-                value={mine.color}
-                taken={room.seats.map((seat) => seat.color)}
-                onPick={(color) => void waiting.chooseColor(color)}
-              />
-            </section>
+            <div className="room__row room__row--piece">
+              <span className="room__row-key">Your piece</span>
+              {piece}
+            </div>
           )}
-          <RoomSettings room={room} canChange={isHost} onChange={waiting.changeSettings} />
-          <div className="room__end">
-            <RoomTheme value={room.settings.themeId} canChange={isHost} onPick={(themeId) => void waiting.changeSettings({ themeId })} />
-            {waiting.error && (
-              <p className="error" role="alert">
-                {waiting.error}
-              </p>
-            )}
-            {isHost ? (
-              <button type="button" className="big-button" disabled={!enough} onClick={() => void waiting.start()}>
-                {enough ? "Start the game" : `Waiting for ${MIN_PLAYERS} players`}
-              </button>
-            ) : (
-              <p className="room__waiting" role="status">
-                {watching ? `You are watching. The game shows here when ${host} starts it.` : `Waiting for ${host} to start the game`}
-              </p>
-            )}
-          </div>
+          <button type="button" className="room__row" onClick={() => setSheet("rules")}>
+            <span className="room__row-icon">
+              <RoomIcon name="rules" />
+            </span>
+            <span className="room__row-text">
+              <span className="room__row-title">House rules</span>
+              <span className="room__row-line">{rulesSummary(room)}</span>
+            </span>
+            <RoomIcon name="next" />
+          </button>
+          <button type="button" className="room__row" onClick={() => setSheet("chat")}>
+            <span className="room__row-icon">
+              <RoomIcon name="chat" />
+              {unread > 0 && <span className="room__badge">{unread}</span>}
+            </span>
+            <span className="room__row-text">
+              <span className="room__row-title">Room chat</span>
+              <span className="room__row-line">{lastLine(chat)}</span>
+            </span>
+            <RoomIcon name="next" />
+          </button>
+        </section>
+      ) : (
+        <>
+          <aside className="room__side">
+            {themePicker}
+            {rules}
+          </aside>
+          {!chatFolded && (
+            <aside className="room-card room__chat" aria-labelledby="chat-title">
+              <h2 id="chat-title">
+                <RoomIcon name="chat" />
+                Room chat
+                <span className="room__here">
+                  <RoomIcon name="people" />
+                  {here} here
+                </span>
+              </h2>
+              {chatPanel}
+            </aside>
+          )}
+        </>
+      )}
+
+      <footer className="room-card room__dock">
+        {!phone &&
+          (mine ? (
+            <section className="room__piece" aria-labelledby="piece-title">
+              <h2 id="piece-title">Your piece</h2>
+              {piece}
+            </section>
+          ) : (
+            <p className="room__watching">You are watching this room.</p>
+          ))}
+        <div className="room__go">
+          {waiting.error && (
+            <p className="error" role="alert">
+              {waiting.error}
+            </p>
+          )}
+          {isHost ? (
+            <button type="button" className="room__start" disabled={!enough} onClick={() => void waiting.start()}>
+              {enough ? "Start game" : `Waiting for ${MIN_PLAYERS} players`}
+              {enough && <RoomIcon name="arrow" />}
+            </button>
+          ) : (
+            <p className="room__waiting" role="status">
+              {watching ? `You are watching. The game shows here when ${host} starts it.` : `Waiting for ${host} to start the game`}
+            </p>
+          )}
         </div>
-      </div>
+      </footer>
+
+      {sheet === "theme" && (
+        <Sheet title="Board theme" onClose={() => setSheet(null)}>
+          {themePicker}
+        </Sheet>
+      )}
+      {sheet === "rules" && (
+        <Sheet title="House rules" onClose={() => setSheet(null)}>
+          {rules}
+        </Sheet>
+      )}
+      {sheet === "chat" && (
+        <Sheet title="Room chat" onClose={() => setSheet(null)}>
+          <div className="room__chat room__chat--sheet">{chatPanel}</div>
+        </Sheet>
+      )}
     </main>
   );
 }

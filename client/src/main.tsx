@@ -8,6 +8,7 @@ import "./themes/city/phone.css";
 import "./dog/dog.css";
 import "./loading/loading.css";
 import "./screens/lobby.css";
+import "./screens/room.css";
 import "./screens/night.css";
 import "./themes/smooth.css";
 
