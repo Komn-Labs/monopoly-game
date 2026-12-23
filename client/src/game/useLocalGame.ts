@@ -33,8 +33,8 @@ export { AUCTION_MS, CARD_MS } from "./usePlayback.js";
 const STORAGE_KEY = "boardGame.localGame";
 /** The log is saved on its own, so the saved game stays as the engine made it. */
 const LOG_KEY = "boardGame.localGame.log";
-/** 2: trade offers wait in the state (4.5). 3: debts (5.1). 4: winning (5.3). 5: jail rules (5.4). 8: the theme. An older saved game is dropped. */
-const SAVE_VERSION = 8;
+/** 2: trade offers wait in the state (4.5). 3: debts (5.1). 4: winning (5.3). 5: jail rules (5.4). 8: the theme. 9: the bot flag (12.4). An older saved game is dropped. */
+const SAVE_VERSION = 9;
 
 interface SavedGame {
   version: number;

@@ -85,6 +85,7 @@ const EVENTS: Record<GameEvent["type"], string> = {
   kickVoted: "a player votes to kick the player whose turn it is",
   kickClosed: "a vote to kick closed because the player played",
   turnLimitReached: "the turn limit ends a game, and the richest player wins",
+  onlyBotsLeft: "the last person goes out and only bots are left: the game ends, and the richest wins",
   gameOver: "a game ends with a winner",
 };
 
@@ -201,6 +202,8 @@ export const FEATURES: ReadonlyMap<string, string> = new Map([
   ["kick:closedByMove", "a vote to kick closed by the player's own move, with votes cast"],
   ["kick:settledByLeaving", "a vote that became unanimous because a player who hadn't voted left"],
   ["closeAuction:byServer", "the server closing an auction"],
+  ["onlyBotsLeft:afterBankruptcy", "the last person going bankrupt, leaving only bots"],
+  ["onlyBotsLeft:afterRemoval", "the last person being taken out of an online game, leaving only bots"],
 ]);
 
 /**
@@ -283,6 +286,8 @@ const AUCTION = { minBid: 2, minRaise: 2 };
 const REMOVE_CHANCE = 0.002;
 /** The same, while someone holds the highest bid or is owed money. */
 const RARE_REMOVE_CHANCE = 0.15;
+/** In games with bots: how often the server takes a person out instead of the next step. */
+const PERSON_LEAVES_CHANCE = 0.004;
 /** How often the server, not a player, closes an auction that is running. */
 const SERVER_CLOSES_CHANCE = 0.2;
 /** How often the server opens a vote to kick the current player, and how often, while one is open, another player votes. */
@@ -351,7 +356,8 @@ const close = (a: number[], b: number[]) => a.length === b.length && a.every((n,
 /** The history gains one point exactly when a turn starts or the game ends, and keeps the old ones. */
 function checkHistory(before: GameState, after: GameState, events: GameEvent[]): string[] {
   const grows = events.some((e) => e.type === "turnStarted" || e.type === "gameOver");
-  const want = before.history.length + (grows ? 1 : 0);
+  // A turn that starts and then a game ended by "only bots left" in the same action: two points.
+  const want = before.history.length + (events.some((e) => e.type === "turnStarted") ? 1 : 0) + (events.some((e) => e.type === "gameOver") ? 1 : 0);
   if (after.history.length !== want) return [`The history has ${after.history.length} points, expected ${want}`];
   const same = (a: ChancePoint, b: ChancePoint) => a.turn === b.turn && a.chances.every((n, i) => n === b.chances[i]);
   if (!before.history.every((point, i) => same(point, after.history[i]!))) {
@@ -560,6 +566,12 @@ export interface GamePlan {
    */
   turnsLeft?: number;
   /**
+   * The last this many seats are computer players (`bot`). The people leave
+   * now and then (online: the server takes them out), so the game reaches the
+   * "only bots left" ending.
+   */
+  bots?: number;
+  /**
    * A full game, which must end with a winner within `turns`. Its players play
    * to win (see `randomAction`), so someone leaves only by running out of money.
    */
@@ -592,6 +604,12 @@ export function standardPlans(seed: string, turns = 400): GamePlan[] {
     plans.push({ name: `6 players · broke ${n}`, seed, players: 6, turns: Math.min(turns, 50), settings: { holidayPot: true }, broke: true });
   }
   for (let n = 1; n <= 3; n++) plans.push({ name: `4 players · jailed ${n}`, seed, players: 4, turns: Math.min(turns, 30), jailed: true });
+  // Computer players with people who go out (bankrupt, or taken out online): the game ends when only bots are left.
+  for (let n = 1; n <= 3; n++) plans.push({ name: `4 players · 2 bots · online ${n}`, seed, players: 4, turns: Math.min(turns, 120), bots: 2, online: true });
+  for (let n = 1; n <= 2; n++) plans.push({ name: `4 players · 2 bots · broke ${n}`, seed, players: 4, turns: Math.min(turns, 120), bots: 2, broke: true, settings: { holidayPot: true } });
+  // The only person is broke and owes a bot, with nothing to raise: they must go bankrupt, leaving only bots.
+  plans.push({ name: "3 players · 2 bots · last person", seed, players: 3, turns: Math.min(turns, 20), bots: 2, lastStand: true });
+  plans.push({ name: "6 players · 4 bots · online", seed, players: 6, turns: Math.min(turns, 120), bots: 4, online: true });
   plans.push({ name: "2 players · last stand", seed, players: 2, turns: Math.min(turns, 20), lastStand: true });
   plans.push({ name: "3 players · colour sets", seed, players: 3, turns, sets: ["brown", "lightBlue", "pink"] });
   // Games that start a few turns before the turn limit, to end on it (with players of different wealth).
@@ -650,6 +668,7 @@ export function startGame(plan: GamePlan): GameState {
     id: `p${i + 1}`,
     name: `Player ${i + 1}`,
     color: `#${(i + 1).toString(16).repeat(6)}`,
+    ...(i >= plan.players - (plan.bots ?? 0) ? { bot: true as const } : {}),
   }));
   const state = createGame({ players, settings: plan.settings, seed: plan.seed });
   if (plan.broke) {
@@ -796,13 +815,18 @@ export function randomAction(
  * moments (someone holds the highest bid, or is owed money), and closing a
  * running auction (its countdown ran out).
  */
-function serverStep(state: GameState, random: () => number, kicks: boolean): Step | null {
+function serverStep(state: GameState, random: () => number, kicks: boolean, peopleLeave = false): Step | null {
   const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
   if (state.status !== "playing") return null;
   const stage = state.turn.stage;
   const bidder = stage.type === "auction" ? stage.highBidderId : null;
   const owed = state.debts.flatMap((d) => (d.to === "bank" || d.to === "pot" ? [] : [d.to]));
   const rare = bidder ? [bidder] : owed;
+  // Games with bots: now and then a person (not a bot) leaves, so the game reaches "only bots left".
+  const people = state.players.filter((p) => !p.bankrupt && !p.bot).map((p) => p.id);
+  if (peopleLeave && people.length > 0 && random() < PERSON_LEAVES_CHANCE) {
+    return { playerId: SERVER_ID, action: { type: "removePlayer", playerId: pick(people), reason: pick(REMOVAL_REASONS.filter((r) => r !== "kicked")) } };
+  }
   if (random() < (rare.length > 0 ? RARE_REMOVE_CHANCE : REMOVE_CHANCE)) {
     const inGame = state.players.filter((p) => !p.bankrupt).map((p) => p.id);
     const playerId = rare.length > 0 && random() < 0.7 ? pick(rare) : pick(inGame);
@@ -836,9 +860,9 @@ function serverStep(state: GameState, random: () => number, kicks: boolean): Ste
  * then one of their two players answers or withdraws instead. Null when the
  * turn can't move on.
  */
-export function randomStep(state: GameState, random: () => number, toWin = false, online = false, kicks = false): Step | null {
+export function randomStep(state: GameState, random: () => number, toWin = false, online = false, kicks = false, peopleLeave = false): Step | null {
   const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
-  const server = online ? serverStep(state, random, kicks) : null;
+  const server = online ? serverStep(state, random, kicks, peopleLeave) : null;
   if (server) return server;
 
   const debtorsOffer = mustRaise(state)
@@ -912,7 +936,7 @@ export function playGame(plan: GamePlan, extraCheck?: ExtraCheck): GameRun {
   }
 
   while (state.turn.number <= plan.turns && state.status === "playing") {
-    const step = randomStep(state, () => nextRandom(choices), plan.toWin, plan.online, plan.kicks);
+    const step = randomStep(state, () => nextRandom(choices), plan.toWin, plan.online, plan.kicks, (plan.bots ?? 0) > 0);
     if (!step) {
       const current = state.players[state.currentPlayerIndex]!.id;
       fail(null, `${current} has nothing to do while the game waits for ${state.turn.stage.type}`);
@@ -1056,6 +1080,9 @@ function stepFeatures(before: GameState, step: Step, after: GameState, events: G
       if (before.players.length > 2) keys.push("gameOver:manyPlayers");
     }
   }
+  if (events.some((e) => e.type === "onlyBotsLeft")) {
+    keys.push(events.some((e) => e.type === "wentBankrupt") ? "onlyBotsLeft:afterBankruptcy" : "onlyBotsLeft:afterRemoval");
+  }
   for (const event of events) {
     if (event.type !== "wentBankrupt") continue;
     keys.push(event.creditorId ? "wentBankrupt:toPlayer" : "wentBankrupt:toBank");
@@ -1157,6 +1184,12 @@ function wealthRanking(state: GameState): GameState["players"] {
     .map((entry) => entry.player);
 }
 
+/** Only computer players would be left once `leavers` are out (and at least two: one alone has won). */
+function onlyBotsRemain(before: GameState, leavers: PlayerId[]): boolean {
+  const left = before.players.filter((p) => !p.bankrupt && !leavers.includes(p.id));
+  return left.length >= 2 && left.every((p) => p.bot);
+}
+
 /** The turn limit ends the game on its last turn, and only then. */
 function checkTurnLimit(before: GameState, after: GameState, events: GameEvent[]): string[] {
   const problems: string[] = [];
@@ -1239,12 +1272,15 @@ export function checkState(state: GameState): string[] {
   const inGame = state.players.filter((p) => !p.bankrupt);
   if (state.status === "playing") {
     if (inGame.length < 2) problems.push(`The game goes on with ${inGame.length} player left`);
+    if (inGame.length > 0 && inGame.every((p) => p.bot)) problems.push("The game goes on with only bots left");
     if (state.winnerId !== null) problems.push(`There is a winner, ${state.winnerId}, in a game still playing`);
   } else {
     // Over because one player is left, or at the turn limit with the richest of those still in.
     const lastLeft = inGame.length === 1 && state.winnerId === inGame[0]!.id;
     const atLimit = inGame.length > 1 && state.turn.number === turnLimitOf(state) && state.winnerId === wealthRanking(state)[0]?.id;
-    if (!(lastLeft || atLimit) || current?.id !== state.winnerId) {
+    // Or only bots are left, and the richest of them won.
+    const onlyBots = inGame.length > 1 && inGame.every((p) => p.bot) && state.winnerId === wealthRanking(state)[0]?.id;
+    if (!(lastLeft || atLimit || onlyBots) || current?.id !== state.winnerId) {
       problems.push(`Finished with ${inGame.map((p) => p.id)} in, winner ${state.winnerId}, current ${current?.id}, turn ${state.turn.number}`);
     }
     if (state.offers.length > 0 || state.turn.stage.type !== "awaitingEndTurn" || state.turn.rollAgain) {
@@ -1597,9 +1633,10 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         const last = before.players.filter((p) => !p.bankrupt).length === 2;
         // With more left, the game still ends if this was the last turn.
         const atLimit = !last && before.turn.number === turnLimitOf(before);
-        if ((last || atLimit) !== events.some((e) => e.type === "gameOver")) problems.push(`The game ${last || atLimit ? "didn't end" : "ended early"}`);
-        if (atLimit) {
-          // The gameOver below checks how it ended.
+        const onlyBots = !last && !atLimit && onlyBotsRemain(before, [event.playerId]);
+        if ((last || atLimit || onlyBots) !== events.some((e) => e.type === "gameOver")) problems.push(`The game ${last || atLimit || onlyBots ? "didn't end" : "ended early"}`);
+        if (atLimit || onlyBots) {
+          // The gameOver below checks how it ended (with only bots left, the turn may have passed on first).
         } else if (last) {
           if (after.turn.number !== before.turn.number) problems.push("The turn passed on in a finished game");
           if (events.some((e) => e.type === "turnStarted" || e.type === "turnSkipped")) problems.push("A turn started in a finished game");
@@ -1654,8 +1691,9 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         if (settled !== (auction !== null && theirTurn)) problems.push(`An auction was ${settled ? "" : "not "}settled when ${event.playerId} was removed`);
         const last = before.players.filter((p) => !p.bankrupt).length - removals.length === 1;
         const atLimit = !last && turnPassed && before.turn.number === turnLimitOf(before);
-        if ((last || atLimit) !== events.some((e) => e.type === "gameOver")) problems.push(`The game ${last || atLimit ? "didn't end" : "ended early"}`);
-        if (!last && !atLimit) {
+        const onlyBots = !last && !atLimit && onlyBotsRemain(before, removals.map((e) => e.playerId));
+        if ((last || atLimit || onlyBots) !== events.some((e) => e.type === "gameOver")) problems.push(`The game ${last || atLimit || onlyBots ? "didn't end" : "ended early"}`);
+        if (!last && !atLimit && !onlyBots) {
           if (turnPassed && (after.players[after.currentPlayerIndex]!.id === turnId || after.turn.number !== before.turn.number + 1)) {
             problems.push("The turn didn't pass on from a removed player");
           }
@@ -1714,16 +1752,24 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         }
         break;
       }
+      case "onlyBotsLeft": {
+        if (events[i + 1]?.type !== "gameOver") problems.push("onlyBotsLeft wasn't followed by gameOver");
+        if (!after.players.filter((p) => !p.bankrupt).every((p) => p.bot)) problems.push("onlyBotsLeft ended a game with a person still in it");
+        if (!before.players.some((p) => !p.bankrupt && !p.bot)) problems.push("onlyBotsLeft ended a game that had no person in it");
+        if (!events.some((e) => e.type === "wentBankrupt" || e.type === "playerRemoved")) problems.push("onlyBotsLeft came when no person went out");
+        break;
+      }
       case "gameOver": {
-        if (events[i - 1]?.type === "turnLimitReached") {
-          // The turn limit: the richest of those still in the game won, and the others are placed below them.
+        const endedBy = events[i - 1]?.type;
+        if (endedBy === "turnLimitReached" || endedBy === "onlyBotsLeft") {
+          // The turn limit, or only bots left: the richest of those still in the game won, and the others are placed below them.
           const ranking = wealthRanking(after);
           if (before.status !== "playing" || after.status !== "finished") problems.push("gameOver didn't finish a game in play");
-          if (ranking.length < 2) problems.push(`The turn limit ended a game with ${ranking.length} player in it`);
+          if (ranking.length < 2) problems.push(`The game ended (${endedBy}) with ${ranking.length} player in it`);
           if (event.winnerId !== ranking[0]?.id || after.winnerId !== event.winnerId) {
             problems.push(`${event.winnerId} won at the turn limit, but ${ranking[0]?.id} is the richest (${ranking.map((p) => `${p.id} ${wealthOf(after, p.id)}`)})`);
           }
-          if (after.turn.number !== before.turn.number) problems.push("The turn passed on in a game that ended at the turn limit");
+          if (endedBy === "turnLimitReached" && after.turn.number !== before.turn.number) problems.push("The turn passed on in a game that ended at the turn limit");
           const places = finalPlaces(after) ?? [];
           const expected = [...ranking.map((p) => p.id), ...[...after.outOrder].reverse()];
           if (JSON.stringify(places) !== JSON.stringify(expected)) problems.push(`The places are ${places}, expected ${expected}`);

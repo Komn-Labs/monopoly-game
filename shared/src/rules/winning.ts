@@ -105,9 +105,23 @@ export function endByTurnLimit(draft: GameState): GameEvent[] {
 }
 
 /**
+ * Only computer players are left (the last person went out): the game ends
+ * and the richest wins, as at the turn limit. Called after every action, so
+ * it runs after whatever else the action did (the turn may have passed on
+ * first). Nothing happens while a person is still in, or the game is over.
+ * Changes `draft` in place.
+ */
+export function endIfOnlyBots(draft: GameState): GameEvent[] {
+  if (draft.status !== "playing") return [];
+  const left = activePlayers(draft);
+  if (left.length === 0 || !left.every((p) => p.bot)) return [];
+  return [{ type: "onlyBotsLeft" }, ...endGame(draft, rankByWealth(draft)[0]!)];
+}
+
+/**
  * Once the game is over, the players from 1st to last; null before. After a
  * win by the last player left, the last to go out is 2nd. After the turn
- * limit, the others still in the game come next, richest first, then those who
+ * limit, or when only bots were left, the others still in the game come next, richest first, then those who
  * went out, the last to go out first.
  */
 export function finalPlaces(state: GameState): PlayerId[] | null {
