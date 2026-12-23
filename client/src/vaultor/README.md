@@ -26,7 +26,7 @@ us). What he does while he waits is drawn facing us.
 | File | What it holds |
 | --- | --- |
 | `walk.webp` | His walks and quarter turns: 8 frames by 12 rows |
-| `idle.webp` | What he does while he waits: 16 frames by 5 rows; the first frame is how he stands |
+| `idle.webp` | What he does while he waits: 16 frames by 4 rows (no happy hop); the first frame is how he stands |
 | `motions.ts` | Which row is which, his pace, his turns, and the random motions while he waits |
 | `trip.ts` | The way to a tile: turning to go, walking, rounding corners |
 | `FourWayWalker.tsx` | Vaultor on the board (his frames use the dog's styles, `../dog/dog.css`) |
