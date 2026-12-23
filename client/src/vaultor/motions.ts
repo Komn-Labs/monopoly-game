@@ -8,20 +8,21 @@
  * a time with a motion of its own. Standing still he faces us. His pictures are
  * two sheets, from the owner's two packs:
  * - walk.webp: 8 frames by 12 rows, the four walks and the eight quarter turns;
- * - idle.webp: 16 frames by 5 rows, what he does while he waits. Each starts and
+ * - idle.webp: 16 frames by 4 rows, what he does while he waits. Each starts and
  *   ends on the same frame, facing us, which is also how he stands still.
  */
 import type { Heading } from "../game/policeVan.js";
 
 /** A turn names the way he faces before it and after it: a quarter turn. */
 export type Turn = "down-right" | "right-up" | "up-left" | "left-down" | "down-left" | "right-down" | "up-right" | "left-up";
-export const IDLE_MOTIONS = ["lookAround", "wave", "happyHop", "coinFlip", "royalBow"] as const;
+/** Not the pack's happy hop: he is too big and heavy to jump (the owner). */
+export const IDLE_MOTIONS = ["lookAround", "wave", "coinFlip", "royalBow"] as const;
 export type IdleMotion = (typeof IDLE_MOTIONS)[number];
 export type VaultorMotion = "still" | `walk-${Heading}` | `turn-${Turn}` | IdleMotion;
 
 export const SHEETS = {
   walk: { columns: 8, rows: 12 },
-  idle: { columns: 16, rows: 5 },
+  idle: { columns: 16, rows: 4 },
 } as const;
 export type SheetName = keyof typeof SHEETS;
 

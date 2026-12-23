@@ -50,8 +50,8 @@ export function FourWayWalker({ piece, name, motions, travel }: { piece: Piece; 
   const frames = ["piece__frames", "walker", plays && (walking ? "walker--loops" : "walker--once")].filter(Boolean).join(" ");
   // A giant on his way: each footfall shakes him, a step a tile, from his first step (not while he turns on the spot),
   // so that the shake, his walk and the stomp heard start together.
-  const stomping = motions.stomps && (motion.startsWith("walk-") || travel?.corner !== undefined);
-  const classes = ["piece", "piece--walker", current && "piece--current", travelling && "piece--travelling", stomping && "piece--stomping", travel?.corner && `piece--${travel.corner}`];
+  const stomping = motions.heavy && (motion.startsWith("walk-") || travel?.corner !== undefined);
+  const classes = ["piece", "piece--walker", motions.heavy && "piece--heavy", current && "piece--current", travelling && "piece--travelling", stomping && "piece--stomping", travel?.corner && `piece--${travel.corner}`];
 
   // Bigger than the others, standing on the same spot.
   const grown = width * motions.scale;

@@ -34,7 +34,7 @@ describe("a piece on its stand", () => {
   });
 
   it("Vaultor stands facing us on the first frame of his idle sheet, and plays each of his idle motions' 16 frames", () => {
-    expect(framesOf(null, "fourWays")).toMatchObject({ columns: 16, rows: 5, row: 0, frames: 1, still: 0 });
+    expect(framesOf(null, "fourWays")).toMatchObject({ columns: 16, rows: 4, row: 0, frames: 1, still: 0 });
     VAULTOR_IDLES.forEach((motion, row) => expect(framesOf(motion, "fourWays")).toMatchObject({ columns: 16, row, frames: 16, times: 1 }));
   });
 
@@ -52,7 +52,8 @@ describe("a piece on its stand", () => {
     const motions = look.motions("vaultor");
     expect(motions?.kind === "fourWays" && vaultor.includes(motions.idle)).toBe(true);
     expect(vaultor).toContain('aria-label="Vaultor"');
-    expect(vaultor).toContain("--size:1600% 500%");
+    expect(vaultor).toContain("--size:1600% 400%");
+    expect(vaultor).toContain("stage-figure--heavy");
   });
 });
 

@@ -40,6 +40,11 @@
   transition-timing-function: var(--starting), var(--slowing), ease;
 }
 
+/* A heavy giant (Vaultor) never bounces: not when his turn comes, nor when he gets there. */
+.piece--walker.piece--heavy .piece__body {
+  animation: none;
+}
+
 /* A giant on his way (Vaultor): with each footfall he sinks and spreads a little, then rises, a step a tile. */
 .piece--walker.piece--stomping .piece__body {
   transform-origin: 50% 92%;

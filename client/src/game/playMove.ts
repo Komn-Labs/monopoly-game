@@ -12,7 +12,7 @@ import { BOARD, nextRandom, seedRng, type CardDeck, type DiceRoll, type GameEven
 import { tokenNameFor } from "../board/PlayerToken.js";
 import { planWalk, type Step, type Travel } from "../board/travel.js";
 import { playTrip } from "../dog/trip.js";
-import type { Motions } from "../themes/look.js";
+import { isHeavy, type Motions } from "../themes/look.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
 import { THROWS, randomTumble, tumbleMs, type Tumble } from "./diceTumble.js";
 import { applyEventToView, hopPath, withPosition } from "./eventQueue.js";
@@ -122,7 +122,7 @@ export async function playMove({ before, events, after }: PlayedMove, stage: Sta
           await time.wait(legs.reduce((sum, leg) => sum + leg.ms, 0));
           if (stopped()) return null;
         } else {
-          const footstep = motions.kind === "fourWays" && motions.stomps ? "stomp" : "step";
+          const footstep = isHeavy(motions) ? "stomp" : "step";
           const show = (leg: Step) => {
             // A footstep a tile; rounding a corner takes it over two.
             if (leg.position !== from) stage.sound(footstep);

@@ -329,6 +329,13 @@
   }
 }
 
+/* A heavy giant (Vaultor) doesn't bounce on his stand: he comes down slowly and lands. Only the pace
+   changes, so that with reduced motion he doesn't move at all. */
+.stage-figure--heavy .stage-figure__drop {
+  animation-duration: 0.8s;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.75, 0.5);
+}
+
 /* Each picture is a sheet of 8 frames a row (dog/motions.ts); still, it shows its resting frame. */
 .stage-figure__frames {
   position: absolute;

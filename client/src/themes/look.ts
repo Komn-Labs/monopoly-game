@@ -17,10 +17,14 @@ export type LookIcon = "house" | "hotel" | "auction" | "swap" | "send" | "coins"
  *   dog and the cat are (dog/motions.ts);
  * - fourWays: drawn facing each of the four ways, standing still facing us, as Vaultor
  *   is (vaultor/motions.ts): his walks and turns, and what he does while he waits.
- *   `scale`: how much bigger than the other pieces he stands. `stomps`: he is a heavy
- *   giant: each step shakes him and sounds low ("stomp" instead of "step").
+ *   `scale`: how much bigger than the other pieces he stands. `heavy`: he is a heavy
+ *   giant: each step shakes him and sounds low ("stomp" instead of "step"), and he never
+ *   jumps or bounces, on the board, out of his coin or onto his stand.
  */
-export type Motions = { kind: "sideways"; sheet: string } | { kind: "fourWays"; walk: string; idle: string; scale: number; stomps: boolean };
+export type Motions = { kind: "sideways"; sheet: string } | { kind: "fourWays"; walk: string; idle: string; scale: number; heavy: boolean };
+
+/** A heavy giant (Vaultor): he stomps, and never jumps or bounces. */
+export const isHeavy = (motions: Motions | undefined): boolean => motions?.kind === "fourWays" && motions.heavy;
 
 /** Every picture of a piece's motions, to fetch them before they are needed. */
 export const motionPictures = (motions: Motions): string[] => (motions.kind === "sideways" ? [motions.sheet] : [motions.walk, motions.idle]);

@@ -2,14 +2,14 @@
  * A player's piece in the waiting room (11.10): the piece from the board standing
  * on a stand in its colour, and now and then doing something of its own, picked at
  * random (the owner, 23 December 2026). The dog and the cat groom, tilt their head
- * or yawn (dog/motions.ts); Vaultor looks around, waves, hops, flips a coin or bows
- * (vaultor/motions.ts); the other pieces play the 8 frames they play on the board
+ * or yawn (dog/motions.ts); Vaultor looks around, waves, flips a coin or bows, and lands
+ * heavily on his stand instead of bouncing (vaultor/motions.ts); the other pieces play the 8 frames they play on the board
  * when they move. A piece just picked does something at once.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { pieceName, type TokenName } from "../board/PlayerToken.js";
 import { MOTIONS, ROWS, nextIdle, type IdleMotion } from "../dog/motions.js";
-import type { Look, Motions } from "../themes/look.js";
+import { isHeavy, type Look, type Motions } from "../themes/look.js";
 import * as vaultor from "../vaultor/motions.js";
 import { standPicture } from "./lobbyArt.js";
 
@@ -97,7 +97,7 @@ export function StageFigure({ piece, look }: { piece: TokenName; look: Look }) {
   const place = PLACE[piece];
   const share = (frame: number) => `${((frame / (columns - 1)) * 100).toFixed(3)}%`;
   return (
-    <span className="stage-figure">
+    <span className={`stage-figure ${isHeavy(motions) ? "stage-figure--heavy" : ""}`}>
       <img className="stage-figure__stand" src={standPicture(piece)} alt="" width={400} height={400} draggable={false} />
       {/* Drops onto the stand once; inside, a new element for each motion, so it starts on its own first frame. */}
       <span className="stage-figure__drop" style={{ left: `${(100 - place.width) / 2}%`, top: `${place.top}%`, width: `${place.width}%` }}>

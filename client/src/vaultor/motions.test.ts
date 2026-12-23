@@ -61,3 +61,10 @@ describe("nextIdle", () => {
     expect(IDLE_WAIT_MS.min).toBeGreaterThanOrEqual(5000);
   });
 });
+
+describe("a heavy giant", () => {
+  it("never hops while he waits", () => {
+    expect(IDLE_MOTIONS).not.toContain("happyHop");
+    expect(SHEETS.idle.rows).toBe(IDLE_MOTIONS.length);
+  });
+});

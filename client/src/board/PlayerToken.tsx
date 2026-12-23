@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { PLAYER_COLORS } from "@game/shared";
-import type { Look } from "../themes/look.js";
+import { isHeavy, type Look } from "../themes/look.js";
 import { useLook } from "../themes/ThemeRoot.js";
 
 /**
@@ -73,7 +73,7 @@ export function PlayerToken({ color, name, className = "ptoken", up = false }: P
       title={name}
       aria-hidden={name ? undefined : true}
     >
-      {up && <img className="coin__character" src={coin.jumping} alt="" draggable={false} />}
+      {up && <img className={`coin__character ${isHeavy(look.motions(token.name)) ? "coin__character--heavy" : ""}`} src={coin.jumping} alt="" draggable={false} />}
     </span>
   );
 }
