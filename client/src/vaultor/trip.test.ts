@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { planTrip } from "../dog/trip.js";
-import { TURN_MS } from "./motions.js";
-import { CORNER_SLOWER, MAX_WALK_MS, SIDE_TILE_MS, TILE_MS, planStrides, restingHeading } from "./trip.js";
+import { planStrides as planStridesOf, restingHeading } from "../fourWays/trip.js";
+import { VAULTOR } from "./cast.js";
+
+const planStrides = (from: number, steps: number) => planStridesOf(VAULTOR, from, steps);
+const { turnMs: TURN_MS, tileMs: TILE_MS, sideTileMs: SIDE_TILE_MS, maxWalkMs: MAX_WALK_MS } = VAULTOR;
+const CORNER_SLOWER = VAULTOR.corners.kind === "slowly" ? VAULTOR.corners.slower : NaN;
 
 const motions = (from: number, steps: number) => planStrides(from, steps).map((stride) => stride.motion);
 const stops = (from: number, steps: number) => planStrides(from, steps).map((stride) => stride.position);

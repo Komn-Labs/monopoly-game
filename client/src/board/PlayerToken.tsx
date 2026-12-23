@@ -16,13 +16,16 @@ export const TOKENS = [
   { name: "plane" },
   { name: "rocket" },
   { name: "vaultor" },
-  { name: "fox" },
+  { name: "vesper" },
 ] as const;
 export type TokenName = (typeof TOKENS)[number]["name"];
 
-/** How a piece is called in words: "the dog", but Vaultor, who has a name of his own. */
+/** The pieces with names of their own. */
+const NAMES: Partial<Record<TokenName, string>> = { vaultor: "Vaultor", vesper: "Vesper" };
+
+/** How a piece is called in words: "the dog", but Vaultor or Vesper, who have names of their own. */
 export function pieceName(token: TokenName): string {
-  return token === "vaultor" ? "Vaultor" : `the ${token}`;
+  return NAMES[token] ?? `the ${token}`;
 }
 
 function tokenFor(color: string): (typeof TOKENS)[number] {

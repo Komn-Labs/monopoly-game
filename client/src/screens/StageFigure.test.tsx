@@ -8,7 +8,7 @@ import { LOOKS } from "../themes/ThemeRoot.js";
 import { standPicture } from "./lobbyArt.js";
 import { seatNote } from "./Stage.js";
 import { StageFigure, framesOf } from "./StageFigure.js";
-import { IDLE_MOTIONS as VAULTOR_IDLES } from "../vaultor/motions.js";
+import { IDLE_MOTIONS as VAULTOR_IDLES } from "../vaultor/cast.js";
 
 describe("a piece on its stand", () => {
   it("has a stand of its own for every piece, and every theme has its room pictures", () => {
@@ -20,22 +20,32 @@ describe("a piece on its stand", () => {
   });
 
   it("the dog and the cat sit still on the last frame of sitting down, and play each idle motion's own row", () => {
-    const still = framesOf(null, "sideways");
+    const dog = LOOKS.city.motions("dog");
+    const still = framesOf(null, dog);
     expect(still).toMatchObject({ rows: ROWS, row: MOTIONS.sit.row, frames: MOTIONS.sit.frames, still: MOTIONS.sit.frames - 1 });
     for (const motion of IDLE_MOTIONS) {
       const strip = MOTIONS[motion];
-      expect(framesOf(motion, "sideways")).toMatchObject({ row: strip.row, frames: strip.frames, ms: strip.frames * strip.frameMs, times: 1 });
+      expect(framesOf(motion, dog)).toMatchObject({ row: strip.row, frames: strip.frames, ms: strip.frames * strip.frameMs, times: 1 });
     }
   });
 
   it("any other piece stands on its first frame and plays its 8 frames, twice over", () => {
-    expect(framesOf(null, "strip")).toMatchObject({ rows: 1, row: 0, frames: 8, still: 0 });
-    expect(framesOf("frames", "strip").times).toBe(2);
+    expect(framesOf(null, undefined)).toMatchObject({ rows: 1, row: 0, frames: 8, still: 0 });
+    expect(framesOf("frames", undefined).times).toBe(2);
   });
 
   it("Vaultor stands facing us on the first frame of his idle sheet, and plays each of his idle motions' 16 frames", () => {
-    expect(framesOf(null, "fourWays")).toMatchObject({ columns: 16, rows: 4, row: 0, frames: 1, still: 0 });
-    VAULTOR_IDLES.forEach((motion, row) => expect(framesOf(motion, "fourWays")).toMatchObject({ columns: 16, row, frames: 16, times: 1 }));
+    const vaultor = LOOKS.city.motions("vaultor");
+    expect(framesOf(null, vaultor)).toMatchObject({ columns: 16, rows: 4, row: 0, frames: 1, still: 0 });
+    VAULTOR_IDLES.forEach((motion, row) => expect(framesOf(motion, vaultor)).toMatchObject({ columns: 16, row, frames: 16, times: 1 }));
+  });
+
+  it("Vesper stands facing us on the first frame of her idle sheet, and sways her lantern over its 20 frames", () => {
+    const vesper = LOOKS.city.motions("vesper");
+    expect(framesOf(null, vesper)).toMatchObject({ columns: 20, rows: 1, row: 0, frames: 1, still: 0 });
+    expect(framesOf("lanternSway", vesper)).toMatchObject({ columns: 20, row: 0, frames: 20, ms: 1600, times: 1 });
+    // Not one of hers: she stands still.
+    expect(framesOf("wave", vesper)).toMatchObject({ frames: 1 });
   });
 
   it("is drawn from the theme's own pieces: the dog's sheet of motions, the car's strip", () => {
@@ -54,6 +64,10 @@ describe("a piece on its stand", () => {
     expect(vaultor).toContain('aria-label="Vaultor"');
     expect(vaultor).toContain("--size:1600% 400%");
     expect(vaultor).toContain("stage-figure--heavy");
+    const vesper = renderToStaticMarkup(<StageFigure piece="vesper" look={look} />);
+    expect(vesper).toContain('aria-label="Vesper"');
+    expect(vesper).toContain("--size:2000% 100%");
+    expect(vesper).not.toContain("stage-figure--heavy");
   });
 });
 

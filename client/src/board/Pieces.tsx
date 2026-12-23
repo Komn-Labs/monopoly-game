@@ -3,7 +3,7 @@ import type { Player } from "@game/shared";
 import type { Travel } from "./travel.js";
 import { Walker } from "../dog/Walker.js";
 import { useLook } from "../themes/ThemeRoot.js";
-import { FourWayWalker } from "../vaultor/FourWayWalker.js";
+import { FourWayWalker } from "../fourWays/FourWayWalker.js";
 import { pieceName, tokenNameFor, type TokenName } from "./PlayerToken.js";
 import { BARS_AREA, placePieces, type Piece } from "./standing.js";
 

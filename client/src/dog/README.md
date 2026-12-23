@@ -1,8 +1,9 @@
 # The dog
 
 Everything about how the dog moves on the board, in the Model city theme. The cat moves in the same
-way and uses all of this with its own pictures (`../cat/`). Vaultor is drawn another way and has his
-own code (`../vaultor/`), but uses `dog.css`, `playTrip` and the page to watch him (`vaultor.html`). To watch it, run
+way and uses all of this with its own pictures (`../cat/`). Vaultor and Vesper are drawn another way, facing
+the four ways, and share code of their own (`../fourWays/`), but use `dog.css`, `playTrip` and the page to watch
+them (`vaultor.html`, `vesper.html`). To watch it, run
 `npm run dev` and open http://localhost:5173/dog.html. That page is only for us: it isn't part of
 the built game.
 

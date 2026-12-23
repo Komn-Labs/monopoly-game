@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { IDLE_MOTIONS, IDLE_WAIT_MS, SHEETS, nextIdle, standing, stripOf, turnsBetween, type IdleMotion, type VaultorMotion } from "./motions.js";
+import { nextIdle as nextIdleOf, standing, stripOf as stripOfCast, turnsBetween, type FourWayMotion } from "../fourWays/cast.js";
+import { IDLE_MOTIONS, VAULTOR } from "./cast.js";
+
+const stripOf = (motion: FourWayMotion) => stripOfCast(VAULTOR, motion);
+const nextIdle = (last: string | null, random?: () => number) => nextIdleOf(VAULTOR, last, random);
+const SHEETS = VAULTOR.sheets;
+const IDLE_WAIT_MS = VAULTOR.idleWaitMs;
 
 const WAYS = ["down", "right", "up", "left"] as const;
 
 describe("Vaultor's pictures", () => {
   it("gives every walk and every quarter turn its own row of walk.webp, in the pack's order", () => {
     const rows = WAYS.map((way) => stripOf(`walk-${way}`).row);
-    for (const from of WAYS) for (const to of WAYS) if (from !== to && turnsBetween(from, to).length === 1) rows.push(stripOf(`turn-${from}-${to}` as VaultorMotion).row);
+    for (const from of WAYS) for (const to of WAYS) if (from !== to && turnsBetween(from, to).length === 1) rows.push(stripOf(`turn-${from}-${to}` as FourWayMotion).row);
     expect(rows.sort((a, b) => a - b)).toEqual(Array.from({ length: SHEETS.walk.rows }, (_, i) => i));
     expect(stripOf("walk-down")).toEqual({ sheet: "walk", row: 0, frames: 8 });
     expect(stripOf("turn-left-up")).toEqual({ sheet: "walk", row: 11, frames: 8 });
@@ -55,7 +61,7 @@ describe("nextIdle", () => {
       const picked = new Set([0, 0.2, 0.4, 0.6, 0.999].map((value) => nextIdle(last, () => value).motion));
       expect([...picked].sort()).toEqual(IDLE_MOTIONS.filter((m) => m !== last).sort());
     }
-    expect(new Set([0, 0.2, 0.4, 0.6, 0.999].map((value) => nextIdle(null, () => value).motion))).toEqual(new Set<IdleMotion>(IDLE_MOTIONS));
+    expect(new Set([0, 0.2, 0.4, 0.6, 0.999].map((value) => nextIdle(null, () => value).motion))).toEqual(new Set<string>(IDLE_MOTIONS));
   });
 
   it("waits longer than the dog and the cat, within the limits", () => {

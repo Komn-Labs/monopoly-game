@@ -7,6 +7,7 @@
 import type { ReactElement } from "react";
 import type { ColorGroup, Tile, TileActionType } from "@game/shared";
 import type { TokenName } from "../board/PlayerToken.js";
+import type { Cast } from "../fourWays/cast.js";
 
 /** What else has an icon: the buildings, an auction, what a player does with a place of their own, and the trade windows' signs. */
 export type LookIcon = "house" | "hotel" | "auction" | "swap" | "send" | "coins" | "lock" | "star" | TileActionType;
@@ -16,12 +17,13 @@ export type LookIcon = "house" | "hotel" | "auction" | "swap" | "send" | "coins"
  * - sideways: one sheet, seen from the side and turned over for the other way, as the
  *   dog and the cat are (dog/motions.ts);
  * - fourWays: drawn facing each of the four ways, standing still facing us, as Vaultor
- *   is (vaultor/motions.ts): his walks and turns, and what he does while he waits.
- *   `scale`: how much bigger than the other pieces he stands. `heavy`: he is a heavy
- *   giant: each step shakes him and sounds low ("stomp" instead of "step"), and he never
- *   jumps or bounces, on the board, out of his coin or onto his stand.
+ *   and Vesper are (fourWays/cast.ts): its walks and turns, what it does while it waits,
+ *   and its `cast`, which says where each is and its pace. `scale`: how much bigger than
+ *   the other pieces it stands. `heavy`: a heavy giant (Vaultor): each step shakes him and
+ *   sounds low ("stomp" instead of "step"), and he never jumps or bounces, on the board,
+ *   out of his coin or onto his stand.
  */
-export type Motions = { kind: "sideways"; sheet: string } | { kind: "fourWays"; walk: string; idle: string; scale: number; heavy: boolean };
+export type Motions = { kind: "sideways"; sheet: string } | { kind: "fourWays"; walk: string; idle: string; cast: Cast; scale: number; heavy: boolean };
 
 /** A heavy giant (Vaultor): he stomps, and never jumps or bounces. */
 export const isHeavy = (motions: Motions | undefined): boolean => motions?.kind === "fourWays" && motions.heavy;
