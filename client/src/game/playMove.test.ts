@@ -124,6 +124,17 @@ describe("with reduced motion", () => {
   });
 });
 
+describe("sent to jail by a card", () => {
+  it("the van comes once the card has been read", async () => {
+    const surprise = BOARD.findIndex((tile) => tile.name === "Surprise");
+    const byCard = (event: GameEvent) => event.type === "wentToJail" && event.reason === "card";
+    const { at } = await play(rollWith(game("city"), surprise, byCard));
+    expect(at("van").length).toBeGreaterThan(0);
+    expect(at("van")[0]).toBeGreaterThanOrEqual(at("closes")[0]!);
+    expect(at("wentToJail")[0]).toBeGreaterThan(at("van").at(-1)!);
+  });
+});
+
 describe("a flat tax", () => {
   it("is read, then paid", async () => {
     const { seen, messages } = await play(rollWith(game("city"), luxury, landsOnLuxury));

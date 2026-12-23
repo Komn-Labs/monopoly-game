@@ -28,6 +28,30 @@ describe("vanRoute", () => {
   });
 });
 
+describe("vanRoute for a card", () => {
+  it("goes the shorter way round to where the card sent the player to jail", () => {
+    const near = vanRoute(7);
+    expect(near.out).toEqual([{ position: 9, heading: "right" }, { position: 8, heading: "right" }, { position: 7, heading: "right" }]);
+    expect(near.back.map((s) => s.position)).toEqual([8, 9, JAIL_INDEX]);
+    expect(near.back.every((s) => s.heading === "left")).toBe(true);
+
+    const far = vanRoute(36);
+    expect(far.out.map((s) => s.position)).toEqual([9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 39, 38, 37, 36]);
+    expect(far.out.slice(10).every((s) => s.heading === "up")).toBe(true);
+    expect(vanRoute(22).out.length).toBe(12);
+  });
+
+  it("turns to face you at any pickup, and drives every picture from the sheet", () => {
+    for (const pickup of [2, 7, 17, 22, 33, 36]) {
+      const trip = vanTrip(pickup, "p1");
+      const loading = trip.find((s) => s.carrying !== null)!;
+      expect(loading.position).toBe(pickup);
+      expect(trip[trip.indexOf(loading) - 1]?.picture ?? loading.picture).toMatchObject({ row: VAN_ROWS.turn, frame: TURN_AT.down });
+      expect(trip.at(-1)!.position).toBe(JAIL_INDEX);
+    }
+  });
+});
+
 describe("turnFrames", () => {
   it("goes round the short way, ending on the picture of the new way", () => {
     expect(turnFrames("up", "right")).toEqual([1, 2, 3, 4, 5]);

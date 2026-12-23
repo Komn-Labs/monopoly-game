@@ -1,15 +1,21 @@
 # The police van
 
-The van that fetches a player from the Go to Jail tile, in the owner's pictures (23 December 2026).
-It drives up the left side seen from behind, turns at Holiday, drives right, turns to face you while
-the player gets in, drives back left, turns at Holiday again and comes down to the Jail facing you.
-The player rides on the roof, in their portrait.
+The van that fetches a player sent to jail from the Go to Jail tile or by a card, in the owner's
+pictures (23 December 2026). It drives the shorter way round the board from the Jail to the player,
+turns to face you while they get in, and drives back the same way, turning at each corner. To Go to
+Jail it goes up the left side seen from behind, turns at Holiday and drives right. The player rides
+on the roof, in their portrait.
+
+To watch it, run `npm run dev` and open http://localhost:5173/van.html: send it to any pickup, at full
+speed or slowly, and see every picture of the sheet. That page is only for us: it isn't part of the
+built game.
 
 | File | What it holds |
 | --- | --- |
 | `van.webp` | Its pictures: one sheet of square frames, 17 wide |
 | `../PoliceVan.tsx` | The van on its tile, and the player on the roof |
 | `../../game/policeVan.ts` | The way it drives, and which picture shows on which tile for how long (`vanTrip`) |
+| `Preview.tsx` | The page to watch it (`client/van.html`) |
 
 The sheet's rows:
 

@@ -144,8 +144,8 @@ export async function playMove({ before, events, after }: PlayedMove, stage: Sta
       }
     }
 
-    // Sent to jail from the Go to Jail tile: the police van fetches the player first.
-    if (event.type === "wentToJail" && event.reason === "goToJailTile") {
+    // Sent to jail from the Go to Jail tile or by a card: the police van fetches the player first.
+    if (event.type === "wentToJail" && (event.reason === "goToJailTile" || event.reason === "card")) {
       const pickup = shown.players.find((p) => p.id === event.playerId)?.position;
       if (pickup !== undefined && !(await fetchWithVan(pickup, event.playerId, stage, time))) return null;
     }

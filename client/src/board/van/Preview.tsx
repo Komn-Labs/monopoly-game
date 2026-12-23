@@ -1,0 +1,97 @@
+/**
+ * A page to watch the police van (http://localhost:5173/van.html while `npm run dev`
+ * runs): send it to fetch a player from Go to Jail or from any card tile, at full
+ * speed or slowly, and see every picture of its sheet. Not part of the built game.
+ */
+import { useRef, useState, type CSSProperties } from "react";
+import { createRoot } from "react-dom/client";
+import { BOARD, JAIL_INDEX, PLAYER_COLORS, createGame } from "@game/shared";
+import { Board } from "../Board.js";
+import { LookOf } from "../../themes/ThemeRoot.js";
+import { DRIVE_FRAMES, VAN_COLUMNS, VAN_ROWS, VAN_SHEET_ROWS, vanTrip, type VanState } from "../../game/policeVan.js";
+import sheet from "./van.webp?url";
+import "../../styles.css";
+import "../../themes/city/city.css";
+import "../../dog/preview.css";
+
+const PLAYERS = createGame({ players: ["Ann", "Ben"].map((name, i) => ({ id: name, name, color: PLAYER_COLORS[i]!.value })) }).players;
+const TAKEN = PLAYERS[0]!.id;
+
+/** Where it can fetch someone from: the Go to Jail tile, and every tile with a card. */
+const PICKUPS = BOARD.filter((tile) => tile.type === "goToJail" || tile.type === "chance" || tile.type === "chest").map((tile) => tile.index);
+
+const SPEEDS = [
+  ["As in the game", 1],
+  ["Slowly", 4],
+  ["Very slowly", 12],
+] as const;
+
+const ROW_NAMES = Object.fromEntries(Object.entries(VAN_ROWS).map(([name, row]) => [row, name]));
+const FRAMES: Record<number, number> = { [VAN_ROWS.turn]: VAN_COLUMNS };
+for (const [heading, count] of Object.entries(DRIVE_FRAMES)) FRAMES[VAN_ROWS[heading as keyof typeof DRIVE_FRAMES]] = count;
+
+function Preview() {
+  const [position, setPosition] = useState(0);
+  const [van, setVan] = useState<VanState | null>(null);
+  const [slow, setSlow] = useState(1);
+  const going = useRef(false);
+
+  const fetchFrom = async (pickup: number) => {
+    if (going.current) return;
+    going.current = true;
+    setPosition(pickup);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    for (const { ms, ...step } of vanTrip(pickup, TAKEN)) {
+      setVan(step);
+      await new Promise((resolve) => setTimeout(resolve, ms * slow));
+    }
+    setVan(null);
+    setPosition(JAIL_INDEX);
+    going.current = false;
+  };
+
+  const button = (what: string, onClick: () => void, pressed?: boolean) => (
+    <button key={what} type="button" disabled={van !== null && pressed === undefined} aria-pressed={pressed} onClick={onClick}>
+      {what}
+    </button>
+  );
+  return (
+    <LookOf theme="city">
+      <main className="dog-page">
+        <Board players={PLAYERS.map((p) => (p.id === TAKEN ? { ...p, position } : p))} currentPlayerId={TAKEN} van={van}>
+          <div className="dog-page__controls">
+            <h1>The police van</h1>
+            <p>{van ? `On ${BOARD[van.position]!.name}: ${ROW_NAMES[van.picture.row]} ${van.picture.frame}${van.carrying ? ", with Ann" : ""}` : "In the Jail"}</p>
+            <h2>Fetch Ann from</h2>
+            <div>{PICKUPS.map((index) => button(`${BOARD[index]!.name} (${index})`, () => void fetchFrom(index)))}</div>
+            <h2>Speed</h2>
+            <div>{SPEEDS.map(([what, factor]) => button(what, () => setSlow(factor), slow === factor))}</div>
+          </div>
+        </Board>
+        <section className="dog-page__motions">
+          {Object.values(VAN_ROWS).flatMap((row) =>
+            Array.from({ length: FRAMES[row]! }, (_, frame) => (
+              <figure key={`${row} ${frame}`}>
+                <span
+                  className="van-page__frame"
+                  style={
+                    {
+                      backgroundImage: `url("${sheet}")`,
+                      backgroundSize: `${VAN_COLUMNS * 100}% ${VAN_SHEET_ROWS * 100}%`,
+                      backgroundPosition: `${(frame / (VAN_COLUMNS - 1)) * 100}% ${(row / (VAN_SHEET_ROWS - 1)) * 100}%`,
+                    } as CSSProperties
+                  }
+                />
+                <figcaption>
+                  {ROW_NAMES[row]} {frame}
+                </figcaption>
+              </figure>
+            )),
+          )}
+        </section>
+      </main>
+    </LookOf>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<Preview />);

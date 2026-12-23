@@ -1,7 +1,8 @@
 /**
- * The police van that fetches a player from the Go to Jail tile: it leaves the
- * Jail, drives the way play goes (up past Holiday) to the player, turns to face
- * you while it loads them, and drives back the same way. Only for show: the
+ * The police van that fetches a player from the Go to Jail tile, or from where a
+ * card sent them to jail: it leaves the Jail, drives the shorter way round the
+ * board to the player (to Go to Jail the way play goes, up past Holiday), turns
+ * to face you while it loads them, and drives back the same way. Only for show: the
  * engine has already sent the player to jail (`wentToJail`); the view applies
  * that once the van is back.
  *
@@ -27,9 +28,13 @@ export interface VanStop {
   heading: Heading;
 }
 
-/** The van's way: out from the Jail to `pickup`, then back to the Jail, tile by tile. */
+/**
+ * The van's way: out from the Jail to `pickup`, then back to the Jail, tile by
+ * tile. It goes the shorter way round; halfway round (Go to Jail), the way play goes.
+ */
 export function vanRoute(pickup: number, jail = JAIL_INDEX): { out: VanStop[]; back: VanStop[] } {
-  const steps = (pickup - jail + BOARD_SIZE) % BOARD_SIZE;
+  const ahead = (pickup - jail + BOARD_SIZE) % BOARD_SIZE;
+  const steps = ahead <= BOARD_SIZE / 2 ? ahead : ahead - BOARD_SIZE;
   const leg = (from: number, path: number[]): VanStop[] =>
     path.map((position, i) => ({ position, heading: headingBetween(i === 0 ? from : path[i - 1]!, position) }));
   return { out: leg(jail, hopPath(jail, steps)), back: leg(pickup, hopPath(pickup, -steps)) };
