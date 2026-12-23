@@ -171,6 +171,7 @@ export function soundOf(event: GameEvent, me: Viewer): SoundName | null {
     case "kickClosed":
     case "kickVoted":
     case "turnLimitReached":
+    case "onlyBotsLeft":
       return null;
   }
 }

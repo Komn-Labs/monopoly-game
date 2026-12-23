@@ -167,6 +167,8 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
       return about(event.playerId, `${name(event.playerId)}'s turn is skipped: back from holiday`);
     case "turnLimitReached":
       return { text: `The game reached its turn limit after ${event.turns} turns: the richest player wins`, playerId: null };
+    case "onlyBotsLeft":
+      return { text: "Only computer players are left: the game ends and the richest wins", playerId: null };
     case "gameOver":
       return about(event.winnerId, `${name(event.winnerId)} wins the game!`);
     case "wentBankrupt": {

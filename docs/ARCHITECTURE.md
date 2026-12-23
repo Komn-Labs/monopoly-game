@@ -191,6 +191,8 @@ The screen tells a game that ended this way from a win by the last player
 (`endedAtTurnLimit`). The state has no new field: such a game is a finished one
 with more than one player not bankrupt.
 
+**Only bots left:** `Player.bot` marks a computer player (docs/BOTS.md). After every action `applyAction` calls `endIfOnlyBots`: if the game is still playing and everyone still in is a bot, an `onlyBotsLeft` event and `gameOver` for the richest follow, placed as at the turn limit. No other rule reads the flag.
+
 `winChances` is an estimate: each player's share of everyone's strength, where
 strength is `totalValue` plus the rent expected from the other players over
 `RENT_LAPS` laps (never below 0). `history` gets a point of it when the game is
@@ -273,6 +275,7 @@ how often it makes a small mistake. No rule reads anything in it.
 | `payment` | `from` → `to`, `amount`, `reason` (`passedStart`, `landedOnStart`, `purchase`, `rent`, `tax`, `jailFine`, `card`, `holidayPot`, `building`, `buildingSale`, `mortgage`, `unmortgage`, `auction`, `trade`, `bankruptcy`); accounts are player ids, `"bank"` or `"pot"` | Update cash; floating "+$200" / "−$4" |
 | `debtOwed` | `from` couldn't pay it all and owes `to` the `amount` (payments of debts carry `debt: true`) | Money shows below $0; badge saying who is owed; log |
 | `wentBankrupt` | `playerId` is out; `tiles` go to `creditorId`, or (null) back to the bank, cleared; their jail cards and debts are gone | Piece goes; "Bankrupt" on their card; owner marks change; log |
+| `onlyBotsLeft` | The last person went out and only bots (`Player.bot`) are left; the game ends and the richest wins (a `gameOver` follows) | Log |
 | `turnLimitReached` | The last turn is over (`turns`); the game ends and the richest wins (a `gameOver` follows) | Log; the results page says why |
 | `gameOver` | `winnerId` won: the last player left (follows `wentBankrupt`) or the richest at the turn limit; the game is finished | The board names the winner; log |
 | `bought` / `declined` | Ownership decision | Owner marker on the tile |

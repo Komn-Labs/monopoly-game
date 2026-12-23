@@ -37,6 +37,12 @@ export interface Player {
   bankrupt: boolean;
   /** Online only: why the server took the player out of the game, or null. */
   removed: RemovalReason | null;
+  /**
+   * A computer player. Only two things read this: the screen (it marks the
+   * player) and the "only bots left" ending (`endIfOnlyBots`). No other rule
+   * may (docs/BOTS.md, section 3).
+   */
+  bot?: true;
 }
 
 /**
