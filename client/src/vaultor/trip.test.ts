@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { planTrip } from "../dog/trip.js";
 import { TURN_MS } from "./motions.js";
-import { TILE_MS, planStrides } from "./trip.js";
+import { MAX_WALK_MS, TILE_MS, planStrides } from "./trip.js";
 
 const motions = (from: number, steps: number) => planStrides(from, steps).map((stride) => stride.motion);
 const stops = (from: number, steps: number) => planStrides(from, steps).map((stride) => stride.position);
@@ -52,14 +52,15 @@ describe("planStrides", () => {
   });
 
   it("is slower than the dog, takes a step a tile, and ends on the right tile from everywhere", () => {
-    expect(total(planStrides(21, 7))).toBeGreaterThan(2 * total(planTrip(21, 7)));
+    expect(total(planStrides(21, 7))).toBeGreaterThan(1.5 * total(planTrip(21, 7)));
+    expect(TILE_MS).toBe(360);
     for (const stride of planStrides(21, 7)) expect(stride.walkMs).toBe(2 * TILE_MS);
     for (let from = 0; from < 40; from++) {
       for (let steps = 1; steps < 40; steps++) {
         const strides = planStrides(from, steps);
         expect(strides.at(-1)!.position).toBe((from + steps) % 40);
-        // A long trip goes faster: at most 4 s of walking, and two turns on the spot.
-        expect(total(strides)).toBeLessThanOrEqual(4000 + 2 * TURN_MS);
+        // A long trip goes faster: at most 3.6 s of walking, and two turns on the spot.
+        expect(total(strides)).toBeLessThanOrEqual(MAX_WALK_MS + 2 * TURN_MS);
       }
     }
   });

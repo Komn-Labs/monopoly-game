@@ -12,6 +12,7 @@ import { actsAs, type Viewer } from "./viewer.js";
 
 export type SoundName =
   | "step"
+  | "stomp"
   | "turn"
   | "gain"
   | "pay"
@@ -63,6 +64,11 @@ export const SOUNDS: Readonly<Record<SoundName, readonly SoundPart[]>> = {
   step: [
     { kind: "noise", pitch: 900, at: 0, length: 0.035, volume: 0.05 },
     { kind: "sine", pitch: 210, slideTo: 150, at: 0, length: 0.05, volume: 0.05 },
+  ],
+  // A giant's step (Vaultor): a low thud with a little grit, still quiet.
+  stomp: [
+    { kind: "noise", pitch: 380, at: 0, length: 0.05, volume: 0.05 },
+    { kind: "sine", pitch: 105, slideTo: 52, at: 0, length: 0.17, volume: 0.11 },
   ],
   turn: [note(587, 0, 0.22, 0.08), note(880, 0.13, 0.4, 0.08)],
   gain: [...clink(1319, 0, 0.16, 0.05), ...clink(1760, 0.08, 0.35, 0.06)],
@@ -203,7 +209,7 @@ export const EVENT_GAP = 0.25;
 export const MAX_WAIT = 1;
 
 /** Sounds that keep to their own moment, whatever else is heard: they follow something moving. */
-const KEEPS_TIME: ReadonlySet<SoundName> = new Set(["step", "tick", "win"]);
+const KEEPS_TIME: ReadonlySet<SoundName> = new Set(["step", "stomp", "tick", "win"]);
 
 /**
  * When each sound may start, so that the events of one move, which the screen

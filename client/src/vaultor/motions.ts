@@ -1,7 +1,7 @@
 /**
  * What Vaultor can do on the board. He is big and slow (the owner, 23 December
- * 2026): he never runs, he walks at a heavy pace, and he waits a long while
- * between the things he does while he waits.
+ * 2026): he never runs, he walks with a giant's heavy stomp (FourWayWalker.tsx,
+ * dog.css), and he waits a long while between the things he does while he waits.
  *
  * Unlike the dog and the cat he is drawn facing each of the four ways on the
  * screen ("down" faces us), so nothing is turned over, and he turns a quarter at
@@ -39,12 +39,12 @@ const TURN_ROWS: Readonly<Record<Turn, number>> = {
   "left-up": 11,
 };
 
-/** A heavy pace: 10 frames a second, where the pack suggests 12. */
-export const FRAME_MS = 100;
+/** His walks and turns: about 11 frames a second, between the 10 he had first and 12.5, which the owner found too fast. */
+export const FRAME_MS = 90;
 /** A quarter turn on the spot. */
 export const TURN_MS = 8 * FRAME_MS;
-/** What he does while he waits takes this long. */
-export const IDLE_MS = 16 * FRAME_MS;
+/** What he does while he waits takes this long: slower, 10 frames a second. */
+export const IDLE_MS = 16 * 100;
 
 export interface Strip {
   sheet: SheetName;

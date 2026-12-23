@@ -6,12 +6,12 @@
  */
 import { hopPath } from "../game/eventQueue.js";
 import { headingBetween, type Heading } from "../game/policeVan.js";
-import { TURN_MS, turnsBetween, type VaultorMotion } from "./motions.js";
+import { FRAME_MS, TURN_MS, turnsBetween, type VaultorMotion } from "./motions.js";
 
-/** A tile at his heavy pace: one step, half his walk. */
-export const TILE_MS = 400;
+/** A tile at his heavy pace: one step, half his walk (4 of its 8 frames). */
+export const TILE_MS = 4 * FRAME_MS;
 /** A long trip (a card sending him across the board) goes faster, so his walking takes at most this long. */
-const MAX_WALK_MS = 4000;
+export const MAX_WALK_MS = 3600;
 /** He stands facing us. */
 export const RESTING: Heading = "down";
 

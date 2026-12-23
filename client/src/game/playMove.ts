@@ -122,10 +122,11 @@ export async function playMove({ before, events, after }: PlayedMove, stage: Sta
           await time.wait(legs.reduce((sum, leg) => sum + leg.ms, 0));
           if (stopped()) return null;
         } else {
+          const footstep = motions.kind === "fourWays" && motions.stomps ? "stomp" : "step";
           const show = (leg: Step) => {
             // A footstep a tile; rounding a corner takes it over two.
-            if (leg.position !== from) stage.sound("step");
-            if (leg.corner) stage.sound("step", leg.ms / 2);
+            if (leg.position !== from) stage.sound(footstep);
+            if (leg.corner) stage.sound(footstep, leg.ms / 2);
             shown = withPosition(shown, playerId, leg.position);
             stage.travel({ ...leg, playerId });
             stage.view(shown);

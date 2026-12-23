@@ -48,7 +48,10 @@ export function FourWayWalker({ piece, name, motions, travel }: { piece: Piece; 
   const playMs = walking ? travel!.walkMs : travel ? travel.ms : turn ? TURN_MS : IDLE_MS;
   const plays = motion !== "still";
   const frames = ["piece__frames", "walker", plays && (walking ? "walker--loops" : "walker--once")].filter(Boolean).join(" ");
-  const classes = ["piece", "piece--walker", current && "piece--current", travelling && "piece--travelling", travel?.corner && `piece--${travel.corner}`];
+  // A giant on his way: each footfall shakes him, a step a tile, from his first step (not while he turns on the spot),
+  // so that the shake, his walk and the stomp heard start together.
+  const stomping = motions.stomps && (motion.startsWith("walk-") || travel?.corner !== undefined);
+  const classes = ["piece", "piece--walker", current && "piece--current", travelling && "piece--travelling", stomping && "piece--stomping", travel?.corner && `piece--${travel.corner}`];
 
   // Bigger than the others, standing on the same spot.
   const grown = width * motions.scale;
@@ -74,6 +77,7 @@ export function FourWayWalker({ piece, name, motions, travel }: { piece: Piece; 
           "--first-frame": 0,
           "--play-time": `${playMs}ms`,
           "--leg-time": `${travel?.ms ?? 0}ms`,
+          "--step-time": `${(travel?.walkMs ?? 0) / 2}ms`,
           "--player-color": player.color,
         } as CSSProperties
       }

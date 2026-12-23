@@ -39,3 +39,22 @@
 .piece--sideToRow {
   transition-timing-function: var(--starting), var(--slowing), ease;
 }
+
+/* A giant on his way (Vaultor): with each footfall he sinks and spreads a little, then rises, a step a tile. */
+.piece--walker.piece--stomping .piece__body {
+  transform-origin: 50% 92%;
+  animation: piece-stomp var(--step-time) ease-out infinite;
+}
+
+@keyframes piece-stomp {
+  0% { transform: none; }
+  14% { transform: translateY(2.5%) scale(1.04, 0.95); }
+  40% { transform: translateY(-1.5%) scale(0.99, 1.02); }
+  100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .piece--walker.piece--stomping .piece__body {
+    animation: none;
+  }
+}

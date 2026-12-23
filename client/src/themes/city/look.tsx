@@ -19,11 +19,11 @@ import roomBoard from "./art/room/board.webp?url";
 import roomButton from "./art/room/button.webp?url";
 import roomPicture from "./art/room/picture.webp?url";
 
-/** The pieces with legs, and their pictures of motions. Vaultor is big (the owner): he stands a third taller than the others. */
+/** The pieces with legs, and their pictures of motions. Vaultor is a big, heavy giant (the owner): he stands a third taller than the others, and stomps. */
 const MOTIONS: Partial<Record<TokenName, Motions>> = {
   dog: { kind: "sideways", sheet: dogSheet },
   cat: { kind: "sideways", sheet: catSheet },
-  vaultor: { kind: "fourWays", walk: vaultorWalk, idle: vaultorIdle, scale: 1.3 },
+  vaultor: { kind: "fourWays", walk: vaultorWalk, idle: vaultorIdle, scale: 1.3, stomps: true },
 };
 
 const byName = (files: Record<string, string>): Map<string, string> =>
