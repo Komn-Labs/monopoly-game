@@ -66,11 +66,12 @@ Deploy both from the **same commit**: a page and a server of different game
 versions can't play together (the page asks to reload until both are out).
 
 **Until the public launch, both deploy by themselves from `main`**, so merging a
-pull request updates the live game. Keep the setting the same in both services:
-Render → Settings → Build & Deploy → Auto-Deploy, and Cloudflare → the project →
-Settings → Builds. After a merge, check that both deploys succeeded: if one
-fails, the versions can differ and online play stops. Don't merge during a game:
-the server restarts (SPEC.md Part 2, E).
+pull request updates the live game: Render builds the server (Render → Settings
+→ Build & Deploy → Auto-Deploy), and the GitHub Actions workflow "Deploy the
+page" (`.github/workflows/deploy-page.yml`) builds the page and uploads it to
+Cloudflare. After a merge, check that both deploys succeeded (Render's Events,
+and the Actions tab): if one fails, the versions can differ and online play
+stops. Don't merge during a game: the server restarts (SPEC.md Part 2, E).
 
 **Server: Render, free web service** (Node 24, from `.node-version`)
 
@@ -82,17 +83,34 @@ the server restarts (SPEC.md Part 2, E).
 | `CLIENT_ORIGIN` | the page's address, e.g. `https://boardgame.pages.dev`; several separated by commas; no path |
 | `MOVE_KEY` | long random text (at least 16 characters), never changed afterwards |
 
-**Page: Cloudflare Pages**
+**Page: Cloudflare Pages, uploaded by GitHub Actions**
 
-Create a **Pages** project, not a Worker: a Worker also asks for a deploy
-command (`npx wrangler deploy`), which fails in this repository.
+The Pages project `monopoly-game` was linked to the repository when it was
+`RanaweeraYHGR/monopoly-game`. Since the move to Komn-Labs Cloudflare can't
+build it, and a Pages project can't be pointed at another repository (only a
+new project, with a new address, could). So `.github/workflows/deploy-page.yml`
+builds the page and uploads it with Wrangler after every push to `main`, which
+keeps the address. Cloudflare's own builds are off (the project → Settings →
+Build → Branch control). **Never press "Disconnect" there**: it can't be undone.
 
-| Field | Value |
-| --- | --- |
-| Build command | `npm run build -w @game/client` (Cloudflare runs `npm ci` itself first) |
-| Build output directory | `client/dist` |
-| `VITE_GAME_SERVER_URL` | the server's address, e.g. `https://boardgame-server.onrender.com`; read when the page is built, so a change needs a new build |
-| `NODE_VERSION` | `24` |
+The workflow's settings (repository → Settings → Secrets and variables → Actions):
+
+| Setting | Kind | Value |
+| --- | --- | --- |
+| `CLOUDFLARE_API_TOKEN` | secret | a Cloudflare API token with Account → Cloudflare Pages → Edit |
+| `CLOUDFLARE_ACCOUNT_ID` | variable | the Cloudflare account id (in the dashboard's address); unset: no deploy |
+| `VITE_GAME_SERVER_URL` | variable | the server's address, e.g. `https://boardgame-server.onrender.com`; read when the page is built, so a change needs a new build |
+
+To deploy `main` again by hand: Actions → Deploy the page → Run workflow. Or
+from your own computer (after `npx wrangler login`):
+
+```sh
+VITE_GAME_SERVER_URL=https://monopoly-game-ndw8.onrender.com npm run build -w @game/client
+npx wrangler pages deploy client/dist --project-name monopoly-game --branch main
+```
+
+A new Pages project must be a **Pages** project, not a Worker: a Worker also
+asks for a deploy command (`npx wrangler deploy`), which fails in this repository.
 
 Room links (`/room/CODE`) work by themselves: Cloudflare Pages answers any
 unknown address with `index.html` because the page has no `404.html`.

@@ -491,7 +491,10 @@ problem, a bigger one is needed.
 ### Test link before merging
 
 Each pull request gets its own test address for the page (Cloudflare Pages does
-this by itself). Check the changed parts there, then merge.
+this by itself). Check the changed parts there, then merge. *Not now (since 23
+December 2026):* Cloudflare no longer builds from the repository (moved to
+Komn-Labs), and GitHub Actions uploads only `main` (README, Deploying), so pull
+requests have no test address until one is added.
 
 - These test addresses are **public** to anyone who has them.
 - A test page needs a test server, never the live one: a test page with
@@ -505,7 +508,8 @@ this by itself). Check the changed parts there, then merge.
 ### Releasing to players
 
 **Until the public launch (decided 16 December 2026): merging updates the live
-game.** Both services deploy by themselves from `main`, which is simplest while
+game.** Both services deploy by themselves from `main` (the page through GitHub
+Actions since 23 December 2026; README, Deploying), which is simplest while
 only we and friends play. What it costs:
 
 - The two deploys don't finish together. If `shared/` changed, a page and server
