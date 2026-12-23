@@ -167,6 +167,7 @@ export function applyEventToView(view: GameState, event: GameEvent): GameState {
     case "bidPlaced":
     case "auctionUnsold":
     case "rentWaived":
+    case "onlyBotsLeft":
       break;
   }
   return next;

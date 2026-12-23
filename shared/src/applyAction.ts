@@ -48,6 +48,7 @@ import { checkOpenKick, checkVoteKick, openKick, openKickVote, settleKick, voteK
 import { roll } from "./rules/roll.js";
 import { payChosenTax, pendingTax } from "./rules/tax.js";
 import { endTurn } from "./rules/turn.js";
+import { endIfOnlyBots } from "./rules/winning.js";
 import { othersInTurnOrder } from "./selectors.js";
 import { SERVER_ID, type GameState, type Player, type PlayerId, type TurnStage } from "./types.js";
 
@@ -367,7 +368,7 @@ export function applyAction(state: GameState, playerId: PlayerId, action: GameAc
       ? serverRule(action)!.run(draft, action)
       : (RULES[action.type as PlayerActionType] as ActionRule<GameAction>).run(draft, draft.players.find((p) => p.id === playerId)!, action);
   // Whatever the action changed, a jail fine now paid lets its player out, and
-  // no offer that became impossible is left waiting.
+  // no offer that became impossible is left waiting; and a game left to bots alone ends.
   // A move of the player being voted on closes the vote; a vote that every other player has joined kicks.
   const closed: GameEvent[] =
     playerId === state.players[state.currentPlayerIndex]?.id && openKickVote(state)
@@ -375,6 +376,8 @@ export function applyAction(state: GameState, playerId: PlayerId, action: GameAc
       : [];
   if (closed.length > 0) draft.kick = null;
   const events = [...ran, ...closed, ...settleKick(draft), ...leaveOncePaid(draft), ...cancelImpossibleOffers(draft)];
+  // If that left only computer players in the game, it ends here.
+  events.push(...endIfOnlyBots(draft));
   return { ok: true, state: draft, events };
 }
 

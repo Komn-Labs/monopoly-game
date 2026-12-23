@@ -17,6 +17,8 @@ export interface NewPlayer {
   id: PlayerId;
   name: string;
   color: string;
+  /** A computer player (see `Player.bot`). */
+  bot?: true;
 }
 
 export interface CreateGameOptions {
@@ -72,6 +74,7 @@ export function createGame({ players, settings: overrides, seed = randomSeed() }
       incomeThisRound: settings.startingCash,
       bankrupt: false,
       removed: null,
+      ...(p.bot ? { bot: true as const } : {}),
     })),
     currentPlayerIndex: 0,
     turn: { number: 1, doublesCount: 0, lastRoll: null, rollAgain: false, stage: { type: "awaitingRoll" } },

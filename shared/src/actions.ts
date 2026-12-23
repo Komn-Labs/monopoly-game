@@ -291,6 +291,12 @@ export type GameEvent =
    */
   | { type: "turnLimitReached"; turns: number }
   /**
+   * Every player still in the game is a computer player (the last person went
+   * bankrupt or left): the game ends and the richest wins. A `gameOver` follows
+   * at once.
+   */
+  | { type: "onlyBotsLeft" }
+  /**
    * The game is over and `winnerId` won: the last player left (it follows the
    * `wentBankrupt` or `playerRemoved` that ended it) or, after a
    * `turnLimitReached`, the richest.

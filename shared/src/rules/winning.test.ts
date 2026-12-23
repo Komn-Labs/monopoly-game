@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { GameAction } from "../actions.js";
 import { applyAction, availableActions } from "../applyAction.js";
 import { tileNamed } from "../board.js";
+import { createGame } from "../createGame.js";
 import { atStage, deepFreeze, giveSet, newGame, play, withRolls } from "../testUtils.js";
-import type { GameState } from "../types.js";
+import { SERVER_ID, type GameState } from "../types.js";
 import { finalPlaces, totalValue, winChances } from "./winning.js";
 
 const MUDBROOK = tileNamed("Mudbrook");
@@ -220,5 +221,80 @@ describe("the history", () => {
 
     expect(state.history.map((point) => point.turn)).toEqual([1, 2, 2]);
     expect(state.history.at(-1)!.chances).toEqual([0, 0, 1]);
+  });
+});
+
+describe("only bots left", () => {
+  /** A game where the players named are computer players. */
+  const withBots = (count: number, ...bots: string[]) => {
+    const game = newGame(count);
+    for (const player of game.players) if (bots.includes(player.id)) player.bot = true;
+    return game;
+  };
+  const removed = (state: GameState, playerId: string) =>
+    applyAction(state, SERVER_ID, { type: "removePlayer", playerId, reason: "left" });
+
+  it("ends the game when the last person goes bankrupt: the richest bot wins", () => {
+    const game = own(withBots(3, "p2", "p3"), "p3", STATION); // p3 is the richer bot
+    const { state, events } = play(deepFreeze(game), declare);
+
+    expect(state).toMatchObject({ status: "finished", winnerId: "p3", outOrder: ["p1"] });
+    expect(state.players[state.currentPlayerIndex]!.id).toBe("p3");
+    expect(events.map((e) => e.type).slice(-2)).toEqual(["onlyBotsLeft", "gameOver"]);
+    expect(events.at(-1)).toEqual({ type: "gameOver", winnerId: "p3" });
+    expect(state.turn.stage).toEqual({ type: "awaitingEndTurn" });
+    // Placed: the winner, then the other bot, then the person who went out.
+    expect(finalPlaces(state)).toEqual(["p3", "p2", "p1"]);
+  });
+
+  it("ends the game when the last person is taken out of an online game", () => {
+    const result = removed(deepFreeze(withBots(3, "p2", "p3")), "p1");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.state.status).toBe("finished");
+    expect(result.events.map((e) => e.type)).toEqual(expect.arrayContaining(["playerRemoved", "onlyBotsLeft", "gameOver"]));
+  });
+
+  it("does not end the game when a bot leaves, or while a person is still in", () => {
+    const game = withBots(4, "p3", "p4");
+    // A bot goes bankrupt (p3's turn): two people and a bot remain.
+    const afterBot = removed(game, "p3");
+    expect(afterBot.ok && afterBot.state.status).toBe("playing");
+    // A person leaves: one person and bots remain.
+    const afterPerson = removed(game, "p1");
+    expect(afterPerson.ok && afterPerson.state.status).toBe("playing");
+    expect(afterPerson.ok && afterPerson.events.map((e) => e.type)).not.toContain("onlyBotsLeft");
+    // Both bots go out: the two people play on.
+    const afterBoth = afterBot.ok ? removed(afterBot.state, "p4") : afterBot;
+    expect(afterBoth.ok && afterBoth.state.status).toBe("playing");
+  });
+
+  it("still ends by the last player left when that player is a bot, or a person", () => {
+    const bots = play(withBots(2, "p2"), declare); // the person goes bankrupt: one bot left
+    expect(bots.events.map((e) => e.type)).not.toContain("onlyBotsLeft");
+    expect(bots.state).toMatchObject({ status: "finished", winnerId: "p2" });
+    const bot = play(atStage(withBots(2, "p2"), { type: "awaitingEndTurn" }), "endTurn");
+    const botGoes = play(bot.state, declare); // the bot goes bankrupt: the person wins
+    expect(botGoes.events.map((e) => e.type)).not.toContain("onlyBotsLeft");
+    expect(botGoes.state).toMatchObject({ status: "finished", winnerId: "p1" });
+  });
+
+  it("changes nothing in a game without bots", () => {
+    const { events } = play(newGame(3), declare);
+    expect(events.map((e) => e.type)).not.toContain("onlyBotsLeft");
+  });
+});
+
+describe("the bot flag", () => {
+  it("is set on the players made as bots, and on no one else", () => {
+    const game = createGame({
+      players: [
+        { id: "a", name: "Ann", color: "#111111" },
+        { id: "b", name: "Ben", color: "#222222", bot: true },
+      ],
+      seed: "flag",
+    });
+    expect(game.players[0]).not.toHaveProperty("bot");
+    expect(game.players[1]!.bot).toBe(true);
   });
 });

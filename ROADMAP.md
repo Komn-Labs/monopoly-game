@@ -250,7 +250,7 @@ How we get from today's board demo to a finished online multiplayer game.
   Both deploy by themselves from `main` until the public launch (SPEC.md Part 2, E).
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
-- 🤖 **Phase 12, Computer players**: planned 22 December 2026, 3 of 9. Bots
+- 🤖 **Phase 12, Computer players**: planned 22 December 2026, 4 of 9. Bots
   with real first names fill public rooms at natural times, can be added by
   the host or to a local game, and play, trade and chat like people, marked
   with a small robot ([docs/BOTS.md](docs/BOTS.md)). Akindu builds it,
@@ -261,7 +261,9 @@ How we get from today's board demo to a finished online multiplayer game.
   away cheaply, and send their own offers, mostly to complete a set; one
   bot wins about 70 % against three trading checker players. **12.3** done:
   `botDelay` (human pauses, quick and slow styles, never over 20 s) and 151
-  names with `pickBotName`. **Next: 12.4 (bots in the engine).**
+  names with `pickBotName`. **12.4** done: players can be
+  bots (`Player.bot`), and a game ends when only bots are left (`onlyBotsLeft`).
+  **Next: 12.5 (bots in a local game).**
 - 📱 **Phase 13, Mobile**: planned 22 December 2026, 0 of 10. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
@@ -349,7 +351,7 @@ with Play again, Change players and Look at the board.
 | 9 | Launch | S | 2 / 5 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 | 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
-| 12 | Computer players (bots) | L | 3 / 9 | Bots fill rooms and play like people |
+| 12 | Computer players (bots) | L | 4 / 9 | Bots fill rooms and play like people |
 | 13 | Mobile | L | 0 / 10 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
 
@@ -2317,7 +2319,7 @@ changes: pull `main` before each (docs/BOTS.md, section 11).
     (`StyleNumbers.speed`: Careful 1.3, Bold 0.7, the others 1). The long
     pause is added before the speed factor, then the 20 s cap. 151 names.
 
-- [ ] **12.4 Bots in the engine** · S (#163)
+- [x] **12.4 Bots in the engine** · S (#163)
   - Build: a `bot` flag on players, and the game ends at once when only bots
     are left (the richest wins), with a new `onlyBotsLeft` event.
   - How: `Player.bot`, `NewPlayer.bot` in `createGame`; the ending runs after
@@ -2329,6 +2331,13 @@ changes: pull `main` before each (docs/BOTS.md, section 11).
   - Achieve: unit tests (the last person going bankrupt or leaving ends the
     game; a bot leaving doesn't); `check:games` reaches `onlyBotsLeft`;
     breaking the ending on purpose fails the tests and the checker.
+  - Done 23 December 2026. `endIfOnlyBots` (`rules/winning.ts`) runs at the end
+    of `applyAction`, so when a person's bankruptcy passes the turn first, the
+    game then ends on the next player's turn: the history gets two points
+    that action (a turn started, and the end). The checker's new `bots` plan
+    marks the last seats as bots and has the server take people out; its
+    `checkState` fails a game that goes on with only bots in it.
+
 - [ ] **12.5 Bots in a local game** · M (#164)
   - Build: on the setup page each seat can be a person or a bot (the bot gets
     a name and a personality at random; at least one person). Bots play by
