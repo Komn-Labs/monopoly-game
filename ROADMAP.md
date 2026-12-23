@@ -266,7 +266,9 @@ How we get from today's board demo to a finished online multiplayer game.
   tablets with the computer layout made for touch), then the game installs to
   the home screen like an app and sends notifications
   ([docs/MOBILE.md](docs/MOBILE.md)). It builds on 8.4's phone game screen.
-  Ravimal builds it, alongside Phase 11. **Next: 13.1 (join on a phone).**
+  Ravimal builds it, alongside Phase 11. Part of 13.3 is done (23 December
+  2026, at the owner's request): the setup page for a game on one phone.
+  **Next: 13.1 (join on a phone).**
 - 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
   private page at `/admin` (secret key) shows the games being played now,
   visitors per day, their countries and game stats, kept in a free Postgres
@@ -2416,6 +2418,14 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - Build: the home page and room list, the setup screen, the results page,
     the message pages and the loading screen.
   - How: after the owner's 11.7 and 11.8, which rebuild those pages.
+    **The setup page is done** (23 December 2026, the owner asked for it before
+    11.7): on a phone it is a screen of its own, not the form in the board's
+    middle. The players are in a box that scrolls if six don't fit; a tap on a
+    piece opens the others under the name; the players' figures stand in the
+    room left over; the theme, then a big Start button at the foot. On its side
+    the players are on the left, the theme and Start on the right. The phone
+    browser check fails if it scrolls, cuts something off, or a tap on a piece
+    doesn't work.
   - Achieve: the phone browser check goes from the home page to the results.
 - [ ] **13.4 Coming back after switching apps** · M (#174)
   - Build: the page reconnects at once when it is shown again, jumps over the

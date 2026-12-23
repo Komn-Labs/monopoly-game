@@ -144,6 +144,11 @@ and 11.8, which rebuild the setup and results pages. If they aren't merged
 yet, do 13.4 first. Files: `screens/HomeScreen.tsx`, `SetupScreen.tsx`,
 `ResultsScreen.tsx`, `ErrorScreens.tsx`, `results/`, `loading/`. Check: the
 phone browser check starts from the home page and ends on the results page.
+**Done so far:** the setup screen (23 December 2026, before 11.7 at the
+owner's request): on a phone `SetupScreen.tsx` draws a screen of its own
+(`.setup-phone` in `themes/city/phone.css`), and the phone browser check
+checks it fits and that a tap on a piece works. When 11.7 rebuilds the setup
+page, keep that working.
 
 **13.4 Coming back after switching apps.** (#174) The leave rules don't change
 (section 1). What changes: when the page becomes visible again

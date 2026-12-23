@@ -288,6 +288,29 @@ async function main(): Promise<void> {
     await page.evaluate(`document.querySelector(".setup__add")?.click()`);
     await sleep(100);
   }
+  // On a phone the setup page is a screen of its own (13.3): it never scrolls, nothing is cut off, and a tap on a piece offers the others.
+  if (options.phone) {
+    const fits = await page.evaluate<{ own: boolean; high: number; wide: number; h: number; w: number; cut: string[] }>(`(() => {
+      const parts = [...document.querySelectorAll(".setup__title, .setup__rows, .setup__add, .themes, .setup__start, .setup__online")];
+      const cut = parts.filter((el) => { const r = el.getBoundingClientRect(); return r.top < -1 || r.left < -1 || r.bottom > innerHeight + 1 || r.right > innerWidth + 1; });
+      return { own: !!document.querySelector(".setup-phone") && !document.querySelector(".board"),
+        high: document.documentElement.scrollHeight, wide: document.documentElement.scrollWidth, h: innerHeight, w: innerWidth,
+        cut: cut.map((el) => el.className) };
+    })()`);
+    if (!fits.own) problem("On the phone the setup page is still drawn in the board's middle");
+    if (fits.high > fits.h + 1 || fits.wide > fits.w + 1) problem(`On the phone the setup page scrolls: it is ${fits.wide} × ${fits.high} on a ${fits.w} × ${fits.h} screen`);
+    if (fits.cut.length > 0) problem(`On the phone the setup page cuts off: ${fits.cut.join(", ")}`);
+    const last = `document.querySelectorAll(".setup__piece")[${playerCount - 1}]`;
+    const before = await page.evaluate<string | null>(`${last}?.getAttribute("aria-label") ?? null`);
+    await page.evaluate(`${last}?.click()`);
+    await sleep(200);
+    const offered = await page.evaluate<boolean>(`${last}?.getAttribute("aria-expanded") === "true" && document.querySelectorAll(".setup__colors").length === 1`);
+    await page.evaluate(`document.querySelector(".setup__colors .swatch:not(:disabled):not(.swatch--selected)")?.click()`);
+    await sleep(200);
+    const after = await page.evaluate<string | null>(`${last}?.getAttribute("aria-label") ?? null`);
+    const closed = await page.evaluate<boolean>(`!document.querySelector(".setup__colors")`);
+    if (!offered || !closed || before === null || after === before) problem(`On the phone a tap on a piece doesn't offer the others (${before} → ${after})`);
+  }
   // The setup page offers every theme (only Model city for now).
   await page.evaluate(`document.querySelector(".themes input[value=${options.theme}]")?.click()`);
   await sleep(100);

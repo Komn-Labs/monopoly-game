@@ -899,3 +899,279 @@
     animation: none;
   }
 }
+
+/* ---------- A new game on one phone (13.3): a screen of its own ---------- */
+
+/*
+ * The form, not squeezed into the board's middle: the name in gold, the
+ * players in a box (a tap on a piece shows the others under the name), the
+ * theme, and a big Start button at the foot. One screen; if six players
+ * don't fit, only the players' box scrolls.
+ */
+:root[data-theme="city"] .setup-phone {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  /* The form fills the screen's height (.app centres it), so the players' box can scroll. */
+  align-items: stretch;
+  justify-content: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) calc(env(safe-area-inset-right, 0px) + 14px)
+    calc(env(safe-area-inset-bottom, 0px) + 12px) calc(env(safe-area-inset-left, 0px) + 14px);
+  background: radial-gradient(ellipse 120% 60% at 50% 0%, var(--sand-light), var(--page) 70%);
+}
+
+:root[data-theme="city"] .setup-phone .setup {
+  flex: 1;
+  max-width: 30rem;
+  min-height: 0;
+  align-items: stretch;
+  gap: 12px;
+  font-size: 1rem;
+}
+
+:root[data-theme="city"] .setup-phone .setup__title {
+  flex: none;
+  font-size: 1.9rem;
+}
+
+:root[data-theme="city"] .setup-phone .setup__heading {
+  flex: none;
+  margin: -6px 0 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.16em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+:root[data-theme="city"] .setup-phone .setup__rows {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 18px;
+  background: var(--sand-light);
+}
+
+:root[data-theme="city"] .setup-phone .setup__row {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.setup__piece {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:root[data-theme="city"] .setup-phone .setup__piece .setup__token {
+  width: 100%;
+  height: 100%;
+}
+
+/* A small gold arrow: there are other pieces to choose. */
+.setup__piece::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background:
+    linear-gradient(45deg, transparent 45%, var(--paper) 45% 60%, transparent 60%) 4px 5px / 6px 6px no-repeat,
+    linear-gradient(-45deg, transparent 45%, var(--paper) 45% 60%, transparent 60%) 8px 5px / 6px 6px no-repeat,
+    #e4bd68;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  transition: transform 0.15s;
+}
+
+.setup__piece[aria-expanded="true"]::after {
+  transform: rotate(180deg);
+}
+
+.setup__piece:focus-visible {
+  outline: 2px solid #e4bd68;
+  outline-offset: 2px;
+}
+
+/* 16px or more, so the phone doesn't zoom in when a name is typed. */
+:root[data-theme="city"] .setup-phone .setup__name {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 44px;
+  font-size: 1.05rem;
+}
+
+:root[data-theme="city"] .setup-phone .setup__remove {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  font-size: 1.1rem;
+}
+
+:root[data-theme="city"] .setup-phone .setup__colors {
+  flex-basis: 100%;
+  justify-content: space-between;
+  padding: 2px 2px 6px;
+}
+
+:root[data-theme="city"] .setup-phone .swatch--coin {
+  width: 34px;
+  height: 34px;
+}
+
+:root[data-theme="city"] .setup-phone .setup__add {
+  flex: none;
+  align-self: center;
+  min-height: 40px;
+  font-size: 1.05rem;
+}
+
+/* The players' figures, as big as the room left over lets them be. */
+:root[data-theme="city"] .setup-phone .setup__lineup {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 190px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  container-type: size;
+}
+
+.setup__figure {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom;
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.45));
+  animation: setup-figure-in 0.4s cubic-bezier(0.3, 0.8, 0.4, 1) backwards;
+}
+
+/* Too small to see who is who: leave the room empty. */
+@container (max-height: 70px) {
+  .setup__figure {
+    display: none;
+  }
+}
+
+@keyframes setup-figure-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+/* The theme: one line, its picture beside its name. */
+:root[data-theme="city"] .setup-phone .themes {
+  flex: none;
+  max-width: none;
+  margin: 0;
+  padding: 8px 12px 12px;
+}
+
+:root[data-theme="city"] .setup-phone .themes legend {
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+:root[data-theme="city"] .setup-phone .themes__choices {
+  grid-template-columns: 1fr;
+}
+
+:root[data-theme="city"] .setup-phone .themes__choice {
+  flex-direction: row;
+  align-items: stretch;
+  min-height: 48px;
+}
+
+:root[data-theme="city"] .setup-phone .themes__sample {
+  flex: 0 0 55%;
+}
+
+:root[data-theme="city"] .setup-phone .themes__name {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-size: 1.05rem;
+}
+
+:root[data-theme="city"] .setup-phone .error {
+  flex: none;
+  margin: 0;
+}
+
+:root[data-theme="city"] .setup-phone .setup__start {
+  flex: none;
+  margin-top: auto;
+  min-height: 56px;
+  font-size: 1.3rem;
+}
+
+:root[data-theme="city"] .setup-phone .setup__online {
+  flex: none;
+  align-self: center;
+  min-height: 32px;
+  font-size: 1rem;
+}
+
+/* On its side: the players and their figures on the left; the theme and Start on the right. */
+@media (min-aspect-ratio: 9/10) {
+  :root[data-theme="city"] .setup-phone .setup {
+    max-width: 52rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: 18px;
+    row-gap: 8px;
+  }
+
+  :root[data-theme="city"] .setup-phone :is(.setup__title, .setup__heading) {
+    grid-column: 1 / -1;
+  }
+
+  :root[data-theme="city"] .setup-phone .setup__title {
+    font-size: 1.5rem;
+  }
+
+  :root[data-theme="city"] .setup-phone .setup__heading {
+    margin: -4px 0 0;
+  }
+
+  :root[data-theme="city"] .setup-phone :is(.setup__players, .setup__finish) {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  :root[data-theme="city"] .setup-phone .setup__lineup {
+    max-height: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup__piece::after {
+    transition: none;
+  }
+
+  .setup__figure {
+    animation: none;
+  }
+}

@@ -570,6 +570,12 @@ img.glyph {
   font-size: 1.35em;
 }
 
+/* Groups that only a phone on its side lays out (themes/city/phone.css); here their parts are the column's. */
+.setup__players,
+.setup__finish {
+  display: contents;
+}
+
 .setup .board__title {
   font-size: 2.5em;
 }
