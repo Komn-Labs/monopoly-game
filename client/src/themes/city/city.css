@@ -2926,6 +2926,20 @@ button.deal__line:hover:not([aria-disabled="true"], .deal__line--picked) {
   background: var(--sand-light);
 }
 
+/* Inside the box, in light words (a legend otherwise sits on its top edge). */
+:root[data-theme="city"] .themes legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 0.5em;
+  text-align: center;
+  /* The board's middle has dark words; the box is dark. */
+  color: #f6ead8;
+}
+
+:root[data-theme="city"] .themes__choices {
+  clear: both;
+}
+
 :root[data-theme="city"] input:is([type="checkbox"], [type="radio"]) {
   accent-color: var(--accent);
 }

@@ -156,8 +156,8 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 
 **To add a look:**
 
-1. Add its id and name to `THEMES`. The server then accepts it, and with two
-   themes the pickers show again (setup page and waiting room).
+1. Add its id and name to `THEMES`. The server then accepts it, and the pickers
+   (setup page and waiting room) offer it beside Model city.
 2. Make `client/src/themes/<id>/look.tsx`, a `Look` (`client/src/themes/look.ts` says
    which pictures it needs), and add it to `LOOKS`.
    Draw its small icon for the waiting room in `ICONS` (`client/src/screens/RoomTheme.tsx`).

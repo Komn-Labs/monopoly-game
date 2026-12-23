@@ -2,7 +2,8 @@
  * The theme the room's game will be played in, shown as a small icon and
  * its name: the host picks, everyone else sees what was picked. The lobby
  * itself looks the same in every theme. (The one-screen setup page has its own
- * picker, ThemePicker.tsx.) Not shown while there is only one theme to play in.
+ * picker, ThemePicker.tsx.) Shown even with one theme (Model city for now), so
+ * players see which look the game has and where new themes will appear.
  */
 import type { ReactNode } from "react";
 import { THEMES, type ThemeId } from "@game/shared";
@@ -27,7 +28,6 @@ function ThemeIcon({ theme }: { theme: ThemeId }) {
 }
 
 export function RoomTheme({ value, canChange, onPick }: { value: ThemeId; canChange: boolean; onPick: (theme: ThemeId) => void }) {
-  if (THEMES.length < 2) return null;
   const picked = THEMES.find((theme) => theme.id === value) ?? THEMES[0];
   return (
     <section className="sheet room-theme" aria-labelledby="theme-title">

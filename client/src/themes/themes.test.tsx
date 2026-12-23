@@ -142,8 +142,10 @@ describe("Model city's property card", () => {
 describe("ThemePicker", () => {
   const picker = (value: ThemeId) => renderToStaticMarkup(<ThemePicker value={value} onPick={() => {}} />);
 
-  it("isn't shown while there is only one theme", () => {
-    expect(THEMES).toHaveLength(1);
-    expect(picker("city")).toBe("");
+  it("is shown even with one theme, with Model city picked", () => {
+    const html = picker("city");
+    expect(html.match(/name="theme"/g)).toHaveLength(THEMES.length);
+    expect(html).toMatch(/<input[^>]*name="theme"[^>]*value="city"[^>]*checked=""|<input[^>]*name="theme"[^>]*checked=""[^>]*value="city"/);
+    expect(html).toContain("Model city");
   });
 });

@@ -1,8 +1,8 @@
 /**
  * Which theme a game on one screen is played in: how the board, pieces, houses
  * and cards look. The setup page behind it changes at once. Online the host
- * picks in the waiting room instead (RoomTheme.tsx). Not shown while there is
- * only one theme to play in.
+ * picks in the waiting room instead (RoomTheme.tsx). Shown even with one theme
+ * (Model city for now).
  */
 import { PLAYER_COLORS, THEMES, type ThemeId } from "@game/shared";
 import { HotelIcon, HouseIcon } from "../board/BuildingIcons.js";
@@ -18,7 +18,6 @@ interface ThemePickerProps {
 }
 
 export function ThemePicker({ value, onPick }: ThemePickerProps) {
-  if (THEMES.length < 2) return null;
   return (
     <fieldset className="themes">
       <legend>Theme</legend>

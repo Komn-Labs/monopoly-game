@@ -288,7 +288,7 @@ async function main(): Promise<void> {
     await page.evaluate(`document.querySelector(".setup__add")?.click()`);
     await sleep(100);
   }
-  // The setup page offers a theme only when there is more than one.
+  // The setup page offers every theme (only Model city for now).
   await page.evaluate(`document.querySelector(".themes input[value=${options.theme}]")?.click()`);
   await sleep(100);
   await page.evaluate(`document.querySelector(".setup__start").click()`);

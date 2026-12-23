@@ -187,11 +187,12 @@ describe("the lobby pages have no board (it comes with the game)", () => {
     expect(show(null)).toContain("You are watching. The game shows here when Ann starts it.");
   });
 
-  it("the waiting room offers no theme while there is only one", () => {
-    expect(THEMES).toHaveLength(1);
-    for (const me of ["a", "b", null]) {
+  it("the waiting room shows the theme to everyone, and only the host can pick another", () => {
+    expect(show("a")).toMatch(/<input[^>]*name="room-theme"[^>]*checked=""[^>]*value="city"|<input[^>]*name="room-theme"[^>]*value="city"[^>]*checked=""/);
+    expect(show("a").match(/name="room-theme"/g)).toHaveLength(THEMES.length);
+    for (const me of ["b", null]) {
       expect(show(me)).not.toContain('name="room-theme"');
-      expect(show(me)).not.toContain("room-theme");
+      expect(show(me)).toContain("<strong>Model city</strong>");
     }
   });
 
