@@ -227,8 +227,8 @@ How we get from today's board demo to a finished online multiplayer game.
   host picks it in the waiting room (or the players on the setup screen), and
   the board, pieces, houses and cards change for everyone. There is one now,
   **Model city** (Phase 11): **General**, the look the game always had, was removed on
-  22 December 2026 (the owner: new themes come later), and with one theme the
-  screens offer no choice. Next is **Last Encore**, a
+  22 December 2026 (the owner: new themes come later); the pickers stay on
+  the screens, offering only Model city. Next is **Last Encore**, a
   rock world tour ([docs/THEMES.md](docs/THEMES.md)). 10.1 and the rest of 10.2
   can start now.
 - 🏙️ **Phase 11, Model city look**: 6 of 9. **11.1** to **11.6** done, and part

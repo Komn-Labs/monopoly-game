@@ -53,7 +53,7 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   (`client/src/game/useLocalGame.ts`).
 - How a game looks is its theme (`settings.themeId`). Model city is the only one
   now: General was removed on 22 December 2026, and new themes come later (the
-  host will pick one; with one theme the screens offer no choice). The components
+  host will pick one; the pickers show even with one theme, offering only Model city). The components
   and `styles.css` draw the plain page; Model city's pictures and colours are
   `client/src/themes/city/` (docs/THEMES.md, section 7). The pages before an online game look the same for
   everyone (`screens/lobby.css`, always the Model city look). No rule may read the theme.
