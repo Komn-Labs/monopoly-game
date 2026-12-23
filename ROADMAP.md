@@ -250,7 +250,7 @@ How we get from today's board demo to a finished online multiplayer game.
   Both deploy by themselves from `main` until the public launch (SPEC.md Part 2, E).
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
-- 🤖 **Phase 12, Computer players**: planned 22 December 2026, 2 of 9. Bots
+- 🤖 **Phase 12, Computer players**: planned 22 December 2026, 3 of 9. Bots
   with real first names fill public rooms at natural times, can be added by
   the host or to a local game, and play, trade and chat like people, marked
   with a small robot ([docs/BOTS.md](docs/BOTS.md)). Akindu builds it,
@@ -259,8 +259,9 @@ How we get from today's board demo to a finished online multiplayer game.
   check:bots` plays tournaments. **12.2** done: bots trade (`trading.ts`):
   they answer offers by what a trade is worth to them, never give a set
   away cheaply, and send their own offers, mostly to complete a set; one
-  bot wins about 70 % against three trading checker players. **Next: 12.3
-  (timing and names).**
+  bot wins about 70 % against three trading checker players. **12.3** done:
+  `botDelay` (human pauses, quick and slow styles, never over 20 s) and 151
+  names with `pickBotName`. **Next: 12.4 (bots in the engine).**
 - 📱 **Phase 13, Mobile**: planned 22 December 2026, 0 of 10. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
@@ -346,7 +347,7 @@ with Play again, Change players and Look at the board.
 | 9 | Launch | S | 2 / 5 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 | 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
-| 12 | Computer players (bots) | L | 2 / 9 | Bots fill rooms and play like people |
+| 12 | Computer players (bots) | L | 3 / 9 | Bots fill rooms and play like people |
 | 13 | Mobile | L | 0 / 10 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
 
@@ -2301,7 +2302,7 @@ changes: pull `main` before each (docs/BOTS.md, section 11).
     16–35 %, one bot won about 70 % against three trading checker players
     (24–25 % when nobody trades), slowest decision 5–10 ms.
 
-- [ ] **12.3 Human timing and names** · S (#162)
+- [x] **12.3 Human timing and names** · S (#162)
   - Build: how long a bot waits before each kind of move (1–4 s simple, 3–8 s
     choices, 5–15 s for an offer, sometimes a longer pause, never over 20 s),
     and about 150 real first names with a pick that never repeats a name in
@@ -2310,6 +2311,10 @@ changes: pull `main` before each (docs/BOTS.md, section 11).
     (`pickBotName`); numbers in docs/BOTS.md, sections 6 and 7.
   - Achieve: tests that 10,000 delays of each kind stay within their limits
     and look varied, and that names stay unique ignoring case.
+  - Done 23 December 2026. Speed is a number per style
+    (`StyleNumbers.speed`: Careful 1.3, Bold 0.7, the others 1). The long
+    pause is added before the speed factor, then the 20 s cap. 151 names.
+
 - [ ] **12.4 Bots in the engine** · S (#163)
   - Build: a `bot` flag on players, and the game ends at once when only bots
     are left (the richest wins), with a new `onlyBotsLeft` event.

@@ -40,13 +40,15 @@ export interface StyleNumbers {
   offerChance: number;
   /** …and how many rounds of the table (one turn each) it waits between two offers. */
   offerGapRounds: number;
+  /** How long it takes over a move compared with usual (timing.ts): below 1 is quick, above 1 slow. */
+  speed: number;
 }
 
 export const STYLES: Readonly<Record<BotStyle, StyleNumbers>> = {
-  careful: { buyReserve: 350, bidFactor: 0.9, setPremium: 0.5, buildReserve: 300, houseCap: 3, richAt: 900, jail: "stayLate", unmortgageReserve: 450, tradeMargin: 0.15, offerChance: 0.2, offerGapRounds: 5 },
-  steady: { buyReserve: 200, bidFactor: 1.0, setPremium: 0.5, buildReserve: 200, houseCap: 5, richAt: 0, jail: "pay", unmortgageReserve: 350, tradeMargin: 0.08, offerChance: 0.5, offerGapRounds: 3 },
-  bold: { buyReserve: 50, bidFactor: 1.3, setPremium: 0.5, buildReserve: 50, houseCap: 5, richAt: 0, jail: "pay", unmortgageReserve: 200, tradeMargin: 0.05, offerChance: 0.5, offerGapRounds: 3 },
-  trader: { buyReserve: 150, bidFactor: 1.1, setPremium: 1, buildReserve: 150, houseCap: 5, richAt: 0, jail: "pay", unmortgageReserve: 300, tradeMargin: 0.05, offerChance: 0.7, offerGapRounds: 2 },
+  careful: { buyReserve: 350, bidFactor: 0.9, setPremium: 0.5, buildReserve: 300, houseCap: 3, richAt: 900, jail: "stayLate", unmortgageReserve: 450, tradeMargin: 0.15, offerChance: 0.2, offerGapRounds: 5, speed: 1.3 },
+  steady: { buyReserve: 200, bidFactor: 1.0, setPremium: 0.5, buildReserve: 200, houseCap: 5, richAt: 0, jail: "pay", unmortgageReserve: 350, tradeMargin: 0.08, offerChance: 0.5, offerGapRounds: 3, speed: 1 },
+  bold: { buyReserve: 50, bidFactor: 1.3, setPremium: 0.5, buildReserve: 50, houseCap: 5, richAt: 0, jail: "pay", unmortgageReserve: 200, tradeMargin: 0.05, offerChance: 0.5, offerGapRounds: 3, speed: 0.7 },
+  trader: { buyReserve: 150, bidFactor: 1.1, setPremium: 1, buildReserve: 150, houseCap: 5, richAt: 0, jail: "pay", unmortgageReserve: 300, tradeMargin: 0.05, offerChance: 0.7, offerGapRounds: 2, speed: 1 },
 };
 
 /** A bot's way of playing: its style and its skill (0.6 to 1.0). */
