@@ -1,8 +1,9 @@
 /**
- * Vaultor's way to his tile, stride by stride: he turns from facing us to the way
- * he goes, walks each tile, and rounds each corner in a curve while he turns.
- * Only for show: the engine has already moved him. Once there he turns to face
- * us again by himself (FourWayWalker.tsx), while the game goes on.
+ * Vaultor's way to his tile, stride by stride: he walks each tile and rounds each
+ * corner in a curve while he turns. Only for show: the engine has already moved
+ * him. Standing still he faces the way play goes from his tile (`restingHeading`), so
+ * he sets off straight away; sent back, he turns round first. Once there he turns, if
+ * he must, to face the way he goes next, by himself (FourWayWalker.tsx), while the game goes on.
  */
 import { hopPath } from "../game/eventQueue.js";
 import { headingBetween, type Heading } from "../game/policeVan.js";
@@ -17,8 +18,12 @@ export const TILE_MS = 4 * FRAME_MS;
 export const SIDE_TILE_MS = 5 * FRAME_MS;
 /** A long trip (a card sending him across the board) goes faster, so his walking takes at most this long. */
 export const MAX_WALK_MS = 3600;
-/** He stands facing us. */
-export const RESTING: Heading = "down";
+/**
+ * The way he faces standing on a tile: the way play goes from it (the owner: on a corner he
+ * turns to face his next way, ready to go, not us). Left along the bottom, up the left side,
+ * right along the top, down the right side, towards us.
+ */
+export const restingHeading = (position: number): Heading => headingBetween(position, (position + 1) % 40);
 
 export interface Stride {
   kind: "fourWays";
@@ -56,9 +61,9 @@ export function planStrides(from: number, steps: number): Stride[] {
   const tileMs = (heading: Heading) => Math.floor((isSide(heading) ? SIDE_TILE_MS : TILE_MS) * pace);
   const walkMs = 2 * tileMs(headings[0]!);
 
-  // On the spot, he turns to the way he goes.
-  let facing = RESTING;
-  const strides: Stride[] = turnsBetween(RESTING, headings[0]!).map((turn) => {
+  // On the spot, he turns to the way he goes: only when sent back.
+  let facing = restingHeading(from);
+  const strides: Stride[] = turnsBetween(facing, headings[0]!).map((turn) => {
     facing = turn.split("-")[1] as Heading;
     return { kind: "fourWays", position: from, motion: `turn-${turn}`, heading: facing, ms: TURN_MS, walkMs, firstFrame: 0 };
   });

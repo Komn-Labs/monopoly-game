@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IDLE_MOTIONS, IDLE_WAIT_MS, SHEETS, nextIdle, stripOf, turnsBetween, type IdleMotion, type VaultorMotion } from "./motions.js";
+import { IDLE_MOTIONS, IDLE_WAIT_MS, SHEETS, nextIdle, standing, stripOf, turnsBetween, type IdleMotion, type VaultorMotion } from "./motions.js";
 
 const WAYS = ["down", "right", "up", "left"] as const;
 
@@ -14,6 +14,9 @@ describe("Vaultor's pictures", () => {
 
   it("stands still facing us, and plays each idle motion's 16 frames from its own row of idle.webp", () => {
     expect(stripOf("still")).toEqual({ sheet: "idle", row: 0, frames: 1 });
+    // Facing another way, he stands on the first frame of that walk.
+    expect(stripOf(standing("up"))).toEqual({ sheet: "walk", row: 2, frames: 1 });
+    expect(standing("down")).toBe("still");
     expect(IDLE_MOTIONS.map((motion) => stripOf(motion))).toEqual(IDLE_MOTIONS.map((_, row) => ({ sheet: "idle", row, frames: 16 })));
     expect(IDLE_MOTIONS).toHaveLength(SHEETS.idle.rows);
   });

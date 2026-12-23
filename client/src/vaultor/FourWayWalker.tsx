@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { FEET, type Piece } from "../board/standing.js";
 import type { Heading } from "../game/policeVan.js";
 import type { Motions } from "../themes/look.js";
-import { IDLE_MS, SHEETS, TURN_MS, nextIdle, stripOf, turnsBetween, type IdleMotion, type Turn, type VaultorMotion } from "./motions.js";
-import { RESTING, type Stride } from "./trip.js";
+import { IDLE_MS, SHEETS, TURN_MS, nextIdle, standing, stripOf, turnsBetween, type IdleMotion, type Turn, type VaultorMotion } from "./motions.js";
+import { restingHeading, type Stride } from "./trip.js";
 
 const share = (value: number) => `${value.toFixed(3)}%`;
 /** How close to the board's edge he may stand, in percent of the board: inside its wooden frame. */
@@ -11,44 +11,51 @@ const EDGE = 0.4;
 
 /** Where he stopped, and the way he faces there. */
 type Facing = { position: number; heading: Heading };
+/** Something he does while he waits, and whether he has done it yet (then he turns back to his way). */
+type Idle = { motion: IdleMotion; done: boolean };
 
 /**
- * Vaultor on the board (motions.ts): standing facing us and now and then doing
- * something of his own, or on his way (`travel`, from trip.ts). Once there he turns
- * to face us, a quarter at a time. His place is worked out as for any piece
+ * Vaultor on the board (motions.ts): standing facing the way he goes next, or on his
+ * way (`travel`, from trip.ts). Once there he turns, if he must, to face his next way
+ * (on a corner), a quarter at a time. Now and then he turns to face us, does something
+ * of his own (drawn facing us), and turns back. His place is worked out as for any piece
  * (board/standing.ts), only bigger, on the same spot under his feet. The styles of
  * his frames are the dog's (../dog/dog.css).
  */
 export function FourWayWalker({ piece, name, motions, travel }: { piece: Piece; name: string; motions: Extract<Motions, { kind: "fourWays" }>; travel: Stride | null }) {
   const { player, current, top, left, width, z } = piece;
   const [facing, setFacing] = useState<Facing | null>(null);
-  const [idle, setIdle] = useState<IdleMotion | null>(null);
+  const [idle, setIdle] = useState<Idle | null>(null);
   const lastIdle = useRef<IdleMotion | null>(null);
   const travelling = travel !== null;
   if (travel && (facing?.position !== travel.position || facing.heading !== travel.heading)) setFacing({ position: travel.position, heading: travel.heading });
   if (travelling && idle) setIdle(null);
 
-  // Arrived and still looking the way he went: he turns to face us. Brought here some other way, he already does.
-  const here = facing?.position === player.position ? facing : null;
-  const turn: Turn | null = !travel && here ? (turnsBetween(here.heading, RESTING)[0] ?? null) : null;
-  const busy = travelling || turn !== null;
+  // The way he faces: as he stopped, or (brought here some other way) his way from this tile.
+  const rest = restingHeading(player.position);
+  const heading = facing?.position === player.position ? facing.heading : rest;
+  // He turns to face us to do something while he waits, and back to his way once it's done.
+  const towards = idle && !idle.done ? "down" : rest;
+  const turn: Turn | null = travel ? null : (turnsBetween(heading, towards)[0] ?? null);
+  const acting = !travel && !turn && idle && !idle.done ? idle.motion : null;
+  if (!travel && !turn && idle?.done) setIdle(null);
 
   useEffect(() => {
-    if (busy || idle || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (travelling || idle || turn || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const { motion, waitMs } = nextIdle(lastIdle.current);
     const timer = setTimeout(() => {
       lastIdle.current = motion;
-      setIdle(motion);
+      setIdle({ motion, done: false });
     }, waitMs);
     return () => clearTimeout(timer);
-  }, [busy, idle]);
+  }, [travelling, idle, turn]);
 
-  const motion: VaultorMotion = travel?.motion ?? (turn ? `turn-${turn}` : (idle ?? "still"));
+  const motion: VaultorMotion = travel?.motion ?? (turn ? `turn-${turn}` : (acting ?? standing(heading)));
   const strip = stripOf(motion);
   const { columns, rows } = SHEETS[strip.sheet];
   const walking = motion.startsWith("walk-");
   const playMs = walking ? travel!.walkMs : travel ? travel.ms : turn ? TURN_MS : IDLE_MS;
-  const plays = motion !== "still";
+  const plays = strip.frames > 1;
   const frames = ["piece__frames", "walker", plays && (walking ? "walker--loops" : "walker--once")].filter(Boolean).join(" ");
   // A giant on his way: each footfall shakes him, a step a tile, from his first step (not while he turns on the spot),
   // so that the shake, his walk and the stomp heard start together.
@@ -61,7 +68,7 @@ export function FourWayWalker({ piece, name, motions, travel }: { piece: Piece; 
   const grownLeft = Math.max(EDGE, Math.min(100 - EDGE - grown, left - (grown - width) / 2));
   const ended = () => {
     if (turn) setFacing({ position: player.position, heading: turn.split("-")[1] as Heading });
-    else setIdle(null);
+    else if (acting) setIdle({ motion: acting, done: true });
   };
   return (
     <span

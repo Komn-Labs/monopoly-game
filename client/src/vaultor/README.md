@@ -16,8 +16,11 @@ step onto or off the Jail tile takes twice as long: a visitor stands in its far 
 stands over the board's edge.
 
 Unlike the dog and the cat, he is drawn facing each of the four ways on the screen, so his pictures
-are never turned over. Standing still he faces us; to go, he turns to the way he goes, a quarter at
-a time, rounds each corner while he turns, and once there turns to face us again.
+are never turned over. Standing still he faces the way play goes from his tile (left along the
+bottom, up the left side, right along the top, down the right side), so he sets off at once; sent
+back, he turns round first. He rounds each corner while he turns, a quarter at a time, and stopping
+on a corner he turns to face his next way. To do something while he waits he turns to face us, does
+it, and turns back.
 
 | File | What it holds |
 | --- | --- |

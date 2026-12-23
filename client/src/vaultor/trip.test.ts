@@ -1,41 +1,41 @@
 import { describe, expect, it } from "vitest";
 import { planTrip } from "../dog/trip.js";
 import { TURN_MS } from "./motions.js";
-import { MAX_WALK_MS, SIDE_TILE_MS, TILE_MS, planStrides } from "./trip.js";
+import { MAX_WALK_MS, SIDE_TILE_MS, TILE_MS, planStrides, restingHeading } from "./trip.js";
 
 const motions = (from: number, steps: number) => planStrides(from, steps).map((stride) => stride.motion);
 const stops = (from: number, steps: number) => planStrides(from, steps).map((stride) => stride.position);
 const total = (legs: readonly { ms: number }[]) => legs.reduce((sum, leg) => sum + leg.ms, 0);
 
 describe("planStrides", () => {
-  it("turns from facing us to the way he goes, then walks: he never runs", () => {
-    // Along the bottom he goes left; along the top, right; down the right side he already faces that way.
-    expect(motions(3, 3)).toEqual(["turn-down-left", "walk-left", "walk-left", "walk-left"]);
-    expect(motions(23, 6)).toEqual(["turn-down-right", ...Array(6).fill("walk-right")]);
+  it("stands facing the way play goes from his tile, so he sets off at once; he never runs", () => {
+    expect([0, 3, 10, 12, 20, 23, 30, 32].map(restingHeading)).toEqual(["left", "left", "up", "up", "right", "right", "down", "down"]);
+    expect(motions(3, 3)).toEqual(["walk-left", "walk-left", "walk-left"]);
+    expect(motions(23, 6)).toEqual(Array(6).fill("walk-right"));
     expect(motions(32, 3)).toEqual(["walk-down", "walk-down", "walk-down"]);
-    // Up the left side he turns right round, through facing left.
-    expect(motions(12, 3)).toEqual(["turn-down-left", "turn-left-up", "walk-up", "walk-up", "walk-up"]);
+    expect(motions(12, 3)).toEqual(["walk-up", "walk-up", "walk-up"]);
     expect(planStrides(5, 0)).toEqual([]);
   });
 
-  it("goes back the other way", () => {
-    expect(motions(5, -3)).toEqual(["turn-down-right", "walk-right", "walk-right", "walk-right"]);
-    expect(motions(17, -3)).toEqual(["walk-down", "walk-down", "walk-down"]);
+  it("sent back, turns round first", () => {
+    // Along the bottom he faces left: round through facing us, to the right.
+    expect(motions(5, -3)).toEqual(["turn-left-down", "turn-down-right", "walk-right", "walk-right", "walk-right"]);
+    expect(motions(17, -3)).toEqual(["turn-up-right", "turn-right-down", "walk-down", "walk-down", "walk-down"]);
   });
 
   it("turns on every corner as he goes over it, on to the tile after it", () => {
-    expect(motions(8, 4)).toEqual(["turn-down-left", "walk-left", "turn-left-up", "walk-up"]);
-    expect(stops(8, 4)).toEqual([8, 9, 11, 12]);
-    expect(motions(18, 4)).toEqual(["turn-down-left", "turn-left-up", "walk-up", "turn-up-right", "walk-right"]);
-    expect(motions(28, 4)).toEqual(["turn-down-right", "walk-right", "turn-right-down", "walk-down"]);
+    expect(motions(8, 4)).toEqual(["walk-left", "turn-left-up", "walk-up"]);
+    expect(stops(8, 4)).toEqual([9, 11, 12]);
+    expect(motions(18, 4)).toEqual(["walk-up", "turn-up-right", "walk-right"]);
+    expect(motions(28, 4)).toEqual(["walk-right", "turn-right-down", "walk-down"]);
     expect(motions(38, 4)).toEqual(["walk-down", "turn-down-left", "walk-left"]);
     expect(stops(38, 4)).toEqual([39, 1, 2]);
     // Back round Go.
-    expect(motions(1, -3)).toEqual(["turn-down-right", "turn-right-up", "walk-up"]);
-    const corner = planStrides(8, 4)[2]!;
+    expect(motions(1, -3)).toEqual(["turn-left-down", "turn-down-right", "turn-right-up", "walk-up"]);
+    const corner = planStrides(8, 4)[1]!;
     // Over the last tile of the row and the first of the side.
     expect(corner).toMatchObject({ corner: "rowToSide", ms: TILE_MS + SIDE_TILE_MS });
-    expect(planStrides(18, 4)[3]).toMatchObject({ corner: "sideToRow" });
+    expect(planStrides(18, 4)[1]).toMatchObject({ corner: "sideToRow" });
   });
 
   it("goes slower up and down the sides than along the rows, still a step a tile", () => {
@@ -56,14 +56,14 @@ describe("planStrides", () => {
   });
 
   it("takes twice as long over a step onto or off the Jail tile, where a visitor stands in the far corner", () => {
-    expect(planStrides(8, 2).map((s) => s.ms)).toEqual([TURN_MS, TILE_MS, 2 * TILE_MS]);
+    expect(planStrides(8, 2).map((s) => s.ms)).toEqual([TILE_MS, 2 * TILE_MS]);
     expect(planStrides(10, -2).filter((s) => s.motion.startsWith("walk-")).map((s) => s.ms)).toEqual([2 * TILE_MS, TILE_MS]);
   });
 
   it("each motion starts facing the way the one before ended", () => {
     for (let from = 0; from < 40; from++) {
       for (const steps of [1, 4, 7, 12, -3]) {
-        let facing = "down";
+        let facing: string = restingHeading(from);
         for (const { motion, heading } of planStrides(from, steps)) {
           const [kind, ...ways] = motion.split("-");
           expect(ways[0]).toBe(facing);

@@ -5,7 +5,8 @@
  *
  * Unlike the dog and the cat he is drawn facing each of the four ways on the
  * screen ("down" faces us), so nothing is turned over, and he turns a quarter at
- * a time with a motion of its own. Standing still he faces us. His pictures are
+ * a time with a motion of its own. Standing still he faces the way he goes next
+ * (trip.ts), and he turns to face us to do something while he waits. His pictures are
  * two sheets, from the owner's two packs:
  * - walk.webp: 8 frames by 12 rows, the four walks and the eight quarter turns;
  * - idle.webp: 16 frames by 4 rows, what he does while he waits. Each starts and
@@ -18,7 +19,11 @@ export type Turn = "down-right" | "right-up" | "up-left" | "left-down" | "down-l
 /** Not the pack's happy hop: he is too big and heavy to jump (the owner). */
 export const IDLE_MOTIONS = ["lookAround", "wave", "coinFlip", "royalBow"] as const;
 export type IdleMotion = (typeof IDLE_MOTIONS)[number];
-export type VaultorMotion = "still" | `walk-${Heading}` | `turn-${Turn}` | IdleMotion;
+/** Standing still: "still" facing us (the first frame of idle.webp), or facing another way (the first frame of that walk). */
+export type VaultorMotion = "still" | `stand-${Exclude<Heading, "down">}` | `walk-${Heading}` | `turn-${Turn}` | IdleMotion;
+
+/** Standing still, facing that way. */
+export const standing = (heading: Heading): VaultorMotion => (heading === "down" ? "still" : `stand-${heading}`);
 
 export const SHEETS = {
   walk: { columns: 8, rows: 12 },
@@ -55,6 +60,7 @@ export interface Strip {
 
 export function stripOf(motion: VaultorMotion): Strip {
   if (motion === "still") return { sheet: "idle", row: 0, frames: 1 };
+  if (motion.startsWith("stand-")) return { sheet: "walk", row: WALK_ROWS[motion.slice(6) as Heading], frames: 1 };
   if (motion.startsWith("walk-")) return { sheet: "walk", row: WALK_ROWS[motion.slice(5) as Heading], frames: 8 };
   if (motion.startsWith("turn-")) return { sheet: "walk", row: TURN_ROWS[motion.slice(5) as Turn], frames: 8 };
   return { sheet: "idle", row: IDLE_MOTIONS.indexOf(motion as IdleMotion), frames: 16 };
