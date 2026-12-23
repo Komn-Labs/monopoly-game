@@ -4,7 +4,8 @@ The van that fetches a player sent to jail from the Go to Jail tile or by a card
 pictures (23 December 2026). It drives the shorter way round the board from the Jail to the player,
 turns to face you while they get in, and drives back the same way, turning at each corner. To Go to
 Jail it goes up the left side seen from behind, turns at Holiday and drives right. The player rides
-on the roof, in their portrait.
+on the roof, in their portrait. Other players' pieces on its way step aside on their tile as it
+comes and go back once it has passed (`../standing.ts`).
 
 To watch it, run `npm run dev` and open http://localhost:5173/van.html: send it to any pickup, at full
 speed or slowly, and see every picture of the sheet. That page is only for us: it isn't part of the

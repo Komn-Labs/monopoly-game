@@ -54,7 +54,7 @@ export function Board({ players, currentPlayerId, properties, onTileClick, van, 
           />
         );
       })}
-      <Pieces players={players.filter((p) => !p.bankrupt && p.id !== carried?.id)} currentPlayerId={currentPlayerId} travel={travel} />
+      <Pieces players={players.filter((p) => !p.bankrupt && p.id !== carried?.id)} currentPlayerId={currentPlayerId} travel={travel} vanAt={van?.position ?? null} />
       <div className="board__center" style={{ backgroundImage: `url("${look.centre}")` }}>
         {children}
       </div>

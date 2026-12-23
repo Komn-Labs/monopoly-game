@@ -460,10 +460,14 @@ img.glyph {
 
 /* ---------- The police van ---------- */
 
-/* The van and its passenger may reach past the tile they are on. */
+/*
+ * The van and its passenger may reach past the tile they are on, over the other
+ * tiles; the pieces (city.css, the same z-index, later on the page) stay over it,
+ * standing aside (board/standing.ts).
+ */
 .tile:has(> .van) {
   overflow: visible;
-  z-index: 4;
+  z-index: 1;
 }
 
 /* One picture of its sheet (board/van/), which the playback changes as it drives and turns. */

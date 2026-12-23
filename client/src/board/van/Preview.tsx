@@ -1,7 +1,8 @@
 /**
  * A page to watch the police van (http://localhost:5173/van.html while `npm run dev`
  * runs): send it to fetch a player from Go to Jail or from any card tile, at full
- * speed or slowly, and see every picture of its sheet. Not part of the built game.
+ * speed or slowly, past other players who step aside, and see every picture of its
+ * sheet. Not part of the built game.
  */
 import { useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
@@ -14,7 +15,11 @@ import "../../styles.css";
 import "../../themes/city/city.css";
 import "../../dog/preview.css";
 
-const PLAYERS = createGame({ players: ["Ann", "Ben"].map((name, i) => ({ id: name, name, color: PLAYER_COLORS[i]!.value })) }).players;
+/** Ann is the one taken; the others stand on the van's way to Go to Jail, to see them step aside. */
+const WAITING: Record<string, number> = { Ben: 15, Cas: 25, Dan: 25, Eve: 20 };
+const PLAYERS = createGame({ players: ["Ann", "Ben", "Cas", "Dan", "Eve"].map((name, i) => ({ id: name, name, color: PLAYER_COLORS[i]!.value })) }).players.map(
+  (p) => ({ ...p, position: WAITING[p.id] ?? 0 }),
+);
 const TAKEN = PLAYERS[0]!.id;
 
 /** Where it can fetch someone from: the Go to Jail tile, and every tile with a card. */

@@ -448,7 +448,8 @@ words what stands on a tile for labels and tooltips.
   owner's sheet for each tile, a turn at each corner, and turning to face you
   while it loads the player (`board/van/`). The board draws it
   (`board/PoliceVan.tsx`) with the carried player's portrait on the roof, and
-  hides their piece.
+  hides their piece. Pieces on its way stand aside on their tile while it is on
+  it or next to it (`placePieces`' `vanAt`, `board/standing.ts`).
 - **Sound.** `usePlayback` plays an event's sound as it puts the event on the
   view. Dice and steps follow the animation instead: `playDice` sets a knock at
   each time a die touches the table (`hits` and `drops` of its tumble). Online,
