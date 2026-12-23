@@ -12,7 +12,7 @@ import { BOARD, nextRandom, seedRng, type CardDeck, type DiceRoll, type GameEven
 import { tokenNameFor } from "../board/PlayerToken.js";
 import { legMs, planWalk, type Step, type Travel } from "../board/travel.js";
 import { playTrip } from "../dog/trip.js";
-import { isHeavy, type Motions } from "../themes/look.js";
+import { footstepsOf, type Motions } from "../themes/look.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
 import { THROWS, randomTumble, tumbleMs, type Tumble } from "./diceTumble.js";
 import { applyEventToView, hopPath, withPosition } from "./eventQueue.js";
@@ -122,14 +122,17 @@ export async function playMove({ before, events, after }: PlayedMove, stage: Sta
           await time.wait(legs.reduce((sum, leg) => sum + leg.ms, 0));
           if (stopped()) return null;
         } else {
-          const footstep = isHeavy(motions) ? "stomp" : "step";
+          const footsteps = footstepsOf(motions);
+          let stepped = 0;
+          const footstep = () => footsteps.each[stepped++ % footsteps.each.length]!;
+          if (footsteps.start) stage.sound(footsteps.start);
           let at = from;
           const show = (leg: Step) => {
             // A footstep a tile; rounding a corner takes it over two (a corner taken in stride is
             // three strides to the same tile, along one curve: the steps come with the first).
             if (leg.position !== at) {
-              stage.sound(footstep);
-              if (leg.corner) stage.sound(footstep, legMs(leg) / 2);
+              stage.sound(footstep());
+              if (leg.corner) stage.sound(footstep(), legMs(leg) / 2);
             }
             at = leg.position;
             shown = withPosition(shown, playerId, leg.position);

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { GameEvent } from "@game/shared";
+import type { TokenName } from "../board/PlayerToken.js";
+import { footstepsOf } from "../themes/look.js";
+import { LOOKS } from "../themes/ThemeRoot.js";
 import { EVENT_GAP, SOUNDS, Spacing, soundOf, type SoundName } from "./sounds.js";
 import { NOBODY } from "./viewer.js";
 
@@ -97,5 +100,26 @@ describe("spacing", () => {
     expect(spacing.place("step", 10.06)).toBeNull();
     expect(spacing.place("step", 10.12)).toBe(10.12);
     expect(spacing.place("pay", 11)).toBe(11);
+  });
+});
+
+describe("a piece's footsteps", () => {
+  const of = (piece: TokenName) => footstepsOf(LOOKS.city.motions(piece)!);
+
+  it("are a light step for the dog, a stomp for Vaultor", () => {
+    expect(of("dog")).toEqual({ each: ["step"] });
+    expect(of("vaultor")).toEqual({ each: ["stomp"] });
+  });
+
+  it("are a creeping spy tune for Vesper, after a bad feeling as she sets off, and keep to her tiles", () => {
+    expect(of("vesper")).toEqual({ start: "creepStart", each: ["creep1", "creep2", "creep3", "creep4"] });
+    // Each of her notes a different one, low, and over before her next step (320 ms a tile).
+    const pitches = of("vesper").each.map((name) => SOUNDS[name][0]!.pitch);
+    expect(new Set(pitches).size).toBe(4);
+    for (const name of of("vesper").each) for (const part of SOUNDS[name]) expect(part.at + part.length).toBeLessThanOrEqual(0.35);
+    const spacing = new Spacing();
+    expect(spacing.place("creep1", 5)).toBe(5);
+    expect(spacing.place("creepStart", 5)).toBe(5);
+    expect(spacing.place("creep2", 5.32)).toBe(5.32);
   });
 });

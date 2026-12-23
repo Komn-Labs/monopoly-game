@@ -4,9 +4,13 @@ Vesper is the piece of the black colour, in the Model city theme: a fox mage in 
 with a floating lantern. She took the fox's place on 23 December 2026. She is tall and stately (the
 owner): she stands 1.15 times as tall as the other pieces and walks unhurried, a step a tile (320 ms
 along the bottom and top, 400 ms up and down the sides, slower there as for Vaultor because legs walking
-towards us or away show less). She never stomps, and jumps out of her coin as the other pieces do. To
-watch her, run `npm run dev` and open http://localhost:5173/vesper.html. That page is only for us: it
-isn't part of the built game.
+towards us or away show less). She never stomps, and jumps out of her coin as the other pieces do.
+
+She sounds like a spy, with a bad feeling (the owner): as she sets off, two low notes a semitone apart
+with the tritone over them and a cold breath (`creepStart`), then a soft plucked bass note a tile, so that
+her steps play a creeping tune in E minor, over and over: E, G, B flat, A (`creep1` to `creep4`, in
+`game/sounds.ts`; which she plays is in `themes/city/look.tsx`). To watch and hear her, run `npm run dev`
+and open http://localhost:5173/vesper.html. That page is only for us: it isn't part of the built game.
 
 She is drawn facing each of the four ways, as Vaultor is, and uses the same code (`../fourWays/`).
 Standing still she faces us, so she turns to her way before she sets off (480 ms a quarter turn) and,

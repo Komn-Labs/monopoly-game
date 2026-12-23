@@ -71,7 +71,8 @@ about the look, the design is right.
   a green and gold robe with a floating lantern, tall and stately. She stands 1.15 times as tall as the
   other pieces and walks unhurried, a step a tile (320 ms; 400 ms up and down the sides). She is drawn
   facing the four ways like Vaultor and uses the same code (`client/src/fourWays/`), but rounds corners
-  in stride, turning as she walks, as her pack shows. While she waits she sways her lantern, every 3 to
+  in stride, turning as she walks, as her pack shows. She sounds like a spy: a bad feeling as she sets
+  off, then a creeping plucked tune, a note a tile. While she waits she sways her lantern, every 3 to
   6 seconds. Her coin is the black coin, with her in it. All of it is in `client/src/vesper/` (README
   there); her page is `vesper.html`.
 - **The lobby** (every page before an online game) has the Model city look for

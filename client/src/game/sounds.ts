@@ -13,6 +13,11 @@ import { actsAs, type Viewer } from "./viewer.js";
 export type SoundName =
   | "step"
   | "stomp"
+  | "creep1"
+  | "creep2"
+  | "creep3"
+  | "creep4"
+  | "creepStart"
   | "turn"
   | "gain"
   | "pay"
@@ -59,6 +64,16 @@ const knock = (pitch: number, at: number, volume: number): SoundPart[] => [
   { kind: "triangle", pitch, slideTo: pitch * 0.7, at, length: 0.09, volume },
 ];
 
+/**
+ * A spy's step on tiptoe (Vesper): a soft plucked bass note, the octave under it, and the tick of a heel.
+ * One note a tile, so that her steps play a creeping tune.
+ */
+const creep = (pitch: number): SoundPart[] => [
+  { kind: "triangle", pitch, slideTo: pitch * 0.97, at: 0, length: 0.3, volume: 0.13 },
+  { kind: "sine", pitch: pitch / 2, at: 0, length: 0.34, volume: 0.1 },
+  { kind: "noise", pitch: 3600, at: 0, length: 0.02, volume: 0.035 },
+];
+
 export const SOUNDS: Readonly<Record<SoundName, readonly SoundPart[]>> = {
   // One for every tile of a move, so the quietest of all.
   step: [
@@ -70,6 +85,20 @@ export const SOUNDS: Readonly<Record<SoundName, readonly SoundPart[]>> = {
     { kind: "noise", pitch: 420, at: 0, length: 0.06, volume: 0.14 },
     { kind: "triangle", pitch: 170, slideTo: 85, at: 0, length: 0.14, volume: 0.18 },
     { kind: "sine", pitch: 105, slideTo: 50, at: 0, length: 0.22, volume: 0.2 },
+  ],
+  // Vesper's steps, a creeping spy tune in E minor, over and over (the owner: a spy, a bad feeling): E, G,
+  // then the B flat a tritone over E that sounds wrong, and the A under it.
+  creep1: creep(164.8),
+  creep2: creep(196),
+  creep3: creep(233.1),
+  creep4: creep(220),
+  // As she sets off, a bad feeling: two low notes a semitone apart, the tritone over them, and a cold breath.
+  creepStart: [
+    { kind: "sine", pitch: 82.4, at: 0, length: 1, volume: 0.09 },
+    { kind: "sine", pitch: 87.3, at: 0, length: 1, volume: 0.08 },
+    { kind: "triangle", pitch: 164.8, at: 0.02, length: 0.8, volume: 0.04 },
+    { kind: "triangle", pitch: 233.1, at: 0.04, length: 0.8, volume: 0.035 },
+    { kind: "noise", pitch: 5200, slideTo: 1800, at: 0, length: 0.7, volume: 0.03 },
   ],
   turn: [note(587, 0, 0.22, 0.08), note(880, 0.13, 0.4, 0.08)],
   gain: [...clink(1319, 0, 0.16, 0.05), ...clink(1760, 0.08, 0.35, 0.06)],
@@ -210,7 +239,7 @@ export const EVENT_GAP = 0.25;
 export const MAX_WAIT = 1;
 
 /** Sounds that keep to their own moment, whatever else is heard: they follow something moving. */
-const KEEPS_TIME: ReadonlySet<SoundName> = new Set(["step", "stomp", "tick", "win"]);
+const KEEPS_TIME: ReadonlySet<SoundName> = new Set(["step", "stomp", "creep1", "creep2", "creep3", "creep4", "creepStart", "tick", "win"]);
 
 /**
  * When each sound may start, so that the events of one move, which the screen

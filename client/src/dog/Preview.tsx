@@ -1,7 +1,7 @@
 /**
  * A page to watch the dog (http://localhost:5173/dog.html while `npm run dev`
  * runs), the cat (cat.html), Vaultor (vaultor.html) or Vesper (vesper.html): send it over the real board,
- * and see every motion by itself. The page says which on its root element
+ * hear its footsteps as in a game, and see every motion by itself. The page says which on its root element
  * (data-piece). Not part of the built game.
  */
 import { useRef, useState, type CSSProperties } from "react";
@@ -9,8 +9,9 @@ import { createRoot } from "react-dom/client";
 import { BOARD, BOARD_SIZE, PLAYER_COLORS, createGame } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { TOKENS, pieceName, type TokenName } from "../board/PlayerToken.js";
-import { planWalk, type Step, type Travel } from "../board/travel.js";
-import type { Motions } from "../themes/look.js";
+import { legMs, planWalk, type Step, type Travel } from "../board/travel.js";
+import { playSound, wakeSound } from "../game/sound.js";
+import { footstepsOf, type Motions } from "../themes/look.js";
 import { LOOKS, LookOf } from "../themes/ThemeRoot.js";
 import { stripOf as fourWayStrip } from "../fourWays/cast.js";
 import { MOTIONS, ROWS, motionMs, stripOf, type Motion } from "./motions.js";
@@ -71,7 +72,19 @@ function Preview() {
       setPosition(from);
       await new Promise((resolve) => setTimeout(resolve, 400));
     }
+    // Its footsteps, as playMove.ts plays them in a game.
+    wakeSound();
+    const footsteps = footstepsOf(motions);
+    let stepped = 0;
+    let at = from;
+    const footstep = () => footsteps.each[stepped++ % footsteps.each.length]!;
+    if (footsteps.start) playSound(footsteps.start);
     const show = (leg: Step) => {
+      if (leg.position !== at) {
+        playSound(footstep());
+        if (leg.corner) playSound(footstep(), legMs(leg) / 2);
+      }
+      at = leg.position;
       setPosition(leg.position);
       setTravel({ ...leg, playerId: WATCHED });
     };

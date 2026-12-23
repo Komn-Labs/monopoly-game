@@ -31,7 +31,16 @@ const MOTIONS: Partial<Record<TokenName, Motions>> = {
   dog: { kind: "sideways", sheet: dogSheet },
   cat: { kind: "sideways", sheet: catSheet },
   vaultor: { kind: "fourWays", walk: vaultorWalk, idle: vaultorIdle, cast: VAULTOR, scale: 1.3, heavy: true },
-  vesper: { kind: "fourWays", walk: vesperWalk, idle: vesperIdle, cast: VESPER, scale: 1.15, heavy: false },
+  // Her steps play a creeping spy tune, after a bad feeling as she sets off (the owner).
+  vesper: {
+    kind: "fourWays",
+    walk: vesperWalk,
+    idle: vesperIdle,
+    cast: VESPER,
+    scale: 1.15,
+    heavy: false,
+    footsteps: { start: "creepStart", each: ["creep1", "creep2", "creep3", "creep4"] },
+  },
 };
 
 const byName = (files: Record<string, string>): Map<string, string> =>
