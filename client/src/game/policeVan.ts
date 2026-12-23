@@ -70,6 +70,8 @@ export interface VanState {
 /** One moment of the van's trip: it shows like this for `ms`. */
 export interface VanStep extends VanState {
   ms: number;
+  /** It drives or turns; false while it waits for the player to get in (its engine idles). */
+  moving: boolean;
 }
 
 /** It drives a tile this fast, shows each frame of a turn this long, and waits this long to load the player. */
@@ -107,7 +109,7 @@ export function vanTrip(pickup: number, playerId: PlayerId, jail = JAIL_INDEX): 
 
   const turnTo = (to: Heading) => {
     if (heading && heading !== to) {
-      for (const frame of turnFrames(heading, to)) steps.push({ position, picture: { row: VAN_ROWS.turn, frame }, carrying, ms: VAN_TURN_FRAME_MS });
+      for (const frame of turnFrames(heading, to)) steps.push({ position, picture: { row: VAN_ROWS.turn, frame }, carrying, ms: VAN_TURN_FRAME_MS, moving: true });
     }
     heading = to;
   };
@@ -115,7 +117,7 @@ export function vanTrip(pickup: number, playerId: PlayerId, jail = JAIL_INDEX): 
     for (const stop of stops) {
       turnTo(stop.heading);
       position = stop.position;
-      steps.push({ position, picture: { row: VAN_ROWS[stop.heading], frame: driven++ % DRIVE_FRAMES[stop.heading] }, carrying, ms: VAN_STEP_MS });
+      steps.push({ position, picture: { row: VAN_ROWS[stop.heading], frame: driven++ % DRIVE_FRAMES[stop.heading] }, carrying, ms: VAN_STEP_MS, moving: true });
     }
   };
 
@@ -125,7 +127,7 @@ export function vanTrip(pickup: number, playerId: PlayerId, jail = JAIL_INDEX): 
   const flashes = Math.round(VAN_PICKUP_MS / PICKUP_FLASH_MS);
   for (let i = 0; i < flashes; i++) {
     const picture = i % 2 === 0 ? { row: VAN_ROWS.turn, frame: TURN_AT.down } : { row: VAN_ROWS.down, frame: 0 };
-    steps.push({ position, picture, carrying, ms: PICKUP_FLASH_MS });
+    steps.push({ position, picture, carrying, ms: PICKUP_FLASH_MS, moving: false });
   }
   drive(back);
   return steps;

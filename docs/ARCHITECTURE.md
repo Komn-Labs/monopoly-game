@@ -443,11 +443,13 @@ words what stands on a tile for labels and tooltips.
   `dialogs/buyInfo.ts`). Nothing opens by itself after buying.
 - **The police van.** Before a `wentToJail` event from the Go to Jail tile or a
   card is applied, the hook drives a van (`van`) from the Jail to the player and
-  back, the shorter way round the board, with a siren (`game/sound.ts`).
+  back, the shorter way round the board, with its siren and engine
+  (`startVanSound` in `game/sound.ts`: the engine idles while it waits, the tyres
+  screech as it starts a turn).
   `vanTrip` in `game/policeVan.ts` plans it picture by picture: a frame of the
   owner's sheet for each tile, a turn at each corner, and turning to face you
   while it loads the player (`board/van/`). The board draws it
-  (`board/PoliceVan.tsx`) with the carried player's portrait on the roof, and
+  (`board/PoliceVan.tsx`) with the carried player's character on the roof, and
   hides their piece. Pieces on its way stand aside on their tile while it is on
   it or next to it (`placePieces`' `vanAt`, `board/standing.ts`).
 - **Sound.** `usePlayback` plays an event's sound as it puts the event on the

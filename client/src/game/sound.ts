@@ -1,6 +1,6 @@
 /**
  * Plays the game's sounds (`sounds.ts` says what they are) and the police
- * siren, and remembers in the browser whether sound is on. They are made with
+ * van's siren and engine, and remembers in the browser whether sound is on. They are made with
  * the Web Audio API, so there are no sound files.
  *
  * A browser allows no sound before the player has clicked or pressed a key on
@@ -8,7 +8,7 @@
  * first click must not play everything that was missed.
  */
 import type { Tumble } from "./diceTumble.js";
-import { SOUNDS, Spacing, dieKnock, type SoundName, type SoundPart } from "./sounds.js";
+import { SOUNDS, Spacing, VAN_SKID, dieKnock, type SoundName, type SoundPart } from "./sounds.js";
 
 const SOUND_KEY = "boardGame.sound";
 
@@ -166,45 +166,106 @@ export function playDiceDown(): void {
   });
 }
 
+/** The police van as it is heard, while it is out (`startVanSound`). */
+export interface VanSound {
+  /** It drives (true), or stands and waits with its engine idling (false). */
+  drive(moving: boolean): void;
+  /** Its tyres, as it starts a turn. */
+  skid(): void;
+  /** Fades it all out. */
+  stop(): void;
+}
+
+/** The engine's buzz and how fast it beats, driving and idling; and the road's hiss while it drives. */
+const ENGINE = { drive: { pitch: 58, beat: 16, road: 0.03 }, idle: { pitch: 34, beat: 9, road: 0 } } as const;
+
 /**
- * Start a police siren: a quiet tone rising and falling. Returns a function
- * that fades it out.
+ * Start the police van's sound: its siren, a quiet tone rising and falling, and
+ * its engine, a low buzz beating like a motor, with the hiss of the road while it
+ * drives. It starts driving. Returns what changes and stops it.
  */
-export function startSiren(): () => void {
+export function startVanSound(): VanSound {
   let stopped = false;
-  let stop = () => {};
+  let moving = true;
+  let heard: VanSound | null = null;
   withAudio((audio, to) => {
     if (stopped) return;
     const now = audio.currentTime;
+    // Everything goes through this, which fades it in and out.
+    const all = audio.createGain();
+    all.gain.setValueAtTime(0, now);
+    all.gain.linearRampToValueAtTime(1, now + 0.2);
+    all.connect(to);
 
-    const tone = audio.createOscillator();
-    tone.type = "triangle";
-    tone.frequency.value = 850;
+    const siren = audio.createOscillator();
+    siren.type = "triangle";
+    siren.frequency.value = 850;
     // A slow wobble moves the pitch up and down by 250 Hz.
     const wobble = audio.createOscillator();
     wobble.frequency.value = 0.9;
-    const depth = audio.createGain();
-    depth.gain.value = 250;
-    wobble.connect(depth).connect(tone.frequency);
+    const wobbleDepth = audio.createGain();
+    wobbleDepth.gain.value = 250;
+    wobble.connect(wobbleDepth).connect(siren.frequency);
+    const sirenVolume = audio.createGain();
+    sirenVolume.gain.value = 0.05;
+    siren.connect(sirenVolume).connect(all);
 
-    const volume = audio.createGain();
-    volume.gain.setValueAtTime(0, now);
-    volume.gain.linearRampToValueAtTime(0.05, now + 0.2);
-    tone.connect(volume).connect(to);
-    tone.start(now);
-    wobble.start(now);
+    const engine = audio.createOscillator();
+    engine.type = "sawtooth";
+    const engineTone = audio.createBiquadFilter();
+    engineTone.type = "lowpass";
+    engineTone.frequency.value = 420;
+    const engineVolume = audio.createGain();
+    engineVolume.gain.value = 0.035;
+    // The motor's beat: the engine's volume goes up and down this fast.
+    const beat = audio.createOscillator();
+    const beatDepth = audio.createGain();
+    beatDepth.gain.value = 0.015;
+    beat.connect(beatDepth).connect(engineVolume.gain);
+    engine.connect(engineTone).connect(engineVolume).connect(all);
 
-    stop = () => {
-      const end = audio.currentTime;
-      volume.gain.cancelScheduledValues(end);
-      volume.gain.setValueAtTime(volume.gain.value, end);
-      volume.gain.linearRampToValueAtTime(0, end + 0.25);
-      tone.stop(end + 0.3);
-      wobble.stop(end + 0.3);
+    const road = audio.createBufferSource();
+    road.buffer = noiseOf(audio);
+    road.loop = true;
+    const roadTone = audio.createBiquadFilter();
+    roadTone.type = "lowpass";
+    roadTone.frequency.value = 300;
+    const roadVolume = audio.createGain();
+    road.connect(roadTone).connect(roadVolume).connect(all);
+
+    const sources = [siren, wobble, engine, beat, road];
+    for (const source of sources) source.start(now);
+    const glide = (param: AudioParam, value: number) => {
+      const at = audio.currentTime;
+      param.cancelScheduledValues(at);
+      param.setValueAtTime(param.value, at);
+      param.linearRampToValueAtTime(value, at + 0.25);
     };
+    heard = {
+      drive: (driving) => {
+        const engineIs = driving ? ENGINE.drive : ENGINE.idle;
+        glide(engine.frequency, engineIs.pitch);
+        glide(beat.frequency, engineIs.beat);
+        glide(roadVolume.gain, engineIs.road);
+      },
+      skid: () => schedule(audio, all, VAN_SKID, audio.currentTime),
+      stop: () => {
+        glide(all.gain, 0);
+        for (const source of sources) source.stop(audio.currentTime + 0.3);
+      },
+    };
+    heard.drive(moving);
   });
-  return () => {
-    stopped = true;
-    stop();
+  return {
+    drive: (driving) => {
+      if (driving === moving) return;
+      moving = driving;
+      heard?.drive(driving);
+    },
+    skid: () => heard?.skid(),
+    stop: () => {
+      stopped = true;
+      heard?.stop();
+    },
   };
 }

@@ -492,20 +492,18 @@ img.glyph {
   filter: drop-shadow(0 0.18em 0.14em rgb(0 0 0 / 0.45));
 }
 
-/* The player being taken to jail, on the roof (the van's lights are about a fifth of the way down its picture). */
+/* The player being taken to jail, on the roof: their character alone, its feet on the lights. */
 .van__passenger {
   position: absolute;
   left: 50%;
-  top: 22%;
-  transform: translate(-50%, -100%);
+  top: 24%;
+  width: 2.8em;
+  transform: translate(-50%, -88%);
   animation: van-passenger 0.5s ease-in-out infinite alternate;
 }
 
-.van__passenger .portrait {
-  display: block;
-  width: 2.3em;
-  height: 2.3em;
-  box-shadow: 0 0.1em 0.3em rgb(0 0 0 / 0.5);
+.van__figure {
+  filter: drop-shadow(0 0.08em 0.12em rgb(0 0 0 / 0.5));
 }
 
 @keyframes van-passenger {

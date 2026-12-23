@@ -16,7 +16,7 @@ import { viewDifferences } from "./eventQueue.js";
 import { addToLog, logEntry, type LogEntry } from "./log.js";
 import { playMove, type Message, type PlayedMove } from "./playMove.js";
 import type { VanState } from "./policeVan.js";
-import { hush, playDice, playDiceDown, playSound, startSiren } from "./sound.js";
+import { hush, playDice, playDiceDown, playSound, startVanSound } from "./sound.js";
 import { soundOf } from "./sounds.js";
 import { Timeline } from "./timeline.js";
 import type { Viewer } from "./viewer.js";
@@ -151,7 +151,7 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
           },
           sound: playSound,
           diceSound: (tumble) => (tumble ? playDice(tumble) : playDiceDown()),
-          siren: startSiren,
+          vanSound: startVanSound,
           stopped,
           reducedMotion: prefersReducedMotion(),
         },
