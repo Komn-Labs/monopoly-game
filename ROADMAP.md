@@ -2079,6 +2079,11 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     directly, the page has the server's address and game version, and the
     server accepts the page's address. The project must be a Pages project, not
     a Worker (README).
+  - Since 23 December 2026 GitHub Actions builds and uploads the page after
+    every push to `main` (`.github/workflows/deploy-page.yml`): after the move
+    to Komn-Labs, Cloudflare couldn't build from the repository any more, and
+    a new project would have changed the address. Pull requests have no test
+    address for now (SPEC.md Part 2, E).
   - Still to check: a game on two devices, joined from the room link; and after
     the server has slept, the page says it is waking up, then connects without
     a reload.

@@ -5,3 +5,6 @@ build/
 .env.*
 *.log
 .DS_Store
+
+# Wrangler's cache when deploying the page by hand (README, Deploying)
+.wrangler/
