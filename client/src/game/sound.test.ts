@@ -96,17 +96,17 @@ describe("sound", () => {
     page.playSound("turn");
     page.playDice(randomTumble([1, 2], [3, 4]));
     page.playDiceDown();
-    page.startSiren()();
+    page.startVanSound().stop();
     expect(FakeAudio.made).toHaveLength(0);
   });
 
   it("switched off stops what is playing and what is still to come", async () => {
     const page = await openPage();
     page.playDice(randomTumble([1, 2], [3, 4]));
-    page.startSiren();
+    page.startVanSound();
     const heard = () => audio().started.filter((source) => source.heard()).length;
-    // All but the siren's wobble, which moves its pitch and is not heard itself.
-    expect(heard()).toBe(audio().started.length - 1);
+    // All but the siren's wobble and the engine's beat, which move a pitch or a volume and are not heard themselves.
+    expect(heard()).toBe(audio().started.length - 2);
     page.setSoundOn(false);
     expect(heard()).toBe(0);
   });
@@ -133,7 +133,7 @@ describe("sound", () => {
     let now = 0;
     vi.spyOn(performance, "now").mockImplementation(() => now);
     page.playSound("gain");
-    page.startSiren();
+    page.startVanSound();
     now = 5000;
     page.playSound("turn");
     audio().click();
@@ -142,6 +142,19 @@ describe("sound", () => {
     expect(started).toHaveLength(2); // the two notes of "turn", asked for by the click
     page.playSound("gain");
     expect(started.length).toBeGreaterThan(2);
+  });
+
+  it("quietens the police van's road while it waits, and fades it all out", async () => {
+    const page = await openPage();
+    const van = page.startVanSound();
+    const heard = () => audio().started.filter((source) => source.heard()).length;
+    const driving = heard();
+    van.drive(false);
+    expect(heard()).toBe(driving - 1);
+    van.drive(true);
+    expect(heard()).toBe(driving);
+    van.stop();
+    expect(heard()).toBe(0);
   });
 
   it("leaves a browser without audio alone", async () => {

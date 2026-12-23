@@ -49,12 +49,12 @@ export function Board({ players, currentPlayerId, properties, onTileClick, van, 
             property={property}
             effect={effect}
             onClick={onTileClick}
-            van={van?.position === tile.index ? { heading: van.heading, carrying: carried } : undefined}
+            van={van?.position === tile.index ? { picture: van.picture, carrying: carried } : undefined}
             newSet={tile.type === "property" && !!ownerId && !!newSets?.has(setKey(tile.group, ownerId))}
           />
         );
       })}
-      <Pieces players={players.filter((p) => !p.bankrupt && p.id !== carried?.id)} currentPlayerId={currentPlayerId} travel={travel} />
+      <Pieces players={players.filter((p) => !p.bankrupt && p.id !== carried?.id)} currentPlayerId={currentPlayerId} travel={travel} vanAt={van?.position ?? null} />
       <div className="board__center" style={{ backgroundImage: `url("${look.centre}")` }}>
         {children}
       </div>

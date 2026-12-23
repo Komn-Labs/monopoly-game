@@ -62,3 +62,16 @@
   font-size: 13px;
   text-align: center;
 }
+
+/* The van's page (board/van/Preview.tsx): one picture of its sheet. */
+.van-page__frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background-repeat: no-repeat;
+}
+
+.dog-page__controls button[aria-pressed="true"] {
+  background: #14302c;
+  color: #fff8ea;
+}

@@ -460,83 +460,59 @@ img.glyph {
 
 /* ---------- The police van ---------- */
 
+/*
+ * The van and its passenger may reach past the tile they are on, over the other
+ * tiles; the pieces (city.css, the same z-index, later on the page) stay over it,
+ * standing aside (board/standing.ts).
+ */
+.tile:has(> .van) {
+  overflow: visible;
+  z-index: 1;
+}
+
+/* One picture of its sheet (board/van/), which the playback changes as it drives and turns. */
 .van {
   position: absolute;
   left: 50%;
   top: 50%;
   z-index: 3;
+  width: 7em;
+  height: 7em;
   pointer-events: none;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -58%);
 }
 
-/* From the side (driving left or right): long and low. */
-.van--side {
-  width: 6.8em;
-  height: 4.2em;
+.van__picture {
+  position: absolute;
+  inset: 0;
+  background-image: var(--van-sheet);
+  background-repeat: no-repeat;
+  background-size: calc(var(--van-columns) * 100%) calc(var(--van-rows) * 100%);
+  background-position: var(--van-x) var(--van-y);
+  filter: drop-shadow(0 0.18em 0.14em rgb(0 0 0 / 0.45));
 }
 
-/* From the front or the back (driving down or up the board). */
-.van--front,
-.van--back {
-  width: 4.2em;
-  height: 4.5em;
+/* The player being taken to jail, on the roof: their character alone, its feet on the lights. */
+.van__passenger {
+  position: absolute;
+  left: 50%;
+  top: 24%;
+  width: 2.8em;
+  transform: translate(-50%, -88%);
+  animation: van-passenger 0.5s ease-in-out infinite alternate;
 }
 
-.van--flip {
-  transform: translate(-50%, -50%) scaleX(-1);
+.van__figure {
+  filter: drop-shadow(0 0.08em 0.12em rgb(0 0 0 / 0.5));
 }
 
-/* A little bounce, as if driving over the road. */
-.van__ride {
-  width: 100%;
-  height: 100%;
-  animation: van-ride 0.24s ease-in-out infinite alternate;
-}
-
-.van__svg {
-  display: block;
-  overflow: visible;
-}
-
-.van__light--red {
-  fill: #ff2d2d;
-  animation: light-red 0.5s steps(1) infinite;
-}
-
-.van__light--blue {
-  fill: #2d6bff;
-  animation: light-blue 0.5s steps(1) infinite;
-}
-
-.van__glow--red {
-  animation: light-red 0.5s steps(1) infinite;
-}
-
-.van__glow--blue {
-  animation: light-blue 0.5s steps(1) infinite;
-}
-
-@keyframes light-red {
-  0% { opacity: 1; }
-  50% { opacity: 0.1; }
-}
-
-@keyframes light-blue {
-  0% { opacity: 0.1; }
-  50% { opacity: 1; }
-}
-
-@keyframes van-ride {
-  from { transform: translateY(0); }
-  to { transform: translateY(-0.12em); }
+@keyframes van-passenger {
+  from { margin-top: 0; }
+  to { margin-top: -0.15em; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .van__ride,
-  .van__light--red,
-  .van__light--blue,
-  .van__glow--red,
-  .van__glow--blue {
+  .van__passenger {
     animation: none;
   }
 }

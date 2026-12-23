@@ -60,7 +60,7 @@ async function play(move: PlayedMove, { reducedMotion = false, lateMs = 0, showe
     event: (event) => note(event.type),
     sound: () => {},
     diceSound: () => {},
-    siren: () => () => {},
+    vanSound: () => ({ drive: (moving) => note(moving ? "engine drives" : "engine idles"), stop: () => note("van quiet") }),
     stopped: () => false,
     reducedMotion,
   };
@@ -121,6 +121,34 @@ describe("with reduced motion", () => {
       expect(number.at).toBeGreaterThanOrEqual(1000);
     }
     expect((await play(rollWith(game("city"), 30, jailed), { reducedMotion: true })).at("van")).toHaveLength(1);
+  });
+});
+
+describe("the police van is heard", () => {
+  it("drives, idles while the player gets in, drives back, then is quiet", async () => {
+    const { seen } = await play(rollWith(game("city"), 30, jailed));
+    // The engine is told on every picture; only a change is heard.
+    let engine = "";
+    const heard = seen
+      .map((s) => s.what)
+      .filter((what) => {
+        if (!what.startsWith("engine")) return what === "van quiet";
+        const changed = what !== engine;
+        engine = what;
+        return changed;
+      });
+    expect(heard).toEqual(["engine drives", "engine idles", "engine drives", "van quiet"]);
+  });
+});
+
+describe("sent to jail by a card", () => {
+  it("the van comes once the card has been read", async () => {
+    const surprise = BOARD.findIndex((tile) => tile.name === "Surprise");
+    const byCard = (event: GameEvent) => event.type === "wentToJail" && event.reason === "card";
+    const { at } = await play(rollWith(game("city"), surprise, byCard));
+    expect(at("van").length).toBeGreaterThan(0);
+    expect(at("van")[0]).toBeGreaterThanOrEqual(at("closes")[0]!);
+    expect(at("wentToJail")[0]).toBeGreaterThan(at("van").at(-1)!);
   });
 });
 

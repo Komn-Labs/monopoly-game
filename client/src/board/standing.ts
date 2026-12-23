@@ -11,6 +11,7 @@ import { tilePlacement } from "./layout.js";
 
 const BOARD_SIZE = 1728;
 const JAIL = 10;
+const TILES = 40;
 
 /** A frame of a piece's strip beside the piece's `size`, and how far down the frame its feet are. */
 const FRAME = 0.92;
@@ -98,14 +99,53 @@ function visiting(n: number): Spot[] {
   return Array.from({ length: n }, (_, i) => ({ x: n < 4 ? 42 : i % 2 ? 56 : 27, y: 1706 - gap * (n - 1 - i), size }));
 }
 
-/** Every player's piece, in the order given, so a piece keeps its element while it moves. */
-export function placePieces(players: readonly Player[], currentPlayerId?: string): Piece[] {
+/** How many tiles apart two tiles are, the shorter way round the board. */
+function tilesApart(a: number, b: number): number {
+  const apart = Math.abs(a - b) % TILES;
+  return Math.min(apart, TILES - apart);
+}
+
+/**
+ * The pieces on a tile, moved out of the police van's way: it drives through the
+ * middle of the tile, up or down a side, along a row, or turning on a corner.
+ * On a side they go to the two ends of the tile; in a row to its front edge; on
+ * a corner both. A little smaller, so that they fit.
+ */
+function aside(spots: Spot[], tile: number): Spot[] {
+  const box = tileBox(tile);
+  const { side } = tilePlacement(tile);
+  const toEnds = side !== "top" && side !== "bottom";
+  const toFront = side !== "left" && side !== "right";
+  // From left to right: the left half goes to the left end, the rest (a lone piece too) to the right end.
+  const order = spots.map((_, i) => i).sort((a, b) => spots[a]!.x - spots[b]!.x);
+  const firstRight = Math.floor(spots.length / 2);
+  // In a row they all come forward to the front edge, a second row closer behind the first.
+  const front = Math.max(...spots.map((spot) => spot.y));
+  return spots.map((spot, i) => {
+    const size = spot.size * 0.9;
+    if (!toEnds) return { ...spot, y: box.y + box.h - 4 - (front - spot.y) * 0.5, size };
+    const k = order.indexOf(i);
+    const right = k >= firstRight;
+    // Each further one on the same end stands a step back and a little in.
+    const back = right ? k - firstRight : firstRight - 1 - k;
+    const end = right ? box.x + box.w - 26 - back * 10 : box.x + 26 + back * 10;
+    return { x: end, y: (toFront ? box.y + box.h - 4 : box.y + box.h - 14) - back * 26, size };
+  });
+}
+
+/**
+ * Every player's piece, in the order given, so a piece keeps its element while it moves.
+ * `vanAt`: the police van's tile, while it drives; the pieces on that tile and the ones
+ * next to it stand aside to let it through (not in the Jail, where it stops in the middle).
+ */
+export function placePieces(players: readonly Player[], currentPlayerId?: string, vanAt: number | null = null): Piece[] {
   return players.map((player) => {
     const tile = player.position;
     const box = tileBox(tile);
     const inCell = tile === JAIL && player.inJail;
     const sharing = players.filter((p) => p.position === tile && (tile !== JAIL || p.inJail === player.inJail));
-    const spots = inCell ? standIn(sharing.length, CELL).map((s) => ({ ...s, y: s.y - 4 })) : tile === JAIL ? visiting(sharing.length) : standIn(sharing.length, box);
+    const standing = inCell ? standIn(sharing.length, CELL).map((s) => ({ ...s, y: s.y - 4 })) : tile === JAIL ? visiting(sharing.length) : standIn(sharing.length, box);
+    const spots = vanAt !== null && tile !== JAIL && tilesApart(tile, vanAt) <= 1 ? aside(standing, tile) : standing;
     const spot = spots[sharing.indexOf(player)]!;
     const current = player.id === currentPlayerId;
     const size = spot.size * (current ? 1.15 : 1);

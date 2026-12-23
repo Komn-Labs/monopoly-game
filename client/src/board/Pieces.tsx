@@ -16,9 +16,10 @@ const share = (value: number) => `${value.toFixed(3)}%`;
  * One layer over the whole board, so a piece glides from tile to tile and may
  * stand taller than its tile.
  */
-export function Pieces({ players, currentPlayerId, travel }: { players: Player[]; currentPlayerId?: string; travel?: Travel | null }) {
+export function Pieces({ players, currentPlayerId, travel, vanAt = null }: { players: Player[]; currentPlayerId?: string; travel?: Travel | null; vanAt?: number | null }) {
   const look = useLook();
-  const pieces = placePieces(players, currentPlayerId);
+  // Where the police van drives, the pieces stand aside (standing.ts).
+  const pieces = placePieces(players, currentPlayerId, vanAt);
   return (
     <div className="pieces">
       {pieces.map((piece) => {
