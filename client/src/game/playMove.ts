@@ -14,16 +14,13 @@ import { planTrip, playTrip, type Leg, type Travel } from "../dog/trip.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
 import { THROWS, randomTumble, tumbleMs, type Tumble } from "./diceTumble.js";
 import { applyEventToView, hopPath, withPosition } from "./eventQueue.js";
-import { vanRoute, type VanState } from "./policeVan.js";
+import { vanTrip, type VanState } from "./policeVan.js";
 import type { SoundName } from "./sounds.js";
 import type { Timeline } from "./timeline.js";
 
 const STEP_MS = 160;
 /** Long moves (cards sending you across the board) hop faster, to take at most this long. */
 const MAX_MOVE_MS = 2400;
-/** The police van drives a tile this fast, and waits this long to load the player. */
-const VAN_STEP_MS = 85;
-const VAN_PICKUP_MS = 600;
 /** A message (a drawn card, a flat tax) stays up this long, for everyone; then its effect plays. */
 export const CARD_MS = 5000;
 
@@ -180,30 +177,24 @@ export async function playMove({ before, events, after }: PlayedMove, stage: Sta
 
 /**
  * Drive the police van from the Jail to `pickup`, load the player, and drive
- * back, with the siren on. With reduced motion it only stands by the player
- * for as long. Returns false if playback was stopped on the way.
+ * back, with the siren on (the trip is planned in policeVan.ts). With reduced
+ * motion it only stands by the player, facing you, for as long. Returns false
+ * if playback was stopped on the way.
  */
 async function fetchWithVan(pickup: number, playerId: PlayerId, stage: Stage, time: Timeline): Promise<boolean> {
-  const { out, back } = vanRoute(pickup);
+  const trip = vanTrip(pickup, playerId);
   const stopSiren = stage.siren();
+  const show = ({ position, picture, carrying }: VanState) => stage.van({ position, picture, carrying });
   try {
-    const last = out.at(-1);
     if (stage.reducedMotion) {
-      if (last) stage.van({ ...last, carrying: null });
-      await time.wait((out.length + back.length) * VAN_STEP_MS + VAN_PICKUP_MS);
+      const loading = trip.find((step) => step.carrying !== null);
+      if (loading) show(loading);
+      await time.wait(trip.reduce((sum, step) => sum + step.ms, 0));
       return !stage.stopped();
     }
-    for (const stop of out) {
-      stage.van({ ...stop, carrying: null });
-      await time.wait(VAN_STEP_MS);
-      if (stage.stopped()) return false;
-    }
-    if (last) stage.van({ ...last, carrying: playerId });
-    await time.wait(VAN_PICKUP_MS);
-    if (stage.stopped()) return false;
-    for (const stop of back) {
-      stage.van({ ...stop, carrying: playerId });
-      await time.wait(VAN_STEP_MS);
+    for (const step of trip) {
+      show(step);
+      await time.wait(step.ms);
       if (stage.stopped()) return false;
     }
     return true;

@@ -442,9 +442,12 @@ words what stands on a tile for labels and tooltips.
   pictures the others see the same card without buttons (`WatchedSale`; when is in
   `dialogs/buyInfo.ts`). Nothing opens by itself after buying.
 - **The police van.** Before a `wentToJail` event from the Go to Jail tile is
-  applied, the hook drives a van (`van`, route from `game/policeVan.ts`) from
-  the Jail to the player and back, with a siren (`game/sound.ts`); the board
-  draws it (`board/PoliceVan.tsx`) and hides the carried player's piece.
+  applied, the hook drives a van (`van`) from the Jail to the player and back,
+  with a siren (`game/sound.ts`). `vanTrip` in `game/policeVan.ts` plans it
+  picture by picture: a frame of the owner's sheet for each tile, a turn at each
+  corner, and turning to face you while it loads the player (`board/van/`). The
+  board draws it (`board/PoliceVan.tsx`) with the carried player's portrait on
+  the roof, and hides their piece.
 - **Sound.** `usePlayback` plays an event's sound as it puts the event on the
   view. Dice and steps follow the animation instead: `playDice` sets a knock at
   each time a die touches the table (`hits` and `drops` of its tumble). Online,

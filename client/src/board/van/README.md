@@ -1,0 +1,31 @@
+# The police van
+
+The van that fetches a player from the Go to Jail tile, in the owner's pictures (23 December 2026).
+It drives up the left side seen from behind, turns at Holiday, drives right, turns to face you while
+the player gets in, drives back left, turns at Holiday again and comes down to the Jail facing you.
+The player rides on the roof, in their portrait.
+
+| File | What it holds |
+| --- | --- |
+| `van.webp` | Its pictures: one sheet of square frames, 17 wide |
+| `../PoliceVan.tsx` | The van on its tile, and the player on the roof |
+| `../../game/policeVan.ts` | The way it drives, and which picture shows on which tile for how long (`vanTrip`) |
+
+The sheet's rows:
+
+| Row | Frames | What |
+| --- | --- | --- |
+| 0 `turn` | 17 | A whole turn: from behind (0), its right side (4), the front (8), its left side (12), behind again (16) |
+| 1 `right` | 8 | Driving right, a little from the front |
+| 2 `left` | 8 | Driving left, a little from the front |
+| 3 `down` | 4 | Coming towards you |
+| 4 `up` | 4 | Driving away |
+
+A turn plays the frames of row 0 between the two ways, the short way round. Driving right looks like
+frame 5 of the turn, left like 11, down like 8 and up like 0 (`TURN_AT`), so a turn starts and ends
+without a jump.
+
+To change a picture, change the owner's pictures and make the sheet again:
+`python3 van_sheet.py van.webp`. The pictures (`van-drive.png`, 32 frames; `van-turn.png`, the 16
+frames of the turn) and the script are with the owner's art, outside this project
+(`new-look/strips/van/`).

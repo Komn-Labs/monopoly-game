@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from "react";
 import { HOTEL, type Player, type PropertyState, type Tile as TileData } from "@game/shared";
 import type { TileEffectKind } from "../game/effects.js";
-import type { Heading } from "../game/policeVan.js";
+import type { VanPicture } from "../game/policeVan.js";
 import { tilePlacement } from "./layout.js";
 import { HotelIcon, HouseIcon } from "./BuildingIcons.js";
 import { PoliceVan } from "./PoliceVan.js";
@@ -20,7 +20,7 @@ interface TileProps {
   /** When given, the tile works as a button. */
   onClick?: (tileIndex: number) => void;
   /** The police van, when it is on this tile. */
-  van?: { heading: Heading; carrying?: Player };
+  van?: { picture: VanPicture; carrying?: Player };
   /** Its colour set was just completed: it shines once. */
   newSet?: boolean;
   /** Something that just happened here; a new id starts its animation again. */
@@ -89,7 +89,7 @@ export function Tile({ tile, players, owner, property, onClick, van, newSet = fa
       )}
       {owner && <span className="tile__owner" style={{ background: owner.color }} aria-hidden />}
       {effect && <span key={effect.id} className={`tile__effect tile__effect--${effect.how}`} aria-hidden />}
-      {van && <PoliceVan heading={van.heading} carrying={van.carrying} />}
+      {van && <PoliceVan picture={van.picture} carrying={van.carrying} />}
     </div>
   );
 }

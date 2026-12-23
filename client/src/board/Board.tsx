@@ -49,7 +49,7 @@ export function Board({ players, currentPlayerId, properties, onTileClick, van, 
             property={property}
             effect={effect}
             onClick={onTileClick}
-            van={van?.position === tile.index ? { heading: van.heading, carrying: carried } : undefined}
+            van={van?.position === tile.index ? { picture: van.picture, carrying: carried } : undefined}
             newSet={tile.type === "property" && !!ownerId && !!newSets?.has(setKey(tile.group, ownerId))}
           />
         );
