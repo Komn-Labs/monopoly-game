@@ -19,10 +19,10 @@ a time, rounds each corner while he turns, and once there turns to face us again
 | `trip.ts` | The way to a tile: turning to go, walking, rounding corners |
 | `FourWayWalker.tsx` | Vaultor on the board (his frames use the dog's styles, `../dog/dog.css`) |
 
-His coin is the owner's gold coin; his figure (`themes/city/art/figures/vaultor.webp`) is his wave,
+His coin is the teal coin the crown had, with him in it as the dog sits in its coin; his figure (`themes/city/art/figures/vaultor.webp`) is his wave,
 for where a piece has no motions (the turn figure, the police van). The tests are
 `motions.test.ts` and `trip.test.ts`.
 
 All his pictures are made from the owner's two packs (256 px frames) by
-`python3 vaultor.py <monopoly-game/client/src>`. The packs, the coin and the script are with the
+`python3 vaultor.py <monopoly-game/client/src>`. The packs, the empty teal coin and the script are with the
 owner's art, outside this project (`~/monopoly-game-art/new-look/strips/`).
