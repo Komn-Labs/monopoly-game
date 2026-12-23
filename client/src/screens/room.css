@@ -1570,10 +1570,21 @@ button.room__row > .room-icon {
   background: rgb(241 205 120 / 0.18);
 }
 
+.stage__add-bot,
+.stage__remove {
+  white-space: nowrap;
+}
+
 .room--phone .stage__add-bot,
 .room--phone .stage__remove {
   height: 26px;
   margin-top: 3px;
-  padding: 0 8px;
+  padding: 0 7px;
+  gap: 3px;
   font-size: 0.6875rem;
+}
+
+/* On a phone a seat is narrow: "Add bot" keeps its words, and loses its picture. */
+.room--phone .stage__add-bot .bot-mark {
+  display: none;
 }

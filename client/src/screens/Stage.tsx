@@ -15,7 +15,7 @@ import { StageFigure } from "./StageFigure.js";
 
 /** What a seat says under the name, and its icon. */
 export function seatNote(room: Room, id: PlayerId, me: PlayerId | null): { text: string; icon: "crown" | "joined" | "away" } {
-  if (room.seats.find((seat) => seat.id === id)?.bot) return { text: "Computer player", icon: "joined" };
+  if (room.seats.find((seat) => seat.id === id)?.bot) return { text: "Bot", icon: "joined" };
   const away = room.away.includes(id);
   const host = id === room.hostId;
   const parts = [id === me && "You", host && "Host", away && (host || id === me ? "connection lost" : "Connection lost")].filter((part): part is string => typeof part === "string");

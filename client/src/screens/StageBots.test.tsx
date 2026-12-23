@@ -26,7 +26,7 @@ const count = (html: string, text: string) => html.split(text).length - 1;
 
 describe("a bot's seat", () => {
   it("says it is a computer player, with the robot beside the name (and only a bot has one)", () => {
-    expect(seatNote(room, "n", "a")).toEqual({ text: "Computer player", icon: "joined" });
+    expect(seatNote(room, "n", "a")).toEqual({ text: "Bot", icon: "joined" });
     expect(seatNote(room, "a", "a")).toEqual({ text: "You · Host", icon: "crown" });
     const html = draw();
     expect(count(html, 'aria-label="Computer player"')).toBe(1);
