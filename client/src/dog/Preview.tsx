@@ -1,7 +1,7 @@
 /**
  * A page to watch the dog (http://localhost:5173/dog.html while `npm run dev`
- * runs), the cat (cat.html) or Vaultor (vaultor.html): send it over the real board,
- * and see every motion by itself. The page says which on its root element
+ * runs), the cat (cat.html), Vaultor (vaultor.html) or Vesper (vesper.html): send it over the real board,
+ * hear its footsteps as in a game, and see every motion by itself. The page says which on its root element
  * (data-piece). Not part of the built game.
  */
 import { useRef, useState, type CSSProperties } from "react";
@@ -9,10 +9,11 @@ import { createRoot } from "react-dom/client";
 import { BOARD, BOARD_SIZE, PLAYER_COLORS, createGame } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { TOKENS, pieceName, type TokenName } from "../board/PlayerToken.js";
-import { planWalk, type Step, type Travel } from "../board/travel.js";
-import type { Motions } from "../themes/look.js";
+import { legMs, planWalk, type Step, type Travel } from "../board/travel.js";
+import { playSound, wakeSound } from "../game/sound.js";
+import { footstepsOf, type Motions } from "../themes/look.js";
 import { LOOKS, LookOf } from "../themes/ThemeRoot.js";
-import * as vaultor from "../vaultor/motions.js";
+import { stripOf as fourWayStrip } from "../fourWays/cast.js";
 import { MOTIONS, ROWS, motionMs, stripOf, type Motion } from "./motions.js";
 import { playTrip } from "./trip.js";
 import "../styles.css";
@@ -21,7 +22,7 @@ import "./dog.css";
 import "./preview.css";
 
 /** The pieces with legs, each in the colour that has it. */
-const WALKERS: readonly TokenName[] = ["dog", "cat", "vaultor"];
+const WALKERS: readonly TokenName[] = ["dog", "cat", "vaultor", "vesper"];
 const colorOf = (piece: TokenName) => PLAYER_COLORS[TOKENS.findIndex((token) => token.name === piece)]!.value;
 const PLAYERS = createGame({ players: WALKERS.map((piece) => ({ id: piece, name: piece, color: colorOf(piece) })) }).players;
 const root = document.getElementById("root")!;
@@ -36,10 +37,11 @@ function gallery(of: Motions): { motion: string; sheet: string; columns: number;
   }
   const walks = (["down", "right", "up", "left"] as const).map((way) => `walk-${way}` as const);
   const turns = (["down-right", "right-up", "up-left", "left-down", "down-left", "right-down", "up-right", "left-up"] as const).map((turn) => `turn-${turn}` as const);
-  return [...walks, ...turns, ...vaultor.IDLE_MOTIONS].map((motion) => {
-    const strip = vaultor.stripOf(motion);
-    const ms = strip.frames === 16 ? vaultor.IDLE_MS : vaultor.TURN_MS;
-    return { motion, ...vaultor.SHEETS[strip.sheet], row: strip.row, frames: strip.frames, sheet: strip.sheet === "walk" ? of.walk : of.idle, ms };
+  const { cast } = of;
+  return [...walks, ...turns, ...cast.idleMotions, ...(cast.breath ? ["breathe"] : [])].map((motion) => {
+    const strip = fourWayStrip(cast, motion);
+    const ms = motion === "breathe" ? cast.breath!.ms : strip.sheet === "idle" ? cast.idleMs : motion.startsWith("walk-") ? 2 * cast.tileMs : cast.turnMs;
+    return { motion, ...cast.sheets[strip.sheet], row: strip.row, frames: strip.frames, sheet: strip.sheet === "walk" ? of.walk : of.idle, ms };
   });
 }
 
@@ -70,7 +72,19 @@ function Preview() {
       setPosition(from);
       await new Promise((resolve) => setTimeout(resolve, 400));
     }
+    // Its footsteps, as playMove.ts plays them in a game.
+    wakeSound();
+    const footsteps = footstepsOf(motions);
+    let stepped = 0;
+    let at = from;
+    const footstep = () => footsteps.each[stepped++ % footsteps.each.length]!;
+    if (footsteps.start) playSound(footsteps.start);
     const show = (leg: Step) => {
+      if (leg.position !== at) {
+        playSound(footstep());
+        if (leg.corner) playSound(footstep(), legMs(leg) / 2);
+      }
+      at = leg.position;
       setPosition(leg.position);
       setTravel({ ...leg, playerId: WATCHED });
     };

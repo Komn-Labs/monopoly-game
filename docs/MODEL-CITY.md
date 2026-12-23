@@ -67,6 +67,14 @@ about the look, the design is right.
   bounces: not when his turn comes, not out of his coin,
   not onto his stand. His coin is the teal coin, with him in it. All of it is in
   `client/src/vaultor/` (README there); his page is `vaultor.html`.
+- **Vesper** (the owner, 23 December 2026) takes the fox's place, on the black colour: a fox mage in
+  a green and gold robe with a floating lantern, tall and stately. She stands 1.15 times as tall as the
+  other pieces and walks unhurried, a step a tile (320 ms; 400 ms up and down the sides). She is drawn
+  facing the four ways like Vaultor and uses the same code (`client/src/fourWays/`), but rounds corners
+  in stride, turning as she walks, as her pack shows. She sounds like a spy: a bad feeling as she sets
+  off, then a creeping plucked tune, a note a tile. While she waits she breathes, all the time, and every
+  4 to 8 seconds flips her hourglass, tilts her head, bows, hovers or dances a two-step, at random. Her coin is the black coin, with her in it. All of it is in `client/src/vesper/` (README
+  there); her page is `vesper.html`.
 - **The lobby** (every page before an online game) has the Model city look for
   everyone. The theme the host picks changes only the game.
 - **The chat** is always open, to the left of the board.

@@ -27,13 +27,16 @@ us). What he does while he waits is drawn facing us.
 | --- | --- |
 | `walk.webp` | His walks and quarter turns: 8 frames by 12 rows |
 | `idle.webp` | What he does while he waits: 16 frames by 4 rows (no happy hop); the first frame is how he stands |
-| `motions.ts` | Which row is which, his pace, his turns, and the random motions while he waits |
-| `trip.ts` | The way to a tile: turning to go, walking, rounding corners |
-| `FourWayWalker.tsx` | Vaultor on the board (his frames use the dog's styles, `../dog/dog.css`) |
+| `cast.ts` | Which row is which, his pace, how he rounds corners, and what he does while he waits |
+
+The code that plays him is shared with Vesper (`../vesper/`), in `../fourWays/`: `cast.ts` (what a
+character drawn four ways is made of, its turns, the random motions while it waits), `trip.ts` (the way
+to a tile: turning to go, walking, rounding corners) and `FourWayWalker.tsx` (it on the board; its frames
+use the dog's styles, `../dog/dog.css`).
 
 His coin is the teal coin the crown had, with him in it as the dog sits in its coin; his figure (`themes/city/art/figures/vaultor.webp`) is his wave,
 for where a piece has no motions (the turn figure, the police van). The tests are
-`motions.test.ts` and `trip.test.ts`.
+`motions.test.ts` and `trip.test.ts` (his cast with the shared code).
 
 All his pictures are made from the owner's two packs (256 px frames) by
 `python3 vaultor.py <monopoly-game/client/src>`. The packs, the empty teal coin and the script are with the

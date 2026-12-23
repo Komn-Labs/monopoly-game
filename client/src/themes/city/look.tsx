@@ -12,18 +12,36 @@ import { SET_COLORS } from "./colors.js";
 import { TaxArt } from "./TaxArt.js";
 import catSheet from "../../cat/cat.webp?url";
 import dogSheet from "../../dog/dog.webp?url";
+import { VAULTOR } from "../../vaultor/cast.js";
 import vaultorIdle from "../../vaultor/idle.webp?url";
 import vaultorWalk from "../../vaultor/walk.webp?url";
+import { VESPER } from "../../vesper/cast.js";
+import vesperIdle from "../../vesper/idle.webp?url";
+import vesperWalk from "../../vesper/walk.webp?url";
 import centre from "./art/scenes/centre.svg?url";
 import roomBoard from "./art/room/board.webp?url";
 import roomButton from "./art/room/button.webp?url";
 import roomPicture from "./art/room/picture.webp?url";
 
-/** The pieces with legs, and their pictures of motions. Vaultor is a big, heavy giant (the owner): he stands a third taller than the others, stomps, and never jumps. */
+/**
+ * The pieces with legs, and their pictures of motions. Vaultor is a big, heavy giant (the owner): he stands a third
+ * taller than the others, stomps, and never jumps. Vesper is tall and stately (the owner): a little taller than the others.
+ */
 const MOTIONS: Partial<Record<TokenName, Motions>> = {
   dog: { kind: "sideways", sheet: dogSheet },
   cat: { kind: "sideways", sheet: catSheet },
-  vaultor: { kind: "fourWays", walk: vaultorWalk, idle: vaultorIdle, scale: 1.3, heavy: true },
+  vaultor: { kind: "fourWays", walk: vaultorWalk, idle: vaultorIdle, cast: VAULTOR, scale: 1.3, heavy: true },
+  // Her steps play a creeping spy tune, after a bad feeling as she sets off (the owner).
+  vesper: {
+    kind: "fourWays",
+    walk: vesperWalk,
+    idle: vesperIdle,
+    cast: VESPER,
+    // 1.15 times as tall as the others; her frames have a little more room around her than theirs (vesper.py).
+    scale: 1.19,
+    heavy: false,
+    footsteps: { start: "creepStart", each: ["creep1", "creep2", "creep3", "creep4"] },
+  },
 };
 
 const byName = (files: Record<string, string>): Map<string, string> =>

@@ -7,6 +7,8 @@
 import type { ReactElement } from "react";
 import type { ColorGroup, Tile, TileActionType } from "@game/shared";
 import type { TokenName } from "../board/PlayerToken.js";
+import type { Cast } from "../fourWays/cast.js";
+import type { SoundName } from "../game/sounds.js";
 
 /** What else has an icon: the buildings, an auction, what a player does with a place of their own, and the trade windows' signs. */
 export type LookIcon = "house" | "hotel" | "auction" | "swap" | "send" | "coins" | "lock" | "star" | TileActionType;
@@ -16,12 +18,27 @@ export type LookIcon = "house" | "hotel" | "auction" | "swap" | "send" | "coins"
  * - sideways: one sheet, seen from the side and turned over for the other way, as the
  *   dog and the cat are (dog/motions.ts);
  * - fourWays: drawn facing each of the four ways, standing still facing us, as Vaultor
- *   is (vaultor/motions.ts): his walks and turns, and what he does while he waits.
- *   `scale`: how much bigger than the other pieces he stands. `heavy`: he is a heavy
- *   giant: each step shakes him and sounds low ("stomp" instead of "step"), and he never
- *   jumps or bounces, on the board, out of his coin or onto his stand.
+ *   and Vesper are (fourWays/cast.ts): its walks and turns, what it does while it waits,
+ *   and its `cast`, which says where each is and its pace. `scale`: how much bigger than
+ *   the other pieces it stands. `heavy`: a heavy giant (Vaultor): each step shakes him and
+ *   sounds low ("stomp" instead of "step"), and he never jumps or bounces, on the board,
+ *   out of his coin or onto his stand. `footsteps`: its own sounds as it walks (Vesper), if not "step".
  */
-export type Motions = { kind: "sideways"; sheet: string } | { kind: "fourWays"; walk: string; idle: string; scale: number; heavy: boolean };
+export type Motions =
+  | { kind: "sideways"; sheet: string }
+  | { kind: "fourWays"; walk: string; idle: string; cast: Cast; scale: number; heavy: boolean; footsteps?: Footsteps };
+
+/** A piece's sounds as it walks: one as it sets off, if any, then one a tile, over and over in turn. */
+export interface Footsteps {
+  start?: SoundName;
+  each: readonly SoundName[];
+}
+
+/** What a piece with legs sounds like as it walks: a giant's stomp, its own, or a light step. */
+export function footstepsOf(motions: Motions): Footsteps {
+  if (motions.kind === "fourWays" && motions.footsteps) return motions.footsteps;
+  return { each: [isHeavy(motions) ? "stomp" : "step"] };
+}
 
 /** A heavy giant (Vaultor): he stomps, and never jumps or bounces. */
 export const isHeavy = (motions: Motions | undefined): boolean => motions?.kind === "fourWays" && motions.heavy;
