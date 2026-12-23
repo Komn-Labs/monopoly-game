@@ -8,9 +8,9 @@ import dieUrl from "../assets/lobby/die.webp";
 import nightEyesUrl from "../assets/lobby/night-eyes.webp";
 import nightLightsUrl from "../assets/lobby/night-lights.webp";
 import nightStreetUrl from "../assets/lobby/night-street.webp";
-import openSeatUrl from "../assets/lobby/open-seat.webp";
 
 const PLAYERS = import.meta.glob<string>("../assets/lobby/player-*.webp", { eager: true, query: "?url", import: "default" });
+const STANDS = import.meta.glob<string>("../assets/lobby/stand-*.webp", { eager: true, query: "?url", import: "default" });
 
 /** The home and invite pages' street at night, and two see-through layers over it: the windows that flicker and the pieces' red eyes. */
 export const NIGHT_STREET = nightStreetUrl;
@@ -21,17 +21,24 @@ export const NIGHT_EYES = nightEyesUrl;
 export const CHIP_PICTURE = chipUrl;
 export const DIE_PICTURE = dieUrl;
 
-/** A stand nobody has taken yet. */
-export const OPEN_SEAT = openSeatUrl;
-
-/** A player's piece as a big figure on its stand. */
+/** A player's piece as a big figure on its stand (the setup page). */
 export function playerPicture(piece: TokenName): string {
   const url = PLAYERS[`../assets/lobby/player-${piece}.webp`];
   if (!url) throw new Error(`The lobby has no picture of the ${piece}`);
   return url;
 }
 
-/** Starts fetching every piece's picture, so picking another one needn't wait for it. */
-export function preloadPlayerPictures(): void {
-  for (const url of Object.values(PLAYERS)) new Image().src = url;
+/**
+ * A piece's stand in its colour, empty: the waiting room stands the piece on it
+ * and lets it move (StageFigure.tsx).
+ */
+export function standPicture(piece: TokenName): string {
+  const url = STANDS[`../assets/lobby/stand-${piece}.webp`];
+  if (!url) throw new Error(`The lobby has no stand for the ${piece}`);
+  return url;
+}
+
+/** Starts fetching pictures, so picking another piece needn't wait for them. */
+export function preload(urls: Iterable<string>): void {
+  for (const url of urls) new Image().src = url;
 }

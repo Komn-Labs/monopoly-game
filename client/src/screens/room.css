@@ -1,0 +1,1527 @@
+/*
+ * The waiting room (docs/MODEL-CITY.md, 11.10): the picked theme's board in 3D
+ * with the players under it, the theme and house rules on the left, the chat on
+ * the right, and a bar at the foot with your piece and Start game. One screen
+ * that never scrolls. On a phone (.room--phone) the board and the players are at
+ * the top and the rest are rows that open sheets (themes/city/phone.css).
+ * The page leans to the picked theme's colours (data-picked) and fades over.
+ */
+
+.room {
+  --room-ink: #f4eedf;
+  --room-muted: #a3b9b6;
+  --room-dim: #6f8a88;
+  --room-gold: #ecc670;
+  --room-gold-deep: #c99a3e;
+  --room-line: rgb(236 198 112 / 0.18);
+  --room-hair: rgb(200 240 235 / 0.09);
+  --room-card: linear-gradient(180deg, rgb(18 52 58 / 0.8), rgb(9 32 37 / 0.86));
+  --room-go: linear-gradient(180deg, #2fd07e, #0f8a4b);
+  --room-on: linear-gradient(180deg, #21b36a, #0e7a45);
+  --room-icon-on: #0b2328;
+  /* The chat sheet on a narrow computer uses the phone's sheet, which asks for these. */
+  --safe-top: 0px;
+  --safe-bottom: 0px;
+  --safe-x: 0px;
+  --top: 12px;
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 640px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: clamp(300px, 24vw, 370px) minmax(0, 1fr) clamp(270px, 20vw, 380px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "top top top"
+    "side middle chat"
+    "dock dock dock";
+  gap: 18px 22px;
+  padding: 0 24px 20px;
+  color: var(--room-ink);
+  line-height: 1.35;
+  background: var(--room-page, #081d21);
+  transition: background-color 0.6s;
+}
+
+/* Model city: a harbour night in dark teal, a warm glow where the board stands. */
+.room[data-picked="city"] {
+  --room-page: #081d21;
+  background:
+    radial-gradient(900px 420px at 50% 22%, rgb(70 150 160 / 0.2), transparent 70%),
+    radial-gradient(700px 320px at 50% 58%, rgb(236 198 112 / 0.1), transparent 70%),
+    linear-gradient(180deg, #0d2d33 0%, #0a2328 45%, #071a1e 100%);
+}
+
+.room :where(h1, h2, p) {
+  margin: 0;
+}
+
+.room :is(h1, h2) {
+  font-family: var(--heading);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.room h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.375rem;
+}
+
+.room h2 > .room-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--room-gold);
+}
+
+.room-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.room-card {
+  min-width: 0;
+  border: 1px solid var(--room-line);
+  border-radius: 22px;
+  background: var(--room-card);
+  box-shadow:
+    0 18px 44px rgb(0 0 0 / 0.32),
+    inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+.room .banner {
+  position: absolute;
+  z-index: 50;
+  top: 96px;
+  left: 50%;
+  width: min(92%, 640px);
+  transform: translateX(-50%);
+}
+
+/* ---------- The top bar ---------- */
+
+.room__top {
+  grid-area: top;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px 22px;
+  margin: 0 -24px;
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--room-line);
+  background: linear-gradient(180deg, rgb(4 18 21 / 0.85), rgb(4 18 21 / 0.5));
+}
+
+.room__top h1 {
+  flex: none;
+  font-size: 2.25rem;
+  white-space: nowrap;
+}
+
+.room__top .room-code {
+  color: var(--room-gold);
+}
+
+.room__meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: #d6e4e1;
+  white-space: nowrap;
+}
+
+.room__dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #3ddc97;
+  box-shadow: 0 0 10px #3ddc97;
+}
+
+.room__sep {
+  color: var(--room-dim);
+}
+
+.invite {
+  position: relative;
+  flex: none;
+}
+
+.invite__copy,
+.room__chat-open,
+.room__leave {
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 22px;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--room-ink);
+  border: 1.5px solid rgb(236 198 112 / 0.55);
+  border-radius: 24px;
+  background: rgb(236 198 112 / 0.06);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.invite__copy .room-icon {
+  color: var(--room-gold);
+}
+
+.room__chat-open {
+  position: relative;
+  flex: none;
+}
+
+.room__chat-open .room-icon {
+  color: var(--room-gold);
+}
+
+.invite__copy:hover,
+.room__chat-open:hover,
+.room__leave:hover {
+  background: rgb(236 198 112 / 0.14);
+}
+
+.room__leave {
+  color: #ff9a9a;
+  border-color: rgb(239 90 90 / 0.7);
+  background: rgb(239 68 68 / 0.08);
+}
+
+.room__leave:hover {
+  background: rgb(239 68 68 / 0.16);
+}
+
+/* "Link copied" is read out; only a failure shows, with the link to select. */
+.invite__status:not(.invite__status--failed) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.invite__status--failed {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 320px;
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #ffc9c2;
+  border: 1px solid var(--room-line);
+  border-radius: 14px;
+  background: #0b2a2f;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+}
+
+.invite__status .invite__link {
+  width: 100%;
+  height: 40px;
+}
+
+/* ---------- The middle: the board in 3D, the players under it ---------- */
+
+.room__middle {
+  grid-area: middle;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.room__board {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 120px;
+  object-fit: contain;
+  object-position: 50% 100%;
+  filter: drop-shadow(0 26px 34px rgb(0 0 0 / 0.55));
+  animation: room-fade 0.6s ease-out;
+}
+
+@keyframes room-fade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.stage {
+  flex: none;
+  width: 100%;
+}
+
+.stage__seats {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stage__seat {
+  --figure: clamp(120px, min(11vw, 20vh), 196px);
+  flex: 0 1 230px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.stage-figure {
+  position: relative;
+  width: var(--figure);
+  aspect-ratio: 1;
+}
+
+.stage-figure__stand {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 14px 14px rgb(0 0 0 / 0.45));
+}
+
+/* A soft light of the player's colour under the stand. */
+.stage-figure::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 2%;
+  height: 26%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--seat-color, #fff) 45%, transparent), transparent);
+}
+
+.stage-figure__drop {
+  position: absolute;
+  aspect-ratio: 1;
+  animation: figure-drop 0.55s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+
+@keyframes figure-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-30%);
+  }
+}
+
+/* Each picture is a sheet of 8 frames a row (dog/motions.ts); still, it shows its resting frame. */
+.stage-figure__frames {
+  position: absolute;
+  inset: 0;
+  background-image: var(--sheet);
+  background-repeat: no-repeat;
+  background-size: var(--size);
+  background-position: var(--still) var(--y);
+}
+
+.stage-figure__frames--playing {
+  animation: figure-frames var(--play-time) steps(var(--frames), jump-none) var(--times);
+}
+
+@keyframes figure-frames {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: var(--last);
+  }
+}
+
+.stage__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--heading);
+  font-size: clamp(1.25rem, 1.55vw, 1.75rem);
+  font-weight: 800;
+  line-height: 1.15;
+  text-shadow: 0 2px 10px rgb(0 0 0 / 0.5);
+}
+
+.stage__note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: clamp(0.875rem, 1.05vw, 1.0625rem);
+  font-weight: 700;
+  white-space: nowrap;
+  color: #4fe08f;
+}
+
+.stage__note--crown {
+  color: var(--room-gold);
+}
+
+.stage__note--away {
+  color: #ff9a8a;
+}
+
+.stage__seat--away .stage-figure {
+  opacity: 0.5;
+  filter: grayscale(0.6);
+}
+
+/* An open seat: a gold ring of light, and dots going round while it waits. */
+.stage__ring {
+  position: relative;
+  width: var(--figure);
+  aspect-ratio: 1;
+}
+
+.stage__ring::after {
+  content: "";
+  position: absolute;
+  left: 13%;
+  right: 13%;
+  bottom: 12%;
+  height: 25%;
+  border: 3px solid #f1cd78;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(241 205 120 / 0.14), transparent);
+  box-shadow:
+    0 0 18px rgb(241 205 120 / 0.7),
+    inset 0 0 14px rgb(241 205 120 / 0.45);
+}
+
+.stage__waiting {
+  position: absolute;
+  left: 50%;
+  top: 20%;
+  width: 30%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: conic-gradient(from 0deg, transparent 0 8%, #f1cd78 8% 12%, transparent 12% 20.5%, rgb(241 205 120 / 0.85) 20.5% 24.5%, transparent 24.5% 33%, rgb(241 205 120 / 0.7) 33% 37%, transparent 37% 45.5%, rgb(241 205 120 / 0.55) 45.5% 49.5%, transparent 49.5% 58%, rgb(241 205 120 / 0.42) 58% 62%, transparent 62% 70.5%, rgb(241 205 120 / 0.3) 70.5% 74.5%, transparent 74.5% 83%, rgb(241 205 120 / 0.2) 83% 87%, transparent 87%);
+  mask: radial-gradient(closest-side, transparent 62%, #000 64% 100%);
+  animation: seat-waiting 1.6s steps(8) infinite;
+}
+
+@keyframes seat-waiting {
+  to {
+    transform: translateX(-50%) rotate(360deg);
+  }
+}
+
+.stage__seat--open .stage__name {
+  color: #e9e2cf;
+}
+
+.invite--seat {
+  margin-top: 8px;
+}
+
+.invite--seat .invite__copy {
+  height: 40px;
+  padding: 0 18px;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #2a1d06;
+  border: 0;
+  background: linear-gradient(180deg, #f8dc95, #e2b65d);
+  box-shadow: 0 4px 14px rgb(236 198 112 / 0.3);
+}
+
+.invite--seat .invite__copy .room-icon {
+  color: inherit;
+}
+
+.invite--seat .invite__status--failed {
+  right: 50%;
+  transform: translateX(50%);
+}
+
+/* ---------- Left: the theme and the house rules ---------- */
+
+.room__side {
+  grid-area: side;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow: hidden;
+}
+
+.room-theme {
+  flex: none;
+  padding: 20px;
+}
+
+.room-theme__picture {
+  position: relative;
+  height: clamp(110px, 17vh, 168px);
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #0a2a2e center / cover no-repeat;
+  box-shadow:
+    0 0 0 2.5px var(--room-gold),
+    0 0 24px rgb(236 198 112 / 0.28);
+}
+
+.room-theme__picture::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 45%, rgb(4 16 20 / 0.85));
+}
+
+.room-theme__picture strong {
+  position: absolute;
+  z-index: 1;
+  left: 16px;
+  bottom: 12px;
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1;
+  color: #fbf3e2;
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.6);
+}
+
+.room-theme__choices,
+.room-theme__themes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.room-theme__choices {
+  margin-top: 16px;
+}
+
+.room-theme__choice,
+.room-theme__soon {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+}
+
+.room-theme__choice {
+  display: block;
+  cursor: pointer;
+}
+
+span.room-theme__choice {
+  cursor: default;
+}
+
+.room-theme__choice img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  opacity: 0.75;
+}
+
+.room-theme__choice--picked {
+  box-shadow:
+    0 0 0 3px var(--room-gold),
+    0 0 18px rgb(236 198 112 / 0.45);
+}
+
+.room-theme__choice--picked img {
+  opacity: 1;
+}
+
+.room-theme__choice input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.room-theme__choice:has(:focus-visible) {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+
+.room-theme__soon {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1px;
+  font-size: 0.625rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--room-dim);
+  border: 1.5px dashed rgb(236 198 112 / 0.35);
+  background: rgb(255 255 255 / 0.03);
+}
+
+.room-theme__soon .room-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.rules {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 18px 8px;
+  overflow-y: auto;
+}
+
+.rules h2 {
+  margin-bottom: 8px;
+}
+
+.rules__who {
+  margin: -2px 0 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--room-dim);
+}
+
+.rules__row {
+  flex: 1 0 auto;
+  min-height: 46px;
+  max-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--room-hair);
+  font-size: 1rem;
+  font-weight: 600;
+  color: #e3ecea;
+}
+
+.rules__row--switch {
+  cursor: pointer;
+}
+
+.rules__name {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rules__name > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rules__icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  color: var(--room-gold);
+  border-radius: 10px;
+  background: rgb(236 198 112 / 0.1);
+}
+
+.rules__icon .room-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.rules__row > strong {
+  flex: none;
+  color: var(--room-gold);
+}
+
+.stepper {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 34px;
+  border: 1px solid var(--room-hair);
+  border-radius: 17px;
+  background: rgb(0 0 0 / 0.22);
+}
+
+.stepper button {
+  width: 30px;
+  height: 100%;
+  padding: 0;
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--room-muted);
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.stepper button:hover:enabled {
+  color: var(--room-ink);
+}
+
+.stepper button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.stepper output {
+  min-width: 34px;
+  text-align: center;
+  font-family: var(--heading);
+  font-weight: 800;
+  color: var(--room-gold);
+}
+
+.switch {
+  appearance: none;
+  flex: 0 0 50px;
+  position: relative;
+  width: 50px;
+  height: 30px;
+  margin: 0;
+  border-radius: 15px;
+  background: rgb(255 255 255 / 0.14);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.switch::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #c9d4d2;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.35);
+  transition: transform 0.15s;
+}
+
+.switch:checked {
+  background: var(--room-on);
+  box-shadow: 0 0 12px rgb(33 179 106 / 0.35);
+}
+
+.switch:checked::before {
+  transform: translateX(20px);
+  background: #fff;
+}
+
+.switch:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ---------- Right: the chat ---------- */
+
+.room__chat {
+  grid-area: chat;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.room__chat > h2 {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--room-hair);
+}
+
+.room__here {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "Red Hat Text", system-ui, sans-serif;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: #4fe08f;
+}
+
+.room__here .room-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.room__chat .chat {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  font-size: 1rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.room__chat .chat__messages {
+  flex: 1 1 0;
+  min-height: 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.room__chat .chat__empty {
+  margin: auto;
+  color: var(--room-dim);
+}
+
+.room__chat .chat__line {
+  display: grid;
+  grid-template-columns: 40px auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 10px;
+}
+
+.room__chat :is(.chat__piece, .chat__dot) {
+  grid-row: 1 / 3;
+  align-self: start;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+}
+
+.room__chat .chat__name {
+  font-family: var(--heading);
+  font-weight: 800;
+}
+
+.room__chat .chat__time {
+  justify-self: end;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--room-dim);
+}
+
+.room__chat .chat__line--mine .chat__name {
+  color: var(--room-gold);
+}
+
+.room__chat :is(.chat__text, .chat__voice) {
+  grid-column: 2 / -1;
+  justify-self: start;
+  margin-top: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--room-hair);
+  border-radius: 4px 14px 14px 14px;
+  background: rgb(255 255 255 / 0.07);
+  overflow-wrap: anywhere;
+}
+
+.room__chat .chat__voice .chat__text {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.room__chat .chat__form {
+  display: flex;
+  gap: 8px;
+}
+
+.room__chat .chat__form .chat__input.chat__input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 50px;
+  padding: 0 18px;
+  font: inherit;
+  color: var(--room-ink);
+  border: 1px solid var(--room-hair);
+  border-radius: 25px;
+  background: rgb(0 0 0 / 0.25);
+}
+
+.room__chat .chat__form :is(.chat__mic, .chat__send) {
+  flex: 0 0 50px;
+  height: 50px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--room-muted);
+  border: 1px solid var(--room-hair);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.2);
+  cursor: pointer;
+}
+
+.room__chat .chat__form .chat__send {
+  color: #2a1d06;
+  border: 0;
+  background: linear-gradient(180deg, #f8dc95, #e2b65d);
+}
+
+.room__chat .chat__form .chat__send:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* ---------- The bar at the foot: your piece, then Start ---------- */
+
+.room__dock {
+  grid-area: dock;
+  min-height: 104px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 10px 20px 10px 30px;
+}
+
+.room__piece {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.room__piece h2 {
+  flex: none;
+  font-size: 1.5rem;
+}
+
+.room__piece .setup__colors,
+.room__row--piece .setup__colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.room .swatch--coin {
+  position: relative;
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.room .swatch--coin:hover:enabled {
+  transform: translateY(-3px);
+}
+
+.room .swatch--coin.swatch--selected {
+  box-shadow:
+    0 0 0 3px var(--room-gold),
+    0 0 22px rgb(236 198 112 / 0.5);
+}
+
+.room .swatch--coin:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.room .swatch--coin:disabled .swatch__coin {
+  filter: grayscale(1) brightness(0.5);
+  transform: scale(0.82) translateY(-8%);
+}
+
+.swatch__owner {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  bottom: -6px;
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--room-muted);
+}
+
+.room__watching {
+  font-weight: 600;
+  color: var(--room-muted);
+}
+
+.room__go {
+  min-width: 0;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.room__go .error {
+  margin: 0;
+  max-width: 340px;
+  font-weight: 600;
+  color: #ffb3ac;
+}
+
+.room__start {
+  height: 78px;
+  min-width: 340px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 0 36px;
+  font-family: var(--heading);
+  font-size: 2rem;
+  font-weight: 800;
+  color: #fff;
+  border: 0;
+  border-radius: 39px;
+  background: var(--room-go);
+  box-shadow:
+    inset 0 0 0 2px rgb(236 198 112 / 0.7),
+    inset 0 3px 0 rgb(255 255 255 / 0.3),
+    0 12px 30px rgb(20 160 90 / 0.4),
+    0 0 50px rgb(47 208 126 / 0.22);
+  text-shadow: 0 2px 4px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    filter 0.15s;
+}
+
+.room__start .room-icon {
+  width: 30px;
+  height: 30px;
+  stroke-width: 2.6;
+}
+
+.room__start:hover:enabled {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+
+.room__start:disabled {
+  font-size: 1.375rem;
+  color: var(--room-muted);
+  background: rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 0 0 1.5px var(--room-hair);
+  text-shadow: none;
+  cursor: default;
+}
+
+.room__start:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.room__waiting {
+  max-width: 420px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-align: right;
+  color: var(--room-muted);
+}
+
+/* ---------- A short computer screen: the theme and the rules draw smaller, so every rule shows ---------- */
+
+@media (max-height: 860px) {
+  .room {
+    gap: 14px 20px;
+    padding-bottom: 14px;
+  }
+
+  .room__top {
+    padding-block: 12px;
+  }
+
+  .room__side {
+    gap: 14px;
+  }
+
+  .room-theme {
+    padding: 14px 16px;
+  }
+
+  .room-theme__picture {
+    height: clamp(64px, 11vh, 110px);
+    margin-top: 10px;
+  }
+
+  .room-theme__picture strong {
+    font-size: 1.5rem;
+  }
+
+  .room-theme__choices {
+    margin-top: 10px;
+  }
+
+  .room-theme__choice,
+  .room-theme__soon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .room-theme__soon {
+    font-size: 0.5rem;
+  }
+
+  .rules {
+    padding: 14px 16px 4px;
+  }
+
+  .rules h2 {
+    margin-bottom: 4px;
+  }
+
+  .rules__row {
+    min-height: 38px;
+    font-size: 0.9375rem;
+  }
+
+  .rules__icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .room__dock {
+    min-height: 88px;
+  }
+
+  .room__start {
+    height: 66px;
+    font-size: 1.75rem;
+  }
+}
+
+/* ---------- A narrow computer: no chat column (it opens from the top bar), a smaller dock ---------- */
+
+@media (max-width: 1260px) {
+  .room {
+    grid-template-columns: clamp(260px, 30vw, 330px) minmax(0, 1fr);
+    grid-template-areas:
+      "top top"
+      "side middle"
+      "dock dock";
+  }
+
+  .room__top {
+    gap: 12px 16px;
+  }
+
+  .room__dock {
+    gap: 16px;
+    padding-left: 22px;
+  }
+
+  .room__piece {
+    gap: 16px;
+  }
+
+  .room__piece h2 {
+    font-size: 1.25rem;
+  }
+
+  .room .room__piece .swatch--coin {
+    width: 52px;
+    height: 52px;
+  }
+
+  .room__piece .setup__colors {
+    gap: 8px;
+  }
+
+  .room__start {
+    min-width: 0;
+    height: 64px;
+    padding: 0 28px;
+    font-size: 1.5rem;
+  }
+
+  .room__start:disabled {
+    font-size: 1.125rem;
+  }
+}
+
+/* ---------- A phone: one screen, the rest are rows that open sheets ---------- */
+
+.room--phone {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-x: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --top: 12px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: calc(var(--safe-top) + 10px) calc(var(--safe-x) + 12px) calc(var(--safe-bottom) + 12px);
+}
+
+.room--phone .room__top {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "title title leave"
+    "meta invite invite";
+  gap: 8px 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.room--phone .room__top h1 {
+  grid-area: title;
+  font-size: 1.625rem;
+}
+
+.room--phone .room__meta {
+  grid-area: meta;
+  font-size: 0.9375rem;
+}
+
+.room--phone .invite--top {
+  grid-area: invite;
+}
+
+.room--phone .room__leave {
+  grid-area: leave;
+  width: 42px;
+  height: 42px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 14px;
+}
+
+.room--phone .invite--top .invite__copy {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 0.9375rem;
+  color: #2a1d06;
+  border: 0;
+  background: linear-gradient(180deg, #f8dc95, #e2b65d);
+}
+
+.room--phone .invite--top .invite__copy .room-icon {
+  width: 17px;
+  height: 17px;
+  color: inherit;
+}
+
+.room--phone .invite__status--failed {
+  width: min(320px, 90vw);
+}
+
+.room--phone .room__middle {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.room--phone .room__board {
+  min-height: 90px;
+}
+
+.room--phone .stage__seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 0;
+}
+
+.room--phone .stage__seat {
+  --figure: min(23vw, 13dvh, 100px);
+}
+
+.room--phone .stage__name {
+  font-size: 1rem;
+}
+
+.room--phone .stage__note {
+  gap: 3px;
+  margin-top: 1px;
+  font-size: 0.6875rem;
+  white-space: nowrap;
+}
+
+.room--phone .stage__note .room-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.room--phone .invite--seat {
+  margin-top: 3px;
+}
+
+.room--phone .invite--seat .invite__copy {
+  height: 26px;
+  gap: 4px;
+  padding: 0 10px;
+  font-size: 0.75rem;
+}
+
+.room--phone .invite--seat .invite__copy .room-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.room__rows {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: 0 14px;
+  border-radius: 20px;
+}
+
+.room__row {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  font: inherit;
+  text-align: left;
+  color: var(--room-ink);
+  border: 0;
+  border-bottom: 1px solid var(--room-hair);
+  background: none;
+}
+
+.room__row:last-child {
+  border-bottom: 0;
+}
+
+button.room__row {
+  cursor: pointer;
+}
+
+button.room__row > .room-icon {
+  color: var(--room-dim);
+}
+
+.room__row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.room__row-key {
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--room-gold);
+}
+
+.room__row-theme {
+  font-family: "Source Serif 4", Georgia, serif;
+  font-size: 1.3125rem;
+  font-weight: 600;
+  line-height: 1.05;
+}
+
+.room__row-title {
+  font-family: var(--heading);
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+
+.room__row-line {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--room-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room__row-picture {
+  flex: none;
+  width: 62px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px var(--room-gold);
+}
+
+.room__row-icon {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--room-gold);
+  border-radius: 13px;
+  background: rgb(236 198 112 / 0.1);
+}
+
+.room__badge {
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+  color: #fff;
+  border-radius: 10px;
+  background: #e5484d;
+  box-shadow: 0 0 0 2px #0c2a30;
+}
+
+.room__row--piece {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.room__row--piece .setup__colors {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 2px;
+}
+
+.room--phone .swatch--coin {
+  width: min(38px, 9.4vw);
+  height: min(38px, 9.4vw);
+}
+
+.room--phone .swatch__owner {
+  display: none;
+}
+
+.room--phone .room__dock {
+  flex: none;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.room--phone .room__go {
+  flex: 1 1 auto;
+  margin: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.room--phone .room__start {
+  width: 100%;
+  min-width: 0;
+  height: 60px;
+  font-size: 1.5rem;
+}
+
+.room--phone .room__start:disabled {
+  font-size: 1.125rem;
+}
+
+.room--phone .room__waiting {
+  max-width: none;
+  padding: 12px 0 4px;
+  font-size: 1rem;
+  text-align: center;
+}
+
+/* The sheets (on a phone; the chat also on a narrow computer): what was a panel, without its own card. */
+.sheet__body > .room-card {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.sheet__body > .rules {
+  padding: 0 4px;
+  overflow: visible;
+}
+
+.sheet__body > .room-theme {
+  padding: 4px;
+}
+
+/* The sheet has its own title. */
+.sheet__body > :is(.room-theme, .rules) > h2 {
+  display: none;
+}
+
+.sheet__body > .room__chat--sheet {
+  height: min(60dvh, 520px);
+}
+
+/* Held sideways: the board and players on the left, the rows on the right. */
+@media (orientation: landscape) {
+  .room--phone {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "top top"
+      "middle rows"
+      "middle dock";
+    gap: 8px 14px;
+  }
+
+  .room--phone .room__top {
+    grid-area: top;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "title meta invite leave";
+  }
+
+  .room--phone .room__middle {
+    grid-area: middle;
+  }
+
+  .room--phone .room__rows {
+    grid-area: rows;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .room--phone .room__dock {
+    grid-area: dock;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room__board,
+  .stage-figure__drop,
+  .stage-figure__frames--playing,
+  .stage__waiting {
+    animation: none;
+  }
+
+  .switch,
+  .switch::before,
+  .room__start,
+  .room .swatch--coin {
+    transition: none;
+  }
+}

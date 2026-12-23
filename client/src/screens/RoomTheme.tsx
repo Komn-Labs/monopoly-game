@@ -1,53 +1,51 @@
 /**
- * The theme the room's game will be played in, shown as a small icon and
- * its name: the host picks, everyone else sees what was picked. The lobby
- * itself looks the same in every theme. (The one-screen setup page has its own
- * picker, ThemePicker.tsx.) Shown even with one theme (Model city for now), so
- * players see which look the game has and where new themes will appear.
+ * The theme the room's game will be played in (11.10): its picture with its name,
+ * and a round button for each theme. The host picks; everyone else sees what was
+ * picked. Places for themes still to come are shown locked ("Soon"), so players
+ * see that more are on the way. (The one-screen setup page has its own picker,
+ * ThemePicker.tsx.)
  */
-import type { ReactNode } from "react";
 import { THEMES, type ThemeId } from "@game/shared";
+import { LOOKS } from "../themes/ThemeRoot.js";
+import { RoomIcon } from "./RoomIcons.js";
 
-/** A small line drawing for each theme: Model city's towers under the moon. */
-const ICONS: Readonly<Record<ThemeId, ReactNode>> = {
-  city: (
-    <>
-      <path d="M2.5 20.5h19M4.5 20.5v-8h5M9.5 20.5v-13h6v13M15.5 13.5h4v7" />
-      <path d="M12.5 11v.01M12.5 14v.01M12.5 17v.01M7 16v.01M17.5 17v.01" />
-      <circle cx="19" cy="5.5" r="2" />
-    </>
-  ),
-};
-
-function ThemeIcon({ theme }: { theme: ThemeId }) {
-  return (
-    <svg className="room-theme__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      {ICONS[theme]}
-    </svg>
-  );
-}
+/** How many places the row of theme buttons has: the themes, then "Soon". */
+export const THEME_PLACES = 3;
 
 export function RoomTheme({ value, canChange, onPick }: { value: ThemeId; canChange: boolean; onPick: (theme: ThemeId) => void }) {
   const picked = THEMES.find((theme) => theme.id === value) ?? THEMES[0];
+  const soon = Math.max(0, THEME_PLACES - THEMES.length);
   return (
-    <section className="sheet room-theme" aria-labelledby="theme-title">
-      <h2 id="theme-title">Theme</h2>
-      {canChange ? (
-        <div className="room-theme__choices" role="radiogroup" aria-labelledby="theme-title">
-          {THEMES.map(({ id, name }) => (
-            <label key={id} className={`room-theme__choice ${id === value ? "room-theme__choice--picked" : ""}`}>
-              <input type="radio" name="room-theme" value={id} checked={id === value} onChange={() => onPick(id)} />
-              <ThemeIcon theme={id} />
-              <span>{name}</span>
-            </label>
-          ))}
+    <section className="room-card room-theme" aria-labelledby="theme-title">
+      <h2 id="theme-title">
+        <RoomIcon name="board" />
+        Board theme
+      </h2>
+      <p className="room-theme__picture" style={{ backgroundImage: `url("${LOOKS[picked.id].room.picture}")` }}>
+        <strong>{picked.name}</strong>
+      </p>
+      <div className="room-theme__choices">
+        <div className="room-theme__themes" role={canChange ? "radiogroup" : "list"} aria-labelledby="theme-title">
+          {THEMES.map(({ id, name }) =>
+            canChange ? (
+              <label key={id} className={`room-theme__choice ${id === value ? "room-theme__choice--picked" : ""}`} title={name}>
+                <input type="radio" name="room-theme" value={id} checked={id === value} onChange={() => onPick(id)} aria-label={name} />
+                <img src={LOOKS[id].room.button} alt="" />
+              </label>
+            ) : (
+              <span key={id} role="listitem" className={`room-theme__choice ${id === value ? "room-theme__choice--picked" : ""}`} title={name} aria-label={name}>
+                <img src={LOOKS[id].room.button} alt="" />
+              </span>
+            ),
+          )}
         </div>
-      ) : (
-        <p className="room-theme__picked">
-          <ThemeIcon theme={picked.id} />
-          <strong>{picked.name}</strong>
-        </p>
-      )}
+        {Array.from({ length: soon }, (_, i) => (
+          <span key={`soon-${i}`} className="room-theme__soon" title="More themes are coming">
+            <RoomIcon name="lock" />
+            Soon
+          </span>
+        ))}
+      </div>
     </section>
   );
 }

@@ -64,16 +64,19 @@ describe("the invite page a room's link opens", () => {
 describe("the invite link in the waiting room", () => {
   const view = (state: CopyState) => renderToStaticMarkup(<InviteLinkView link="https://x.test/room/KXBW" state={state} onCopy={() => {}} />);
 
-  it("shows the link to select, and a Copy link button", () => {
-    expect(view("idle")).toContain('value="https://x.test/room/KXBW"');
-    expect(view("idle")).toContain("readOnly");
-    expect(view("idle")).toContain(">Copy link<");
+  it("is a Copy invite link button, with the link as its tooltip", () => {
+    expect(view("idle")).toContain(">Copy invite link<");
+    expect(view("idle")).toContain('title="https://x.test/room/KXBW"');
+    expect(renderToStaticMarkup(<InviteLinkView link="x" label="Invite" state="idle" onCopy={() => {}} />)).toContain(">Invite<");
   });
 
-  it("says when it was copied, and what to do when it couldn't be", () => {
+  it("says when it was copied, and shows the link to select when it couldn't be", () => {
     expect(view("copied")).toContain("✓ Copied");
     expect(view("copied")).toContain("Link copied");
     expect(view("failed")).toContain("select the link and copy it");
+    expect(view("failed")).toContain('value="https://x.test/room/KXBW"');
+    expect(view("failed")).toContain("readOnly");
     expect(view("idle")).not.toContain("copied");
+    expect(view("idle")).not.toContain("<input");
   });
 });

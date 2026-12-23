@@ -1,0 +1,59 @@
+/** The waiting room's pieces (11.10): each stands on a stand in its colour and does something now and then. */
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { THEMES, type Room } from "@game/shared";
+import { TOKENS } from "../board/PlayerToken.js";
+import { IDLE_MOTIONS, MOTIONS, ROWS } from "../dog/motions.js";
+import { LOOKS } from "../themes/ThemeRoot.js";
+import { standPicture } from "./lobbyArt.js";
+import { seatNote } from "./Stage.js";
+import { StageFigure, framesOf } from "./StageFigure.js";
+
+describe("a piece on its stand", () => {
+  it("has a stand of its own for every piece, and every theme has its room pictures", () => {
+    expect(new Set(TOKENS.map(({ name }) => standPicture(name))).size).toBe(TOKENS.length);
+    for (const { id } of THEMES) {
+      const { board, picture, button } = LOOKS[id].room;
+      expect(new Set([board, picture, button]).size).toBe(3);
+    }
+  });
+
+  it("the dog and the cat sit still on the last frame of sitting down, and play each idle motion's own row", () => {
+    const still = framesOf(null, true);
+    expect(still).toMatchObject({ rows: ROWS, row: MOTIONS.sit.row, frames: MOTIONS.sit.frames, still: MOTIONS.sit.frames - 1 });
+    for (const motion of IDLE_MOTIONS) {
+      const strip = MOTIONS[motion];
+      expect(framesOf(motion, true)).toMatchObject({ row: strip.row, frames: strip.frames, ms: strip.frames * strip.frameMs, times: 1 });
+    }
+  });
+
+  it("any other piece stands on its first frame and plays its 8 frames, twice over", () => {
+    expect(framesOf(null, false)).toMatchObject({ rows: 1, row: 0, frames: 8, still: 0 });
+    expect(framesOf("frames", false).times).toBe(2);
+  });
+
+  it("is drawn from the theme's own pieces: the dog's sheet of motions, the car's strip", () => {
+    const look = LOOKS.city;
+    const dog = renderToStaticMarkup(<StageFigure piece="dog" look={look} />);
+    expect(dog).toContain(standPicture("dog"));
+    expect(dog).toContain(look.motions("dog")!);
+    expect(dog).toContain('aria-label="The dog"');
+    expect(dog).toContain('data-motion="still"');
+    const car = renderToStaticMarkup(<StageFigure piece="car" look={look} />);
+    expect(car).toContain(look.figure("car"));
+    expect(car).toContain("--size:800% 100%");
+  });
+});
+
+describe("what a seat says under the name", () => {
+  const room = { hostId: "a", away: ["c"], seats: [] } as unknown as Room;
+
+  it("you, the host, joined, or a lost connection", () => {
+    expect(seatNote(room, "a", "a")).toEqual({ text: "You · Host", icon: "crown" });
+    expect(seatNote(room, "a", "b")).toEqual({ text: "Host", icon: "crown" });
+    expect(seatNote(room, "b", "b")).toEqual({ text: "You", icon: "joined" });
+    expect(seatNote(room, "b", "a")).toEqual({ text: "Joined", icon: "joined" });
+    expect(seatNote(room, "c", "a")).toEqual({ text: "Connection lost", icon: "away" });
+    expect(seatNote({ ...room, away: ["a"] }, "a", null)).toEqual({ text: "Host · connection lost", icon: "away" });
+  });
+});

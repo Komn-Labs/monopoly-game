@@ -10,6 +10,8 @@ interface ColorPickerProps {
   /** The colours someone else has: shown but not allowed. */
   taken: readonly string[];
   onPick: (color: string) => void;
+  /** Who has each taken colour, shown under its coin (the waiting room). */
+  owners?: Readonly<Record<string, string>>;
 }
 
 const capitalized = (word: string) => word[0]!.toUpperCase() + word.slice(1);
@@ -17,7 +19,7 @@ const capitalized = (word: string) => word[0]!.toUpperCase() + word.slice(1);
 /** The name of the piece that comes with a colour, e.g. "Dog". */
 export const pieceName = (color: string) => capitalized(tokenNameFor(color));
 
-export function ColorPicker({ label, value, taken, onPick }: ColorPickerProps) {
+export function ColorPicker({ label, value, taken, onPick, owners }: ColorPickerProps) {
   // Each colour shows, and is named for, the piece that comes with it.
   return (
     <div className="setup__colors" role="radiogroup" aria-label={label}>
@@ -38,6 +40,11 @@ export function ColorPicker({ label, value, taken, onPick }: ColorPickerProps) {
             onClick={() => onPick(color.value)}
           >
             <PlayerToken color={color.value} className="swatch__coin" up={selected} />
+            {isTaken && owners?.[color.value] && (
+              <small className="swatch__owner" aria-hidden>
+                {owners[color.value]}
+              </small>
+            )}
           </button>
         );
       })}
