@@ -1,0 +1,28 @@
+# Vaultor
+
+Vaultor is the piece of the teal colour, in the Model city theme (he took the crown's place on
+23 December 2026). He is big and slow: he stands a third taller than the other pieces, never runs,
+walks at a heavy pace (a step a tile), and waits 5 to 10 seconds between the things he does while
+he waits: he looks around, waves, hops, flips a coin or bows, at random. To watch him, run
+`npm run dev` and open http://localhost:5173/vaultor.html. That page is only for us: it isn't part
+of the built game.
+
+Unlike the dog and the cat, he is drawn facing each of the four ways on the screen, so his pictures
+are never turned over. Standing still he faces us; to go, he turns to the way he goes, a quarter at
+a time, rounds each corner while he turns, and once there turns to face us again.
+
+| File | What it holds |
+| --- | --- |
+| `walk.webp` | His walks and quarter turns: 8 frames by 12 rows |
+| `idle.webp` | What he does while he waits: 16 frames by 5 rows; the first frame is how he stands |
+| `motions.ts` | Which row is which, his pace, his turns, and the random motions while he waits |
+| `trip.ts` | The way to a tile: turning to go, walking, rounding corners |
+| `FourWayWalker.tsx` | Vaultor on the board (his frames use the dog's styles, `../dog/dog.css`) |
+
+His coin is the owner's gold coin; his figure (`themes/city/art/figures/vaultor.webp`) is his wave,
+for where a piece has no motions (the turn figure, the police van). The tests are
+`motions.test.ts` and `trip.test.ts`.
+
+All his pictures are made from the owner's two packs (256 px frames) by
+`python3 vaultor.py <monopoly-game/client/src>`. The packs, the coin and the script are with the
+owner's art, outside this project (`~/monopoly-game-art/new-look/strips/`).

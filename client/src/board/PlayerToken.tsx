@@ -15,10 +15,15 @@ export const TOKENS = [
   { name: "ship" },
   { name: "plane" },
   { name: "rocket" },
-  { name: "crown" },
+  { name: "vaultor" },
   { name: "fox" },
 ] as const;
 export type TokenName = (typeof TOKENS)[number]["name"];
+
+/** How a piece is called in words: "the dog", but Vaultor, who has a name of his own. */
+export function pieceName(token: TokenName): string {
+  return token === "vaultor" ? "Vaultor" : `the ${token}`;
+}
 
 function tokenFor(color: string): (typeof TOKENS)[number] {
   const index = PLAYER_COLORS.findIndex((c) => c.value === color);
@@ -64,7 +69,7 @@ export function PlayerToken({ color, name, className = "ptoken", up = false }: P
       className={`${className} coin ${up ? "coin--up" : ""}`}
       style={{ "--coin": `url("${up ? coin.empty : coin.whole}")`, "--player-color": color } as CSSProperties}
       role={name ? "img" : undefined}
-      aria-label={name ? `${name}, the ${token.name}` : undefined}
+      aria-label={name ? `${name}, ${pieceName(token.name)}` : undefined}
       title={name}
       aria-hidden={name ? undefined : true}
     >

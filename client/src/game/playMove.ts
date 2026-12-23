@@ -10,7 +10,9 @@
  */
 import { BOARD, nextRandom, seedRng, type CardDeck, type DiceRoll, type GameEvent, type GameState, type PlayerId, type RngState } from "@game/shared";
 import { tokenNameFor } from "../board/PlayerToken.js";
-import { planTrip, playTrip, type Leg, type Travel } from "../dog/trip.js";
+import { planWalk, type Step, type Travel } from "../board/travel.js";
+import { playTrip } from "../dog/trip.js";
+import type { Motions } from "../themes/look.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
 import { THROWS, randomTumble, tumbleMs, type Tumble } from "./diceTumble.js";
 import { applyEventToView, hopPath, withPosition } from "./eventQueue.js";
@@ -68,10 +70,10 @@ export function showRandom(after: GameState): () => number {
   return () => nextRandom(holder);
 }
 
-/** Whether a player's piece stands up and walks in this game's theme, instead of hopping. */
-function hasLegs(view: GameState, playerId: string): boolean {
+/** How a player's piece walks in this game's theme; undefined if it hops instead. */
+function legsOf(view: GameState, playerId: string): Motions | undefined {
   const player = view.players.find((p) => p.id === playerId);
-  return !!player && !!LOOKS[view.settings.themeId]?.motions(tokenNameFor(player.color));
+  return player && LOOKS[view.settings.themeId]?.motions(tokenNameFor(player.color));
 }
 
 /** The message an event shows as it happens, and which the game waits for. */
@@ -113,13 +115,14 @@ export async function playMove({ before, events, after }: PlayedMove, stage: Sta
 
     if (event.type === "moved") {
       const { playerId, from, steps } = event;
-      if (hasLegs(shown, playerId)) {
-        const legs = planTrip(from, steps);
+      const motions = legsOf(shown, playerId);
+      if (motions) {
+        const legs = planWalk(motions, from, steps);
         if (reducedMotion) {
           await time.wait(legs.reduce((sum, leg) => sum + leg.ms, 0));
           if (stopped()) return null;
         } else {
-          const show = (leg: Leg) => {
+          const show = (leg: Step) => {
             // A footstep a tile; rounding a corner takes it over two.
             if (leg.position !== from) stage.sound("step");
             if (leg.corner) stage.sound("step", leg.ms / 2);
@@ -128,7 +131,7 @@ export async function playMove({ before, events, after }: PlayedMove, stage: Sta
             stage.view(shown);
           };
           if (!(await playTrip(legs, show, stopped, (ms) => time.wait(ms)))) return null;
-          // There: it sits down by itself, while the game goes on.
+          // There: it sits down or turns to face us by itself, while the game goes on.
           stage.travel(null);
         }
       } else {

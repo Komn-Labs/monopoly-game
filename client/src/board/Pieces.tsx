@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Player } from "@game/shared";
-import type { Travel } from "../dog/trip.js";
+import type { Travel } from "./travel.js";
 import { Walker } from "../dog/Walker.js";
 import { useLook } from "../themes/ThemeRoot.js";
-import { tokenNameFor, type TokenName } from "./PlayerToken.js";
+import { FourWayWalker } from "../vaultor/FourWayWalker.js";
+import { pieceName, tokenNameFor, type TokenName } from "./PlayerToken.js";
 import { BARS_AREA, placePieces, type Piece } from "./standing.js";
 
 /** A piece that hasn't reached a new tile for this long has stopped (a step takes 160 ms: STEP_MS in usePlayback.ts). */
@@ -25,9 +26,12 @@ export function Pieces({ players, currentPlayerId, travel, vanAt = null }: { pla
       {pieces.map((piece) => {
         const token = tokenNameFor(piece.player.color);
         const motions = look.motions(token);
-        if (motions) {
-          const going = travel?.playerId === piece.player.id ? travel : null;
-          return <Walker key={piece.player.id} piece={piece} name={token} sheet={motions} travel={going} />;
+        const going = travel?.playerId === piece.player.id ? travel : null;
+        if (motions?.kind === "sideways") {
+          return <Walker key={piece.player.id} piece={piece} name={pieceName(token)} sheet={motions.sheet} travel={going?.kind === "sideways" ? going : null} />;
+        }
+        if (motions?.kind === "fourWays") {
+          return <FourWayWalker key={piece.player.id} piece={piece} name={pieceName(token)} motions={motions} travel={going?.kind === "fourWays" ? going : null} />;
         }
         return <Figure key={piece.player.id} piece={piece} token={token} strip={look.figure(token)} />;
       })}
@@ -80,7 +84,7 @@ function Figure({ piece, token, strip }: { piece: Piece; token: TokenName; strip
         <span
           className="piece__frames piece__figure"
           role="img"
-          aria-label={`${player.name}, the ${token}`}
+          aria-label={`${player.name}, ${pieceName(token)}`}
           onAnimationIteration={() => {
             if (performance.now() - movedAt.current > STOPPED_MS) setMoving(false);
           }}
