@@ -111,6 +111,16 @@
     coin-sway 2.8s 1.2s ease-in-out infinite;
 }
 
+/* A heavy giant (Vaultor) doesn't jump out of his coin, nor sway: he rises out of it slowly and stands. */
+.coin__character--heavy {
+  animation: coin-rise 0.9s 0.25s cubic-bezier(0.25, 0.1, 0.25, 1) backwards;
+}
+
+@keyframes coin-rise {
+  0% { opacity: 0; transform: translateY(30%); }
+  100% { opacity: 1; transform: none; }
+}
+
 @keyframes coin-flip {
   0% { transform: perspective(300px) rotateY(-180deg) scale(0.7); }
   65% { transform: perspective(300px) rotateY(14deg) scale(1.22); }

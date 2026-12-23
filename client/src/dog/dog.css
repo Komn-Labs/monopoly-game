@@ -1,9 +1,10 @@
-/* The dog and the cat on the board (Walker.tsx). What every piece has is in themes/city/city.css. */
+/* The pieces with legs on the board: the dog and the cat (Walker.tsx), Vaultor (../vaultor/FourWayWalker.tsx).
+   What every piece has is in themes/city/city.css. */
 
-/* The sheet has a row of frames for each motion (motions.ts). Still, it shows the row's last frame. */
+/* The sheet has a row of frames for each motion (motions.ts), 8 wide unless it says (--columns). Still, it shows the row's last frame. */
 .piece__frames.walker {
-  --last: calc((var(--frames) - 1) / 7 * 100%);
-  background-size: 800% calc(var(--rows) * 100%);
+  --last: calc((var(--frames) - 1) / (var(--columns, 8) - 1) * 100%);
+  background-size: calc(var(--columns, 8) * 100%) calc(var(--rows) * 100%);
   background-position: var(--last) calc(var(--row) / (var(--rows) - 1) * 100%);
 }
 
@@ -37,4 +38,28 @@
 
 .piece--sideToRow {
   transition-timing-function: var(--starting), var(--slowing), ease;
+}
+
+/* A heavy giant (Vaultor) never bounces: not when his turn comes, nor when he gets there. */
+.piece--walker.piece--heavy .piece__body {
+  animation: none;
+}
+
+/* A giant on his way (Vaultor): with each footfall he sinks and spreads a little, then rises, a step a tile. */
+.piece--walker.piece--stomping .piece__body {
+  transform-origin: 50% 92%;
+  animation: piece-stomp var(--step-time) ease-out infinite;
+}
+
+@keyframes piece-stomp {
+  0% { transform: none; }
+  14% { transform: translateY(2.5%) scale(1.04, 0.95); }
+  40% { transform: translateY(-1.5%) scale(0.99, 1.02); }
+  100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .piece--walker.piece--stomping .piece__body {
+    animation: none;
+  }
 }

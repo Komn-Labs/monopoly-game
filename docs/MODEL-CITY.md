@@ -57,6 +57,16 @@ about the look, the design is right.
 - **So has the cat** (the owner, 20 December 2026): it moves just as the dog does, and while it
   waits it licks its paw, tilts its head or yawns. Its pictures are in `client/src/cat/`, and its
   page is `cat.html`.
+- **Vaultor** (the owner, 23 December 2026) takes the crown's place, on the teal colour: a big, slow
+  vault robot in navy and gold. He stands a third taller than the other pieces, never runs, and walks
+  a step a tile (360 ms; 450 ms up and down the sides) with a giant's stomp, each footfall shaking him
+  and sounding low. He is drawn facing the four ways and turns slowly, a quarter at a time (960 ms).
+  Standing still he faces us: he turns to his way before he sets off, rounds corners slowly as he goes,
+  and once there turns, on a corner first to face his next way, then on round to face us. While he
+  waits he looks around, waves, flips a coin or bows, every 5 to 10 seconds. He never jumps or
+  bounces: not when his turn comes, not out of his coin,
+  not onto his stand. His coin is the teal coin, with him in it. All of it is in
+  `client/src/vaultor/` (README there); his page is `vaultor.html`.
 - **The lobby** (every page before an online game) has the Model city look for
   everyone. The theme the host picks changes only the game.
 - **The chat** is always open, to the left of the board.

@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DiceRoll, GameEvent, GameState } from "@game/shared";
-import type { Travel } from "../dog/trip.js";
+import type { Travel } from "../board/travel.js";
 import { newsAfter } from "../dialogs/offerInfo.js";
 import type { Tumble } from "./diceTumble.js";
 import { EFFECT_MS, effectsOf, type Effect } from "./effects.js";

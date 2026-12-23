@@ -5,20 +5,26 @@
  * city.css.
  */
 import type { TokenName } from "../../board/PlayerToken.js";
-import type { Look } from "../look.js";
+import type { Look, Motions } from "../look.js";
 import { CardArt } from "./CardArt.js";
 import { CityIcon, iconName } from "./CityIcon.js";
 import { SET_COLORS } from "./colors.js";
 import { TaxArt } from "./TaxArt.js";
 import catSheet from "../../cat/cat.webp?url";
 import dogSheet from "../../dog/dog.webp?url";
+import vaultorIdle from "../../vaultor/idle.webp?url";
+import vaultorWalk from "../../vaultor/walk.webp?url";
 import centre from "./art/scenes/centre.svg?url";
 import roomBoard from "./art/room/board.webp?url";
 import roomButton from "./art/room/button.webp?url";
 import roomPicture from "./art/room/picture.webp?url";
 
-/** The pieces with legs, and their sheets of motions. */
-const MOTION_SHEETS: Partial<Record<TokenName, string>> = { dog: dogSheet, cat: catSheet };
+/** The pieces with legs, and their pictures of motions. Vaultor is a big, heavy giant (the owner): he stands a third taller than the others, stomps, and never jumps. */
+const MOTIONS: Partial<Record<TokenName, Motions>> = {
+  dog: { kind: "sideways", sheet: dogSheet },
+  cat: { kind: "sideways", sheet: catSheet },
+  vaultor: { kind: "fourWays", walk: vaultorWalk, idle: vaultorIdle, scale: 1.3, heavy: true },
+};
 
 const byName = (files: Record<string, string>): Map<string, string> =>
   new Map(Object.entries(files).map(([path, url]) => [path.replace(/^.*\/|\.\w+$/g, ""), url]));
@@ -39,7 +45,7 @@ export const CITY: Look = {
     jumping: picture(COINS, `pop-${piece}`),
   }),
   figure: (piece) => picture(FIGURES, piece),
-  motions: (piece) => MOTION_SHEETS[piece],
+  motions: (piece) => MOTIONS[piece],
   icon: (what, className) => <CityIcon name={typeof what === "string" ? what : iconName(what)} className={className} />,
   sets: SET_COLORS,
   cardArt: (tile, foot) => <CardArt tile={tile} foot={foot} />,

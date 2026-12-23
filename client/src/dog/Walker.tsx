@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Piece } from "../board/standing.js";
 import { ROWS, motionMs, nextIdle, stripOf, type IdleMotion, type Motion } from "./motions.js";
-import type { Travel } from "./trip.js";
+import type { Leg } from "./trip.js";
 
 const share = (value: number) => `${value.toFixed(3)}%`;
 
 /** How it came to the tile it sits on. */
-type Arrival = Pick<Travel, "position" | "heading">;
+type Arrival = Pick<Leg, "position" | "heading">;
 
 /** Sitting down from the way it was going. */
-function sitting(heading: Travel["heading"]): Motion {
+function sitting(heading: Leg["heading"]): Motion {
   return heading === "up" ? "sitUp" : heading === "down" ? "sitDown" : "sit";
 }
 
@@ -18,7 +18,7 @@ function sitting(heading: Travel["heading"]): Motion {
  * (`travel`, from trip.ts). Its place is worked out as for any piece
  * (board/standing.ts); its styles are in dog.css.
  */
-export function Walker({ piece, name, sheet, travel }: { piece: Piece; name: string; sheet: string; travel: Travel | null }) {
+export function Walker({ piece, name, sheet, travel }: { piece: Piece; name: string; sheet: string; travel: Leg | null }) {
   const { player, current, left, top, width, z } = piece;
   const [arrival, setArrival] = useState<Arrival | null>(null);
   // Sitting down is played only after a trip; at the start and after an idle motion it already sits.
@@ -78,7 +78,7 @@ export function Walker({ piece, name, sheet, travel }: { piece: Piece; name: str
       {/* A new element for each motion, so it starts on its own first frame. */}
       <span key={`cast ${motion}`} className={`${strip} piece__cast`} aria-hidden />
       <span className="piece__body">
-        <span key={motion} className={`${strip} piece__figure`} role="img" aria-label={`${player.name}, the ${name}`} onAnimationEnd={() => setIdle(null)} />
+        <span key={motion} className={`${strip} piece__figure`} role="img" aria-label={`${player.name}, ${name}`} onAnimationEnd={() => setIdle(null)} />
       </span>
     </span>
   );

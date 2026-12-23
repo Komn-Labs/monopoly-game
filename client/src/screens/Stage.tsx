@@ -6,7 +6,7 @@
 import { useEffect, type CSSProperties } from "react";
 import { PLAYER_COLORS, type PlayerId, type Room } from "@game/shared";
 import { tokenNameFor } from "../board/PlayerToken.js";
-import type { Look } from "../themes/look.js";
+import { motionPictures, type Look } from "../themes/look.js";
 import { InviteLink } from "./InviteLink.js";
 import { preload, standPicture } from "./lobbyArt.js";
 import { RoomIcon } from "./RoomIcons.js";
@@ -25,7 +25,12 @@ export function Stage({ room, me, look }: { room: Room; me: PlayerId | null; loo
   // Fetch every piece's pictures once the room is open, so picking one is instant.
   useEffect(() => {
     const pieces = PLAYER_COLORS.map((color) => tokenNameFor(color.value));
-    preload(pieces.flatMap((piece) => [standPicture(piece), look.motions(piece) ?? look.figure(piece)]));
+    preload(
+      pieces.flatMap((piece) => {
+        const motions = look.motions(piece);
+        return [standPicture(piece), ...(motions ? motionPictures(motions) : [look.figure(piece)])];
+      }),
+    );
   }, [look]);
   return (
     <section className="stage" aria-label="Players">

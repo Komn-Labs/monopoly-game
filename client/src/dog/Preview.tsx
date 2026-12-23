@@ -1,27 +1,47 @@
 /**
  * A page to watch the dog (http://localhost:5173/dog.html while `npm run dev`
- * runs) or the cat (cat.html): send it over the real board, and see every motion
- * by itself. The page says which on its root element (data-piece). Not part of the
- * built game.
+ * runs), the cat (cat.html) or Vaultor (vaultor.html): send it over the real board,
+ * and see every motion by itself. The page says which on its root element
+ * (data-piece). Not part of the built game.
  */
 import { useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import { BOARD, BOARD_SIZE, PLAYER_COLORS, createGame } from "@game/shared";
 import { Board } from "../board/Board.js";
-import { LookOf } from "../themes/ThemeRoot.js";
+import { TOKENS, pieceName, type TokenName } from "../board/PlayerToken.js";
+import { planWalk, type Step, type Travel } from "../board/travel.js";
+import type { Motions } from "../themes/look.js";
+import { LOOKS, LookOf } from "../themes/ThemeRoot.js";
+import * as vaultor from "../vaultor/motions.js";
 import { MOTIONS, ROWS, motionMs, stripOf, type Motion } from "./motions.js";
-import { planTrip, playTrip, type Travel } from "./trip.js";
-import catSheet from "../cat/cat.webp?url";
-import dogSheet from "./dog.webp?url";
+import { playTrip } from "./trip.js";
 import "../styles.css";
 import "../themes/city/city.css";
 import "./dog.css";
 import "./preview.css";
 
-/** The dog is the piece of the first colour, the cat of the second. */
-const PLAYERS = createGame({ players: ["Dog", "Cat"].map((name, i) => ({ id: name, name, color: PLAYER_COLORS[i]!.value })) }).players;
+/** The pieces with legs, each in the colour that has it. */
+const WALKERS: readonly TokenName[] = ["dog", "cat", "vaultor"];
+const colorOf = (piece: TokenName) => PLAYER_COLORS[TOKENS.findIndex((token) => token.name === piece)]!.value;
+const PLAYERS = createGame({ players: WALKERS.map((piece) => ({ id: piece, name: piece, color: colorOf(piece) })) }).players;
 const root = document.getElementById("root")!;
-const [WATCHED, name, sheet] = root.dataset.piece === "cat" ? [PLAYERS[1]!.id, "cat", catSheet] : [PLAYERS[0]!.id, "dog", dogSheet];
+const WATCHED = (WALKERS as readonly string[]).includes(root.dataset.piece ?? "") ? (root.dataset.piece as TokenName) : "dog";
+const name = pieceName(WATCHED);
+const motions = LOOKS.city.motions(WATCHED)!;
+
+/** Every motion, by itself: its picture, which part of it, and how long once through takes. */
+function gallery(of: Motions): { motion: string; sheet: string; columns: number; rows: number; row: number; frames: number; ms: number }[] {
+  if (of.kind === "sideways") {
+    return (Object.keys(MOTIONS) as Motion[]).map((motion) => ({ motion, sheet: of.sheet, columns: 8, rows: ROWS, ...stripOf(motion), ms: motionMs(motion) }));
+  }
+  const walks = (["down", "right", "up", "left"] as const).map((way) => `walk-${way}` as const);
+  const turns = (["down-right", "right-up", "up-left", "left-down", "down-left", "right-down", "up-right", "left-up"] as const).map((turn) => `turn-${turn}` as const);
+  return [...walks, ...turns, ...vaultor.IDLE_MOTIONS].map((motion) => {
+    const strip = vaultor.stripOf(motion);
+    const ms = strip.frames === 16 ? vaultor.IDLE_MS : vaultor.TURN_MS;
+    return { motion, ...vaultor.SHEETS[strip.sheet], row: strip.row, frames: strip.frames, sheet: strip.sheet === "walk" ? of.walk : of.idle, ms };
+  });
+}
 
 /** Trips that show something: a start and a number of tiles. */
 const SHOWS: readonly (readonly [what: string, from: number, steps: number])[] = [
@@ -50,11 +70,11 @@ function Preview() {
       setPosition(from);
       await new Promise((resolve) => setTimeout(resolve, 400));
     }
-    const show = (leg: Omit<Travel, "playerId">) => {
+    const show = (leg: Step) => {
       setPosition(leg.position);
       setTravel({ ...leg, playerId: WATCHED });
     };
-    await playTrip(planTrip(from, steps), show, () => false);
+    await playTrip(planWalk(motions, from, steps), show, () => false);
     setTravel(null);
     going.current = false;
   };
@@ -72,7 +92,7 @@ function Preview() {
       <main className="dog-page">
         <Board players={PLAYERS.map((p) => (p.id === WATCHED ? { ...p, position } : p))} currentPlayerId={WATCHED} travel={travel}>
           <div className="dog-page__controls">
-            <h1>The {name}</h1>
+            <h1>{name.replace(/^the/, "The")}</h1>
             <p>
               On {BOARD[position]!.name}: {travel?.motion ?? "waiting"}
             </p>
@@ -87,18 +107,19 @@ function Preview() {
           </div>
         </Board>
         <section className="dog-page__motions">
-          {(Object.keys(MOTIONS) as Motion[]).map((motion) => (
+          {gallery(motions).map(({ motion, sheet, columns, rows, row, frames, ms }) => (
             <figure key={motion}>
               <span
                 className="piece__frames walker walker--loops"
                 style={
                   {
                     "--strip": `url("${sheet}")`,
-                    "--rows": ROWS,
-                    "--row": stripOf(motion).row,
-                    "--frames": stripOf(motion).frames,
+                    "--columns": columns,
+                    "--rows": rows,
+                    "--row": row,
+                    "--frames": frames,
                     "--first-frame": 0,
-                    "--play-time": `${motionMs(motion)}ms`,
+                    "--play-time": `${ms}ms`,
                   } as CSSProperties
                 }
               />

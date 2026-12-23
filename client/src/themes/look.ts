@@ -11,13 +11,31 @@ import type { TokenName } from "../board/PlayerToken.js";
 /** What else has an icon: the buildings, an auction, what a player does with a place of their own, and the trade windows' signs. */
 export type LookIcon = "house" | "hotel" | "auction" | "swap" | "send" | "coins" | "lock" | "star" | TileActionType;
 
+/**
+ * The pictures of a piece with legs, by how they are drawn:
+ * - sideways: one sheet, seen from the side and turned over for the other way, as the
+ *   dog and the cat are (dog/motions.ts);
+ * - fourWays: drawn facing each of the four ways, standing still facing us, as Vaultor
+ *   is (vaultor/motions.ts): his walks and turns, and what he does while he waits.
+ *   `scale`: how much bigger than the other pieces he stands. `heavy`: he is a heavy
+ *   giant: each step shakes him and sounds low ("stomp" instead of "step"), and he never
+ *   jumps or bounces, on the board, out of his coin or onto his stand.
+ */
+export type Motions = { kind: "sideways"; sheet: string } | { kind: "fourWays"; walk: string; idle: string; scale: number; heavy: boolean };
+
+/** A heavy giant (Vaultor): he stomps, and never jumps or bounces. */
+export const isHeavy = (motions: Motions | undefined): boolean => motions?.kind === "fourWays" && motions.heavy;
+
+/** Every picture of a piece's motions, to fetch them before they are needed. */
+export const motionPictures = (motions: Motions): string[] => (motions.kind === "sideways" ? [motions.sheet] : [motions.walk, motions.idle]);
+
 export interface Look {
   /** The round coin for a piece: whole, and the empty coin with the character that jumps out of it on its turn. */
   coin: (piece: TokenName) => { whole: string; empty: string; jumping: string };
   /** The piece on the board: a strip of 8 square frames side by side. It stands on the first and plays them all while it moves. */
   figure: (piece: TokenName) => string;
-  /** A piece with legs: its sheet of motions (dog/motions.ts), which it uses on the board instead of `figure`. Undefined for a piece without one. */
-  motions: (piece: TokenName) => string | undefined;
+  /** A piece with legs: its pictures of motions, which it uses on the board instead of `figure`. Undefined for a piece without one. */
+  motions: (piece: TokenName) => Motions | undefined;
   /** The icon of a tile, a building or something to do, in the colour of the text around it. */
   icon: (what: Tile | LookIcon, className?: string) => ReactElement;
   /** The sets' colours. */
