@@ -59,8 +59,9 @@ about the look, the design is right.
   page is `cat.html`.
 - **Vaultor** (the owner, 23 December 2026) takes the crown's place, on the teal colour: a big, slow
   vault robot in navy and gold. He stands a third taller than the other pieces, never runs, and walks
-  a step a tile (360 ms; 450 ms up and down the sides) with a giant's stomp, each footfall shaking him and sounding low. Standing
-  still he faces us. He is drawn facing the four ways, so he turns a quarter at a time: to go, on each
+  a step a tile (360 ms; 450 ms up and down the sides) with a giant's stomp, each footfall shaking him
+  and sounding low. Standing still he faces us. He is drawn facing the four ways, so he turns a
+  quarter at a time: to go, on each
   corner, and to face us again once there. While he waits he looks around, waves, flips a coin or
   bows, every 5 to 10 seconds. He never jumps or bounces: not when his turn comes, not out of his coin,
   not onto his stand. His coin is the teal coin, with him in it. All of it is in
