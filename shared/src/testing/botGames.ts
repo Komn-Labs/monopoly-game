@@ -17,6 +17,7 @@ import { nextRandom, seedRng } from "../rng.js";
 import type { GameState, PlayerId } from "../types.js";
 import { BOARD, buildingSaleValue, mortgageValue, unmortgageCost, type OwnableTile, type PropertyTile } from "../board.js";
 import { explainBotMove } from "../bots/brain.js";
+import { newBotMemory, rememberEvents, type BotMemory } from "../bots/trading.js";
 import { raisableMoney, rentAhead } from "../bots/value.js";
 import { amountOwed, canRaiseMoney } from "../rules/debt.js";
 import { taxChoices } from "../rules/tax.js";
@@ -41,8 +42,8 @@ export interface BotGameOptions {
   maxActions?: number;
   /**
    * Whether the checker's players trade (offer, answer and counter, at random,
-   * as in the game checker). Default true. Bots turn every offer down until
-   * they learn to trade (12.2), so without it both sides play the same game.
+   * as in the game checker). Default true. Bots trade either way; with it off
+   * the table is like for like (bots only trade with bots).
    */
   playersTrade?: boolean;
   /** Called after every action, for diagnostics; a bot's move comes with its reason (and its mistake, if it was one). */
@@ -70,8 +71,8 @@ export interface BotGameResult {
   fallbacks: string[];
   /** What the bots did, by kind of move (`buy`, `decline`, `bid`, …). */
   botMoves: Map<string, number>;
-  /** By bot: its moves by kind (plus `rollInJail` for staying in jail), its mistakes and the choices where one could happen. */
-  byBot: Map<PlayerId, { moves: Map<string, number>; mistakes: number; chances: number }>;
+  /** By bot: its moves by kind (plus `rollInJail` for staying in jail), its mistakes and the choices where one could happen, and its offers (sent, and accepted by the other side). */
+  byBot: Map<PlayerId, { moves: Map<string, number>; mistakes: number; chances: number; offersSent: number; offersAccepted: number }>;
   /** Offers by the checker's players that the rules refused (they make some on purpose): skipped. */
   refusedOffers: number;
   /** The first problem found (the game stops there). */
@@ -100,6 +101,7 @@ export function playBotGame(plan: BotGamePlan, options: BotGameOptions = {}): Bo
     const holder = { rng: seedRng(`${plan.seed}/bot/${id}`) };
     return [id, () => nextRandom(holder)] as const;
   }));
+  const memories = new Map<PlayerId, BotMemory>(Object.keys(plan.bots).map((id) => [id, newBotMemory()]));
   const result: BotGameResult = {
     plan,
     state,
@@ -112,7 +114,7 @@ export function playBotGame(plan: BotGamePlan, options: BotGameOptions = {}): Bo
     slowestWhat: "",
     fallbacks: [],
     botMoves: new Map(),
-    byBot: new Map(Object.keys(plan.bots).map((id) => [id, { moves: new Map(), mistakes: 0, chances: 0 }])),
+    byBot: new Map(Object.keys(plan.bots).map((id) => [id, { moves: new Map(), mistakes: 0, chances: 0, offersSent: 0, offersAccepted: 0 }])),
     refusedOffers: 0,
     problems: [],
   };
@@ -124,7 +126,7 @@ export function playBotGame(plan: BotGamePlan, options: BotGameOptions = {}): Bo
   /** A bot's move now, timed. */
   const askBot = (id: PlayerId): GameAction | null => {
     const started = options.clock?.() ?? 0;
-    const choice = explainBotMove(state, id, plan.bots[id]!, botRandoms.get(id)!);
+    const choice = explainBotMove(state, id, plan.bots[id]!, botRandoms.get(id)!, memories.get(id));
     const ms = (options.clock?.() ?? 0) - started;
     result.botDecisions++;
     if (ms > result.slowestMs) {
@@ -189,6 +191,7 @@ export function playBotGame(plan: BotGamePlan, options: BotGameOptions = {}): Bo
     const said = isBot(step.playerId) && !step.byClock ? lastChoice.get(step.playerId) : undefined;
     options.onStep?.(before, { ...step, reason: said?.reason, mistake: said?.mistake }, outcome.state, outcome.events);
     state = outcome.state;
+    for (const [id, memory] of memories) rememberEvents(memory, id, outcome.events, before.turn.number);
     if (options.check) {
       const problems = [...checkStep(before, { playerId: step.playerId, action: step.action }, state, outcome.events), ...checkState(state)];
       if (problems.length > 0) result.problems.push(...problems.map((p) => `Turn ${before.turn.number}, ${step.playerId} ${step.action.type}: ${p}`));
@@ -197,6 +200,11 @@ export function playBotGame(plan: BotGamePlan, options: BotGameOptions = {}): Bo
     else if (state.status === "finished") result.endedBy = "lastPlayer";
   }
 
+  for (const [id, memory] of memories) {
+    const mine = result.byBot.get(id)!;
+    mine.offersSent = memory.sent;
+    mine.offersAccepted = memory.accepted;
+  }
   result.state = state;
   result.turns = state.turn.number;
   result.winnerId = state.winnerId;

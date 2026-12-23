@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { HOTEL, groupTiles } from "../board.js";
 import { giveSet, newGame } from "../testUtils.js";
 import { MAX_SKILL, MIN_SKILL, BOT_STYLES, STYLES, mistakeChance, randomPersonality } from "./personality.js";
-import { boardDanger, raisableMoney, rentAhead, setStanding, tileValue } from "./value.js";
+import { boardDanger, raisableMoney, rentAhead, setsCompletedBy, setStanding, tileValue, tradeGain } from "./value.js";
+
+const side = (cash = 0, tiles: number[] = [], jailCards = 0) => ({ cash, tiles, jailCards });
 
 const MUDBROOK = 1; // brown, $60
 const CLAYTON_ROW = 3; // brown, $70
@@ -133,5 +135,45 @@ describe("personalities", () => {
     expect(STYLES.trader.buyReserve).toBeGreaterThan(STYLES.bold.buyReserve);
     expect(STYLES.bold.bidFactor).toBe(Math.max(...BOT_STYLES.map((s) => STYLES[s].bidFactor)));
     expect(STYLES.careful.jail).toBe("stayLate");
+  });
+});
+
+describe("what a trade is worth to a player", () => {
+  it("counts cash and jail cards at face value, and is zero for the other side's loss mirrored", () => {
+    const game = newGame(3);
+    expect(tradeGain(game, "p1", "p1", "p2", side(0), side(100))).toBe(100);
+    expect(tradeGain(game, "p2", "p1", "p2", side(0), side(100))).toBe(-100);
+    expect(tradeGain(game, "p1", "p1", "p2", side(30, [], 1), side(0))).toBe(-30 - 50);
+  });
+
+  it("values a tile by what it does in their hands: far more when it completes their set", () => {
+    const game = newGame(3);
+    own(game, "p1", MUDBROOK);
+    own(game, "p2", CLAYTON_ROW, SEABREEZE);
+    // Mudbrook alone is a block on p2's Clayton Row; with Clayton Row it is a whole set.
+    const gainSet = tradeGain(game, "p1", "p1", "p2", side(0), side(0, [CLAYTON_ROW]));
+    const gainOther = tradeGain(game, "p1", "p1", "p2", side(0), side(0, [SEABREEZE]));
+    expect(gainSet).toBeGreaterThan(Math.round(70 * 2.2));
+    expect(gainSet).toBeGreaterThan(gainOther * 1.5);
+  });
+
+  it("is a loss for whoever hands over a block, and a gain for who completes a set", () => {
+    const game = newGame(3);
+    own(game, "p1", MUDBROOK);
+    own(game, "p2", CLAYTON_ROW);
+    // p1 pays $100 for Clayton Row: good for p1; p2 gets $100 for a $70 tile and loses the block.
+    expect(tradeGain(game, "p1", "p1", "p2", side(100), side(0, [CLAYTON_ROW]))).toBeGreaterThan(50);
+    expect(tradeGain(game, "p2", "p1", "p2", side(100), side(0, [CLAYTON_ROW]))).toBeLessThan(
+      100 - 70,
+    );
+  });
+
+  it("finds the sets a trade completes", () => {
+    const game = newGame(3);
+    own(game, "p1", MUDBROOK);
+    own(game, "p2", CLAYTON_ROW);
+    expect(setsCompletedBy(game, "p1", "p1", "p2", side(), side(0, [CLAYTON_ROW]))).toEqual(["brown"]);
+    expect(setsCompletedBy(game, "p2", "p1", "p2", side(), side(0, [CLAYTON_ROW]))).toEqual([]);
+    expect(setsCompletedBy(game, "p2", "p1", "p2", side(0, [MUDBROOK]), side())).toEqual(["brown"]);
   });
 });

@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 22 December 2026.* **76 of 118 steps done.**
+*Updated 22 December 2026.* **77 of 118 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -250,13 +250,17 @@ How we get from today's board demo to a finished online multiplayer game.
   Both deploy by themselves from `main` until the public launch (SPEC.md Part 2, E).
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
-- 🤖 **Phase 12, Computer players**: planned 22 December 2026, 1 of 9. Bots
+- 🤖 **Phase 12, Computer players**: planned 22 December 2026, 2 of 9. Bots
   with real first names fill public rooms at natural times, can be added by
   the host or to a local game, and play, trade and chat like people, marked
   with a small robot ([docs/BOTS.md](docs/BOTS.md)). Akindu builds it,
   alongside Phase 11. **12.1** done: the bot brain plays a whole game
   (`shared/src/bots/`), in four styles with human mistakes, and `npm run
-  check:bots` plays tournaments. **Next: 12.2 (trading).**
+  check:bots` plays tournaments. **12.2** done: bots trade (`trading.ts`):
+  they answer offers by what a trade is worth to them, never give a set
+  away cheaply, and send their own offers, mostly to complete a set; one
+  bot wins about 70 % against three trading checker players. **Next: 12.3
+  (timing and names).**
 - 📱 **Phase 13, Mobile**: planned 22 December 2026, 0 of 10. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
@@ -342,7 +346,7 @@ with Play again, Change players and Look at the board.
 | 9 | Launch | S | 2 / 5 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 | 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
-| 12 | Computer players (bots) | L | 1 / 9 | Bots fill rooms and play like people |
+| 12 | Computer players (bots) | L | 2 / 9 | Bots fill rooms and play like people |
 | 13 | Mobile | L | 0 / 10 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
 
@@ -2270,7 +2274,7 @@ changes: pull `main` before each (docs/BOTS.md, section 11).
     rent it couldn't pay, ignoring a careful bot's reserve, selling houses
     first) fails the tests. ✗ moved to 12.2: one bot against three of the
     checker's players wins at least 40 %.
-- [ ] **12.2 Bot brain: trading** · M (#161)
+- [x] **12.2 Bot brain: trading** · M (#161)
   - Build: bots answer offers (accept when they gain by their own value,
     never give a full set away cheaply) and send their own on their turn,
     mostly to complete a set, at most one every few turns, never the same one
@@ -2283,6 +2287,15 @@ changes: pull `main` before each (docs/BOTS.md, section 11).
     within 15–35 %; and (moved from 12.1) one bot against three of the game
     checker's "play to win" players, who trade with each other, wins at least
     40 % (a fair share is 25 %), checked by `check:bots`.
+  - Done 22 December 2026. A bot's offer memory (`BotMemory`, fed with
+    `rememberEvents`) is kept by whoever runs the bot: the tournament now,
+    `useLocalBots` and `useOnlineBots` later. A set may go to another player
+    only for 75 % of its price on top of its value to the bot. After a refusal
+    the bot offers more for the same tile, until the price leaves it under
+    $20 gain. Results (200 four-bot games, 200 versus games): styles won
+    16–35 %, one bot won about 70 % against three trading checker players
+    (24–25 % when nobody trades), slowest decision 5–10 ms.
+
 - [ ] **12.3 Human timing and names** · S (#162)
   - Build: how long a bot waits before each kind of move (1–4 s simple, 3–8 s
     choices, 5–15 s for an offer, sometimes a longer pause, never over 20 s),

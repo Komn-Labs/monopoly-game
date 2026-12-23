@@ -2,36 +2,22 @@
  * The loading page (loading/): its panel, the street that builds itself as
  * the progress bar, the steps, the tips, and "Lap the block". Every class
  * starts with loading, street or lap, so nothing here styles another page.
- * Each look sets the palette in variables, both in low light: General in dark
- * blue, Model city in dark plum with its fonts (themes/city/city.css).
+ * The palette is in variables, in low light: Model city's dark plum with its
+ * fonts (themes/city/city.css), the only look since General was removed
+ * (22 December 2026). A new theme sets its own under [data-look="<id>"].
  */
 
 [data-look] {
-  --l-ink: #e6e9f2;
-  --l-soft: #a7afc6;
-  --l-paper: #1b2133;
-  --l-line: #38425f;
-  --l-ground: #272f47;
-  --l-accent: #7ea6ff;
-  --l-done: #5cc98a;
-  --l-page: #1c1f2e;
-  --l-title: #eef1f6;
-  /* The little board's tiles: printed light, like the real ones, with the glare taken off. */
-  --l-tile: #d5d8e0;
-  --l-tile-ink: #3b4256;
-  --l-radius: 14px;
-  --l-heading: inherit;
-}
-
-[data-look="city"] {
   --l-ink: #f6ead8;
   --l-soft: #c3aec3;
   --l-paper: #1f1428;
   --l-line: #4a3355;
   --l-ground: #2c1d37;
   --l-accent: #d8a548;
+  --l-done: #5cc98a;
   --l-page: #120a1a;
   --l-title: #f6ead8;
+  /* The little board's tiles: printed light, like the real ones, with the glare taken off. */
   --l-tile: #d9d3d6;
   --l-tile-ink: #3d2b49;
   --l-radius: 22px;
@@ -112,7 +98,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- The street: ten lots, bought (General) or built on (Model city) as the wait goes on ---------- */
+/* ---------- The street: ten lots, built on as the wait goes on ---------- */
 
 .street {
   display: grid;
@@ -129,8 +115,6 @@
   align-self: end;
   height: 100%;
   border-radius: 0.35rem 0.35rem 0 0;
-  background: var(--l-ground);
-  overflow: hidden;
 }
 
 /* The board's colour groups, in the order round the board. */
@@ -143,34 +127,9 @@
 .street__lot:nth-child(8n + 7) { --lot-color: #2ea45a; }
 .street__lot:nth-child(8n + 8) { --lot-color: #3156c9; }
 
-/* General: the lot fills with its colour from the ground up, like a deed being filled in. */
+/* A little house grows on each lot, and pops up with a roof when it is built. */
 .street__house {
   position: absolute;
-  inset: 0;
-  background: var(--lot-color);
-  transform: scaleY(var(--share));
-  transform-origin: bottom;
-  transition: transform 0.25s linear;
-}
-
-/* Bought: a band at the top, like the colour strip of a tile, and a little bounce. */
-.street__lot--built .street__house {
-  box-shadow: inset 0 0.55rem 0 rgb(255 255 255 / 0.35);
-  animation: street-bought 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-
-@keyframes street-bought {
-  from { transform: scaleY(1.18); }
-  to { transform: scaleY(1); }
-}
-
-/* Model city: a little house grows on each lot, and pops up with a roof when it is built. */
-[data-look="city"] .street__lot {
-  background: none;
-  overflow: visible;
-}
-
-[data-look="city"] .street__house {
   inset: auto 12% 0;
   height: 72%;
   background: #7d6a80;
@@ -181,7 +140,7 @@
 }
 
 /* The roof, in the lot's colour. */
-[data-look="city"] .street__house::before {
+.street__house::before {
   content: "";
   position: absolute;
   left: -18%;
@@ -193,7 +152,7 @@
 }
 
 /* A lit window. */
-[data-look="city"] .street__house::after {
+.street__house::after {
   content: "";
   position: absolute;
   left: 34%;
@@ -206,12 +165,11 @@
   transition: opacity 0.3s;
 }
 
-[data-look="city"] .street__lot--built .street__house {
-  box-shadow: none;
+.street__lot--built .street__house {
   animation: street-house-pop 0.5s cubic-bezier(0.3, 1.7, 0.5, 1);
 }
 
-[data-look="city"] .street__lot--built .street__house::after {
+.street__lot--built .street__house::after {
   opacity: 1;
 }
 
