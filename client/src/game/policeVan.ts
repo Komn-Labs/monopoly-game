@@ -96,7 +96,7 @@ export function turnFrames(from: Heading, to: Heading): number[] {
 }
 
 /**
- * The whole trip, picture by picture: out from the Jail, a turn at each corner,
+ * The whole trip, picture by picture: first on the Jail, then out, a turn at each corner,
  * turning to face you while it loads `playerId` on `pickup`, and back.
  */
 export function vanTrip(pickup: number, playerId: PlayerId, jail = JAIL_INDEX): VanStep[] {
@@ -121,6 +121,9 @@ export function vanTrip(pickup: number, playerId: PlayerId, jail = JAIL_INDEX): 
     }
   };
 
+  // It starts on the Jail, already facing its way out, before it drives the first tile.
+  heading = out[0]?.heading ?? "down";
+  steps.push({ position, picture: { row: VAN_ROWS[heading], frame: driven++ % DRIVE_FRAMES[heading] }, carrying, ms: VAN_STEP_MS, moving: true });
   drive(out);
   turnTo("down");
   carrying = playerId;
