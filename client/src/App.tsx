@@ -29,16 +29,11 @@ function LocalApp() {
   // Kept while a game is played, so leaving it offers the same theme again.
   const [picked, pickTheme] = useState<ThemeId>(game.status === "playing" ? game.state.settings.themeId : DEFAULT_THEME);
   const chosen = game.status === "playing" ? game.state.settings.themeId : picked;
-  // A phone shows a game in Model city; the setup page keeps the one picked.
+  // A phone shows a game, and its setup page, in Model city; a computer's setup page changes to the one picked.
   const screenTheme = useScreenTheme(chosen);
-  const theme = game.status === "playing" ? screenTheme : chosen;
   return (
-    <ThemeRoot theme={theme}>
-      {game.status === "playing" ? (
-        <GameScreen key={game.gameNumber} game={game} />
-      ) : (
-        <SetupScreen setup={game} theme={theme} onPickTheme={pickTheme} />
-      )}
+    <ThemeRoot theme={screenTheme}>
+      {game.status === "playing" ? <GameScreen key={game.gameNumber} game={game} /> : <SetupScreen setup={game} theme={chosen} onPickTheme={pickTheme} />}
     </ThemeRoot>
   );
 }

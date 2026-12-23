@@ -546,6 +546,12 @@ img.glyph {
   font-size: 1.35em;
 }
 
+/* Groups that only a phone on its side lays out (themes/city/phone.css); here their parts are the column's. */
+.setup__players,
+.setup__finish {
+  display: contents;
+}
+
 .setup .board__title {
   font-size: 2.5em;
 }
@@ -630,6 +636,11 @@ img.glyph {
   background: none;
   color: #5b6275;
   cursor: pointer;
+}
+
+/* On a computer the ✕ ends the row, after the pieces (on a phone the pieces open on a line of their own below it). */
+.app:not(.setup-phone) .setup__remove {
+  order: 1;
 }
 
 .setup__remove:hover:not(:disabled) {

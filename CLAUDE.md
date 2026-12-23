@@ -59,8 +59,9 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   everyone (`screens/lobby.css`, always the Model city look). No rule may read the theme.
 - **On a phone** (upright, or under 540 px high) the game screen has its own layout,
   always in Model city: one screen that never scrolls, sheets instead of side panels,
-  tap the dice to roll (`game/usePhoneLayout.ts`, `themes/city/phone.css`). A change
-  to the game screen must work there too: `npm run check:browser -- --phone`.
+  tap the dice to roll (`game/usePhoneLayout.ts`, `themes/city/phone.css`). The setup
+  page for a game on one screen has its own phone layout too (`.setup-phone`). A change
+  to either must work there: `npm run check:browser -- --phone`.
   Making every page work on phones and tablets, then an installable app, is
   Phase 13, the main target now: [docs/MOBILE.md](docs/MOBILE.md).
 - `shared/` has no build step: the other packages import its TypeScript source,

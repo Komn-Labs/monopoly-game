@@ -14,6 +14,9 @@ interface ColorPickerProps {
 
 const capitalized = (word: string) => word[0]!.toUpperCase() + word.slice(1);
 
+/** The name of the piece that comes with a colour, e.g. "Dog". */
+export const pieceName = (color: string) => capitalized(tokenNameFor(color));
+
 export function ColorPicker({ label, value, taken, onPick }: ColorPickerProps) {
   // Each colour shows, and is named for, the piece that comes with it.
   return (
@@ -21,7 +24,7 @@ export function ColorPicker({ label, value, taken, onPick }: ColorPickerProps) {
       {PLAYER_COLORS.map((color) => {
         const selected = value === color.value;
         const isTaken = !selected && taken.includes(color.value);
-        const name = capitalized(tokenNameFor(color.value));
+        const name = pieceName(color.value);
         return (
           <button
             key={color.value}

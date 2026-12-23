@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { GameSetupError, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type ThemeId } from "@game/shared";
 import { Board } from "../board/Board.js";
-import { PlayerToken } from "../board/PlayerToken.js";
+import { PlayerToken, tokenNameFor } from "../board/PlayerToken.js";
+import { usePhoneLayout } from "../game/usePhoneLayout.js";
 import { ThemePicker } from "./ThemePicker.js";
-import { ColorPicker } from "./ColorPicker.js";
+import { ColorPicker, pieceName } from "./ColorPicker.js";
 import type { LocalGameSetup } from "../game/useLocalGame.js";
+import { playerPicture } from "./lobbyArt.js";
 import { addRow, initialRows, removeRow, toNewPlayers, updateRow, type SetupRow } from "./setupRows.js";
 
 interface SetupScreenProps {
@@ -17,6 +19,14 @@ interface SetupScreenProps {
 export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
   const [rows, setRows] = useState(() => initialRows(setup.lastPlayers));
   const [error, setError] = useState<string | null>(null);
+  const phone = usePhoneLayout();
+  // On a phone, the row whose pieces show (one at a time, so all the players fit on the screen).
+  const [picking, setPicking] = useState<number | null>(null);
+  const rowsBox = useRef<HTMLOListElement>(null);
+  // The pieces just shown may be below the bottom of the players' box: bring them into view.
+  useEffect(() => {
+    if (picking !== null) rowsBox.current?.querySelector(".setup__colors")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [picking]);
 
   /** Change the rows from their latest value (two quick clicks both count). */
   const change = (update: (current: SetupRow[]) => SetupRow[]) => {
@@ -35,29 +45,40 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
     }
   };
 
-  return (
-    <main className="app">
-      <Board players={[]}>
-        <form className="setup" onSubmit={start}>
-          <h1 className="board__title">Board Game</h1>
-          <h2 className="setup__heading">New game</h2>
+  // On a phone the page is a screen of its own, not a form squeezed into the board's middle.
+  const form = (
+    <form className="setup" onSubmit={start}>
+      <h1 className={phone ? "phone-top__title setup__title" : "board__title"}>Board Game</h1>
+      <h2 className="setup__heading">New game</h2>
 
-          <ol className="setup__rows">
-            {rows.map((row, i) => (
+      {/* Two groups, laid out only on a phone on its side (side by side); elsewhere their parts stand in one column. */}
+      <div className="setup__players">
+        <ol className="setup__rows" ref={rowsBox}>
+          {rows.map((row, i) => {
+            const piece = pieceName(row.color);
+            const open = !phone || picking === row.key;
+            return (
               <li key={row.key} className="setup__row">
-                <PlayerToken color={row.color} className="setup__token" />
+                {phone ? (
+                  // A tap on the piece shows the others to choose from, under the name.
+                  <button
+                    type="button"
+                    className="setup__piece"
+                    aria-label={`Player ${i + 1} piece: ${piece}`}
+                    aria-expanded={open}
+                    onClick={() => setPicking(open ? null : row.key)}
+                  >
+                    <PlayerToken color={row.color} className="setup__token" />
+                  </button>
+                ) : (
+                  <PlayerToken color={row.color} className="setup__token" />
+                )}
                 <input
                   className="setup__name"
                   value={row.name}
                   maxLength={MAX_NAME_LENGTH}
                   aria-label={`Player ${i + 1} name`}
                   onChange={(e) => change((rs) => updateRow(rs, row.key, { name: e.target.value }))}
-                />
-                <ColorPicker
-                  label={`Player ${i + 1} colour`}
-                  value={row.color}
-                  taken={rows.map((r) => r.color)}
-                  onPick={(color) => change((rs) => updateRow(rs, row.key, { color }))}
                 />
                 <button
                   type="button"
@@ -69,32 +90,61 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
                 >
                   ✕
                 </button>
+                {open && (
+                  <ColorPicker
+                    label={`Player ${i + 1} colour`}
+                    value={row.color}
+                    taken={rows.map((r) => r.color)}
+                    onPick={(color) => {
+                      change((rs) => updateRow(rs, row.key, { color }));
+                      if (phone) setPicking(null);
+                    }}
+                  />
+                )}
               </li>
-            ))}
-          </ol>
+            );
+          })}
+        </ol>
 
-          {rows.length < MAX_PLAYERS && (
-            <button type="button" className="link-button setup__add" onClick={() => change((rs) => (rs.length < MAX_PLAYERS ? addRow(rs) : rs))}>
-              + Add player
-            </button>
-          )}
-
-          <ThemePicker value={theme} onPick={onPickTheme} />
-
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-
-          <button type="submit" className="roll-button setup__start">
-            Start game
+        {rows.length < MAX_PLAYERS && (
+          <button type="button" className="link-button setup__add" onClick={() => change((rs) => (rs.length < MAX_PLAYERS ? addRow(rs) : rs))}>
+            + Add player
           </button>
-          <a className="link-button" href="/">
-            Play online with friends →
-          </a>
-        </form>
-      </Board>
+        )}
+
+        {phone && (
+          // The players' figures on their stands, in the room the screen has left (none when it has none).
+          <div className="setup__lineup" aria-hidden>
+            {rows.map((row) => (
+              <img key={row.key} className="setup__figure" src={playerPicture(tokenNameFor(row.color))} alt="" draggable={false} />
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="setup__finish">
+        <ThemePicker value={theme} onPick={onPickTheme} />
+
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <button type="submit" className="roll-button setup__start">
+          Start game
+        </button>
+        <a className="link-button setup__online" href="/">
+          Play online with friends →
+        </a>
+      </div>
+    </form>
+  );
+
+  if (phone) return <main className="app setup-phone">{form}</main>;
+  return (
+    <main className="app">
+      <Board players={[]}>{form}</Board>
     </main>
   );
 }
