@@ -50,6 +50,15 @@ describe("vanRoute for a card", () => {
       expect(trip.at(-1)!.position).toBe(JAIL_INDEX);
     }
   });
+
+  it("starts on the Jail, facing the way it drives out", () => {
+    for (const pickup of [2, 7, 17, 22, 30, 33, 36]) {
+      const trip = vanTrip(pickup, "p1");
+      const first = vanRoute(pickup).out[0]!;
+      expect(trip[0]).toMatchObject({ position: JAIL_INDEX, picture: { row: VAN_ROWS[first.heading] }, carrying: null });
+      expect(trip[1]!.position).toBe(first.position);
+    }
+  });
 });
 
 describe("turnFrames", () => {
@@ -76,8 +85,8 @@ describe("vanTrip", () => {
   it("drives every tile of the route, out and back", () => {
     const { out, back } = vanRoute(goToJail);
     const driving = trip.filter((s) => s.picture.row !== VAN_ROWS.turn && s.ms === VAN_STEP_MS);
-    expect(driving.map((s) => s.position)).toEqual([...out, ...back].map((s) => s.position));
-    expect(driving.map((s) => s.picture.row)).toEqual([...out, ...back].map((s) => VAN_ROWS[s.heading]));
+    expect(driving.map((s) => s.position)).toEqual([JAIL_INDEX, ...[...out, ...back].map((s) => s.position)]);
+    expect(driving.map((s) => s.picture.row)).toEqual([VAN_ROWS[out[0]!.heading], ...[...out, ...back].map((s) => VAN_ROWS[s.heading])]);
     expect(trip.at(-1)).toMatchObject({ position: JAIL_INDEX, picture: { row: VAN_ROWS.down }, carrying: "p2" });
   });
 
