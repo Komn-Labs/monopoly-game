@@ -48,6 +48,13 @@ describe("planStrides", () => {
     for (const stride of planStrides(3, 3).filter((s) => s.motion.startsWith("walk-"))) expect(stride).toMatchObject({ ms: TILE_MS, walkMs: 2 * TILE_MS });
   });
 
+  it("starts each tile with a foot coming down, one foot then the other, and the first foot again after a corner", () => {
+    const feet = (from: number, steps: number) => planStrides(from, steps).filter((s) => s.motion.startsWith("walk-")).map((s) => s.firstFrame);
+    expect(feet(2, 5)).toEqual([0, 4, 0, 4, 0]);
+    // 7 to 13: two tiles, the corner over 10 and 11, then two tiles up the side.
+    expect(feet(7, 6)).toEqual([0, 4, 0, 4]);
+  });
+
   it("each motion starts facing the way the one before ended", () => {
     for (let from = 0; from < 40; from++) {
       for (const steps of [1, 4, 7, 12, -3]) {

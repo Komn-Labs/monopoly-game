@@ -30,6 +30,8 @@ export interface Stride {
   ms: number;
   /** How long once through his walk takes: two tiles. */
   walkMs: number;
+  /** The frame his walk starts on: each tile is a step, from one foot coming down (frame 0 or 4) to the other. */
+  firstFrame: 0 | 4;
   /** Rounding a corner, from a row to a side of the board or the other way. */
   corner?: "rowToSide" | "sideToRow";
 }
@@ -49,8 +51,10 @@ export function planStrides(from: number, steps: number): Stride[] {
   let facing = RESTING;
   const strides: Stride[] = turnsBetween(RESTING, headings[0]!).map((turn) => {
     facing = turn.split("-")[1] as Heading;
-    return { kind: "fourWays", position: from, motion: `turn-${turn}`, heading: facing, ms: TURN_MS, walkMs };
+    return { kind: "fourWays", position: from, motion: `turn-${turn}`, heading: facing, ms: TURN_MS, walkMs, firstFrame: 0 };
   });
+  // Steps since he set off or came out of a corner, which starts his walk again on its first frame.
+  let step = 0;
   for (let i = 0; i < path.length; i++) {
     const heading = headings[i]!;
     const next = headings[i + 1];
@@ -59,9 +63,10 @@ export function planStrides(from: number, steps: number): Stride[] {
       i++;
       const corner = isSide(next) ? "rowToSide" : "sideToRow";
       const ms = tileMs(heading) + tileMs(next);
-      strides.push({ kind: "fourWays", position: path[i]!, motion: `turn-${heading}-${next}` as VaultorMotion, heading: next, ms, walkMs: ms, corner });
+      strides.push({ kind: "fourWays", position: path[i]!, motion: `turn-${heading}-${next}` as VaultorMotion, heading: next, ms, walkMs: ms, firstFrame: 0, corner });
+      step = 0;
     } else {
-      strides.push({ kind: "fourWays", position: path[i]!, motion: `walk-${heading}`, heading, ms: tileMs(heading), walkMs: 2 * tileMs(heading) });
+      strides.push({ kind: "fourWays", position: path[i]!, motion: `walk-${heading}`, heading, ms: tileMs(heading), walkMs: 2 * tileMs(heading), firstFrame: step++ % 2 ? 4 : 0 });
     }
   }
   return strides;

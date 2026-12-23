@@ -40,6 +40,13 @@
   transition-timing-function: var(--starting), var(--slowing), ease;
 }
 
+/* A heavy giant (Vaultor) moves a tile a step: still as each foot comes down, lunging while the
+   other swings, so that he never seems to slide over the board (his steps are far shorter than a tile). */
+.piece--striding {
+  --lunge: cubic-bezier(0.6, 0, 0.4, 1);
+  transition-timing-function: var(--lunge), var(--lunge), ease;
+}
+
 /* A heavy giant (Vaultor) never bounces: not when his turn comes, nor when he gets there. */
 .piece--walker.piece--heavy .piece__body {
   animation: none;

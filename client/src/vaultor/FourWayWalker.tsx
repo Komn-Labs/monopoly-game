@@ -51,7 +51,10 @@ export function FourWayWalker({ piece, name, motions, travel }: { piece: Piece; 
   // A giant on his way: each footfall shakes him, a step a tile, from his first step (not while he turns on the spot),
   // so that the shake, his walk and the stomp heard start together.
   const stomping = motions.heavy && (motion.startsWith("walk-") || travel?.corner !== undefined);
-  const classes = ["piece", "piece--walker", motions.heavy && "piece--heavy", current && "piece--current", travelling && "piece--travelling", stomping && "piece--stomping", travel?.corner && `piece--${travel.corner}`];
+  // His steps are much shorter than a tile, so gliding at one speed he'd seem to slide: he lunges
+  // forward while a leg swings and stands still as each foot comes down (frames 0 and 4 of a walk).
+  const striding = motions.heavy && motion.startsWith("walk-");
+  const classes = ["piece", "piece--walker", motions.heavy && "piece--heavy", current && "piece--current", travelling && "piece--travelling", stomping && "piece--stomping", striding && "piece--striding", travel?.corner && `piece--${travel.corner}`];
 
   // Bigger than the others, standing on the same spot.
   const grown = width * motions.scale;
@@ -74,7 +77,7 @@ export function FourWayWalker({ piece, name, motions, travel }: { piece: Piece; 
           "--rows": rows,
           "--row": strip.row,
           "--frames": strip.frames,
-          "--first-frame": 0,
+          "--first-frame": travel?.firstFrame ?? 0,
           "--play-time": `${playMs}ms`,
           "--leg-time": `${travel?.ms ?? 0}ms`,
           "--step-time": `${(travel?.walkMs ?? 0) / 2}ms`,
@@ -83,9 +86,9 @@ export function FourWayWalker({ piece, name, motions, travel }: { piece: Piece; 
       }
     >
       <span className="piece__ground" aria-hidden />
-      {/* A new element for each motion, so it starts on its own first frame. */}
-      <span key={`cast ${motion}`} className={`${frames} piece__cast`} aria-hidden />
-      <span className="piece__body">
+      {/* A new element for each motion and each tile on his way, so each starts on its own first frame: a foot coming down. */}
+      <span key={`cast ${motion} ${travel?.position}`} className={`${frames} piece__cast`} aria-hidden />
+      <span key={`body ${travel?.position}`} className="piece__body">
         <span key={motion} className={`${frames} piece__figure`} role="img" aria-label={`${player.name}, ${name}`} onAnimationEnd={ended} />
       </span>
     </span>
