@@ -3,9 +3,10 @@ import { formatMoney } from "../game/format.js";
 import type { GamePlaying } from "../game/gamePlaying.js";
 import { GameLog } from "../panels/GameLog.js";
 import { Confetti } from "../results/Confetti.js";
-import { endedAtTurnLimit, holdings, moneyRows, placeRows } from "../results/resultsInfo.js";
+import { endedAtTurnLimit, endedByBotsAlone, holdings, moneyRows, placeRows } from "../results/resultsInfo.js";
 import { WinGraph } from "../results/WinGraph.js";
 import { PlayerToken } from "../board/PlayerToken.js";
+import { BotMark } from "../game/BotMark.js";
 
 const Dot = ({ color }: { color: string }) => <PlayerToken color={color} className="turn__dot" />;
 
@@ -19,6 +20,8 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: GamePlaying; onLo
   const winner = places[0];
   if (!winner) return null;
   const won = holdings(state, winner.playerId);
+  /** The robot mark after a computer player's name. */
+  const mark = (playerId: string) => (state.players.find((p) => p.id === playerId)?.bot ? <BotMark /> : null);
 
   return (
     <main className="results">
@@ -26,8 +29,10 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: GamePlaying; onLo
       <header className="results__head">
         <h1>
           <Dot color={winner.color} />
-          {winner.name} wins the game!
+          {winner.name}
+          {mark(winner.playerId)} wins the game!
         </h1>
+        {endedByBotsAlone(state) && <p className="results__reason">Only computer players were left, so the richest wins.</p>}
         {endedAtTurnLimit(state) && (
           <p className="results__reason">The game reached its turn limit, so the richest player wins.</p>
         )}
@@ -54,6 +59,7 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: GamePlaying; onLo
               <strong>{row.place}</strong>
               <Dot color={row.color} />
               {row.name}
+              {mark(row.playerId)}
             </li>
           ))}
         </ol>
@@ -79,6 +85,7 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: GamePlaying; onLo
                   <th scope="row">
                     <Dot color={row.color} />
                     {row.name}
+                    {mark(row.playerId)}
                   </th>
                   {row.held ? (
                     <>

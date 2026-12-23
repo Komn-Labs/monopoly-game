@@ -17,7 +17,13 @@ const ORDINALS = ["1st", "2nd", "3rd", "4th", "5th", "6th"];
 
 /** Whether the game ended at its turn limit: the richest won, with others still in the game. */
 export function endedAtTurnLimit(state: GameState): boolean {
-  return state.status === "finished" && state.players.filter((p) => !p.bankrupt).length > 1;
+  return state.status === "finished" && state.players.filter((p) => !p.bankrupt).length > 1 && !endedByBotsAlone(state);
+}
+
+/** Whether the game ended because only computer players were left (the last person went out): the richest won. */
+export function endedByBotsAlone(state: GameState): boolean {
+  const left = state.players.filter((p) => !p.bankrupt);
+  return state.status === "finished" && left.length > 1 && left.every((p) => p.bot);
 }
 
 /** Everyone from 1st to last; empty until the game is over. */

@@ -598,6 +598,49 @@ img.glyph {
   outline-offset: 1px;
 }
 
+.setup__kind {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  min-width: 5.2em;
+  justify-content: center;
+  font: inherit;
+  font-size: 0.85em;
+  padding: 0.3em 0.55em;
+  border: 1px solid #c3c9d6;
+  border-radius: 999px;
+  background: #fff;
+  color: #3b4256;
+  cursor: pointer;
+}
+
+.setup__kind--bot {
+  background: #e8eefc;
+  border-color: #2f5bd3;
+  color: #1f3a8a;
+}
+
+.setup__kind:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.setup__kind:focus-visible {
+  outline: 2px solid #2f5bd3;
+  outline-offset: 2px;
+}
+
+.setup__kind .bot-mark {
+  margin: 0;
+}
+
+.setup__adds {
+  display: flex;
+  gap: 1.2em;
+  flex-wrap: wrap;
+}
+
 .setup__colors {
   display: flex;
   gap: 0.3em;
@@ -2257,4 +2300,16 @@ button.chip:focus-visible {
   font-weight: 700;
   text-align: center;
   color: #1f2330;
+}
+
+/* The robot beside a computer player's name (12.5): it takes the colour of the text around it. */
+.bot-mark {
+  display: inline-block;
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0 0.3em;
+  vertical-align: -0.15em;
+  color: inherit;
+  opacity: 0.8;
+  flex: none;
 }

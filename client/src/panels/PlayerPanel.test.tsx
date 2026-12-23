@@ -78,3 +78,20 @@ describe("the vote to kick a player who isn't playing", () => {
     expect(html(connections(null, []))).not.toContain("agree");
   });
 });
+
+describe("the robot mark", () => {
+  const withBot = createGame({
+    players: [
+      { id: "a", name: "Ann", color: "#f00" },
+      { id: "b", name: "Nimal", color: "#00f", bot: true },
+    ],
+    seed: "mark",
+  });
+
+  it("stands beside a computer player's name, and only there", () => {
+    const page = renderToStaticMarkup(<PlayerPanel view={withBot} me="a" />);
+    expect(page.match(/aria-label="Computer player"/g)).toHaveLength(1);
+    expect(page.indexOf("Computer player")).toBeGreaterThan(page.indexOf("Nimal"));
+    expect(renderToStaticMarkup(<PlayerPanel view={game} me="a" />)).not.toContain("Computer player");
+  });
+});

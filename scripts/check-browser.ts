@@ -24,6 +24,10 @@
  *   --theme <id>    the theme to play in (default: the first, Model city)
  *   --phone         play on a phone held upright (390 × 844, a touch screen): the
  *                   phone layout, always in Model city, with tap to roll and sheets (8.4)
+ *   --people <n>    with --bots: how many seats are people (default 1; with more, they share the screen)
+ *   --bots          one person against bots: seats after the people are computer players. Also fails if
+ *                   a bot's turn shows buttons, a bot has no robot mark, the bots don't play, or
+ *                   they don't carry on after a reload (12.5)
  *   --keep          leave the screenshots and files in the scratch folder
  */
 import { spawn, type ChildProcess } from "node:child_process";
@@ -41,11 +45,14 @@ const { values: options } = parseArgs({
     players: { type: "string", default: "3" },
     theme: { type: "string", default: DEFAULT_THEME },
     phone: { type: "boolean", default: false },
+    bots: { type: "boolean", default: false },
+    people: { type: "string", default: "1" },
     keep: { type: "boolean", default: false },
   },
 });
 const seconds = Number(options.seconds);
 const playerCount = Number(options.players);
+const peopleCount = Number(options.people);
 if (!(seconds >= 5) || !(playerCount >= 2 && playerCount <= 6)) {
   console.error("--seconds must be at least 5 and --players from 2 to 6");
   process.exit(2);
@@ -174,6 +181,13 @@ const PLAY_STEP = `(() => {
   const usable = (b) => b && !b.disabled && b.getAttribute("aria-disabled") !== "true" && b.offsetParent !== null;
   const click = (b, what) => { b.click(); return what; };
   const text = (el) => (el.textContent || "").replace(/\\s+/g, " ").trim();
+  // On a computer player's turn the screen shows no buttons for it (its offers and the auction aside).
+  const turnCard = document.querySelector(".player--current, .phone-player--current");
+  if (turnCard && turnCard.querySelector(".bot-mark") && !document.querySelector(".dialog-backdrop")) {
+    const shown = [...document.querySelectorAll(".action-bar button, .dice--tap")].filter((b) => usable(b) && !b.classList.contains("link-button"));
+    if (shown.length > 0) return "BOT-TURN-BUTTONS: " + shown.map(text).join(" | ");
+    return "bot's turn";
+  }
   const dialog = document.querySelector(".dialog-backdrop");
   if (dialog) {
     // An auction closes by itself; leave it alone.
@@ -288,6 +302,16 @@ async function main(): Promise<void> {
     await page.evaluate(`document.querySelector(".setup__add")?.click()`);
     await sleep(100);
   }
+  // With bots: everyone but the first seat is a computer player.
+  if (options.bots) {
+    const rows = await page.evaluate<number>(`document.querySelectorAll(".setup__kind").length`);
+    for (let i = peopleCount; i < rows; i++) {
+      await page.evaluate(`document.querySelectorAll(".setup__kind")[${i}]?.click()`);
+      await sleep(100);
+    }
+    const kinds = await page.evaluate<boolean[]>(`[...document.querySelectorAll(".setup__kind")].map((b) => b.getAttribute("aria-pressed") === "true")`);
+    if (kinds.slice(0, peopleCount).some(Boolean) || !kinds.slice(peopleCount).every(Boolean)) problem(`The setup page's seats are ${kinds.map((b) => (b ? "bot" : "person"))}, not ${peopleCount} people and then bots`);
+  }
   // On a phone the setup page is a screen of its own (13.3): it never scrolls, nothing is cut off, and a tap on a piece offers the others.
   if (options.phone) {
     const fits = await page.evaluate<{ own: boolean; high: number; wide: number; h: number; w: number; cut: string[] }>(`(() => {
@@ -326,6 +350,15 @@ async function main(): Promise<void> {
     if (options.phone && !(await page.evaluate<boolean>(`!!document.querySelector(".game--phone")`))) problem(`${when} the page doesn't use the phone layout`);
   };
   await checkTheme("At the start");
+  // With bots: the game has one person and the rest bots, each marked with the robot on its card.
+  const markedBots = () => page.evaluate<number>(`document.querySelectorAll(".players .player .bot-mark, .phone-player .bot-mark").length`);
+  if (options.bots) {
+    const start = (await savedGame(page))!;
+    const flags = start.players.map((p) => p.bot === true);
+    if (flags.slice(0, peopleCount).some(Boolean) || !flags.slice(peopleCount).every(Boolean)) problem(`The game's players are ${flags.map((b) => (b ? "bot" : "person"))}, not ${peopleCount} people and then bots`);
+    const marked = await markedBots();
+    if (marked !== playerCount - peopleCount) problem(`${marked} robot marks on the player cards, expected ${playerCount - peopleCount}`);
+  }
 
   const started = Date.now();
   let lastChange = Date.now();
@@ -333,6 +366,8 @@ async function main(): Promise<void> {
   let lastCheck = 0;
   let reloaded = false;
   let stuckOwing = 0;
+  /** After a reload on a bot's turn: the game must move on within 30 s. */
+  let watchBots: { snapshot: string; since: number } | null = null;
   let state = (await savedGame(page))!;
   const doing = new Map<string, number>();
 
@@ -342,6 +377,7 @@ async function main(): Promise<void> {
     doing.set(kind, (doing.get(kind) ?? 0) + 1);
 
     // Owing with nothing the buttons can fix: after a while, give up like a real player would.
+    if (did.startsWith("BOT-TURN-BUTTONS")) problem(`A bot's turn shows buttons: ${did.slice(18)}`);
     if (did === "waiting" || did === "no action bar") stuckOwing++;
     else stuckOwing = 0;
     if (stuckOwing > 40 && (await page.evaluate<boolean>(GIVE_UP))) stuckOwing = 0;
@@ -358,6 +394,15 @@ async function main(): Promise<void> {
           lastChange = Date.now();
         }
         if (saved.status === "finished") break;
+        if (watchBots) {
+          if (snapshot !== watchBots.snapshot) {
+            watchBots = null;
+            log("  reload: the bots went on playing");
+          } else if (Date.now() - watchBots.since > 30000) {
+            problem("After a reload on a bot's turn the bots did not go on playing");
+            watchBots = null;
+          }
+        }
 
         // When nothing is moving, the money shown is the money the engine has.
         const first = await page.evaluate<{ idle: boolean; cards: Array<{ name: string; cash: string }> }>(PAGE_STATE);
@@ -365,7 +410,8 @@ async function main(): Promise<void> {
         const again = await page.evaluate<typeof first>(PAGE_STATE);
         if (first.idle && again.idle && JSON.stringify(first) === JSON.stringify(again) && JSON.stringify(await savedGame(page)) === snapshot) {
           for (const player of saved.players.filter((p) => !p.bankrupt)) {
-            const card = again.cards.find((c) => c.name === player.name);
+            // On a phone the player this screen plays is "You" (with bots, the first seat).
+            const card = again.cards.find((c) => c.name === player.name || (c.name === "You" && player.id === (options.bots && peopleCount === 1 ? "p1" : "")));
             const expected = money(player.cash - amountOwed(saved, player.id));
             if (!card) problem(`${player.name} has no card on the page`);
             else if (card.cash.replace(/\s/g, "") !== expected) problem(`${player.name} shows ${card.cash} but the engine says ${expected} (turn ${saved.turn.number})`);
@@ -400,6 +446,14 @@ async function main(): Promise<void> {
         else log("  reload: same game came back");
         await checkTheme("After a reload");
         lastChange = Date.now();
+        if (options.bots) {
+          const marked = await markedBots();
+          if (marked !== playerCount - peopleCount) problem(`After a reload ${marked} robot marks on the player cards, expected ${playerCount - peopleCount}`);
+          // The bots carry on by themselves when it is a bot's turn (or an auction is open).
+          const saved = (await savedGame(page))!;
+          const turn = saved.players[saved.currentPlayerIndex]!;
+          if (turn.bot || saved.turn.stage.type === "auction") watchBots = { snapshot: JSON.stringify(saved), since: Date.now() };
+        }
       }
     }
     await sleep(120);
@@ -408,7 +462,12 @@ async function main(): Promise<void> {
   const final = (await savedGame(page)) ?? state;
   await page.screenshot("end");
   log(`  played ${final.turn.number} turns; ${[...doing].map(([k, n]) => `${k} ${n}`).join(", ")}`);
-  if (final.turn.number < 5 && final.status === "playing") problem(`Only ${final.turn.number} turns in ${seconds} s: the game is too slow or not moving`);
+  if (options.bots && final.status === "playing" && !final.players.some((p) => p.bot && (p.position !== 0 || p.cash !== final.settings.startingCash))) {
+    problem("The bots never played: none of them moved or spent anything");
+  }
+  // Bots take a person's time over each move, so a game with them has fewer turns in the same time.
+  const fewest = options.bots ? 3 : 5;
+  if (final.turn.number < fewest && final.status === "playing") problem(`Only ${final.turn.number} turns in ${seconds} s: the game is too slow or not moving`);
   if (final.status === "finished") {
     const shown = await page.evaluate<boolean>(`/winner|results|won/i.test(document.body.innerText)`);
     if (!shown) problem("The game finished but the page doesn't say who won");

@@ -61,6 +61,8 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const { me, act, leaveGame, endCelebration, looking, lookAt } = game;
   // Whether this screen plays the player whose turn it is (on one screen, always).
   const myTurn = actsAs(me, getCurrentPlayer(state).id);
+  // A bot plays by itself: on a screen shared by several people nobody answers its offers, and its turn is only waited for.
+  const isBot = (playerId: PlayerId | undefined) => state.players.find((p) => p.id === playerId)?.bot === true;
   const available = myTurn ? game.available : [];
   // Once the game is won the results take the board's place, until "Look at the board".
   const [lookingAtBoard, setLookingAtBoard] = useState(false);
@@ -134,7 +136,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   if (sheet?.kind === "trade" && seenTrades !== tradeNews) setSeenTrades(tradeNews);
   // Online, the phone buzzes when the game waits for this player; and the screen stays on while it plays.
   const [vibration, setVibration] = useState(vibrationOn);
-  useBuzzWhen(phone && me !== null && myTurn && !busy && state.status === "playing", YOUR_TURN_BUZZ);
+  useBuzzWhen(phone && me !== null && game.seed === null && myTurn && !busy && state.status === "playing", YOUR_TURN_BUZZ);
   useScreenAwake(phone && state.status === "playing");
   // A phone has no End turn: once the player's turn has nothing left to do, it passes by itself after a moment.
   // It waits while they look at a card or a sheet (to build or trade first) and while they owe (End turn waits for the debt).
@@ -173,7 +175,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   // A new or changed offer pops up for the player who must answer, once nothing else is in the way.
   useEffect(() => {
     // Only for the player who must answer it.
-    const offer = boardClear ? nextPopup(offersToAnswer(me, state.offers), poppedUpTo) : undefined;
+    const offer = boardClear ? nextPopup(offersToAnswer(me, state.offers).filter((o) => !isBot(o.to)), poppedUpTo) : undefined;
     if (offer) showOffer(offer.id);
   }, [boardClear, me, state.offers, poppedUpTo, showOffer]);
 
@@ -242,7 +244,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         onBlocked={onBlocked}
         nudge={nudge}
         onShowResults={() => setLookingAtBoard(false)}
-        waiting={myTurn ? null : waitingLine(view, me)}
+        waiting={myTurn && !isBot(current?.id) ? null : waitingLine(view, me)}
         offline={game.connections !== undefined && !connected}
         phone={phone}
       />
@@ -377,7 +379,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const players = (
     <PlayerPanel
       view={view}
-      trade={myTurn ? { enabled: canTrade, onOpen: openBuilder } : undefined}
+      trade={myTurn && !isBot(current?.id) ? { enabled: canTrade, onOpen: openBuilder } : undefined}
       nudge={nudge}
       connections={game.connections}
       me={me}
