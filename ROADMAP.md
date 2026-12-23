@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 23 December 2026.* **78 of 119 steps done.**
+*Updated 23 December 2026.* **79 of 119 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
