@@ -3,6 +3,7 @@
  * local game (`useLocalGame`) and the online game (`useOnlineGame`) both give
  * it, so the same screens play both.
  */
+import type { CallControl } from "../panels/CallBar.js";
 import type { ChatMessage, DiceRoll, GameAction, GameState, PlayerId, TurnActionType } from "@game/shared";
 import type { LogEntry } from "./log.js";
 import type { Message } from "./playMove.js";
@@ -84,6 +85,8 @@ export interface ChatView {
   send: (text: string) => Promise<string | null>;
   /** Send a voice message: resolves to why the server refused it, or null. */
   sendVoice: (clip: { audio: ArrayBuffer; mime: string; ms: number }) => Promise<string | null>;
+  /** The room's live chat (left out in tests that don't need it). */
+  call?: CallControl;
 }
 
 /** Online: whose connection is lost, and how long the server waits for them (SPEC.md Part 2, C2). */

@@ -58,8 +58,8 @@ Open http://localhost:3001. http://localhost:3001/health answers
 Durable Object). Both go live together, so their versions always match.
 
 **Until the public launch, `main` deploys by itself**, so merging a pull request
-updates the live game. Don't merge during a game: the server restarts (SPEC.md
-Part 2, E). Cloudflare does it (Workers Builds). Once, in the Cloudflare dashboard:
+updates the live game. Better not merge during a game: the server restarts, and
+the games stop for some seconds (SPEC.md Part 2, E). Cloudflare does it (Workers Builds). Once, in the Cloudflare dashboard:
 
 1. Workers & Pages → Create → import the repository `Komn-Labs/monopoly-game`:
 
@@ -80,7 +80,12 @@ Part 2, E). Cloudflare does it (Workers Builds). Once, in the Cloudflare dashboa
    `spinit.komnlabs.com`. The `workers.dev` address is off (`wrangler.jsonc`).
 4. The domain `komnlabs.com` → SSL/TLS → Edge Certificates → turn on **Always Use
    HTTPS**: browsers allow no microphone (voice messages) on a plain `http` page.
-5. Open https://spinit.komnlabs.com/health, then play a game in two browsers.
+5. For live chat: Cloudflare dashboard → Realtime → TURN Server → create a key, then
+   add its ID and its secret (shown only once) to the Worker as **Secrets**,
+   `TURN_KEY_ID` and `TURN_KEY_SECRET` (Settings → Variables and Secrets, or
+   `npx wrangler secret put TURN_KEY_ID`). Without them public rooms have no live
+   chat, and in private rooms some players can't connect (SPEC.md Part 2, C3).
+6. Open https://spinit.komnlabs.com/health, then play a game in two browsers.
 
 If Cloudflare refuses the repository because another account uses it (the old
 Pages project is still linked to it): deploy by hand as below, try the game there,

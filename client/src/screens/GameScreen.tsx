@@ -17,12 +17,12 @@ import { ActionBar } from "../game/ActionBar.js";
 import { AUCTION_MS, CARD_MS } from "../game/usePlayback.js";
 import type { GamePlaying } from "../game/gamePlaying.js";
 import { OffersPanel } from "../panels/OffersPanel.js";
+import { CallMark } from "../panels/CallBar.js";
 import { ChatPanel } from "../panels/ChatPanel.js";
 import { PlayerPanel } from "../panels/PlayerPanel.js";
 import { PropertiesPanel } from "../panels/PropertiesPanel.js";
 import { useNewFullSets } from "../game/useNewFullSets.js";
 import { setSoundOn, soundOn, wakeSound } from "../game/sound.js";
-import { voicePlayer } from "../game/voicePlayer.js";
 import { useServerConnected } from "../socket.js";
 import { actsAs, offersToAnswer } from "../game/viewer.js";
 import { questionFor, type Asked } from "../game/questions.js";
@@ -371,7 +371,6 @@ export function GameScreen({ game }: { game: GamePlaying }) {
       sound={sound}
       onSound={() => {
         setSoundOn(!sound);
-        if (sound) voicePlayer.clear();
         setSound(!sound);
       }}
       onAsk={setAsked}
@@ -410,6 +409,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
             <button type="button" className="phone-round" aria-label="Chat" onClick={() => setSheet({ kind: "chat" })}>
               <PhoneIcon name="chat" />
               {chatCount !== seenChat && <span className="phone-dot" role="img" aria-label="New messages" />}
+              <CallMark call={game.chat.call} />
             </button>
           ) : (
             <span className="phone-round phone-round--empty" aria-hidden />

@@ -251,11 +251,16 @@ With these two changes the game has no secrets to hide.
 
 ### What the server keeps
 
-Only for running rooms, in memory, deleted when the room closes:
+Only for open rooms, in memory and saved in the server's storage, deleted when
+the room closes:
 
-- room code, player nicknames and seats,
-- game settings and game version,
-- the list of moves with their random values.
+- room code, player nicknames, seats and their secret tokens,
+- the house rules, and how the game began,
+- the list of moves with their random values,
+- the last 50 chat messages. Voice recordings are in memory only.
+
+A room whose players all disappear closes after 10 minutes. If the server has
+gone to sleep before that, it is deleted when the server next starts.
 
 No accounts and no game history. A player who refreshes gets the list and
 replays it. Saved history and other extras may come later as a paid **plus
@@ -263,14 +268,24 @@ plan**; that is not part of this spec.
 
 ### If the server restarts
 
-The free server can restart at any time and then forgets everything. So each
-browser also keeps its room's moves (proposed). After a restart, players
-reconnect with the room code, one browser sends the moves back, and the others
-check that they match their own copy. If they don't match, the game ends.
-**Built in 6.5:** each browser sends its copy; the server compares them (it
-only compares, it runs no rules), keeps the longest list when one copy just
-lacks the last moves, and ends the game if two differ. Open: a browser could
-send made-up moves when it is the first back (see ROADMAP 6.5).
+The server restarts with every deployment, and Cloudflare may restart it at any
+time. **Built in 9.7:** it opens the saved rooms again, with everyone away, and
+the pages come back to their seats by themselves:
+
+- A room not yet started keeps a seat for 3 minutes (30 s after an ordinary lost
+  connection), as a new version of the game asks players to reload first.
+- The turn clock of a game starts when the first player is back.
+- Older voice messages have lost their sound.
+- Coming back needs the page: its tab keeps the seat's token, also over a reload.
+  A closed tab has lost it (as before).
+- A game goes on under the new version's rules: its moves are played again from
+  the start. A change to the rules can so change it, or end it.
+
+**If something couldn't be saved** (D, the limits), the game goes on in memory, and
+the browsers' own copies are the way back, as before 9.7 (6.5): a browser that has
+more moves than the server sends its copy; the server keeps the longest list when
+one copy just lacks the last moves, and ends the game if two differ. With
+`MOVE_KEY` only copies this server made are accepted (6.9).
 
 All players in a room must have the same game version; an older page is asked
 to reload.
@@ -408,6 +423,33 @@ who may speak for a bot. The plan is in docs/BOTS.md, section 8.
   idle person. Bots alone never kick: a person playing only against bots has the
   whole 90 s.
 
+## C3. Live chat (built 24 December 2026, step 8.9)
+
+Players in a room can talk to each other as on a phone call, before and during
+the game: **Join live chat** in the chat, then **Mute** and **Leave call**. Voice
+messages stay for everyone else.
+
+- **Players only.** A watcher sees who is in it, but can't join or hear it. Bots
+  are never in it.
+- **The voices never go through our server.** Each browser sends its voice to
+  every other one in the call (WebRTC; at most five others). The server says who
+  is in it (`call:members`) and passes on how two browsers can reach each other
+  (`call:signal`), only between two in the same call. Nothing of it is saved.
+- **The microphone** is on only from Join until Leave call, leaving the room or
+  closing the page. A reload ends the call for that player. After a lost
+  connection or a server restart the page joins again by itself, still muted if
+  it was.
+- **The relay** (Cloudflare Realtime TURN) carries the voices of browsers that
+  can't connect directly. The server asks Cloudflare for a name and password that
+  work for 12 hours, and gives the same one out for an hour (`server/src/relay.ts`).
+- **Public rooms use only the relay.** Browsers that connect directly can see each
+  other's internet address: fine between friends in a private room, not between
+  strangers. Without the relay a public room has no live chat.
+- **Cost** (official pages, 24 December 2026): 1,000 GB a month are free, then
+  $0.05 per GB, for what the relay sends out. A voice is at most 32 kbit/s, so a
+  call of four with everything through the relay is roughly 0.3 GB an hour.
+  Removing the key from the Worker turns the relay off.
+
 ## D. Hosting (decided 24 December 2026; before that Cloudflare Pages and Render, issue #63)
 
 **The page and the server are one Cloudflare Worker**, on the free plan, at one
@@ -432,11 +474,10 @@ one file, `worker.ts`; the hub, the rooms and the clock are plain TypeScript.
   `shared/src/wire.ts` says how messages travel, `server/src/hub.ts` and
   `client/src/connection.ts` are the two ends. A ping every 25 s finds lost
   connections, and keeps the object awake while anyone is connected.
-- **It forgets everything** when we deploy, when Cloudflare restarts it, or a
-  minute or two after the last player disconnects. Started games come back from
-  the players' browsers (C, "If the server restarts"); rooms not yet started are
-  lost. The object can store data for good: saving the rooms there is the next
-  step (proposed).
+- **Its memory is cleared** when we deploy, when Cloudflare restarts it, or a
+  minute or two after the last player disconnects. The rooms are saved in its own
+  storage, each change before anyone hears of it (`server/src/saving.ts`), and are
+  there again when it next starts (C, "If the server restarts").
 - **Where it runs:** one place, asked to be in Western Europe (`locationHint: "weur"`),
   a middle point for players worldwide, as on Render. It is placed when it is first
   made and doesn't move afterwards.
@@ -457,6 +498,8 @@ trusted as they are (as in development).
 | Time running | 13,000 GB-s a day | One object awake all day uses about 11,060 |
 | Requests | 100,000 a day | Connections and messages to the server. Cloudflare counts 20 messages as one when billing; whether the free limit does isn't said |
 | Memory | 128 MB for the object | Shared by all rooms, so at most 100 are open (`MAX_ROOMS`) and 16 MB of recordings kept (`MAX_KEPT_SOUND_BYTES`). A room takes about 0.5 MB after 2,000 moves in Node; **not measured** on Cloudflare |
+| Rows written | 100,000 a day | **Past this the server can't start until the next day**, so saving stops at 80,000 (`MAX_ROWS_A_DAY`); games then go on without it. A move, a message or a change to a room is one row (measured), so about 80 games of 900 moves |
+| Storage | 5 GB | All saved rooms are read into memory at every start, so at most 15 MB is saved, 2 MB a room (`MAX_SAVED`): rooms that don't fit in memory would stop every start. Full, it loads in Node with 100 MB |
 | Builds | 3,000 minutes a month | |
 
 Past a daily limit online play fails until 00:00 UTC; the page and one-screen
@@ -476,9 +519,9 @@ measured**. Do a load test before inviting the public (proposed). Then, when
 moves are slow, the object restarts under load, or a daily limit comes close
 (proposed):
 
-- **One object per room**, so each has memory of its own. Rooms must be saved in
-  the object's storage first, as such objects have to sleep between moves to stay
-  within the free running time.
+- **One object per room**, so each has memory of its own. Such objects have to
+  sleep between moves to stay within the free running time; the rooms being saved
+  (9.7) is what makes that possible.
 - **Cloudflare's paid plan** raises the daily limits (price not checked).
 
 ## E. Testing and releasing (plan)
@@ -498,9 +541,8 @@ game.** Cloudflare builds and deploys `main` by itself (README, Deploying), whic
 is simplest while only we and friends play. What it costs:
 
 - If `shared/` changed, pages already open are asked to reload.
-- The server restarts, so online games are interrupted. They come back from the
-  players' browsers (6.5), but a change to the rules or saved data may end them.
-  Rooms not yet started are lost. Don't merge during a game.
+- The server restarts, so online games stop for some seconds. Rooms and games come
+  back (C), but a change to the rules may end a game. Better not merge during one.
 
 **From the public launch:** merging does **not** update the live game. A
 developer releases by hand (proposed: a "Release" button in GitHub Actions, with

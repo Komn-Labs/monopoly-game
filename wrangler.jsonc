@@ -23,7 +23,7 @@
   "durable_objects": {
     "bindings": [{ "name": "GAME_SERVER", "class_name": "GameServerObject" }]
   },
-  // The free plan has only the SQLite kind (nothing is stored in it yet).
+  // The free plan has only the SQLite kind (the open rooms are saved in it).
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameServerObject"] }],
   "observability": { "enabled": true }
 }

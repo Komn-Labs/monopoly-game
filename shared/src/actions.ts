@@ -320,6 +320,9 @@ export type ActionResult =
   | { ok: true; state: GameState; events: GameEvent[] }
   | { ok: false; code: RejectionCode; reason: string };
 
+/** A player's id is a short text: anything longer names nobody. */
+const isId = (value: unknown): value is PlayerId => typeof value === "string" && value.length <= 100;
+
 /** Whether `value` looks like a trade side: whole numbers, and tiles that are on the board. */
 function isTradeSide(value: unknown): value is TradeSide {
   if (typeof value !== "object" || value === null) return false;
@@ -348,12 +351,12 @@ export function isGameAction(value: unknown): value is GameAction {
   if (type === "bid") return typeof amount === "number" && Number.isSafeInteger(amount);
   if (type === "removePlayer") {
     const { playerId, reason } = value as { playerId?: unknown; reason?: unknown };
-    return typeof playerId === "string" && (REMOVAL_REASONS as readonly unknown[]).includes(reason);
+    return isId(playerId) && (REMOVAL_REASONS as readonly unknown[]).includes(reason);
   }
-  if (type === "openKick") return typeof (value as { playerId?: unknown }).playerId === "string";
+  if (type === "openKick") return isId((value as { playerId?: unknown }).playerId);
   if (type === "offerTrade") {
     const { to, give, get } = value as { to?: unknown; give?: unknown; get?: unknown };
-    return typeof to === "string" && isTradeSide(give) && isTradeSide(get);
+    return isId(to) && isTradeSide(give) && isTradeSide(get);
   }
   if (isOfferActionType(type as GameActionType)) {
     const { offerId, give, get } = value as { offerId?: unknown; give?: unknown; get?: unknown };
@@ -362,4 +365,38 @@ export function isGameAction(value: unknown): value is GameAction {
   }
   if (!isTileActionType(type as GameActionType)) return true;
   return typeof tileIndex === "number" && Number.isInteger(tileIndex) && tileIndex >= 0 && tileIndex < BOARD_SIZE;
+}
+
+const plainSide = ({ cash, tiles, jailCards }: TradeSide): TradeSide => ({ cash, tiles: [...tiles], jailCards });
+
+/**
+ * The action with only the fields its type has. `isGameAction` lets others
+ * pass, and the server keeps and saves every move: a sender mustn't be able to
+ * fill its memory with them.
+ */
+export function plainAction(action: GameAction): GameAction {
+  switch (action.type) {
+    case "bid":
+      return { type: action.type, amount: action.amount };
+    case "build":
+    case "sellBuilding":
+    case "mortgage":
+    case "unmortgage":
+      return { type: action.type, tileIndex: action.tileIndex };
+    case "offerTrade":
+      return { type: action.type, to: action.to, give: plainSide(action.give), get: plainSide(action.get) };
+    case "counterTrade":
+      return { type: action.type, offerId: action.offerId, give: plainSide(action.give), get: plainSide(action.get) };
+    case "acceptTrade":
+    case "declineTrade":
+    case "cancelTrade":
+      return { type: action.type, offerId: action.offerId };
+    case "removePlayer":
+      return { type: action.type, playerId: action.playerId, reason: action.reason };
+    case "openKick":
+      return { type: action.type, playerId: action.playerId };
+    default:
+      // A new action with fields of its own is a type error here until it has a case.
+      return { type: action.type };
+  }
 }

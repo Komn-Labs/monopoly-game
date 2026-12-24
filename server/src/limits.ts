@@ -26,6 +26,11 @@ export const LIMITS: Readonly<Record<string, Limit>> = {
   "chat:send": { burst: 5, perSecond: 0.5, maxChars: 6_000 },
   // A recording is binary: its size is checked on its own (voice.ts) and by `maxFrame`.
   "chat:voice": { burst: 2, perSecond: 0.1, maxChars: 1_000 },
+  "call:join": { burst: 5, perSecond: 0.2, maxChars: 100 },
+  "call:leave": { burst: 5, perSecond: 0.5, maxChars: 100 },
+  "call:mute": { burst: 10, perSecond: 1, maxChars: 100 },
+  // One who joins sends each of the others an offer and a few lists of candidates.
+  "call:signal": { burst: 60, perSecond: 10, maxChars: 20_000 },
   "clock:extend": { burst: 3, perSecond: 0.2, maxChars: 100 },
   "room:create": { burst: 3, perSecond: 0.05, maxChars: 1_000 },
   "room:join": { burst: 5, perSecond: 0.5, maxChars: 1_000 },

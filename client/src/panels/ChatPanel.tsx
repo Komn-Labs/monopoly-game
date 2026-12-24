@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { MAX_CHAT_LENGTH, type ChatMessage, type PlayerId, type VoiceClip } from "@game/shared";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { MAX_CHAT_LENGTH, MAX_VOICE_MS, type ChatMessage, type PlayerId, type VoiceClip } from "@game/shared";
 import { PlayerPortrait, PlayerToken } from "../board/PlayerToken.js";
 import type { ChatView } from "../game/gamePlaying.js";
+import { canCall } from "../game/liveCall.js";
 import { canRecord, formatDuration, useVoiceRecorder } from "../game/voiceRecorder.js";
 import { voicePlayer } from "../game/voicePlayer.js";
 import type { Look } from "../themes/look.js";
 import { useLook } from "../themes/ThemeRoot.js";
+import { CallBar, useInCall } from "./CallBar.js";
 
 interface ChatPanelProps {
   chat: ChatView;
@@ -34,8 +36,9 @@ export function ChatPanel({ chat, colorOf, drawn = false, title }: ChatPanelProp
   const recorder = useVoiceRecorder((clip) => {
     void chat.sendVoice(clip).then(setVoiceProblem);
   });
-  const microphone = useMemo(canRecord, []);
-  // Others' messages wait while this player records, or the microphone would pick them up.
+  // In the live chat the microphone is in use: everyone there hears this player anyway.
+  const microphone = useMemo(canRecord, []) && !useInCall(chat.call);
+  // Voice messages are quiet while this player records, or the microphone would pick them up.
   useEffect(() => (recorder.recording ? voicePlayer.hold() : undefined), [recorder.recording]);
 
   // The newest message stays in view. Only the list scrolls: in the waiting room on a
@@ -70,13 +73,15 @@ export function ChatPanel({ chat, colorOf, drawn = false, title }: ChatPanelProp
           <Line key={`${message.at}-${message.id}`} message={message} mine={message.from === chat.me} color={colorOf(message.from)} piece={drawn} portrait={title ? look : null} />
         ))}
       </ol>
-      <NowPlaying />
+      {chat.call && <CallBar call={chat.call} me={chat.me} colorOf={colorOf} canJoin={!chat.readOnly && !recorder.recording && canCall()} />}
       {chat.readOnly ? (
         <p className="chat__empty">You are watching: you can read the chat but not write in it.</p>
       ) : recorder.recording ? (
         <div className="chat__recording" role="status">
           <span className="chat__rec-dot" aria-hidden />
-          <span>Recording {formatDuration(recorder.elapsedMs)}</span>
+          <span>
+            Recording {formatDuration(recorder.elapsedMs)} / {formatDuration(MAX_VOICE_MS)}
+          </span>
           <button type="button" className="chat__send" onClick={recorder.stop}>
             Send
           </button>
@@ -126,22 +131,6 @@ export function ChatPanel({ chat, colorOf, drawn = false, title }: ChatPanelProp
         </p>
       )}
     </section>
-  );
-}
-
-/** Whose voice message is playing by itself, with a way to stop it. */
-function NowPlaying() {
-  const playing = useSyncExternalStore(voicePlayer.subscribe, voicePlayer.status, () => null);
-  if (!playing) return null;
-  return (
-    <div className="chat__playing">
-      <span className="chat__playing-name">{playing.blocked ? `🔈 Click anywhere to hear ${playing.name}` : `🔊 ${playing.name} is speaking`}</span>
-      {!playing.blocked && (
-        <button type="button" className="chat__cancel" onClick={voicePlayer.skip}>
-          Stop
-        </button>
-      )}
-    </div>
   );
 }
 
@@ -202,7 +191,7 @@ function Voice({ clip }: { clip: VoiceClip }) {
     setUrl(made);
     return () => URL.revokeObjectURL(made);
   }, [clip.audio, clip.mime]);
-  // Played by hand: the ones that play by themselves wait until it ends.
+  // One voice at a time: starting this one pauses any other.
   const release = useRef<(() => void) | null>(null);
   const letGo = () => {
     release.current?.();
@@ -219,8 +208,9 @@ function Voice({ clip }: { clip: VoiceClip }) {
         preload="metadata"
         src={url}
         aria-label={`Voice message, ${formatDuration(clip.ms)}`}
-        onPlay={() => {
-          release.current ??= voicePlayer.hold();
+        onPlay={(event) => {
+          const element = event.currentTarget;
+          release.current ??= voicePlayer.started(() => element.pause());
         }}
         onPause={letGo}
         onEnded={letGo}

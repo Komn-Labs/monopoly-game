@@ -61,6 +61,40 @@ export interface ChatMessage {
   at: number;
 }
 
+/** Someone in the room's live chat (SPEC.md Part 2, C3). */
+export interface CallMember {
+  id: PlayerId;
+  name: string;
+  /** Goes up with every join, so a player who joins again is a new connection. Of two browsers, the one that joined last calls the other. */
+  session: number;
+  muted: boolean;
+}
+
+/** One way to reach a browser, as WebRTC describes it. */
+export interface CallCandidate {
+  candidate: string;
+  sdpMid: string | null;
+  sdpMLineIndex: number | null;
+}
+
+/** What two browsers in the live chat tell each other, through the server, to connect directly. */
+export type CallSignal = { description: { type: "offer" | "answer"; sdp: string } } | { candidates: CallCandidate[] };
+
+/** A server that helps browsers connect (as RTCPeerConnection takes it): one that tells them their address, or, with a password, a relay. */
+export interface IceServer {
+  urls: string[];
+  username?: string;
+  credential?: string;
+}
+
+/** What a browser needs to talk in the live chat. */
+export interface CallJoined {
+  session: number;
+  iceServers: IceServer[];
+  /** A public room: voices go only through the relay, so strangers don't see each other's internet address. */
+  relayOnly: boolean;
+}
+
 /** A room as everyone in it (players and watchers) sees it: the host's choices and the seats. */
 export interface Room {
   /** Letters only: four for a public room ("KXBW"), six for a private one. */
@@ -272,10 +306,11 @@ export interface ClientToServerEvents {
   "room:watch": (request: { code: string }, reply: ReplyTo<Watching>) => void;
   /**
    * Come back to your seat after a refresh or a lost connection, with the
-   * secret token from `Joined`. Refused with `not-found` after a server
-   * restart: then send `room:restore`.
+   * secret token from `Joined`. `moves` is how many moves of the game the
+   * browser has. Refused with `not-found` if the server lost the room, or some
+   * of those moves, in a restart: then send `room:restore`.
    */
-  "room:rejoin": (request: { code: string; token: string }, reply: ReplyTo<Rejoined>) => void;
+  "room:rejoin": (request: { code: string; token: string; moves?: number }, reply: ReplyTo<Rejoined>) => void;
   /**
    * After a server restart: open the room again from this browser's copy, or,
    * if another browser already did, take your seat in it. Refused with
@@ -298,6 +333,13 @@ export interface ClientToServerEvents {
    * and `ms` is a whole number of at most MAX_VOICE_MS.
    */
   "chat:voice": (request: { audio: ArrayBuffer | Uint8Array; mime: string; ms: number }, reply: ReplyTo) => void;
+  /** Join the room's live chat, or join it again after a lost connection. Players only. Everyone gets `call:members`. */
+  "call:join": (request: { muted: boolean }, reply: ReplyTo<CallJoined>) => void;
+  /** Leave the live chat. Leaving the room or losing the connection does it too. */
+  "call:leave": () => void;
+  "call:mute": (request: { muted: boolean }) => void;
+  /** Tell one browser in the live chat (by its session) how to connect to this one. */
+  "call:signal": (request: { to: number; signal: CallSignal }) => void;
   /** Give the player whose connection is lost the extra minute (only another player, when `ClockView.canExtend`). */
   "clock:extend": (reply: ReplyTo) => void;
   /** Give up your seat, or stop watching. During a game the server takes you out of it ("left"). */
@@ -360,6 +402,10 @@ export interface ServerToClientEvents {
   "chat:message": (message: ChatMessage) => void;
   /** The room's latest messages, sent to a player or watcher who has just arrived or come back (they replace what it had). */
   "chat:history": (messages: ChatMessage[]) => void;
+  /** Who is in the live chat now; also sent to a player or watcher who arrives while someone is. */
+  "call:members": (members: CallMember[]) => void;
+  /** From another browser in the live chat (by its session), for this one. */
+  "call:signal": (message: { from: number; signal: CallSignal }) => void;
   /** The host started the game. */
   "game:started": (start: GameStart) => void;
   /** The next move, in order. */

@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, microphoneProblem, pickRecordingType } from "./voiceRecorder.js";
+import { MAX_VOICE_BYTES, MAX_VOICE_MS } from "@game/shared";
+import { VOICE_BITS_PER_SECOND, formatDuration, microphoneProblem, pickRecordingType } from "./voiceRecorder.js";
 
 describe("recording a voice message", () => {
   it("picks the first kind the browser can record, or none", () => {
     expect(pickRecordingType(() => true)).toBe("audio/webm;codecs=opus");
     expect(pickRecordingType((kind) => kind === "audio/mp4")).toBe("audio/mp4");
     expect(pickRecordingType(() => false)).toBeUndefined();
+  });
+
+  it("keeps the longest recording well under the size the server takes", () => {
+    const bytes = (VOICE_BITS_PER_SECOND / 8) * ((MAX_VOICE_MS + 1000) / 1000);
+    expect(bytes).toBeLessThan(MAX_VOICE_BYTES / 2);
   });
 
   it("shows how long it has run as minutes and seconds", () => {

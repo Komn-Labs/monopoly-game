@@ -1,13 +1,14 @@
 /**
- * The Worker check: `npm run check:worker` (about 20 s).
+ * The Worker check: `npm run check:worker` (about 30 s).
  *
  * Runs the game as it goes live, the built page and server in Cloudflare's own
  * runtime on this computer, and talks to it over real WebSockets with the
  * page's own connection. The tests in server/ cover the game server itself, in
  * memory; this covers what only the real thing shows: which addresses give the
  * page and which the server, the game version in both, old pages and other
- * websites refused, a voice message whole at the other end, and a game brought
- * back after the server restarts.
+ * websites refused, a voice message whole at the other end, and rooms and a
+ * game still there after the server restarts, or brought back by a browser when
+ * they weren't saved.
  * Exits with 1 if anything is wrong.
  */
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -15,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Connection } from "../client/src/connection.js";
 import { MAX_VOICE_BYTES, OLD_VERSION, SOCKET_PATH, type ChatMessage, type GameStart, type Move } from "../shared/src/index.js";
-import { buildGame, startGame, stop, stopAll, waitFor } from "./browserTools.js";
+import { buildGame, forgetSaved, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { gameVersion } from "./gameVersion.js";
 
 const root = resolve(import.meta.dirname, "..");
@@ -65,7 +66,7 @@ const upgradeFrom = async (origin: string): Promise<number> => {
 async function main(): Promise<void> {
   console.log("Building the game and starting it…");
   await buildGame(root, scratch);
-  const game = await startGame(root, scratch, PORT);
+  let game = await startGame(root, scratch, PORT);
   const version = gameVersion();
 
   const health = (await (await fetch(`${site}/health`, { headers: AS_A_BROWSER })).json()) as { ok: boolean; version: string };
@@ -110,12 +111,30 @@ async function main(): Promise<void> {
   await waitFor("Ben to get Ana's move", async () => moves.length === 1);
   check("a move reaches the other player, signed", typeof moves[0]!.sig === "string" && moves[0]!.playerId === created.seatId, moves[0]);
 
-  console.log("Restarting the server, which forgets every room…");
-  const backup = { room: joined.room, seatId: joined.seatId, token: joined.token, game: { start: await start, moves } };
-  stop(game);
-  await waitFor("the connections to drop", async () => !ana.connected && !ben.connected);
-  await startGame(root, scratch, PORT);
-  await waitFor("the connections to return by themselves", async () => ana.connected && ben.connected);
+  const cy = open(version);
+  const waiting = accepted(await cy.emitWithAck("room:create", { name: "Cy", maxPlayers: 4, visibility: "public" }));
+  accepted(await cy.emitWithAck("room:settings", { settings: { startingCash: 2000 } }));
+
+  const restart = async (between = () => {}): Promise<void> => {
+    stop(game);
+    await waitFor("the connections to drop", async () => ![ana, ben, cy].some((one) => one.connected));
+    between();
+    game = await startGame(root, scratch, PORT);
+    await waitFor("the connections to return by themselves", async () => [ana, ben, cy].every((one) => one.connected));
+  };
+
+  console.log("Restarting the server…");
+  await restart();
+  const cyBack = await cy.emitWithAck("room:rejoin", { code: waiting.room.code, token: waiting.token, moves: 0 });
+  check("a room whose game hasn't started is still there", cyBack.ok && cyBack.room.settings.startingCash === 2000 && !cyBack.room.started, cyBack);
+  const benBack = await ben.emitWithAck("room:rejoin", { code, token: joined.token, moves: 1 });
+  check("a game is still there, with its move", benBack.ok && JSON.stringify(benBack.game?.moves) === JSON.stringify(moves), benBack);
+  const anaBack = await ana.emitWithAck("room:rejoin", { code, token: created.token, moves: 1 });
+  check("and both players are back in it", anaBack.ok && anaBack.room.away.length === 0, anaBack);
+
+  console.log("Restarting it with nothing saved…");
+  const backup = { room: joined.room, seatId: joined.seatId, token: joined.token, game: { start: await start, moves: moves.slice(0, 1) } };
+  await restart(() => forgetSaved(scratch));
   const rejoined = await ben.emitWithAck("room:rejoin", { code, token: joined.token });
   check("the server has forgotten the room", !rejoined.ok && rejoined.error.code === "not-found", rejoined);
   const forged = await ana.emitWithAck("room:restore", { ...backup, seatId: created.seatId });

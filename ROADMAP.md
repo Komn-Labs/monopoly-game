@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 24 December 2026.* **85 of 121 steps done.**
+*Updated 24 December 2026.* **86 of 123 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -203,7 +203,7 @@ How we get from today's board demo to a finished online multiplayer game.
   screen with Try again; a lost connection during a game or in the waiting
   room a banner (the seat is kept). A player taken out of the game is told
   why, and can watch on or leave. A crash anywhere shows a page with Reload.
-- 🎨 **Phase 8, Polish**: 6 of 8. **8.0** done (tokens and tile icons).
+- 🎨 **Phase 8, Polish**: 6 of 9. **8.0** done (tokens and tile icons).
   **8.2** done (taken before 8.1, which waits for the game's name): money
   flies from the payer to the receiver, and a tile shows when it is bought,
   built on, sold from, mortgaged or drawn from. **8.7** done: the dice roll
@@ -244,11 +244,12 @@ How we get from today's board demo to a finished online multiplayer game.
   shows the picked theme's board in 3D, with the players' characters standing under it
   and moving at random. **Next: the rest of 11.7
   (message pages and the one-screen setup page).**
-- 🚀 **Phase 9, Launch**: 3 of 6. **9.1** and **9.2** done early (before Phase
+- 🚀 **Phase 9, Launch**: 4 of 7. **9.1** and **9.2** done early (before Phase
   8): the page on Cloudflare Pages, the server on Render. **9.6** (added 24
   December 2026) done: the page and the server are one Cloudflare Worker, with
   the rooms in a Durable Object and plain WebSockets in place of Socket.IO
-  (SPEC.md Part 2, D). **9.3** is nearly done: the game is live at
+  (SPEC.md Part 2, D). **9.7** (added the same day) done: open rooms are saved, so
+  they survive a restart, also before their game starts. **9.3** is nearly done: the game is live at
   https://spinit.komnlabs.com since 24 December 2026; a game on two real devices, a
   spoken message and a deploy during a game are still to check.
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
@@ -360,8 +361,8 @@ with Play again, Change players and Look at the board.
 | 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
 | 7 | Lobby and room screens | M | 6 / 6 ✅ | Join a game from a link |
-| 8 | Polish | M | 6 / 8 | Looks and feels finished |
-| 9 | Launch | S | 3 / 6 | Live on the internet |
+| 8 | Polish | M | 6 / 9 | Looks and feels finished |
+| 9 | Launch | S | 4 / 7 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 | 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
 | 12 | Computer players (bots) | L | 8 / 9 | Bots fill rooms and play like people |
@@ -1684,9 +1685,12 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     - **Screen:** `ChatPanel` in a column to the left of the board (also in
       the waiting room); text is shown as plain text, never as markup. A
       microphone button records (Send or Cancel, stops itself at 30 s);
-      received voice messages play with an audio control, and since 18 December
-      2026 also by themselves for everyone but the sender (`voicePlayer.ts`):
-      one at a time, only as they arrive, not with the sound off.
+      received voice messages play with an audio control, only when the player
+      presses play (from 18 to 24 December 2026 they played by themselves; the
+      owner took that out). One voice at a time (`voicePlayer.ts`): starting
+      one pauses any other, and recording pauses them all. The page records at
+      48 kbit/s: at a browser's own 128 a full 30 s was over 400 KB, and the
+      server dropped it.
   - Achieve: messages reach everyone in the room. ✓ socket tests: players
     and watchers get each message, newcomers get the history, a watcher or
     stranger can't send, bad text is refused, bad recordings are refused;
@@ -2066,6 +2070,16 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     theme in use" part of 13.7; making the sheets smaller stays there.
   - Achieve: on a slowed network every card shows with its frame at once
     ✓, and a blocked picture stops nobody from playing ✓.
+- [ ] **8.9 Live chat** · M *(added 24 December 2026, at the owner's request)*
+  - Build: players in a room talk to each other at once, as on a phone call: Join
+    live chat, Mute, Leave call, and a light on who is speaking. Players only.
+  - How: SPEC.md Part 2, C3. `client/src/game/liveCall.ts` holds the call,
+    `panels/CallBar.tsx` shows it, `server/src/calls.ts` knows who is in it and
+    `server/src/relay.ts` gets the relay's password.
+  - Achieve: ✓ `check:online`: two real tabs hear each other, and a player is back
+    in the call after a lost network and after a server restart. Still to do on the
+    live site, once the relay's key is there: a call in a public room, and one
+    between a phone on mobile data and a computer.
 
 **Phase done when:**
 - [ ] People who try it understand the game without explanation.
@@ -2140,9 +2154,19 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     another site refused, the largest voice message, a restart); `npm run
     check:online` plays it in real browsers and restarts the server mid-game: the
     page brings the game back by itself.
-  - Next (proposed): save the rooms in the object's storage, so rooms not yet
-    started, and games whose players all closed the page, survive a restart; then
-    measure how many rooms 128 MB holds.
+- [x] **9.7 Rooms are saved** (added 24 December 2026, at the owner's request)
+  - Build: open rooms and their games survive a deployment or any other restart
+    of the server, also before the game starts. No changes to the screens.
+  - How, as built: docs/ARCHITECTURE.md, "Rooms are saved"; what players notice:
+    SPEC.md Part 2, C, "If the server restarts". Past Cloudflare's daily limit of
+    written rows the server couldn't start at all, so saving stops well before it
+    (SPEC.md Part 2, D) and the browsers' copies (6.5) stay as the way back.
+  - Achieve: ✓ a test restarts the server after each thing that can happen to a room
+    and finds the same room; `npm run check:worker` restarts it in Cloudflare's
+    runtime with a waiting room and a game, with the storage kept and deleted; `npm
+    run check:online` does it in a real browser during a game.
+  - Next (proposed): measure how many rooms 128 MB holds. Coming back after closing
+    the tab would need the seat's token kept longer in the browser.
 
 **Phase done when:**
 - [ ] 🚀 Anyone with the link can play a full game online.

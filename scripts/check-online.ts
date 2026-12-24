@@ -6,6 +6,10 @@
  * page, starts the server, and opens three tabs in headless Chrome:
  *   - Ann creates a room and adds three bots; Ben joins it by its link; Ann
  *     starts the game. Ann runs the bots (she is the host).
+ *   - Both join the live chat before the start (Chrome's pretend microphone
+ *     beeps), and each must hear the other, straight from browser to browser.
+ *     Ben must be alone in it once Ann's tab closes, and still be in it after
+ *     his network was away and after the server restarted.
  *   - Both press the buttons a player would, on their own turns. While they
  *     play, the check requires that both screens show the same money for each
  *     player whenever the page is quiet, and that nobody sees a console error.
@@ -17,8 +21,8 @@
  *   - Ben's device loses its network for a moment. His page must say so at once,
  *     not when the silence is noticed, and be back as soon as it returns.
  *   - At the end the server is stopped and started again, which clears its
- *     memory. Ben's page must bring the game back from its own copy, by
- *     itself, and the game must go on from the same move.
+ *     memory. Ben's page must come back to the saved game by itself, and the
+ *     game must go on from the same move.
  * Exits with 1 if anything is wrong.
  *
  * Options:
@@ -179,6 +183,7 @@ async function main(): Promise<void> {
   const game = await startGame(root, scratch, PAGE_PORT);
   start(findChrome(), [
     "--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--window-size=1280,900",
+    "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
     `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${join(scratch, "profile")}`, "about:blank",
   ], root);
   await waitFor("Chrome", reachable(`http://127.0.0.1:${DEBUG_PORT}/json/version`));
@@ -206,12 +211,24 @@ async function main(): Promise<void> {
   const ben = await openTab("Ben");
   await ben.page.send("Page.navigate", { url: `${site}/room/${code}` });
   await waitFor("the invitation", () => ben.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite input")`));
-  await ben.page.evaluate(typeInto(".home__dialog--invite input", "Ben"));
-  await ben.page.evaluate(pressButton("Join the room"));
+  // Two words: one of the bots may be called Ben, and a name in the room is refused.
+  await ben.page.evaluate(typeInto(".home__dialog--invite input", "Ben B"));
+  // The button can be pressed once the page has connected.
+  await waitFor("Ben's Join button", () => ben.page.evaluate<boolean>(pressButton("Join the room")));
   await waitFor("Ben in the room", () => ben.page.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
   const benSees = await ben.page.evaluate<number>(`document.querySelectorAll(".stage__seat:not(.stage__seat--open) .bot-mark").length`);
   if (benSees !== BOTS) problem(`Ben sees ${benSees} bots in the waiting room, expected ${BOTS}`);
   if (await ben.page.evaluate<boolean>(`!!document.querySelector(".stage__add-bot, .stage__remove")`)) problem("Ben, who is not the host, is offered to add or remove a bot");
+
+  // ---- Both join the live chat, and hear each other ----
+  /** Who is in the live chat as this tab shows it, and whether it is in it itself. */
+  const callOf = (tab: Tab) => tab.page.evaluate<{ joined: boolean; people: string }>(
+    `({ joined: !!document.querySelector(".call--in"), people: [...document.querySelectorAll(".call__name")].map((el) => el.textContent).sort().join() })`,
+  );
+  const hears = (tab: Tab, name: string) => tab.page.evaluate<boolean>(`!!document.querySelector('.call__person[data-speaking][data-link="ok"][title^="${name}:"]')`);
+  for (const tab of [ann, ben]) if (!(await tab.page.evaluate<boolean>(pressButton("Join live chat")))) problem(`${tab.name} is offered no live chat`);
+  await waitFor("Ann and Ben to hear each other in the live chat", async () => (await hears(ann, "Ben B")) && (await hears(ben, "Ann")), 15_000).catch((error: Error) => problem(error.message));
+  log("  Ann and Ben hear each other in the live chat");
 
   // ---- Ann starts the game ----
   await waitFor("Ann's Start button", () => ann.page.evaluate<boolean>(`!!document.querySelector(".room__start:not([disabled])")`));
@@ -278,6 +295,8 @@ async function main(): Promise<void> {
     problem("Ben did not become the bot runner after the host's tab closed"),
   );
 
+  await waitFor("Ann to be out of the live chat", async () => (await callOf(ben)).people === "You").catch((error: Error) => problem(error.message));
+
   const watcher = await openTab("Watcher", true);
   await watcher.page.send("Page.navigate", { url: `${site}/room/${code}` });
   await waitFor("the invitation for the watcher", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite .text-button")`));
@@ -293,13 +312,19 @@ async function main(): Promise<void> {
 
   // Ann's own turn waits 30 s for her to come back, then she is taken out of the game: the bots must play on after that too.
   const MOVES_AFTER = 8;
-  log(`Playing on with only Ben and the bots, until the bots have made ${MOVES_AFTER} more moves (at most 120 s)…`);
+  // Usually 45 to 105 s: the wait for Ann, and bots that think for up to 15 s before a move.
+  const LONGEST_S = 200;
+  log(`Playing on with only Ben and the bots, until the bots have made ${MOVES_AFTER} more moves (at most ${LONGEST_S} s)…`);
   const mid = await botMoves(ben);
   const started = Date.now();
-  await play([ben], 120_000, [ben, watcher], async () => (await botMoves(ben)) - mid >= MOVES_AFTER);
+  await play([ben], LONGEST_S * 1000, [ben, watcher], async () => (await botMoves(ben)) - mid >= MOVES_AFTER);
   const after = (await botMoves(ben)) - mid;
   log(`  bot moves after the close: ${after} in ${Math.round((Date.now() - started) / 1000)} s`);
-  if (after < MOVES_AFTER) problem(`After the host's tab closed the bots made only ${after} moves in 120 s: they did not go on playing`);
+  if (after < MOVES_AFTER) {
+    const last = ((await kept(ben))?.game?.moves ?? []).slice(-6).map((move) => JSON.stringify((move as unknown as { action: unknown }).action));
+    const shown = await ben.page.evaluate<string>(`document.querySelector(".action-bar")?.innerText.replace(/\\s+/g, " ").slice(0, 200) ?? ""`);
+    problem(`After the host's tab closed the bots made only ${after} moves in ${LONGEST_S} s: they did not go on playing. The page says "${shown}"; the last moves: ${last.join(" ")}`);
+  }
   const left = await kept(ben);
   const annOut = await ben.page.evaluate<boolean>(`!![...document.querySelectorAll(".players .player--bankrupt .player__name")].find((e) => e.textContent.includes("Ann"))`);
   log(`  Ann ${annOut ? "was taken out of the game by the server's clock" : "is still in the game"}`);
@@ -345,10 +370,12 @@ async function main(): Promise<void> {
   await network(false);
   await waitFor("Ben's page to be back after the network returned", async () => !(await lostBanner()), 5000);
   cutOff = false;
+  const inCall = async () => (await callOf(ben)).joined && (await callOf(ben)).people === "You";
+  await waitFor("Ben to be back in the live chat after the network returned", inCall, 5000).catch((error: Error) => problem(error.message));
   log("  Ben's network went away and came back");
 
-  // ---- The server restarts: Ben's page brings the game back ----
-  log("Restarting the server, which forgets every room…");
+  // ---- The server restarts: Ben's page comes back to the game ----
+  log("Restarting the server…");
   const movesOf = async () => (await kept(ben))?.game?.moves.length ?? 0;
   const [movesBefore, botsBefore] = [await movesOf(), await botMoves(ben)];
   cutOff = true;
@@ -357,6 +384,7 @@ async function main(): Promise<void> {
   await startGame(root, scratch, PAGE_PORT);
   await waitFor("Ben's page to be back in the game", async () => !(await lostBanner()));
   cutOff = false;
+  await waitFor("Ben to be back in the live chat after the server restarted", inCall, 10_000).catch((error: Error) => problem(error.message));
   await play([ben], 60_000, null, async () => (await botMoves(ben)) >= botsBefore + 2);
   const [movesNow, botsNow] = [await movesOf(), await botMoves(ben)];
   log(`  Ben's tab had ${movesBefore} moves before the restart and has ${movesNow} now`);
