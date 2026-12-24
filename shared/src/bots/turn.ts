@@ -56,7 +56,7 @@ export function nextBotMove(
     }
   }
 
-  // A vote to kick the player who isn't playing (online): every bot agrees, after a short pause.
+  // A vote to kick the player who isn't playing (online): every bot agrees once a person has voted, after a short pause.
   if (state.kick) {
     for (const player of state.players) {
       const move = asking(player.id);
