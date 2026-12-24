@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 23 December 2026.* **81 of 119 steps done.**
+*Updated 23 December 2026.* **82 of 119 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -252,7 +252,7 @@ How we get from today's board demo to a finished online multiplayer game.
   Both deploy by themselves from `main` until the public launch (SPEC.md Part 2, E).
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
-- 🤖 **Phase 12, Computer players**: planned 22 December 2026, 6 of 9. Bots
+- 🤖 **Phase 12, Computer players**: planned 22 December 2026, 7 of 9. Bots
   with real first names fill public rooms at natural times, can be added by
   the host or to a local game, and play, trade and chat like people, marked
   with a small robot ([docs/BOTS.md](docs/BOTS.md)). Akindu builds it,
@@ -269,7 +269,9 @@ How we get from today's board demo to a finished online multiplayer game.
   a local game by themselves (`useLocalBots`) and carry a robot mark.
   **12.6** done: the host adds bots in an online room; one person's browser
   (the bot runner) plays for them, and another takes over if it leaves
-  (`npm run check:online`). **Next: 12.7 (public rooms fill themselves).**
+  (`npm run check:online`). **12.7** done: a public room fills itself
+  with bots at natural times, and a person who arrives takes the newest bot's
+  seat. **Next: 12.8 (bot chat).**
 - 📱 **Phase 13, Mobile**: planned 22 December 2026, 0 of 10. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
@@ -357,7 +359,7 @@ with Play again, Change players and Look at the board.
 | 9 | Launch | S | 2 / 5 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 | 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
-| 12 | Computer players (bots) | L | 6 / 9 | Bots fill rooms and play like people |
+| 12 | Computer players (bots) | L | 7 / 9 | Bots fill rooms and play like people |
 | 13 | Mobile | L | 0 / 10 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
 
@@ -2398,7 +2400,7 @@ changes: pull `main` before each (docs/BOTS.md, section 11).
     `check:pr` and CI) plays two browsers and three bots, closes the host's
     tab, and checks the bots play on and a watcher agrees.
 
-- [ ] **12.7 Public rooms fill themselves** · S (#166)
+- [x] **12.7 Public rooms fill themselves** · S (#166)
   - Build: a public room nobody joins for 20–60 s gets a bot, then one more
     every 5–25 s until full; a person who arrives before the start takes the
     newest bot's seat; the room list shows "2 players + 3 bots".
@@ -2407,6 +2409,11 @@ changes: pull `main` before each (docs/BOTS.md, section 11).
   - Achieve: server tests with chosen times (first bot, the gaps, full, a
     person replacing a bot, the timer starting again when a person joins);
     checked by hand: open a public room alone and watch it fill.
+  - Done 24 December 2026. Checked with the real timers in a browser: the first
+    bot came at 36 s, then 25 s and 8 s later, and a person arriving in the full
+    room took the newest bot's seat. The room list says "2 players + 3 bots" and
+    shows Join, not Full, while a bot can give up its seat.
+
 - [ ] **12.8 Bot chat** · M (#167)
   - Build: short written English lines at game moments (big rent, a set,
     jail, auctions, trades, bankruptcy, winning) and replies to "hi", "gl",
