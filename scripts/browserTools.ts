@@ -4,7 +4,7 @@
  * DevTools-protocol client.
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -64,16 +64,20 @@ export async function buildGame(root: string, folder: string): Promise<void> {
   ]);
 }
 
+const stateFolder = (folder: string): string => join(folder, "state");
+/** Deletes what the stopped game has in storage. */
+export const forgetSaved = (folder: string): void => rmSync(stateFolder(folder), { recursive: true });
+
 /**
  * Runs the game `buildGame` built, page and server at one address, in
  * Cloudflare's own runtime (workerd) on this computer. Nothing is sent to
- * Cloudflare. Stopped and started again, it has forgotten its rooms, as after
- * a deployment.
+ * Cloudflare. Stopped and started again, only what it saved is left, as after a
+ * deployment; `forgetSaved` in between takes that away too.
  */
 export async function startGame(root: string, folder: string, port: number): Promise<ChildProcess> {
   const args = [
     "wrangler", "dev", join(folder, "server", "worker.js"), "--config", join(root, "wrangler.jsonc"), "--assets", join(folder, "page"),
-    "--ip", "127.0.0.1", "--port", String(port), "--inspector-port", String(port + 1000), "--persist-to", join(folder, "state"),
+    "--ip", "127.0.0.1", "--port", String(port), "--inspector-port", String(port + 1000), "--persist-to", stateFolder(folder),
     "--var", "MOVE_KEY:only-for-the-checks-on-this-computer",
   ];
   const game = start("npx", args, root, { CI: "1", WRANGLER_SEND_METRICS: "false" });

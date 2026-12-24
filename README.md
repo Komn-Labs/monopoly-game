@@ -58,8 +58,8 @@ Open http://localhost:3001. http://localhost:3001/health answers
 Durable Object). Both go live together, so their versions always match.
 
 **Until the public launch, `main` deploys by itself**, so merging a pull request
-updates the live game. Don't merge during a game: the server restarts (SPEC.md
-Part 2, E). Cloudflare does it (Workers Builds). Once, in the Cloudflare dashboard:
+updates the live game. Better not merge during a game: the server restarts, and
+the games stop for some seconds (SPEC.md Part 2, E). Cloudflare does it (Workers Builds). Once, in the Cloudflare dashboard:
 
 1. Workers & Pages → Create → import the repository `Komn-Labs/monopoly-game`:
 

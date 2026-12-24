@@ -64,7 +64,7 @@ browser (any page)                    server (Render)                     Postgr
 *Written for the server on Render. Since 24 December 2026 it is a Cloudflare
 Worker (SPEC.md Part 2, D): secrets are the Worker's, there is no
 `CLIENT_ORIGIN` (the page and the API share an address), and the country comes
-with every request. Bring this plan up to date before building it.*
+with every request. Since 9.7 open rooms survive a restart. Bring this plan up to date before building it.*
 
 ## 4. Admin login
 

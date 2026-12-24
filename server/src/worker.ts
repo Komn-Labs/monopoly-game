@@ -7,11 +7,12 @@
  * live connections, to one Durable Object: a single small server that holds
  * every room in memory, as a Node server would.
  */
-import type { DurableObjectNamespace, Fetcher, WebSocket, WebSocketPair as WebSocketPairType } from "@cloudflare/workers-types";
+import type { DurableObjectNamespace, DurableObjectState, Fetcher, SqlStorage, WebSocket, WebSocketPair as WebSocketPairType } from "@cloudflare/workers-types";
 import { DEV_VERSION, SOCKET_PATH } from "@game/shared";
 import { handleConnections } from "./connections.js";
 import { Hub } from "./hub.js";
 import { RoomStore } from "./rooms.js";
+import { SavedRooms, type Storage } from "./saving.js";
 import { Signer } from "./signing.js";
 
 declare const WebSocketPair: typeof WebSocketPairType;
@@ -63,18 +64,39 @@ function fromThisSite(request: Request, url: URL): boolean {
 }
 
 /**
+ * The object's own storage. What is written goes out before any message sent
+ * after it, as Cloudflare holds messages back until the writing is done.
+ */
+function sqlStorage(sql: SqlStorage): Storage {
+  let ready = false;
+  const run = (query: string, ...values: string[]) => {
+    // Not in the constructor: if this fails, the game must still start (saving.ts).
+    if (!ready) sql.exec("CREATE TABLE IF NOT EXISTS saved (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID");
+    ready = true;
+    return sql.exec<{ key: string; value: string }>(query, ...values);
+  };
+  return {
+    put: (key, value) => run("INSERT INTO saved VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", key, value).rowsWritten,
+    delete: (key) => run("DELETE FROM saved WHERE key = ?", key).rowsWritten,
+    *all() {
+      for (const { key, value } of run("SELECT key, value FROM saved ORDER BY key")) yield [key, value] as const;
+    },
+  };
+}
+
+/**
  * The game server. Its memory lasts while anyone is connected (the heartbeat
- * keeps it awake) and is gone after a deployment or a quiet spell: players
- * then bring their games back from their own copies (ROADMAP 6.5).
+ * keeps it awake) and is gone after a deployment or a quiet spell: the rooms
+ * are saved in its storage, and opened again when it next starts.
  */
 export class GameServerObject {
   private readonly hub = new Hub();
 
-  constructor(_state: unknown, env: Env) {
+  constructor(state: DurableObjectState, env: Env) {
     const key = env.MOVE_KEY;
     if (!key) console.warn("MOVE_KEY is not set: after a restart, copies of a game are trusted as they are. Set it in production.");
     else if (key.length < 16) throw new Error("MOVE_KEY must be at least 16 characters");
-    handleConnections(this.hub, new RoomStore({ signer: key ? new Signer(key) : undefined }), { version });
+    handleConnections(this.hub, new RoomStore({ signer: key ? new Signer(key) : undefined, saved: new SavedRooms(sqlStorage(state.storage.sql)) }), { version });
   }
 
   async fetch(request: Request): Promise<Response> {

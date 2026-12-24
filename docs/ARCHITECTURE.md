@@ -512,6 +512,21 @@ gets a `Line` for each connection and doesn't know what carries it: Cloudflare's
 WebSockets when live (`server/src/worker.ts`), memory in the tests
 (`server/src/testing/lines.ts`).
 
+**Rooms are saved** (9.7). `RoomStore` works from memory; each method that changes a
+room saves it through `SavedRooms` (`server/src/saving.ts`) before it returns, so
+before anyone hears of it. Storage holds named texts: `room/CODE` (the room, its
+tokens, how its game began, since when it is empty), `chat/CODE`, and
+`moves/CODE/000000` and on, 100 moves each. Only what changed is written: a move is
+one row. It is read once, when the server starts (`loadSaved`): what can't be used is
+deleted, everyone is away, and `connections.ts` gives up the seats and rooms nobody
+comes back to. Saving that fails, or
+stops at the day's limit or the limit of space, never stops a game. A move is kept with
+only the fields its type has (`plainAction`), so nobody can fill that space with others.
+Then the server may have fewer moves than a browser after a restart: `room:rejoin`
+says how many the browser has, and is refused, so that the browser sends its longer
+copy (`room:restore`). `Storage` is the object's own when live (`worker.ts`), memory in
+the tests (`testing/storage.ts`).
+
 The page and the server are one Cloudflare Worker at one address (SPEC.md Part 2,
 D), so the page connects to `/socket` on its own address, which Vite forwards to
 the server in development. While not connected, `serverWait`

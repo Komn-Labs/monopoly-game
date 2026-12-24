@@ -1,0 +1,355 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GameAction, Move } from "@game/shared";
+import { RoomError, RoomStore, type RoomStoreOptions, type Seated } from "./rooms.js";
+import { COUNT_EVERY, MAX_SAVED_ROOM, MOVES_A_ROW, SavedRooms } from "./saving.js";
+import { Signer } from "./signing.js";
+import { MemoryStorage } from "./testing/storage.js";
+
+const HOUR = 3_600_000;
+const EMPTY_MS = 600_000;
+const ROLL: GameAction = { type: "roll" };
+
+let storage: MemoryStorage;
+let problems: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: Date.UTC(2026, 11, 25, 12) });
+  storage = new MemoryStorage();
+  problems = vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+/** A server that starts: a store with what storage holds. */
+function start(options: RoomStoreOptions & { maxRows?: number; maxSize?: number } = {}): RoomStore {
+  const store = new RoomStore({ saved: new SavedRooms(storage, options.maxRows, options.maxSize), ...options });
+  store.loadSaved(EMPTY_MS);
+  return store;
+}
+
+/** The names of what is saved, but for the count of rows. */
+const rooms = () => [...storage.texts.keys()].filter((key) => key !== "rows");
+
+/** All a player can see or use of a room, but for who is connected. */
+function seen(store: RoomStore, code: string, tokens: readonly string[]) {
+  const room = store.get(code);
+  if (!room) return null;
+  const { away: _away, botRunner: _runner, ...rest } = room;
+  const seats = tokens.map((token) => {
+    const wasAway = [...room.away];
+    try {
+      return store.rejoin(code, token).seatId;
+    } catch {
+      return null;
+    } finally {
+      for (const id of wasAway) store.disconnect(code, id);
+    }
+  });
+  return structuredClone({ rest, seats, game: store.game(code), state: store.followed(code)?.state, chat: store.chatHistory(code) });
+}
+
+/** A room of three with a game of `moves` moves. */
+function playing(store: RoomStore, moves: number): { code: string; seats: Seated[] } {
+  const ana = store.create("Ana", 4, "private");
+  const { code } = ana.room;
+  const seats = [ana, store.join(code, "Ben"), store.join(code, "Cy")];
+  store.start(code, ana.seat.id);
+  for (let i = 0; i < moves; i++) store.move(code, seats[i % 3]!.seat.id, ROLL);
+  return { code, seats };
+}
+
+describe("a restart of the server", () => {
+  it("changes nothing of a room, after each thing that can happen to it", () => {
+    const store = start({ signer: new Signer("a-long-secret-key-for-tests") });
+    const ana = store.create("Ana", 5, "public");
+    const { code } = ana.room;
+    const tokens = [ana.token];
+    let ben!: Seated;
+    let bot!: string;
+    const steps: Record<string, () => unknown> = {
+      create: () => {},
+      join: () => tokens.push((ben = store.join(code, "Ben")).token, store.join(code, "Cy").token),
+      setColor: () => store.setColor(code, ben.seat.id, "#ec4899"),
+      changeSettings: () => store.changeSettings(code, ana.seat.id, { startingCash: 2000, maxPlayers: 6 }),
+      addBot: () => (bot = store.addBot(code, ana.seat.id).seats.at(-1)!.id),
+      removeBot: () => (store.addBot(code, ana.seat.id), store.removeBot(code, ana.seat.id, bot)),
+      chat: () => store.chat(code, ben.seat.id, "hello"),
+      disconnect: () => store.disconnect(code, ben.seat.id),
+      leave: () => store.leave(code, ana.seat.id),
+      start: () => store.start(code, ben.seat.id),
+      move: () => store.move(code, ben.seat.id, ROLL),
+      serverMove: () => store.serverMove(code, { type: "removePlayer", playerId: ben.seat.id, reason: "idle" }),
+      rehost: () => expect(store.rehost(code)).toBeDefined(),
+      chatAgain: () => store.chat(code, ben.seat.id, "bye"),
+    };
+    for (const [step, run] of Object.entries(steps)) {
+      run();
+      // From a copy of what is saved right now: looking at a store (`seen`) makes it save.
+      const stopped = new MemoryStorage();
+      for (const [key, value] of storage.texts) stopped.texts.set(key, value);
+      const again = new RoomStore({ saved: new SavedRooms(stopped), signer: new Signer("a-long-secret-key-for-tests") });
+      again.loadSaved(EMPTY_MS);
+      const now = seen(store, code, tokens);
+      expect(now, step).not.toBeNull();
+      expect(seen(again, code, tokens), step).toEqual(now);
+    }
+    expect(problems).not.toHaveBeenCalled();
+  });
+
+  it("finds everyone away, and nobody running the bots, until they are back", () => {
+    const store = start();
+    const ana = store.create("Ana", 4, "public");
+    store.addBot(ana.room.code, ana.seat.id);
+    const again = start();
+    expect(again.get(ana.room.code)).toMatchObject({ away: [ana.seat.id] });
+    expect(again.get(ana.room.code)!.botRunner).toBeUndefined();
+    expect(again.rejoin(ana.room.code, ana.token).room).toMatchObject({ away: [], botRunner: ana.seat.id });
+  });
+
+  it("keeps a long game whole, and writes one row for a move", () => {
+    const store = start();
+    const { code, seats } = playing(store, MOVES_A_ROW * 2 + 5);
+    const rows = storage.rows;
+    store.move(code, seats[0]!.seat.id, ROLL);
+    expect(storage.rows).toBe(rows + 1);
+    const again = start();
+    expect(again.game(code)).toEqual(store.game(code));
+    // And goes on from there.
+    again.move(code, seats[1]!.seat.id, ROLL);
+    expect(start().game(code)).toEqual(again.game(code));
+  });
+
+  it("writes nothing when nothing worth saving changed", () => {
+    const store = start();
+    const { code, seats } = playing(store, 1);
+    const rows = storage.rows;
+    store.disconnect(code, seats[1]!.seat.id);
+    store.rejoin(code, seats[1]!.token);
+    expect(storage.rows).toBe(rows);
+  });
+
+  it("keeps the messages, but no recordings", () => {
+    const store = start();
+    const ana = store.create("Ana", 4, "public");
+    store.chat(ana.room.code, ana.seat.id, "hi");
+    const said = store.chatVoice(ana.room.code, ana.seat.id, { audio: Buffer.alloc(5000), mime: "audio/webm", ms: 900 });
+    expect(said.voice!.audio).not.toBeNull();
+    const again = start();
+    expect(again.chatHistory(ana.room.code).map((m) => [m.id, m.text, m.voice?.audio])).toEqual([[1, "hi", undefined], [2, "", null]]);
+    expect(again.chat(ana.room.code, ana.seat.id, "still here").id).toBe(3);
+  });
+
+  it("finds nothing of a closed room", () => {
+    const store = start();
+    const { code } = playing(store, MOVES_A_ROW + 1);
+    store.chat(code, store.get(code)!.hostId, "bye");
+    const last = store.create("Di", 2, "public");
+    store.close(code);
+    store.leave(last.room.code, last.seat.id);
+    expect(rooms()).toEqual([]);
+  });
+
+  it("closes a room nobody had been connected to for long, but not one somebody was", () => {
+    const store = start();
+    const [empty, back, quiet] = ["Ana", "Ben", "Cy"].map((name) => store.create(name, 4, "public"));
+    for (const { room, seat } of [empty!, back!]) store.disconnect(room.code, seat.id);
+    store.rejoin(back!.room.code, back!.token);
+    vi.advanceTimersByTime(EMPTY_MS);
+    const again = start();
+    expect(again.get(empty!.room.code)).toBeUndefined();
+    expect(again.get(back!.room.code)).toBeDefined();
+    expect(again.get(quiet!.room.code)).toBeDefined();
+    // They are empty since that start, however often it starts again: a later one closes them.
+    vi.advanceTimersByTime(EMPTY_MS / 2);
+    expect(start().size).toBe(2);
+    vi.advanceTimersByTime(EMPTY_MS / 2);
+    expect(start().size).toBe(0);
+    expect(rooms()).toEqual([]);
+  });
+
+  it("deletes what can't be used, and opens the rest", () => {
+    const store = start();
+    const good = store.create("Ana", 4, "public").room.code;
+    const damage: Array<(code: string) => void> = [
+      (code) => storage.texts.set(`room/${code}`, "{"),
+      (code) => storage.texts.set(`room/${code}`, "null"),
+      (code) => storage.texts.set(`room/${code}`, storage.texts.get(`room/${code}`)!.replace(/"hostId":"[^"]+"/, '"hostId":"x"')),
+      (code) => storage.texts.set(`room/${code}`, storage.texts.get(`room/${code}`)!.replace('"seed"', '"seeds"')),
+      (code) => storage.texts.set(`room/${code}`, storage.texts.get(`room/${code}`)!.replace(/"start":\{.*\},"emptySince"/, '"start":null,"emptySince"')),
+      (code) => storage.texts.delete(`room/${code}`),
+      (code) => storage.texts.delete(`moves/${code}/000000`),
+      (code) => storage.texts.set(`moves/${code}/000001`, "[7]"),
+    ];
+    for (const harm of damage) harm(playing(store, MOVES_A_ROW + 1).code);
+    storage.texts.set("something/else", "?");
+    const again = start();
+    expect(again.list().map((room) => room.code)).toEqual([good]);
+    expect(again.size).toBe(1);
+    expect(rooms().sort()).toEqual([`room/${good}`, "something/else"]);
+    expect(problems).toHaveBeenCalledTimes(damage.length);
+  });
+});
+
+describe("when saving isn't possible", () => {
+  it("games go on, and what was missed is saved once it is", () => {
+    const store = start();
+    const { code, seats } = playing(store, 3);
+    storage.broken = true;
+    for (let i = 0; i < MOVES_A_ROW * 2; i++) store.move(code, seats[0]!.seat.id, ROLL);
+    store.chat(code, seats[0]!.seat.id, "hello?");
+    expect(problems).toHaveBeenCalledOnce();
+    expect(start().game(code)!.moves).toHaveLength(3);
+    storage.broken = false;
+    store.move(code, seats[0]!.seat.id, ROLL);
+    expect(start().game(code)).toEqual(store.game(code));
+  });
+
+  it("starts without the saved rooms if storage can't even be read", () => {
+    vi.spyOn(storage, "all").mockImplementation(() => {
+      throw new Error("No storage today");
+    });
+    expect(start().create("Ana", 4, "public").room.code).toBeTruthy();
+  });
+
+  it("deletes nothing if reading breaks off: the rooms are there at the next start", () => {
+    const store = start();
+    const { code } = playing(store, 5);
+    store.chat(code, store.get(code)!.hostId, "hello");
+    const saved = [...storage.texts];
+    vi.spyOn(storage, "all").mockImplementationOnce((): never => {
+      const partly = function* () {
+        yield* saved.filter(([key]) => !key.startsWith("room/"));
+        throw new Error("Storage went away");
+      };
+      return partly() as never;
+    });
+    expect(start().size).toBe(0);
+    expect([...storage.texts]).toEqual(saved);
+    expect(start().game(code)).toEqual(store.game(code));
+  });
+
+  it("never takes a game back: a browser with more moves is asked for its copy, which goes on from there", () => {
+    const signer = new Signer("a-long-secret-key-for-tests");
+    const store = start({ signer });
+    const { code, seats } = playing(store, 3);
+    storage.broken = true;
+    const added: Move[] = [1, 2].map(() => store.move(code, seats[0]!.seat.id, ROLL));
+    storage.broken = false;
+    const again = start({ signer });
+    const [ana, ben] = seats;
+    const refusal = (() => {
+      try {
+        again.rejoin(code, ana!.token, 5);
+      } catch (error) {
+        return error;
+      }
+    })();
+    expect(refusal).toBeInstanceOf(RoomError);
+    expect(refusal).toMatchObject({ reason: "not-found" });
+    const game = { start: store.game(code)!.start, moves: [...store.game(code)!.moves] };
+    expect(again.restore({ room: ana!.room, seatId: ana!.seat.id, token: ana!.token, game }).added).toEqual(added);
+    expect(again.rejoin(code, ben!.token, 5).game).toEqual(game);
+    expect(start({ signer }).game(code)).toEqual(game);
+  });
+
+  it("brings back a game that was saved only before it began", () => {
+    const store = start();
+    const ana = store.create("Ana", 4, "public");
+    const { code } = ana.room;
+    const ben = store.join(code, "Ben");
+    storage.broken = true;
+    store.start(code, ana.seat.id);
+    const move = store.move(code, ana.seat.id, ROLL);
+    const game = { start: store.game(code)!.start, moves: [move] };
+    storage.broken = false;
+    const again = start();
+    expect(() => again.rejoin(code, ben.token, 1)).toThrow(RoomError);
+    expect(again.restore({ room: { ...ben.room, started: true }, seatId: ben.seat.id, token: ben.token, game }).rejoined.game).toEqual(game);
+    expect(start().game(code)).toEqual(game);
+  });
+});
+
+describe("the day's allowance of rows", () => {
+  it("stops the saving in time, even over restarts, still deletes closed rooms, and is new the next day", () => {
+    const maxRows = COUNT_EVERY * 15;
+    let store = start({ maxRows });
+    const { code, seats } = playing(store, 0);
+    for (let i = 0; i < maxRows * 2; i++) {
+      if (i % 700 === 699) {
+        // A restart: the browser brings back what wasn't saved.
+        const game = { start: store.game(code)!.start, moves: [...store.game(code)!.moves] };
+        store = start({ maxRows });
+        store.restore({ room: seats[0]!.room, seatId: seats[0]!.seat.id, token: seats[0]!.token, game });
+      }
+      store.move(code, seats[0]!.seat.id, ROLL);
+    }
+    expect(storage.rows).toBeLessThan(maxRows + 10);
+    expect(storage.rows).toBeGreaterThan(maxRows - COUNT_EVERY * 6);
+    const rows = storage.rows;
+    const other = store.create("Di", 2, "public");
+    expect(storage.texts.has(`room/${other.room.code}`)).toBe(false);
+    expect(storage.rows).toBe(rows);
+
+    vi.advanceTimersByTime(12 * HOUR);
+    store.move(code, seats[0]!.seat.id, ROLL);
+    expect(start({ maxRows }).game(code)).toEqual(store.game(code));
+  });
+
+  it("lets closed rooms be deleted when it is used up", () => {
+    const store = start({ maxRows: 6 });
+    const { code } = playing(store, 20);
+    expect(storage.texts.size).toBeGreaterThan(1);
+    store.close(code);
+    expect(rooms()).toEqual([]);
+  });
+});
+
+describe("the space for saved rooms", () => {
+  it("a move is kept with only the fields it has, so nobody can fill it with others", () => {
+    const store = start();
+    const { code, seats } = playing(store, 0);
+    const junk = "x".repeat(5000);
+    const side = { cash: 1, tiles: [3], jailCards: 0 };
+    const offer = { type: "offerTrade", to: seats[1]!.seat.id, give: side, get: side } as const;
+    store.move(code, seats[0]!.seat.id, { ...offer, give: { ...side, junk }, junk });
+    expect(store.game(code)!.moves[0]!.action).toEqual(offer);
+    expect(() => store.move(code, seats[0]!.seat.id, { ...offer, to: junk })).toThrow(RoomError);
+    expect([...storage.texts.values()].join("")).not.toContain("xxx");
+  });
+
+  it("is limited: what doesn't fit isn't saved, and a closed room makes space", () => {
+    const store = start({ maxSize: 30_000 });
+    const other = store.create("Di", 2, "public").room.code;
+    const full = playing(store, MOVES_A_ROW * 3);
+    const used = () => [...storage.texts].filter(([key]) => key !== "rows").reduce((all, [, text]) => all + text.length, 0);
+    for (let i = 0; i < 300; i++) store.move(full.code, full.seats[0]!.seat.id, ROLL);
+    expect(used()).toBeLessThanOrEqual(30_000);
+    expect(used()).toBeGreaterThan(20_000);
+    expect(store.game(full.code)!.moves).toHaveLength(600);
+
+    // The next start counts what is there, and refuses the same way.
+    const again = start({ maxSize: 30_000 });
+    const before = used();
+    const { moves } = again.game(full.code)!;
+    expect(moves.length).toBeLessThan(600);
+    for (let i = 0; i < 200; i++) again.move(full.code, full.seats[0]!.seat.id, ROLL);
+    expect(used()).toBeLessThanOrEqual(30_000);
+    expect(used()).toBeGreaterThanOrEqual(before);
+    again.close(full.code);
+    const small = playing(again, 50).code;
+    expect(start().game(small)!.moves).toHaveLength(50);
+    expect(start().get(other)).toBeDefined();
+  });
+
+  it("one endless game can't take it all", () => {
+    const saved = new SavedRooms(storage);
+    const moves = Array.from({ length: 2000 }, (_, i): Move => ({ seq: i + 1, playerId: "p".repeat(3000), action: ROLL, random: 1 }));
+    saved.moves("AAAA", moves);
+    const used = [...storage.texts.values()].reduce((all, text) => all + text.length, 0);
+    expect(used).toBeLessThanOrEqual(MAX_SAVED_ROOM);
+    expect(used).toBeGreaterThan(MAX_SAVED_ROOM / 2);
+  });
+});

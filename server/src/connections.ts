@@ -9,7 +9,9 @@
  * A lost connection keeps its seat, marked away, for the player to come back
  * to with the seat's token (`room:rejoin`). Before the game starts, a seat
  * away for `seatGraceMs` is given up; during the game the turn clock decides
- * (clock.ts), and a room with nobody connected for `emptyRoomMs` closes.
+ * (clock.ts), and a room with nobody connected for `emptyRoomMs` closes. After
+ * a restart the saved rooms are open again with everyone away: a waiting seat
+ * is then kept for `restartGraceMs`.
  *
  * The server follows each game (the store applies every move to its own copy)
  * only to run the turn clock: when a player's time runs out, or an auction's,
@@ -38,6 +40,8 @@ export interface ConnectionOptions {
   version?: string;
   /** Before the game starts, a seat whose connection is lost is given up after this long. */
   seatGraceMs?: number;
+  /** The same after a restart: longer, as a new version of the game asks players to reload the page first. */
+  restartGraceMs?: number;
   /** A started room with no player connected closes after this long. */
   emptyRoomMs?: number;
   /** The turn clock's times (tests shorten them). */
@@ -58,6 +62,7 @@ export const FILL_FIRST_MS: readonly [number, number] = [20_000, 60_000];
 export const FILL_GAP_MS: readonly [number, number] = [5_000, 25_000];
 
 export const SEAT_GRACE_MS = 30_000;
+export const RESTART_GRACE_MS = 3 * 60_000;
 export const EMPTY_ROOM_MS = 10 * 60_000;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -88,7 +93,12 @@ function answer<T extends object>(reply: unknown, run: () => T): void {
 const badMessage = (message: string) => new RoomError("bad-message", message);
 
 export function handleConnections(hub: Hub, store: RoomStore, options: ConnectionOptions = {}): void {
-  const { version = DEV_VERSION, seatGraceMs = SEAT_GRACE_MS, emptyRoomMs = EMPTY_ROOM_MS } = options;
+  const {
+    version = DEV_VERSION,
+    seatGraceMs = SEAT_GRACE_MS,
+    restartGraceMs = RESTART_GRACE_MS,
+    emptyRoomMs = EMPTY_ROOM_MS,
+  } = options;
   /** The connection holding each seat now. */
   const holders = new Map<PlayerId, GameSocket>();
   /** Timers that give up an away seat (by seat) or close a room nobody is connected to (by code). */
@@ -212,12 +222,40 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     } else roomClosed(code, `Room ${code} closed: every player left`);
   };
 
+  /** The seat of a player whose connection is lost is given up after `ms`, unless they are back. */
+  const giveUpSeatIn = (ms: number, code: string, id: PlayerId) => {
+    stopTimer(seatTimers, id);
+    const timer = setTimeout(() => {
+      seatTimers.delete(id);
+      if (store.isAway(code, id)) freeSeat(code, id);
+    }, ms);
+    seatTimers.set(id, timer);
+  };
+
+  /** A room nobody is connected to closes after `emptyRoomMs`, unless someone is back. */
+  const closeIfEmpty = (code: string) => {
+    stopTimer(roomTimers, code);
+    const timer = setTimeout(() => {
+      roomTimers.delete(code);
+      if (!store.allAway(code)) return;
+      store.close(code);
+      roomClosed(code, `Room ${code} closed: no player was connected`);
+    }, emptyRoomMs);
+    roomTimers.set(code, timer);
+  };
+
   /** A player is back in a started game: the clock gives them their time to move, and they hear it. */
   const cameBack = (code: string, id: PlayerId) => {
     if (!store.followed(code)) return;
     clockOf(code).back(id, Date.now());
     clockChanged(code);
   };
+
+  // After a restart: the saved rooms wait for their players, whose return starts the turn clocks.
+  for (const room of store.loadSaved(emptyRoomMs)) {
+    if (room.started) closeIfEmpty(room.code);
+    else for (const id of room.away) giveUpSeatIn(restartGraceMs, room.code, id);
+  }
 
   hub.admit((page) => versionsMatch(page, version));
 
@@ -301,22 +339,8 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         clockOf(held.code).lost(held.id, Date.now());
         clockChanged(held.code);
       }
-      if (!room.started) {
-        const timer = setTimeout(() => {
-          seatTimers.delete(held.id);
-          if (store.isAway(held.code, held.id)) freeSeat(held.code, held.id);
-        }, seatGraceMs);
-        seatTimers.set(held.id, timer);
-      } else if (store.allAway(held.code)) {
-        stopTimer(roomTimers, held.code);
-        const timer = setTimeout(() => {
-          roomTimers.delete(held.code);
-          if (!store.allAway(held.code)) return;
-          store.close(held.code);
-          roomClosed(held.code, `Room ${held.code} closed: no player was connected`);
-        }, emptyRoomMs);
-        roomTimers.set(held.code, timer);
-      }
+      if (!room.started) giveUpSeatIn(seatGraceMs, held.code, held.id);
+      else if (store.allAway(held.code)) closeIfEmpty(held.code);
     };
 
     socket.on("ping", () => {
@@ -364,7 +388,8 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
           throw badMessage("Coming back to a seat needs the room's code and the seat's token");
         }
         const { code, token } = request;
-        const rejoined = guesses.check(() => store.rejoin(code, token));
+        const moves = typeof request.moves === "number" ? request.moves : 0;
+        const rejoined = guesses.check(() => store.rejoin(code, token, moves));
         sitDown(rejoined.room.code, rejoined.seatId);
         socket.to(rejoined.room.code).emit("room:updated", rejoined.room);
         scheduleFill(rejoined.room.code);
