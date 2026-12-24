@@ -401,6 +401,8 @@ who may speak for a bot. The plan is in docs/BOTS.md, section 8.
   the first wait again; nothing is added while nobody is connected. A person who
   arrives when the room is full takes the most recently added bot's seat. Private
   rooms never fill.
+- A bot's chat line is `chat:send` with `as`, accepted only from the runner (the
+  lines themselves are in `shared/src/bots/chat.ts`; bots send no voice messages).
 - The turn clock treats a bot like any player. Bots agree to a kick vote
   (`voteKick`) once a person has voted, or a room with a bot could never kick an
   idle person. Bots alone never kick: a person playing only against bots has the

@@ -23,6 +23,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { LINES } from "../shared/src/bots/chat.js";
 import { Devtools, PLAY_STEP, findChrome, reachable, run, sleep, start, stopAll, waitFor } from "./browserTools.js";
 
 const { values: options } = parseArgs({
@@ -41,6 +42,14 @@ const PAGE_PORT = 5176;
 const DEBUG_PORT = 9334;
 const SESSION_KEY = "boardgame.online";
 const BOTS = 3;
+/** The lines a bot can say, as patterns (a slot matches anything). */
+const BOT_LINES = Object.values(LINES)
+  .flat()
+  .map((line) => new RegExp(`^${line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\\\{(name|tile|amount)\\\}/g, ".+")}$`));
+const ARE_YOU_A_BOT = "yep, I'm a bot 🤖";
+/** The most often bots may speak: one line per room in 20 s, one per bot in 60 s (a little less is allowed, for the time it takes to see a line). */
+const ROOM_GAP_SEEN_MS = 17_000;
+const BOT_GAP_SEEN_MS = 55_000;
 
 const problems: string[] = [];
 const problem = (message: string): void => {
@@ -117,12 +126,34 @@ const kept = async (tab: Tab): Promise<Kept | null> => {
 type Card = { name: string; cash: string; bot: boolean };
 const cardsOf = async (tab: Tab) => tab.page.evaluate<{ quiet: boolean; cards: Card[] }>(PAGE_STATE);
 
+/** The chat lines a tab shows, oldest first. */
+const chatOf = (tab: Tab) =>
+  tab.page.evaluate<Array<{ name: string; text: string; mine: boolean }>>(
+    `[...document.querySelectorAll(".chat__line")].map((el) => ({ name: el.querySelector(".chat__name")?.textContent ?? "", text: el.querySelector(".chat__text")?.textContent ?? "", mine: el.classList.contains("chat__line--mine") }))`,
+  );
+
+/** Writes a line in the room chat, as a person would. */
+async function write(tab: Tab, text: string): Promise<void> {
+  await tab.page.evaluate(typeInto(".chat__input", text));
+  await sleep(100);
+  await tab.page.evaluate(`document.querySelector(".chat__send[aria-label=Send]").click()`);
+}
+
 /** Whether two tabs show the same money for each player, after both have been quiet for a moment (null: not quiet). */
 async function sameScreens(a: Tab, b: Tab): Promise<{ same: boolean; a: Card[]; b: Card[] } | null> {
   const first = [await cardsOf(a), await cardsOf(b)];
   await sleep(1200);
   const again = [await cardsOf(a), await cardsOf(b)];
   if (!first.concat(again).every((s) => s.quiet) || JSON.stringify(first) !== JSON.stringify(again)) return null;
+  // A tab with no player cards isn't showing the game at all: say what it shows instead.
+  for (const [i, tab] of [a, b].entries()) {
+    if (again[i]!.cards.length === 0) {
+      const page = await tab.page.evaluate<string>(`document.body.innerText.replace(/\\s+/g, " ").slice(0, 200)`);
+      await tab.page.screenshot(`no-players-${tab.name}`);
+      problem(`${tab.name} shows no players. The page says: "${page}"`);
+      return null;
+    }
+  }
   return { same: JSON.stringify(again[0]!.cards) === JSON.stringify(again[1]!.cards), a: again[0]!.cards, b: again[1]!.cards };
 }
 
@@ -181,6 +212,7 @@ async function main(): Promise<void> {
   const annKept = (await kept(ann))!;
   const benKept = (await kept(ben))!;
   const botIds = annKept.room.seats.filter((s) => s.bot).map((s) => s.id);
+  const botNames = annKept.room.seats.filter((s) => s.bot).map((s) => s.name);
   if (annKept.room.botRunner !== annKept.seatId) problem("The host isn't the bot runner at the start");
   log(`  started: ${annKept.room.seats.map((s) => s.name + (s.bot ? " (bot)" : "")).join(", ")}`);
   for (const tab of [ann, ben]) {
@@ -190,6 +222,13 @@ async function main(): Promise<void> {
 
   // ---- Play: both people press their buttons; the screens must agree ----
   const botMoves = async (tab: Tab) => ((await kept(tab))?.game?.moves ?? []).filter((m) => botIds.includes(m.playerId)).length;
+  /** When each bot line was first seen, by Ben's tab, for the limits. */
+  const seenLines: Array<{ at: number; name: string; text: string }> = [];
+  const noteChat = async (tab: Tab) => {
+    // The chat only grows, so a new line is whatever comes after the ones already noted.
+    const lines = (await chatOf(tab)).filter((l) => botNames.includes(l.name));
+    while (seenLines.length < lines.length) seenLines.push({ at: Date.now(), ...lines[seenLines.length]! });
+  };
   const play = async (tabs: Tab[], ms: number, agree: [Tab, Tab] | null, until: () => Promise<boolean> = async () => false): Promise<void> => {
     const end = Date.now() + ms;
     let lastCheck = 0;
@@ -198,6 +237,7 @@ async function main(): Promise<void> {
         const did = await tab.page.evaluate<string>(PLAY_STEP);
         if (did.startsWith("BOT-TURN-BUTTONS")) problem(`${tab.name}: a bot's turn shows buttons: ${did.slice(18)}`);
       }
+      if (tabs.includes(ben)) await noteChat(ben);
       if (agree && Date.now() - lastCheck > 4000) {
         lastCheck = Date.now();
         const result = await sameScreens(agree[0], agree[1]);
@@ -214,9 +254,17 @@ async function main(): Promise<void> {
   if (before.ann !== before.ben) problem(`Ann's tab has ${before.ann} bot moves and Ben's ${before.ben}`);
   await ann.page.screenshot("before-close");
 
+  // ---- Ben asks whether they are bots: a bot answers, in its own words ----
+  const answered = async (): Promise<boolean> => (await chatOf(ben)).some((l) => botNames.includes(l.name) && l.text === ARE_YOU_A_BOT);
+  await write(ben, "are you a bot?");
+  await play([ann, ben], 35000, null, answered);
+  if (!(await answered())) problem(`Asked "are you a bot?", no bot said "${ARE_YOU_A_BOT}" within 35 s`);
+  else log(`  "are you a bot?" was answered by ${(await chatOf(ben)).find((l) => l.text === ARE_YOU_A_BOT)!.name}`);
+
   // ---- Ann's tab closes, on a bot's turn: Ben takes over the bots ----
   await play([ann, ben], 60000, [ann, ben], () => ann.page.evaluate<boolean>(`!!document.querySelector(".player--current .bot-mark")`));
   log("Closing Ann's tab (the bot runner)…");
+  await noteChat(ben);
   await closeTab(ann);
   await waitFor("Ben to become the bot runner", async () => (await kept(ben))?.room.botRunner === benKept.seatId, 15000).catch(() =>
     problem("Ben did not become the bot runner after the host's tab closed"),
@@ -227,6 +275,13 @@ async function main(): Promise<void> {
   await waitFor("the invitation for the watcher", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite .text-button")`));
   await watcher.page.evaluate(`document.querySelector(".home__dialog--invite .text-button").click()`);
   await waitFor("the watcher to see the game", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".players .player")`));
+
+  // The new runner's bots chat too.
+  const answeredBefore = (await chatOf(ben)).filter((l) => l.text === ARE_YOU_A_BOT).length;
+  await write(ben, "hey, are you a bot?");
+  // The answer may wait for the room's 20 s gap after the last bot line.
+  await play([ben], 35000, [ben, watcher], async () => (await chatOf(ben)).filter((l) => l.text === ARE_YOU_A_BOT).length > answeredBefore);
+  if ((await chatOf(ben)).filter((l) => l.text === ARE_YOU_A_BOT).length <= answeredBefore) problem("After the host's tab closed, no bot answered \"are you a bot?\" from the new runner's browser");
 
   // Ann's own turn waits 30 s for her to come back, then she is taken out of the game: the bots must play on after that too.
   const MOVES_AFTER = 8;
@@ -247,6 +302,20 @@ async function main(): Promise<void> {
   const last = await sameScreens(ben, watcher);
   if (last && !last.same) problem(`Ben and the watcher show different games at the end: ${JSON.stringify(last.a)} vs ${JSON.stringify(last.b)}`);
   log(`  Ben's tab has ${(await kept(ben))?.game?.moves.length ?? 0} moves`);
+  await noteChat(ben);
+  const botLines = await chatOf(ben).then((lines) => lines.filter((l) => botNames.includes(l.name)));
+  log(`  bot chat lines: ${botLines.length}: ${botLines.map((l) => `${l.name}: ${l.text}`).join(" | ")}`);
+  for (const line of botLines) if (!BOT_LINES.some((pattern) => pattern.test(line.text))) problem(`A bot said something that is not in its book: "${line.text}"`);
+  for (const line of botLines) if (line.text.includes("are you a bot")) problem(`A bot repeated what a person wrote: "${line.text}"`);
+  // Bot lines never come closer than the room's gap (a little less is allowed for the time it takes to notice a line).
+  for (let i = 1; i < seenLines.length; i++) {
+    const apart = seenLines[i]!.at - seenLines[i - 1]!.at;
+    if (apart < ROOM_GAP_SEEN_MS) problem(`Two bot lines ${Math.round(apart / 1000)} s apart: "${seenLines[i - 1]!.text}" and "${seenLines[i]!.text}"`);
+  }
+  for (const name of botNames) {
+    const own = seenLines.filter((l) => l.name === name);
+    for (let i = 1; i < own.length; i++) if (own[i]!.at - own[i - 1]!.at < BOT_GAP_SEEN_MS) problem(`${name} spoke twice within ${Math.round((own[i]!.at - own[i - 1]!.at) / 1000)} s`);
+  }
   await ben.page.screenshot("end-ben");
   await watcher.page.screenshot("end-watcher");
 }

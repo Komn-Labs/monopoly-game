@@ -209,6 +209,11 @@ removed after 90 s, and a bot must never come close. Quick bots run about
   depending on the length before the line appears.
 - Bots never repeat or quote what a person wrote, so they can't be made to
   say something bad: every line they can say is in `chat.ts`.
+- Built in 12.8: `BotChatter` lives in the bot runner's browser, and every
+  browser tells its chatter of the bot lines it sees (`heard`), so the limits
+  hold after a takeover. Asked "are you a bot?", even a bot that never writes
+  says yes, after the room's gap if another bot has just spoken. Lines are sent
+  with `chat:send` and `as` (the server accepts it only from the runner).
 
 ## 10. Checks
 

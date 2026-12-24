@@ -12,6 +12,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  BotChatter,
   CHAT_HISTORY,
   OLD_VERSION,
   actionRejection,
@@ -24,7 +25,9 @@ import {
   rememberEvents,
   startOnlineGame,
   type BotMemory,
+  type ChatBot,
   type ChatMessage,
+  type Utterance,
   type ClockView,
   type ErrorCode,
   type GameAction,
@@ -150,6 +153,24 @@ export function useOnlineGame(): OnlineGame {
   roomRef.current = room;
   /** What each of the room's bots remembers of its own offers (used when this browser runs the bots). */
   const botMemories = useRef(new Map<PlayerId, BotMemory>());
+  /** What the bots say in the chat (only the bot runner's browser uses it), and the lines still "typing". */
+  const chatter = useRef(new BotChatter(Math.random));
+  const typing = useRef(new Set<ReturnType<typeof setTimeout>>());
+  /** The room's bots, if this browser is the one that plays them. */
+  const botsHere = (): ChatBot[] => {
+    const current = roomRef.current;
+    if (!current || current.botRunner === undefined || current.botRunner !== meRef.current) return [];
+    return current.seats.filter((seat) => seat.bot).map(({ id, name }) => ({ id, name }));
+  };
+  /** A bot's line, sent as the bot after its typing time, if this browser still runs the bots then. */
+  const botSay = useCallback((line: Utterance | null) => {
+    if (!line) return;
+    const timer = setTimeout(() => {
+      typing.current.delete(timer);
+      if (socket.connected && roomRef.current?.botRunner === meRef.current) socket.emit("chat:send", { text: line.text, as: line.botId }, () => {});
+    }, line.typingMs);
+    typing.current.add(timer);
+  }, []);
   const watchingRef = useRef(false);
   watchingRef.current = watching;
   /** What this tab keeps to come back: updated with every room change and move. */
@@ -171,6 +192,9 @@ export function useOnlineGame(): OnlineGame {
       sessionRef.current = null;
       pendingRef.current = null;
       botMemories.current = new Map();
+      typing.current.forEach(clearTimeout);
+      typing.current.clear();
+      chatter.current = new BotChatter(Math.random);
       const store = storage();
       if (store) clearSession(store);
       setTruth(null);
@@ -212,10 +236,12 @@ export function useOnlineGame(): OnlineGame {
           rememberEvents(botMemories.current.get(seat.id)!, seat.id, received.events, current.state.turn.number);
         }
         enqueue(current.state, received.events, received.truth.state);
+        const bots = botsHere();
+        if (bots.length > 0) botSay(chatter.current.reactTo(received.events, received.truth.state, bots, Date.now()));
       }
       else if (received.mine) setError(received.reason);
     },
-    [enqueue, keep],
+    [botSay, enqueue, keep],
   );
 
   /** Takes a seat the server gave (new, or come back to) and the game so far, replayed at once. */
@@ -311,6 +337,11 @@ export function useOnlineGame(): OnlineGame {
       setClock(view && { playerId: view.playerId, removeAt: Date.now() + view.removeInMs, reason: view.reason, canExtend: view.canExtend });
     const onChat = (message: ChatMessage) => {
       setChatMessages((old) => [...old, message].slice(-CHAT_KEPT));
+      // A bot line counts toward the limits whichever browser sent it, so they hold after a takeover.
+      if (roomRef.current?.seats.some((seat) => seat.bot && seat.id === message.from)) chatter.current.heard(message.from, Date.now());
+      // A bot may answer what a person wrote (never a voice message).
+      const bots = botsHere();
+      if (bots.length > 0 && !message.voice) botSay(chatter.current.reply(message, bots, Date.now()));
       // Someone else's voice plays by itself; the sender doesn't hear their own.
       if (message.voice?.audio && message.from !== meRef.current) {
         voicePlayer.add({ name: message.name, audio: message.voice.audio, mime: message.voice.mime });
@@ -327,6 +358,8 @@ export function useOnlineGame(): OnlineGame {
       setLooking({});
       setGameNumber((n) => n + 1);
       reset(state, startingLog(state));
+      const bots = botsHere();
+      if (bots.length > 0) botSay(chatter.current.start(bots, Date.now()));
       setError(null);
     };
     const onMove = (move: Move) => {
