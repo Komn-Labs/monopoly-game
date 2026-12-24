@@ -328,7 +328,7 @@ describe("in thousands of positions from random games", () => {
       }
     }
     expect(checked).toBeGreaterThan(5000);
-  });
+  }, 30_000); // about 2 s here, but a slow CI machine has taken over the usual 5 s; check:bots limits how long a decision takes
 
   it("in an auction it bids only what the engine allows, or waits", () => {
     let bids = 0;
