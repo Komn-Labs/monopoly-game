@@ -46,7 +46,7 @@ export const CHAT_HISTORY = 50;
 
 /** The longest voice message, in milliseconds. */
 export const MAX_VOICE_MS = 30_000;
-/** The largest voice message the server takes, in bytes (30 s of speech in a compressed format is about 100 KB). */
+/** The largest voice message the server takes, in bytes (30 s as the page records it is about 180 KB). */
 export const MAX_VOICE_BYTES = 400_000;
 /** The audio of this many of a room's latest voice messages is kept for players who arrive or come back; older ones stay in the list without their sound. */
 export const VOICE_HISTORY = 10;

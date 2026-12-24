@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { MAX_CHAT_LENGTH, type ChatMessage, type PlayerId, type VoiceClip } from "@game/shared";
+import { MAX_CHAT_LENGTH, MAX_VOICE_MS, type ChatMessage, type PlayerId, type VoiceClip } from "@game/shared";
 import { PlayerPortrait, PlayerToken } from "../board/PlayerToken.js";
 import type { ChatView } from "../game/gamePlaying.js";
 import { canRecord, formatDuration, useVoiceRecorder } from "../game/voiceRecorder.js";
@@ -76,7 +76,9 @@ export function ChatPanel({ chat, colorOf, drawn = false, title }: ChatPanelProp
       ) : recorder.recording ? (
         <div className="chat__recording" role="status">
           <span className="chat__rec-dot" aria-hidden />
-          <span>Recording {formatDuration(recorder.elapsedMs)}</span>
+          <span>
+            Recording {formatDuration(recorder.elapsedMs)} / {formatDuration(MAX_VOICE_MS)}
+          </span>
           <button type="button" className="chat__send" onClick={recorder.stop}>
             Send
           </button>
@@ -135,10 +137,13 @@ function NowPlaying() {
   if (!playing) return null;
   return (
     <div className="chat__playing">
-      <span className="chat__playing-name">{playing.blocked ? `🔈 Click anywhere to hear ${playing.name}` : `🔊 ${playing.name} is speaking`}</span>
+      <span className="chat__playing-name">
+        {playing.blocked ? `🔈 Click anywhere to hear ${playing.name}` : `🔊 ${playing.name} is speaking`}
+        {playing.waiting > 0 && ` (${playing.waiting} more waiting)`}
+      </span>
       {!playing.blocked && (
         <button type="button" className="chat__cancel" onClick={voicePlayer.skip}>
-          Stop
+          {playing.waiting > 0 ? "Next" : "Stop"}
         </button>
       )}
     </div>
@@ -202,7 +207,7 @@ function Voice({ clip }: { clip: VoiceClip }) {
     setUrl(made);
     return () => URL.revokeObjectURL(made);
   }, [clip.audio, clip.mime]);
-  // Played by hand: the ones that play by themselves wait until it ends.
+  // Played by hand: every other voice waits or pauses until it ends.
   const release = useRef<(() => void) | null>(null);
   const letGo = () => {
     release.current?.();
@@ -219,8 +224,9 @@ function Voice({ clip }: { clip: VoiceClip }) {
         preload="metadata"
         src={url}
         aria-label={`Voice message, ${formatDuration(clip.ms)}`}
-        onPlay={() => {
-          release.current ??= voicePlayer.hold();
+        onPlay={(event) => {
+          const element = event.currentTarget;
+          release.current ??= voicePlayer.playByHand(() => element.pause());
         }}
         onPause={letGo}
         onEnded={letGo}

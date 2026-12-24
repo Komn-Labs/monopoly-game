@@ -4,10 +4,15 @@
  * joining or reloading replays nothing.
  *
  *   - Nothing plays with the sound off.
- *   - It waits while the player records or plays a message by hand (`hold`).
+ *   - Never two voices at once: it waits while the player records (`hold`) or
+ *     plays a message by hand (`playByHand`), playing one by hand pauses any
+ *     other, and recording pauses them all.
+ *   - One message never holds up the rest: it is cut off a little after
+ *     MAX_VOICE_MS, whatever length its sender claimed, and a broken one is passed.
  *   - A browser may refuse sound until the player has clicked or pressed a key
  *     on the page (after a reload, say): the message then waits for that.
  */
+import { MAX_VOICE_MS } from "@game/shared";
 import { soundOn } from "./sound.js";
 
 /** A message to play, and whose it is. */
@@ -21,11 +26,13 @@ export interface VoiceStatus {
   name: string;
   /** The browser wants a click or a key first. */
   blocked: boolean;
+  /** How many more wait behind it. */
+  waiting: number;
 }
 
 /** What it needs from the browser (given, so it can be tested without one). */
 export interface VoiceOutput {
-  /** Loads a message and starts it. Rejects if the browser refuses or can't play it. */
+  /** Loads a message and starts it; `onEnd` when it ends, breaks or runs too long. Rejects if the browser refuses or can't play it. */
   play: (message: SpokenMessage, onEnd: () => void) => Promise<void>;
   pause: () => void;
   /** Goes on after `pause`. */
@@ -41,6 +48,9 @@ export class VoicePlayer {
   private current: SpokenMessage | null = null;
   private started = false;
   private holds = 0;
+  private recordings = 0;
+  /** Pauses the message being played by hand, if one is. */
+  private pauseByHand: (() => void) | null = null;
   private stopWaiting: (() => void) | null = null;
   private shown: VoiceStatus | null = null;
   private listeners = new Set<() => void>();
@@ -50,11 +60,46 @@ export class VoicePlayer {
   add(message: SpokenMessage): void {
     if (!this.output.soundOn()) return;
     this.queue.push(message);
+    if (this.shown) this.show(this.shown);
     this.next();
   }
 
-  /** Pauses until the returned function is called; several may hold at once. */
+  /** The player records: every voice is quiet until the returned function is called. */
   hold(): () => void {
+    this.recordings += 1;
+    const release = this.wait();
+    this.pauseByHand?.();
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      this.recordings -= 1;
+      release();
+    };
+  }
+
+  /**
+   * The player plays a message by hand, and `pause` pauses it: any other one is
+   * paused, and the queue waits until the returned function is called. During a
+   * recording it is paused straight away.
+   */
+  playByHand(pause: () => void): () => void {
+    if (this.recordings > 0) {
+      pause();
+      return () => {};
+    }
+    // Waits before the other is paused, so the queue doesn't start in between.
+    const release = this.wait();
+    this.pauseByHand?.();
+    this.pauseByHand = pause;
+    return () => {
+      if (this.pauseByHand === pause) this.pauseByHand = null;
+      release();
+    };
+  }
+
+  /** The queue pauses until the returned function is called; several may wait at once. */
+  private wait(): () => void {
     this.holds += 1;
     if (this.holds === 1 && this.started) this.output.pause();
     let held = true;
@@ -133,19 +178,19 @@ export class VoicePlayer {
     this.show(null);
   }
 
-  private show(status: VoiceStatus | null): void {
-    this.shown = status;
+  private show(status: Omit<VoiceStatus, "waiting"> | null): void {
+    this.shown = status && { ...status, waiting: this.queue.length };
     this.listeners.forEach((listener) => listener());
   }
 }
 
 /** The page's own output: one audio element for every message, as phones allow sound one element at a time. */
-function pageOutput(): VoiceOutput {
+export function pageOutput(): VoiceOutput {
   let element: HTMLAudioElement | null = null;
   let url: string | null = null;
   const stop = () => {
     if (element) {
-      element.onended = null;
+      element.onended = element.onerror = element.ontimeupdate = null;
       element.pause();
       element.removeAttribute("src");
     }
@@ -158,7 +203,11 @@ function pageOutput(): VoiceOutput {
       element ??= new Audio();
       url = URL.createObjectURL(new Blob([message.audio as BlobPart], { type: message.mime }));
       element.src = url;
-      element.onended = onEnd;
+      element.onended = element.onerror = onEnd;
+      // The same second over that the server allows (server/src/voice.ts).
+      element.ontimeupdate = () => {
+        if (element!.currentTime * 1000 > MAX_VOICE_MS + 1000) onEnd();
+      };
       await element.play();
     },
     pause: () => element?.pause(),
