@@ -7,6 +7,8 @@
  * refused many times is disconnected.
  */
 
+import { MAX_VOICE_BYTES } from "@game/shared";
+
 export interface Limit {
   /** How many messages may come at once. */
   burst: number;
@@ -22,15 +24,15 @@ export const LIMITS: Readonly<Record<string, Limit>> = {
   "game:move": { burst: 30, perSecond: 10, maxChars: 6_000 },
   "offer:looking": { burst: 10, perSecond: 5, maxChars: 200 },
   "chat:send": { burst: 5, perSecond: 0.5, maxChars: 6_000 },
-  // A recording is binary: its size is checked on its own (voice.ts) and by the longest frame the hub reads.
+  // A recording is binary: its size is checked on its own (voice.ts) and by `maxFrame`.
   "chat:voice": { burst: 2, perSecond: 0.1, maxChars: 1_000 },
   "clock:extend": { burst: 3, perSecond: 0.2, maxChars: 100 },
   "room:create": { burst: 3, perSecond: 0.05, maxChars: 1_000 },
   "room:join": { burst: 5, perSecond: 0.5, maxChars: 1_000 },
   "room:watch": { burst: 5, perSecond: 0.5, maxChars: 1_000 },
   "room:rejoin": { burst: 5, perSecond: 0.5, maxChars: 1_000 },
-  // A browser's whole copy of a long game.
-  "room:restore": { burst: 3, perSecond: 0.1, maxChars: 4_000_000 },
+  // A browser's whole copy of a long game: about 160 characters a move, so over 10,000 moves.
+  "room:restore": { burst: 3, perSecond: 0.1, maxChars: 2_000_000 },
   "room:leave": { burst: 5, perSecond: 0.5, maxChars: 100 },
   "rooms:list": { burst: 5, perSecond: 0.5, maxChars: 100 },
   "seat:color": { burst: 5, perSecond: 1, maxChars: 200 },
@@ -39,6 +41,19 @@ export const LIMITS: Readonly<Record<string, Limit>> = {
 };
 
 export const OTHER: Limit = { burst: 5, perSecond: 0.5, maxChars: 1_000 };
+
+/**
+ * The longest text worth reading as this message. Reading a text can take twenty
+ * times its size in memory, which all rooms share (SPEC.md Part 2, D), so it is
+ * checked before that. The limits above count what was read, and say so kindly
+ * to a sender only a little over them.
+ */
+export function maxFrame(event: string | null): number {
+  if (event === "room:restore") return LIMITS["room:restore"]!.maxChars;
+  // base64 takes 4 characters for 3 bytes.
+  if (event === "chat:voice") return Math.ceil(MAX_VOICE_BYTES / 3) * 4 + 1_000;
+  return 40_000;
+}
 
 /** Messages refused this many times within `ABUSE_WINDOW_MS` cost a connection its place. */
 export const ABUSE_REFUSALS = 100;

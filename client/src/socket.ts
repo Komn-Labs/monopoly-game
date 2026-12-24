@@ -18,7 +18,11 @@ function openSocket(): WebSocket {
 /** One shared connection to the game server, open as soon as the page loads. */
 export const socket = new Connection({ open: openSocket });
 // Tests load this file without a page to connect from.
-if (typeof window !== "undefined" && import.meta.env.MODE !== "test") socket.connect();
+if (typeof window !== "undefined" && import.meta.env.MODE !== "test") {
+  socket.connect();
+  window.addEventListener("offline", () => socket.networkLost());
+  window.addEventListener("online", () => socket.connect());
+}
 
 /** Tries the server at once ("Try again"), without waiting for the next try. */
 export function retryNow(): void {

@@ -1215,11 +1215,6 @@ describe("safety: messages of the wrong shape, size or speed", () => {
       ok: false,
       error: { code: "bad-message" },
     });
-    // Binary only in a voice message.
-    expect(await ana!.socket.emitWithAck("game:move", { action: { type: "roll" }, junk: Buffer.from("abc") } as never)).toMatchObject({
-      ok: false,
-      error: { code: "bad-message" },
-    });
   });
 
   it("disconnects a connection that keeps flooding after being refused", async () => {

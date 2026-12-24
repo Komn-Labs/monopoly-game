@@ -456,7 +456,7 @@ trusted as they are (as in development).
 | --- | --- | --- |
 | Time running | 13,000 GB-s a day | One object awake all day uses about 11,060 |
 | Requests | 100,000 a day | Connections and messages to the server. Cloudflare counts 20 messages as one when billing; whether the free limit does isn't said |
-| Memory | 128 MB for the object | Shared by all rooms being played; **not measured** |
+| Memory | 128 MB for the object | Shared by all rooms, so at most 100 are open (`MAX_ROOMS`) and 16 MB of recordings kept (`MAX_KEPT_SOUND_BYTES`). A room takes about 0.5 MB after 2,000 moves in Node; **not measured** on Cloudflare |
 | Builds | 3,000 minutes a month | |
 
 Past a daily limit online play fails until 00:00 UTC; the page and one-screen

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeFrame, encodeAnswer, encodeMessage } from "./wire.js";
+import { decodeFrame, encodeAnswer, encodeMessage, eventIn } from "./wire.js";
 
 const bytes = (...values: number[]) => new Uint8Array(values);
 /** The bytes a message's first argument carries once read. */
@@ -26,12 +26,12 @@ describe("messages on the wire", () => {
       expect(got.ms).toBe(5);
     }
     // Part of a bigger buffer: only that part.
-    expect([...firstOf(encodeMessage("x", [bytes(1, 2, 3, 4, 5).subarray(1, 3)]))]).toEqual([2, 3]);
-    expect([...firstOf(encodeMessage("x", [bytes(255, 0, 128).buffer]))]).toEqual([255, 0, 128]);
+    expect([...firstOf(encodeMessage("chat:voice", [bytes(1, 2, 3, 4, 5).subarray(1, 3)]))]).toEqual([2, 3]);
+    expect([...firstOf(encodeMessage("chat:voice", [bytes(255, 0, 128).buffer]))]).toEqual([255, 0, 128]);
   });
 
   it("writes binary as ordinary base64", () => {
-    expect(encodeMessage("x", [bytes(77, 97, 110), bytes(77, 97), bytes(77)])).toBe('["x",[{"$bin":"TWFu"},{"$bin":"TWE="},{"$bin":"TQ=="}]]');
+    expect(encodeMessage("chat:voice", [bytes(77, 97, 110), bytes(77, 97), bytes(77)])).toBe('["chat:voice",[{"$bin":"TWFu"},{"$bin":"TWE="},{"$bin":"TQ=="}]]');
   });
 
   it("carry the largest voice message in good time", () => {
@@ -41,9 +41,27 @@ describe("messages on the wire", () => {
     expect(Date.now() - started).toBeLessThan(1000);
   });
 
+  it.each(['{"$bin":"!!!!"}', '{"$bin":"AAAA"}', '{"\\u0024bin":"!!!!"}', '{"\\u0024bin":"AAAA"}'])(
+    "in a move, %s is the same plain data at every end, so a player can't send one the others can't read",
+    (sneaky) => {
+      const read = decodeFrame(`["game:move",[{"action":{"type":"roll","x":${sneaky}}}],1]`) as { args: unknown[] };
+      expect(read.args[0]).toEqual({ action: { type: "roll", x: JSON.parse(sneaky) } });
+      // Passed on by the server, then sent back in a browser's copy of the game.
+      const heard = decodeFrame(encodeMessage("game:move", read.args)) as { args: unknown[] };
+      expect(heard.args).toEqual(read.args);
+      expect(decodeFrame(encodeAnswer(2, read.args))).toEqual({ answerTo: 2, reply: read.args });
+    },
+  );
+
+  it("say what they are before they are read", () => {
+    expect(eventIn(encodeMessage("room:addBot", [], 3))).toBe("room:addBot");
+    expect(eventIn(encodeMessage("ping", []))).toBe("ping");
+    for (const other of [encodeAnswer(1, {}), "", "x", ' ["ping",[]]', '["pi\\u006eg",[]]', `["${"a".repeat(60)}",[]]`]) expect(eventIn(other)).toBeNull();
+  });
+
   it.each([
     "", "hello", "5", "null", "{}", "[]", "[null]", '["x"]', '["x",{}]', '["x",[],"id"]', '["x",[],1.5]', '["x",[],null]', "[{},[]]",
-    '["x",[{"$bin":"a"}]]', '["x",[{"$bin":"!!!!"}]]', "[".repeat(200_000),
+    '["chat:voice",[{"$bin":"a"}]]', '["chat:voice",[{"$bin":"!!!!"}]]', "[".repeat(200_000),
   ])("is null for what isn't a message: %.30s", (text) => {
     expect(decodeFrame(text)).toBeNull();
   });

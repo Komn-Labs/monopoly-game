@@ -110,6 +110,11 @@ export class Connection {
     this.open();
   }
 
+  /** The device lost its network: the socket may not say so for a long time. */
+  networkLost(): void {
+    if (this.socket) this.over("The network was lost");
+  }
+
   /** Ends the connection for good (until `connect`). */
   disconnect(): void {
     this.stop();

@@ -1,6 +1,6 @@
 /** The hub and the page's connection together: what a plain WebSocket leaves to us (Socket.IO did it before 9.6). */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CLOSED_BY_SERVER, MAX_FRAME_CHARS, OLD_VERSION, WELCOME } from "@game/shared";
+import { CLOSED_BY_SERVER, MAX_VOICE_BYTES, OLD_VERSION, encodeMessage, WELCOME } from "@game/shared";
 import { Connection } from "../../client/src/connection.js";
 import { Hub, type GameSocket, type Heartbeat } from "./hub.js";
 import { TestServer, connect, dropLine, killLine } from "./testing/lines.js";
@@ -127,6 +127,20 @@ describe("connecting", () => {
     await until(() => ana.connected && sockets.length === 2);
   });
 
+  it("takes the device's word that the network is gone, and is back as soon as it returns", async () => {
+    const { server, lost } = serve();
+    const ana = page(server.address, "dev", { retryMs: 60_000, longestRetryMs: 60_000 });
+    await until(() => ana.connected);
+    const gone = vi.fn();
+    ana.on("disconnect", gone);
+    ana.networkLost();
+    expect(ana.connected).toBe(false);
+    expect(gone).toHaveBeenCalledOnce();
+    await until(() => lost.length === 1);
+    ana.connect();
+    await until(() => ana.connected);
+  });
+
   it("stays away once the page itself disconnects", async () => {
     const { server, sockets } = serve();
     const ana = page(server.address);
@@ -191,15 +205,28 @@ describe("what arrives from anyone", () => {
     expect(closed).toEqual([]);
   });
 
-  it("binary, or more than a game's copy could need, ends the connection", () => {
-    for (const bad of [new ArrayBuffer(4), "x".repeat(MAX_FRAME_CHARS + 1)]) {
-      const { socket, closed, lost } = raw();
-      socket.receive(bad);
-      expect(closed).toEqual([1009]);
-      expect(lost).toEqual([socket]);
-      socket.ended(); // the line says so too: it is over only once
-      expect(lost).toEqual([socket]);
-    }
+  it("a frame that isn't text ends the connection, once", () => {
+    const { socket, closed, lost } = raw();
+    socket.receive(new ArrayBuffer(4));
+    expect(closed).toEqual([1003]);
+    expect(lost).toEqual([socket]);
+    socket.ended(); // the line says so too
+    expect(lost).toEqual([socket]);
+  });
+
+  it("a text far too long for its message is counted, but never read: reading takes memory all rooms share", () => {
+    const { socket } = raw();
+    const parse = vi.spyOn(JSON, "parse");
+    const seen: string[] = [];
+    socket.screen((event) => (seen.push(event), false));
+    const filler = "{},".repeat(700_000);
+    for (const event of ["x", "game:move", "chat:voice", "room:restore", "made:up"]) socket.receive(`["${event}",[[${filler}{}]],1]`);
+    expect(seen).toEqual(Array(5).fill(""));
+    expect(parse).not.toHaveBeenCalled();
+    // The largest that are allowed do get read.
+    socket.receive(encodeMessage("chat:voice", [{ audio: new Uint8Array(MAX_VOICE_BYTES), mime: "audio/webm;codecs=opus", ms: 30_000 }], 1));
+    socket.receive(encodeMessage("room:restore", ["x".repeat(1_999_000)] as never, 2));
+    expect(seen.slice(5)).toEqual(["chat:voice", "room:restore"]);
   });
 
   it("a handler that fails is reported, and the connection goes on", () => {

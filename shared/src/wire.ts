@@ -5,8 +5,10 @@
  *
  * - A message is `[event, args]`; one that wants an answer is
  *   `[event, args, id]`, and its answer is `[id, reply]`.
- * - Binary inside a message (a voice recording) is written as `{"$bin": base64}`
- *   and comes out as an ArrayBuffer.
+ * - A voice recording is written as `{"$bin": base64}` and comes out as an
+ *   ArrayBuffer, but only in the messages of `CARRY_SOUND`. In any other,
+ *   `$bin` is a name like any other to both ends: a player who writes it into a
+ *   move must not make a message that the others can't read.
  * - The server says `WELCOME` once the page may send, and `PING` now and then;
  *   the page answers `PONG`. A side that hears nothing for `SILENT_MS` takes
  *   the connection as lost: a phone that leaves its Wi-Fi says no goodbye.
@@ -23,8 +25,8 @@ export const PING_EVERY_MS = 25_000;
 /** With no sign of the other side for this long, the connection is lost. */
 export const SILENT_MS = PING_EVERY_MS + 20_000;
 
-/** The longest frame the server reads: a browser's copy of a long game, or a voice message. */
-export const MAX_FRAME_CHARS = 5_000_000;
+/** The messages that may hold a recording. */
+const CARRY_SOUND: ReadonlySet<string> = new Set(["chat:voice", "chat:message", "chat:history"]);
 
 /** Why the server closed the connection, beyond the standard codes. */
 export const CLOSED_OLD_VERSION = 4001;
@@ -34,19 +36,20 @@ export const CLOSED_BY_SERVER = 4002;
 export type Frame = { event: string; args: unknown[]; id?: number } | { answerTo: number; reply: unknown };
 
 export function encodeMessage(event: string, args: readonly unknown[], id?: number): string {
-  return write(id === undefined ? [event, args] : [event, args, id]);
+  const message = id === undefined ? [event, args] : [event, args, id];
+  return CARRY_SOUND.has(event) ? writeWithSound(message) : JSON.stringify(message);
 }
 
 export function encodeAnswer(id: number, reply: unknown): string {
-  return write([id, reply]);
+  return JSON.stringify([id, reply]);
 }
 
 /** The frame in `text`, or null if it isn't one. Its contents are not checked: whoever reads them must. */
 export function decodeFrame(text: string): Frame | null {
   let value: unknown;
   try {
-    // Reading piece by piece is slow, and only a voice message needs it.
-    value = text.includes(`"${BINARY}"`) ? JSON.parse(text, readBinary) : JSON.parse(text);
+    // Reading piece by piece is slow, and only a recording needs it.
+    value = CARRY_SOUND.has(eventIn(text) ?? "") ? JSON.parse(text, readBinary) : JSON.parse(text);
   } catch {
     return null; // not JSON, nested too deep, or not base64
   }
@@ -58,6 +61,15 @@ export function decodeFrame(text: string): Frame | null {
   return Number.isSafeInteger(id) ? { event: first, args: second, id: id as number } : null;
 }
 
+/**
+ * The name of the message in `text`, without reading the rest: what may be read,
+ * and how much of it, depends on it. Null for an answer, or for text that
+ * doesn't begin as `encodeMessage` writes it.
+ */
+export function eventIn(text: string): string | null {
+  return /^\["([a-z]+(?::[a-zA-Z]+)?)",/.exec(text.slice(0, 40))?.[1] ?? null;
+}
+
 const BINARY = "$bin";
 
 const bytesOf = (value: unknown): Uint8Array | null => {
@@ -66,7 +78,7 @@ const bytesOf = (value: unknown): Uint8Array | null => {
   return null;
 };
 
-function write(value: unknown): string {
+function writeWithSound(value: unknown): string {
   // `this[key]` is the value itself: `item` has been through toJSON, which spoils a Node Buffer.
   return JSON.stringify(value, function (this: Record<string, unknown>, key, item: unknown) {
     const bytes = bytesOf(this[key]);
@@ -81,18 +93,23 @@ function readBinary(_key: string, item: unknown): unknown {
 }
 
 // By hand, as shared/ has no browser or Node functions (`btoa`, `Buffer`).
+/** Text is put together this many characters at a time: one by one takes many times the memory. */
+const PIECE = 8192;
 const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const VALUES = new Map([...DIGITS].map((digit, value) => [digit.charCodeAt(0), value]));
 
 function toBase64(bytes: Uint8Array): string {
-  let text = "";
+  const codes = new Uint8Array(Math.ceil(bytes.length / 3) * 4);
+  let at = 0;
   for (let i = 0; i < bytes.length; i += 3) {
     const three = (bytes[i]! << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
-    text += DIGITS[three >> 18]! + DIGITS[(three >> 12) & 63]!;
-    text += i + 1 < bytes.length ? DIGITS[(three >> 6) & 63]! : "=";
-    text += i + 2 < bytes.length ? DIGITS[three & 63]! : "=";
+    for (const shift of [18, 12, 6, 0]) codes[at++] = DIGITS.charCodeAt((three >> shift) & 63);
   }
-  return text;
+  const missing = (3 - (bytes.length % 3)) % 3;
+  codes.fill("=".charCodeAt(0), codes.length - missing);
+  const pieces: string[] = [];
+  for (let i = 0; i < codes.length; i += PIECE) pieces.push(String.fromCharCode(...codes.subarray(i, i + PIECE)));
+  return pieces.join("");
 }
 
 function fromBase64(text: string): ArrayBuffer {

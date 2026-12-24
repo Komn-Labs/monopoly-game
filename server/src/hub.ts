@@ -8,7 +8,6 @@
 import {
   CLOSED_BY_SERVER,
   CLOSED_OLD_VERSION,
-  MAX_FRAME_CHARS,
   OLD_VERSION,
   PING,
   PING_EVERY_MS,
@@ -18,10 +17,12 @@ import {
   decodeFrame,
   encodeAnswer,
   encodeMessage,
+  eventIn,
   type ClientToServerEvents,
   type PlayerId,
   type ServerToClientEvents,
 } from "@game/shared";
+import { maxFrame } from "./limits.js";
 
 /** One connection as the hub writes to it. */
 export interface Line {
@@ -53,7 +54,7 @@ export interface Heartbeat {
   silentMs: number;
 }
 
-/** What a frame that isn't a message is called, for the screen to count; no handler has this name. */
+/** What a frame that isn't a message, or is far too long for one, is called, for the screen to count; no handler has this name. */
 const UNREADABLE = "";
 
 export class GameSocket implements Outlet {
@@ -117,8 +118,9 @@ export class GameSocket implements Outlet {
     if (this.gone) return;
     this.heardAt = Date.now();
     if (data === PONG) return;
-    if (typeof data !== "string" || data.length > MAX_FRAME_CHARS) return this.disconnect(1009, "too big");
-    const frame = decodeFrame(data);
+    if (typeof data !== "string") return this.disconnect(1003, "not text");
+    // Too long for what it says it is: not even read.
+    const frame = data.length > maxFrame(eventIn(data)) ? null : decodeFrame(data);
     const message = frame && "event" in frame ? frame : { event: UNREADABLE, args: [data], id: undefined };
     const { event, id } = message;
     const args = [...message.args];

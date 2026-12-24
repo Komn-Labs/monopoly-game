@@ -107,10 +107,18 @@ export interface RoomStoreOptions {
   signer?: Signer;
   /** The most rooms open at once; a new one is refused after that. */
   maxRooms?: number;
+  /** The most bytes of recordings kept, in all rooms together; the oldest are let go first. */
+  maxKeptSound?: number;
 }
 
-/** Rooms open at once, unless told otherwise: each holds a game, its moves and its chat in memory. */
-export const MAX_ROOMS = 1000;
+/**
+ * What fits in the server's 128 MB, which all rooms share (SPEC.md Part 2, D),
+ * with room to spare for reading a restored game: a room takes about 0.5 MB
+ * after 2,000 moves (measured in Node), besides its recordings.
+ */
+export const MAX_ROOMS = 100;
+/** The recordings kept for newcomers, in all rooms together: 40 of the longest, or hundreds of short ones. */
+export const MAX_KEPT_SOUND_BYTES = 16_000_000;
 
 /** A seat and its secret token: what creating, joining or coming back gives. */
 export interface Seated {
@@ -180,10 +188,12 @@ export class RoomStore {
   private readonly makeFloat: () => number;
   private readonly signer: Signer | undefined;
   private readonly maxRooms: number;
+  private readonly maxKeptSound: number;
 
   constructor(options: RoomStoreOptions = {}) {
     this.signer = options.signer;
     this.maxRooms = options.maxRooms ?? MAX_ROOMS;
+    this.maxKeptSound = options.maxKeptSound ?? MAX_KEPT_SOUND_BYTES;
     this.makeCode = options.makeCode ?? randomRoomCode;
     this.makeId = options.makeId ?? randomUUID;
     this.makeSeed = options.makeSeed ?? randomUUID;
@@ -424,7 +434,22 @@ export class RoomStore {
       if (!old.voice?.audio) continue;
       if (++kept > VOICE_HISTORY) chat.messages[i] = { ...old, voice: { ...old.voice, audio: null } };
     }
+    if (message.voice) this.letOldSoundGo();
     return message;
+  }
+
+  /** Keeps the recordings of all rooms within `maxKeptSound`: the newest stay. Everyone there has heard them already. */
+  private letOldSoundGo(): void {
+    const kept = [...this.chats.values()]
+      .flatMap(({ messages }) => messages.map((message, index) => ({ messages, index, message })))
+      .filter(({ message }) => message.voice?.audio)
+      .sort((a, b) => b.message.at - a.message.at || b.message.id - a.message.id);
+    let bytes = 0;
+    for (const { messages, index, message } of kept) {
+      const voice = message.voice!;
+      bytes += voice.audio!.byteLength;
+      if (bytes > this.maxKeptSound) messages[index] = { ...message, voice: { ...voice, audio: null } };
+    }
   }
 
   /** A player sends a voice message (already checked by `checkVoice`). Returns the message to send on. */

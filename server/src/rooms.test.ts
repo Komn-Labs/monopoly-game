@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_SETTINGS,
   MAX_CHAT_LENGTH,
@@ -846,6 +846,24 @@ describe("how many rooms the server holds", () => {
     expectRoomError(() => store.create("Cy", 2, "public"), "server-busy");
     store.close(room.code);
     expect(store.create("Cy", 2, "public").room.code).toBeTruthy();
+  });
+
+  it("keeps the recordings of all rooms within one limit: the newest stay, and no message is lost", () => {
+    let now = 0;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => ++now);
+    const store = makeStore(undefined, { maxKeptSound: 250 });
+    const [a, b] = [store.create("Ana", 2, "public"), store.create("Ben", 2, "public")];
+    const speak = ({ room, seat }: typeof a) => store.chatVoice(room.code, seat.id, { audio: Buffer.alloc(100), mime: "audio/webm", ms: 5 });
+    const kept = ({ room }: typeof a) => store.chatHistory(room.code).map((m) => m.voice!.audio !== null);
+    speak(a);
+    speak(b);
+    expect([kept(a), kept(b)]).toEqual([[true], [true]]);
+    // The third is too much: the oldest goes, though it is another room's.
+    expect(speak(b).voice!.audio).not.toBeNull();
+    expect([kept(a), kept(b)]).toEqual([[false], [true, true]]);
+    speak(a);
+    expect([kept(a), kept(b)]).toEqual([[false, true], [false, true]]);
+    clock.mockRestore();
   });
 });
 

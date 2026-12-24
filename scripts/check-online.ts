@@ -14,6 +14,8 @@
  *     third tab watching the room, on a phone, shows the same game as Ben's
  *     (the same money for each player, the robot on each bot, and a page that
  *     doesn't scroll).
+ *   - Ben's device loses its network for a moment. His page must say so at once,
+ *     not when the silence is noticed, and be back as soon as it returns.
  *   - At the end the server is stopped and started again, which clears its
  *     memory. Ben's page must bring the game back from its own copy, by
  *     itself, and the game must go on from the same move.
@@ -60,8 +62,8 @@ const problem = (message: string): void => {
   if (!problems.includes(message)) problems.push(message);
 };
 const log = (message: string): void => console.log(message);
-/** The server is down on purpose: a browser reports each failed try to connect. */
-let serverDown = false;
+/** The connection is cut on purpose: a browser reports each failed try to connect. */
+let cutOff = false;
 
 /** What a tab has kept of its room and game (`onlineSession.ts`), or null. */
 interface Kept {
@@ -113,7 +115,7 @@ async function openTab(name: string, phone = false): Promise<Tab> {
     if (method === "Runtime.consoleAPICalled" && params.type === "error") {
       problem(`${name}: console error: ${params.args.map((a: any) => a.value ?? a.description ?? "").join(" ").slice(0, 300)}`);
     }
-    if (serverDown && method === "Log.entryAdded" && String(params.entry.text).includes("WebSocket connection to")) return;
+    if (cutOff && method === "Log.entryAdded" && String(params.entry.text).includes("WebSocket connection to")) return;
     if (method === "Log.entryAdded" && params.entry.level === "error") problem(`${name}: browser error: ${params.entry.text} ${params.entry.url ?? ""}`);
   });
   await Promise.all(["Runtime", "Log", "Page"].map((domain) => page.send(`${domain}.enable`)));
@@ -332,17 +334,29 @@ async function main(): Promise<void> {
   await watcher.page.screenshot("end-watcher");
   await closeTab(watcher);
 
+  const lostBanner = () => ben.page.evaluate<boolean>(`!![...document.querySelectorAll(".banner")].find((el) => /connection/i.test(el.textContent))`);
+
+  // ---- Ben's network goes away for a moment ----
+  const network = (offline: boolean) => ben.page.send("Network.emulateNetworkConditions", { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  cutOff = true;
+  await network(true);
+  await waitFor("Ben's page to say at once that the connection is lost", lostBanner, 3000);
+  await sleep(2000);
+  await network(false);
+  await waitFor("Ben's page to be back after the network returned", async () => !(await lostBanner()), 5000);
+  cutOff = false;
+  log("  Ben's network went away and came back");
+
   // ---- The server restarts: Ben's page brings the game back ----
   log("Restarting the server, which forgets every room…");
   const movesOf = async () => (await kept(ben))?.game?.moves.length ?? 0;
-  const lostBanner = () => ben.page.evaluate<boolean>(`!![...document.querySelectorAll(".banner")].find((el) => /connection/i.test(el.textContent))`);
   const [movesBefore, botsBefore] = [await movesOf(), await botMoves(ben)];
-  serverDown = true;
+  cutOff = true;
   stop(game);
   await waitFor("Ben's page to say the connection is lost", lostBanner);
   await startGame(root, scratch, PAGE_PORT);
   await waitFor("Ben's page to be back in the game", async () => !(await lostBanner()));
-  serverDown = false;
+  cutOff = false;
   await play([ben], 60_000, null, async () => (await botMoves(ben)) >= botsBefore + 2);
   const [movesNow, botsNow] = [await movesOf(), await botMoves(ben)];
   log(`  Ben's tab had ${movesBefore} moves before the restart and has ${movesNow} now`);
