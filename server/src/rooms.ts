@@ -222,15 +222,23 @@ export class RoomStore {
     return { room, seat, token: this.giveToken(room, seat.id) };
   }
 
-  /** Takes the next seat in the room with this code. */
+  /**
+   * Takes the next seat in the room with this code. A room full of people and
+   * bots still takes a person: the most recently added bot gives up its seat.
+   */
   join(code: string, name: string): Seated {
     const room = this.find(code);
     if (room.started) throw new RoomError("game-started", `The game in room ${room.code} has already started`);
-    if (room.seats.length >= room.maxPlayers) {
+    const newestBot = room.seats.map((seat) => seat.bot === true).lastIndexOf(true);
+    if (room.seats.length >= room.maxPlayers && newestBot === -1) {
       throw new RoomError("full", `Room ${room.code} is full`);
     }
-    const seat = this.newSeat(name, room.seats);
+    // Checked first, so a refused name leaves the bot where it is.
+    const others = room.seats.length >= room.maxPlayers ? room.seats.filter((_, i) => i !== newestBot) : room.seats;
+    const seat = this.newSeat(name, others);
+    if (others !== room.seats) room.seats.splice(newestBot, 1);
     room.seats.push(seat);
+    this.updateRunner(room);
     return { room, seat, token: this.giveToken(room, seat.id) };
   }
 
@@ -268,6 +276,12 @@ export class RoomStore {
   /** Whether the player's seat is still marked away. */
   isAway(code: string, playerId: PlayerId): boolean {
     return this.get(code)?.away.includes(playerId) ?? false;
+  }
+
+  /** Whether the room has a person connected (not away): a bot has no connection. */
+  hasPersonHere(code: string): boolean {
+    const room = this.get(code);
+    return room !== undefined && room.seats.some((seat) => !seat.bot && !room.away.includes(seat.id));
   }
 
   /** Whether every person in the room is away: nobody is connected (a bot has no connection). */

@@ -4,14 +4,25 @@
  */
 import type { RoomListing } from "@game/shared";
 
-/** The room quick play joins: the first public room still taking players (the server lists those first), or null. */
-export function pickRoomToJoin(rooms: readonly RoomListing[]): RoomListing | null {
-  return rooms.find((room) => !room.started && room.players < room.maxPlayers) ?? null;
+/** Whether a person can still take a seat: a free one, or one a bot gives up. */
+export function hasRoomForPerson(room: RoomListing): boolean {
+  return !room.started && (room.players < room.maxPlayers || room.bots > 0);
 }
 
-/** What a listing says about its players: "2 of 4 players", or "in progress" once the host has started. */
+/** The room quick play joins: the first public room that has room for a person (the server lists those first), or null. */
+export function pickRoomToJoin(rooms: readonly RoomListing[]): RoomListing | null {
+  return rooms.find(hasRoomForPerson) ?? null;
+}
+
+/**
+ * What a listing says about its players: "2 of 4 players"; with bots, people
+ * and bots apart: "2 players + 3 bots"; once the host has started, "in progress".
+ */
 export function describeListing(room: RoomListing): string {
-  return room.started ? `in progress, ${room.players} playing` : `${room.players} of ${room.maxPlayers} players`;
+  const people = room.players - room.bots;
+  const who = room.bots === 0 ? null : `${people} ${people === 1 ? "player" : "players"} + ${room.bots} ${room.bots === 1 ? "bot" : "bots"}`;
+  if (room.started) return `in progress, ${who ?? `${room.players} playing`}`;
+  return who ?? `${room.players} of ${room.maxPlayers} players`;
 }
 
 export const NICKNAME_KEY = "boardgame.nickname";

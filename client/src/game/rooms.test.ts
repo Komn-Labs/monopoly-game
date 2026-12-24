@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RoomListing } from "@game/shared";
-import { NICKNAME_KEY, describeListing, loadNickname, pickRoomToJoin, saveNickname } from "./rooms.js";
+import { NICKNAME_KEY, describeListing, hasRoomForPerson, loadNickname, pickRoomToJoin, saveNickname } from "./rooms.js";
 
 const room = (code: string, players: number, maxPlayers: number, started = false): RoomListing => ({ code, host: "Ann", players, bots: 0, maxPlayers, started });
 
@@ -16,6 +16,23 @@ describe("pickRoomToJoin", () => {
   it("is null when no room can be joined", () => {
     expect(pickRoomToJoin([])).toBeNull();
     expect(pickRoomToJoin([room("AAAA", 4, 4), room("BBBB", 2, 4, true)])).toBeNull();
+  });
+});
+
+describe("rooms with bots", () => {
+  const withBots = (code: string, players: number, bots: number, maxPlayers = 4, started = false): RoomListing => ({ code, host: "Ann", players, bots, maxPlayers, started });
+
+  it("a room full of people and bots still has room for a person: a bot gives up its seat", () => {
+    expect(hasRoomForPerson(withBots("AAAA", 4, 3))).toBe(true);
+    expect(hasRoomForPerson(withBots("AAAA", 4, 0))).toBe(false);
+    expect(hasRoomForPerson(withBots("AAAA", 4, 3, 4, true))).toBe(false);
+    expect(pickRoomToJoin([withBots("AAAA", 4, 0), withBots("BBBB", 4, 2)])?.code).toBe("BBBB");
+  });
+
+  it("names people and bots apart", () => {
+    expect(describeListing(withBots("AAAA", 5, 3, 6))).toBe("2 players + 3 bots");
+    expect(describeListing(withBots("AAAA", 2, 1))).toBe("1 player + 1 bot");
+    expect(describeListing(withBots("AAAA", 5, 3, 6, true))).toBe("in progress, 2 players + 3 bots");
   });
 });
 

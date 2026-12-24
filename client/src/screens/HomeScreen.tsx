@@ -10,7 +10,7 @@ import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type RoomListing, type RoomV
 import { NightStreet } from "./NightStreet.js";
 import { Segments } from "./Segments.js";
 import { ServerNote } from "./ErrorScreens.js";
-import { describeListing, pickRoomToJoin } from "../game/rooms.js";
+import { describeListing, hasRoomForPerson, pickRoomToJoin } from "../game/rooms.js";
 import { BotMark } from "../game/BotMark.js";
 import { useNickname } from "../game/useNickname.js";
 import { useRoomList, type RoomList as RoomListState } from "../game/useRoomList.js";
@@ -181,7 +181,7 @@ export function RoomList({
         ) : (
           <ul className="home__list">
             {rooms.map((room) => {
-              const full = !room.started && room.players >= room.maxPlayers;
+              const full = !room.started && !hasRoomForPerson(room);
               return (
                 <li key={room.code} className="home__room">
                   <span className="home__info">
