@@ -489,6 +489,8 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         if (!isRecord(request)) throw badMessage("Changing the settings needs the settings");
         store.changeSettings(code, id, request.settings);
         roomUpdated(code);
+        // A full room made bigger has seats to fill again; any other change leaves the wait as it is.
+        if (!fillTimers.has(code)) scheduleFill(code);
         return {};
       });
     });
