@@ -53,9 +53,20 @@ export interface ConnectionOptions {
   emptyRoomMs?: number;
   /** The turn clock's times (tests shorten them). */
   clockTimes?: Partial<ClockTimes>;
+  /**
+   * A public room fills itself with bots (12.7): the first after a wait in the
+   * `first` window with nobody joining, then one every `gap`, until it is full
+   * or started; a person joining starts the first wait again. `random` picks
+   * the times (0 up to 1); tests pass their own. `false`: rooms don't fill.
+   */
+  botFill?: false | { first?: readonly [number, number]; gap?: readonly [number, number]; random?: () => number };
   /** Limit how fast, and how big, each connection's messages may be (limits.ts); on unless a test turns it off. */
   rateLimits?: boolean;
 }
+
+/** How long a public room waits for a person before a bot joins, and then between bots (ms, from to): docs/BOTS.md, section 7. */
+export const FILL_FIRST_MS: readonly [number, number] = [20_000, 60_000];
+export const FILL_GAP_MS: readonly [number, number] = [5_000, 25_000];
 
 export const SEAT_GRACE_MS = 30_000;
 export const EMPTY_ROOM_MS = 10 * 60_000;
@@ -94,6 +105,8 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
   /** Timers that give up an away seat (by seat) or close a room nobody is connected to (by code). */
   const seatTimers = new Map<PlayerId, NodeJS.Timeout>();
   const roomTimers = new Map<string, NodeJS.Timeout>();
+  /** Each public room's timer for its next bot. */
+  const fillTimers = new Map<string, NodeJS.Timeout>();
   /** Each started game's turn clock, and the timer for its next move. */
   const clocks = new Map<string, { clock: TurnClock; timer?: NodeJS.Timeout }>();
 
@@ -148,6 +161,31 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
     else serverMove(code, due.action);
   };
 
+  /**
+   * A public room that is open and has a person in it gets its next bot after
+   * a random wait from `window`; then the next after the shorter one, until
+   * the room is full. Starting it again (a person joined, someone left or the
+   * host changed the seats) replaces the wait. Private rooms never fill.
+   */
+  const fill = options.botFill === false ? undefined : (options.botFill ?? {});
+  const scheduleFill = (code: string, window: readonly [number, number] | undefined = fill?.first ?? FILL_FIRST_MS) => {
+    stopTimer(fillTimers, code);
+    const room = store.get(code);
+    if (!fill || !room || room.visibility !== "public" || room.started || room.seats.length >= room.maxPlayers) return;
+    const random = fill.random ?? Math.random;
+    const wait = window[0] + random() * (window[1] - window[0]);
+    const timer = setTimeout(() => {
+      fillTimers.delete(code);
+      const now = store.get(code);
+      if (!now || now.started || now.seats.length >= now.maxPlayers || !store.hasPersonHere(code)) return; // a person coming back starts it again
+      store.addBot(code, now.hostId);
+      roomUpdated(code);
+      scheduleFill(code, fill.gap ?? FILL_GAP_MS);
+    }, wait);
+    timer.unref();
+    fillTimers.set(code, timer);
+  };
+
   const stopClock = (code: string) => {
     clearTimeout(clocks.get(code)?.timer);
     clocks.delete(code);
@@ -174,6 +212,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
     }
     io.in(code).socketsLeave(code);
     stopTimer(roomTimers, code);
+    stopTimer(fillTimers, code);
     stopClock(code);
   };
 
@@ -181,8 +220,10 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
   const freeSeat = (code: string, id: PlayerId) => {
     stopTimer(seatTimers, id);
     holders.delete(id);
-    if (store.leave(code, id)) roomUpdated(code);
-    else roomClosed(code, `Room ${code} closed: every player left`);
+    if (store.leave(code, id)) {
+      roomUpdated(code);
+      scheduleFill(code);
+    } else roomClosed(code, `Room ${code} closed: every player left`);
   };
 
   /** A player is back in a started game: the clock gives them their time to move, and they hear it. */
@@ -312,6 +353,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         }
         const { room, seat: created, token } = store.create(request.name, request.maxPlayers, request.visibility as never);
         sitDown(room.code, created.id);
+        scheduleFill(room.code);
         return { room, seatId: created.id, token };
       });
     });
@@ -327,6 +369,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         sitDown(room.code, joined.id);
         // The others hear about the new player; the player gets the room in the reply.
         socket.to(room.code).emit("room:updated", room);
+        scheduleFill(room.code);
         return { room, seatId: joined.id, token };
       });
     });
@@ -341,6 +384,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         const rejoined = guesses.check(() => store.rejoin(code, token));
         sitDown(rejoined.room.code, rejoined.seatId);
         socket.to(rejoined.room.code).emit("room:updated", rejoined.room);
+        scheduleFill(rejoined.room.code);
         cameBack(rejoined.room.code, rejoined.seatId);
         return rejoined;
       });
@@ -454,6 +498,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         const { code, id } = seat();
         store.addBot(code, id);
         roomUpdated(code);
+        scheduleFill(code);
         return {};
       });
     });
@@ -464,6 +509,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         if (!isRecord(request)) throw badMessage("Removing a bot needs its seat");
         store.removeBot(code, id, request.seatId);
         roomUpdated(code);
+        scheduleFill(code);
         return {};
       });
     });
@@ -472,6 +518,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
       answer(reply, () => {
         const { code, id } = seat();
         const start = store.start(code, id);
+        stopTimer(fillTimers, code);
         roomUpdated(code);
         io.to(code).emit("game:started", start);
         clockOf(code);

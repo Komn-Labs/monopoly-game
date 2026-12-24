@@ -1088,3 +1088,57 @@ describe("bots in a room", () => {
     expect(start.seats[1]!.bot).toBe(true);
   });
 });
+
+describe("a person arriving in a room full of bots", () => {
+  /** A public room for four: Ana (host), then three bots. */
+  const full = () => {
+    const store = makeStore(["ABCD"], { makeFloat: () => 0.2 });
+    const { room } = store.create("Ana", 4, "public");
+    for (let i = 0; i < 3; i++) store.addBot(room.code, "p1");
+    return { store, room };
+  };
+
+  it("takes the seat of the most recently added bot, at the end of the turn order", () => {
+    const { store, room } = full();
+    const [, first, second, newest] = room.seats.map((s) => s.name);
+    const { seat } = store.join(room.code, "Ben");
+    const names = store.get(room.code)!.seats.map((s) => s.name);
+    expect(names).toEqual(["Ana", first, second, "Ben"]);
+    expect(names).not.toContain(newest);
+    expect(seat.bot).toBeUndefined();
+    expect(new Set(store.get(room.code)!.seats.map((s) => s.color)).size).toBe(4);
+    expect(store.get(room.code)!.hostId).toBe("p1");
+  });
+
+  it("one person after another replaces the bots newest first, until only people are in", () => {
+    const { store, room } = full();
+    store.join(room.code, "Ben");
+    store.join(room.code, "Cy");
+    store.join(room.code, "Di");
+    expect(store.get(room.code)!.seats.map((s) => !!s.bot)).toEqual([false, false, false, false]);
+    expectRoomError(() => store.join(room.code, "Ed"), "full");
+  });
+
+  it("a name already in the room is refused, and no bot loses its seat for it", () => {
+    const { store, room } = full();
+    const before = room.seats.map((s) => s.id);
+    expectRoomError(() => store.join(room.code, "ana"), "name-taken");
+    expect(store.get(room.code)!.seats.map((s) => s.id)).toEqual(before);
+  });
+
+  it("a person may take the name of the bot they replace", () => {
+    const { store, room } = full();
+    const newest = room.seats.at(-1)!.name;
+    expect(store.join(room.code, newest).seat.name).toBe(newest);
+  });
+
+  it("never once the game has started, and a room of people only is full", () => {
+    const { store, room } = full();
+    store.start(room.code, "p1");
+    expectRoomError(() => store.join(room.code, "Ben"), "game-started");
+    const people = makeStore();
+    const { room: two } = people.create("Ana", 2, "public");
+    people.join(two.code, "Ben");
+    expectRoomError(() => people.join(two.code, "Cy"), "full");
+  });
+});

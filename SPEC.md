@@ -395,6 +395,12 @@ who may speak for a bot. The plan is in docs/BOTS.md, section 8.
 - When the runner leaves or loses the connection, the longest-seated connected
   person becomes the runner (`room:updated`). It does not go back when the
   first runner returns, and a late move from the old runner is refused.
+- A **public** room fills itself (`botFill` in `connections.ts`): when no person
+  joins for a random 20 to 60 s, a bot joins, then one more every 5 to 25 s until
+  the room is full or the host starts. A person joining (or coming back) starts
+  the first wait again; nothing is added while nobody is connected. A person who
+  arrives when the room is full takes the most recently added bot's seat. Private
+  rooms never fill.
 - The turn clock treats a bot like any player. Bots agree to a kick vote
   (`voteKick`), or a room with a bot could never kick an idle person.
 

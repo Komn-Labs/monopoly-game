@@ -86,6 +86,7 @@ async function startServer(port = 0, options: ConnectionOptions = {}, storeOptio
     rateLimits: false,
     seatGraceMs: GRACE_MS,
     emptyRoomMs: EMPTY_MS,
+    botFill: false,
     clockTimes: { auctionMs: AUCTION_CLOSE_MS },
     ...options,
   });
@@ -1498,5 +1499,116 @@ describe("bots in a room over sockets", () => {
     await ana!.socket.emitWithAck("room:addBot");
     expect(await ana!.socket.emitWithAck("room:leave")).toEqual({ ok: true });
     await until(() => store.get(created.room.code) === undefined, "the room to close");
+  });
+});
+
+describe("public rooms that fill themselves", () => {
+  /** A server whose bots come after `first` ms, then every `gap` ms: both exact (the random number is 0). */
+  async function fillingServer(first: number, gap: number): Promise<void> {
+    await io.close();
+    await startServer(0, { botFill: { first: [first, first + 1000], gap: [gap, gap + 1000], random: () => 0 } });
+  }
+  const create = async (name: string, maxPlayers: number, visibility: "public" | "private") => {
+    const browser = await openBrowser(name);
+    const created = await browser.socket.emitWithAck("room:create", { name, maxPlayers, visibility });
+    if (!created.ok) throw new Error(created.error.message);
+    Object.assign(browser, { seatId: created.seatId, token: created.token, room: created.room });
+    return browser;
+  };
+  const bots = (browser: Browser) => browser.room?.seats.filter((s) => s.bot).length ?? 0;
+  /** When each bot count was first seen, in ms after `since`. */
+  function watchBots(browser: Browser, since: number): Map<number, number> {
+    const seen = new Map<number, number>();
+    browser.socket.on("room:updated", (room) => {
+      const n = room.seats.filter((s) => s.bot).length;
+      if (!seen.has(n)) seen.set(n, Date.now() - since);
+    });
+    return seen;
+  }
+
+  it("the first bot comes after the first wait, then one after each gap, until the room is full", async () => {
+    await fillingServer(150, 60);
+    const since = Date.now();
+    const ana = await create("Ana", 4, "public");
+    const seen = watchBots(ana, since);
+    await until(() => bots(ana) === 3, "three bots");
+    expect(seen.get(1)!).toBeGreaterThanOrEqual(140);
+    expect(seen.get(2)! - seen.get(1)!).toBeGreaterThanOrEqual(50);
+    expect(seen.get(3)! - seen.get(2)!).toBeGreaterThanOrEqual(50);
+    // The gaps are shorter than the first wait.
+    expect(seen.get(2)! - seen.get(1)!).toBeLessThan(140);
+    expect(ana.room!.seats).toHaveLength(4);
+    // Full: no more come.
+    await new Promise((r) => setTimeout(r, 200));
+    expect(bots(ana)).toBe(3);
+  });
+
+  it("a person joining starts the first wait again", async () => {
+    await fillingServer(250, 60);
+    const ana = await create("Ana", 6, "public");
+    const code = ana.room!.code;
+    await new Promise((r) => setTimeout(r, 150)); // 150 ms of the 250 ms have passed
+    const ben = await openBrowser("Ben");
+    const joinedAt = Date.now();
+    await ben.socket.emitWithAck("room:join", { code, name: "Ben" });
+    await until(() => bots(ana) >= 1, "the first bot");
+    expect(Date.now() - joinedAt).toBeGreaterThanOrEqual(240); // a whole wait after Ben came, not the 100 ms left
+    expect(ana.room!.seats.some((s) => s.name === "Ben")).toBe(true);
+  });
+
+  it("a person who arrives in a full room takes the newest bot's seat, and the others are told", async () => {
+    await fillingServer(40, 20);
+    const ana = await create("Ana", 3, "public");
+    await until(() => bots(ana) === 2, "the room to fill");
+    const newest = ana.room!.seats.at(-1)!;
+    const ben = await openBrowser("Ben");
+    const joined = await ben.socket.emitWithAck("room:join", { code: ana.room!.code, name: "Ben" });
+    expect(joined.ok).toBe(true);
+    await until(() => ana.room!.seats.some((s) => s.name === "Ben"), "Ana to see Ben");
+    expect(ana.room!.seats.map((s) => s.name)).toEqual(["Ana", ana.room!.seats[1]!.name, "Ben"]);
+    expect(ana.room!.seats.some((s) => s.id === newest.id)).toBe(false);
+    expect(bots(ana)).toBe(1);
+    // The room is full again, so no bot is added.
+    await new Promise((r) => setTimeout(r, 150));
+    expect(bots(ana)).toBe(1);
+  });
+
+  it("a private room never fills itself", async () => {
+    await fillingServer(30, 10);
+    const ana = await create("Ana", 4, "private");
+    await new Promise((r) => setTimeout(r, 200));
+    expect(bots(ana)).toBe(0);
+  });
+
+  it("stops when the host starts the game", async () => {
+    await fillingServer(80, 80);
+    const ana = await create("Ana", 4, "public");
+    expect(await ana.socket.emitWithAck("room:addBot")).toEqual({ ok: true }); // the host adds one: 2 seats, a game can start
+    await until(() => bots(ana) === 1, "the host's bot");
+    expect(await ana.socket.emitWithAck("game:start")).toEqual({ ok: true });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(bots(ana)).toBe(1);
+  });
+
+  it("waits while nobody in the room is connected, and starts again when someone is back", async () => {
+    await fillingServer(50, 40);
+    const ana = await create("Ana", 4, "public");
+    ana.socket.disconnect();
+    // The first wait (50 ms) passes while she is away; her seat is given up only after 150 ms.
+    await new Promise((r) => setTimeout(r, 110));
+    expect(store.get(ana.room!.code)?.seats.filter((s) => s.bot) ?? []).toHaveLength(0);
+    const back = await openBrowser("Ana");
+    const reply = await back.socket.emitWithAck("room:rejoin", { code: ana.room!.code, token: ana.token });
+    expect(reply.ok).toBe(true);
+    await until(() => (store.get(ana.room!.code)?.seats.filter((s) => s.bot).length ?? 0) >= 1, "a bot after Ana came back");
+  });
+
+  it("stops when the room closes", async () => {
+    await fillingServer(60, 20);
+    const ana = await create("Ana", 4, "public");
+    const code = ana.room!.code;
+    expect(await ana.socket.emitWithAck("room:leave")).toEqual({ ok: true });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(store.get(code)).toBeUndefined();
   });
 });
