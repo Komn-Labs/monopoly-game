@@ -269,8 +269,8 @@ export function useOnlineGame(): OnlineGame {
 
   /**
    * Back to the seat this tab had, after a refresh or a lost connection: with
-   * the token, or, if the server restarted and no longer knows the room, by
-   * opening it again from the moves kept here.
+   * the token, or, if the server restarted and lost the room or its last moves,
+   * by opening it again from the moves kept here.
    */
   const backing = useRef(false);
   const comeBack = useCallback(async () => {
@@ -284,7 +284,11 @@ export function useOnlineGame(): OnlineGame {
       leaveRoom(lostSeatProblem(why, saved.room.code, address.page === "room" ? address.code : null));
     };
     try {
-      let reply: Reply<Rejoined> = await socket.emitWithAck("room:rejoin", { code: saved.room.code, token: saved.token });
+      let reply: Reply<Rejoined> = await socket.emitWithAck("room:rejoin", {
+        code: saved.room.code,
+        token: saved.token,
+        moves: saved.game?.moves.length ?? 0,
+      });
       if (!reply.ok && saved.game && restoreAfter(reply.error.code, saved)) {
         reply = await socket.emitWithAck("room:restore", { ...saved, game: saved.game });
       }
@@ -292,7 +296,7 @@ export function useOnlineGame(): OnlineGame {
         const { code, message } = reply.error;
         lost(
           code === "not-found"
-            ? "Your room is gone: the server may have restarted before the game began"
+            ? "Your room is gone: it closed while you were away"
             : code === "not-in-room"
               ? "Your seat was given up while you were away"
               : message,

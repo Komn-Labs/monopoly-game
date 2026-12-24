@@ -124,13 +124,15 @@ this only while `main` is protected, see "Git and pull requests").
 `npm run check:online` plays a real online game in three browser tabs against the real
 server: two people and three bots in a room, the host's tab closes mid-game, and the check
 fails unless the other browser's bots play on and a watching tab shows the same game. Then
-the server restarts, and the page must bring the game back.
+the server restarts, and the page must come back to the game.
 
 `npm run check:worker` (about 25 s) runs the built game in Cloudflare's own runtime and talks
-to it over real WebSockets: addresses, game versions, another site refused, voice, a restart.
+to it over real WebSockets: addresses, game versions, another site refused, voice, and a
+restart with the rooms saved and without.
 The server's tests run in memory (`server/src/testing/lines.ts`), so run this after changing
-`worker.ts`, `hub.ts`, `wire.ts`, `connection.ts` or `wrangler.jsonc`. Only `worker.ts` may
-know Cloudflare.
+`worker.ts`, `hub.ts`, `saving.ts`, `wire.ts`, `connection.ts` or `wrangler.jsonc`. Only `worker.ts` may
+know Cloudflare. A method of `RoomStore` that changes a room ends with `save`; the first test in
+`saving.test.ts` lists them all, so add a new one there.
 
 `npm run check:browser` builds the page, starts the real server (`wrangler dev`), opens headless
 Chrome and plays a real game by pressing the buttons a player would, for 90 s.

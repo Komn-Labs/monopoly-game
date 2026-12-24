@@ -17,8 +17,8 @@
  *   - Ben's device loses its network for a moment. His page must say so at once,
  *     not when the silence is noticed, and be back as soon as it returns.
  *   - At the end the server is stopped and started again, which clears its
- *     memory. Ben's page must bring the game back from its own copy, by
- *     itself, and the game must go on from the same move.
+ *     memory. Ben's page must come back to the saved game by itself, and the
+ *     game must go on from the same move.
  * Exits with 1 if anything is wrong.
  *
  * Options:
@@ -347,8 +347,8 @@ async function main(): Promise<void> {
   cutOff = false;
   log("  Ben's network went away and came back");
 
-  // ---- The server restarts: Ben's page brings the game back ----
-  log("Restarting the server, which forgets every room…");
+  // ---- The server restarts: Ben's page comes back to the game ----
+  log("Restarting the server…");
   const movesOf = async () => (await kept(ben))?.game?.moves.length ?? 0;
   const [movesBefore, botsBefore] = [await movesOf(), await botMoves(ben)];
   cutOff = true;

@@ -8,14 +8,18 @@
  * and anyone who can find it can watch it (SPEC.md Part 2, C2).
  *
  * Each seat has a secret token, so its player can come back to it after a
- * refresh or a lost connection (`rejoin`), and after a server restart a
- * browser can open its room again from its own copy (`restore`).
+ * refresh or a lost connection (`rejoin`).
+ *
+ * Rooms live in memory, and each change is saved (saving.ts) before the method
+ * that makes it returns, so before anyone hears of it: a method that changes a
+ * room ends with `save`. After a restart `loadSaved` opens them again. A game
+ * that couldn't be saved is opened again from a browser's own copy (`restore`).
  *
  * Plain code with no connections, so it can be tested on its own; the socket
- * handlers call it. Rooms live only in memory and are gone when the server
- * restarts (SPEC.md Part 2, C: "What the server keeps").
+ * handlers call it.
  */
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import type { Found, SavedRooms } from "./saving.js";
 import type { Signer } from "./signing.js";
 import { cleanChat, cleanName } from "./text.js";
 import type { CheckedVoice } from "./voice.js";
@@ -109,6 +113,8 @@ export interface RoomStoreOptions {
   maxRooms?: number;
   /** The most bytes of recordings kept, in all rooms together; the oldest are let go first. */
   maxKeptSound?: number;
+  /** Where rooms are saved; none: a restart forgets them. */
+  saved?: SavedRooms;
 }
 
 /**
@@ -180,6 +186,11 @@ export class RoomStore {
   private readonly tokens = new Map<string, Map<PlayerId, string>>();
   /** Each room's latest chat messages, and how many it has had. */
   private readonly chats = new Map<string, { messages: ChatMessage[]; count: number }>();
+  /** Since when nobody has been connected to each room without anyone. */
+  private readonly emptySince = new Map<string, number>();
+  /** The rooms opened from storage since the start: what was saved of them may be old. */
+  private readonly reopened = new Set<string>();
+  private readonly saved: SavedRooms | undefined;
   private readonly makeCode: (length: number) => string;
   private readonly makeId: () => string;
   private readonly makeSeed: () => string;
@@ -192,6 +203,7 @@ export class RoomStore {
 
   constructor(options: RoomStoreOptions = {}) {
     this.signer = options.signer;
+    this.saved = options.saved;
     this.maxRooms = options.maxRooms ?? MAX_ROOMS;
     this.maxKeptSound = options.maxKeptSound ?? MAX_KEPT_SOUND_BYTES;
     this.makeCode = options.makeCode ?? randomRoomCode;
@@ -200,6 +212,71 @@ export class RoomStore {
     this.makeRandom = options.makeRandom ?? (() => randomInt(MOVE_RANDOM_LIMIT));
     this.makeToken = options.makeToken ?? randomToken;
     this.makeFloat = options.makeFloat ?? (() => randomInt(2 ** 30) / 2 ** 30);
+  }
+
+  /**
+   * After a restart: opens the saved rooms again, with everyone away until
+   * they come back. A room nobody had been connected to for `emptyForMs` is
+   * deleted, and so is one that can't be opened: it must not stop the others.
+   */
+  loadSaved(emptyForMs: number): Room[] {
+    const opened: Room[] = [];
+    for (const found of this.saved?.load() ?? []) {
+      const { code } = found;
+      try {
+        const { emptySince } = found.saved;
+        if (typeof emptySince === "number" && Date.now() - emptySince >= emptyForMs) this.close(code);
+        else opened.push(this.openSaved(found));
+      } catch (error) {
+        console.error(`The saved room ${code} can't be opened, so it is deleted:`, error);
+        this.close(code);
+      }
+    }
+    return opened;
+  }
+
+  private openSaved({ code, saved, chat, moves }: Found): Room {
+    const { start, tokens, emptySince } = saved;
+    checkRoom(saved.room);
+    const { seats } = saved.room;
+    if (saved.room.code !== code || !seats.every(isSeat) || !seats.some((seat) => !seat.bot && seat.id === saved.room.hostId)) {
+      throw new Error("its code, seats or host are wrong");
+    }
+    if (start) checkGame(start, moves, saved.room.maxPlayers);
+    else if (moves.length > 0) throw new Error("it has moves, but its game never began");
+    const room: Room = {
+      ...saved.room,
+      settings: rulesOf(saved.room.settings),
+      started: start !== null,
+      away: seats.filter((seat) => !seat.bot).map((seat) => seat.id),
+    };
+    this.updateRunner(room);
+    if (start) this.games.set(code, follow(start, moves));
+    this.tokens.set(code, new Map(tokens));
+    if (chat) this.chats.set(code, chat);
+    if (emptySince !== null) this.emptySince.set(code, emptySince);
+    this.rooms.set(code, room);
+    this.reopened.add(code);
+    this.save(code);
+    return room;
+  }
+
+  /** Saves the room as it is now, but for its chat (`addChat` does); what hasn't changed isn't written. */
+  private save(code: string): void {
+    const room = this.rooms.get(code);
+    if (!room) return;
+    if (!this.allAway(code)) this.emptySince.delete(code);
+    else if (!this.emptySince.has(code)) this.emptySince.set(code, Date.now());
+    if (!this.saved) return;
+    const { away: _away, botRunner: _runner, ...kept } = room;
+    const game = this.games.get(code);
+    this.saved.room(code, {
+      room: kept,
+      tokens: [...this.tokens.get(code)!],
+      start: game?.start ?? null,
+      emptySince: this.emptySince.get(code) ?? null,
+    });
+    if (game) this.saved.moves(code, game.moves);
   }
 
   /** Opens a room with its creator in the first seat, as its host. */
@@ -229,7 +306,9 @@ export class RoomStore {
     };
     this.rooms.set(room.code, room);
     this.tokens.set(room.code, new Map());
-    return { room, seat, token: this.giveToken(room, seat.id) };
+    const token = this.giveToken(room, seat.id);
+    this.save(room.code);
+    return { room, seat, token };
   }
 
   /**
@@ -249,7 +328,9 @@ export class RoomStore {
     if (others !== room.seats) room.seats.splice(newestBot, 1);
     room.seats.push(seat);
     this.updateRunner(room);
-    return { room, seat, token: this.giveToken(room, seat.id) };
+    const token = this.giveToken(room, seat.id);
+    this.save(room.code);
+    return { room, seat, token };
   }
 
   /**
@@ -262,6 +343,7 @@ export class RoomStore {
     if (!room?.seats.some((seat) => seat.id === playerId)) return undefined;
     if (!room.away.includes(playerId)) room.away.push(playerId);
     this.updateRunner(room);
+    this.save(room.code);
     return room;
   }
 
@@ -304,19 +386,26 @@ export class RoomStore {
    * Back to a seat after a refresh or a lost connection, with its secret
    * token: the seat is no longer away, and the player gets the game so far to
    * replay. A wrong token is refused, so nobody else can take the seat.
+   * `moves` is how many moves the browser has. With fewer here (the last ones
+   * weren't saved before a restart) the room is "not found", so the browser
+   * sends its longer copy (`restore`) and the game doesn't go back in time.
    */
-  rejoin(code: string, token: string): Rejoined {
+  rejoin(code: string, token: string, moves = 0): Rejoined {
     const room = this.find(code);
     const seatId = [...this.tokens.get(room.code)!].find(([, t]) => t === token)?.[0];
     if (typeof token !== "string" || !seatId) throw new RoomError("not-in-room", `You don't have a seat in room ${room.code}`);
+    if ((this.games.get(room.code)?.moves.length ?? 0) < moves) {
+      throw new RoomError("not-found", `The game in room ${room.code} isn't all here`);
+    }
     room.away = room.away.filter((id) => id !== seatId);
     this.updateRunner(room);
+    this.save(room.code);
     return { room, seatId, token, game: this.gameSoFar(room.code) };
   }
 
   /**
    * After a server restart, from a browser's copy of its room (SPEC.md Part
-   * 2, C). The first browser back opens the room again: the same code, seats,
+   * 2, C), when the room wasn't saved, or not all of it. The first browser back opens the room again: the same code, seats,
    * host and game, every other seat away until its player comes back. A later
    * browser is checked against the room: the same start, and moves that agree
    * as far as both go. A browser may have missed the last moves, or have
@@ -331,7 +420,12 @@ export class RoomStore {
     const { room: saved, seatId, token, game } = checkBackup(backup);
     const code = normalizeRoomCode(saved.code);
     this.checkSigned(code, seatId, token, game);
-    const room = this.rooms.get(code);
+    let room = this.rooms.get(code);
+    // Saved before its game began, and not since: this seat's copy has the game.
+    if (room && !room.started && this.reopened.has(code) && this.tokens.get(code)!.get(seatId) === token) {
+      this.close(code);
+      room = undefined;
+    }
     if (!room) {
       const restored: Room = {
         code,
@@ -347,6 +441,7 @@ export class RoomStore {
       this.rooms.set(code, restored);
       this.games.set(code, follow(game.start, game.moves));
       this.tokens.set(code, new Map([[seatId, token]]));
+      this.save(code);
       return { rejoined: { room: restored, seatId, token, game: this.gameSoFar(code) }, added: [] };
     }
 
@@ -374,6 +469,7 @@ export class RoomStore {
     tokens.set(seatId, token);
     room.away = room.away.filter((id) => id !== seatId);
     this.updateRunner(room);
+    this.save(code);
     return { rejoined: { room, seatId, token, game: this.gameSoFar(code) }, added };
   }
 
@@ -400,6 +496,9 @@ export class RoomStore {
     this.games.delete(key);
     this.tokens.delete(key);
     this.chats.delete(key);
+    this.emptySince.delete(key);
+    this.reopened.delete(key);
+    this.saved?.forget(key);
   }
 
   /**
@@ -435,6 +534,7 @@ export class RoomStore {
       if (++kept > VOICE_HISTORY) chat.messages[i] = { ...old, voice: { ...old.voice, audio: null } };
     }
     if (message.voice) this.letOldSoundGo();
+    this.saved?.chat(code, chat);
     return message;
   }
 
@@ -525,6 +625,7 @@ export class RoomStore {
     }
     if (room.hostId === playerId) room.hostId = next.id;
     this.updateRunner(room);
+    this.save(room.code);
     return room;
   }
 
@@ -535,6 +636,7 @@ export class RoomStore {
     const name = pickBotName(room.seats.map((seat) => seat.name), this.makeFloat);
     room.seats.push({ ...this.newSeat(name, room.seats), bot: true });
     this.updateRunner(room);
+    this.save(room.code);
     return room;
   }
 
@@ -545,6 +647,7 @@ export class RoomStore {
     if (index === -1) throw new RoomError("bad-message", "That seat isn't a bot");
     room.seats.splice(index, 1);
     this.updateRunner(room);
+    this.save(room.code);
     return room;
   }
 
@@ -582,6 +685,7 @@ export class RoomStore {
     const holder = room.seats.find((s) => s.color === color);
     if (holder && holder.id !== playerId) throw new RoomError("color-taken", `${holder.name} already has that colour`);
     seat.color = color;
+    this.save(room.code);
     return room;
   }
 
@@ -604,6 +708,7 @@ export class RoomStore {
     }
     room.maxPlayers = maxPlayers;
     room.settings = { ...room.settings, ...rules };
+    this.save(room.code);
     return room;
   }
 
@@ -627,6 +732,7 @@ export class RoomStore {
     if (this.signer) start.sig = this.signer.signStart(room.code, start);
     room.started = true;
     this.games.set(room.code, follow(start, []));
+    this.save(room.code);
     return start;
   }
 
@@ -666,6 +772,7 @@ export class RoomStore {
     const next = room.seats.find((seat) => !seat.bot && !out(seat.id));
     if (!next) return undefined;
     room.hostId = next.id;
+    this.save(room.code);
     return room;
   }
 
@@ -687,6 +794,7 @@ export class RoomStore {
     const move: Move = { seq: game.moves.length + 1, playerId, action, random: this.makeRandom() };
     if (this.signer) move.sig = this.signer.signMove(code, game.start.seed, move);
     followMove(game, move);
+    this.saved?.moves(code, game.moves);
     return move;
   }
 
@@ -787,11 +895,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const badBackup = (what: string) => new RoomError("bad-message", `That copy of the room can't be used: ${what}`);
 
-/** A browser's copy of its room, checked for shape: a made-up one must be refused, not crash the server. */
-function checkBackup(value: unknown): { room: Room; seatId: PlayerId; token: string; game: GameSoFar } {
-  if (!isRecord(value) || !isRecord(value.room) || !isRecord(value.game)) throw badBackup("it is incomplete");
-  const { room, seatId, token, game } = value;
-  if (typeof seatId !== "string" || typeof token !== "string" || !token) throw badBackup("no seat or token");
+const isSeat = (seat: unknown): seat is Seat =>
+  isRecord(seat) && typeof seat.id === "string" && typeof seat.name === "string" && typeof seat.color === "string";
+
+/** Refuses a room, from a browser or from storage, whose code, kind, size or host can't be right. */
+function checkRoom(room: unknown): asserts room is Room {
+  if (!isRecord(room)) throw badBackup("it is incomplete");
   const { code, visibility, maxPlayers, hostId } = room;
   if (
     typeof code !== "string" ||
@@ -807,21 +916,21 @@ function checkBackup(value: unknown): { room: Room; seatId: PlayerId; token: str
   ) {
     throw badBackup("the room's code, kind or size");
   }
-  const { start, moves } = game;
+}
+
+/** Refuses a game, from a browser or from storage, that can't have begun like that, or whose moves aren't moves in order. */
+function checkGame(start: unknown, moves: unknown, maxPlayers: number): asserts start is GameStart {
   if (
     !isRecord(start) ||
     typeof start.seed !== "string" ||
     !isSettingsChange(start.settings) ||
     !Array.isArray(start.seats) ||
-    !start.seats.every(
-      (seat) => isRecord(seat) && typeof seat.id === "string" && typeof seat.name === "string" && typeof seat.color === "string",
-    )
+    !start.seats.every(isSeat)
   ) {
     throw badBackup("how the game began");
   }
   const gameStart = start as unknown as GameStart;
   if (gameStartProblem(gameStart) || gameStart.seats.length > maxPlayers) throw badBackup("how the game began");
-  if (!gameStart.seats.some((seat) => seat.id === seatId)) throw new RoomError("not-in-room", "You don't have a seat in that game");
   if (
     !Array.isArray(moves) ||
     !moves.every(
@@ -837,10 +946,16 @@ function checkBackup(value: unknown): { room: Room; seatId: PlayerId; token: str
   ) {
     throw badBackup("its moves");
   }
-  return {
-    room: { ...(room as unknown as Room), code: normalizeRoomCode(code) },
-    seatId,
-    token,
-    game: { start: gameStart, moves: moves as Move[] },
-  };
+}
+
+/** A browser's copy of its room, checked for shape: a made-up one must be refused, not crash the server. */
+function checkBackup(value: unknown): { room: Room; seatId: PlayerId; token: string; game: GameSoFar } {
+  if (!isRecord(value) || !isRecord(value.game)) throw badBackup("it is incomplete");
+  const { room, seatId, token, game } = value;
+  if (typeof seatId !== "string" || typeof token !== "string" || !token) throw badBackup("no seat or token");
+  checkRoom(room);
+  const { start, moves } = game;
+  checkGame(start, moves, room.maxPlayers);
+  if (!start.seats.some((seat) => seat.id === seatId)) throw new RoomError("not-in-room", "You don't have a seat in that game");
+  return { room: { ...room, code: normalizeRoomCode(room.code) }, seatId, token, game: { start, moves: moves as Move[] } };
 }

@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 24 December 2026.* **84 of 121 steps done.**
+*Updated 24 December 2026.* **85 of 122 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -244,11 +244,12 @@ How we get from today's board demo to a finished online multiplayer game.
   shows the picked theme's board in 3D, with the players' characters standing under it
   and moving at random. **Next: the rest of 11.7
   (message pages and the one-screen setup page).**
-- 🚀 **Phase 9, Launch**: 3 of 6. **9.1** and **9.2** done early (before Phase
+- 🚀 **Phase 9, Launch**: 4 of 7. **9.1** and **9.2** done early (before Phase
   8): the page on Cloudflare Pages, the server on Render. **9.6** (added 24
   December 2026) done: the page and the server are one Cloudflare Worker, with
   the rooms in a Durable Object and plain WebSockets in place of Socket.IO
-  (SPEC.md Part 2, D). **9.3** is nearly done: the game is live at
+  (SPEC.md Part 2, D). **9.7** (added the same day) done: open rooms are saved, so
+  they survive a restart, also before their game starts. **9.3** is nearly done: the game is live at
   https://spinit.komnlabs.com since 24 December 2026; a game on two real devices, a
   spoken message and a deploy during a game are still to check.
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
@@ -2140,9 +2141,19 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     another site refused, the largest voice message, a restart); `npm run
     check:online` plays it in real browsers and restarts the server mid-game: the
     page brings the game back by itself.
-  - Next (proposed): save the rooms in the object's storage, so rooms not yet
-    started, and games whose players all closed the page, survive a restart; then
-    measure how many rooms 128 MB holds.
+- [x] **9.7 Rooms are saved** (added 24 December 2026, at the owner's request)
+  - Build: open rooms and their games survive a deployment or any other restart
+    of the server, also before the game starts. No changes to the screens.
+  - How, as built: docs/ARCHITECTURE.md, "Rooms are saved"; what players notice:
+    SPEC.md Part 2, C, "If the server restarts". Past Cloudflare's daily limit of
+    written rows the server couldn't start at all, so saving stops well before it
+    (SPEC.md Part 2, D) and the browsers' copies (6.5) stay as the way back.
+  - Achieve: ✓ a test restarts the server after each thing that can happen to a room
+    and finds the same room; `npm run check:worker` restarts it in Cloudflare's
+    runtime with a waiting room and a game, with the storage kept and deleted; `npm
+    run check:online` does it in a real browser during a game.
+  - Next (proposed): measure how many rooms 128 MB holds. Coming back after closing
+    the tab would need the seat's token kept longer in the browser.
 
 **Phase done when:**
 - [ ] 🚀 Anyone with the link can play a full game online.

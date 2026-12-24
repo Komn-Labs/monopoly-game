@@ -37,8 +37,10 @@ import type { ClockTimes } from "./clock.js";
 import { handleConnections, type ConnectionOptions } from "./connections.js";
 import { MAX_WRONG_GUESSES, RoomStore, type RoomStoreOptions } from "./rooms.js";
 import { Hub, type Heartbeat } from "./hub.js";
+import { SavedRooms } from "./saving.js";
 import { Signer } from "./signing.js";
 import { TestServer, connect, dropLine, killLine } from "./testing/lines.js";
+import { MemoryStorage } from "./testing/storage.js";
 import type { Connection as ClientSocket } from "../../client/src/connection.js";
 
 /** One player's browser: its socket, its seat, and the game it runs itself. */
@@ -770,7 +772,7 @@ describe("game versions", () => {
   });
 });
 
-describe("after a server restart", () => {
+describe("after a server restart that lost the rooms", () => {
   /**
    * The server stops as in a crash, forgetting every room: the connections
    * just drop. A new one starts in its place, and the browsers reconnect
@@ -836,6 +838,116 @@ describe("after a server restart", () => {
     expect(store.size).toBe(0);
     // Ana is no longer in a room: she can make a new one.
     expect((await ana!.socket.emitWithAck("room:create", { name: "Ana", maxPlayers: 2, visibility: "private" })).ok).toBe(true);
+  });
+});
+
+describe("after a server restart, with the rooms saved", () => {
+  let storage: MemoryStorage;
+  const saving = () => ({ saved: new SavedRooms(storage) });
+
+  async function restart(browsers: Browser[], options: ConnectionOptions = {}): Promise<void> {
+    server.stop();
+    await until(() => browsers.every((b) => !b.socket.connected), "the browsers to see the server gone");
+    await startServer(server.address, options, saving());
+    for (const browser of browsers) await reconnected(browser);
+  }
+
+  /** Comes back as the page does: with its token, and how many moves it has. */
+  async function rejoin(browser: Browser): Promise<void> {
+    const reply = await browser.socket.emitWithAck("room:rejoin", { code: browser.room!.code, token: browser.token, moves: browser.moves.length });
+    if (!reply.ok) throw new Error(reply.error.message);
+    adopt(browser, reply);
+  }
+
+  beforeEach(async () => {
+    storage = new MemoryStorage();
+    server.stop();
+    await startServer(undefined, {}, saving());
+  });
+
+  it("a waiting room is still there: its players come back, others join, and the game starts", async () => {
+    const browsers = await room("Ana", "Ben");
+    const [ana, ben] = browsers;
+    await ana!.socket.emitWithAck("room:settings", { settings: { startingCash: 2000 } });
+    await ana!.socket.emitWithAck("chat:send", { text: "hello" });
+    await restart(browsers);
+    await rejoin(ana!);
+    await rejoin(ben!);
+    expect(ben!.room).toMatchObject({ code: ana!.room!.code, hostId: ana!.seatId, away: [], started: false, settings: { startingCash: 2000 } });
+    await until(() => ben!.chat.length === 1, "the message from before");
+    // Long after a lost seat would be given up, both still have theirs.
+    await new Promise((r) => setTimeout(r, GRACE_MS * 1.5));
+    expect(store.get(ana!.room!.code)!.seats).toHaveLength(2);
+    await startGame(browsers);
+    await playRandom(browsers, 10);
+    expect(json(ben!.state)).toBe(json(ana!.state));
+  });
+
+  it("a game goes on from its last move, twice over, without a browser's copy", async () => {
+    const browsers = await room("Ana", "Ben");
+    const [ana, ben] = browsers;
+    await startGame(browsers);
+    await playRandom(browsers, 30);
+    for (const when of ["after the first restart", "after the second"]) {
+      const before = json(ana!.state);
+      await restart(browsers);
+      await rejoin(ben!);
+      await rejoin(ana!);
+      expect([json(ana!.state), json(ben!.state)]).toEqual([before, before]);
+      await playRandom(browsers, 20, when);
+      expect(json(ben!.state)).toBe(json(ana!.state));
+    }
+  });
+
+  it("the turn clock waits for the first player back, then removes one who stays away", async () => {
+    const browsers = await room("Ana", "Ben");
+    const [ana, ben] = browsers;
+    await startGame(browsers);
+    await restart(browsers, { emptyRoomMs: 5000, clockTimes: { returnMs: 150 } });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(store.game(ana!.room!.code)!.moves).toEqual([]);
+    // It is Ana's turn, and only Ben comes back.
+    await rejoin(ben!);
+    await until(() => ben!.moves.length > 0, "the server to remove Ana");
+    expect(ben!.moves[0]!.action).toEqual({ type: "removePlayer", playerId: ana!.seatId, reason: "disconnected" });
+  });
+
+  it("seats and rooms nobody comes back to are given up, and nothing of them stays", async () => {
+    const [ana, ben] = await room("Ana", "Ben");
+    const playing = await room("Cy", "Di");
+    await startGame(playing);
+    const [waiting, started] = [ana!.room!.code, playing[0]!.room!.code];
+    await restart([ana!, ben!, ...playing], { restartGraceMs: 300 });
+    expect(store.size).toBe(2);
+    await rejoin(ben!);
+    // The host's seat goes to Ben, who came back; not before the longer wait after a restart.
+    await new Promise((r) => setTimeout(r, GRACE_MS));
+    expect(store.get(waiting)!.hostId).toBe(ana!.seatId);
+    await until(() => store.get(waiting)!.hostId === ben!.seatId, "Ana's seat to be given up");
+    await until(() => store.get(started) === undefined, "the empty game to close");
+    expect(await ben!.socket.emitWithAck("room:leave")).toEqual({ ok: true });
+    expect([...storage.texts.keys()]).toEqual([]);
+  });
+
+  it("a browser with moves the server lost gives them back", async () => {
+    const browsers = await room("Ana", "Ben");
+    const [ana, ben] = browsers;
+    await startGame(browsers);
+    await playRandom(browsers, 10);
+    storage.broken = true;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await playRandom(browsers, 10, "while nothing is saved");
+    storage.broken = false;
+    const before = json(ana!.state);
+    await restart(browsers);
+    const refused = { code: ana!.room!.code, token: ana!.token, moves: ana!.moves.length };
+    expect(await ana!.socket.emitWithAck("room:rejoin", refused)).toMatchObject({ ok: false, error: { code: "not-found" } });
+    const reply = await ana!.socket.emitWithAck("room:restore", backupOf(ana!));
+    if (!reply.ok) throw new Error(reply.error.message);
+    adopt(ana!, reply);
+    await rejoin(ben!);
+    expect([json(ana!.state), json(ben!.state)]).toEqual([before, before]);
+    vi.restoreAllMocks();
   });
 });
 
