@@ -86,13 +86,12 @@ then delete the old Pages project and connect the repository.
 To deploy by hand from your computer: `npx wrangler login`, `npm run build`,
 `npx wrangler deploy`.
 
-**The old hosting** (the page on Cloudflare Pages at
-https://monopoly-game-9ht.pages.dev, the server on Render at
-https://monopoly-game-ndw8.onrender.com) stays up as it was until the Worker has
-been tried, and is then deleted, with `.github/workflows/keep-awake.yml` (it only
-pings Render) and the repository's `KEEP_AWAKE_…`, `VITE_GAME_SERVER_URL` and
-`CLOUDFLARE_…` settings. Render can't run the server from this version on:
-**its Auto-Deploy must be off**.
+**The old hosting:** the server on Render was deleted on 24 December 2026, so online
+play is down until the Worker is live. The old page
+(https://monopoly-game-9ht.pages.dev) still opens, with no server to connect to.
+Once a game has been played on the Worker, delete the Pages project,
+`.github/workflows/keep-awake.yml` (it only pings Render) and the repository's
+`KEEP_AWAKE_…`, `VITE_GAME_SERVER_URL` and `CLOUDFLARE_…` settings.
 
 ## Status
 

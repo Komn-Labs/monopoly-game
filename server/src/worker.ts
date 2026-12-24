@@ -2,11 +2,12 @@
  * The game on Cloudflare (SPEC.md Part 2, D): the only file that knows it.
  *
  * One Worker answers the game's address. The page's files are sent without
- * running it (wrangler.jsonc); it answers `/health`, and passes `/socket`, the
+ * running it (wrangler.jsonc); it gives the page for an address that isn't a
+ * file (a room link), answers `/health`, and passes `/socket`, the
  * live connections, to one Durable Object: a single small server that holds
  * every room in memory, as a Node server would.
  */
-import type { DurableObjectNamespace, WebSocket, WebSocketPair as WebSocketPairType } from "@cloudflare/workers-types";
+import type { DurableObjectNamespace, Fetcher, WebSocket, WebSocketPair as WebSocketPairType } from "@cloudflare/workers-types";
 import { DEV_VERSION, SOCKET_PATH } from "@game/shared";
 import { handleConnections } from "./connections.js";
 import { Hub } from "./hub.js";
@@ -16,6 +17,8 @@ import { Signer } from "./signing.js";
 declare const WebSocketPair: typeof WebSocketPairType;
 
 interface Env {
+  /** The page's files. */
+  ASSETS: Fetcher;
   GAME_SERVER: DurableObjectNamespace;
   /** Signs moves and seat tokens (signing.ts): a secret, the same for good. Unset only in development. */
   MOVE_KEY?: string;
@@ -30,7 +33,7 @@ export default {
     const url = new URL(request.url);
     // Says that the server is up, and which game version it runs.
     if (url.pathname === "/health") return Response.json({ ok: true, version });
-    if (url.pathname !== SOCKET_PATH) return new Response("Not found", { status: 404 });
+    if (url.pathname !== SOCKET_PATH) return notAFile(request, url, env);
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
     if (!fromThisSite(request, url)) return new Response("Another site's page can't connect", { status: 403 });
     // Everyone reaches the same object. It is made in or near Western Europe, as the Render server was, and stays there.
@@ -38,6 +41,16 @@ export default {
     return (await server.fetch(request as never)) as unknown as Response;
   },
 };
+
+/**
+ * An address no file has. A room link gets the page. A missing built file (an
+ * open page can ask for one from before a deployment) must not: the browser
+ * would keep the page as that picture or script.
+ */
+async function notAFile(request: Request, url: URL, env: Env): Promise<Response> {
+  if (url.pathname.startsWith("/assets/")) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+  return (await env.ASSETS.fetch(new Request(new URL("/", url), request) as never)) as unknown as Response;
+}
 
 /** Another website's page must not use this server. A program can say anything here, so this protects nothing else. */
 function fromThisSite(request: Request, url: URL): boolean {

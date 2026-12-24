@@ -77,6 +77,12 @@ async function main(): Promise<void> {
     const answer = await fetch(`${site}${path}`, { headers: AS_A_BROWSER });
     check(`${path} gives the page`, answer.status === 200 && (await answer.text()) === index, answer.status);
   }
+  const built = await fetch(`${site}/assets/${scripts[0]}`);
+  check("the browser may keep a built file", built.status === 200 && /immutable/.test(built.headers.get("Cache-Control") ?? ""), built.headers.get("Cache-Control"));
+  for (const headers of [{}, AS_A_BROWSER]) {
+    const missing = await fetch(`${site}/assets/from-an-older-build.webp`, { headers });
+    check("a missing one is not found, and not kept", missing.status === 404 && missing.headers.get("Cache-Control") === "no-store", [missing.status, missing.headers.get("Cache-Control")]);
+  }
   check("this site's page may connect", (await upgradeFrom(site)) === 101);
   check("another website's page may not", (await upgradeFrom("https://example.com")) === 403);
 

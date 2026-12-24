@@ -10,9 +10,11 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "./client/dist",
-    // Any address that isn't a file (a room link, /room/CODE) gets the page.
-    "not_found_handling": "single-page-application",
-    // Everything else is a file, sent without running the Worker.
+    // A file is sent without running the Worker, which costs nothing. An address that
+    // isn't a file goes to the Worker: a room link gets the page, a missing picture a 404.
+    // Not "single-page-application": that gives the page for a missing picture too, and
+    // client/public/_headers would have the browser keep it as that picture for a year.
+    "binding": "ASSETS",
     "run_worker_first": ["/socket", "/health"]
   },
   "durable_objects": {

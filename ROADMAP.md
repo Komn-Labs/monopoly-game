@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 24 December 2026.* **84 of 120 steps done.**
+*Updated 24 December 2026.* **84 of 121 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -223,6 +223,9 @@ How we get from today's board demo to a finished online multiplayer game.
   online and stays awake while a game is played; the menu has full screen. A phone always
   shows Model city. Held sideways, the board stands on the left. The browser
   check plays a game on a phone too.
+  **8.8** is started (24 December 2026): a loading page fetches the game's
+  pictures before the first page opens, and the browser keeps them. **Next in it:** the
+  walking pieces' big sheets, in the background.
 - 🎸 **Phase 10, Theme boards**: started, 0 of 8. A game has a theme now: the
   host picks it in the waiting room (or the players on the setup screen), and
   the board, pieces, houses and cards change for everyone. There is one now,
@@ -247,7 +250,8 @@ How we get from today's board demo to a finished online multiplayer game.
   the rooms in a Durable Object and plain WebSockets in place of Socket.IO
   (SPEC.md Part 2, D). **9.3** is open: connect the repository to the new
   Cloudflare account (README, Deploying), play a game there on two devices, then
-  delete the old hosting, which stays up until then.
+  delete the old Pages project. Online play is down until then: the server on
+  Render was deleted on 24 December 2026.
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
 - 🤖 **Phase 12, Computer players**: planned 22 December 2026, 8 of 9. Bots
@@ -357,7 +361,7 @@ with Play again, Change players and Look at the board.
 | 5 | Debt, bankruptcy, winning | M | 6 / 6 ✅ | **Full game playable locally** 🎉 ✅ |
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
 | 7 | Lobby and room screens | M | 6 / 6 ✅ | Join a game from a link |
-| 8 | Polish | M | 5 / 7 | Looks and feels finished |
+| 8 | Polish | M | 5 / 8 | Looks and feels finished |
 | 9 | Launch | S | 2 / 5 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 | 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
@@ -2047,6 +2051,22 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     number each fail the tests); ✓ the first third of a roll is the same
     whatever the number; ✓ smooth in a real browser (60 frames a second, no
     console errors); `check:browser` passes in both themes.
+- [ ] **8.8 Pictures ready before they are needed** · M *(added 24 December, #208)*
+  - Why: a card's frame was fetched only when the card opened, so the card showed
+    without it first, every time.
+  - Build, part 1 (built): a loading page with real progress when the site is
+    opened, for the cards, coins, still figures, board frame and van (1.7 MB). It lets
+    people in after 10 seconds whatever happens. The browser keeps every built
+    file (`client/public/_headers`), so a second visit goes straight in.
+  - Build, part 2: the walking pieces' sheets (5.8 MB) come in the background from
+    the lobby on, this game's characters first, and a piece shows its still picture
+    until its sheet is here; then the other characters, one file at a time, but
+    not with the data saver or on a slow connection, and nothing new while the
+    page is hidden. A second theme's pictures come when the host picks it.
+  - How: docs/ARCHITECTURE.md, "Pictures before the game". It does the "only the
+    theme in use" part of 13.7; making the sheets smaller stays there.
+  - Achieve: on a slowed network every card shows with its frame at once
+    (✓ part 1), and a blocked picture stops nobody from playing (✓ part 1).
 
 **Phase done when:**
 - [ ] People who try it understand the game without explanation.

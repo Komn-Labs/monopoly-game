@@ -63,6 +63,11 @@ export interface Look {
   taxArt: (foot: boolean) => ReactElement;
   /** The middle of the board. */
   centre: string;
+  /**
+   * Every picture a game shows but the pieces' `motions` (big sheets, which come later), to
+   * fetch before the first page opens (loading/pictures.ts): nothing may show without its picture.
+   */
+  pictures: readonly string[];
   /** The waiting room's pictures of this theme (11.10): what the players are about to play on. */
   room: {
     /** The game's own board in 3D, over the players; see-through around it. */

@@ -417,7 +417,7 @@ address (`https://monopoly-game.<account>.workers.dev`):
 | --- | --- |
 | `/socket` | The Worker passes the live connection (a WebSocket) to the game server, one Durable Object |
 | `/health` | The Worker: `{ ok, version }` |
-| anything else | The page's files; an address that isn't a file (`/room/CODE`) gets `index.html` |
+| anything else | The page's files, without running the Worker. An address that isn't a file (`/room/CODE`) gets the page from the Worker, but a missing `/assets/` file is a 404 |
 
 A **Durable Object** is a small server with memory of its own. There is one for
 the whole game (`GameServerObject`, `server/src/worker.ts`), and it holds every

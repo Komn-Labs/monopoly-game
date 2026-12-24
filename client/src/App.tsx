@@ -9,12 +9,15 @@ import { CrashGuard, ProblemScreen, ServerDownScreen } from "./screens/ErrorScre
 import { OutdatedScreen, WaitingScreen } from "./screens/OnlineScreens.js";
 import { SetupScreen } from "./screens/SetupScreen.js";
 import { LoadingScreen } from "./loading/LoadingScreen.js";
+import { PicturesPage } from "./loading/PicturesPage.js";
+import { usePictures } from "./loading/pictures.js";
 import { ThemeRoot } from "./themes/ThemeRoot.js";
 import { useScreenTheme } from "./game/usePhoneLayout.js";
 import { useRoute } from "./route.js";
 
 /**
- * The address says what to open (`route.ts`): `/local` is the one-screen game; the home
+ * No page opens before the game's pictures are here (loading/pictures.ts), or ten seconds have
+ * passed. The address says what to open (`route.ts`): `/local` is the one-screen game; the home
  * page and a room link are online play (a room's invite link opens the invite page:
  * a nickname, then Join).
  */
@@ -25,6 +28,12 @@ export function App() {
 }
 
 function LocalApp() {
+  const pictures = usePictures();
+  // Outside the game, so a saved one with bots doesn't play on behind the loading page.
+  return pictures.ready ? <LocalPage /> : <PicturesPage wait={pictures} />;
+}
+
+function LocalPage() {
   const game = useLocalGame();
   // Kept while a game is played, so leaving it offers the same theme again.
   const [picked, pickTheme] = useState<ThemeId>(game.status === "playing" ? game.state.settings.themeId : DEFAULT_THEME);
@@ -46,7 +55,10 @@ const LOBBY_THEME: ThemeId = "city";
 
 /** `code`: the room the address names (a shared link), or null. */
 function OnlineApp({ code }: { code: string | null }) {
-  return <OnlinePage game={useOnlineGame()} code={code} />;
+  // Connects to the server while the pictures come, so nobody waits for one and then the other.
+  const game = useOnlineGame();
+  const pictures = usePictures();
+  return pictures.ready ? <OnlinePage game={game} code={code} /> : <PicturesPage wait={pictures} />;
 }
 
 /** The page for where online play is (given, so it can be shown without a server). */

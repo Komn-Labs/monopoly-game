@@ -532,6 +532,20 @@ reload gets the whole page (`LoadingScreen.tsx`). Before a page knows its
 theme, it waits in the theme of the last game seen in this browser
 (`lastLook.ts`, written by `ThemeRoot`).
 
+**Pictures before the game** (8.8). No page opens before the pictures a game
+shows are here, so no card or coin appears without its picture. A theme lists
+them (`Look.pictures`: everything but the walking pieces' big sheets);
+`loading/pictures.ts` fetches them once per visit, six at a time, tries a failed
+one three times, holds on to them, and lets people in after 10 seconds whatever
+has come. `PicturesPage.tsx` shows the progress, and stays an empty dark page for
+the first 0.3 s so a second visit doesn't flash. Online play connects to the
+server meanwhile; a game on one screen starts only afterwards, so bots don't
+play on unseen. The browser keeps every file in `/assets/` for a year without
+asking again (`client/public/_headers`, read by Cloudflare): a changed file has a
+new name. A file in `/assets/` that isn't there is a 404 that isn't kept
+(`server/src/worker.ts`): answered with the page, as a room link is, the browser
+would keep that as the picture.
+
 | From | Message | Carries |
 | --- | --- | --- |
 | Browser | `room:create`, `room:join`, `room:leave` | name and player limit, or code and name; the reply gives the `Room` and your `seatId` |

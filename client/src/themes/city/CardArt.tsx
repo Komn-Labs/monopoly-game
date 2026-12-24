@@ -10,6 +10,9 @@ const PICTURES = new Map(
   ]),
 );
 
+/** Every card's frame, to fetch before a card opens. */
+export const CARD_PICTURES: readonly string[] = [...PICTURES.values()];
+
 const FRAMES: Partial<Record<Tile["type"], string>> = { chance: "surprise", chest: "treasure", station: "station", utility: "utility" };
 const GLOWS: Partial<Record<Tile["type"], string>> = { chance: "#d0605a", chest: "#63a878" };
 
