@@ -1589,6 +1589,26 @@ describe("public rooms that fill themselves", () => {
     expect(bots(ana)).toBe(1);
   });
 
+  it("a full room the host makes bigger fills again", async () => {
+    await fillingServer(40, 20);
+    const ana = await create("Ana", 3, "public");
+    await until(() => bots(ana) === 2, "the room to fill");
+    await new Promise((r) => setTimeout(r, 60)); // full: no wait is running
+    expect((await ana.socket.emitWithAck("room:settings", { settings: { maxPlayers: 5 } })).ok).toBe(true);
+    await until(() => bots(ana) === 4, "the new seats to fill");
+  });
+
+  it("changing a rule doesn't start the wait again", async () => {
+    await fillingServer(250, 60);
+    const since = Date.now();
+    const ana = await create("Ana", 4, "public");
+    const seen = watchBots(ana, since);
+    await new Promise((r) => setTimeout(r, 180));
+    expect((await ana.socket.emitWithAck("room:settings", { settings: { maxPlayers: 5 } })).ok).toBe(true);
+    await until(() => bots(ana) >= 1, "the first bot");
+    expect(seen.get(1)!).toBeLessThan(400); // a whole new wait would end after 430 ms
+  });
+
   it("a private room never fills itself", async () => {
     await fillingServer(30, 10);
     const ana = await create("Ana", 4, "private");

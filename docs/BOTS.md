@@ -187,7 +187,9 @@ removed after 90 s, and a bot must never come close. Quick bots run about
   section saying so.
 - A bot's style and skill come from its seat id, so a bot plays the same way
   after a takeover; what it remembers of its own offers is lost. Bots agree to
-  a kick vote (`voteKick`), or a room with a bot could never kick an idle person.
+  a kick vote (`voteKick`) once a person has voted, or a room with a bot could
+  never kick an idle person. Bots alone never kick: a person playing only
+  against bots has the whole 90 s.
 - Built in 12.6: `npm run check:online` (two browsers and three bots; the host's
   tab closes mid-game).
 - Bots never send voice messages.
