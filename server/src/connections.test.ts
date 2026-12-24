@@ -22,6 +22,8 @@ import {
   nextFloat,
   seedRng,
   startOnlineGame,
+  type CallMember,
+  type CallSignal,
   type ChatMessage,
   type GameState,
   type ClockView,
@@ -1244,10 +1246,142 @@ describe("voice messages", () => {
   });
 });
 
+describe("live chat over sockets", () => {
+  const RELAY = [{ urls: ["turn:relay.example:3478"], username: "u", credential: "p" }];
+  const offer: CallSignal = { description: { type: "offer", sdp: "v=0" } };
+  /** What each browser hears of the call. */
+  function listen(browser: Browser) {
+    const heard = { members: [] as CallMember[], signals: [] as Array<{ from: number; signal: CallSignal }> };
+    browser.socket.on("call:members", (members) => void (heard.members = members));
+    browser.socket.on("call:signal", (message) => void heard.signals.push(message));
+    return heard;
+  }
+  const join = async (browser: Browser, muted = false) => {
+    const reply = await browser.socket.emitWithAck("call:join", { muted });
+    if (!reply.ok) throw new Error(reply.error.message);
+    return reply;
+  };
+  const names = (heard: { members: CallMember[] }) => heard.members.map((m) => m.name);
+
+  it("tells the room who is in it, muted or not, and someone who arrives later", async () => {
+    const [ana, ben] = await room("Ana", "Ben");
+    const heard = listen(ben!);
+    const first = await join(ana!);
+    await until(() => heard.members.length === 1, "Ana in the call");
+    expect(heard.members).toEqual([{ id: ana!.seatId, name: "Ana", session: first.session, muted: false }]);
+    ana!.socket.emit("call:mute", { muted: true });
+    await until(() => heard.members[0]!.muted, "Ana muted");
+    const watcher = await openBrowser();
+    const seen = listen(watcher);
+    await watcher.socket.emitWithAck("room:watch", { code: ana!.room!.code });
+    await until(() => seen.members.length === 1, "the watcher to see the call");
+    const second = await join(ben!, true);
+    expect(second.session).toBeGreaterThan(first.session);
+    await until(() => heard.members.length === 2, "both");
+    expect(heard.members[1]).toMatchObject({ name: "Ben", muted: true });
+  });
+
+  it("takes out who leaves the call, the room or the connection", async () => {
+    const browsers = await room("Ana", "Ben", "Cy", "Dee");
+    const [ana, ben, cy, dee] = browsers;
+    // In a game a lost player's seat is kept, so only the call can let them go.
+    await startGame(browsers);
+    const heard = listen(ana!);
+    for (const browser of browsers) await join(browser);
+    await until(() => heard.members.length === 4, "everyone");
+    ben!.socket.emit("call:leave");
+    await until(() => names(heard).join() === "Ana,Cy,Dee", "Ben out");
+    await cy!.socket.emitWithAck("room:leave");
+    await until(() => names(heard).join() === "Ana,Dee", "Cy out");
+    dropLine(dee!.socket);
+    await until(() => names(heard).join() === "Ana", "Dee out");
+  });
+
+  it("a seat opened in another tab leaves the call, and joining again is a new session", async () => {
+    const [ana, ben] = await room("Ana", "Ben");
+    const heard = listen(ben!);
+    const first = await join(ana!);
+    const again = await join(ana!);
+    expect(again.session).not.toBe(first.session);
+    await until(() => heard.members[0]?.session === again.session, "the new session");
+    expect(heard.members).toHaveLength(1);
+    const tab = await openBrowser();
+    await tab.socket.emitWithAck("room:rejoin", { code: ana!.room!.code, token: ana!.token });
+    await until(() => heard.members.length === 0, "Ana out of the call");
+  });
+
+  it("passes a signal only to the one it is for, from who sent it, in the same call", async () => {
+    const [ana, ben, cy] = await room("Ana", "Ben", "Cy");
+    const [toAna, toBen, toCy] = [listen(ana!), listen(ben!), listen(cy!)];
+    const [a, b] = [await join(ana!), await join(ben!)];
+    ben!.socket.emit("call:signal", { to: a.session, signal: { ...offer, junk: "x" } as CallSignal });
+    // Cy isn't in the call; Dee is in another room's.
+    cy!.socket.emit("call:signal", { to: a.session, signal: offer });
+    const [dee] = await room("Dee", "Eli");
+    await join(dee!);
+    dee!.socket.emit("call:signal", { to: a.session, signal: offer });
+    ana!.socket.emit("call:signal", { to: a.session, signal: offer });
+    for (const wrong of [{}, { description: { type: "rollback", sdp: "" } }, { candidates: [] }, { candidates: [{ candidate: 5 }] }, { description: { type: "offer", sdp: "x".repeat(20_000) } }]) {
+      ben!.socket.emit("call:signal", { to: a.session, signal: wrong as never });
+    }
+    const candidates = [{ candidate: "candidate:1", sdpMid: "0", sdpMLineIndex: 0 }];
+    ben!.socket.emit("call:signal", { to: a.session, signal: { candidates } });
+    await until(() => toAna.signals.length >= 2, "Ben's signals");
+    for (const one of [cy!, dee!, ana!]) await one.socket.emitWithAck("rooms:list");
+    expect(toAna.signals).toEqual([{ from: b.session, signal: offer }, { from: b.session, signal: { candidates } }]);
+    expect([toBen.signals, toCy.signals]).toEqual([[], []]);
+  });
+
+  it("is for players only", async () => {
+    const [ana] = await room("Ana", "Ben");
+    const heard = listen(ana!);
+    const watcher = await openBrowser();
+    await watcher.socket.emitWithAck("room:watch", { code: ana!.room!.code });
+    for (const outsider of [watcher, await openBrowser()]) {
+      expect(await outsider.socket.emitWithAck("call:join", { muted: false })).toMatchObject({ ok: false, error: { code: "not-in-room" } });
+    }
+    expect(heard.members).toEqual([]);
+  });
+
+  it("in a public room goes only through the relay, and without one there is no live chat", async () => {
+    const open = async () => {
+      const browser = await openBrowser();
+      const made = await browser.socket.emitWithAck("room:create", { name: "Ana", maxPlayers: 2, visibility: "public" });
+      expect(made.ok).toBe(true);
+      return browser;
+    };
+    expect(await (await open()).socket.emitWithAck("call:join", { muted: false })).toMatchObject({ ok: false, error: { code: "not-allowed" } });
+    server.stop();
+    await startServer(undefined, { relay: async () => RELAY });
+    expect(await join(await open())).toMatchObject({ relayOnly: true, iceServers: RELAY });
+    const [ben] = await room("Ben", "Cy");
+    expect(await join(ben!)).toMatchObject({ relayOnly: false, iceServers: RELAY });
+    server.stop();
+    await startServer(undefined, { relay: async () => null });
+    const [dee] = await room("Dee", "Eli");
+    const direct = await join(dee!);
+    expect(direct.relayOnly).toBe(false);
+    expect(direct.iceServers.every((s) => !s.credential && s.urls.every((u) => u.startsWith("stun:")))).toBe(true);
+  });
+
+  it("doesn't let in a player who left while the relay was asked for", async () => {
+    let give = (_: null) => {};
+    server.stop();
+    await startServer(undefined, { relay: () => new Promise((done) => (give = done)) });
+    const [ana, ben] = await room("Ana", "Ben");
+    const heard = listen(ana!);
+    const joining = ben!.socket.emitWithAck("call:join", { muted: false });
+    await ben!.socket.emitWithAck("room:leave");
+    give(null);
+    expect(await joining).toMatchObject({ ok: false, error: { code: "not-in-room" } });
+    expect(heard.members).toEqual([]);
+  });
+});
+
 describe("safety: messages of the wrong shape, size or speed", () => {
   const EVENTS = [
     "ping", "room:create", "room:join", "room:watch", "room:rejoin", "room:restore", "clock:extend", "room:leave",
-    "rooms:list", "game:start", "game:move", "offer:looking", "chat:send", "chat:voice", "made:up", "__proto__", "constructor", "",
+    "rooms:list", "game:start", "game:move", "offer:looking", "chat:send", "chat:voice", "call:join", "call:leave", "call:mute", "call:signal", "made:up", "__proto__", "constructor", "",
   ];
   const huge = "x".repeat(300_000);
   const nested = (n: number) => {

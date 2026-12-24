@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { MAX_CHAT_LENGTH, MAX_VOICE_MS, type ChatMessage, type PlayerId, type VoiceClip } from "@game/shared";
 import { PlayerPortrait, PlayerToken } from "../board/PlayerToken.js";
 import type { ChatView } from "../game/gamePlaying.js";
+import { canCall } from "../game/liveCall.js";
 import { canRecord, formatDuration, useVoiceRecorder } from "../game/voiceRecorder.js";
 import { voicePlayer } from "../game/voicePlayer.js";
 import type { Look } from "../themes/look.js";
 import { useLook } from "../themes/ThemeRoot.js";
+import { CallBar, useInCall } from "./CallBar.js";
 
 interface ChatPanelProps {
   chat: ChatView;
@@ -34,7 +36,8 @@ export function ChatPanel({ chat, colorOf, drawn = false, title }: ChatPanelProp
   const recorder = useVoiceRecorder((clip) => {
     void chat.sendVoice(clip).then(setVoiceProblem);
   });
-  const microphone = useMemo(canRecord, []);
+  // In the live chat the microphone is in use: everyone there hears this player anyway.
+  const microphone = useMemo(canRecord, []) && !useInCall(chat.call);
   // Voice messages are quiet while this player records, or the microphone would pick them up.
   useEffect(() => (recorder.recording ? voicePlayer.hold() : undefined), [recorder.recording]);
 
@@ -70,6 +73,7 @@ export function ChatPanel({ chat, colorOf, drawn = false, title }: ChatPanelProp
           <Line key={`${message.at}-${message.id}`} message={message} mine={message.from === chat.me} color={colorOf(message.from)} piece={drawn} portrait={title ? look : null} />
         ))}
       </ol>
+      {chat.call && <CallBar call={chat.call} me={chat.me} colorOf={colorOf} canJoin={!chat.readOnly && !recorder.recording && canCall()} />}
       {chat.readOnly ? (
         <p className="chat__empty">You are watching: you can read the chat but not write in it.</p>
       ) : recorder.recording ? (

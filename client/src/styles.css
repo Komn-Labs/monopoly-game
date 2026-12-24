@@ -2035,6 +2035,138 @@ button.chip:focus-visible {
   color: #2457c5;
 }
 
+/* The live chat, over the box to write in: who is in it, and Join, or Mute and Leave. */
+.call {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.call--in {
+  padding: 0.6rem;
+  border: 1.5px solid #2f9e64;
+  border-radius: 12px;
+}
+
+.call__people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.call__person {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: rgb(128 140 150 / 0.2);
+}
+
+/* Lit while they speak; nothing moves, so nothing pulls the eye off the board. */
+.call__person[data-speaking] {
+  border-color: #35c27c;
+}
+
+.call__person:not([data-link="ok"]) {
+  opacity: 0.7;
+}
+
+.call__dot {
+  flex: none;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+}
+
+.call__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.call__link {
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.call__state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.call__buttons {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.call__button {
+  flex: 1;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  border: 1.5px solid #2f9e64;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.call__button:hover {
+  background: rgb(47 158 100 / 0.18);
+}
+
+.call__button--leave {
+  border-color: #e5484d;
+}
+
+.call__button--leave:hover {
+  background: rgb(229 72 77 / 0.18);
+}
+
+.call__joining {
+  flex: 1;
+  text-align: center;
+}
+
+.call__icon {
+  flex: none;
+  width: 1rem;
+  height: 1.1rem;
+}
+
+/* On the button that opens a folded chat: the live chat goes on. */
+.call-mark {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 13px;
+  height: 13px;
+  border: 2px solid #021b18;
+  border-radius: 50%;
+  background: #35c27c;
+}
+
+.call-mark[data-muted] {
+  background: #9aa1b5;
+}
+
 .chat__form {
   display: flex;
   gap: 0.35rem;

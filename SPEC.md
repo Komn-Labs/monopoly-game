@@ -423,6 +423,33 @@ who may speak for a bot. The plan is in docs/BOTS.md, section 8.
   idle person. Bots alone never kick: a person playing only against bots has the
   whole 90 s.
 
+## C3. Live chat (built 24 December 2026, step 8.9)
+
+Players in a room can talk to each other as on a phone call, before and during
+the game: **Join live chat** in the chat, then **Mute** and **Leave call**. Voice
+messages stay for everyone else.
+
+- **Players only.** A watcher sees who is in it, but can't join or hear it. Bots
+  are never in it.
+- **The voices never go through our server.** Each browser sends its voice to
+  every other one in the call (WebRTC; at most five others). The server says who
+  is in it (`call:members`) and passes on how two browsers can reach each other
+  (`call:signal`), only between two in the same call. Nothing of it is saved.
+- **The microphone** is on only from Join until Leave call, leaving the room or
+  closing the page. A reload ends the call for that player. After a lost
+  connection or a server restart the page joins again by itself, still muted if
+  it was.
+- **The relay** (Cloudflare Realtime TURN) carries the voices of browsers that
+  can't connect directly. The server asks Cloudflare for a name and password that
+  work for 12 hours, and gives the same one out for an hour (`server/src/relay.ts`).
+- **Public rooms use only the relay.** Browsers that connect directly can see each
+  other's internet address: fine between friends in a private room, not between
+  strangers. Without the relay a public room has no live chat.
+- **Cost** (official pages, 24 December 2026): 1,000 GB a month are free, then
+  $0.05 per GB, for what the relay sends out. A voice is at most 32 kbit/s, so a
+  call of four with everything through the relay is roughly 0.3 GB an hour.
+  Removing the key from the Worker turns the relay off.
+
 ## D. Hosting (decided 24 December 2026; before that Cloudflare Pages and Render, issue #63)
 
 **The page and the server are one Cloudflare Worker**, on the free plan, at one

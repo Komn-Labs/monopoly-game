@@ -6,6 +6,10 @@
  * page, starts the server, and opens three tabs in headless Chrome:
  *   - Ann creates a room and adds three bots; Ben joins it by its link; Ann
  *     starts the game. Ann runs the bots (she is the host).
+ *   - Both join the live chat before the start (Chrome's pretend microphone
+ *     beeps), and each must hear the other, straight from browser to browser.
+ *     Ben must be alone in it once Ann's tab closes, and still be in it after
+ *     his network was away and after the server restarted.
  *   - Both press the buttons a player would, on their own turns. While they
  *     play, the check requires that both screens show the same money for each
  *     player whenever the page is quiet, and that nobody sees a console error.
@@ -179,6 +183,7 @@ async function main(): Promise<void> {
   const game = await startGame(root, scratch, PAGE_PORT);
   start(findChrome(), [
     "--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--window-size=1280,900",
+    "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
     `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${join(scratch, "profile")}`, "about:blank",
   ], root);
   await waitFor("Chrome", reachable(`http://127.0.0.1:${DEBUG_PORT}/json/version`));
@@ -214,6 +219,16 @@ async function main(): Promise<void> {
   const benSees = await ben.page.evaluate<number>(`document.querySelectorAll(".stage__seat:not(.stage__seat--open) .bot-mark").length`);
   if (benSees !== BOTS) problem(`Ben sees ${benSees} bots in the waiting room, expected ${BOTS}`);
   if (await ben.page.evaluate<boolean>(`!!document.querySelector(".stage__add-bot, .stage__remove")`)) problem("Ben, who is not the host, is offered to add or remove a bot");
+
+  // ---- Both join the live chat, and hear each other ----
+  /** Who is in the live chat as this tab shows it, and whether it is in it itself. */
+  const callOf = (tab: Tab) => tab.page.evaluate<{ joined: boolean; people: string }>(
+    `({ joined: !!document.querySelector(".call--in"), people: [...document.querySelectorAll(".call__name")].map((el) => el.textContent).sort().join() })`,
+  );
+  const hears = (tab: Tab, name: string) => tab.page.evaluate<boolean>(`!!document.querySelector('.call__person[data-speaking][data-link="ok"][title^="${name}:"]')`);
+  for (const tab of [ann, ben]) if (!(await tab.page.evaluate<boolean>(pressButton("Join live chat")))) problem(`${tab.name} is offered no live chat`);
+  await waitFor("Ann and Ben to hear each other in the live chat", async () => (await hears(ann, "Ben B")) && (await hears(ben, "Ann")), 15_000).catch((error: Error) => problem(error.message));
+  log("  Ann and Ben hear each other in the live chat");
 
   // ---- Ann starts the game ----
   await waitFor("Ann's Start button", () => ann.page.evaluate<boolean>(`!!document.querySelector(".room__start:not([disabled])")`));
@@ -279,6 +294,8 @@ async function main(): Promise<void> {
   await waitFor("Ben to become the bot runner", async () => (await kept(ben))?.room.botRunner === benKept.seatId, 15000).catch(() =>
     problem("Ben did not become the bot runner after the host's tab closed"),
   );
+
+  await waitFor("Ann to be out of the live chat", async () => (await callOf(ben)).people === "You").catch((error: Error) => problem(error.message));
 
   const watcher = await openTab("Watcher", true);
   await watcher.page.send("Page.navigate", { url: `${site}/room/${code}` });
@@ -353,6 +370,8 @@ async function main(): Promise<void> {
   await network(false);
   await waitFor("Ben's page to be back after the network returned", async () => !(await lostBanner()), 5000);
   cutOff = false;
+  const inCall = async () => (await callOf(ben)).joined && (await callOf(ben)).people === "You";
+  await waitFor("Ben to be back in the live chat after the network returned", inCall, 5000).catch((error: Error) => problem(error.message));
   log("  Ben's network went away and came back");
 
   // ---- The server restarts: Ben's page comes back to the game ----
@@ -365,6 +384,7 @@ async function main(): Promise<void> {
   await startGame(root, scratch, PAGE_PORT);
   await waitFor("Ben's page to be back in the game", async () => !(await lostBanner()));
   cutOff = false;
+  await waitFor("Ben to be back in the live chat after the server restarted", inCall, 10_000).catch((error: Error) => problem(error.message));
   await play([ben], 60_000, null, async () => (await botMoves(ben)) >= botsBefore + 2);
   const [movesNow, botsNow] = [await movesOf(), await botMoves(ben)];
   log(`  Ben's tab had ${movesBefore} moves before the restart and has ${movesNow} now`);
