@@ -122,7 +122,7 @@ jobs ("Typecheck, test and build", "Project rules", "Full games to a winner",
 this only while `main` is protected, see "Git and pull requests").
 
 `npm run check:online` plays a real online game in three browser tabs against the real
-server: two people and three bots in a room, the host's tab closes mid-game, and the check
+server: two people and three bots in a room, the two hear each other in the live chat, the host's tab closes mid-game, and the check
 fails unless the other browser's bots play on and a watching tab shows the same game. Then
 the server restarts, and the page must come back to the game.
 

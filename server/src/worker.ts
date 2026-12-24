@@ -11,6 +11,7 @@ import type { DurableObjectNamespace, DurableObjectState, Fetcher, SqlStorage, W
 import { DEV_VERSION, SOCKET_PATH } from "@game/shared";
 import { handleConnections } from "./connections.js";
 import { Hub } from "./hub.js";
+import { cloudflareRelay } from "./relay.js";
 import { RoomStore } from "./rooms.js";
 import { SavedRooms, type Storage } from "./saving.js";
 import { Signer } from "./signing.js";
@@ -23,6 +24,9 @@ interface Env {
   GAME_SERVER: DurableObjectNamespace;
   /** Signs moves and seat tokens (signing.ts): a secret, the same for good. Unset only in development. */
   MOVE_KEY?: string;
+  /** The relay for live chat (relay.ts), a TURN key of Cloudflare Realtime: its ID, and its secret. Without them live chat works only in private rooms, for browsers that can connect directly. */
+  TURN_KEY_ID?: string;
+  TURN_KEY_SECRET?: string;
 }
 
 // A built server has its game version (tsup.config.ts); `npm run dev` has none.
@@ -96,7 +100,8 @@ export class GameServerObject {
     const key = env.MOVE_KEY;
     if (!key) console.warn("MOVE_KEY is not set: after a restart, copies of a game are trusted as they are. Set it in production.");
     else if (key.length < 16) throw new Error("MOVE_KEY must be at least 16 characters");
-    handleConnections(this.hub, new RoomStore({ signer: key ? new Signer(key) : undefined, saved: new SavedRooms(sqlStorage(state.storage.sql)) }), { version });
+    const relay = env.TURN_KEY_ID && env.TURN_KEY_SECRET ? cloudflareRelay(env.TURN_KEY_ID, env.TURN_KEY_SECRET) : undefined;
+    handleConnections(this.hub, new RoomStore({ signer: key ? new Signer(key) : undefined, saved: new SavedRooms(sqlStorage(state.storage.sql)) }), { version, relay });
   }
 
   async fetch(request: Request): Promise<Response> {

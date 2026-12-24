@@ -1,6 +1,7 @@
 /** The screens around an online game: a new version is out, and the waiting room before the host starts. */
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { MIN_PLAYERS, THEMES, type PlayerId } from "@game/shared";
+import { CallMark } from "../panels/CallBar.js";
 import { ChatPanel } from "../panels/ChatPanel.js";
 import { Sheet } from "../panels/PhoneParts.js";
 import { usePhoneLayout } from "../game/usePhoneLayout.js";
@@ -117,6 +118,7 @@ export function WaitingScreen({ waiting, phone: phoneGiven, narrow: narrowGiven 
         {chatFolded && !phone && (
           <button type="button" className="room__chat-open" onClick={() => setSheet("chat")} aria-label={unread > 0 ? `Room chat, ${unread} new` : "Room chat"}>
             <RoomIcon name="chat" />
+            <CallMark call={chat.call} />
             Chat
             {unread > 0 && (
               <span className="room__badge" aria-hidden>
@@ -168,6 +170,7 @@ export function WaitingScreen({ waiting, phone: phoneGiven, narrow: narrowGiven 
             <span className="room__row-icon">
               <RoomIcon name="chat" />
               {unread > 0 && <span className="room__badge">{unread}</span>}
+              <CallMark call={chat.call} />
             </span>
             <span className="room__row-text">
               <span className="room__row-title">Room chat</span>

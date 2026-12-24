@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 24 December 2026.* **85 of 122 steps done.**
+*Updated 24 December 2026.* **85 of 123 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -2070,6 +2070,16 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     theme in use" part of 13.7; making the sheets smaller stays there.
   - Achieve: on a slowed network every card shows with its frame at once
     (✓ part 1), and a blocked picture stops nobody from playing (✓ part 1).
+- [ ] **8.9 Live chat** · M *(added 24 December 2026, at the owner's request)*
+  - Build: players in a room talk to each other at once, as on a phone call: Join
+    live chat, Mute, Leave call, and a light on who is speaking. Players only.
+  - How: SPEC.md Part 2, C3. `client/src/game/liveCall.ts` holds the call,
+    `panels/CallBar.tsx` shows it, `server/src/calls.ts` knows who is in it and
+    `server/src/relay.ts` gets the relay's password.
+  - Achieve: ✓ `check:online`: two real tabs hear each other, and a player is back
+    in the call after a lost network and after a server restart. Still to do on the
+    live site, once the relay's key is there: a call in a public room, and one
+    between a phone on mobile data and a computer.
 
 **Phase done when:**
 - [ ] People who try it understand the game without explanation.

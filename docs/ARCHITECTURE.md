@@ -592,6 +592,16 @@ would keep that as the picture.
 - `server/src/connections.test.ts` plays 400 random moves with three browsers
   and checks they agree after every move.
 
+### Live chat
+
+The voices of the live chat (SPEC.md Part 2, C3) go from browser to browser and
+are no part of the game: no move, event or saved room knows of them. The page's
+one `LiveCall` (`client/src/game/liveCall.ts`) outlives the chat panel, so a phone
+can close the chat and talk on. Every join gets a new `session` number; of two
+browsers the one with the higher number calls and the other answers, so they never
+call each other at once. A connection to the server that is lost ends the
+browser's calls too, and `seated` joins again: one way back for every kind of loss.
+
 ## Tests
 
 - One test file per rule, next to it (`shared/src/rules/*.test.ts`).

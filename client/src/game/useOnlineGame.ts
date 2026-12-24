@@ -48,6 +48,7 @@ import { HOME, goTo, parseRoute, roomPath } from "../route.js";
 import { retryNow, socket } from "../socket.js";
 import { clearSession, loadSession, replay, restoreAfter, saveSession, type Session } from "./onlineSession.js";
 import type { ChatView, Connections, GamePlaying } from "./gamePlaying.js";
+import { liveCall } from "./liveCall.js";
 import { receiveMove, type Truth } from "./onlineMoves.js";
 import { startingLog } from "./log.js";
 import { NOBODY } from "./viewer.js";
@@ -204,6 +205,7 @@ export function useOnlineGame(): OnlineGame {
       setComingBack(false);
       setClock(null);
       setChatMessages([]);
+      liveCall.left();
       reset(null, []);
       setOutOfStep(false);
       setError(null);
@@ -250,6 +252,7 @@ export function useOnlineGame(): OnlineGame {
       keep((session) => session);
       setRoom(seated.room);
       setMe(seated.seatId);
+      liveCall.seated(seated.seatId);
       setComingBack(false);
       setError(null);
       setProblem(null);
@@ -320,6 +323,7 @@ export function useOnlineGame(): OnlineGame {
     // The seat is kept for this player: `comeBack` takes it again when the connection returns.
     const onDisconnect = () => {
       setConnected(false);
+      liveCall.disconnected();
       // A watcher has no seat to come back to, and the server forgets watchers.
       if (watchingRef.current) leaveRoom("The connection to the server was lost, so you stopped watching");
     };
@@ -377,6 +381,8 @@ export function useOnlineGame(): OnlineGame {
     socket.on("offer:looking", onLooking);
     socket.on("chat:message", onChat);
     socket.on("chat:history", onChatHistory);
+    socket.on("call:members", liveCall.onMembers);
+    socket.on("call:signal", liveCall.onSignal);
     socket.on("disconnect", onDisconnect);
     socket.on("room:updated", onRoom);
     socket.on("game:started", onStarted);
@@ -392,6 +398,8 @@ export function useOnlineGame(): OnlineGame {
       socket.off("offer:looking", onLooking);
       socket.off("chat:message", onChat);
       socket.off("chat:history", onChatHistory);
+      socket.off("call:members", liveCall.onMembers);
+      socket.off("call:signal", liveCall.onSignal);
       socket.off("disconnect", onDisconnect);
       socket.off("room:updated", onRoom);
       socket.off("game:started", onStarted);
@@ -573,9 +581,9 @@ export function useOnlineGame(): OnlineGame {
   // A watcher reads the chat and can't write in it.
   const WATCHERS_DONT_WRITE = "Only players can write in the chat";
   const chat: ChatView | null = me
-    ? { messages: chatMessages, me, send: sendChat, sendVoice }
+    ? { messages: chatMessages, me, send: sendChat, sendVoice, call: liveCall }
     : watching
-      ? { messages: chatMessages, me: NOBODY, readOnly: true, send: async () => WATCHERS_DONT_WRITE, sendVoice: async () => WATCHERS_DONT_WRITE }
+      ? { messages: chatMessages, me: NOBODY, readOnly: true, send: async () => WATCHERS_DONT_WRITE, sendVoice: async () => WATCHERS_DONT_WRITE, call: liveCall }
       : null;
 
   if (outdated) return { status: "outdated" };
