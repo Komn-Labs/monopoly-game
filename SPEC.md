@@ -396,7 +396,9 @@ who may speak for a bot. The plan is in docs/BOTS.md, section 8.
   person becomes the runner (`room:updated`). It does not go back when the
   first runner returns, and a late move from the old runner is refused.
 - The turn clock treats a bot like any player. Bots agree to a kick vote
-  (`voteKick`), or a room with a bot could never kick an idle person.
+  (`voteKick`) once a person has voted, or a room with a bot could never kick an
+  idle person. Bots alone never kick: a person playing only against bots has the
+  whole 90 s.
 
 ## D. Hosting (decided 11 December 2026, issue #63)
 

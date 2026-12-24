@@ -2393,8 +2393,8 @@ changes: pull `main` before each (docs/BOTS.md, section 11).
     the bots play on from the other browser with both screens agreeing.
   - Done 24 December 2026. The runner's bots keep the same style and skill
     when another browser takes over (derived from the seat id); what they
-    remember of their own offers is lost. Bots agree to a kick vote, or a room
-    with a bot could never kick an idle person. `npm run check:online` (in
+    remember of their own offers is lost. Bots agree to a kick vote once a
+    person has voted, or a room with a bot could never kick an idle person. `npm run check:online` (in
     `check:pr` and CI) plays two browsers and three bots, closes the host's
     tab, and checks the bots play on and a watcher agrees.
 

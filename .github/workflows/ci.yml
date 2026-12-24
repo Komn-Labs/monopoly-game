@@ -84,6 +84,9 @@ jobs:
       # One person against bots (12.5): no buttons on a bot's turn, the robot marks, bots carrying on after a reload.
       - run: npm run check:browser -- --bots --seconds 75
       - run: npm run check:browser -- --bots --phone --seconds 60
+      - name: Screenshots, if it failed
+        if: failure()
+        run: echo "Run npm run check:browser -- --keep on your computer to keep the screenshots."
 
   online:
     name: Online check
@@ -100,4 +103,4 @@ jobs:
       - run: npm run check:online
       - name: Screenshots, if it failed
         if: failure()
-        run: echo "Run npm run check:browser -- --keep on your computer to keep the screenshots."
+        run: echo "Run npm run check:online -- --keep on your computer to keep the screenshots."
