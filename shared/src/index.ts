@@ -27,4 +27,5 @@ export { delayKind, nextBotMove, type BotSeats } from "./bots/turn.js";
 export { BOT_NAMES, pickBotName } from "./bots/names.js";
 export { BotChatter, chattiness, type ChatBot, type Utterance } from "./bots/chat.js";
 export * from "./protocol.js";
+export * from "./wire.js";
 export * from "./online.js";

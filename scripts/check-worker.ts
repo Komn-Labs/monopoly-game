@@ -1,0 +1,145 @@
+/**
+ * The Worker check: `npm run check:worker` (about 20 s).
+ *
+ * Runs the game as it goes live, the built page and server in Cloudflare's own
+ * runtime on this computer, and talks to it over real WebSockets with the
+ * page's own connection. The tests in server/ cover the game server itself, in
+ * memory; this covers what only the real thing shows: which addresses give the
+ * page and which the server, the game version in both, old pages and other
+ * websites refused, a voice message whole at the other end, and a game brought
+ * back after the server restarts.
+ * Exits with 1 if anything is wrong.
+ */
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { Connection } from "../client/src/connection.js";
+import { MAX_VOICE_BYTES, OLD_VERSION, SOCKET_PATH, type ChatMessage, type GameStart, type Move } from "../shared/src/index.js";
+import { buildGame, startGame, stop, stopAll, waitFor } from "./browserTools.js";
+import { gameVersion } from "./gameVersion.js";
+
+const root = resolve(import.meta.dirname, "..");
+const scratch = mkdtempSync(join(tmpdir(), "worker-check-"));
+const PORT = 5177;
+const site = `http://127.0.0.1:${PORT}`;
+/** What a browser sends for an address typed in it; Cloudflare answers those with the page unless the Worker comes first. */
+const AS_A_BROWSER = { Accept: "text/html", "Sec-Fetch-Mode": "navigate" };
+const problems: string[] = [];
+const connections: Connection[] = [];
+
+function check(what: string, ok: boolean, found?: unknown): void {
+  console.log(`  ${ok ? "✓" : "✗"} ${what}`);
+  if (!ok) problems.push(found === undefined ? what : `${what}: ${JSON.stringify(found)}`);
+}
+
+function open(version: string): Connection {
+  const connection = new Connection({
+    open: () => new WebSocket(`ws://127.0.0.1:${PORT}${SOCKET_PATH}?version=${version}`),
+    retryMs: 200,
+    longestRetryMs: 500,
+  });
+  connections.push(connection);
+  connection.connect();
+  return connection;
+}
+
+/** The reply, if the request was accepted. */
+function accepted<T extends { ok: boolean }>(reply: T): Extract<T, { ok: true }> {
+  if (!reply.ok) throw new Error(`Refused: ${JSON.stringify(reply)}`);
+  return reply as Extract<T, { ok: true }>;
+}
+
+/** The status of an upgrade request from a page of `origin`. */
+const upgradeFrom = async (origin: string): Promise<number> => {
+  const { request } = await import("node:http");
+  return new Promise((done, fail) => {
+    const asked = request(`${site}${SOCKET_PATH}`, {
+      headers: { Origin: origin, Connection: "Upgrade", Upgrade: "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==" },
+    });
+    asked.on("response", (response) => (response.resume(), done(response.statusCode!)));
+    asked.on("upgrade", (response, socket) => (socket.destroy(), done(response.statusCode!)));
+    asked.on("error", fail).end();
+  });
+};
+
+async function main(): Promise<void> {
+  console.log("Building the game and starting it…");
+  await buildGame(root, scratch);
+  const game = await startGame(root, scratch, PORT);
+  const version = gameVersion();
+
+  const health = (await (await fetch(`${site}/health`, { headers: AS_A_BROWSER })).json()) as { ok: boolean; version: string };
+  check("/health answers with this build's game version", health.ok && health.version === version, health);
+  const scripts = readdirSync(join(scratch, "page", "assets")).filter((file) => file.endsWith(".js"));
+  check("the page has the same version", scripts.some((file) => readFileSync(join(scratch, "page", "assets", file), "utf8").includes(version)));
+  const index = readFileSync(join(scratch, "page", "index.html"), "utf8");
+  for (const path of ["/", "/room/KXBWQZ"]) {
+    const answer = await fetch(`${site}${path}`, { headers: AS_A_BROWSER });
+    check(`${path} gives the page`, answer.status === 200 && (await answer.text()) === index, answer.status);
+  }
+  const built = await fetch(`${site}/assets/${scripts[0]}`);
+  check("the browser may keep a built file", built.status === 200 && /immutable/.test(built.headers.get("Cache-Control") ?? ""), built.headers.get("Cache-Control"));
+  for (const headers of [{}, AS_A_BROWSER]) {
+    const missing = await fetch(`${site}/assets/from-an-older-build.webp`, { headers });
+    check("a missing one is not found, and not kept", missing.status === 404 && missing.headers.get("Cache-Control") === "no-store", [missing.status, missing.headers.get("Cache-Control")]);
+  }
+  check("this site's page may connect", (await upgradeFrom(site)) === 101);
+  check("another website's page may not", (await upgradeFrom("https://example.com")) === 403);
+
+  const old = open("an-older-version");
+  const refusal = await new Promise<string>((done) => old.once("connect_error", ({ message }) => done(message)));
+  check("a page with another version is told to reload", refusal === OLD_VERSION, refusal);
+
+  const [ana, ben] = [open(version), open(version)];
+  const created = accepted(await ana.emitWithAck("room:create", { name: "Ana", maxPlayers: 2, visibility: "private" }));
+  const { code } = created.room;
+  const joined = accepted(await ben.emitWithAck("room:join", { code, name: "Ben" }));
+
+  const heard = new Promise<ChatMessage>((done) => ben.once("chat:message", done));
+  const audio = new Uint8Array(MAX_VOICE_BYTES).map((_, i) => (i * 31) % 256);
+  audio.set([0x1a, 0x45, 0xdf, 0xa3]); // how a WebM recording begins
+  accepted(await ana.emitWithAck("chat:voice", { audio, mime: "audio/webm", ms: 900 }));
+  const got = (await heard).voice?.audio;
+  check("the largest voice message arrives whole", got instanceof ArrayBuffer && Buffer.from(got).equals(Buffer.from(audio)));
+
+  const start = new Promise<GameStart>((done) => ben.once("game:started", done));
+  const moves: Move[] = [];
+  ben.on("game:move", (move) => moves.push(move));
+  accepted(await ana.emitWithAck("game:start"));
+  accepted(await ana.emitWithAck("game:move", { action: { type: "roll" } }));
+  await waitFor("Ben to get Ana's move", async () => moves.length === 1);
+  check("a move reaches the other player, signed", typeof moves[0]!.sig === "string" && moves[0]!.playerId === created.seatId, moves[0]);
+
+  console.log("Restarting the server, which forgets every room…");
+  const backup = { room: joined.room, seatId: joined.seatId, token: joined.token, game: { start: await start, moves } };
+  stop(game);
+  await waitFor("the connections to drop", async () => !ana.connected && !ben.connected);
+  await startGame(root, scratch, PORT);
+  await waitFor("the connections to return by themselves", async () => ana.connected && ben.connected);
+  const rejoined = await ben.emitWithAck("room:rejoin", { code, token: joined.token });
+  check("the server has forgotten the room", !rejoined.ok && rejoined.error.code === "not-found", rejoined);
+  const forged = await ana.emitWithAck("room:restore", { ...backup, seatId: created.seatId });
+  check("a copy with someone else's seat is refused", !forged.ok && forged.error.code === "bad-copy", forged);
+  const restored = await ben.emitWithAck("room:restore", backup);
+  check("a player's own copy brings the game back", restored.ok && restored.room.code === code && restored.game?.moves.length === 1, restored);
+  const back = await ana.emitWithAck("room:restore", { ...backup, seatId: created.seatId, token: created.token });
+  check("and the other player is back in it", back.ok && back.room.away.length === 0, back);
+}
+
+try {
+  await main();
+} catch (error) {
+  problems.push(`The check could not run: ${error instanceof Error ? error.message : String(error)}`);
+} finally {
+  for (const connection of connections) connection.disconnect();
+  stopAll();
+  rmSync(scratch, { recursive: true, force: true });
+}
+
+if (problems.length > 0) {
+  console.log(`\nProblems (${problems.length}):`);
+  for (const message of problems) console.log(`  ✗ ${message}`);
+  console.log("\nWorker check: FAILED");
+  process.exit(1);
+}
+console.log("\nWorker check: all passed");

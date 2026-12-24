@@ -8,7 +8,7 @@
  * `applyAction`, so no message carries a game state.
  *
  * A request that can fail takes a reply callback as its last argument
- * (a Socket.IO acknowledgement) and is answered with a `Reply`.
+ * and is answered with a `Reply`. wire.ts says how they travel.
  */
 import type { GameAction } from "./actions.js";
 import type { GameSettings, RoomRules } from "./config.js";
@@ -375,15 +375,11 @@ export interface OfferLook {
 }
 
 /**
- * Sent when connecting (Socket.IO's `auth`): the version of the game this page
- * runs. All players in a room must run the same rules, so a page with another
- * version is refused with `OLD_VERSION` and asked to reload. A development
- * build sends `DEV_VERSION`, which is never refused.
+ * A page says which version of the game it runs when it connects. All players
+ * in a room must run the same rules, so a page with another version is refused
+ * with `OLD_VERSION` and asked to reload. A development build says
+ * `DEV_VERSION`, which is never refused.
  */
-export interface ConnectAuth {
-  version: string;
-}
-
 export const DEV_VERSION = "dev";
 
 /** The connection error's message for a page with another game version. */

@@ -36,7 +36,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { DEFAULT_THEME, THEMES, amountOwed, isThemeId, type GameState } from "../shared/src/index.js";
 import { checkState } from "../shared/src/testing/gameCheck.js";
-import { Devtools, PLAY_STEP, findChrome, reachable, run, sleep, start, stopAll, waitFor } from "./browserTools.js";
+import { Devtools, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stopAll, waitFor } from "./browserTools.js";
 
 const { values: options } = parseArgs({
   options: {
@@ -65,7 +65,6 @@ if (!isThemeId(options.theme)) {
 
 const root = resolve(import.meta.dirname, "..");
 const scratch = mkdtempSync(join(tmpdir(), "browser-check-"));
-const SERVER_PORT = 3101;
 const PAGE_PORT = 5175;
 const DEBUG_PORT = 9333;
 const SAVE_KEY = "boardGame.localGame";
@@ -117,17 +116,11 @@ async function savedGame(page: Devtools): Promise<GameState | null> {
 async function main(): Promise<void> {
   const log = (message: string): void => console.log(message);
 
-  log("Building the page…");
-  const dist = join(scratch, "dist");
-  await run("npx", ["vite", "build", "--outDir", dist, "--emptyOutDir"], join(root, "client"));
+  log("Building the game…");
+  await buildGame(root, scratch);
 
-  log("Starting the server and the page…");
-  start("npx", ["tsx", "server/src/index.ts"], root, { PORT: String(SERVER_PORT) });
-  await waitFor("the server", reachable(`http://127.0.0.1:${SERVER_PORT}/health`));
-  start("npx", ["vite", "preview", "--outDir", dist, "--port", String(PAGE_PORT), "--strictPort", "--host", "127.0.0.1"], join(root, "client"), {
-    GAME_SERVER_URL: `http://127.0.0.1:${SERVER_PORT}`,
-  });
-  await waitFor("the page", reachable(`http://127.0.0.1:${PAGE_PORT}/`));
+  log("Starting the game…");
+  await startGame(root, scratch, PAGE_PORT);
 
   log(`Starting Chrome (${findChrome()})…`);
   start(findChrome(), [

@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "concurrently -n server,client -c blue,green \"npm run dev -w @game/server\" \"npm run dev -w @game/client\"",
     "build": "npm run build -w @game/server && npm run build -w @game/client",
-    "start": "npm run start -w @game/server",
+    "start": "wrangler dev --port 3001",
     "typecheck": "npm run typecheck --workspaces && tsc --noEmit -p scripts",
     "test": "npm run test --workspaces --if-present",
     "check:rules": "bash scripts/check-rules.sh",
@@ -19,6 +19,7 @@
     "check:bots": "tsx scripts/check-bots.ts",
     "check:browser": "tsx scripts/check-browser.ts",
     "check:online": "tsx scripts/check-online.ts",
+    "check:worker": "tsx scripts/check-worker.ts",
     "check:pr": "tsx scripts/check-pr.ts",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"
   },

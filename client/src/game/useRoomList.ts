@@ -1,7 +1,9 @@
 /**
  * The public rooms for the home page: asked from the server when the page
  * opens and again every few seconds (the server has no push for the list; its
- * limit is one request every 2 seconds). Stops while the connection is down.
+ * limit is one request every 2 seconds). Stops while the connection is down,
+ * and while the page is hidden: each request counts toward the server's free
+ * daily allowance (SPEC.md Part 2, D).
  */
 import { useCallback, useEffect, useState } from "react";
 import type { RoomListing } from "@game/shared";
@@ -42,8 +44,15 @@ export function useRoomList(connected: boolean): RoomList {
   useEffect(() => {
     if (!connected) return;
     void refresh();
-    const timer = window.setInterval(() => void refresh(), ROOM_LIST_REFRESH_MS);
-    return () => window.clearInterval(timer);
+    const refreshIfSeen = () => {
+      if (!document.hidden) void refresh();
+    };
+    const timer = window.setInterval(refreshIfSeen, ROOM_LIST_REFRESH_MS);
+    document.addEventListener("visibilitychange", refreshIfSeen);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshIfSeen);
+    };
   }, [connected, refresh]);
 
   return { rooms, problem, refresh };

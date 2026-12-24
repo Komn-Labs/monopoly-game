@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { io, type Socket } from "socket.io-client";
-import { DEV_VERSION, type ClientToServerEvents, type ConnectAuth, type ServerToClientEvents } from "@game/shared";
-import { serverOrigin } from "./serverAddress.js";
+import { DEV_VERSION, SOCKET_PATH } from "@game/shared";
+import { Connection } from "./connection.js";
 
 // Set by `vite build` (vite.config.ts); the dev server has none.
 declare const __GAME_VERSION__: string | undefined;
@@ -9,24 +8,25 @@ declare const __GAME_VERSION__: string | undefined;
 /** This page's game version: a server with other rules refuses it, and the page asks to reload. */
 export const GAME_VERSION = typeof __GAME_VERSION__ === "string" ? __GAME_VERSION__ : DEV_VERSION;
 
-const auth: ConnectAuth = { version: GAME_VERSION };
+/** The server is at the page's own address (SPEC.md Part 2, D); in development Vite passes the connection on to it. */
+function openSocket(): WebSocket {
+  const url = new URL(`${SOCKET_PATH}?version=${encodeURIComponent(GAME_VERSION)}`, window.location.href);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  return new WebSocket(url);
+}
 
-/** Where the server is: the build setting `VITE_GAME_SERVER_URL`, or this page's own address (proxied in dev). */
-const server = serverOrigin(import.meta.env.VITE_GAME_SERVER_URL);
+/** One shared connection to the game server, open as soon as the page loads. */
+export const socket = new Connection({ open: openSocket });
+// Tests load this file without a page to connect from.
+if (typeof window !== "undefined" && import.meta.env.MODE !== "test") {
+  socket.connect();
+  window.addEventListener("offline", () => socket.networkLost());
+  window.addEventListener("online", () => socket.connect());
+}
 
-/**
- * One shared connection to the game server. It opens as the page loads, so a
- * sleeping server (Render's free plan) starts waking while the player is still
- * typing their name (SPEC.md Part 2, D).
- */
-export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = server ? io(server, { auth }) : io({ auth });
-
-/**
- * Tries the server at once ("Try again"). `connect()` alone does nothing while
- * Socket.IO is waiting between its own tries, so that wait is ended first.
- */
-export function retryNow(target: Pick<Socket, "connected" | "connect" | "disconnect"> = socket): void {
-  if (!target.connected) target.disconnect().connect();
+/** Tries the server at once ("Try again"), without waiting for the next try. */
+export function retryNow(): void {
+  socket.connect();
 }
 
 /** Whether the socket is connected to the server, updated as it connects and drops. */
