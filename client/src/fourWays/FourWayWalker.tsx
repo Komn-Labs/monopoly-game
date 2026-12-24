@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { FEET, type Piece } from "../board/standing.js";
+import { grown, type Piece } from "../board/standing.js";
 import type { Heading } from "../game/policeVan.js";
 import type { Motions } from "../themes/look.js";
 import { nextIdle, standing, stripOf, turnsBetween, type FourWayMotion, type IdleMotion, type Turn } from "./cast.js";
@@ -7,8 +7,6 @@ import { restingHeading, type Stride } from "./trip.js";
 
 const share = (value: number) => `${value.toFixed(3)}%`;
 const reducedMotion = () => typeof window !== "undefined" && (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
-/** How close to the board's edge it may stand, in percent of the board: inside its wooden frame. */
-const EDGE = 0.4;
 
 /** Where it stopped, the way it faces there, and whether he has turned there yet (then only towards us). */
 type Facing = { position: number; heading: Heading; ready: boolean };
@@ -22,7 +20,7 @@ type Facing = { position: number; heading: Heading; ready: boolean };
  * feet. The styles of its frames are the dog's (../dog/dog.css).
  */
 export function FourWayWalker({ piece, name, motions, travel }: { piece: Piece; name: string; motions: Extract<Motions, { kind: "fourWays" }>; travel: Stride | null }) {
-  const { player, current, top, left, width, z } = piece;
+  const { player, current, z } = piece;
   const { cast } = motions;
   const [facing, setFacing] = useState<Facing | null>(null);
   const [idle, setIdle] = useState<IdleMotion | null>(null);
@@ -64,10 +62,7 @@ export function FourWayWalker({ piece, name, motions, travel }: { piece: Piece; 
   const stomping = motions.heavy && (motion.startsWith("walk-") || travel?.corner !== undefined);
   const classes = ["piece", "piece--walker", motions.heavy && "piece--heavy", current && "piece--current", travelling && "piece--travelling", stomping && "piece--stomping", travel?.corner && `piece--${travel.corner}`];
 
-  // Bigger than the others if its theme says so, standing on the same spot, but never over the board's edge (a visitor to the Jail
-  // stands in its very corner).
-  const grown = width * motions.scale;
-  const grownLeft = Math.max(EDGE, Math.min(100 - EDGE - grown, left - (grown - width) / 2));
+  const { left, top, width } = grown(piece, motions.scale);
   const ended = () => {
     if (turn) {
       const end = turn.split("-")[1] as Heading;
@@ -81,9 +76,9 @@ export function FourWayWalker({ piece, name, motions, travel }: { piece: Piece; 
       data-motion={motion}
       style={
         {
-          left: share(grownLeft),
-          top: share(top - (grown - width) * FEET),
-          width: share(grown),
+          left: share(left),
+          top: share(top),
+          width: share(width),
           zIndex: z,
           "--strip": `url("${strip.sheet === "walk" ? motions.walk : motions.idle}")`,
           "--columns": columns,

@@ -166,3 +166,15 @@ export function placePieces(players: readonly Player[], currentPlayerId?: string
     };
   });
 }
+
+/** How close to the board's edge a bigger piece may stand, in percent of the board: inside its wooden frame. */
+const EDGE = 0.4;
+
+/**
+ * Where a piece stands that its theme draws bigger than the others (`Motions.scale`): on the same
+ * spot under its feet, but never over the board's edge (a visitor to the Jail stands in its very corner).
+ */
+export function grown({ left, top, width }: Pick<Piece, "left" | "top" | "width">, scale: number): Pick<Piece, "left" | "top" | "width"> {
+  const wide = width * scale;
+  return { left: Math.max(EDGE, Math.min(100 - EDGE - wide, left - (wide - width) / 2)), top: top - (wide - width) * FEET, width: wide };
+}

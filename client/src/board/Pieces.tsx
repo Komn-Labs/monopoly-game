@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Player } from "@game/shared";
 import type { Travel } from "./travel.js";
 import { Walker } from "../dog/Walker.js";
+import { useSheetsHere } from "../loading/sheets.js";
+import { motionPictures } from "../themes/look.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { FourWayWalker } from "../fourWays/FourWayWalker.js";
 import { pieceName, tokenNameFor, type TokenName } from "./PlayerToken.js";
-import { BARS_AREA, placePieces, type Piece } from "./standing.js";
+import { BARS_AREA, grown, placePieces, type Piece } from "./standing.js";
 
 /** A piece that hasn't reached a new tile for this long has stopped (a step takes 160 ms: STEP_MS in usePlayback.ts). */
 const STOPPED_MS = 250;
@@ -18,23 +20,13 @@ const share = (value: number) => `${value.toFixed(3)}%`;
  * stand taller than its tile.
  */
 export function Pieces({ players, currentPlayerId, travel, vanAt = null }: { players: Player[]; currentPlayerId?: string; travel?: Travel | null; vanAt?: number | null }) {
-  const look = useLook();
   // Where the police van drives, the pieces stand aside (standing.ts).
   const pieces = placePieces(players, currentPlayerId, vanAt);
   return (
     <div className="pieces">
-      {pieces.map((piece) => {
-        const token = tokenNameFor(piece.player.color);
-        const motions = look.motions(token);
-        const going = travel?.playerId === piece.player.id ? travel : null;
-        if (motions?.kind === "sideways") {
-          return <Walker key={piece.player.id} piece={piece} name={pieceName(token)} sheet={motions.sheet} travel={going?.kind === "sideways" ? going : null} />;
-        }
-        if (motions?.kind === "fourWays") {
-          return <FourWayWalker key={piece.player.id} piece={piece} name={pieceName(token)} motions={motions} travel={going?.kind === "fourWays" ? going : null} />;
-        }
-        return <Figure key={piece.player.id} piece={piece} token={token} strip={look.figure(token)} />;
-      })}
+      {pieces.map((piece) => (
+        <PieceOnBoard key={piece.player.id} piece={piece} travel={travel?.playerId === piece.player.id ? travel : null} />
+      ))}
       {pieces.some((piece) => piece.inCell) && (
         <span
           className="pieces__bars"
@@ -44,6 +36,29 @@ export function Pieces({ players, currentPlayerId, travel, vanAt = null }: { pla
       )}
     </div>
   );
+}
+
+/**
+ * One piece, drawn the way its theme says. One with legs glides as its still figure until
+ * its sheets are here (loading/sheets.ts), and gets its legs between two trips, not on one.
+ */
+function PieceOnBoard({ piece, travel }: { piece: Piece; travel: Travel | null }) {
+  const look = useLook();
+  const here = useSheetsHere();
+  const token = tokenNameFor(piece.player.color);
+  const motions = look.motions(token);
+  const ready = motions !== undefined && here(motionPictures(motions));
+  const [walks, setWalks] = useState(ready);
+  if (ready && !walks && !travel) setWalks(true);
+  if (walks && motions?.kind === "sideways") {
+    return <Walker piece={piece} name={pieceName(token)} sheet={motions.sheet} travel={travel?.kind === "sideways" ? travel : null} />;
+  }
+  if (walks && motions?.kind === "fourWays") {
+    return <FourWayWalker piece={piece} name={pieceName(token)} motions={motions} travel={travel?.kind === "fourWays" ? travel : null} />;
+  }
+  // As big as it will be with its legs.
+  const still = motions?.kind === "fourWays" ? { ...piece, ...grown(piece, motions.scale) } : piece;
+  return <Figure piece={still} token={token} strip={look.figure(token)} />;
 }
 
 /** A player's figure big beside their name, in the middle of the board: it plays its strip once as it appears. */

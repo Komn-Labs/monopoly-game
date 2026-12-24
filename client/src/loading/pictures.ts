@@ -2,7 +2,7 @@
  * The pictures a game can't look right without, fetched once when the page is
  * opened, behind a loading page (PicturesPage.tsx), so that no card or coin
  * shows before its picture has arrived. The walking pieces' big sheets are not
- * among them: they come later.
+ * among them: they come later (sheets.ts).
  *
  * A picture that fails is asked for again, and in the end left out: a page
  * with a picture missing can be played, one that never opens can't.
@@ -32,19 +32,26 @@ export type FetchPicture = (url: string) => Promise<void>;
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Tries up to three times, waiting longer each time. Says whether it worked; never fails. */
+export async function tryHard(attempt: () => Promise<void>): Promise<boolean> {
+  for (let tries = 1; ; tries++) {
+    try {
+      await attempt();
+      return true;
+    } catch {
+      if (tries >= TRIES) return false;
+      await pause(RETRY_MS * 2 ** (tries - 1));
+    }
+  }
+}
+
 /** Fetches every picture, a few at a time, in order. Never fails. `onDone` is told after each one. */
 export async function fetchAll(urls: readonly string[], fetchPicture: FetchPicture, onDone: () => void): Promise<void> {
   const left = [...urls];
   const worker = async (): Promise<void> => {
     for (let url = left.shift(); url !== undefined; url = left.shift()) {
-      for (let attempt = 1; attempt <= TRIES; attempt++) {
-        try {
-          await fetchPicture(url);
-          break;
-        } catch {
-          if (attempt < TRIES) await pause(RETRY_MS * 2 ** (attempt - 1));
-        }
-      }
+      const picture = url;
+      await tryHard(() => fetchPicture(picture));
       onDone();
     }
   };
@@ -81,20 +88,24 @@ export function picturesWait(urls: () => readonly string[], fetchPicture: FetchP
 }
 
 /** Held on to for as long as the page is open: the browser may forget a picture nothing uses, and ask for it again. */
-const kept: HTMLImageElement[] = [];
+const kept = new Map<string, HTMLImageElement>();
 
-const fetchImage: FetchPicture = (url) =>
-  new Promise((resolve, reject) => {
+/** Fetches a picture and holds on to it; at once if it is held already. */
+export function openImage(url: string): Promise<HTMLImageElement> {
+  const held = kept.get(url);
+  if (held) return Promise.resolve(held);
+  return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => {
-      kept.push(image);
-      resolve();
+      kept.set(url, image);
+      resolve(image);
     };
     image.onerror = () => reject(new Error(`No picture at ${url}`));
     image.src = url;
   });
+}
 
-const wait = picturesWait(() => LOOKS[lastLook()].pictures, fetchImage);
+const wait = picturesWait(() => LOOKS[lastLook()].pictures, async (url) => void (await openImage(url)));
 
 /** How the pictures are coming; the first page to ask starts them. */
 export function usePictures(): PicturesWait {
