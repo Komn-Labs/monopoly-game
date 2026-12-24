@@ -437,8 +437,9 @@ one file, `worker.ts`; the hub, the rooms and the clock are plain TypeScript.
   the players' browsers (C, "If the server restarts"); rooms not yet started are
   lost. The object can store data for good: saving the rooms there is the next
   step (proposed).
-- **Where it runs:** one place, asked to be in Asia (`locationHint: "apac"`),
-  chosen when it is first made. It doesn't move afterwards.
+- **Where it runs:** one place, asked to be in Western Europe (`locationHint: "weur"`),
+  a middle point for players worldwide, as on Render. It is placed when it is first
+  made and doesn't move afterwards.
 - **Other websites** can't use it: the Worker refuses a connection from another
   site's page. That is not a lock, as a program can say it is anyone; the
   server's own checks (6.9) keep games safe.

@@ -33,8 +33,8 @@ export default {
     if (url.pathname !== SOCKET_PATH) return new Response("Not found", { status: 404 });
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
     if (!fromThisSite(request, url)) return new Response("Another site's page can't connect", { status: 403 });
-    // Everyone reaches the same object. It is made near the first player to connect, or near this hint, and stays there.
-    const server = env.GAME_SERVER.get(env.GAME_SERVER.idFromName("games"), { locationHint: "apac" });
+    // Everyone reaches the same object. It is made in or near Western Europe, as the Render server was, and stays there.
+    const server = env.GAME_SERVER.get(env.GAME_SERVER.idFromName("games"), { locationHint: "weur" });
     return (await server.fetch(request as never)) as unknown as Response;
   },
 };
