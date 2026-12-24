@@ -1957,7 +1957,7 @@
   background: var(--brass);
 }
 
-:root[data-theme="city"] .chat-column :is(.chat__recording, .chat__playing) {
+:root[data-theme="city"] .chat-column .chat__recording {
   flex-wrap: wrap;
   padding: 8px 10px;
   border: 1px solid var(--line);
