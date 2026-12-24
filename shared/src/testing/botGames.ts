@@ -31,6 +31,12 @@ export interface BotGamePlan {
   /** The seats played by bots, by player id (p1, p2, …); the others are the checker's "play to win" players. */
   bots: Record<PlayerId, BotPersonality>;
   settings?: Partial<GameSettings>;
+  /**
+   * Mark the bot seats as bots in the game (`Player.bot`), as a room or a local
+   * game does, so a game whose people have all gone out ends at once ("only
+   * bots left"). Off in the tournament: its bots all play on to a winner.
+   */
+  flagBots?: boolean;
 }
 
 export interface BotGameOptions {
@@ -88,8 +94,34 @@ export function startBotGame(plan: BotGamePlan): GameState {
     id: `p${i + 1}`,
     name: `Player ${i + 1}`,
     color: `#${(i + 1).toString(16).repeat(6)}`,
+    ...(plan.flagBots && Object.hasOwn(plan.bots, `p${i + 1}`) ? { bot: true as const } : {}),
   }));
   return createGame({ players, settings: plan.settings, seed: plan.seed });
+}
+
+/**
+ * `count` whole games for `check:full`: 3 to 6 seats, the first one or two
+ * played by the checker's "play to win" players (the people), the rest by bots
+ * of every style and skill, marked as bots. A game ends with a winner, or when
+ * the people have all gone out ("only bots left"). The rules rotate: standard,
+ * house rules, no auctions.
+ */
+export function fullBotGamePlans(seed: string, count: number): BotGamePlan[] {
+  const rules: { name: string; settings?: Partial<GameSettings> }[] = [
+    { name: "standard" },
+    { name: "house rules", settings: { holidayPot: true, collectRentInJail: false, doubleRentOnFullSet: false } },
+    { name: "no auctions", settings: { auctions: false } },
+  ];
+  const styles = ["careful", "steady", "bold", "trader"] as const;
+  return Array.from({ length: count }, (_, i) => {
+    const players = 3 + (i % 4);
+    const people = i % 3 === 0 ? 2 : 1;
+    const bots: Record<PlayerId, BotPersonality> = {};
+    for (let seat = people; seat < players; seat++) bots[`p${seat + 1}`] = { style: styles[(i + seat) % styles.length]!, skill: 0.6 + (0.4 * ((i * 7 + seat * 3) % 10)) / 10 };
+    const rule = rules[i % rules.length]!;
+    const name = `bot game ${i + 1} · ${players} seats, ${people} ${people === 1 ? "person" : "people"} · ${rule.name}`;
+    return { name, seed: `${seed}/${name}`, players, bots, settings: rule.settings, flagBots: true };
+  });
 }
 
 export function playBotGame(plan: BotGamePlan, options: BotGameOptions = {}): BotGameResult {

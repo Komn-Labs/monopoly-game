@@ -11,7 +11,9 @@
  *     player whenever the page is quiet, and that nobody sees a console error.
  *   - Halfway, Ann's tab is closed. The check requires that Ben becomes the
  *     bot runner, that the bots go on playing from his browser, and that a
- *     third tab watching the room shows the same game as Ben's.
+ *     third tab watching the room, on a phone, shows the same game as Ben's
+ *     (the same money for each player, the robot on each bot, and a page that
+ *     doesn't scroll).
  * Exits with 1 if anything is wrong.
  *
  * Options:
@@ -64,11 +66,12 @@ interface Kept {
   game: { moves: Array<{ seq: number; playerId: string }> } | null;
 }
 
+/** The players' cards: beside the board on a computer, along the top on a phone. */
 const PAGE_STATE = `(() => ({
   quiet: !document.querySelector(".action-bar[data-busy], .action-bar .roll-button[disabled]") && !document.querySelector(".dialog-backdrop"),
-  cards: [...document.querySelectorAll(".players .player")].map((el) => ({
-    name: el.querySelector(".player__name")?.textContent ?? "",
-    cash: [...(el.querySelector(".player__cash")?.childNodes ?? [])].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(),
+  cards: [...document.querySelectorAll(".players .player, .phone-player")].map((el) => ({
+    name: el.querySelector(".player__name, .phone-player__name")?.textContent ?? "",
+    cash: [...(el.querySelector(".player__cash, .phone-player__cash")?.childNodes ?? [])].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(),
     bot: !!el.querySelector(".bot-mark"),
   })),
 }))()`;
@@ -92,13 +95,14 @@ interface Tab {
   id: string;
   page: Devtools;
   closed: boolean;
+  phone: boolean;
 }
 
-async function openTab(name: string): Promise<Tab> {
+async function openTab(name: string, phone = false): Promise<Tab> {
   const response = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/new?about:blank`, { method: "PUT" });
   const target = (await response.json()) as { id: string; webSocketDebuggerUrl: string };
   const page = await Devtools.connect(target.webSocketDebuggerUrl, scratch);
-  const tab: Tab = { name, id: target.id, page, closed: false };
+  const tab: Tab = { name, id: target.id, page, closed: false, phone };
   page.listeners.push((method, params) => {
     if (tab.closed) return;
     if (method === "Runtime.exceptionThrown") problem(`${name}: script error: ${params.exceptionDetails.exception?.description ?? params.exceptionDetails.text}`);
@@ -108,7 +112,8 @@ async function openTab(name: string): Promise<Tab> {
     if (method === "Log.entryAdded" && params.entry.level === "error") problem(`${name}: browser error: ${params.entry.text} ${params.entry.url ?? ""}`);
   });
   await Promise.all(["Runtime", "Log", "Page"].map((domain) => page.send(`${domain}.enable`)));
-  await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await page.send("Emulation.setDeviceMetricsOverride", phone ? { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } : { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  if (phone) await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   return tab;
 }
 
@@ -154,7 +159,9 @@ async function sameScreens(a: Tab, b: Tab): Promise<{ same: boolean; a: Card[]; 
       return null;
     }
   }
-  return { same: JSON.stringify(again[0]!.cards) === JSON.stringify(again[1]!.cards), a: again[0]!.cards, b: again[1]!.cards };
+  // A phone calls the player it plays "You": compare the money and the robots, not the names.
+  const money = (cards: Card[]) => JSON.stringify(cards.map(({ cash, bot }) => ({ cash, bot })));
+  return { same: money(again[0]!.cards) === money(again[1]!.cards), a: again[0]!.cards, b: again[1]!.cards };
 }
 
 async function main(): Promise<void> {
@@ -270,11 +277,11 @@ async function main(): Promise<void> {
     problem("Ben did not become the bot runner after the host's tab closed"),
   );
 
-  const watcher = await openTab("Watcher");
+  const watcher = await openTab("Watcher", true);
   await watcher.page.send("Page.navigate", { url: `${site}/room/${code}` });
   await waitFor("the invitation for the watcher", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite .text-button")`));
   await watcher.page.evaluate(`document.querySelector(".home__dialog--invite .text-button").click()`);
-  await waitFor("the watcher to see the game", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".players .player")`));
+  await waitFor("the watcher to see the game", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".players .player, .phone-player")`));
 
   // The new runner's bots chat too.
   const answeredBefore = (await chatOf(ben)).filter((l) => l.text === ARE_YOU_A_BOT).length;
@@ -301,6 +308,12 @@ async function main(): Promise<void> {
   await sleep(2000);
   const last = await sameScreens(ben, watcher);
   if (last && !last.same) problem(`Ben and the watcher show different games at the end: ${JSON.stringify(last.a)} vs ${JSON.stringify(last.b)}`);
+  // The phone watcher: every bot has its robot, and the page fits the screen.
+  const phoneMarks = await watcher.page.evaluate<number>(`[...document.querySelectorAll(".phone-player .bot-mark")].filter((el) => el.getClientRects().length > 0).length`);
+  if (phoneMarks !== BOTS) problem(`The phone shows ${phoneMarks} robot marks on the players, expected ${BOTS} (with five players the pills have no room for names)`);
+  const fit = await watcher.page.evaluate<{ high: number; wide: number; h: number; w: number; phone: boolean }>(`({ high: document.documentElement.scrollHeight, wide: document.documentElement.scrollWidth, h: innerHeight, w: innerWidth, phone: !!document.querySelector(".game--phone") })`);
+  if (!fit.phone) problem("The watching tab doesn't use the phone layout");
+  if (fit.high > fit.h + 1 || fit.wide > fit.w + 1) problem(`On the phone the page scrolls: it is ${fit.wide} × ${fit.high} on a ${fit.w} × ${fit.h} screen`);
   log(`  Ben's tab has ${(await kept(ben))?.game?.moves.length ?? 0} moves`);
   await noteChat(ben);
   const botLines = await chatOf(ben).then((lines) => lines.filter((l) => botNames.includes(l.name)));

@@ -300,6 +300,37 @@
     display: none;
   }
 
+  /* No room for the name, but a bot keeps its robot: a small badge on the corner of the pill. */
+  .phone-player__button {
+    position: relative;
+  }
+
+  .phone-player__name:has(.bot-mark) {
+    display: block;
+    position: absolute;
+    top: -4px;
+    right: -2px;
+    width: 16px;
+    height: 16px;
+    padding: 1px;
+    line-height: 0;
+    border: 1px solid #3d6b5c;
+    border-radius: 50%;
+    background: #04302a;
+  }
+
+  .phone-player__name .phone-player__text {
+    display: none;
+  }
+
+  .phone-player__name .bot-mark {
+    display: block;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 1;
+  }
+
   .phone-player__cash {
     font-size: clamp(9px, 19cqi, 13px);
   }

@@ -32,7 +32,7 @@ export function PlayerRow({ view, me, onOpen }: { view: GameState; me: Viewer; o
               <PlayerPortrait look={look} color={player.color} />
               <span className="phone-player__name">
                 {player.bot && <BotMark />}
-                {name}
+                <span className="phone-player__text">{name}</span>
               </span>
               <span className={`phone-player__cash ${money < 0 ? "phone-player__cash--negative" : ""}`}>{formatMoney(money)}</span>
             </button>

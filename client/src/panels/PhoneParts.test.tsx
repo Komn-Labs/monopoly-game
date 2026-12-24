@@ -192,3 +192,22 @@ describe("tap to roll", () => {
     expect(bar(false)).toContain("<kbd");
   });
 });
+
+describe("a bot's pill", () => {
+  const withBot = createGame({
+    players: [
+      { id: "ann", name: "Ann", color: PLAYER_COLORS[0]!.value },
+      { id: "nimal", name: "Nimal", color: PLAYER_COLORS[1]!.value, bot: true },
+    ],
+    seed: "phone-bot",
+  });
+
+  it("carries the robot inside its name, which the narrow pills of five or six players hide: the robot stays as a badge", () => {
+    const html = draw(<PlayerRow view={withBot} me="ann" onOpen={() => {}} />);
+    expect(html.match(/aria-label="Computer player"/g)).toHaveLength(1);
+    // The robot is in the name's own span, apart from the words, so the narrow layout can keep it and drop the words.
+    expect(html).toMatch(/phone-player__name"><span[^>]*bot-mark[\s\S]*?<\/span><span class="phone-player__text">Nimal<\/span>/);
+    expect(html).toContain("Nimal (computer player)");
+    expect(draw(<PlayerRow view={game} me="ann" onOpen={() => {}} />)).not.toContain("Computer player");
+  });
+});

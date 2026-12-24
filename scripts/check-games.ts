@@ -10,8 +10,9 @@
  *
  * With `--full <n>` (`npm run check:full` plays 100) it plays n full games
  * instead, each from an ordinary start until someone wins, with the same checks
- * on every action. A game without a winner is a problem. It takes some
- * minutes, so the pre-commit hook and CI don't run it.
+ * on every action. A game without a winner is a problem. A fifth as many full
+ * games are played by bots (the brain, bots/), against the checker's players,
+ * with every bot move checked too. It takes some minutes, so the pre-commit hook and CI don't run it.
  *
  * Options:
  *   --seed <text>   different dice and choices (default "check")
@@ -35,6 +36,7 @@ import {
   type GameRun,
 } from "../shared/src/testing/gameCheck.js";
 import { BOARD } from "../shared/src/index.js";
+import { fullBotGamePlans, playBotGame, type BotGameResult } from "../shared/src/testing/botGames.js";
 
 const { values: options } = parseArgs({
   options: {
@@ -72,6 +74,13 @@ for (let round = 1; round <= rounds; round++) {
 if (runs.length === 0) {
   console.error(`No game matches --only "${options.only}"`);
   process.exit(2);
+}
+
+// Full games with bots: the brain plays, against the checker's players, and every action is checked.
+const botGames: BotGameResult[] = [];
+if (full && !options.only) {
+  const botPlans = fullBotGamePlans(options.seed, Math.max(1, Math.round(full / 5)));
+  for (const plan of botPlans) botGames.push(playBotGame(plan, { check: true, maxActions: 60_000 }));
 }
 
 // Replaying a game's actions from its seed must give exactly the same state.
@@ -120,6 +129,17 @@ function reportFullGames(): void {
   );
 }
 
+/** The full games played by bots: how they ended, and how many were won by a bot. */
+function reportBotGames(): void {
+  const byBots = botGames.filter((game) => game.winnerId && game.plan.bots[game.winnerId]).length;
+  const ended = botGames.filter((game) => game.problems.length === 0 && game.state.status === "finished");
+  const onlyBots = ended.filter((game) => game.state.players.filter((p) => !p.bankrupt).every((p) => p.bot)).length;
+  console.log(
+    `\nBot games: ${botGames.length} full games with bots against the checker's players, ${count(botGames.reduce((n, g) => n + g.actions, 0))} actions, every one checked: ` +
+      `${ended.length} ended with a winner (${byBots} won by a bot, ${onlyBots} ended when only bots were left)`,
+  );
+}
+
 function reportStandardGames(): void {
   for (const run of runs) {
     const mark = run.problems.length > 0 ? "✗" : "✓";
@@ -140,6 +160,7 @@ const atLimit = won.filter((run) => run.state.players.filter((p) => !p.bankrupt)
 console.log(`Winners: ${won.length} of ${runs.length} games ended with one${atLimit.length > 0 ? ` (${atLimit.length} at the turn limit)` : ""}\n`);
 if (full) reportFullGames();
 else reportStandardGames();
+if (botGames.length > 0) reportBotGames();
 for (const [key, later] of NOT_YET_POSSIBLE) {
   if (seen.has(key)) problems.push(`${key} happened, so it is possible now: remove it from NOT_YET_POSSIBLE (${later})`);
 }
@@ -156,6 +177,11 @@ for (const run of failedRuns) {
         `${full ? ` --full ${full}` : ""}${turns ? ` --turns ${turns}` : ""}`,
     );
   }
+}
+for (const game of botGames) {
+  for (const problem of game.problems) problems.push(`${game.plan.name}: ${problem}`);
+  for (const fallback of game.fallbacks) problems.push(`${game.plan.name}: a bot's plan fell back: ${fallback}`);
+  if (game.problems.length === 0 && game.state.status !== "finished") problems.push(`${game.plan.name}: no winner`);
 }
 for (const key of missing) problems.push(`Never happened: ${FEATURES.get(key)} (${key}). Play more turns or add a game that reaches it.`);
 problems.push(...replayProblems);

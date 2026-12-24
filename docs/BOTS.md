@@ -248,6 +248,15 @@ removed after 90 s, and a bot must never come close. Quick bots run about
   online room that fills itself) and, with the online check, a room where the
   runner's browser closes and another takes over.
 
+Built in 12.9: `check:full` also plays a fifth as many full games with the
+brain's bots (marked as bots) against the checker's players, every action and
+every bot promise checked (`fullBotGamePlans` in `botGames.ts`). A whole online
+game with bots (two people and two bots, from a room to a winner, over sockets,
+through the runner's `as` path) is a server test (`botGame.test.ts`).
+`check:online` has a phone as its watching tab, and counts only robot marks that
+can be seen: with five or six players the phone pills have no room for names, so
+a bot's robot is a badge on the corner of its pill.
+
 ## 11. Working in parallel with Phase 11
 
 The owner is rebuilding the pages for Model city (Phase 11) at the same time.
