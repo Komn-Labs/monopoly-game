@@ -561,6 +561,17 @@ new name. A file in `/assets/` that isn't there is a 404 that isn't kept
 (`server/src/worker.ts`): answered with the page, as a room link is, the browser
 would keep that as the picture.
 
+**The walking pieces' sheets** (`Look.motions`, 5.8 MB) come behind the setup
+page, the waiting room and the game (`loading/sheets.ts`; each calls `useSheets` with
+its players' colours). Those of this game's characters come first, two at a time;
+then the other characters' go into the browser's store, one at a time and at low
+priority, but not with the data saver, on 2G, or if the pictures so far came slower
+than 1.5 Mbps. Nothing new starts while the page is hidden or offline, and a file that
+never answers is given up after 90 s. Until its sheets are here (`useSheetsHere`) a
+piece shows its still figure, and on the board it changes only between two trips. How
+long a move takes never depends on it, so online every screen stays in step.
+If the host picks a theme the first page didn't fetch, that theme's `pictures` come first.
+
 | From | Message | Carries |
 | --- | --- | --- |
 | Browser | `room:create`, `room:join`, `room:leave` | name and player limit, or code and name; the reply gives the `Room` and your `seatId` |

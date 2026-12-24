@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { pieceName, type TokenName } from "../board/PlayerToken.js";
 import { MOTIONS, ROWS, nextIdle, type IdleMotion } from "../dog/motions.js";
+import { useSheetsHere } from "../loading/sheets.js";
 import { isHeavy, type Look, type Motions } from "../themes/look.js";
 import * as fourWays from "../fourWays/cast.js";
 import { standPicture } from "./lobbyArt.js";
@@ -81,9 +82,19 @@ function nextMotion(motions: Motions | undefined, last: StageMotion): { motion: 
 const quiet = (): boolean => typeof window !== "undefined" && (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
 
 export function StageFigure({ piece, look }: { piece: TokenName; look: Look }) {
-  const motions = look.motions(piece);
-  const sheet = motions?.kind === "sideways" ? motions.sheet : motions?.kind === "fourWays" ? motions.idle : look.figure(piece);
+  const here = useSheetsHere();
+  const own = look.motions(piece);
+  const ownSheet = own?.kind === "fourWays" ? own.idle : own?.sheet;
+  // Until its own sheet is here (loading/sheets.ts), it plays the 8 frames the pieces without one do.
+  const motions = ownSheet !== undefined && here([ownSheet]) ? own : undefined;
+  const sheet = (motions && ownSheet) ?? look.figure(piece);
   const [motion, setMotion] = useState<StageMotion>(null);
+  const [drawnFrom, setDrawnFrom] = useState(sheet);
+  // Another sheet has other motions: what it was doing is over.
+  if (drawnFrom !== sheet) {
+    setDrawnFrom(sheet);
+    setMotion(null);
+  }
   const last = useRef<StageMotion>(null);
   const first = useRef(true);
 
@@ -107,7 +118,7 @@ export function StageFigure({ piece, look }: { piece: TokenName; look: Look }) {
   const place = PLACE[piece];
   const share = (frame: number) => `${((frame / (columns - 1)) * 100).toFixed(3)}%`;
   return (
-    <span className={`stage-figure ${isHeavy(motions) ? "stage-figure--heavy" : ""}`}>
+    <span className={`stage-figure ${isHeavy(own) ? "stage-figure--heavy" : ""}`}>
       <img className="stage-figure__stand" src={standPicture(piece)} alt="" width={400} height={400} draggable={false} />
       {/* Drops onto the stand once; inside, a new element for each motion, so it starts on its own first frame. */}
       <span className="stage-figure__drop" style={{ left: `${(100 - place.width) / 2}%`, top: `${place.top}%`, width: `${place.width}%` }}>

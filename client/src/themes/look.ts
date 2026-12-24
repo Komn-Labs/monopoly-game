@@ -43,8 +43,8 @@ export function footstepsOf(motions: Motions): Footsteps {
 /** A heavy giant (Vaultor): he stomps, and never jumps or bounces. */
 export const isHeavy = (motions: Motions | undefined): boolean => motions?.kind === "fourWays" && motions.heavy;
 
-/** Every picture of a piece's motions, to fetch them before they are needed. */
-export const motionPictures = (motions: Motions): string[] => (motions.kind === "sideways" ? [motions.sheet] : [motions.walk, motions.idle]);
+/** Every picture of a piece's motions, the one it waits in first (all the waiting room needs). */
+export const motionPictures = (motions: Motions): string[] => (motions.kind === "sideways" ? [motions.sheet] : [motions.idle, motions.walk]);
 
 export interface Look {
   /** The round coin for a piece: whole, and the empty coin with the character that jumps out of it on its turn. */

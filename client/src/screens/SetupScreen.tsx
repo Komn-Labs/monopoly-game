@@ -7,6 +7,8 @@ import { ThemePicker } from "./ThemePicker.js";
 import { ColorPicker, pieceName } from "./ColorPicker.js";
 import type { LocalGameSetup } from "../game/useLocalGame.js";
 import { playerPicture } from "./lobbyArt.js";
+import { useSheets } from "../loading/sheets.js";
+import { LOOKS } from "../themes/ThemeRoot.js";
 import { BotMark } from "../game/BotMark.js";
 import { addBotRow, addRow, canBeBot, initialRows, removeRow, setRowKind, toNewPlayers, updateRow, type SetupRow } from "./setupRows.js";
 
@@ -21,6 +23,8 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
   const [rows, setRows] = useState(() => initialRows(setup.lastPlayers));
   const [error, setError] = useState<string | null>(null);
   const phone = usePhoneLayout();
+  // These players' pieces walk as soon as the game starts, if their pictures are here by then.
+  useSheets(LOOKS[theme], rows.map((row) => row.color));
   // On a phone, the row whose pieces show (one at a time, so all the players fit on the screen).
   const [picking, setPicking] = useState<number | null>(null);
   const rowsBox = useRef<HTMLOListElement>(null);
