@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameAction, Move } from "@game/shared";
 import { RoomError, RoomStore, type RoomStoreOptions, type Seated } from "./rooms.js";
-import { COUNT_EVERY, MOVES_A_ROW, SavedRooms } from "./saving.js";
+import { COUNT_EVERY, MAX_SAVED_ROOM, MOVES_A_ROW, SavedRooms } from "./saving.js";
 import { Signer } from "./signing.js";
 import { MemoryStorage } from "./testing/storage.js";
 
@@ -24,11 +24,14 @@ afterEach(() => {
 });
 
 /** A server that starts: a store with what storage holds. */
-function start(options: RoomStoreOptions & { maxRows?: number } = {}): RoomStore {
-  const store = new RoomStore({ saved: new SavedRooms(storage, options.maxRows), ...options });
+function start(options: RoomStoreOptions & { maxRows?: number; maxSize?: number } = {}): RoomStore {
+  const store = new RoomStore({ saved: new SavedRooms(storage, options.maxRows, options.maxSize), ...options });
   store.loadSaved(EMPTY_MS);
   return store;
 }
+
+/** The names of what is saved, but for the count of rows. */
+const rooms = () => [...storage.texts.keys()].filter((key) => key !== "rows");
 
 /** All a player can see or use of a room, but for who is connected. */
 function seen(store: RoomStore, code: string, tokens: readonly string[]) {
@@ -146,7 +149,7 @@ describe("a restart of the server", () => {
     const last = store.create("Di", 2, "public");
     store.close(code);
     store.leave(last.room.code, last.seat.id);
-    expect([...storage.texts.keys()]).toEqual([]);
+    expect(rooms()).toEqual([]);
   });
 
   it("closes a room nobody had been connected to for long, but not one somebody was", () => {
@@ -164,7 +167,7 @@ describe("a restart of the server", () => {
     expect(start().size).toBe(2);
     vi.advanceTimersByTime(EMPTY_MS / 2);
     expect(start().size).toBe(0);
-    expect([...storage.texts.keys()]).toEqual([]);
+    expect(rooms()).toEqual([]);
   });
 
   it("deletes what can't be used, and opens the rest", () => {
@@ -185,7 +188,7 @@ describe("a restart of the server", () => {
     const again = start();
     expect(again.list().map((room) => room.code)).toEqual([good]);
     expect(again.size).toBe(1);
-    expect([...storage.texts.keys()].filter((key) => key !== "rows").sort()).toEqual([`room/${good}`, "something/else"]);
+    expect(rooms().sort()).toEqual([`room/${good}`, "something/else"]);
     expect(problems).toHaveBeenCalledTimes(damage.length);
   });
 });
@@ -209,6 +212,23 @@ describe("when saving isn't possible", () => {
       throw new Error("No storage today");
     });
     expect(start().create("Ana", 4, "public").room.code).toBeTruthy();
+  });
+
+  it("deletes nothing if reading breaks off: the rooms are there at the next start", () => {
+    const store = start();
+    const { code } = playing(store, 5);
+    store.chat(code, store.get(code)!.hostId, "hello");
+    const saved = [...storage.texts];
+    vi.spyOn(storage, "all").mockImplementationOnce((): never => {
+      const partly = function* () {
+        yield* saved.filter(([key]) => !key.startsWith("room/"));
+        throw new Error("Storage went away");
+      };
+      return partly() as never;
+    });
+    expect(start().size).toBe(0);
+    expect([...storage.texts]).toEqual(saved);
+    expect(start().game(code)).toEqual(store.game(code));
   });
 
   it("never takes a game back: a browser with more moves is asked for its copy, which goes on from there", () => {
@@ -254,7 +274,7 @@ describe("when saving isn't possible", () => {
 
 describe("the day's allowance of rows", () => {
   it("stops the saving in time, even over restarts, still deletes closed rooms, and is new the next day", () => {
-    const maxRows = COUNT_EVERY * 3;
+    const maxRows = COUNT_EVERY * 15;
     let store = start({ maxRows });
     const { code, seats } = playing(store, 0);
     for (let i = 0; i < maxRows * 2; i++) {
@@ -267,7 +287,7 @@ describe("the day's allowance of rows", () => {
       store.move(code, seats[0]!.seat.id, ROLL);
     }
     expect(storage.rows).toBeLessThan(maxRows + 10);
-    expect(storage.rows).toBeGreaterThan(maxRows - COUNT_EVERY * 3);
+    expect(storage.rows).toBeGreaterThan(maxRows - COUNT_EVERY * 6);
     const rows = storage.rows;
     const other = store.create("Di", 2, "public");
     expect(storage.texts.has(`room/${other.room.code}`)).toBe(false);
@@ -283,6 +303,53 @@ describe("the day's allowance of rows", () => {
     const { code } = playing(store, 20);
     expect(storage.texts.size).toBeGreaterThan(1);
     store.close(code);
-    expect([...storage.texts.keys()]).toEqual([]);
+    expect(rooms()).toEqual([]);
+  });
+});
+
+describe("the space for saved rooms", () => {
+  it("a move is kept with only the fields it has, so nobody can fill it with others", () => {
+    const store = start();
+    const { code, seats } = playing(store, 0);
+    const junk = "x".repeat(5000);
+    const side = { cash: 1, tiles: [3], jailCards: 0 };
+    const offer = { type: "offerTrade", to: seats[1]!.seat.id, give: side, get: side } as const;
+    store.move(code, seats[0]!.seat.id, { ...offer, give: { ...side, junk }, junk });
+    expect(store.game(code)!.moves[0]!.action).toEqual(offer);
+    expect(() => store.move(code, seats[0]!.seat.id, { ...offer, to: junk })).toThrow(RoomError);
+    expect([...storage.texts.values()].join("")).not.toContain("xxx");
+  });
+
+  it("is limited: what doesn't fit isn't saved, and a closed room makes space", () => {
+    const store = start({ maxSize: 30_000 });
+    const other = store.create("Di", 2, "public").room.code;
+    const full = playing(store, MOVES_A_ROW * 3);
+    const used = () => [...storage.texts].filter(([key]) => key !== "rows").reduce((all, [, text]) => all + text.length, 0);
+    for (let i = 0; i < 300; i++) store.move(full.code, full.seats[0]!.seat.id, ROLL);
+    expect(used()).toBeLessThanOrEqual(30_000);
+    expect(used()).toBeGreaterThan(20_000);
+    expect(store.game(full.code)!.moves).toHaveLength(600);
+
+    // The next start counts what is there, and refuses the same way.
+    const again = start({ maxSize: 30_000 });
+    const before = used();
+    const { moves } = again.game(full.code)!;
+    expect(moves.length).toBeLessThan(600);
+    for (let i = 0; i < 200; i++) again.move(full.code, full.seats[0]!.seat.id, ROLL);
+    expect(used()).toBeLessThanOrEqual(30_000);
+    expect(used()).toBeGreaterThanOrEqual(before);
+    again.close(full.code);
+    const small = playing(again, 50).code;
+    expect(start().game(small)!.moves).toHaveLength(50);
+    expect(start().get(other)).toBeDefined();
+  });
+
+  it("one endless game can't take it all", () => {
+    const saved = new SavedRooms(storage);
+    const moves = Array.from({ length: 2000 }, (_, i): Move => ({ seq: i + 1, playerId: "p".repeat(3000), action: ROLL, random: 1 }));
+    saved.moves("AAAA", moves);
+    const used = [...storage.texts.values()].reduce((all, text) => all + text.length, 0);
+    expect(used).toBeLessThanOrEqual(MAX_SAVED_ROOM);
+    expect(used).toBeGreaterThan(MAX_SAVED_ROOM / 2);
   });
 });

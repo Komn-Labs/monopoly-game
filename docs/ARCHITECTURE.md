@@ -519,7 +519,9 @@ tokens, how its game began, since when it is empty), `chat/CODE`, and
 `moves/CODE/000000` and on, 100 moves each. Only what changed is written: a move is
 one row. It is read once, when the server starts (`loadSaved`): what can't be used is
 deleted, everyone is away, and `connections.ts` gives up the seats and rooms nobody
-comes back to. Saving that fails, or stops at the day's limit, never stops a game.
+comes back to. Saving that fails, or
+stops at the day's limit or the limit of space, never stops a game. A move is kept with
+only the fields its type has (`plainAction`), so nobody can fill that space with others.
 Then the server may have fewer moves than a browser after a restart: `room:rejoin`
 says how many the browser has, and is refused, so that the browser sends its longer
 copy (`room:restore`). `Storage` is the object's own when live (`worker.ts`), memory in

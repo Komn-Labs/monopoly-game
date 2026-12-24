@@ -6,9 +6,11 @@ import {
   availableActions,
   clonePlain,
   isGameAction,
+  plainAction,
   tileNamed,
   type ActionResult,
   type GameAction,
+  type GameActionType,
   type GameState,
 } from "./index.js";
 import { atStage, deepFreeze, newGame } from "./testUtils.js";
@@ -195,6 +197,26 @@ describe("actionRejection", () => {
       code: "notAllowed",
       reason: "You need $400 to buy Royal Heights and you have $120",
     });
+  });
+});
+
+describe("plainAction", () => {
+  it("keeps every field an action has, and no other", () => {
+    const side = { cash: 5, tiles: [1, 3], jailCards: 1 };
+    const fields: Record<GameActionType, object> = {
+      roll: {}, buy: {}, decline: {}, payJailFine: {}, useJailCard: {}, endTurn: {}, payTaxFlat: {}, payTaxPercent: {}, declareBankruptcy: {},
+      closeAuction: {}, voteKick: {},
+      build: { tileIndex: 1 }, sellBuilding: { tileIndex: 1 }, mortgage: { tileIndex: 1 }, unmortgage: { tileIndex: 1 },
+      bid: { amount: 20 },
+      offerTrade: { to: "p2", give: side, get: side }, counterTrade: { offerId: 1, give: side, get: side },
+      acceptTrade: { offerId: 1 }, declineTrade: { offerId: 1 }, cancelTrade: { offerId: 1 },
+      removePlayer: { playerId: "p2", reason: "idle" }, openKick: { playerId: "p2" },
+    };
+    for (const [type, own] of Object.entries(fields)) {
+      const action = { type, ...own } as GameAction;
+      expect(isGameAction(action), type).toBe(true);
+      expect(plainAction({ ...action, junk: "x" } as unknown as GameAction), type).toEqual(action);
+    }
   });
 });
 

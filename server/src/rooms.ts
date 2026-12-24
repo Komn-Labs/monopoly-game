@@ -44,6 +44,7 @@ import {
   SERVER_ID,
   applyMove,
   isServerActionType,
+  plainAction,
   startOnlineGame,
   type GameAction,
   type GameSettings,
@@ -749,7 +750,7 @@ export class RoomStore {
     if (isServerActionType(action.type) || action.type === "closeAuction") {
       throw new RoomError("server-only", "Only the server can do that");
     }
-    return this.addMove(room.code, playerId, action);
+    return this.addMove(room.code, playerId, plainAction(action));
   }
 
   /** The server's own move (removing a player, closing an auction, opening a vote), sent as SERVER_ID. */
