@@ -273,7 +273,9 @@ How we get from today's board demo to a finished online multiplayer game.
   with bots at natural times, and a person who arrives takes the newest bot's
   seat. **12.8** done: bots chat
   now and then with written lines and say yes when asked if they are bots.
-  **Next: 12.9 (checks and playtest).**
+  **12.9** built, waiting for the
+  owner's playtest of a public room that fills with bots (checks: bot games in
+  `check:full`, a whole online game with bots, `check:online` with a phone).
 - 📱 **Phase 13, Mobile**: planned 22 December 2026, 0 of 10. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
@@ -2439,11 +2441,26 @@ changes: pull `main` before each (docs/BOTS.md, section 11).
   - How: `scripts/check-pr.ts` and the CI workflow run `check:bots`.
   - Achieve: `check:pr` passes with the bot checks; the owner plays a public
     room that fills with bots and says the bots feel like people.
+  - Built 24 December 2026 (not ticked: the owner's playtest, and tuning after
+    it, are still to do). `check:full` plays full games with bots (20 of 100:
+    all ended with a winner, 16 won by a bot, 15 ended with only bots left); a
+    whole online game with bots, over sockets, is a server test; `check:online`
+    has the room with bots and the runner that leaves (12.6), and a phone as
+    its watching tab. Found on the way: with five or six players the phone pills
+    hid the robot with the name (12.5): now a badge on the pill. A try at
+    retuning the styles from the tournament was dropped: with 200 games each
+    share moves by about ±3 points between seeds, more than the change did (five
+    seeds: Careful 17.7 → 18.6 %, Trader 30.4 → 27 %, more failures).
 
 **Phase done when:**
 - [ ] A person alone can open a public room, see it fill with bots at
   natural times, and play a whole game against them, on a computer and a phone.
-- [ ] Every bot is marked, and `check:pr` passes.
+  *Checked so far: a room fills at 20–60 s, then 5–25 s (in a browser, 12.7); a
+  whole online game with bots to a winner, over sockets (a test); two browsers
+  and bots with a phone watching, the host's tab closing mid-game
+  (`check:online`). Not done: the owner playing a public room by hand.*
+- [x] Every bot is marked (cards, pills including with five or six players,
+  waiting room, room list, results), and `check:pr` passes.
 
 ## Phase 13: Mobile · L
 

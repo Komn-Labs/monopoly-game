@@ -1,7 +1,12 @@
 /** Which bot moves next in a local game, and what the wait before it is. */
 import { describe, expect, it } from "vitest";
-import { MAX_DELAY_MS, applyAction, createGame, newBotMemory, type BotMemory, type BotPersonality, type GameState } from "@game/shared";
-import { delayKind, nextBotMove } from "./useLocalBots.js";
+import { applyAction } from "../applyAction.js";
+import { createGame } from "../createGame.js";
+import type { GameState } from "../types.js";
+import type { BotPersonality } from "./personality.js";
+import { MAX_DELAY_MS } from "./timing.js";
+import { newBotMemory, type BotMemory } from "./trading.js";
+import { delayKind, nextBotMove } from "./turn.js";
 
 const bot = (style: BotPersonality["style"]): BotPersonality => ({ style, skill: 1 });
 const newGame = (bots: string[] = ["p2", "p3"]): GameState =>

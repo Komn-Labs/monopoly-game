@@ -157,7 +157,9 @@ every feature, `--only "colour sets"` runs some games.
 
 `npm run check:full` (`--full 100`) plays full games instead, from an ordinary
 start until someone wins; a game with no winner is a problem. Their players play
-to win and never give up. The hook doesn't run it; CI does (job "Full games to a winner"). Run it
+to win and never give up. A fifth as many full games are played with bots (the
+brain in `shared/src/bots/`) against those players, every action and every bot
+promise checked, and they end with a winner or when only bots are left. The hook doesn't run it; CI does (job "Full games to a winner"). Run it
 before pushing a change to rules about money, rent, building, debts,
 bankruptcy or winning.
 

@@ -216,7 +216,7 @@ async function main(): Promise<void> {
   };
   await checkTheme("At the start");
   // With bots: the game has one person and the rest bots, each marked with the robot on its card.
-  const markedBots = () => page.evaluate<number>(`document.querySelectorAll(".players .player .bot-mark, .phone-player .bot-mark").length`);
+  const markedBots = () => page.evaluate<number>(`[...document.querySelectorAll(".players .player .bot-mark, .phone-player .bot-mark")].filter((el) => el.getClientRects().length > 0).length`);
   if (options.bots) {
     const start = (await savedGame(page))!;
     const flags = start.players.map((p) => p.bot === true);

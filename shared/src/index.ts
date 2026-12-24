@@ -23,6 +23,7 @@ export { chooseBotMove, explainBotMove, type BotChoice } from "./bots/brain.js";
 export { BOT_STYLES, randomPersonality, type BotPersonality, type BotStyle } from "./bots/personality.js";
 export { newBotMemory, rememberEvents, type BotMemory } from "./bots/trading.js";
 export { MAX_DELAY_MS, botDelay, type DelayKind } from "./bots/timing.js";
+export { delayKind, nextBotMove, type BotSeats } from "./bots/turn.js";
 export { BOT_NAMES, pickBotName } from "./bots/names.js";
 export { BotChatter, chattiness, type ChatBot, type Utterance } from "./bots/chat.js";
 export * from "./protocol.js";
