@@ -207,7 +207,8 @@ async function main(): Promise<void> {
   await ben.page.send("Page.navigate", { url: `${site}/room/${code}` });
   await waitFor("the invitation", () => ben.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite input")`));
   await ben.page.evaluate(typeInto(".home__dialog--invite input", "Ben"));
-  await ben.page.evaluate(pressButton("Join the room"));
+  // The button can be pressed once the page has connected.
+  await waitFor("Ben's Join button", () => ben.page.evaluate<boolean>(pressButton("Join the room")));
   await waitFor("Ben in the room", () => ben.page.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
   const benSees = await ben.page.evaluate<number>(`document.querySelectorAll(".stage__seat:not(.stage__seat--open) .bot-mark").length`);
   if (benSees !== BOTS) problem(`Ben sees ${benSees} bots in the waiting room, expected ${BOTS}`);
@@ -293,13 +294,19 @@ async function main(): Promise<void> {
 
   // Ann's own turn waits 30 s for her to come back, then she is taken out of the game: the bots must play on after that too.
   const MOVES_AFTER = 8;
-  log(`Playing on with only Ben and the bots, until the bots have made ${MOVES_AFTER} more moves (at most 120 s)…`);
+  // Usually 45 to 105 s: the wait for Ann, and bots that think for up to 15 s before a move.
+  const LONGEST_S = 200;
+  log(`Playing on with only Ben and the bots, until the bots have made ${MOVES_AFTER} more moves (at most ${LONGEST_S} s)…`);
   const mid = await botMoves(ben);
   const started = Date.now();
-  await play([ben], 120_000, [ben, watcher], async () => (await botMoves(ben)) - mid >= MOVES_AFTER);
+  await play([ben], LONGEST_S * 1000, [ben, watcher], async () => (await botMoves(ben)) - mid >= MOVES_AFTER);
   const after = (await botMoves(ben)) - mid;
   log(`  bot moves after the close: ${after} in ${Math.round((Date.now() - started) / 1000)} s`);
-  if (after < MOVES_AFTER) problem(`After the host's tab closed the bots made only ${after} moves in 120 s: they did not go on playing`);
+  if (after < MOVES_AFTER) {
+    const last = ((await kept(ben))?.game?.moves ?? []).slice(-6).map((move) => JSON.stringify((move as unknown as { action: unknown }).action));
+    const shown = await ben.page.evaluate<string>(`document.querySelector(".action-bar")?.innerText.replace(/\\s+/g, " ").slice(0, 200) ?? ""`);
+    problem(`After the host's tab closed the bots made only ${after} moves in ${LONGEST_S} s: they did not go on playing. The page says "${shown}"; the last moves: ${last.join(" ")}`);
+  }
   const left = await kept(ben);
   const annOut = await ben.page.evaluate<boolean>(`!![...document.querySelectorAll(".players .player--bankrupt .player__name")].find((e) => e.textContent.includes("Ann"))`);
   log(`  Ann ${annOut ? "was taken out of the game by the server's clock" : "is still in the game"}`);
