@@ -8,6 +8,9 @@
   "main": "./server/dist/worker.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Only at https://spinit.komnlabs.com, a custom domain set in Cloudflare's dashboard.
+  // Without this line every deploy opens monopoly-game.<account>.workers.dev again.
+  "workers_dev": false,
   "assets": {
     "directory": "./client/dist",
     // A file is sent without running the Worker, which costs nothing. An address that

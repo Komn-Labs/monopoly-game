@@ -411,7 +411,7 @@ who may speak for a bot. The plan is in docs/BOTS.md, section 8.
 ## D. Hosting (decided 24 December 2026; before that Cloudflare Pages and Render, issue #63)
 
 **The page and the server are one Cloudflare Worker**, on the free plan, at one
-address (`https://monopoly-game.<account>.workers.dev`):
+address (https://spinit.komnlabs.com):
 
 | Address | What answers |
 | --- | --- |
