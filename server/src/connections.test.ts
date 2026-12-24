@@ -4,7 +4,7 @@
  * on (SPEC.md Part 2, C). The main check: all browsers have the same game
  * after every move, and a move the rules refuse changes nothing anywhere.
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_SETTINGS,
   MOVE_RANDOM_LIMIT,
@@ -36,9 +36,9 @@ import { randomStep } from "../../shared/src/testing/gameCheck.js";
 import type { ClockTimes } from "./clock.js";
 import { handleConnections, type ConnectionOptions } from "./connections.js";
 import { MAX_WRONG_GUESSES, RoomStore, type RoomStoreOptions } from "./rooms.js";
-import { Hub } from "./hub.js";
+import { Hub, type Heartbeat } from "./hub.js";
 import { Signer } from "./signing.js";
-import { TestServer, connect, dropLine } from "./testing/lines.js";
+import { TestServer, connect, dropLine, killLine } from "./testing/lines.js";
 import type { Connection as ClientSocket } from "../../client/src/connection.js";
 
 /** One player's browser: its socket, its seat, and the game it runs itself. */
@@ -71,8 +71,8 @@ const EMPTY_MS = 250;
 const AUCTION_CLOSE_MS = 120;
 
 /** Starts a server with a new, empty room store: at a new address, or at `address` (a restart). */
-async function startServer(address?: string, options: ConnectionOptions = {}, storeOptions: RoomStoreOptions = {}): Promise<void> {
-  const hub = new Hub();
+async function startServer(address?: string, options: ConnectionOptions = {}, storeOptions: RoomStoreOptions = {}, heartbeat?: Heartbeat): Promise<void> {
+  const hub = new Hub(heartbeat);
   store = new RoomStore(storeOptions);
   handleConnections(hub, store, {
     // Most tests send fast; the rate limits have tests of their own.
@@ -501,6 +501,34 @@ describe("coming back during a game", () => {
     await send(ana!, [ana!, tab], { type: "roll" });
     expect(store.get(ana!.room!.code)!.away).toEqual([]);
     expect(json(tab.state)).toEqual(json(ana!.state));
+  });
+
+  it("a player back before the server noticed the loss stays here when the old line is given up", async () => {
+    server.stop();
+    await startServer(undefined, {}, {}, { pingEveryMs: 50, silentMs: 250 });
+    const browsers = await room("Ana", "Ben");
+    const [ana, ben] = browsers;
+    await startGame(browsers);
+    const code = ana!.room!.code;
+    const givenUp = vi.spyOn(server.hub.members(code)[1]!, "disconnect");
+    const replaced = vi.fn();
+    ben!.socket.on("seat:replaced", replaced);
+
+    // The network goes, and only the page knows.
+    killLine(ben!.socket);
+    ben!.socket.networkLost();
+    ben!.socket.connect();
+    const reply = await ben!.socket.emitWithAck("room:rejoin", { code, token: ben!.token });
+    if (!reply.ok) throw new Error(reply.error.message);
+    adopt(ben!, reply);
+    expect(givenUp).not.toHaveBeenCalled();
+
+    await until(() => givenUp.mock.calls.length > 0, "the server to give up the old line");
+    expect(store.get(code)!.away).toEqual([]);
+    expect(server.hub.members(code)).toHaveLength(2);
+    expect(replaced).not.toHaveBeenCalled();
+    await send(ana!, browsers, { type: "roll" });
+    expect(json(ben!.state)).toEqual(json(ana!.state));
   });
 
   it("refuses a wrong token, and counts a wrong code as a guess", async () => {
