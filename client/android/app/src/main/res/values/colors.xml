@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The night sky behind the home page (screens/night.css); also in capacitor.config.json. -->
+    <color name="app_background">#07040d</color>
+</resources>

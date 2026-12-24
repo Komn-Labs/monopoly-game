@@ -1,0 +1,7 @@
+{
+  "appId": "com.komnlabs.boardgame",
+  "appName": "Board Game",
+  "webDir": "dist-app",
+  "backgroundColor": "#07040d",
+  "zoomEnabled": false
+}

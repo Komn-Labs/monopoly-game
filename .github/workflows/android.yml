@@ -1,0 +1,60 @@
+# Builds the Android app (docs/ANDROID.md). Open the run and download the APK under "Artifacts".
+#   - By hand: Actions, "Android app", Run workflow. With the signing key in the
+#     repository's secrets, that APK updates the one before it.
+#   - On a pull request that touches the app: a test APK, to try before merging.
+name: Android app
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["client/android/**", "client/capacitor.config.json", "client/.env.app", "client/src/app/**", ".github/workflows/android.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Build the APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Pack the game into the app
+        run: npm run build:app
+      - name: Build the APK
+        working-directory: client/android
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          # Only a run started by hand is signed with the real key.
+          KEYSTORE_BASE64: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          ANDROID_KEY_ALIAS: boardgame
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
+            ./gradlew --no-daemon assembleRelease
+          else
+            echo "::notice::A test APK: each has a new key, so uninstall the app before installing another. For a fixed key see docs/ANDROID.md."
+            ./gradlew --no-daemon assembleDebug
+          fi
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp app/build/outputs/apk/*/*.apk "$RUNNER_TEMP/apk/board-game.apk"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: board-game-android
+          path: ${{ runner.temp }}/apk/board-game.apk
+          if-no-files-found: error

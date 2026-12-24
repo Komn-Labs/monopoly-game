@@ -7,8 +7,9 @@ import { ThemePicker } from "./ThemePicker.js";
 import { ColorPicker, pieceName } from "./ColorPicker.js";
 import type { LocalGameSetup } from "../game/useLocalGame.js";
 import { playerPicture } from "./lobbyArt.js";
+import { asksForBots } from "../app/packaged.js";
 import { BotMark } from "../game/BotMark.js";
-import { addBotRow, addRow, canBeBot, initialRows, removeRow, setRowKind, toNewPlayers, updateRow, type SetupRow } from "./setupRows.js";
+import { addBotRow, addRow, canBeBot, initialRows, removeRow, rowsWithBots, setRowKind, toNewPlayers, updateRow, type SetupRow } from "./setupRows.js";
 
 interface SetupScreenProps {
   setup: LocalGameSetup;
@@ -18,7 +19,7 @@ interface SetupScreenProps {
 
 /** Choose 2–6 players, each with a name and a colour, and a theme, then start a local game. */
 export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
-  const [rows, setRows] = useState(() => initialRows(setup.lastPlayers));
+  const [rows, setRows] = useState(() => (setup.lastPlayers.length === 0 && asksForBots(window.location.search) ? rowsWithBots(Math.random) : initialRows(setup.lastPlayers)));
   const [error, setError] = useState<string | null>(null);
   const phone = usePhoneLayout();
   // On a phone, the row whose pieces show (one at a time, so all the players fit on the screen).

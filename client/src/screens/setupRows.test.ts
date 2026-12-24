@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_PLAYERS, PLAYER_COLORS, createGame } from "@game/shared";
-import { addBotRow, addRow, canBeBot, initialRows, removeRow, setRowKind, toNewPlayers, updateRow } from "./setupRows.js";
+import { BOTS_AT_FIRST, rowsWithBots, addBotRow, addRow, canBeBot, initialRows, removeRow, setRowKind, toNewPlayers, updateRow } from "./setupRows.js";
 
 describe("setup rows", () => {
   it("start with two players in different colours", () => {
@@ -94,5 +94,14 @@ describe("setup rows with bots", () => {
   it("start with the last game's bots", () => {
     const rows = initialRows([{ name: "Ann", color: "#14b8a6" }, { name: "Nimal", color: "#ef4444", bot: true }]);
     expect(rows.map((r) => r.bot)).toEqual([false, true]);
+  });
+});
+
+describe("rowsWithBots", () => {
+  it("is one person and then bots, with names and colours of their own", () => {
+    const rows = rowsWithBots(() => 0.5);
+    expect(rows.map((r) => r.bot)).toEqual([false, ...Array.from({ length: BOTS_AT_FIRST }, () => true)]);
+    expect(new Set(rows.map((r) => r.name)).size).toBe(rows.length);
+    expect(new Set(rows.map((r) => r.color)).size).toBe(rows.length);
   });
 });

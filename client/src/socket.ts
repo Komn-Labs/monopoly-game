@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { DEV_VERSION, SOCKET_PATH } from "@game/shared";
+import { APP_SERVER } from "./app/packaged.js";
 import { Connection } from "./connection.js";
 
 // Set by `vite build` (vite.config.ts); the dev server has none.
@@ -8,9 +9,9 @@ declare const __GAME_VERSION__: string | undefined;
 /** This page's game version: a server with other rules refuses it, and the page asks to reload. */
 export const GAME_VERSION = typeof __GAME_VERSION__ === "string" ? __GAME_VERSION__ : DEV_VERSION;
 
-/** The server is at the page's own address (SPEC.md Part 2, D); in development Vite passes the connection on to it. */
+/** The server is at the page's own address (SPEC.md Part 2, D), or in the app the one built into it; in development Vite passes the connection on to it. */
 function openSocket(): WebSocket {
-  const url = new URL(`${SOCKET_PATH}?version=${encodeURIComponent(GAME_VERSION)}`, window.location.href);
+  const url = new URL(`${SOCKET_PATH}?version=${encodeURIComponent(GAME_VERSION)}`, APP_SERVER ?? window.location.href);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   return new WebSocket(url);
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { IN_APP } from "../app/packaged.js";
 
 /**
  * What a phone can do that a computer window can't (8.4): buzz, keep the
@@ -69,7 +70,8 @@ export function useScreenAwake(on: boolean): void {
   }, [on]);
 }
 
-export const canFillScreen = (): boolean => typeof document !== "undefined" && document.fullscreenEnabled === true;
+/** Not in the app: it has no address bar to hide, and its web view refuses. */
+export const canFillScreen = (): boolean => !IN_APP && typeof document !== "undefined" && document.fullscreenEnabled === true;
 
 /** Fills the whole screen (no address bar), or goes back. */
 export function toggleFillScreen(): void {
