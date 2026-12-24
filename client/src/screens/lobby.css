@@ -95,14 +95,6 @@
     box-shadow 0.12s;
 }
 
-/* The app's "Play with bots" is a link: a page of its own that needs no server. */
-.home__bots {
-  display: grid;
-  place-items: center;
-  text-align: center;
-  text-decoration: none;
-}
-
 .big-button:hover:enabled,
 .home__join:hover:enabled {
   background: #dd2238;

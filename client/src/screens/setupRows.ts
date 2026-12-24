@@ -61,16 +61,6 @@ export function updateRow(rows: readonly SetupRow[], key: number, change: Partia
   return rows.map((r) => (r.key === key ? { ...r, ...change } : r));
 }
 
-/** How many bots the app's "Play with bots" starts with. */
-export const BOTS_AT_FIRST = 3;
-
-/** One person against bots, to fill in the form for a game alone. */
-export function rowsWithBots(random: () => number): SetupRow[] {
-  let rows = addRow([]);
-  for (let i = 0; i < BOTS_AT_FIRST; i++) rows = addBotRow(rows, random);
-  return rows;
-}
-
 /** The form's starting rows: the players of the last game, or two new ones. */
 export function initialRows(players?: readonly Pick<NewPlayer, "name" | "color" | "bot">[]): SetupRow[] {
   if (players && players.length > 0) {

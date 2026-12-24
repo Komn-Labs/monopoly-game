@@ -41,14 +41,6 @@ describe("HomeView", () => {
     expect(html).toContain('href="/local"');
   });
 
-  it("in the app has a game with bots first, which needs no server", () => {
-    const html = home({ inApp: true, lobby: { ...lobby, connected: false } });
-    expect(html).toContain('href="/local?bots"');
-    expect(html.indexOf("Play with bots")).toBeLessThan(html.indexOf(">Play<"));
-    expect(html).not.toContain("Play on one screen");
-    expect(home()).not.toContain("Play with bots");
-  });
-
   it("can't Watch without a code, and buttons wait while the server isn't connected", () => {
     expect(buttons(home()).find((b) => b.text === "Watch")!.disabled).toBe(true);
     const offline = buttons(home({ lobby: { ...lobby, connected: false } }));
@@ -295,15 +287,5 @@ describe("the lobby pages have no board (it comes with the game)", () => {
 
   it("the page about a new version", () => {
     expect(renderToStaticMarkup(<OutdatedScreen />)).not.toMatch(/class="[^"]*\bboard\b/);
-  });
-});
-
-describe("a server with other rules", () => {
-  it("asks the website to reload, and the app to update: its files are on the phone", () => {
-    expect(buttons(renderToStaticMarkup(<OutdatedScreen />)).map((b) => b.text)).toEqual(["Reload"]);
-    const app = renderToStaticMarkup(<OutdatedScreen inApp />);
-    expect(buttons(app)).toEqual([]);
-    expect(app).toContain("Update the app to play online");
-    expect(app).toContain('href="/local?bots"');
   });
 });

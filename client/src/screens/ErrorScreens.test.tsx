@@ -47,7 +47,6 @@ describe("the error screens", () => {
     expect(html).toContain("Can&#x27;t reach the game server");
     expect(buttons(html)).toEqual(["Try again"]);
     expect(html).toContain('href="/local"');
-    expect(renderToStaticMarkup(<ServerDownScreen onRetry={noop} inApp />)).toContain('href="/local?bots"');
   });
 });
 
@@ -58,11 +57,6 @@ describe("the note while the server isn't connected yet", () => {
     expect(waking).toContain("Waking up the game server");
     expect(waking).toContain("type your name meanwhile");
     expect(waking).toContain('role="status"');
-  });
-
-  it("says so when the app is offline, until the server answers", () => {
-    expect(renderToStaticMarkup(<ServerNote server="waking" offline />)).toContain("You&#x27;re offline");
-    expect(renderToStaticMarkup(<ServerNote server="connected" offline />)).toBe("");
   });
 
   it("says nothing once connected (and the down screen takes over after that)", () => {

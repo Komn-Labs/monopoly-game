@@ -6,7 +6,6 @@
 import { Component, useCallback, useState, type ErrorInfo, type ReactNode } from "react";
 import type { RemovalReason } from "@game/shared";
 import { REMOVED_BECAUSE, SERVER_DOWN, WAKING, describeProblem, type Problem, type ServerWait } from "../game/problems.js";
-import { IN_APP, LOCAL_BOTS } from "../app/packaged.js";
 import { HOME, LOCAL } from "../route.js";
 import { retryNow, useServerConnected } from "../socket.js";
 import { lastLook } from "../loading/lastLook.js";
@@ -47,7 +46,7 @@ export function ProblemScreen({ problem, onWatch, onHome }: { problem: Problem; 
  * server answers the panel says so for a moment, or until closed if its game
  * is being played.
  */
-export function ServerNote({ server, offline = IN_APP && typeof navigator !== "undefined" && !navigator.onLine }: { server: ServerWait; offline?: boolean }) {
+export function ServerNote({ server }: { server: ServerWait }) {
   const [waited, setWaited] = useState(false);
   const [look] = useState(lastLook);
   // When this wait began: on the first render, and again each time the connection goes.
@@ -58,13 +57,6 @@ export function ServerNote({ server, offline = IN_APP && typeof navigator !== "u
   if ((server === "connected") !== online) {
     setOnline(server === "connected");
     if (server !== "connected") setSince(Date.now());
-  }
-  if (offline && server !== "connected") {
-    return (
-      <p className="online__note" role="status">
-        You're offline. Connect to the internet to play online.
-      </p>
-    );
   }
   if (server === "connecting") {
     return (
@@ -81,7 +73,7 @@ export function ServerNote({ server, offline = IN_APP && typeof navigator !== "u
 }
 
 /** The server can't be reached: the page keeps trying, and the player can try at once or play on one screen. */
-export function ServerDownScreen({ onRetry, inApp = IN_APP }: { onRetry: () => void; inApp?: boolean }) {
+export function ServerDownScreen({ onRetry }: { onRetry: () => void }) {
   return (
     <LobbyPage>
       <h2 className="lobby__heading">{SERVER_DOWN.title}</h2>
@@ -93,8 +85,8 @@ export function ServerDownScreen({ onRetry, inApp = IN_APP }: { onRetry: () => v
           Try again
         </button>
       </div>
-      <a className="link-button" href={inApp ? LOCAL_BOTS : LOCAL}>
-        {inApp ? "Play with bots meanwhile →" : "Play on one screen meanwhile →"}
+      <a className="link-button" href={LOCAL}>
+        Play on one screen meanwhile →
       </a>
     </LobbyPage>
   );

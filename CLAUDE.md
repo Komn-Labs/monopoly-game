@@ -65,7 +65,7 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   Making every page work on phones and tablets, then an installable app, is
   Phase 13, the main target now: [docs/MOBILE.md](docs/MOBILE.md).
 - **The Android app** is this same page packed with Capacitor (`client/android/`,
-  `client/src/app/packaged.ts`, `npm run build:app`): games with bots play with no server.
+  `client/src/app/`, `npm run build:app`): the same pages, and games with bots play with no server.
   A page needing the server must still work without it there: [docs/ANDROID.md](docs/ANDROID.md).
 - `shared/` has no build step: the other packages import its TypeScript source,
   and relative imports end in `.js`.

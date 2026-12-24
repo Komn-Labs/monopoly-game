@@ -46,7 +46,9 @@ import {
 } from "@game/shared";
 import { HOME, goTo, parseRoute, roomPath } from "../route.js";
 import { retryNow, socket } from "../socket.js";
-import { clearSession, loadSession, replay, restoreAfter, saveSession, type Session } from "./onlineSession.js";
+import { IN_APP } from "../app/packaged.js";
+import { seatStorage } from "../app/seatStorage.js";
+import { clearSession, loadSession, replay, restoreAfter, saveSession, type Session, type SessionStorage } from "./onlineSession.js";
 import type { ChatView, Connections, GamePlaying } from "./gamePlaying.js";
 import { liveCall } from "./liveCall.js";
 import { receiveMove, type Truth } from "./onlineMoves.js";
@@ -107,9 +109,10 @@ export interface OnlineOutdated {
 export type OnlineGame = OnlineLobby | OnlineWaiting | OnlineOutdated | GamePlaying;
 
 /** This tab's storage; none (private mode with storage off) only loses coming back after a refresh. */
-const storage = (): Storage | null => {
+const storage = (): SessionStorage | null => {
   try {
-    return window.sessionStorage;
+    // The app has one window, and Android may close it: there the seat outlives it (app/seatStorage.ts).
+    return IN_APP ? seatStorage(window.localStorage) : window.sessionStorage;
   } catch {
     return null;
   }
@@ -124,7 +127,7 @@ const LOST = "The connection to the server was lost; getting back to your seatâ€
 export function useOnlineGame(): OnlineGame {
   const [connected, setConnected] = useState(socket.connected);
   const [outdated, setOutdated] = useState(false);
-  const [comingBack, setComingBack] = useState(() => storage() !== null && loadSession(storage()!) !== null);
+  const [comingBack, setComingBack] = useState(() => storage() !== null && loadSession(storage()!) !== null && !(IN_APP && !navigator.onLine));
   const [room, setRoom] = useState<Room | null>(null);
   const [me, setMe] = useState<PlayerId | null>(null);
   /** Looking at a room's game without a seat: nothing is kept to come back to. */

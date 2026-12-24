@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && npm run pack:app",
+    "pack:app": "vite build --mode app --outDir dist-app --emptyOutDir && tsx ../scripts/pack-app.ts",
     "build:app": "tsc --noEmit && vite build --mode app --outDir dist-app --emptyOutDir && cap sync android",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
@@ -16,6 +17,7 @@
     "@capacitor/android": "^9.2.1",
     "@capacitor/app": "^9.0.3",
     "@capacitor/core": "^9.2.1",
+    "@capgo/capacitor-updater": "^9.1.9",
     "@game/shared": "^0.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -25,6 +27,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "fflate": "^0.8.4",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"

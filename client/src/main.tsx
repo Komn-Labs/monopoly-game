@@ -13,7 +13,10 @@ import "./screens/room.css";
 import "./screens/night.css";
 import "./themes/smooth.css";
 
-if (IN_APP) void import("./app/backButton.js").then(({ listenForBack }) => listenForBack());
+if (IN_APP) {
+  void import("./app/backButton.js").then(({ listenForBack }) => listenForBack());
+  void import("./app/update.js").then(({ gameStarted }) => gameStarted());
+}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

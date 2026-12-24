@@ -3,5 +3,13 @@
   "appName": "Board Game",
   "webDir": "dist-app",
   "backgroundColor": "#07040d",
-  "zoomEnabled": false
+  "zoomEnabled": false,
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "updateUrl": "",
+      "statsUrl": "",
+      "channelUrl": ""
+    }
+  }
 }

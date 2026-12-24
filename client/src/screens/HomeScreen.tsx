@@ -15,7 +15,6 @@ import { BotMark } from "../game/BotMark.js";
 import { useNickname } from "../game/useNickname.js";
 import { useRoomList, type RoomList as RoomListState } from "../game/useRoomList.js";
 import type { OnlineLobby } from "../game/useOnlineGame.js";
-import { IN_APP, LOCAL_BOTS } from "../app/packaged.js";
 import { LOCAL } from "../route.js";
 
 /** The two ways to play with friends. */
@@ -38,8 +37,8 @@ export function HomeScreen({ lobby }: { lobby: OnlineLobby }) {
   return <HomeView lobby={lobby} list={list} />;
 }
 
-/** The home page with its room list given (so it can be shown without a server). `inApp`: as the Android app shows it, where a game with bots comes first. */
-export function HomeView({ lobby, list, inApp = IN_APP }: { lobby: OnlineLobby; list: RoomListState; inApp?: boolean }) {
+/** The home page with its room list given (so it can be shown without a server). */
+export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListState }) {
   const [name, setName] = useNickname();
   const [code, setCode] = useState("");
   const [way, setWay] = useState<Way>("new");
@@ -79,15 +78,6 @@ export function HomeView({ lobby, list, inApp = IN_APP }: { lobby: OnlineLobby; 
       <div className="home__dialog">
         <div className="home__start">
           {lobby.comingBack && <p className="front__note">Getting back to your game…</p>}
-          {inApp && (
-            <>
-              <a className="big-button home__bots" href={LOCAL_BOTS}>
-                Play with bots
-              </a>
-              <p className="front__note">Just you, no internet needed.</p>
-              <p className="front__or">or play online</p>
-            </>
-          )}
           <label className="field">
             Your name
             <input value={name} maxLength={MAX_NAME_LENGTH} autoComplete="off" onChange={(e) => setName(e.target.value)} />
@@ -153,11 +143,9 @@ export function HomeView({ lobby, list, inApp = IN_APP }: { lobby: OnlineLobby; 
         />
       </div>
 
-      {!inApp && (
-        <a className="front__corner" href={LOCAL}>
-          Play on one screen
-        </a>
-      )}
+      <a className="front__corner" href={LOCAL}>
+        Play on one screen
+      </a>
     </main>
   );
 }

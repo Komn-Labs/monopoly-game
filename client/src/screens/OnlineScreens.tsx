@@ -1,7 +1,8 @@
 /** The screens around an online game: a new version is out, and the waiting room before the host starts. */
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { MIN_PLAYERS, THEMES, type PlayerId } from "@game/shared";
-import { IN_APP, LOCAL_BOTS } from "../app/packaged.js";
+import { IN_APP } from "../app/packaged.js";
+import { UpdateScreen } from "../app/UpdateScreen.js";
 import { CallMark } from "../panels/CallBar.js";
 import { ChatPanel } from "../panels/ChatPanel.js";
 import { Sheet } from "../panels/PhoneParts.js";
@@ -19,20 +20,10 @@ import type { OnlineWaiting } from "../game/useOnlineGame.js";
 
 /**
  * The server runs another version of the game: everyone in a room must run the same rules.
- * The app can't reload into it, as its files are on the phone: it needs an update.
+ * The app's files are on the phone, so a reload changes nothing there: it gets the new ones (app/UpdateScreen.tsx).
  */
 export function OutdatedScreen({ inApp = IN_APP }: { inApp?: boolean }) {
-  if (inApp) {
-    return (
-      <LobbyPage>
-        <h2 className="lobby__heading">Update the app to play online</h2>
-        <p className="online__note">The online game has been updated, and this app has the version before it. Games with bots still work.</p>
-        <a className="roll-button" href={LOCAL_BOTS}>
-          Play with bots
-        </a>
-      </LobbyPage>
-    );
-  }
+  if (inApp) return <UpdateScreen />;
   return (
     <LobbyPage>
       <h2 className="lobby__heading">A new version is out</h2>
