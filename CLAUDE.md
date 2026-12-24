@@ -22,7 +22,7 @@ existing game's names, cards or look. The final game name isn't chosen yet
 ```
 shared/  @game/shared  Game engine: all rules, pure TypeScript, no UI or network
 client/  @game/client  React + Vite screen (http://localhost:5173)
-server/  @game/server  Express + Socket.IO (port 3001); rooms, and relays moves for online play
+server/  @game/server  Cloudflare Worker (port 3001 in development); rooms, and relays moves for online play
 ```
 
 `npm run dev` (server and client) · `npm test` · `npm run typecheck` · `npm run build`
@@ -123,9 +123,16 @@ this only while `main` is protected, see "Git and pull requests").
 
 `npm run check:online` plays a real online game in three browser tabs against the real
 server: two people and three bots in a room, the host's tab closes mid-game, and the check
-fails unless the other browser's bots play on and a watching tab shows the same game.
+fails unless the other browser's bots play on and a watching tab shows the same game. Then
+the server restarts, and the page must bring the game back.
 
-`npm run check:browser` builds the page, starts the real server, opens headless
+`npm run check:worker` (about 25 s) runs the built game in Cloudflare's own runtime and talks
+to it over real WebSockets: addresses, game versions, another site refused, voice, a restart.
+The server's tests run in memory (`server/src/testing/lines.ts`), so run this after changing
+`worker.ts`, `hub.ts`, `wire.ts`, `connection.ts` or `wrangler.jsonc`. Only `worker.ts` may
+know Cloudflare.
+
+`npm run check:browser` builds the page, starts the real server (`wrangler dev`), opens headless
 Chrome and plays a real game by pressing the buttons a player would, for 90 s.
 It fails on any console error or script error, a game that stops moving, a
 saved game that breaks the engine's state rules (the same `checkState` as the
@@ -206,7 +213,7 @@ runs the same checks, so `--no-verify` doesn't get a change merged.
   dev server is running, don't restart it yourself: check against a fresh build
   instead (`npx vite build --outDir <scratch>/dist` in `client/`, then
   `npx vite preview --outDir <scratch>/dist --port 5174`). Vite refuses a second
-  dev server for the same project.
+  dev server, or two builds at once, for the same project (so not two browser checks at once).
   This also happens to `client/` files changed with the editing tools: before a
   browser check, compare what Vite serves (`curl http://localhost:5173/src/...`)
   with the file on disk, and `touch` any file that differs. A `git pull` or branch
@@ -225,7 +232,7 @@ runs the same checks, so `--no-verify` doesn't get a change merged.
 A headless Chromium is cached at `~/.cache/ms-playwright/chromium_headless_shell-*/`.
 Drive it over the DevTools protocol (Node's built-in `WebSocket`) to load
 http://localhost:5173, read console errors and take screenshots. Its
-`--screenshot` flag can hang because of the open Socket.IO connection; use a
+`--screenshot` flag can hang because of the open connection to the server; use a
 time limit or the DevTools protocol instead. Write the script's output to a file rather than
 a pipe (a time limit that kills the script loses piped output), and stop the
 browser it starts: a leftover one keeps its debugging port busy.

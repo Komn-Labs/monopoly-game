@@ -61,6 +61,11 @@ browser (any page)                    server (Render)                     Postgr
 4. **The admin page costs players nothing:** it is its own lazy-loaded chunk,
    so the game's pages don't download it (13.7).
 
+*Written for the server on Render. Since 24 December 2026 it is a Cloudflare
+Worker (SPEC.md Part 2, D): secrets are the Worker's, there is no
+`CLIENT_ORIGIN` (the page and the API share an address), and the country comes
+with every request. Bring this plan up to date before building it.*
+
 ## 4. Admin login
 
 - **`ADMIN_KEY`**: a long random secret, an environment variable on Render

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ErrorCode } from "@game/shared";
 import { applyAction, createGame } from "@game/shared";
-import { DOWN_AFTER_MS, REMOVED_BECAUSE, WAKING_AFTER_MS, afterDisconnect, describeProblem, joinProblem, lostSeatProblem, removalToShow, serverWait } from "./problems.js";
+import { DOWN_AFTER_MS, REMOVED_BECAUSE, WAKING_AFTER_MS, describeProblem, joinProblem, lostSeatProblem, removalToShow, serverWait } from "./problems.js";
 import { NOBODY } from "./viewer.js";
 
 describe("which refusals get an error screen", () => {
@@ -91,18 +91,6 @@ describe("waiting for the server", () => {
     expect(serverWait(false, 90_000)).toBe("waking");
     expect(serverWait(false, DOWN_AFTER_MS)).toBe("down");
     expect(DOWN_AFTER_MS).toBeGreaterThanOrEqual(120_000);
-  });
-});
-
-describe("a lost connection", () => {
-  it("a watcher stops watching, also when the server shut down cleanly", () => {
-    expect(afterDisconnect("transport close", true)).toEqual({ reconnect: false, stopWatching: true });
-    expect(afterDisconnect("io server disconnect", true)).toEqual({ reconnect: true, stopWatching: true });
-  });
-
-  it("a player keeps the seat; only a server's goodbye needs a new try", () => {
-    expect(afterDisconnect("transport close", false)).toEqual({ reconnect: false, stopWatching: false });
-    expect(afterDisconnect("io server disconnect", false)).toEqual({ reconnect: true, stopWatching: false });
   });
 });
 

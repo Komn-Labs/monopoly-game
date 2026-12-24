@@ -6,11 +6,7 @@
  * the same way the page does, but without the pauses. Both browsers must end
  * with the same finished game, and no bot move may be refused by the rules.
  */
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import { Server } from "socket.io";
-import { io as connect, type Socket } from "socket.io-client";
 import {
   applyMove,
   newBotMemory,
@@ -21,17 +17,16 @@ import {
   startOnlineGame,
   isOfferActionType,
   type BotMemory,
-  type ClientToServerEvents,
   type GameAction,
   type GameState,
   type Move,
-  type ServerToClientEvents,
 } from "@game/shared";
 import { randomAction } from "../../shared/src/testing/gameCheck.js";
-import { handleConnections, type GameServer } from "./connections.js";
+import type { Connection as ClientSocket } from "../../client/src/connection.js";
+import { handleConnections } from "./connections.js";
+import { Hub } from "./hub.js";
 import { RoomStore } from "./rooms.js";
-
-type ClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+import { TestServer, connect } from "./testing/lines.js";
 
 /** One browser: its socket, and the game it applies the server's moves to. */
 interface Browser {
@@ -44,28 +39,24 @@ interface Browser {
 }
 
 const sockets: ClientSocket[] = [];
-let close: () => Promise<void> = async () => {};
+let server: TestServer | undefined;
 afterEach(async () => {
   for (const socket of sockets.splice(0)) socket.disconnect();
-  await close();
+  server?.stop();
 });
 
 describe("a whole online game with bots", () => {
   it("two people and two bots play from a room to a winner, and both browsers end with the same game", async () => {
-    const httpServer = createServer();
-    const io: GameServer = new Server(httpServer);
+    const hub = new Hub();
     const store = new RoomStore();
     // Auctions close at once, nobody is slow, and the room doesn't fill itself.
-    handleConnections(io, store, { rateLimits: false, botFill: false, clockTimes: { auctionMs: 15 } });
-    await new Promise<void>((resolve) => httpServer.listen(0, resolve));
-    close = async () => {
-      await io.close();
-    };
-    const url = `http://localhost:${(httpServer.address() as AddressInfo).port}`;
+    handleConnections(hub, store, { rateLimits: false, botFill: false, clockTimes: { auctionMs: 15 } });
+    server = new TestServer(hub);
+    const { address } = server;
 
     const botMoves: Move[] = [];
     const open = async (): Promise<Browser> => {
-      const socket: ClientSocket = connect(url, { transports: ["websocket"], forceNew: true });
+      const socket: ClientSocket = connect(address);
       sockets.push(socket);
       const browser: Browser = { socket, seatId: "", seq: 0, refusedBotMoves: [] };
       socket.on("game:started", (start) => {

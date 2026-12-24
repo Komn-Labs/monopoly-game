@@ -2,10 +2,11 @@ import { defineConfig } from "tsup";
 import { gameVersion } from "../scripts/gameVersion.js";
 
 export default defineConfig({
-  entry: ["src/index.ts"],
+  entry: ["src/worker.ts"],
   format: ["esm"],
+  // Cloudflare's Workers have the parts of Node we use (node:crypto, Buffer).
   platform: "node",
-  target: "node20",
+  target: "es2022",
   clean: true,
   // @game/shared is TypeScript source, so bundle it into the server output.
   noExternal: ["@game/shared"],

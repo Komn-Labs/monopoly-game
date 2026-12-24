@@ -20,7 +20,7 @@ const SIGNATURES: Record<string, (bytes: Buffer) => boolean> = {
   "audio/mp4": (b) => b.length > 8 && b.toString("latin1", 4, 8) === "ftyp",
 };
 
-/** The audio as a Buffer if it is binary (what Socket.IO delivers), else null. */
+/** The audio as a Buffer if it is binary (wire.ts makes it an ArrayBuffer), else null. */
 function asBuffer(audio: unknown): Buffer | null {
   if (Buffer.isBuffer(audio)) return audio;
   if (audio instanceof ArrayBuffer) return Buffer.from(audio);

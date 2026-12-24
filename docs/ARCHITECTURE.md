@@ -10,7 +10,7 @@ page work). Update this file when the design changes.
 | --- | --- | --- | --- |
 | `@game/shared` | `shared/` | The game engine: every rule, plus types shared by client and server | In use; grows with each step |
 | `@game/client` | `client/` | The screen (React + Vite) | Local hot-seat game on the real engine |
-| `@game/server` | `server/` | Online play (Express + Socket.IO) | Rooms and games: orders the moves and adds random values; follows each game only for the turn clock, and sends its own moves (`removePlayer`, `closeAuction`, `openKick`) when time runs out; relays room chat (`chat:send`, not a move); limits the size and rate of every message, and with `MOVE_KEY` signs moves so a restored game can be trusted; decides no rules |
+| `@game/server` | `server/` | Online play (Cloudflare Worker, WebSockets) | Rooms and games: orders the moves and adds random values; follows each game only for the turn clock, and sends its own moves (`removePlayer`, `closeAuction`, `openKick`) when time runs out; relays room chat (`chat:send`, not a move); limits the size and rate of every message, and with `MOVE_KEY` signs moves so a restored game can be trusted; decides no rules |
 
 Rules are written once, in `shared/`, and run in the browser. Online (no screen yet,
 [SPEC.md](../SPEC.md) Part 2), every player's browser applies the same moves in
@@ -497,20 +497,26 @@ words what stands on a tile for labels and tooltips.
 
 ## Messages between browsers and the server
 
-`shared/src/protocol.ts` types every Socket.IO message once, for both sides:
-the server's `io` and the client's `socket` (`client/src/socket.ts`) use
+`shared/src/protocol.ts` types every message once, for both sides: the server's
+`Hub` and the client's `socket` (`client/src/socket.ts`) use
 `ClientToServerEvents` and `ServerToClientEvents`, so a wrong name or payload
 is a type error (`server/src/protocol.test.ts`, `client/src/protocol.test.ts`).
 `server/src/connections.ts` handles them with the `RoomStore`
 (`server/src/rooms.ts`).
 
-The page and the server are hosted apart (SPEC.md Part 2, D). The socket
-connects to the build setting `VITE_GAME_SERVER_URL` (`client/src/serverAddress.ts`),
-or to the page's own address, which Vite forwards to the server in
-development; the server lets in the pages named in `CLIENT_ORIGIN`
-(`server/src/origins.ts`). While not connected, `serverWait`
-(`client/src/game/problems.ts`) moves from connecting to waking up (a free
-server sleeps) to down, by time alone.
+They travel over a plain WebSocket as `shared/src/wire.ts` says. The page's end is
+`Connection` (`client/src/connection.ts`): it connects by itself, tries again
+after a drop, and sends what was written meanwhile. The server's end is the `Hub`
+(`server/src/hub.ts`): the open connections and which room each is in. The hub
+gets a `Line` for each connection and doesn't know what carries it: Cloudflare's
+WebSockets when live (`server/src/worker.ts`), memory in the tests
+(`server/src/testing/lines.ts`).
+
+The page and the server are one Cloudflare Worker at one address (SPEC.md Part 2,
+D), so the page connects to `/socket` on its own address, which Vite forwards to
+the server in development. While not connected, `serverWait`
+(`client/src/game/problems.ts`) moves from connecting to waking up to down, by
+time alone (the free server on Render slept; this one doesn't).
 
 The loading page (`client/src/loading/`) shows those waits. `index.html` has a
 plain HTML and CSS loader for the moment before the scripts arrive; React
@@ -536,8 +542,9 @@ the first 0.3 s so a second visit doesn't flash. Online play connects to the
 server meanwhile; a game on one screen starts only afterwards, so bots don't
 play on unseen. The browser keeps every file in `/assets/` for a year without
 asking again (`client/public/_headers`, read by Cloudflare): a changed file has a
-new name. `client/public/assets/404.html` belongs to that: without it a missing file
-is answered with the home page, which the browser would then keep as that picture.
+new name. A file in `/assets/` that isn't there is a 404 that isn't kept
+(`server/src/worker.ts`): answered with the page, as a room link is, the browser
+would keep that as the picture.
 
 | From | Message | Carries |
 | --- | --- | --- |
@@ -554,8 +561,7 @@ is answered with the home page, which the browser would then keep as that pictur
 
 - No message carries a `GameState`: every browser runs `applyAction` on the
   moves in `seq` order and works the state out itself (SPEC.md Part 2, C).
-- A request that can fail ends with a reply callback (a Socket.IO
-  acknowledgement) and is answered with a `Reply`: `{ ok: true, … }` or
+- A request that can fail ends with a reply callback and is answered with a `Reply`: `{ ok: true, … }` or
   `{ ok: false, error: { code, message } }`. `code` is an `ErrorCode` (the room
   store's `RoomErrorReason`s plus `bad-message`, `not-in-room`, `not-host`, …),
   `message` is shown to the player.
@@ -569,7 +575,7 @@ is answered with the home page, which the browser would then keep as that pictur
 - The seat is the connection's: a `playerId` in a message is ignored. Until
   rejoining (6.5), a dropped connection gives up its seat.
 - `server/src/connections.test.ts` plays 400 random moves with three browsers
-  over real sockets and checks they agree after every move.
+  and checks they agree after every move.
 
 ## Tests
 

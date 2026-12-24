@@ -6,5 +6,6 @@ build/
 *.log
 .DS_Store
 
-# Wrangler's cache when deploying the page by hand (README, Deploying)
+# Wrangler's local state, and secrets for running the Worker on your own computer
 .wrangler/
+.dev.vars*

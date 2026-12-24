@@ -2,7 +2,7 @@
  * Connects each player's socket to the room store: one handler per message in
  * `shared/src/protocol.ts`. The player's seat comes from their connection,
  * never from a message, and moves go to everyone in the room in order. A
- * watcher is in the room's Socket.IO room too, so gets the same updates and
+ * watcher is in the hub's room (hub.ts) too, so gets the same updates and
  * moves, but holds no seat and so can send no moves. The server never runs
  * the rules (SPEC.md Part 2, C).
  *
@@ -16,33 +16,22 @@
  * the server sends its own move (`removePlayer`, `closeAuction`, `openKick`)
  * like any other, so every browser applies it at the same point.
  */
-import type { Server, Socket } from "socket.io";
 import {
   DEV_VERSION,
-  OLD_VERSION,
   ROOM_VISIBILITIES,
   versionsMatch,
-  type ClientToServerEvents,
   type GameAction,
   type PlayerId,
   type Reply,
   type ReplyTo,
-  type ServerToClientEvents,
 } from "@game/shared";
 import { TurnClock, type ClockTimes } from "./clock.js";
+import type { GameSocket, Hub } from "./hub.js";
 import { GuessLimit, RoomError, type RoomStore } from "./rooms.js";
 import { RateLimiter, measure } from "./limits.js";
 import { checkVoice } from "./voice.js";
 
-/** What the server remembers about a connection: the seat it holds, or the room it watches. */
-export interface SocketData {
-  seat?: { code: string; id: PlayerId };
-  /** The code of the room this connection watches. */
-  watching?: string;
-}
-
-export type GameServer = Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
-type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
+type Timer = ReturnType<typeof setTimeout>;
 
 export interface ConnectionOptions {
   /** This server's game version; pages with another are refused (DEV_VERSION refuses none). */
@@ -98,19 +87,19 @@ function answer<T extends object>(reply: unknown, run: () => T): void {
 
 const badMessage = (message: string) => new RoomError("bad-message", message);
 
-export function handleConnections(io: GameServer, store: RoomStore, options: ConnectionOptions = {}): void {
+export function handleConnections(hub: Hub, store: RoomStore, options: ConnectionOptions = {}): void {
   const { version = DEV_VERSION, seatGraceMs = SEAT_GRACE_MS, emptyRoomMs = EMPTY_ROOM_MS } = options;
   /** The connection holding each seat now. */
   const holders = new Map<PlayerId, GameSocket>();
   /** Timers that give up an away seat (by seat) or close a room nobody is connected to (by code). */
-  const seatTimers = new Map<PlayerId, NodeJS.Timeout>();
-  const roomTimers = new Map<string, NodeJS.Timeout>();
+  const seatTimers = new Map<PlayerId, Timer>();
+  const roomTimers = new Map<string, Timer>();
   /** Each public room's timer for its next bot. */
-  const fillTimers = new Map<string, NodeJS.Timeout>();
+  const fillTimers = new Map<string, Timer>();
   /** Each started game's turn clock, and the timer for its next move. */
-  const clocks = new Map<string, { clock: TurnClock; timer?: NodeJS.Timeout }>();
+  const clocks = new Map<string, { clock: TurnClock; timer?: Timer }>();
 
-  const stopTimer = <K>(timers: Map<K, NodeJS.Timeout>, key: K) => {
+  const stopTimer = <K>(timers: Map<K, Timer>, key: K) => {
     clearTimeout(timers.get(key));
     timers.delete(key);
   };
@@ -119,7 +108,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
   const clockChanged = (code: string) => {
     const held = clocks.get(code);
     if (!held) return;
-    io.to(code).emit("room:clock", held.clock.view(Date.now()));
+    hub.to(code).emit("room:clock", held.clock.view(Date.now()));
     clearTimeout(held.timer);
     const due = held.clock.next();
     if (due) held.timer = setTimeout(() => clockRanOut(code), Math.max(0, due.at - Date.now()));
@@ -150,7 +139,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
 
   /** The server's own move, sent to everyone like any other. */
   const serverMove = (code: string, action: GameAction) => {
-    io.to(code).emit("game:move", store.serverMove(code, action));
+    hub.to(code).emit("game:move", store.serverMove(code, action));
     followClock(code, null);
   };
 
@@ -182,7 +171,6 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
       roomUpdated(code);
       scheduleFill(code, fill.gap ?? FILL_GAP_MS);
     }, wait);
-    timer.unref();
     fillTimers.set(code, timer);
   };
 
@@ -194,7 +182,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
   /** Tells everyone in the room how it is now, if it is still open. */
   const roomUpdated = (code: string) => {
     const room = store.get(code);
-    if (room) io.to(code).emit("room:updated", room);
+    if (room) hub.to(code).emit("room:updated", room);
   };
 
   /**
@@ -202,15 +190,13 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
    * game can't go on) is told, with why, and is no longer in it.
    */
   const roomClosed = (code: string, message: string) => {
-    io.to(code).emit("room:closed", { code, message });
-    for (const socket of io.sockets.adapter.rooms.get(code) ?? []) {
-      const member = io.sockets.sockets.get(socket);
-      if (!member) continue;
+    hub.to(code).emit("room:closed", { code, message });
+    for (const member of hub.members(code)) {
       if (member.data.seat?.code === code) holders.delete(member.data.seat.id);
       member.data.seat = undefined;
       member.data.watching = undefined;
+      member.leave(code);
     }
-    io.in(code).socketsLeave(code);
     stopTimer(roomTimers, code);
     stopTimer(fillTimers, code);
     stopClock(code);
@@ -233,22 +219,18 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
     clockChanged(code);
   };
 
-  io.use((socket, next) => {
-    const auth: unknown = socket.handshake.auth;
-    if (versionsMatch(isRecord(auth) ? auth.version : undefined, version)) next();
-    else next(new Error(OLD_VERSION));
-  });
+  hub.admit((page) => versionsMatch(page, version));
 
-  io.on("connection", (socket: GameSocket) => {
+  hub.onConnection((socket: GameSocket) => {
     const guesses = new GuessLimit();
     const limiter = new RateLimiter();
     // Every incoming message passes the size and rate checks first; a refused one does nothing.
     if (options.rateLimits !== false) {
-      socket.use(([event, ...args], next) => {
+      socket.screen((event, args) => {
         const { chars, binary } = measure(args);
         // Only a voice message is binary.
-        const verdict = typeof event !== "string" ? "too-big" : binary && event !== "chat:voice" ? "too-big" : limiter.check(event, chars);
-        if (verdict === "ok") return next();
+        const verdict = binary && event !== "chat:voice" ? "too-big" : limiter.check(event, chars);
+        if (verdict === "ok") return true;
         const ack = args.at(-1);
         if (typeof ack === "function") {
           (ack as ReplyTo)(
@@ -257,7 +239,8 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
               : { ok: false, error: { code: "bad-message", message: "That message is too big or isn't in the right form" } },
           );
         }
-        if (verdict === "abusive") socket.disconnect(true);
+        if (verdict === "abusive") socket.disconnect();
+        return false;
       });
     }
     /** The seat this connection holds; refuses a request that needs one. */
@@ -275,21 +258,21 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
       const before = holders.get(id);
       if (before && before !== socket) {
         before.data.seat = undefined;
-        void before.leave(code);
+        before.leave(code);
         before.emit("seat:replaced");
       }
       holders.set(id, socket);
       stopTimer(seatTimers, id);
       stopTimer(roomTimers, code);
       socket.data.seat = { code, id };
-      void socket.join(code);
+      socket.join(code);
       socket.emit("chat:history", store.chatHistory(code));
     };
     const stopWatching = () => {
       const watched = socket.data.watching;
       if (!watched) return;
       socket.data.watching = undefined;
-      void socket.leave(watched);
+      socket.leave(watched);
     };
     const leave = () => {
       stopWatching();
@@ -301,7 +284,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         serverMove(held.code, { type: "removePlayer", playerId: held.id, reason: "left" });
       }
       socket.data.seat = undefined;
-      void socket.leave(held.code);
+      socket.leave(held.code);
       freeSeat(held.code, held.id);
     };
     /** The connection was lost: the seat waits for its player (`room:rejoin`). */
@@ -407,7 +390,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         const { rejoined, added } = restored;
         const { code } = rejoined.room;
         // The others back before this browser missed these moves: they get them in order.
-        for (const move of added) io.to(code).emit("game:move", move);
+        for (const move of added) hub.to(code).emit("game:move", move);
         sitDown(code, rejoined.seatId);
         socket.to(code).emit("room:updated", rejoined.room);
         if (added.length > 0) followClock(code, null);
@@ -422,7 +405,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         if (!isRecord(request)) throw badMessage("A message needs its text");
         // The sender is the connection's seat (a name or id in the message is ignored), or, with `as`,
         // a bot of this room when this connection is the room's bot runner.
-        io.to(code).emit("chat:message", store.chat(code, store.speaker(code, id, request.as), request.text));
+        hub.to(code).emit("chat:message", store.chat(code, store.speaker(code, id, request.as), request.text));
         return {};
       });
     });
@@ -433,7 +416,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         if (!isRecord(request)) throw badMessage("A voice message needs its recording");
         const voice = checkVoice(request.audio, request.mime, request.ms);
         if (typeof voice === "string") throw badMessage(voice);
-        io.to(code).emit("chat:message", store.chatVoice(code, id, voice));
+        hub.to(code).emit("chat:message", store.chatVoice(code, id, voice));
         return {};
       });
     });
@@ -456,7 +439,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         const watching = guesses.check(() => store.watch(code));
         const room = watching.room.code;
         socket.data.watching = room;
-        void socket.join(room);
+        socket.join(room);
         socket.emit("chat:history", store.chatHistory(room));
         return watching;
       });
@@ -523,7 +506,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         const start = store.start(code, id);
         stopTimer(fillTimers, code);
         roomUpdated(code);
-        io.to(code).emit("game:started", start);
+        hub.to(code).emit("game:started", start);
         clockOf(code);
         return {};
       });
@@ -537,7 +520,7 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
         // a bot of this room when this connection is the room's bot runner.
         const sender = store.speaker(code, id, request.as);
         const move = store.move(code, sender, request.action);
-        io.to(code).emit("game:move", move);
+        hub.to(code).emit("game:move", move);
         followClock(code, store.followed(code)?.lastApplied ? sender : null);
         return { seq: move.seq };
       });
@@ -558,6 +541,6 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
       socket.to(held.code).emit("offer:looking", { playerId, offerId });
     });
 
-    socket.on("disconnect", lost);
+    socket.onLost(lost);
   });
 }
