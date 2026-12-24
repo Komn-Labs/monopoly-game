@@ -1,0 +1,5 @@
+# Cloudflare reads this file (docs/ARCHITECTURE.md, "Pictures before the game").
+# Everything in /assets/ has its content's hash in its name, so a changed file is a
+# new address: the browser may keep each one for a year without asking again.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

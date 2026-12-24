@@ -6,7 +6,7 @@
  */
 import type { TokenName } from "../../board/PlayerToken.js";
 import type { Look, Motions } from "../look.js";
-import { CardArt } from "./CardArt.js";
+import { CARD_PICTURES, CardArt } from "./CardArt.js";
 import { CityIcon, iconName } from "./CityIcon.js";
 import { SET_COLORS } from "./colors.js";
 import { TaxArt } from "./TaxArt.js";
@@ -18,6 +18,8 @@ import vaultorWalk from "../../vaultor/walk.webp?url";
 import { VESPER } from "../../vesper/cast.js";
 import vesperIdle from "../../vesper/idle.webp?url";
 import vesperWalk from "../../vesper/walk.webp?url";
+import vanSheet from "../../board/van/van.webp?url";
+import boardFrame from "./art/board-frame.webp?url";
 import centre from "./art/scenes/centre.svg?url";
 import roomBoard from "./art/room/board.webp?url";
 import roomButton from "./art/room/button.webp?url";
@@ -69,6 +71,7 @@ export const CITY: Look = {
   cardArt: (tile, foot) => <CardArt tile={tile} foot={foot} />,
   taxArt: (foot) => <TaxArt foot={foot} />,
   centre,
+  pictures: [...CARD_PICTURES, boardFrame, centre, ...COINS.values(), ...FIGURES.values(), vanSheet],
   // The real board in 3D with the harbour built in its middle (Blender: docs/MODEL-CITY.md, 11.10).
   room: { board: roomBoard, picture: roomPicture, button: roomButton },
 };

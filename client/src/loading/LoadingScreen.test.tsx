@@ -2,6 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LoadingScreen } from "./LoadingScreen.js";
+import { PicturesPage, PicturesPanel } from "./PicturesPage.js";
 import { Street, WaitPanel } from "./WaitPanel.js";
 
 const count = (html: string, part: string) => html.split(part).length - 1;
@@ -63,5 +64,22 @@ describe("the loading page", () => {
     expect(html).toContain("Getting back to your game");
     expect(html).toContain("Finding your seat");
     expect(html).toContain("lap__board");
+  });
+});
+
+describe("the page while the pictures arrive", () => {
+  const wait = { done: 12, total: 48, ready: false };
+
+  it("says how many have come, as a progress bar too", () => {
+    const html = renderToStaticMarkup(<PicturesPanel wait={wait} />);
+    expect(html).toContain("Loading pictures: 12 of 48");
+    expect(html).toContain('aria-valuenow="25"');
+    expect(html).toContain("loading__tip");
+  });
+
+  it("is only the dark page for the first moment, so it doesn't flash past on a second visit", () => {
+    const html = renderToStaticMarkup(<PicturesPage wait={wait} />);
+    expect(html).toContain('class="loading-page"');
+    expect(html).not.toContain("Loading pictures");
   });
 });
