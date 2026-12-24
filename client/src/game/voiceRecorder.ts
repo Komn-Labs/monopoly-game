@@ -16,6 +16,13 @@ export interface Recording {
 /** The kinds the server takes, in the order we'd like them. */
 const KINDS = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
 
+/**
+ * Clear for speech, and a recording of MAX_VOICE_MS is then about 180 KB. A
+ * browser left to choose may take 128,000, and the longest recording is then
+ * over MAX_VOICE_BYTES: the server drops it.
+ */
+export const VOICE_BITS_PER_SECOND = 48_000;
+
 /** The first kind this browser can record, or undefined. */
 export function pickRecordingType(supported: (kind: string) => boolean): string | undefined {
   return KINDS.find(supported);
@@ -81,7 +88,7 @@ export function useVoiceRecorder(onDone: (recording: Recording) => void): VoiceR
     const type = pickRecordingType((kind) => MediaRecorder.isTypeSupported(kind));
     let media: MediaRecorder;
     try {
-      media = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
+      media = new MediaRecorder(stream, { ...(type && { mimeType: type }), audioBitsPerSecond: VOICE_BITS_PER_SECOND });
     } catch {
       stream.getTracks().forEach((track) => track.stop());
       setProblem("This browser can't record voice messages");

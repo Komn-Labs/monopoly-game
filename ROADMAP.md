@@ -1684,9 +1684,12 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     - **Screen:** `ChatPanel` in a column to the left of the board (also in
       the waiting room); text is shown as plain text, never as markup. A
       microphone button records (Send or Cancel, stops itself at 30 s);
-      received voice messages play with an audio control, and since 18 December
-      2026 also by themselves for everyone but the sender (`voicePlayer.ts`):
-      one at a time, only as they arrive, not with the sound off.
+      received voice messages play with an audio control, only when the player
+      presses play (from 18 to 24 December 2026 they played by themselves; the
+      owner took that out). One voice at a time (`voicePlayer.ts`): starting
+      one pauses any other, and recording pauses them all. The page records at
+      48 kbit/s: at a browser's own 128 a full 30 s was over 400 KB, and the
+      server dropped it.
   - Achieve: messages reach everyone in the room. ✓ socket tests: players
     and watchers get each message, newcomers get the history, a watcher or
     stranger can't send, bad text is refused, bad recordings are refused;

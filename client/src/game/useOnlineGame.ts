@@ -48,7 +48,6 @@ import { HOME, goTo, parseRoute, roomPath } from "../route.js";
 import { retryNow, socket } from "../socket.js";
 import { clearSession, loadSession, replay, restoreAfter, saveSession, type Session } from "./onlineSession.js";
 import type { ChatView, Connections, GamePlaying } from "./gamePlaying.js";
-import { voicePlayer } from "./voicePlayer.js";
 import { receiveMove, type Truth } from "./onlineMoves.js";
 import { startingLog } from "./log.js";
 import { NOBODY } from "./viewer.js";
@@ -205,7 +204,6 @@ export function useOnlineGame(): OnlineGame {
       setComingBack(false);
       setClock(null);
       setChatMessages([]);
-      voicePlayer.clear();
       reset(null, []);
       setOutOfStep(false);
       setError(null);
@@ -340,10 +338,6 @@ export function useOnlineGame(): OnlineGame {
       // A bot may answer what a person wrote (never a voice message).
       const bots = botsHere();
       if (bots.length > 0 && !message.voice) botSay(chatter.current.reply(message, bots, Date.now()));
-      // Someone else's voice plays by itself; the sender doesn't hear their own.
-      if (message.voice?.audio && message.from !== meRef.current) {
-        voicePlayer.add({ name: message.name, audio: message.voice.audio, mime: message.voice.mime });
-      }
     };
     // What the server remembers replaces what this tab has; nothing (a restarted server) keeps what it has.
     const onChatHistory = (messages: ChatMessage[]) => setChatMessages((old) => (messages.length > 0 ? messages : old));

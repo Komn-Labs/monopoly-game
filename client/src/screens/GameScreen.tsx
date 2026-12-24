@@ -22,7 +22,6 @@ import { PlayerPanel } from "../panels/PlayerPanel.js";
 import { PropertiesPanel } from "../panels/PropertiesPanel.js";
 import { useNewFullSets } from "../game/useNewFullSets.js";
 import { setSoundOn, soundOn, wakeSound } from "../game/sound.js";
-import { voicePlayer } from "../game/voicePlayer.js";
 import { useServerConnected } from "../socket.js";
 import { actsAs, offersToAnswer } from "../game/viewer.js";
 import { questionFor, type Asked } from "../game/questions.js";
@@ -368,7 +367,6 @@ export function GameScreen({ game }: { game: GamePlaying }) {
       sound={sound}
       onSound={() => {
         setSoundOn(!sound);
-        if (sound) voicePlayer.clear();
         setSound(!sound);
       }}
       onAsk={setAsked}
