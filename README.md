@@ -79,6 +79,10 @@ Part 2, E). Cloudflare does it (Workers Builds). Once, in the Cloudflare dashboa
 3. Open `https://monopoly-game.<account>.workers.dev/health`, then play a game in
    two browsers.
 
+If Cloudflare refuses the repository because another account uses it (the old
+Pages project is still linked to it): deploy by hand as below, try the game there,
+then delete the old Pages project and connect the repository.
+
 To deploy by hand from your computer: `npx wrangler login`, `npm run build`,
 `npx wrangler deploy`.
 

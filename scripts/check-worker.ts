@@ -22,6 +22,8 @@ const root = resolve(import.meta.dirname, "..");
 const scratch = mkdtempSync(join(tmpdir(), "worker-check-"));
 const PORT = 5177;
 const site = `http://127.0.0.1:${PORT}`;
+/** What a browser sends for an address typed in it; Cloudflare answers those with the page unless the Worker comes first. */
+const AS_A_BROWSER = { Accept: "text/html", "Sec-Fetch-Mode": "navigate" };
 const problems: string[] = [];
 const connections: Connection[] = [];
 
@@ -66,13 +68,13 @@ async function main(): Promise<void> {
   const game = await startGame(root, scratch, PORT);
   const version = gameVersion();
 
-  const health = (await (await fetch(`${site}/health`)).json()) as { ok: boolean; version: string };
+  const health = (await (await fetch(`${site}/health`, { headers: AS_A_BROWSER })).json()) as { ok: boolean; version: string };
   check("/health answers with this build's game version", health.ok && health.version === version, health);
   const scripts = readdirSync(join(scratch, "page", "assets")).filter((file) => file.endsWith(".js"));
   check("the page has the same version", scripts.some((file) => readFileSync(join(scratch, "page", "assets", file), "utf8").includes(version)));
   const index = readFileSync(join(scratch, "page", "index.html"), "utf8");
   for (const path of ["/", "/room/KXBWQZ"]) {
-    const answer = await fetch(`${site}${path}`, { headers: { Accept: "text/html" } });
+    const answer = await fetch(`${site}${path}`, { headers: AS_A_BROWSER });
     check(`${path} gives the page`, answer.status === 200 && (await answer.text()) === index, answer.status);
   }
   check("this site's page may connect", (await upgradeFrom(site)) === 101);
