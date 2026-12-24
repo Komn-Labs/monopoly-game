@@ -80,3 +80,24 @@ describe("how long a move takes", () => {
     expect(delayKind(state, { type: "acceptTrade", offerId: 1 }, true)).toBe("answerOffer");
   });
 });
+
+describe("a vote to kick", () => {
+  it("a bot agrees once a person has voted, after a short pause", () => {
+    const state = newGame(["p3"]);
+    state.kick = { playerId: "p1", turn: state.turn.number, votes: [] };
+    expect(nextBotMove(state, { p3: bot("bold") }, memories, sure)).toBeNull(); // p2, a person, hasn't voted
+    state.kick.votes = ["p2"];
+    const move = nextBotMove(state, { p3: bot("bold") }, memories, sure)!;
+    expect(move).toMatchObject({ playerId: "p3", action: { type: "voteKick" } });
+    expect(move.delayMs).toBeLessThanOrEqual(MAX_DELAY_MS);
+    // Once it has voted there is nothing left for the bot to do about it.
+    state.kick.votes = ["p2", "p3"];
+    expect(nextBotMove(state, { p3: bot("bold") }, memories, sure)).toBeNull();
+  });
+
+  it("bots alone never vote out the only person in the game", () => {
+    const state = newGame(["p2", "p3"]);
+    state.kick = { playerId: "p1", turn: state.turn.number, votes: [] };
+    expect(nextBotMove(state, personalities, memories, sure)).toBeNull();
+  });
+});

@@ -11,6 +11,7 @@ import { NightStreet } from "./NightStreet.js";
 import { Segments } from "./Segments.js";
 import { ServerNote } from "./ErrorScreens.js";
 import { describeListing, pickRoomToJoin } from "../game/rooms.js";
+import { BotMark } from "../game/BotMark.js";
 import { useNickname } from "../game/useNickname.js";
 import { useRoomList, type RoomList as RoomListState } from "../game/useRoomList.js";
 import type { OnlineLobby } from "../game/useOnlineGame.js";
@@ -187,7 +188,10 @@ export function RoomList({
                     <span className="home__host">
                       <strong>{room.host}</strong> <span className="room-code">{room.code}</span>
                     </span>
-                    <span>{describeListing(room)}</span>
+                    <span>
+                      {describeListing(room)}
+                      {room.bots > 0 && <BotMark />}
+                    </span>
                     <span className="home__pips" aria-hidden>
                       {Array.from({ length: room.maxPlayers }, (_, i) => (
                         <i key={i} className={i < room.players ? "home__pip home__pip--taken" : "home__pip"} />

@@ -530,8 +530,8 @@ describe("the room list", () => {
     store.join("BBBBBB", "Eve");
 
     expect(store.list()).toEqual([
-      { code: "CCCC", host: "Cy", players: 1, maxPlayers: 3, started: false },
-      { code: "AAAA", host: "Ana", players: 2, maxPlayers: 2, started: true },
+      { code: "CCCC", host: "Cy", players: 1, bots: 0, maxPlayers: 3, started: false },
+      { code: "AAAA", host: "Ana", players: 2, bots: 0, maxPlayers: 2, started: true },
     ]);
   });
 
@@ -540,7 +540,7 @@ describe("the room list", () => {
     store.create("Ana", 4, "public");
     store.join("AAAA", "Ben");
     store.leave("AAAA", "p1");
-    expect(store.list()).toEqual([{ code: "AAAA", host: "Ben", players: 1, maxPlayers: 4, started: false }]);
+    expect(store.list()).toEqual([{ code: "AAAA", host: "Ben", players: 1, bots: 0, maxPlayers: 4, started: false }]);
     store.leave("AAAA", "p2");
     expect(store.list()).toEqual([]);
   });
@@ -943,5 +943,148 @@ describe("restoring with a key", () => {
   it("without a key copies are trusted as before (development)", () => {
     const { backup } = playedRoom();
     expect(() => makeStore().restore(backup(2))).not.toThrow();
+  });
+});
+
+describe("bots in a room", () => {
+  /** A private room with a host (p1), a guest (p2), room for four, and bots named from a fixed random number. */
+  const roomWith = (float = 0.3) => {
+    const store = makeStore(undefined, { makeFloat: () => float });
+    const { room } = store.create("Ana", 4, "private");
+    store.join(room.code, "Ben");
+    return { store, code: room.code };
+  };
+
+  it("the host adds a bot: the next seat, a name nobody has, a free colour, and the host runs it", () => {
+    const { store, code } = roomWith();
+    const room = store.addBot(code, "p1");
+    const bot = room.seats[2]!;
+    expect(bot).toMatchObject({ bot: true });
+    expect(["Ana", "Ben"]).not.toContain(bot.name);
+    expect(new Set(room.seats.map((s) => s.color)).size).toBe(3);
+    expect(room.botRunner).toBe("p1");
+    expect(room.hostId).toBe("p1");
+    // A bot has no seat token: nobody can come back to it.
+    expectRoomError(() => store.rejoin(code, "t3"), "not-in-room");
+  });
+
+  it("never gives a bot a name already in the room, whatever the random number", () => {
+    for (const float of [0, 0.25, 0.5, 0.75, 0.999]) {
+      const { store, code } = roomWith(float);
+      store.addBot(code, "p1");
+      const room = store.addBot(code, "p1");
+      expect(new Set(room.seats.map((s) => s.name.toLowerCase())).size).toBe(4);
+    }
+  });
+
+  it("only the host adds or removes bots, before the start, while there is room", () => {
+    const { store, code } = roomWith();
+    expectRoomError(() => store.addBot(code, "p2"), "not-host");
+    const room = store.addBot(code, "p1");
+    const botId = room.seats[2]!.id;
+    expectRoomError(() => store.removeBot(code, "p2", botId), "not-host");
+    expectRoomError(() => store.removeBot(code, "p1", "p2"), "bad-message"); // a person's seat is not a bot's
+    expectRoomError(() => store.removeBot(code, "p1", "nobody"), "bad-message");
+    const secondId = store.addBot(code, "p1").seats[3]!.id;
+    expectRoomError(() => store.addBot(code, "p1"), "full");
+    expect(store.removeBot(code, "p1", botId).seats.some((s) => s.id === botId)).toBe(false);
+    store.start(code, "p1");
+    expectRoomError(() => store.addBot(code, "p1"), "game-started");
+    expectRoomError(() => store.removeBot(code, "p1", secondId), "game-started");
+  });
+
+  it("a bot takes a seat toward the two the game needs, and it has no runner without bots", () => {
+    const store = makeStore();
+    const { room } = store.create("Ana", 3, "private");
+    expect(room.botRunner).toBeUndefined();
+    expectRoomError(() => store.start(room.code, "p1"), "too-few-players");
+    store.addBot(room.code, "p1");
+    expect(store.start(room.code, "p1").seats.map((s) => !!s.bot)).toEqual([false, true]);
+    const alone = makeStore().create("Ana", 3, "private").room;
+    expect(alone.botRunner).toBeUndefined();
+  });
+
+  it("the host role never passes to a bot, and a room with only bots left closes", () => {
+    const { store, code } = roomWith();
+    store.addBot(code, "p1");
+    // The host leaves: the next person (Ben), not the bot that sits before... after them.
+    expect(store.leave(code, "p1")?.hostId).toBe("p2");
+    const ben = store.get(code)!;
+    expect(ben.seats.map((s) => s.name)[0]).toBe("Ben");
+    // The last person leaves: only a bot is left, so the room closes.
+    expect(store.leave(code, "p2")).toBeUndefined();
+    expect(store.get(code)).toBeUndefined();
+  });
+
+  it("the bot runner is the host, and passes to the longest-seated connected person when it goes", () => {
+    const store = makeStore(undefined, { makeFloat: () => 0.1 });
+    const { room } = store.create("Ana", 5, "private");
+    store.join(room.code, "Ben");
+    store.join(room.code, "Cy");
+    store.addBot(room.code, "p1");
+    expect(room.botRunner).toBe("p1");
+    // The runner loses its connection: Ben, the longest-seated of the rest, takes over.
+    expect(store.disconnect(room.code, "p1")?.botRunner).toBe("p2");
+    // Ana comes back: Ben keeps the bots (they don't switch back).
+    store.rejoin(room.code, "t1");
+    expect(store.get(room.code)!.botRunner).toBe("p2");
+    // Ben leaves: Ana, the longest-seated now.
+    expect(store.leave(room.code, "p2")?.botRunner).toBe("p1");
+    // Nobody connected: no runner, until someone is back.
+    store.disconnect(room.code, "p1");
+    store.disconnect(room.code, "p3");
+    expect(store.get(room.code)!.botRunner).toBeUndefined();
+    store.rejoin(room.code, "t3");
+    expect(store.get(room.code)!.botRunner).toBe("p3");
+  });
+
+  it("removing the last bot leaves no runner; a bot is never away and never counts as connected", () => {
+    const { store, code } = roomWith();
+    const room = store.addBot(code, "p1");
+    const botId = room.seats[2]!.id;
+    expect(room.away).toEqual([]);
+    store.disconnect(code, "p1");
+    expect(store.allAway(code)).toBe(false);
+    store.disconnect(code, "p2");
+    expect(store.allAway(code)).toBe(true); // the people are all away: the bots don't keep a room open
+    store.rejoin(code, "t1");
+    expect(store.removeBot(code, "p1", botId).botRunner).toBeUndefined();
+  });
+
+  it("only the runner speaks for a bot, and only for a bot of the room", () => {
+    const { store, code } = roomWith();
+    const botId = store.addBot(code, "p1").seats[2]!.id;
+    expect(store.speaker(code, "p1", undefined)).toBe("p1");
+    expect(store.speaker(code, "p2", undefined)).toBe("p2");
+    expect(store.speaker(code, "p1", botId)).toBe(botId);
+    expectRoomError(() => store.speaker(code, "p2", botId), "not-allowed"); // not the runner
+    expectRoomError(() => store.speaker(code, "p1", "p2"), "not-allowed"); // a person, not a bot
+    expectRoomError(() => store.speaker(code, "p1", "ghost"), "not-allowed");
+    expectRoomError(() => store.speaker(code, "p1", 7), "not-allowed");
+    store.disconnect(code, "p1");
+    expectRoomError(() => store.speaker(code, "p1", botId), "not-allowed"); // the old runner, late
+    expect(store.speaker(code, "p2", botId)).toBe(botId);
+  });
+
+  it("the room list says how many of the players are bots", () => {
+    const store = makeStore(["ABCD"], { makeFloat: () => 0.4 });
+    const { room } = store.create("Ana", 4, "public");
+    store.addBot(room.code, "p1");
+    expect(store.list()).toEqual([{ code: "ABCD", host: "Ana", players: 2, bots: 1, maxPlayers: 4, started: false }]);
+  });
+
+  it("a restored room keeps its bots and has a runner", () => {
+    const store = makeStore(undefined, { makeFloat: () => 0.2 });
+    const { room, token } = store.create("Ana", 3, "private");
+    store.addBot(room.code, "p1");
+    const start = store.start(room.code, "p1");
+    store.move(room.code, "p1", { type: "roll" });
+    const backup: RoomBackup = { room: { ...room }, seatId: "p1", token, game: store.game(room.code) as unknown as GameSoFar };
+    const fresh = makeStore(undefined, { makeFloat: () => 0.2 });
+    const { rejoined } = fresh.restore(backup);
+    expect(rejoined.room.seats.map((s) => !!s.bot)).toEqual([false, true]);
+    expect(rejoined.room.botRunner).toBe("p1");
+    expect(rejoined.room.away).toEqual([]);
+    expect(start.seats[1]!.bot).toBe(true);
   });
 });

@@ -68,6 +68,14 @@ export function nextBotMove(
     }
   }
 
+  // A vote to kick the player who isn't playing (online): every bot agrees once a person has voted, after a short pause.
+  if (state.kick) {
+    for (const player of state.players) {
+      const move = asking(player.id);
+      if (move?.action.type === "voteKick") return { playerId: move.playerId, action: move.action, delayMs: botDelay("simple", move.personality, random) };
+    }
+  }
+
   const stage = state.turn.stage;
   const candidates = stage.type === "auction" ? state.players.filter((p) => bots[p.id]) : state.players.filter((p, i) => bots[p.id] && i === state.currentPlayerIndex);
   let best: { playerId: PlayerId; action: GameAction; delayMs: number } | null = null;
@@ -91,16 +99,26 @@ export function useLocalBots(
   bots: BotSeats,
   memories: ReadonlyMap<PlayerId, BotMemory>,
   act: (action: GameAction, playerId: PlayerId) => Promise<void>,
+  /** Online: tells the room which offer a bot has open while it "reads" it (null: none), as a person's screen does. */
+  reading?: (playerId: PlayerId, offerId: number | null) => void,
 ): void {
   const actRef = useRef(act);
   actRef.current = act;
+  const readingRef = useRef(reading);
+  readingRef.current = reading;
   const hasBots = Object.keys(bots).length > 0;
   useEffect(() => {
     if (!state || !hasBots || busy || state.status !== "playing") return;
     const move = nextBotMove(state, bots, memories, Math.random);
     if (!move) return;
-    const timer = setTimeout(() => void actRef.current(move.action, move.playerId), move.delayMs);
-    return () => clearTimeout(timer);
+    const { action, playerId } = move;
+    const offerId = action.type === "acceptTrade" || action.type === "declineTrade" ? action.offerId : null;
+    if (offerId !== null) readingRef.current?.(playerId, offerId);
+    const timer = setTimeout(() => void actRef.current(action, playerId), move.delayMs);
+    return () => {
+      clearTimeout(timer);
+      if (offerId !== null) readingRef.current?.(playerId, null);
+    };
     // `bots` and `memories` don't change during a game; a new state or a finished playback asks again.
   }, [state, busy, hasBots]); // eslint-disable-line react-hooks/exhaustive-deps
 }

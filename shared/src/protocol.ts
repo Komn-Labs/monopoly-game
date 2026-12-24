@@ -22,6 +22,8 @@ export interface Seat {
   name: string;
   /** A PLAYER_COLORS value, unique in the room. */
   color: string;
+  /** A computer player, added by the host (`room:addBot`): it has no connection or token, and the room's bot runner plays for it. */
+  bot?: true;
 }
 
 /**
@@ -83,6 +85,14 @@ export interface Room {
    * seat that stays away for a while is given up.
    */
   away: PlayerId[];
+  /**
+   * While the room has bots: the person (never a bot) whose browser plays for
+   * all of them (docs/BOTS.md, section 8). It is the host at first; when that
+   * person leaves or loses the connection, the longest-seated connected person
+   * takes over, and it does not go back when the first one returns. Left out
+   * while the room has no bots, or when nobody is connected.
+   */
+  botRunner?: PlayerId;
 }
 
 /** A public room as the room list shows it, to join or (once started) to watch. */
@@ -90,7 +100,10 @@ export interface RoomListing {
   code: string;
   /** The host's name. */
   host: string;
+  /** The seats taken, bots included. */
   players: number;
+  /** How many of those seats are computer players. */
+  bots: number;
   maxPlayers: number;
   /** Started: nobody can join, but anyone can watch. */
   started: boolean;
@@ -287,6 +300,14 @@ export interface ClientToServerEvents {
   "clock:extend": (reply: ReplyTo) => void;
   /** Give up your seat, or stop watching. During a game the server takes you out of it ("left"). */
   "room:leave": (reply: ReplyTo) => void;
+  /**
+   * Host only, before the start: add a computer player in the next seat, with a
+   * random name and the first free colour. Refused with `full` when the room
+   * has no seat left. Everyone gets `room:updated`.
+   */
+  "room:addBot": (reply: ReplyTo) => void;
+  /** Host only, before the start: take a bot out of its seat. Everyone gets `room:updated`. */
+  "room:removeBot": (request: { seatId: PlayerId }, reply: ReplyTo) => void;
   /** The public rooms: those waiting for players first, then those being played. */
   "rooms:list": (reply: ReplyTo<{ rooms: RoomListing[] }>) => void;
   /**
@@ -307,13 +328,16 @@ export interface ClientToServerEvents {
   /**
    * Send a move. `ok` means the server has put it in order; whether the rules
    * allow it is decided by every browser when it arrives as a `game:move`.
+   * `as` is a bot's id: the move is then that bot's, and the server accepts it
+   * only from the room's bot runner (`Room.botRunner`), for a bot seat of that
+   * room; else `not-allowed`.
    */
-  "game:move": (request: { action: GameAction }, reply: ReplyTo<{ seq: number }>) => void;
+  "game:move": (request: { action: GameAction; as?: PlayerId }, reply: ReplyTo<{ seq: number }>) => void;
   /**
    * Which trade offer this player has open now (null: none), so its sender can
    * see it is being looked at. Not a move: nothing in the game changes.
    */
-  "offer:looking": (request: { offerId: number | null }) => void;
+  "offer:looking": (request: { offerId: number | null; as?: PlayerId }) => void;
 }
 
 export interface ServerToClientEvents {

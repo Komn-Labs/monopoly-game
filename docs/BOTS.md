@@ -185,6 +185,13 @@ removed after 90 s, and a bot must never come close. Quick bots run about
 - The server never decides rules for bots: it only adds seats, picks names and
   join times, and checks who may speak for a bot. SPEC.md Part 2 gets a short
   section saying so.
+- A bot's style and skill come from its seat id, so a bot plays the same way
+  after a takeover; what it remembers of its own offers is lost. Bots agree to
+  a kick vote (`voteKick`) once a person has voted, or a room with a bot could
+  never kick an idle person. Bots alone never kick: a person playing only
+  against bots has the whole 90 s.
+- Built in 12.6: `npm run check:online` (two browsers and three bots; the host's
+  tab closes mid-game).
 - Bots never send voice messages.
 
 ## 9. Chat

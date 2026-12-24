@@ -1,0 +1,270 @@
+/**
+ * The online check: `npm run check:online`.
+ *
+ * Plays a real online game in several browser tabs against the real server:
+ * two people and three bots in a room (docs/BOTS.md, section 8). It builds the
+ * page, starts the server, and opens three tabs in headless Chrome:
+ *   - Ann creates a room and adds three bots; Ben joins it by its link; Ann
+ *     starts the game. Ann runs the bots (she is the host).
+ *   - Both press the buttons a player would, on their own turns. While they
+ *     play, the check requires that both screens show the same money for each
+ *     player whenever the page is quiet, and that nobody sees a console error.
+ *   - Halfway, Ann's tab is closed. The check requires that Ben becomes the
+ *     bot runner, that the bots go on playing from his browser, and that a
+ *     third tab watching the room shows the same game as Ben's.
+ * Exits with 1 if anything is wrong.
+ *
+ * Options:
+ *   --seconds <n>   how long to play before the host's tab closes (default 50);
+ *                   the check then plays on for as long again
+ *   --keep          leave the screenshots in the scratch folder
+ */
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { Devtools, PLAY_STEP, findChrome, reachable, run, sleep, start, stopAll, waitFor } from "./browserTools.js";
+
+const { values: options } = parseArgs({
+  options: { seconds: { type: "string", default: "50" }, keep: { type: "boolean", default: false } },
+});
+const seconds = Number(options.seconds);
+if (!(seconds >= 10)) {
+  console.error("--seconds must be at least 10");
+  process.exit(2);
+}
+
+const root = resolve(import.meta.dirname, "..");
+const scratch = mkdtempSync(join(tmpdir(), "online-check-"));
+const SERVER_PORT = 3102;
+const PAGE_PORT = 5176;
+const DEBUG_PORT = 9334;
+const SESSION_KEY = "boardgame.online";
+const BOTS = 3;
+
+const problems: string[] = [];
+const problem = (message: string): void => {
+  if (!problems.includes(message)) problems.push(message);
+};
+const log = (message: string): void => console.log(message);
+
+/** What a tab has kept of its room and game (`onlineSession.ts`), or null. */
+interface Kept {
+  room: { code: string; botRunner?: string; seats: Array<{ id: string; name: string; bot?: true }> };
+  seatId: string;
+  game: { moves: Array<{ seq: number; playerId: string }> } | null;
+}
+
+const PAGE_STATE = `(() => ({
+  quiet: !document.querySelector(".action-bar[data-busy], .action-bar .roll-button[disabled]") && !document.querySelector(".dialog-backdrop"),
+  cards: [...document.querySelectorAll(".players .player")].map((el) => ({
+    name: el.querySelector(".player__name")?.textContent ?? "",
+    cash: [...(el.querySelector(".player__cash")?.childNodes ?? [])].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(),
+    bot: !!el.querySelector(".bot-mark"),
+  })),
+}))()`;
+
+/** Types into a React input: sets the value the way a keyboard would, so the page's state follows. */
+const typeInto = (selector: string, text: string) => `(() => {
+  const input = document.querySelector(${JSON.stringify(selector)});
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(text)});
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+})()`;
+
+/** Presses the first visible button whose text is `text`, inside `within`. */
+const pressButton = (text: string, within = "body") => `(() => {
+  const found = [...document.querySelectorAll(${JSON.stringify(within)} + " button")].find((b) => b.textContent.trim().startsWith(${JSON.stringify(text)}) && !b.disabled && b.offsetParent !== null);
+  found?.click();
+  return !!found;
+})()`;
+
+interface Tab {
+  name: string;
+  id: string;
+  page: Devtools;
+  closed: boolean;
+}
+
+async function openTab(name: string): Promise<Tab> {
+  const response = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/new?about:blank`, { method: "PUT" });
+  const target = (await response.json()) as { id: string; webSocketDebuggerUrl: string };
+  const page = await Devtools.connect(target.webSocketDebuggerUrl, scratch);
+  const tab: Tab = { name, id: target.id, page, closed: false };
+  page.listeners.push((method, params) => {
+    if (tab.closed) return;
+    if (method === "Runtime.exceptionThrown") problem(`${name}: script error: ${params.exceptionDetails.exception?.description ?? params.exceptionDetails.text}`);
+    if (method === "Runtime.consoleAPICalled" && params.type === "error") {
+      problem(`${name}: console error: ${params.args.map((a: any) => a.value ?? a.description ?? "").join(" ").slice(0, 300)}`);
+    }
+    if (method === "Log.entryAdded" && params.entry.level === "error") problem(`${name}: browser error: ${params.entry.text} ${params.entry.url ?? ""}`);
+  });
+  await Promise.all(["Runtime", "Log", "Page"].map((domain) => page.send(`${domain}.enable`)));
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  return tab;
+}
+
+async function closeTab(tab: Tab): Promise<void> {
+  tab.closed = true;
+  tab.page.close();
+  await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/close/${tab.id}`);
+}
+
+const kept = async (tab: Tab): Promise<Kept | null> => {
+  const raw = await tab.page.evaluate<string | null>(`sessionStorage.getItem(${JSON.stringify(SESSION_KEY)})`);
+  return raw ? (JSON.parse(raw) as Kept) : null;
+};
+
+type Card = { name: string; cash: string; bot: boolean };
+const cardsOf = async (tab: Tab) => tab.page.evaluate<{ quiet: boolean; cards: Card[] }>(PAGE_STATE);
+
+/** Whether two tabs show the same money for each player, after both have been quiet for a moment (null: not quiet). */
+async function sameScreens(a: Tab, b: Tab): Promise<{ same: boolean; a: Card[]; b: Card[] } | null> {
+  const first = [await cardsOf(a), await cardsOf(b)];
+  await sleep(1200);
+  const again = [await cardsOf(a), await cardsOf(b)];
+  if (!first.concat(again).every((s) => s.quiet) || JSON.stringify(first) !== JSON.stringify(again)) return null;
+  return { same: JSON.stringify(again[0]!.cards) === JSON.stringify(again[1]!.cards), a: again[0]!.cards, b: again[1]!.cards };
+}
+
+async function main(): Promise<void> {
+  log("Building the page…");
+  const dist = join(scratch, "dist");
+  await run("npx", ["vite", "build", "--outDir", dist, "--emptyOutDir"], join(root, "client"));
+
+  log("Starting the server, the page and Chrome…");
+  start("npx", ["tsx", "server/src/index.ts"], root, { PORT: String(SERVER_PORT) });
+  await waitFor("the server", reachable(`http://127.0.0.1:${SERVER_PORT}/health`));
+  start("npx", ["vite", "preview", "--outDir", dist, "--port", String(PAGE_PORT), "--strictPort", "--host", "127.0.0.1"], join(root, "client"), {
+    GAME_SERVER_URL: `http://127.0.0.1:${SERVER_PORT}`,
+  });
+  await waitFor("the page", reachable(`http://127.0.0.1:${PAGE_PORT}/`));
+  start(findChrome(), [
+    "--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--window-size=1280,900",
+    `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${join(scratch, "profile")}`, "about:blank",
+  ], root);
+  await waitFor("Chrome", reachable(`http://127.0.0.1:${DEBUG_PORT}/json/version`));
+  const site = `http://127.0.0.1:${PAGE_PORT}`;
+
+  // ---- Ann opens a room for six and adds three bots ----
+  const ann = await openTab("Ann");
+  await ann.page.send("Page.navigate", { url: `${site}/` });
+  await waitFor("the home page", () => ann.page.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`));
+  await ann.page.evaluate(typeInto(".home__start input", "Ann"));
+  await ann.page.evaluate(pressButton("6", "[aria-label=Players]"));
+  await ann.page.evaluate(pressButton("Create a room"));
+  await waitFor("Ann's waiting room", () => ann.page.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
+  const code = (await ann.page.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
+  log(`  room ${code}`);
+  for (let i = 1; i <= BOTS; i++) {
+    await ann.page.evaluate(`document.querySelector(".stage__add-bot")?.click()`);
+    await waitFor(`bot ${i} in the room`, () => ann.page.evaluate<boolean>(`document.querySelectorAll(".stage__seat:not(.stage__seat--open) .bot-mark").length === ${i}`));
+  }
+  const seatsAnn = await ann.page.evaluate<string[]>(`[...document.querySelectorAll(".stage__seat:not(.stage__seat--open) .stage__name")].map((e) => e.textContent.trim())`);
+  if (seatsAnn.length !== 1 + BOTS) problem(`The waiting room has ${seatsAnn.length} seats, expected ${1 + BOTS}`);
+  if (new Set(seatsAnn.map((n) => n.toLowerCase())).size !== seatsAnn.length) problem(`Two seats have the same name: ${seatsAnn}`);
+
+  // ---- Ben joins by the link ----
+  const ben = await openTab("Ben");
+  await ben.page.send("Page.navigate", { url: `${site}/room/${code}` });
+  await waitFor("the invitation", () => ben.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite input")`));
+  await ben.page.evaluate(typeInto(".home__dialog--invite input", "Ben"));
+  await ben.page.evaluate(pressButton("Join the room"));
+  await waitFor("Ben in the room", () => ben.page.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
+  const benSees = await ben.page.evaluate<number>(`document.querySelectorAll(".stage__seat:not(.stage__seat--open) .bot-mark").length`);
+  if (benSees !== BOTS) problem(`Ben sees ${benSees} bots in the waiting room, expected ${BOTS}`);
+  if (await ben.page.evaluate<boolean>(`!!document.querySelector(".stage__add-bot, .stage__remove")`)) problem("Ben, who is not the host, is offered to add or remove a bot");
+
+  // ---- Ann starts the game ----
+  await waitFor("Ann's Start button", () => ann.page.evaluate<boolean>(`!!document.querySelector(".room__start:not([disabled])")`));
+  await ann.page.evaluate(`document.querySelector(".room__start").click()`);
+  await waitFor("the game on both screens", async () => (await ann.page.evaluate<boolean>(`!!document.querySelector(".players .player")`)) && (await ben.page.evaluate<boolean>(`!!document.querySelector(".players .player")`)));
+  const annKept = (await kept(ann))!;
+  const benKept = (await kept(ben))!;
+  const botIds = annKept.room.seats.filter((s) => s.bot).map((s) => s.id);
+  if (annKept.room.botRunner !== annKept.seatId) problem("The host isn't the bot runner at the start");
+  log(`  started: ${annKept.room.seats.map((s) => s.name + (s.bot ? " (bot)" : "")).join(", ")}`);
+  for (const tab of [ann, ben]) {
+    const marks = await tab.page.evaluate<number>(`document.querySelectorAll(".players .player .bot-mark").length`);
+    if (marks !== BOTS) problem(`${tab.name}'s player cards have ${marks} robot marks, expected ${BOTS}`);
+  }
+
+  // ---- Play: both people press their buttons; the screens must agree ----
+  const botMoves = async (tab: Tab) => ((await kept(tab))?.game?.moves ?? []).filter((m) => botIds.includes(m.playerId)).length;
+  const play = async (tabs: Tab[], ms: number, agree: [Tab, Tab] | null, until: () => Promise<boolean> = async () => false): Promise<void> => {
+    const end = Date.now() + ms;
+    let lastCheck = 0;
+    while (Date.now() < end && !(await until())) {
+      for (const tab of tabs) {
+        const did = await tab.page.evaluate<string>(PLAY_STEP);
+        if (did.startsWith("BOT-TURN-BUTTONS")) problem(`${tab.name}: a bot's turn shows buttons: ${did.slice(18)}`);
+      }
+      if (agree && Date.now() - lastCheck > 4000) {
+        lastCheck = Date.now();
+        const result = await sameScreens(agree[0], agree[1]);
+        if (result && !result.same) problem(`${agree[0].name} and ${agree[1].name} show different games: ${JSON.stringify(result.a)} vs ${JSON.stringify(result.b)}`);
+      }
+      await sleep(150);
+    }
+  };
+  log(`Playing for ${seconds} s…`);
+  await play([ann, ben], seconds * 1000, [ann, ben]);
+  const before = { ann: await botMoves(ann), ben: await botMoves(ben) };
+  log(`  bot moves so far: ${before.ann} (Ann's tab), ${before.ben} (Ben's tab)`);
+  if (before.ann < 2) problem(`The bots made only ${before.ann} moves in ${seconds} s`);
+  if (before.ann !== before.ben) problem(`Ann's tab has ${before.ann} bot moves and Ben's ${before.ben}`);
+  await ann.page.screenshot("before-close");
+
+  // ---- Ann's tab closes, on a bot's turn: Ben takes over the bots ----
+  await play([ann, ben], 60000, [ann, ben], () => ann.page.evaluate<boolean>(`!!document.querySelector(".player--current .bot-mark")`));
+  log("Closing Ann's tab (the bot runner)…");
+  await closeTab(ann);
+  await waitFor("Ben to become the bot runner", async () => (await kept(ben))?.room.botRunner === benKept.seatId, 15000).catch(() =>
+    problem("Ben did not become the bot runner after the host's tab closed"),
+  );
+
+  const watcher = await openTab("Watcher");
+  await watcher.page.send("Page.navigate", { url: `${site}/room/${code}` });
+  await waitFor("the invitation for the watcher", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite .text-button")`));
+  await watcher.page.evaluate(`document.querySelector(".home__dialog--invite .text-button").click()`);
+  await waitFor("the watcher to see the game", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".players .player")`));
+
+  // Ann's own turn waits 30 s for her to come back, then she is taken out of the game: the bots must play on after that too.
+  const MOVES_AFTER = 8;
+  log(`Playing on with only Ben and the bots, until the bots have made ${MOVES_AFTER} more moves (at most 120 s)…`);
+  const mid = await botMoves(ben);
+  const started = Date.now();
+  await play([ben], 120_000, [ben, watcher], async () => (await botMoves(ben)) - mid >= MOVES_AFTER);
+  const after = (await botMoves(ben)) - mid;
+  log(`  bot moves after the close: ${after} in ${Math.round((Date.now() - started) / 1000)} s`);
+  if (after < MOVES_AFTER) problem(`After the host's tab closed the bots made only ${after} moves in 120 s: they did not go on playing`);
+  const left = await kept(ben);
+  const annOut = await ben.page.evaluate<boolean>(`!![...document.querySelectorAll(".players .player--bankrupt .player__name")].find((e) => e.textContent.includes("Ann"))`);
+  log(`  Ann ${annOut ? "was taken out of the game by the server's clock" : "is still in the game"}`);
+  if (left?.room.botRunner !== benKept.seatId) problem("Ben is not the bot runner at the end");
+
+  // The watcher's game is Ben's game.
+  await sleep(2000);
+  const last = await sameScreens(ben, watcher);
+  if (last && !last.same) problem(`Ben and the watcher show different games at the end: ${JSON.stringify(last.a)} vs ${JSON.stringify(last.b)}`);
+  log(`  Ben's tab has ${(await kept(ben))?.game?.moves.length ?? 0} moves`);
+  await ben.page.screenshot("end-ben");
+  await watcher.page.screenshot("end-watcher");
+}
+
+try {
+  await main();
+} catch (error) {
+  problem(`The check could not run: ${error instanceof Error ? error.message : String(error)}`);
+} finally {
+  stopAll();
+  if (!options.keep) rmSync(scratch, { recursive: true, force: true });
+}
+
+if (problems.length > 0) {
+  console.log(`\nProblems (${problems.length}):`);
+  for (const message of problems) console.log(`  ✗ ${message}`);
+  if (options.keep) console.log(`\nFiles kept in ${scratch}`);
+  console.log("\nOnline check: FAILED");
+  process.exit(1);
+}
+console.log("\nOnline check: all passed");

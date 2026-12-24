@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 23 December 2026.* **79 of 119 steps done.**
+*Updated 23 December 2026.* **81 of 119 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -252,7 +252,7 @@ How we get from today's board demo to a finished online multiplayer game.
   Both deploy by themselves from `main` until the public launch (SPEC.md Part 2, E).
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
-- 🤖 **Phase 12, Computer players**: planned 22 December 2026, 4 of 9. Bots
+- 🤖 **Phase 12, Computer players**: planned 22 December 2026, 6 of 9. Bots
   with real first names fill public rooms at natural times, can be added by
   the host or to a local game, and play, trade and chat like people, marked
   with a small robot ([docs/BOTS.md](docs/BOTS.md)). Akindu builds it,
@@ -265,7 +265,11 @@ How we get from today's board demo to a finished online multiplayer game.
   `botDelay` (human pauses, quick and slow styles, never over 20 s) and 151
   names with `pickBotName`. **12.4** done: players can be
   bots (`Player.bot`), and a game ends when only bots are left (`onlyBotsLeft`).
-  **Next: 12.5 (bots in a local game).**
+  **12.5** done: the setup page lets each seat be a person or a bot, bots play
+  a local game by themselves (`useLocalBots`) and carry a robot mark.
+  **12.6** done: the host adds bots in an online room; one person's browser
+  (the bot runner) plays for them, and another takes over if it leaves
+  (`npm run check:online`). **Next: 12.7 (public rooms fill themselves).**
 - 📱 **Phase 13, Mobile**: planned 22 December 2026, 0 of 10. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
@@ -353,7 +357,7 @@ with Play again, Change players and Look at the board.
 | 9 | Launch | S | 2 / 5 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 | 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
-| 12 | Computer players (bots) | L | 4 / 9 | Bots fill rooms and play like people |
+| 12 | Computer players (bots) | L | 6 / 9 | Bots fill rooms and play like people |
 | 13 | Mobile | L | 0 / 10 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
 
@@ -2373,7 +2377,7 @@ changes: pull `main` before each (docs/BOTS.md, section 11).
     General, in Model city and on a phone; `npm run check:browser -- --bots`
     (and with `--theme city`, `--phone`) passes; a reload mid-game keeps the
     bots playing.
-- [ ] **12.6 Bots in online rooms** · L (#165)
+- [x] **12.6 Bots in online rooms** · L (#165)
   - Build: the host's "Add bot" (and remove) in the waiting room; bots
     run in the host's browser, and when the host leaves or loses the
     connection another person's browser takes them over; the robot mark in
@@ -2387,6 +2391,13 @@ changes: pull `main` before each (docs/BOTS.md, section 11).
     changes when it leaves; a late move from the old runner is refused); two
     browsers and three bots play a game, the host's tab closes mid-game, and
     the bots play on from the other browser with both screens agreeing.
+  - Done 24 December 2026. The runner's bots keep the same style and skill
+    when another browser takes over (derived from the seat id); what they
+    remember of their own offers is lost. Bots agree to a kick vote once a
+    person has voted, or a room with a bot could never kick an idle person. `npm run check:online` (in
+    `check:pr` and CI) plays two browsers and three bots, closes the host's
+    tab, and checks the bots play on and a watcher agrees.
+
 - [ ] **12.7 Public rooms fill themselves** · S (#166)
   - Build: a public room nobody joins for 20–60 s gets a bot, then one more
     every 5–25 s until full; a person who arrives before the start takes the

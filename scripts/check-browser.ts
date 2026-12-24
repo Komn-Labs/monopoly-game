@@ -30,13 +30,13 @@
  *                   they don't carry on after a reload (12.5)
  *   --keep          leave the screenshots and files in the scratch folder
  */
-import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { DEFAULT_THEME, THEMES, amountOwed, isThemeId, type GameState } from "../shared/src/index.js";
 import { checkState } from "../shared/src/testing/gameCheck.js";
+import { Devtools, PLAY_STEP, findChrome, reachable, run, sleep, start, stopAll, waitFor } from "./browserTools.js";
 
 const { values: options } = parseArgs({
   options: {
@@ -70,145 +70,10 @@ const PAGE_PORT = 5175;
 const DEBUG_PORT = 9333;
 const SAVE_KEY = "boardGame.localGame";
 
-const children: ChildProcess[] = [];
 const problems: string[] = [];
 const problem = (message: string): void => {
   if (!problems.includes(message)) problems.push(message);
 };
-const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
-
-function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = {}): Promise<void> {
-  return new Promise((done, fail) => {
-    const child = spawn(command, args, { cwd, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
-    let output = "";
-    child.stdout.on("data", (chunk) => (output += chunk));
-    child.stderr.on("data", (chunk) => (output += chunk));
-    child.on("exit", (code) => (code === 0 ? done() : fail(new Error(`${command} ${args.join(" ")} failed:\n${output.slice(-1500)}`))));
-  });
-}
-
-function start(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = {}): ChildProcess {
-  const child = spawn(command, args, { cwd, env: { ...process.env, ...env }, stdio: "ignore", detached: true });
-  children.push(child);
-  return child;
-}
-
-async function waitFor(what: string, test: () => Promise<boolean>, ms = 30000): Promise<void> {
-  const end = Date.now() + ms;
-  while (Date.now() < end) {
-    try {
-      if (await test()) return;
-    } catch {
-      // not ready yet
-    }
-    await sleep(200);
-  }
-  throw new Error(`Timed out waiting for ${what}`);
-}
-
-const reachable = (url: string) => async (): Promise<boolean> => (await fetch(url)).ok;
-
-function findChrome(): string {
-  const candidates = [process.env.CHROME_PATH, "/usr/bin/google-chrome-stable", "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"];
-  const cache = join(homedir(), ".cache", "ms-playwright");
-  if (existsSync(cache)) {
-    for (const dir of readdirSync(cache).filter((d) => d.startsWith("chromium")).sort().reverse()) {
-      const inner = join(cache, dir);
-      for (const sub of readdirSync(inner)) {
-        candidates.push(join(inner, sub, "chrome-headless-shell"), join(inner, sub, "chrome"));
-      }
-    }
-  }
-  const found = candidates.find((path) => path && existsSync(path));
-  if (!found) throw new Error("No Chrome or Chromium found: set CHROME_PATH");
-  return found;
-}
-
-/** A small DevTools-protocol client (Node's own WebSocket; no extra packages). */
-class Devtools {
-  private nextId = 1;
-  private readonly waiting = new Map<number, (result: { result?: any; error?: { message: string } }) => void>();
-  readonly listeners: Array<(method: string, params: any) => void> = [];
-
-  private constructor(private readonly socket: WebSocket) {
-    socket.addEventListener("message", (event) => {
-      const message = JSON.parse(String(event.data));
-      if (message.id !== undefined) this.waiting.get(message.id)?.(message);
-      else for (const listener of this.listeners) listener(message.method, message.params);
-    });
-  }
-
-  static async connect(url: string): Promise<Devtools> {
-    const socket = new WebSocket(url);
-    await new Promise<void>((done, fail) => {
-      socket.addEventListener("open", () => done());
-      socket.addEventListener("error", () => fail(new Error("Could not connect to Chrome")));
-    });
-    return new Devtools(socket);
-  }
-
-  send(method: string, params: object = {}): Promise<any> {
-    const id = this.nextId++;
-    return new Promise((done, fail) => {
-      this.waiting.set(id, (message) => (message.error ? fail(new Error(`${method}: ${message.error.message}`)) : done(message.result)));
-      this.socket.send(JSON.stringify({ id, method, params }));
-    });
-  }
-
-  /** Runs a function in the page and returns its (JSON) result. */
-  async evaluate<T>(expression: string): Promise<T> {
-    const { result, exceptionDetails } = await this.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
-    if (exceptionDetails) throw new Error(`In the page: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`);
-    return result.value as T;
-  }
-
-  async screenshot(name: string): Promise<void> {
-    const { data } = await this.send("Page.captureScreenshot", { format: "png" });
-    writeFileSync(join(scratch, `${name}.png`), Buffer.from(data, "base64"));
-  }
-
-  close(): void {
-    this.socket.close();
-  }
-}
-
-/**
- * Runs in the page: does one thing a player would do, and says what it did.
- * It never presses anything that gives up (bankruptcy) unless the player has
- * been stuck owing money for a long time, as the game checker's players do.
- */
-const PLAY_STEP = `(() => {
-  const usable = (b) => b && !b.disabled && b.getAttribute("aria-disabled") !== "true" && b.offsetParent !== null;
-  const click = (b, what) => { b.click(); return what; };
-  const text = (el) => (el.textContent || "").replace(/\\s+/g, " ").trim();
-  // On a computer player's turn the screen shows no buttons for it (its offers and the auction aside).
-  const turnCard = document.querySelector(".player--current, .phone-player--current");
-  if (turnCard && turnCard.querySelector(".bot-mark") && !document.querySelector(".dialog-backdrop")) {
-    const shown = [...document.querySelectorAll(".action-bar button, .dice--tap")].filter((b) => usable(b) && !b.classList.contains("link-button"));
-    if (shown.length > 0) return "BOT-TURN-BUTTONS: " + shown.map(text).join(" | ");
-    return "bot's turn";
-  }
-  const dialog = document.querySelector(".dialog-backdrop");
-  if (dialog) {
-    // An auction closes by itself; leave it alone.
-    if (dialog.querySelector("[aria-labelledby~='auction-title']")) return "auction";
-    // Buy; failing that, the other choice (decline). A drawn card has no button: it closes by itself.
-    const buttons = [...dialog.querySelectorAll("button")].filter(usable);
-    const choice = buttons.find((b) => b.classList.contains("roll-button")) || buttons[0];
-    if (choice) return click(choice, "dialog: " + text(choice));
-    return "dialog open";
-  }
-  // On a phone a tap on the dice rolls them, as a player there would.
-  const dice = document.querySelector(".dice--tap");
-  if (dice) return click(dice, "tap: dice");
-  const bar = document.querySelector(".action-bar");
-  if (!bar) return "no action bar";
-  const buttons = [...bar.querySelectorAll("button")].filter((b) => usable(b) && !b.classList.contains("link-button"));
-  const main = buttons.find((b) => b.classList.contains("roll-button")) || buttons[0];
-  if (main) return click(main, "bar: " + text(main));
-  return "waiting";
-})()`;
-
 /** Gives up: presses Declare bankruptcy, then the same in the window that asks. False if it can't be pressed now. */
 const GIVE_UP = `(async () => {
   // On a phone it is in the menu, a sheet that opens from the top.
@@ -271,7 +136,7 @@ async function main(): Promise<void> {
   ], root);
   await waitFor("Chrome", reachable(`http://127.0.0.1:${DEBUG_PORT}/json/version`));
   const targets = (await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json()) as Array<{ type: string; webSocketDebuggerUrl: string }>;
-  const page = await Devtools.connect(targets.find((t) => t.type === "page")!.webSocketDebuggerUrl);
+  const page = await Devtools.connect(targets.find((t) => t.type === "page")!.webSocketDebuggerUrl, scratch);
 
   // Anything the page prints as an error, or throws, is a problem.
   page.listeners.push((method, params) => {
@@ -476,14 +341,7 @@ async function main(): Promise<void> {
 }
 
 function cleanUp(): void {
-  // Each child leads its own process group, so npx's own children go too.
-  for (const child of children) {
-    try {
-      process.kill(-child.pid!, "SIGKILL");
-    } catch {
-      // already gone
-    }
-  }
+  stopAll();
   if (!options.keep) rmSync(scratch, { recursive: true, force: true });
 }
 

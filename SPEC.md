@@ -377,6 +377,29 @@ for (the current player; nobody in an auction, which ends by itself). A debt
 is paid on the debtor's own turn, so it is covered. Also proposed and built:
 an allowed move by the player starts their count again.
 
+### Bots in a room (12.6)
+
+The server never decides rules for bots: it adds seats, picks names, and checks
+who may speak for a bot. The plan is in docs/BOTS.md, section 8.
+
+- The host adds a bot before the start (`room:addBot`) or removes it
+  (`room:removeBot`). A bot has a seat (`Seat.bot`) with a random name and the
+  first free colour, but no connection and no token. The host role never passes
+  to a bot, and a room with only bots left closes.
+- One person's browser plays for all the bots: the **bot runner**
+  (`Room.botRunner`; the host at first). Its moves for a bot are `game:move` (and
+  `offer:looking`) with `as` set to the bot's id; the server accepts `as` only
+  from the current runner and only for a bot seat of that room (`not-allowed`
+  otherwise), then sends the move with `playerId` set to the bot. Every browser
+  applies it like any other move, so the dice are still the server's.
+- When the runner leaves or loses the connection, the longest-seated connected
+  person becomes the runner (`room:updated`). It does not go back when the
+  first runner returns, and a late move from the old runner is refused.
+- The turn clock treats a bot like any player. Bots agree to a kick vote
+  (`voteKick`) once a person has voted, or a room with a bot could never kick an
+  idle person. Bots alone never kick: a person playing only against bots has the
+  whole 90 s.
+
 ## D. Hosting (decided 11 December 2026, issue #63)
 
 | Part | Service | Cost |

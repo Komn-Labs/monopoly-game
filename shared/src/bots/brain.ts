@@ -82,6 +82,11 @@ export function explainBotMove(state: GameState, botId: PlayerId, personality: B
     if (answer) return { action: answer.action, reason: answer.reason, chances: ctx.chances, ...(ctx.mistake ? { mistake: ctx.mistake } : {}) };
   }
 
+  // A vote to kick the player who isn't playing needs every other player: a bot agrees once a person has voted, and never
+  // starts it, or bots alone would throw out a person who thinks for 30 s (online only; the server opens the vote).
+  const personVoted = state.players.some((p) => !p.bot && state.kick?.votes.includes(p.id));
+  if (personVoted && allowed.has("voteKick")) return { action: { type: "voteKick" }, reason: "votes to kick the player who isn't playing" };
+
   const stage = state.turn.stage;
   const withMistake = (choice: BotChoice): BotChoice => ({ ...choice, chances: ctx.chances, ...(ctx.mistake ? { mistake: ctx.mistake } : {}) });
   if (stage.type === "auction") return withMistake(auctionMove(ctx));

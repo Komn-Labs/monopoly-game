@@ -87,3 +87,20 @@ jobs:
       - name: Screenshots, if it failed
         if: failure()
         run: echo "Run npm run check:browser -- --keep on your computer to keep the screenshots."
+
+  online:
+    name: Online check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Two browsers and three bots in a room; the host's tab closes and the bots play on from the other browser (12.6).
+      - run: npm run check:online
+      - name: Screenshots, if it failed
+        if: failure()
+        run: echo "Run npm run check:online -- --keep on your computer to keep the screenshots."

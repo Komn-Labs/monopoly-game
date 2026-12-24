@@ -33,6 +33,7 @@ import {
   gameStartProblem,
   isGameAction,
   onlineSettingsProblem,
+  pickBotName,
   isSettingsChange,
   type ChatMessage,
   type ErrorCode,
@@ -100,6 +101,8 @@ export interface RoomStoreOptions {
   makeRandom?: () => number;
   /** Makes a seat's secret token; tests pass their own. */
   makeToken?: () => string;
+  /** A random number from 0 up to (not including) 1, for a bot's name; tests pass their own. */
+  makeFloat?: () => number;
   /** Signs moves and derives tokens, so copies of a game can be checked after a restart (signing.ts); none: copies are trusted. */
   signer?: Signer;
   /** The most rooms open at once; a new one is refused after that. */
@@ -174,6 +177,7 @@ export class RoomStore {
   private readonly makeSeed: () => string;
   private readonly makeRandom: () => number;
   private readonly makeToken: () => string;
+  private readonly makeFloat: () => number;
   private readonly signer: Signer | undefined;
   private readonly maxRooms: number;
 
@@ -185,6 +189,7 @@ export class RoomStore {
     this.makeSeed = options.makeSeed ?? randomUUID;
     this.makeRandom = options.makeRandom ?? (() => randomInt(MOVE_RANDOM_LIMIT));
     this.makeToken = options.makeToken ?? randomToken;
+    this.makeFloat = options.makeFloat ?? (() => randomInt(2 ** 30) / 2 ** 30);
   }
 
   /** Opens a room with its creator in the first seat, as its host. */
@@ -238,7 +243,26 @@ export class RoomStore {
     const room = this.get(code);
     if (!room?.seats.some((seat) => seat.id === playerId)) return undefined;
     if (!room.away.includes(playerId)) room.away.push(playerId);
+    this.updateRunner(room);
     return room;
+  }
+
+  /**
+   * Keeps the room's bot runner right (docs/BOTS.md, section 8): the current
+   * one stays while it is a connected person; otherwise the longest-seated
+   * connected person takes over, or nobody does (it is left out until a
+   * person is back). A room without bots has no runner.
+   */
+  private updateRunner(room: Room): void {
+    if (!room.seats.some((seat) => seat.bot)) {
+      delete room.botRunner;
+      return;
+    }
+    const here = (seat: Seat) => !seat.bot && !room.away.includes(seat.id);
+    if (room.seats.some((seat) => seat.id === room.botRunner && here(seat))) return;
+    const next = room.seats.find(here);
+    if (next) room.botRunner = next.id;
+    else delete room.botRunner;
   }
 
   /** Whether the player's seat is still marked away. */
@@ -246,10 +270,10 @@ export class RoomStore {
     return this.get(code)?.away.includes(playerId) ?? false;
   }
 
-  /** Whether every seat in the room is away: nobody is connected. */
+  /** Whether every person in the room is away: nobody is connected (a bot has no connection). */
   allAway(code: string): boolean {
     const room = this.get(code);
-    return room !== undefined && room.seats.every((seat) => room.away.includes(seat.id));
+    return room !== undefined && room.seats.every((seat) => seat.bot || room.away.includes(seat.id));
   }
 
   /**
@@ -262,6 +286,7 @@ export class RoomStore {
     const seatId = [...this.tokens.get(room.code)!].find(([, t]) => t === token)?.[0];
     if (typeof token !== "string" || !seatId) throw new RoomError("not-in-room", `You don't have a seat in room ${room.code}`);
     room.away = room.away.filter((id) => id !== seatId);
+    this.updateRunner(room);
     return { room, seatId, token, game: this.gameSoFar(room.code) };
   }
 
@@ -292,8 +317,9 @@ export class RoomStore {
         hostId: game.start.seats.some((seat) => seat.id === saved.hostId) ? saved.hostId : seatId,
         settings: rulesOf(game.start.settings),
         started: true,
-        away: game.start.seats.map((seat) => seat.id).filter((id) => id !== seatId),
+        away: game.start.seats.filter((seat) => !seat.bot).map((seat) => seat.id).filter((id) => id !== seatId),
       };
+      this.updateRunner(restored);
       this.rooms.set(code, restored);
       this.games.set(code, follow(game.start, game.moves));
       this.tokens.set(code, new Map([[seatId, token]]));
@@ -323,6 +349,7 @@ export class RoomStore {
     for (const move of added) followMove(kept, move);
     tokens.set(seatId, token);
     room.away = room.away.filter((id) => id !== seatId);
+    this.updateRunner(room);
     return { rejoined: { room, seatId, token, game: this.gameSoFar(code) }, added };
   }
 
@@ -428,6 +455,7 @@ export class RoomStore {
         code: room.code,
         host: room.seats.find((seat) => seat.id === room.hostId)!.name,
         players: room.seats.length,
+        bots: room.seats.filter((seat) => seat.bot).length,
         maxPlayers: room.maxPlayers,
         started: room.started,
       }));
@@ -450,13 +478,58 @@ export class RoomStore {
     room.seats.splice(index, 1);
     room.away = room.away.filter((id) => id !== playerId);
     this.tokens.get(room.code)?.delete(playerId);
-    const next = room.seats[0];
+    // The host's role never passes to a bot, and a room with only bots left in it closes.
+    const next = room.seats.find((seat) => !seat.bot);
     if (!next) {
       this.close(room.code);
       return undefined;
     }
     if (room.hostId === playerId) room.hostId = next.id;
+    this.updateRunner(room);
     return room;
+  }
+
+  /** The host adds a computer player before the start: the next seat, a random name nobody has, the first free colour. */
+  addBot(code: string, playerId: PlayerId): Room {
+    const room = this.hostOf(code, playerId, "add a bot");
+    if (room.seats.length >= room.maxPlayers) throw new RoomError("full", `Room ${room.code} is full`);
+    const name = pickBotName(room.seats.map((seat) => seat.name), this.makeFloat);
+    room.seats.push({ ...this.newSeat(name, room.seats), bot: true });
+    this.updateRunner(room);
+    return room;
+  }
+
+  /** The host takes a bot out of its seat before the start. */
+  removeBot(code: string, playerId: PlayerId, botId: unknown): Room {
+    const room = this.hostOf(code, playerId, "remove a bot");
+    const index = room.seats.findIndex((seat) => seat.bot && seat.id === botId);
+    if (index === -1) throw new RoomError("bad-message", "That seat isn't a bot");
+    room.seats.splice(index, 1);
+    this.updateRunner(room);
+    return room;
+  }
+
+  /** The room, if this player is its host and the game hasn't started: else the refusal. */
+  private hostOf(code: string, playerId: PlayerId, what: string): Room {
+    const room = this.find(code);
+    this.seatOf(room, playerId);
+    if (room.hostId !== playerId) throw new RoomError("not-host", `Only the host can ${what}`);
+    if (room.started) throw new RoomError("game-started", "The game has already started");
+    return room;
+  }
+
+  /**
+   * Who sends a move or a look: the connection's own seat, or, with `as`, a bot
+   * of this room, which only the room's bot runner may speak for.
+   */
+  speaker(code: string, playerId: PlayerId, as: unknown): PlayerId {
+    if (as === undefined) return playerId;
+    const room = this.find(code);
+    if (typeof as !== "string" || !room.seats.some((seat) => seat.bot && seat.id === as)) {
+      throw new RoomError("not-allowed", "That isn't a computer player in this room");
+    }
+    if (room.botRunner !== playerId) throw new RoomError("not-allowed", "Only the room's bot runner can play for the bots");
+    return as;
   }
 
   /** A player picks their colour while the room waits. Everyone else's stays as it is. */
@@ -551,7 +624,7 @@ export class RoomStore {
     if (!room || !state) return undefined;
     const out = (id: PlayerId) => state.players.some((p) => p.id === id && p.removed !== null);
     if (!out(room.hostId)) return undefined;
-    const next = room.seats.find((seat) => !out(seat.id));
+    const next = room.seats.find((seat) => !seat.bot && !out(seat.id));
     if (!next) return undefined;
     room.hostId = next.id;
     return room;
