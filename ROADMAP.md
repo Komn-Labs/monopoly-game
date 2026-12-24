@@ -248,10 +248,9 @@ How we get from today's board demo to a finished online multiplayer game.
   8): the page on Cloudflare Pages, the server on Render. **9.6** (added 24
   December 2026) done: the page and the server are one Cloudflare Worker, with
   the rooms in a Durable Object and plain WebSockets in place of Socket.IO
-  (SPEC.md Part 2, D). **9.3** is open: connect the repository to the new
-  Cloudflare account (README, Deploying), play a game there on two devices, then
-  delete the old Pages project. Online play is down until then: the server on
-  Render was deleted on 24 December 2026.
+  (SPEC.md Part 2, D). **9.3** is nearly done: the game is live at
+  https://spinit.komnlabs.com since 24 December 2026; a game on two real devices, a
+  spoken message and a deploy during a game are still to check.
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
 - 🤖 **Phase 12, Computer players**: planned 22 December 2026, 8 of 9. Bots
@@ -2110,15 +2109,14 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
   - Achieve: ✓ the health check works at a public URL:
     https://monopoly-game-ndw8.onrender.com/health answers `{ ok, version }`.
 - [ ] **9.3 Host the client**
-  - So far: https://monopoly-game-9ht.pages.dev loads, a room link opens
-    directly, and the Render server accepts it. After the move to Komn-Labs
-    Cloudflare Pages couldn't build the repository, so GitHub Actions uploaded
-    the page, until 9.6.
-  - Now: connect the repository to the Worker in the new Cloudflare account and
-    set `MOVE_KEY` (README, Deploying).
-  - Still to check there: a game on two devices, joined from the room link; a
-    voice message; and a deploy during a test game, which must come back. Then
-    delete the old hosting (README lists what).
+  - Live since 24 December 2026 at https://spinit.komnlabs.com, on the Worker of 9.6
+    (README, Deploying). Before that the page was on Cloudflare Pages and the
+    server on Render, which is deleted, and with it its keep-awake ping.
+  - Checked there: a game in two browser tabs, one phone-sized, joined from the room
+    link, with the same money on both; a reload and a lost connection; the largest
+    voice message (sent by a script); `MOVE_KEY` signs the moves.
+  - Still to check: a game on two real devices, a message spoken into a real
+    microphone, and a deploy during a test game, which must come back.
   - Achieve: the game loads from a public URL.
 - [ ] **9.4 Monitoring**
   - Build: server error logging and basic usage logs (the usage part is

@@ -76,8 +76,11 @@ Part 2, E). Cloudflare does it (Workers Builds). Once, in the Cloudflare dashboa
    `MOVE_KEY` as a **Secret**: long random text (`openssl rand -hex 32`), kept
    private and **never changed afterwards**, or games can't be restored after a
    restart. (A plain variable would be removed by the next deploy.)
-3. Open `https://monopoly-game.<account>.workers.dev/health`, then play a game in
-   two browsers.
+3. The Worker → Settings → Domains & Routes → add the custom domain
+   `spinit.komnlabs.com`. The `workers.dev` address is off (`wrangler.jsonc`).
+4. The domain `komnlabs.com` → SSL/TLS → Edge Certificates → turn on **Always Use
+   HTTPS**: browsers allow no microphone (voice messages) on a plain `http` page.
+5. Open https://spinit.komnlabs.com/health, then play a game in two browsers.
 
 If Cloudflare refuses the repository because another account uses it (the old
 Pages project is still linked to it): deploy by hand as below, try the game there,
@@ -86,12 +89,10 @@ then delete the old Pages project and connect the repository.
 To deploy by hand from your computer: `npx wrangler login`, `npm run build`,
 `npx wrangler deploy`.
 
-**The old hosting:** the server on Render was deleted on 24 December 2026, so online
-play is down until the Worker is live. The old page
-(https://monopoly-game-9ht.pages.dev) still opens, with no server to connect to.
-Once a game has been played on the Worker, delete the Pages project,
-`.github/workflows/keep-awake.yml` (it only pings Render) and the repository's
-`KEEP_AWAKE_…`, `VITE_GAME_SERVER_URL` and `CLOUDFLARE_…` settings.
+**The old hosting:** the server on Render is deleted. The old Pages project
+(https://monopoly-game-9ht.pages.dev, a page with no server) can be deleted, and
+so can the repository's `KEEP_AWAKE_…`, `VITE_GAME_SERVER_URL` and `CLOUDFLARE_…`
+settings: nothing reads them.
 
 ## Status
 
@@ -99,7 +100,7 @@ A whole game can be played on one screen, from setup to the results page:
 buying, rent, building, mortgages, auctions, trading, debts, bankruptcy and
 winning. Online play works too: friends join a room from a link and play, or
 watch, on their own computers. It is live at
-https://monopoly-game-9ht.pages.dev, for testing with friends before the public
+https://spinit.komnlabs.com, for testing with friends before the public
 launch (Phase 9).
 See [ROADMAP.md](ROADMAP.md) for the full plan and progress, and
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code works.
