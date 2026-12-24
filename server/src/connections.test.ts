@@ -1696,11 +1696,12 @@ describe("public rooms that fill themselves", () => {
     const ana = await create("Ana", 3, "public");
     await until(() => bots(ana) === 2, "the room to fill");
     const newest = ana.room!.seats.at(-1)!;
-    const ben = await openBrowser("Ben");
-    const joined = await ben.socket.emitWithAck("room:join", { code: ana.room!.code, name: "Ben" });
+    // No bot is ever called Zed: a bot may be called Ben, and a name in the room is refused.
+    const zed = await openBrowser("Zed");
+    const joined = await zed.socket.emitWithAck("room:join", { code: ana.room!.code, name: "Zed" });
     expect(joined.ok).toBe(true);
-    await until(() => ana.room!.seats.some((s) => s.name === "Ben"), "Ana to see Ben");
-    expect(ana.room!.seats.map((s) => s.name)).toEqual(["Ana", ana.room!.seats[1]!.name, "Ben"]);
+    await until(() => ana.room!.seats.some((s) => s.name === "Zed"), "Ana to see Zed");
+    expect(ana.room!.seats.map((s) => s.name)).toEqual(["Ana", ana.room!.seats[1]!.name, "Zed"]);
     expect(ana.room!.seats.some((s) => s.id === newest.id)).toBe(false);
     expect(bots(ana)).toBe(1);
     // The room is full again, so no bot is added.

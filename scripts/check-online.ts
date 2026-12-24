@@ -206,7 +206,8 @@ async function main(): Promise<void> {
   const ben = await openTab("Ben");
   await ben.page.send("Page.navigate", { url: `${site}/room/${code}` });
   await waitFor("the invitation", () => ben.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite input")`));
-  await ben.page.evaluate(typeInto(".home__dialog--invite input", "Ben"));
+  // Two words: one of the bots may be called Ben, and a name in the room is refused.
+  await ben.page.evaluate(typeInto(".home__dialog--invite input", "Ben B"));
   // The button can be pressed once the page has connected.
   await waitFor("Ben's Join button", () => ben.page.evaluate<boolean>(pressButton("Join the room")));
   await waitFor("Ben in the room", () => ben.page.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
