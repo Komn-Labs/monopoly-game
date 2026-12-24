@@ -14,6 +14,9 @@
  *     third tab watching the room, on a phone, shows the same game as Ben's
  *     (the same money for each player, the robot on each bot, and a page that
  *     doesn't scroll).
+ *   - At the end the server is stopped and started again, which clears its
+ *     memory. Ben's page must bring the game back from its own copy, by
+ *     itself, and the game must go on from the same move.
  * Exits with 1 if anything is wrong.
  *
  * Options:
@@ -26,7 +29,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { LINES } from "../shared/src/bots/chat.js";
-import { Devtools, PLAY_STEP, findChrome, reachable, run, sleep, start, stopAll, waitFor } from "./browserTools.js";
+import { Devtools, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 
 const { values: options } = parseArgs({
   options: { seconds: { type: "string", default: "50" }, keep: { type: "boolean", default: false } },
@@ -39,7 +42,6 @@ if (!(seconds >= 10)) {
 
 const root = resolve(import.meta.dirname, "..");
 const scratch = mkdtempSync(join(tmpdir(), "online-check-"));
-const SERVER_PORT = 3102;
 const PAGE_PORT = 5176;
 const DEBUG_PORT = 9334;
 const SESSION_KEY = "boardgame.online";
@@ -58,6 +60,8 @@ const problem = (message: string): void => {
   if (!problems.includes(message)) problems.push(message);
 };
 const log = (message: string): void => console.log(message);
+/** The server is down on purpose: a browser reports each failed try to connect. */
+let serverDown = false;
 
 /** What a tab has kept of its room and game (`onlineSession.ts`), or null. */
 interface Kept {
@@ -109,6 +113,7 @@ async function openTab(name: string, phone = false): Promise<Tab> {
     if (method === "Runtime.consoleAPICalled" && params.type === "error") {
       problem(`${name}: console error: ${params.args.map((a: any) => a.value ?? a.description ?? "").join(" ").slice(0, 300)}`);
     }
+    if (serverDown && method === "Log.entryAdded" && String(params.entry.text).includes("WebSocket connection to")) return;
     if (method === "Log.entryAdded" && params.entry.level === "error") problem(`${name}: browser error: ${params.entry.text} ${params.entry.url ?? ""}`);
   });
   await Promise.all(["Runtime", "Log", "Page"].map((domain) => page.send(`${domain}.enable`)));
@@ -165,17 +170,11 @@ async function sameScreens(a: Tab, b: Tab): Promise<{ same: boolean; a: Card[]; 
 }
 
 async function main(): Promise<void> {
-  log("Building the page…");
-  const dist = join(scratch, "dist");
-  await run("npx", ["vite", "build", "--outDir", dist, "--emptyOutDir"], join(root, "client"));
+  log("Building the game…");
+  await buildGame(root, scratch);
 
-  log("Starting the server, the page and Chrome…");
-  start("npx", ["tsx", "server/src/index.ts"], root, { PORT: String(SERVER_PORT) });
-  await waitFor("the server", reachable(`http://127.0.0.1:${SERVER_PORT}/health`));
-  start("npx", ["vite", "preview", "--outDir", dist, "--port", String(PAGE_PORT), "--strictPort", "--host", "127.0.0.1"], join(root, "client"), {
-    GAME_SERVER_URL: `http://127.0.0.1:${SERVER_PORT}`,
-  });
-  await waitFor("the page", reachable(`http://127.0.0.1:${PAGE_PORT}/`));
+  log("Starting the game and Chrome…");
+  const game = await startGame(root, scratch, PAGE_PORT);
   start(findChrome(), [
     "--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--window-size=1280,900",
     `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${join(scratch, "profile")}`, "about:blank",
@@ -331,6 +330,24 @@ async function main(): Promise<void> {
   }
   await ben.page.screenshot("end-ben");
   await watcher.page.screenshot("end-watcher");
+  await closeTab(watcher);
+
+  // ---- The server restarts: Ben's page brings the game back ----
+  log("Restarting the server, which forgets every room…");
+  const movesOf = async () => (await kept(ben))?.game?.moves.length ?? 0;
+  const lostBanner = () => ben.page.evaluate<boolean>(`!![...document.querySelectorAll(".banner")].find((el) => /connection/i.test(el.textContent))`);
+  const [movesBefore, botsBefore] = [await movesOf(), await botMoves(ben)];
+  serverDown = true;
+  stop(game);
+  await waitFor("Ben's page to say the connection is lost", lostBanner);
+  await startGame(root, scratch, PAGE_PORT);
+  await waitFor("Ben's page to be back in the game", async () => !(await lostBanner()));
+  serverDown = false;
+  await play([ben], 60_000, null, async () => (await botMoves(ben)) >= botsBefore + 2);
+  const [movesNow, botsNow] = [await movesOf(), await botMoves(ben)];
+  log(`  Ben's tab had ${movesBefore} moves before the restart and has ${movesNow} now`);
+  if (movesNow <= movesBefore || botsNow < botsBefore + 2) problem(`After the server restarted the game did not go on (${movesBefore} moves before, ${movesNow} after)`);
+  if ((await kept(ben))?.room.code !== code) problem("After the server restarted Ben is not in the same room");
 }
 
 try {

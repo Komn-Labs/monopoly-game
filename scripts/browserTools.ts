@@ -1,6 +1,6 @@
 /**
- * What the browser checks (check-browser.ts, check-online.ts) share: starting
- * and stopping processes, waiting for them, finding Chrome, and a small
+ * What the checks on the running game (check-browser.ts, check-online.ts,
+ * check-worker.ts) share: starting and stopping processes, the game itself, waiting for them, finding Chrome, and a small
  * DevTools-protocol client.
  */
 import { spawn, type ChildProcess } from "node:child_process";
@@ -12,12 +12,14 @@ const children: ChildProcess[] = [];
 
 /** Stops every process `start` began (each leads its own process group, so npx's own children go too). */
 export function stopAll(): void {
-  for (const child of children) {
-    try {
-      process.kill(-child.pid!, "SIGKILL");
-    } catch {
-      // already gone
-    }
+  children.forEach(stop);
+}
+
+export function stop(child: ChildProcess): void {
+  try {
+    process.kill(-child.pid!, "SIGKILL");
+  } catch {
+    // already gone
   }
 }
 
@@ -53,6 +55,31 @@ export async function waitFor(what: string, test: () => Promise<boolean>, ms = 3
 }
 
 export const reachable = (url: string) => async (): Promise<boolean> => (await fetch(url)).ok;
+
+/** Builds the page and the server into `folder`, as they are built to go live. */
+export async function buildGame(root: string, folder: string): Promise<void> {
+  await Promise.all([
+    run("npx", ["vite", "build", "--outDir", join(folder, "page"), "--emptyOutDir"], join(root, "client")),
+    run("npx", ["tsup", "--out-dir", join(folder, "server")], join(root, "server")),
+  ]);
+}
+
+/**
+ * Runs the game `buildGame` built, page and server at one address, in
+ * Cloudflare's own runtime (workerd) on this computer. Nothing is sent to
+ * Cloudflare. Stopped and started again, it has forgotten its rooms, as after
+ * a deployment.
+ */
+export async function startGame(root: string, folder: string, port: number): Promise<ChildProcess> {
+  const args = [
+    "wrangler", "dev", join(folder, "server", "worker.js"), "--config", join(root, "wrangler.jsonc"), "--assets", join(folder, "page"),
+    "--ip", "127.0.0.1", "--port", String(port), "--inspector-port", String(port + 1000), "--persist-to", join(folder, "state"),
+    "--var", "MOVE_KEY:only-for-the-checks-on-this-computer",
+  ];
+  const game = start("npx", args, root, { CI: "1", WRANGLER_SEND_METRICS: "false" });
+  await waitFor("the game", reachable(`http://127.0.0.1:${port}/health`));
+  return game;
+}
 
 export function findChrome(): string {
   const candidates = [process.env.CHROME_PATH, "/usr/bin/google-chrome-stable", "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"];

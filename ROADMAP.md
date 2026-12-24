@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 23 December 2026.* **83 of 119 steps done.**
+*Updated 24 December 2026.* **84 of 120 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -241,15 +241,13 @@ How we get from today's board demo to a finished online multiplayer game.
   shows the picked theme's board in 3D, with the players' characters standing under it
   and moving at random. **Next: the rest of 11.7
   (message pages and the one-screen setup page).**
-- 🚀 **Phase 9, Launch**: 2 of 5. **9.1** done early (before Phase 8): the
-  page and the server are hosted apart (page on Cloudflare Pages, server on
-  Render), set by `VITE_GAME_SERVER_URL` and `CLIENT_ORIGIN`; a sleeping
-  server gets a "waking up" note instead of an error, and a GitHub Actions
-  ping keeps it awake in playing hours. How to deploy: README.
-  **9.2** done: the server is on Render. **9.3** is started: the page is live on
-  Cloudflare Pages (https://monopoly-game-9ht.pages.dev) and the server accepts
-  it; a game on two devices and waking a sleeping server are still to check.
-  Both deploy by themselves from `main` until the public launch (SPEC.md Part 2, E).
+- 🚀 **Phase 9, Launch**: 3 of 6. **9.1** and **9.2** done early (before Phase
+  8): the page on Cloudflare Pages, the server on Render. **9.6** (added 24
+  December 2026) done: the page and the server are one Cloudflare Worker, with
+  the rooms in a Durable Object and plain WebSockets in place of Socket.IO
+  (SPEC.md Part 2, D). **9.3** is open: connect the repository to the new
+  Cloudflare account (README, Deploying), play a game there on two devices, then
+  delete the old hosting, which stays up until then.
   (Still to do by hand from Phase 6: 4 players on 2 devices, and the owner's
   two-browser trading check.)
 - 🤖 **Phase 12, Computer players**: planned 22 December 2026, 8 of 9. Bots
@@ -2057,6 +2055,8 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
 
 **Goal:** the game is live on the internet.
 
+*9.1 to 9.3 describe the first hosting, on two services; 9.6 replaced it.*
+
 - [x] **9.1 Production setup** (done before Phase 8, at the owner's request)
   - Build: settings through environment variables (port, allowed origin), a health check.
     The page host must answer `/room/*` with `index.html` (room links, 7.1).
@@ -2090,20 +2090,15 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
   - Achieve: ✓ the health check works at a public URL:
     https://monopoly-game-ndw8.onrender.com/health answers `{ ok, version }`.
 - [ ] **9.3 Host the client**
-  - Build: deploy to Cloudflare Pages with `VITE_GAME_SERVER_URL` pointing at
-    the server, from the same commit as the server.
   - So far: https://monopoly-game-9ht.pages.dev loads, a room link opens
-    directly, the page has the server's address and game version, and the
-    server accepts the page's address. The project must be a Pages project, not
-    a Worker (README).
-  - Since 23 December 2026 GitHub Actions builds and uploads the page after
-    every push to `main` (`.github/workflows/deploy-page.yml`): after the move
-    to Komn-Labs, Cloudflare couldn't build from the repository any more, and
-    a new project would have changed the address. Pull requests have no test
-    address for now (SPEC.md Part 2, E).
-  - Still to check: a game on two devices, joined from the room link; and after
-    the server has slept, the page says it is waking up, then connects without
-    a reload.
+    directly, and the Render server accepts it. After the move to Komn-Labs
+    Cloudflare Pages couldn't build the repository, so GitHub Actions uploaded
+    the page, until 9.6.
+  - Now: connect the repository to the Worker in the new Cloudflare account and
+    set `MOVE_KEY` (README, Deploying).
+  - Still to check there: a game on two devices, joined from the room link; a
+    voice message; and a deploy during a test game, which must come back. Then
+    delete the old hosting (README lists what).
   - Achieve: the game loads from a public URL.
 - [ ] **9.4 Monitoring**
   - Build: server error logging and basic usage logs (the usage part is
@@ -2112,6 +2107,24 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
 - [ ] **9.5 Playtest**
   - Build: full games with friends on real devices; fix what they find.
   - Achieve: several full games finish without problems.
+- [x] **9.6 One Cloudflare Worker** (added 24 December 2026, at the owner's request)
+  - Build: the page and the server in one Worker on the free plan, playing as
+    before. Why, and the limits: SPEC.md Part 2, D.
+  - How, as built: `wrangler.jsonc` and `server/src/worker.ts` are all that know
+    Cloudflare. Socket.IO is gone: `shared/src/wire.ts` (messages as JSON text,
+    recordings as base64), `server/src/hub.ts` (connections and rooms, a ping
+    every 25 s) and `client/src/connection.ts` (connects by itself, keeps what is
+    written meanwhile, refuses answers that can't come). `connections.ts`, the
+    rooms, the clock and the limits are as they were. The server's tests run the
+    page's own connection against the hub in memory (`server/src/testing/lines.ts`).
+  - Achieve: ✓ all the online tests pass on the new connection; `npm run
+    check:worker` runs the built game in Cloudflare's runtime (addresses, versions,
+    another site refused, the largest voice message, a restart); `npm run
+    check:online` plays it in real browsers and restarts the server mid-game: the
+    page brings the game back by itself.
+  - Next (proposed): save the rooms in the object's storage, so rooms not yet
+    started, and games whose players all closed the page, survive a restart; then
+    measure how many rooms 128 MB holds.
 
 **Phase done when:**
 - [ ] 🚀 Anyone with the link can play a full game online.

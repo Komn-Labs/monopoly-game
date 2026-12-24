@@ -1,14 +1,10 @@
 /**
- * The server with real sockets: browsers create and join a room, the host
+ * The server with the page's own connections (testing/lines.ts): browsers create and join a room, the host
  * starts the game, and every browser runs it from the moves the server passes
  * on (SPEC.md Part 2, C). The main check: all browsers have the same game
  * after every move, and a move the rules refuse changes nothing anywhere.
  */
-import { createServer, type Server as HttpServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Server } from "socket.io";
-import { io as connect, type Socket } from "socket.io-client";
 import {
   DEFAULT_SETTINGS,
   MOVE_RANDOM_LIMIT,
@@ -27,7 +23,6 @@ import {
   seedRng,
   startOnlineGame,
   type ChatMessage,
-  type ClientToServerEvents,
   type GameState,
   type ClockView,
   type GameSoFar,
@@ -36,15 +31,15 @@ import {
   type Rejoined,
   type Room,
   type RoomBackup,
-  type ServerToClientEvents,
 } from "@game/shared";
 import { randomStep } from "../../shared/src/testing/gameCheck.js";
 import type { ClockTimes } from "./clock.js";
-import { handleConnections, type ConnectionOptions, type GameServer } from "./connections.js";
+import { handleConnections, type ConnectionOptions } from "./connections.js";
 import { MAX_WRONG_GUESSES, RoomStore, type RoomStoreOptions } from "./rooms.js";
+import { Hub } from "./hub.js";
 import { Signer } from "./signing.js";
-
-type ClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+import { TestServer, connect, dropLine } from "./testing/lines.js";
+import type { Connection as ClientSocket } from "../../client/src/connection.js";
 
 /** One player's browser: its socket, its seat, and the game it runs itself. */
 interface Browser {
@@ -64,8 +59,7 @@ interface Browser {
   chat: ChatMessage[];
 }
 
-let httpServer: HttpServer;
-let io: GameServer;
+let server: TestServer;
 let store: RoomStore;
 let url: string;
 const sockets: ClientSocket[] = [];
@@ -76,12 +70,11 @@ const EMPTY_MS = 250;
 /** Auctions close quickly; nobody is removed for being slow unless a test asks. */
 const AUCTION_CLOSE_MS = 120;
 
-/** Starts a server with a new, empty room store: on any free port, or on `port` (a restart). */
-async function startServer(port = 0, options: ConnectionOptions = {}, storeOptions: RoomStoreOptions = {}): Promise<void> {
-  httpServer = createServer();
-  io = new Server(httpServer, { maxHttpBufferSize: 5_000_000 });
+/** Starts a server with a new, empty room store: at a new address, or at `address` (a restart). */
+async function startServer(address?: string, options: ConnectionOptions = {}, storeOptions: RoomStoreOptions = {}): Promise<void> {
+  const hub = new Hub();
   store = new RoomStore(storeOptions);
-  handleConnections(io, store, {
+  handleConnections(hub, store, {
     // Most tests send fast; the rate limits have tests of their own.
     rateLimits: false,
     seatGraceMs: GRACE_MS,
@@ -90,25 +83,19 @@ async function startServer(port = 0, options: ConnectionOptions = {}, storeOptio
     clockTimes: { auctionMs: AUCTION_CLOSE_MS },
     ...options,
   });
-  await new Promise<void>((resolve) => httpServer.listen(port, resolve));
-  url = `http://localhost:${(httpServer.address() as AddressInfo).port}`;
+  server = new TestServer(hub, address);
+  url = server.address;
 }
 
 beforeEach(() => startServer());
 
 afterEach(async () => {
   for (const socket of sockets.splice(0)) socket.disconnect();
-  await io.close();
+  server.stop();
 });
 
 async function openBrowser(version?: string): Promise<Browser> {
-  const socket: ClientSocket = connect(url, {
-    transports: ["websocket"],
-    forceNew: true,
-    reconnectionDelay: 20,
-    reconnectionDelayMax: 50,
-    auth: version === undefined ? {} : { version },
-  });
+  const socket: ClientSocket = connect(url, version);
   sockets.push(socket);
   const browser: Browser = { socket, seatId: "", token: "", moves: [], refused: [], before: new Map(), chat: [] };
   socket.on("chat:history", (messages) => {
@@ -312,7 +299,9 @@ describe("room kinds and the room list over sockets", () => {
     const [ana] = await room("Ana", "Ben");
     const guesser = await openBrowser();
     for (let i = 0; i < MAX_WRONG_GUESSES; i++) {
-      const reply = await guesser.socket.emitWithAck(i % 2 ? "room:watch" : "room:join", { code: "ZZZZZZ", name: "Eve" });
+      const reply = await (i % 2
+        ? guesser.socket.emitWithAck("room:watch", { code: "ZZZZZZ" })
+        : guesser.socket.emitWithAck("room:join", { code: "ZZZZZZ", name: "Eve" }));
       expect(reply).toMatchObject({ ok: false, error: { code: "not-found" } });
     }
     expect(await guesser.socket.emitWithAck("room:watch", { code: ana!.room!.code })).toMatchObject({
@@ -395,6 +384,8 @@ describe("watching over sockets", () => {
     await ben!.socket.emitWithAck("room:leave");
     await until(() => closed.length > 0, "the watcher to hear the room closed");
     expect(closed).toEqual([code]);
+    // Nobody is left in it: another room may get its code one day.
+    expect(server.hub.members(code)).toEqual([]);
     // No longer watching: it may now create a room of its own.
     expect((await stays.socket.emitWithAck("room:create", { name: "Cy", maxPlayers: 2, visibility: "public" })).ok).toBe(true);
   });
@@ -467,7 +458,7 @@ describe("coming back during a game", () => {
     await playRandom(browsers, 20);
 
     // Ben's connection drops: the socket reconnects by itself, as a new connection without a seat.
-    ben!.socket.io.engine.close();
+    dropLine(ben!.socket);
     await until(() => ana!.room?.away.includes(ben!.seatId) === true, "Ben to be away");
     // The game goes on meanwhile: a move Ben's old connection never got.
     await reconnected(ben!);
@@ -548,8 +539,8 @@ describe("coming back during a game", () => {
 
 /** A game between these players on a server with a short turn clock (in ms). */
 async function timedGame(names: string[], clockTimes: Partial<ClockTimes>): Promise<Browser[]> {
-  await io.close();
-  await startServer(0, { clockTimes: { auctionMs: AUCTION_CLOSE_MS, ...clockTimes } });
+  server.stop();
+  await startServer(undefined, { clockTimes: { auctionMs: AUCTION_CLOSE_MS, ...clockTimes } });
   const browsers = await room(...names);
   await startGame(browsers);
   return browsers;
@@ -650,7 +641,7 @@ describe("leaving and the turn clock", () => {
     const browsers = await timedGame(["Ana", "Ben"], { idleMs: 5000, returnMs: 300 });
     const [ana, ben] = browsers;
     const heard = clocksOf([ben!]);
-    ana!.socket.io.engine.close();
+    dropLine(ana!.socket);
     await until(() => heard.get(ben!)?.reason === "disconnected", "Ben to see Ana's connection lost");
     await reconnected(ana!);
     const reply = await ana!.socket.emitWithAck("room:rejoin", { code: ana!.room!.code, token: ana!.token });
@@ -737,9 +728,9 @@ describe("leaving and the turn clock", () => {
 
 describe("game versions", () => {
   it("refuses a page with another version, so it can ask to reload; a development page is never refused", async () => {
-    await io.close();
-    await startServer(0, { version: "v2" });
-    const refused = connect(url, { transports: ["websocket"], forceNew: true, reconnection: false, auth: { version: "v1" } });
+    server.stop();
+    await startServer(undefined, { version: "v2" });
+    const refused = connect(url, "v1");
     sockets.push(refused);
     const problem = await new Promise<Error>((resolve) => refused.once("connect_error", resolve));
     expect(problem.message).toBe(OLD_VERSION);
@@ -754,17 +745,13 @@ describe("game versions", () => {
 describe("after a server restart", () => {
   /**
    * The server stops as in a crash, forgetting every room: the connections
-   * just drop. A new one starts on the same port, and the browsers reconnect
+   * just drop. A new one starts in its place, and the browsers reconnect
    * by themselves.
    */
   async function restart(browsers: Browser[]): Promise<void> {
-    const port = (httpServer.address() as AddressInfo).port;
-    const old = io;
-    old.engine.close();
-    await new Promise((resolve) => httpServer.close(resolve));
-    void old.close();
+    server.stop();
     await until(() => browsers.every((b) => !b.socket.connected), "the browsers to see the server gone");
-    await startServer(port);
+    await startServer(server.address);
     for (const browser of browsers) await reconnected(browser);
   }
 
@@ -924,8 +911,8 @@ describe("a game over sockets", () => {
     // The server's random values (so the dice) come from a seed here: with truly random ones, now and
     // then the game ended before 300 moves and the test failed for no fault (seen once in CI).
     let dice = seedRng("socket dice");
-    await io.close();
-    await startServer(0, {}, {
+    server.stop();
+    await startServer(undefined, {}, {
       makeRandom: () => {
         const [value, next] = nextFloat(dice);
         dice = next;
@@ -1206,8 +1193,8 @@ describe("safety: messages of the wrong shape, size or speed", () => {
   }, 60_000);
 
   it("refuses messages that come too fast, then lets them through again; the game is not touched", async () => {
-    await io.close();
-    await startServer(0, { rateLimits: true });
+    server.stop();
+    await startServer(undefined, { rateLimits: true });
     const [ana, ben] = await room("Ana", "Ben");
     const results = await Promise.all(Array.from({ length: 12 }, (_, i) => ana!.socket.emitWithAck("chat:send", { text: `m${i}` })));
     const refused = results.filter((r) => !r.ok);
@@ -1220,8 +1207,8 @@ describe("safety: messages of the wrong shape, size or speed", () => {
   });
 
   it("refuses a message that is too big for its kind", async () => {
-    await io.close();
-    await startServer(0, { rateLimits: true });
+    server.stop();
+    await startServer(undefined, { rateLimits: true });
     const [ana] = await room("Ana", "Ben");
     expect(await ana!.socket.emitWithAck("chat:send", { text: "x".repeat(10_000) })).toMatchObject({ ok: false, error: { code: "bad-message" } });
     expect(await ana!.socket.emitWithAck("game:move", { action: { type: "roll" }, junk: "y".repeat(10_000) } as never)).toMatchObject({
@@ -1236,8 +1223,8 @@ describe("safety: messages of the wrong shape, size or speed", () => {
   });
 
   it("disconnects a connection that keeps flooding after being refused", async () => {
-    await io.close();
-    await startServer(0, { rateLimits: true });
+    server.stop();
+    await startServer(undefined, { rateLimits: true });
     const flood = await openBrowser();
     for (let i = 0; i < 400; i++) flood.socket.emit("chat:send", { text: "x" }, () => {});
     await until(() => !flood.socket.connected, "the flooding connection to be dropped");
@@ -1246,8 +1233,8 @@ describe("safety: messages of the wrong shape, size or speed", () => {
   });
 
   it("a player can't flood voice messages either", async () => {
-    await io.close();
-    await startServer(0, { rateLimits: true });
+    server.stop();
+    await startServer(undefined, { rateLimits: true });
     const [ana, ben] = await room("Ana", "Ben");
     const audio = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(50)]);
     const results = await Promise.all(Array.from({ length: 6 }, () => ana!.socket.emitWithAck("chat:voice", { audio, mime: "audio/webm", ms: 500 })));
@@ -1306,19 +1293,15 @@ describe("safety: a restart with a key", () => {
   const signer = new Signer("a-long-secret-key-for-tests");
 
   async function restart(browsers: Browser[]): Promise<void> {
-    const port = (httpServer.address() as AddressInfo).port;
-    const old = io;
-    old.engine.close();
-    await new Promise((resolve) => httpServer.close(resolve));
-    void old.close();
+    server.stop();
     await until(() => browsers.every((b) => !b.socket.connected), "the browsers to see the server gone");
-    await startServer(port, {}, { signer });
+    await startServer(server.address, {}, { signer });
     for (const browser of browsers) await reconnected(browser);
   }
 
   it("takes the browsers' own signed copies back, but not made-up moves or another player's seat", async () => {
-    await io.close();
-    await startServer(0, {}, { signer });
+    server.stop();
+    await startServer(undefined, {}, { signer });
     const browsers = await room("Ana", "Ben", "Cy");
     const [ana, ben, cy] = browsers;
     await startGame(browsers);
@@ -1460,9 +1443,10 @@ describe("bots in a room over sockets", () => {
     expect(await move(back, { type: "roll" }, bot.id)).toMatchObject({ ok: false, error: { code: "not-allowed" } });
 
     // Ben leaves for good: Ana, the only person left, runs the bot again.
+    // Listening first: nothing says which of the two browsers hears of it first.
+    const updated = new Promise<Room>((resolve) => back.socket.once("room:updated", resolve));
     expect(await ben.socket.emitWithAck("room:leave")).toEqual({ ok: true });
-    const updated = await new Promise<Room>((resolve) => back.socket.once("room:updated", resolve));
-    expect(updated.botRunner).toBe(ana.seatId);
+    expect((await updated).botRunner).toBe(ana.seatId);
   });
 
   it("a bot's look at an offer is passed on as the bot's, and only from the runner", async () => {
@@ -1521,8 +1505,8 @@ describe("bots in a room over sockets", () => {
 describe("public rooms that fill themselves", () => {
   /** A server whose bots come after `first` ms, then every `gap` ms: both exact (the random number is 0). */
   async function fillingServer(first: number, gap: number): Promise<void> {
-    await io.close();
-    await startServer(0, { botFill: { first: [first, first + 1000], gap: [gap, gap + 1000], random: () => 0 } });
+    server.stop();
+    await startServer(undefined, { botFill: { first: [first, first + 1000], gap: [gap, gap + 1000], random: () => 0 } });
   }
   const create = async (name: string, maxPlayers: number, visibility: "public" | "private") => {
     const browser = await openBrowser(name);

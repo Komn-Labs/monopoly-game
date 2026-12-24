@@ -22,7 +22,7 @@ export const LIMITS: Readonly<Record<string, Limit>> = {
   "game:move": { burst: 30, perSecond: 10, maxChars: 6_000 },
   "offer:looking": { burst: 10, perSecond: 5, maxChars: 200 },
   "chat:send": { burst: 5, perSecond: 0.5, maxChars: 6_000 },
-  // A recording is binary: its size is checked on its own (voice.ts) and by Socket.IO's buffer limit.
+  // A recording is binary: its size is checked on its own (voice.ts) and by the longest frame the hub reads.
   "chat:voice": { burst: 2, perSecond: 0.1, maxChars: 1_000 },
   "clock:extend": { burst: 3, perSecond: 0.2, maxChars: 100 },
   "room:create": { burst: 3, perSecond: 0.05, maxChars: 1_000 },

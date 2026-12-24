@@ -1,0 +1,24 @@
+// The whole game on Cloudflare: one Worker serves the page and holds the game
+// server (SPEC.md Part 2, D). `npm run build` makes both parts; then
+// `npx wrangler deploy` puts them live together.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "monopoly-game",
+  // Built by `npm run build -w @game/server`, which puts the game version in it. `npm run dev` runs the source instead.
+  "main": "./server/dist/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./client/dist",
+    // Any address that isn't a file (a room link, /room/CODE) gets the page.
+    "not_found_handling": "single-page-application",
+    // Everything else is a file, sent without running the Worker.
+    "run_worker_first": ["/socket", "/health"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "GAME_SERVER", "class_name": "GameServerObject" }]
+  },
+  // The free plan has only the SQLite kind (nothing is stored in it yet).
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameServerObject"] }],
+  "observability": { "enabled": true }
+}

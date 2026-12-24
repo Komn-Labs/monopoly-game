@@ -11,7 +11,7 @@
  * refresh or a lost connection (`rejoin`), and after a server restart a
  * browser can open its room again from its own copy (`restore`).
  *
- * Plain code with no Socket.IO, so it can be tested on its own; the socket
+ * Plain code with no connections, so it can be tested on its own; the socket
  * handlers call it. Rooms live only in memory and are gone when the server
  * restarts (SPEC.md Part 2, C: "What the server keeps").
  */

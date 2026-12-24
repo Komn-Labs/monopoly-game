@@ -54,7 +54,7 @@ import { startingLog } from "./log.js";
 import { NOBODY } from "./viewer.js";
 import { usePlayback } from "./usePlayback.js";
 import { useOnlineBots } from "./useOnlineBots.js";
-import { DOWN_AFTER_MS, WAKING_AFTER_MS, afterDisconnect, joinProblem, lostSeatProblem, serverWait, type Problem, type ServerWait } from "./problems.js";
+import { DOWN_AFTER_MS, WAKING_AFTER_MS, joinProblem, lostSeatProblem, serverWait, type Problem, type ServerWait } from "./problems.js";
 
 /** Not in a room yet: create one or join one by its code. */
 export interface OnlineLobby {
@@ -316,12 +316,10 @@ export function useOnlineGame(): OnlineGame {
       void comeBack();
     };
     // The seat is kept for this player: `comeBack` takes it again when the connection returns.
-    const onDisconnect = (reason: string) => {
+    const onDisconnect = () => {
       setConnected(false);
-      const { reconnect, stopWatching } = afterDisconnect(reason, watchingRef.current);
-      // The next server may be up in a moment.
-      if (reconnect) socket.connect();
-      if (stopWatching) leaveRoom("The connection to the server was lost, so you stopped watching");
+      // A watcher has no seat to come back to, and the server forgets watchers.
+      if (watchingRef.current) leaveRoom("The connection to the server was lost, so you stopped watching");
     };
     const onConnectError = (problem: Error) => {
       // Other failures say nothing on their own: a sleeping server fails every try until it is awake.

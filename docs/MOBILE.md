@@ -226,7 +226,7 @@ turn it off in the menu. On an iPhone it works only in the installed app
 every game for the turn clock (CLAUDE.md, rule 5), so it knows when to send;
 it never decides a rule. Each seat may hold one push subscription, kept in
 the room's memory with the seat and dropped when the seat or the room goes.
-The keys (VAPID) are environment variables on Render. Files: a new
+The keys (VAPID) are secrets of the Cloudflare Worker. Files: a new
 `server/src/push.ts`, `server/src/connections.ts`, `shared/src/protocol.ts`,
 a new `client/src/app/notifications.ts`. Check: server tests with a stand-in
 sender (sent at the four moments, never while the page is visible, never

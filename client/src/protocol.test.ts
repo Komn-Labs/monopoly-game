@@ -4,13 +4,11 @@
  * which `npm run typecheck` fails on if the line beneath them compiles.
  */
 import { describe, expectTypeOf, it } from "vitest";
-import type { Socket } from "socket.io-client";
-import type { ClientToServerEvents, ErrorCode, Move, Room, ServerToClientEvents } from "@game/shared";
-
-type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+import type { ErrorCode, Move, Room } from "@game/shared";
+import type { Connection } from "./connection.js";
 
 /** Never called: it only has to compile. */
-function clientSide(socket: GameSocket) {
+function clientSide(socket: Connection) {
   socket.emit("room:create", { name: "Ana", maxPlayers: 4, visibility: "private" }, (reply) => {
     if (reply.ok) {
       expectTypeOf(reply.room).toEqualTypeOf<Room>();
@@ -52,7 +50,7 @@ function clientSide(socket: GameSocket) {
 }
 
 describe("message types in the browser", () => {
-  it("compile against Socket.IO's client types", () => {
+  it("compile against the page's connection", () => {
     expectTypeOf(clientSide).toBeFunction();
   });
 });

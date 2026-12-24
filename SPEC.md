@@ -188,7 +188,7 @@ For the two developers and anyone who joins later. Written 8 December 2026.
 | | Where the game runs | Server's job | Hosted online |
 | --- | --- | --- | --- |
 | **Today** | In the browser (one shared screen) | Connection check only | No |
-| **Plan** | In every player's browser, also online | Pass moves, supply random numbers, rooms | Page and server in two places, free |
+| **Plan** | In every player's browser, also online | Pass moves, supply random numbers, rooms | Page and server in one Cloudflare Worker, free |
 
 ## B. Technologies (today)
 
@@ -196,7 +196,7 @@ For the two developers and anyone who joins later. Written 8 December 2026.
 | --- | --- | --- |
 | Game rules | `shared/` | TypeScript only: no browser or server code |
 | Web page | `client/` | React, built with Vite |
-| Server | `server/` | Node.js, Express, Socket.IO |
+| Server | `server/` | Cloudflare Worker with a Durable Object, WebSockets |
 | Tests | | Vitest, and a checker that plays whole random games |
 | Project | | npm workspaces, Node 24, GitHub, GitHub Actions |
 
@@ -408,156 +408,107 @@ who may speak for a bot. The plan is in docs/BOTS.md, section 8.
   idle person. Bots alone never kick: a person playing only against bots has the
   whole 90 s.
 
-## D. Hosting (decided 11 December 2026, issue #63)
+## D. Hosting (decided 24 December 2026; before that Cloudflare Pages and Render, issue #63)
 
-| Part | Service | Cost |
+**The page and the server are one Cloudflare Worker**, on the free plan, at one
+address (`https://monopoly-game.<account>.workers.dev`):
+
+| Address | What answers |
+| --- | --- |
+| `/socket` | The Worker passes the live connection (a WebSocket) to the game server, one Durable Object |
+| `/health` | The Worker: `{ ok, version }` |
+| anything else | The page's files; an address that isn't a file (`/room/CODE`) gets `index.html` |
+
+A **Durable Object** is a small server with memory of its own. There is one for
+the whole game (`GameServerObject`, `server/src/worker.ts`), and it holds every
+room in memory, as the Render server did.
+
+Decided because the two halves then go live together and can't differ in
+version, nothing sleeps for a minute, there are no addresses to keep in step, and
+no card is needed. The price: the server runs only on Cloudflare. That is kept to
+one file, `worker.ts`; the hub, the rooms and the clock are plain TypeScript.
+
+- **Connections are plain WebSockets**, as Socket.IO doesn't run there.
+  `shared/src/wire.ts` says how messages travel, `server/src/hub.ts` and
+  `client/src/connection.ts` are the two ends. A ping every 25 s finds lost
+  connections, and keeps the object awake while anyone is connected.
+- **It forgets everything** when we deploy, when Cloudflare restarts it, or a
+  minute or two after the last player disconnects. Started games come back from
+  the players' browsers (C, "If the server restarts"); rooms not yet started are
+  lost. The object can store data for good: saving the rooms there is the next
+  step (proposed).
+- **Where it runs:** one place, asked to be in Asia (`locationHint: "apac"`),
+  chosen when it is first made. It doesn't move afterwards.
+- **Other websites** can't use it: the Worker refuses a connection from another
+  site's page. That is not a lock, as a program can say it is anyone; the
+  server's own checks (6.9) keep games safe.
+
+The only setting is the secret `MOVE_KEY` (any long random text, at least 16
+characters, the same for good). It signs every move and derives each seat's
+token, so that after a restart a game is restored only from copies this server
+made (ROADMAP 6.9). Without it the server starts, and warns that copies are
+trusted as they are (as in development).
+
+### Free plan limits (official pages, checked 24 December 2026)
+
+| Limit | Free | For us |
 | --- | --- | --- |
-| Web page | Cloudflare Pages | Free |
-| Server | Render, free web service | Free |
+| Time running | 13,000 GB-s a day | One object awake all day uses about 11,060 |
+| Requests | 100,000 a day | Connections and messages to the server. Cloudflare counts 20 messages as one when billing; whether the free limit does isn't said |
+| Memory | 128 MB for the object | Shared by all rooms being played; **not measured** |
+| Builds | 3,000 minutes a month | |
 
-**The page and the server are hosted apart**, not the server serving the page.
-Decided because Render's free server sleeps: with the page on Cloudflare, the
-home page, the one-screen game and the "waking up" note load at once while the
-server wakes; with one service, nothing would show for about a minute. The
-price: two settings to keep right and two deploys per release (below). If we
-move to a server that never sleeps, serving the page from it becomes the
-simpler choice again.
+Past a daily limit online play fails until 00:00 UTC; the page and one-screen
+games go on. An open home page asks for the room list every 5 s, about 700
+messages an hour, so it stops while the page is hidden.
 
-Region (proposed): Frankfurt, a middle point for players worldwide. Render also
-offers Singapore and three places in the USA. The web address is the free one
-each service gives; a custom domain costs money.
-
-### Settings (built in 9.1)
-
-| Where | Setting | When | Example |
-| --- | --- | --- | --- |
-| Render (server) | `CLIENT_ORIGIN`: the page addresses allowed to connect, separated by commas, no path | when it starts | `https://boardgame.pages.dev` |
-| Render (server) | `MOVE_KEY` (below) | when it starts | long random text |
-| Render (server) | `PORT` | Render sets it | |
-| Cloudflare Pages (page) | `VITE_GAME_SERVER_URL`: the server's address, no path | **when the page is built**: a change needs a new build | `https://boardgame-server.onrender.com` |
-
-A wrong `CLIENT_ORIGIN` stops the server at start (not an address, or has a
-path); one that names another page makes the browser refuse to connect, and
-the page says it is waking up, then that it can't reach the server. `CLIENT_ORIGIN`
-is the browser's cross-site rule, not a lock: a program can connect from
-anywhere, and the server's own checks (6.9) keep games safe. `/health`
-answers `{ ok, version }`.
-
-Deploy both from the **same commit**: a page and server of different game
-versions can't play together, and the page asks to reload ("A new version is
-out") until both are out.
-
-Room links (`/room/CODE`) need the page host to answer with `index.html`.
-Cloudflare Pages does this by itself for a site with no top-level `404.html`
-([Serving Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/)):
-keep the page without one.
-
-### Sleeping server (built in 9.1)
-
-Render's free server sleeps after 15 minutes with no traffic and takes about a
-minute to wake. A game in progress never lets it sleep: Render counts
-WebSocket messages as traffic, and Socket.IO's heartbeat sends one every 25 s
-from every open page. Only the first visitor after a quiet spell waits.
-
-- **The page wakes it at once.** It connects as it loads (not only for online
-  play, as first proposed): the server wakes while the player types their
-  name. Connecting only for online play would not save hours worth having: one
-  service can't use more than about 744 of the 750 a month.
-- **The page says so.** Without a connection, it says "Connecting…" for 3 s,
-  then "Waking up the game server: this can take up to a minute" under a
-  usable page (the server buttons wait), and the "Can't reach the game
-  server" screen only after 2 minutes (`serverWait` in
-  `client/src/game/problems.ts`).
-- **A ping keeps it awake in playing hours.** `.github/workflows/keep-awake.yml`
-  calls `/health` every 12 minutes in the playing hours, once the repository
-  variable `KEEP_AWAKE_URL` holds the server's address. The hours are the
-  repository variables `KEEP_AWAKE_START` and `KEEP_AWAKE_END` (UTC; unset:
-  13 and 19). Not all day: the repository is private, so each run costs at
-  least one of the monthly Actions minutes (2,000 on GitHub Free, shared with
-  CI, which used about 670 from 11 November to 11 December): 6 hours a day is
-  about 930 minutes a month, each hour more about 155. GitHub can't read
-  variables in a schedule, so it is scheduled all day and the job skips
-  itself outside the hours (a skipped job costs nothing). GitHub runs it only
-  from `main`, sometimes late (a ping over 15 minutes late lets the server
-  sleep), and emails about failed runs, which tells us when the server is
-  down (9.4).
-
-The server also needs a secret `MOVE_KEY` (any long random text, at least 16
-characters, the same on every start; on Render an environment variable). It
-signs every move and derives each seat's token, so that after a restart a game
-is restored only from copies this server made (ROADMAP 6.9). Without it the
-server starts, and warns that copies are trusted as they are (as in
-development).
-
-### Free plan limits (official pages, checked 8 December 2026)
-
-- Render: sleeps after 15 minutes without traffic; waking takes about a minute;
-  750 hours a month, after which free services stop until the next month; may
-  restart at any time; 512 MB memory.
-  **Render says not to use free services for production.** We accept this risk
-  at the start.
-- Cloudflare Pages: 500 builds a month, 20,000 files, 25 MiB per file.
-
-Sources: [Render free](https://render.com/docs/free),
-[Render pricing](https://render.com/pricing),
-[Render regions](https://render.com/docs/regions),
-[Pages limits](https://developers.cloudflare.com/pages/platform/limits/),
-[Pages previews](https://developers.cloudflare.com/pages/configuration/preview-deployments/).
+Sources: [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/),
+[Durable Objects limits](https://developers.cloudflare.com/durable-objects/platform/limits/),
+[lifecycle](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/),
+[builds](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/),
+[single-page apps](https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/).
 
 ### When to pay
 
 The goal is many players, but how many the free server can hold is **not
-measured**. Do a load test before inviting the public (proposed). Move to a
-paid server ($7 a month) when any of these happens (proposed):
+measured**. Do a load test before inviting the public (proposed). Then, when
+moves are slow, the object restarts under load, or a daily limit comes close
+(proposed):
 
-- the 750 hours are close to running out,
-- players often wait for the server to wake,
-- moves are slow or the server restarts under load.
-
-The $7 server does not sleep, but has the same 512 MB memory; if memory is the
-problem, a bigger one is needed.
+- **One object per room**, so each has memory of its own. Rooms must be saved in
+  the object's storage first, as such objects have to sleep between moves to stay
+  within the free running time.
+- **Cloudflare's paid plan** raises the daily limits (price not checked).
 
 ## E. Testing and releasing (plan)
 
 ### Test link before merging
 
-Each pull request gets its own test address for the page (Cloudflare Pages does
-this by itself). Check the changed parts there, then merge. *Not now (since 23
-December 2026):* Cloudflare no longer builds from the repository (moved to
-Komn-Labs), and GitHub Actions uploads only `main` (README, Deploying), so pull
-requests have no test address until one is added.
-
-- These test addresses are **public** to anyone who has them.
-- A test page needs a test server, never the live one: a test page with
-  changed rules has another game version, and the live server's players would
-  meet test games. A second free Render service shares the same 750 hours.
-  The live server is awake only in playing hours and while people play, so a
-  test server that sleeps when unused fits for now; **open:** whether to keep
-  one, or test server changes on your own computer until we pay (proposed).
-  Render's own pull request previews are extra services too, and also count.
+None for now: only `main` is deployed. Cloudflare can give each branch its own
+address, but such a page needs a game server of its own, never the live one (a
+page with changed rules has another game version). **Open:** whether to set that
+up. Until then, `npm run build` and `npm start` run a branch exactly as it would
+go live, on your own computer.
 
 ### Releasing to players
 
 **Until the public launch (decided 16 December 2026): merging updates the live
-game.** Both services deploy by themselves from `main` (the page through GitHub
-Actions since 23 December 2026; README, Deploying), which is simplest while
-only we and friends play. What it costs:
+game.** Cloudflare builds and deploys `main` by itself (README, Deploying), which
+is simplest while only we and friends play. What it costs:
 
-- The two deploys don't finish together. If `shared/` changed, a page and server
-  of different versions meet for a few minutes, and players are asked to reload.
+- If `shared/` changed, pages already open are asked to reload.
 - The server restarts, so online games are interrupted. They come back from the
   players' browsers (6.5), but a change to the rules or saved data may end them.
-  Don't merge during a game.
-- If one deploy fails, the versions can stay different: check both after a merge.
+  Rooms not yet started are lost. Don't merge during a game.
 
 **From the public launch:** merging does **not** update the live game. A
 developer releases by hand (proposed: a "Release" button in GitHub Actions, with
-automatic live deploys turned off in both services):
+automatic deploys turned off in Cloudflare):
 
 1. Choose the minutes and write the message, including what is new.
 2. Players online see the message with a countdown.
 3. Online play pauses; no moves and no new rooms.
-4. The new page and server are published.
+4. The new version is published.
 5. Players reload and continue the same game.
 
 If the new version can't continue old games (the rules or saved data changed),

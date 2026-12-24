@@ -4,11 +4,8 @@
  * which `npm run typecheck` fails on if the line beneath them compiles.
  */
 import { describe, expectTypeOf, it } from "vitest";
-import type { Server, Socket } from "socket.io";
-import type { ClientToServerEvents, GameAction, Move, Room, ServerToClientEvents } from "@game/shared";
-
-type GameServer = Server<ClientToServerEvents, ServerToClientEvents>;
-type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
+import type { GameAction, Move, Room } from "@game/shared";
+import type { GameSocket, Hub } from "./hub.js";
 
 const room: Room = {
   code: "KXBW",
@@ -23,7 +20,7 @@ const room: Room = {
 const move: Move = { seq: 1, playerId: "p1", action: { type: "roll" }, random: 7 };
 
 /** Never called: it only has to compile. */
-function serverSide(io: GameServer, socket: GameSocket) {
+function serverSide(hub: Hub, socket: GameSocket) {
   socket.on("room:join", (request, reply) => {
     expectTypeOf(request).toEqualTypeOf<{ code: string; name: string }>();
     reply({ ok: true, room, seatId: "p1", token: "secret" });
@@ -44,21 +41,21 @@ function serverSide(io: GameServer, socket: GameSocket) {
   // @ts-expect-error no such message
   socket.on("room:jion", () => {});
 
-  io.to(room.code).emit("room:updated", room);
-  io.to(room.code).emit("game:move", move);
-  io.to(room.code).emit("game:started", { seats: room.seats, settings: { auctions: false }, seed: "abc" });
+  hub.to(room.code).emit("room:updated", room);
+  hub.to(room.code).emit("game:move", move);
+  hub.to(room.code).emit("game:started", { seats: room.seats, settings: { auctions: false }, seed: "abc" });
   // @ts-expect-error a move needs its random value
-  io.to(room.code).emit("game:move", { seq: 1, playerId: "p1", action: { type: "roll" } });
+  hub.to(room.code).emit("game:move", { seq: 1, playerId: "p1", action: { type: "roll" } });
   // @ts-expect-error not an action
-  io.to(room.code).emit("game:move", { ...move, action: { type: "cheat" } });
+  hub.to(room.code).emit("game:move", { ...move, action: { type: "cheat" } });
   // @ts-expect-error the server never sends a game state (SPEC.md Part 2, C)
-  io.emit("game:state", {});
+  hub.to(room.code).emit("game:state", {});
   // @ts-expect-error "room:create" is sent by browsers, not the server
   socket.emit("room:create", { name: "Ana", maxPlayers: 4, visibility: "private" }, () => {});
 }
 
 describe("message types on the server", () => {
-  it("compile against Socket.IO's server types", () => {
+  it("compile against the server's hub", () => {
     expectTypeOf(serverSide).toBeFunction();
   });
 });
