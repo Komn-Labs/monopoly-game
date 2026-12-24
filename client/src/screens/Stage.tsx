@@ -7,7 +7,8 @@ import { useEffect, type CSSProperties } from "react";
 import { PLAYER_COLORS, type PlayerId, type Room } from "@game/shared";
 import { BotMark } from "../game/BotMark.js";
 import { tokenNameFor } from "../board/PlayerToken.js";
-import { motionPictures, type Look } from "../themes/look.js";
+import { useSheets } from "../loading/sheets.js";
+import type { Look } from "../themes/look.js";
 import { InviteLink } from "./InviteLink.js";
 import { preload, standPicture } from "./lobbyArt.js";
 import { RoomIcon } from "./RoomIcons.js";
@@ -40,16 +41,9 @@ export function Stage({
   onRemoveBot?: (seatId: PlayerId) => void;
 }) {
   const open = Math.max(0, room.maxPlayers - room.seats.length);
-  // Fetch every piece's pictures once the room is open, so picking one is instant.
-  useEffect(() => {
-    const pieces = PLAYER_COLORS.map((color) => tokenNameFor(color.value));
-    preload(
-      pieces.flatMap((piece) => {
-        const motions = look.motions(piece);
-        return [standPicture(piece), ...(motions ? motionPictures(motions) : [look.figure(piece)])];
-      }),
-    );
-  }, [look]);
+  // The seated pieces' motions, then the others', so picking one is quick; and every stand.
+  useSheets(look, room.seats.map((seat) => seat.color));
+  useEffect(() => preload(PLAYER_COLORS.map((color) => standPicture(tokenNameFor(color.value)))), []);
   return (
     <section className="stage" aria-label="Players">
       <ol className="stage__seats" data-seats={room.seats.length + open}>

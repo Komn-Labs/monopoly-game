@@ -29,6 +29,7 @@ import { questionFor, type Asked } from "../game/questions.js";
 import { ResultsScreen } from "./ResultsScreen.js";
 import { TurnFigure } from "../board/Pieces.js";
 import { PlayerPortrait } from "../board/PlayerToken.js";
+import { useSheets } from "../loading/sheets.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { GameMenu } from "../panels/GameMenu.js";
 import { turnHeading, waitingLine } from "../game/turnText.js";
@@ -80,6 +81,8 @@ export function GameScreen({ game }: { game: GamePlaying }) {
     events.forEach((event) => document.addEventListener(event, wakeSound, true));
     return () => events.forEach((event) => document.removeEventListener(event, wakeSound, true));
   }, []);
+  // For someone who came straight here: a reload, or watching.
+  useSheets(look, view.players.map((player) => player.color));
   const newSets = useNewFullSets(view);
   const current = view.players[view.currentPlayerIndex];
   // The Buy dialog takes over the buy and decline buttons once the piece has arrived.
