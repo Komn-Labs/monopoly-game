@@ -1482,6 +1482,22 @@ describe("bots in a room over sockets", () => {
     ]);
   });
 
+  it("a bot's chat line comes from the bot, and only the runner can send it", async () => {
+    const { ana, ben, bot } = await roomWithBot();
+    const heard = new Promise<ChatMessage>((resolve) => ben.socket.once("chat:message", resolve));
+    expect(await ana.socket.emitWithAck("chat:send", { text: "hi all", as: bot.id })).toEqual({ ok: true });
+    expect(await heard).toMatchObject({ from: bot.id, name: bot.name, text: "hi all" });
+    // Not the runner, a person's id, or an unknown id: refused, and nothing is said.
+    const before = ben.chat.length;
+    expect(await ben.socket.emitWithAck("chat:send", { text: "hi", as: bot.id })).toMatchObject({ ok: false, error: { code: "not-allowed" } });
+    expect(await ana.socket.emitWithAck("chat:send", { text: "hi", as: ben.seatId })).toMatchObject({ ok: false, error: { code: "not-allowed" } });
+    expect(await ana.socket.emitWithAck("chat:send", { text: "hi", as: "ghost" })).toMatchObject({ ok: false, error: { code: "not-allowed" } });
+    // Without `as`, a person speaks as themselves, as before.
+    expect(await ana.socket.emitWithAck("chat:send", { text: "me" })).toEqual({ ok: true });
+    await until(() => ben.chat.length === before + 1, "Ann's own line");
+    expect(ben.chat.at(-1)).toMatchObject({ from: ana.seatId, text: "me" });
+  });
+
   it("a room whose people have all lost their connection closes, though bots are still in it", async () => {
     const { ana, ben } = await roomWithBot();
     await startGame([ana, ben]);

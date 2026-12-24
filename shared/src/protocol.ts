@@ -286,9 +286,11 @@ export interface ClientToServerEvents {
    * Say something to the room, before or during the game. Players only (a
    * watcher reads). Refused with `bad-message` if it isn't text, is empty or is
    * longer than MAX_CHAT_LENGTH. Not a move: no game changes, and a message is
-   * kept only in the server's memory (the latest CHAT_HISTORY).
+   * kept only in the server's memory (the latest CHAT_HISTORY). `as` is a bot's
+   * id: the line is then the bot's, accepted only from the room's bot runner (as
+   * for `game:move`). Bots send no voice messages.
    */
-  "chat:send": (request: { text: string }, reply: ReplyTo) => void;
+  "chat:send": (request: { text: string; as?: PlayerId }, reply: ReplyTo) => void;
   /**
    * Send a voice message to the room (same rules as `chat:send` about who may).
    * Refused with `bad-message` unless `audio` is binary of at most

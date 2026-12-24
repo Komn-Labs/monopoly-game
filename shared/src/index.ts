@@ -24,5 +24,6 @@ export { BOT_STYLES, randomPersonality, type BotPersonality, type BotStyle } fro
 export { newBotMemory, rememberEvents, type BotMemory } from "./bots/trading.js";
 export { MAX_DELAY_MS, botDelay, type DelayKind } from "./bots/timing.js";
 export { BOT_NAMES, pickBotName } from "./bots/names.js";
+export { BotChatter, chattiness, type ChatBot, type Utterance } from "./bots/chat.js";
 export * from "./protocol.js";
 export * from "./online.js";

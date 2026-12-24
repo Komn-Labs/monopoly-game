@@ -420,8 +420,9 @@ export function handleConnections(io: GameServer, store: RoomStore, options: Con
       answer(reply, () => {
         const { code, id } = seat();
         if (!isRecord(request)) throw badMessage("A message needs its text");
-        // The sender is the connection's seat: a name or id in the message is ignored.
-        io.to(code).emit("chat:message", store.chat(code, id, request.text));
+        // The sender is the connection's seat (a name or id in the message is ignored), or, with `as`,
+        // a bot of this room when this connection is the room's bot runner.
+        io.to(code).emit("chat:message", store.chat(code, store.speaker(code, id, request.as), request.text));
         return {};
       });
     });
