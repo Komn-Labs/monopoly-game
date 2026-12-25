@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { afterEach, vi } from "vitest";
 import { followLink, inviteLink, normalizeCode, parseRoute, roomPath } from "./route.js";
@@ -77,5 +78,18 @@ describe("followLink", () => {
       expect(event.preventDefault).not.toHaveBeenCalled();
     }
     expect(pushed).toEqual([]);
+  });
+
+  it("is on every link between the home page and a game on one screen: a page loaded anew is a browser error with no internet", () => {
+    const screens = new URL("./screens/", import.meta.url);
+    const links = readdirSync(screens)
+      .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
+      .flatMap((file) => readFileSync(new URL(file, screens), "utf8").match(/<a\s[^>]*href=(?:\{LOCAL\}|\{HOME\}|"\/(?:local)?")[\s\S]*?<\/a>/g) ?? []);
+    expect(links.length).toBeGreaterThanOrEqual(5);
+    for (const link of links) {
+      // The crash page loads the page anew on purpose, to start clean.
+      if (link.includes("secondary-button")) continue;
+      expect(link).toMatch(/followLink\(|goTo\(/);
+    }
   });
 });

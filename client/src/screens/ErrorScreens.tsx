@@ -144,7 +144,8 @@ export function ServerDownScreen({ onRetry }: { onRetry: () => void }) {
           Try again
         </button>
       </div>
-      <a className="link-button" href={LOCAL}>
+      {/* Opened inside the page: a new page would come from the server that can't be reached. */}
+      <a className="link-button" href={LOCAL} onClick={(event) => followLink(event, LOCAL)}>
         Play on one screen meanwhile →
       </a>
     </LobbyPage>
