@@ -9,12 +9,13 @@ import { OfflineNote } from "../screens/ErrorScreens.js";
 import { WaitPanel } from "./WaitPanel.js";
 import { lastLook } from "./lastLook.js";
 import type { WaitKind } from "./waitProgress.js";
+import { GAME_NAME } from "../name.js";
 
 export function LoadingScreen({ kind, server }: { kind: WaitKind; server: ServerWait }) {
   const look = lastLook();
   return (
     <main className="loading-page" data-look={look}>
-      <h1 className="loading-page__title">Board Game</h1>
+      <h1 className="loading-page__title">{GAME_NAME}</h1>
       {/* No internet: nothing is being woken, so no street of lots, just what to do. */}
       {server === "offline" ? <OfflineNote /> : <WaitPanel kind={kind} server={server} look={look} />}
     </main>

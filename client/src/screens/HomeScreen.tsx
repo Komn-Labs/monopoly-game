@@ -18,6 +18,7 @@ import type { OnlineLobby } from "../game/useOnlineGame.js";
 import { LOCAL, followLink } from "../route.js";
 import { LegalLinks } from "./LegalPage.js";
 import { ResumeOffer } from "./ResumeOffer.js";
+import { GAME_NAME } from "../name.js";
 
 /** The two ways to play with friends. */
 const WAYS = [
@@ -33,6 +34,9 @@ const DOORS: readonly { value: RoomVisibility; label: string }[] = [
   { value: "private", label: "Friends" },
   { value: "public", label: "Anyone" },
 ];
+
+/** The letter of the sign that fails now and then: the last but one. */
+const FAILING = GAME_NAME.length - 2;
 
 export function HomeScreen({ lobby }: { lobby: OnlineLobby }) {
   const list = useRoomList(lobby.connected && !lobby.comingBack);
@@ -73,8 +77,10 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
       <NightStreet />
       <header className="home__title">
         {/* One letter of the sign is failing; screen readers hear the name whole. */}
-        <h1 aria-label="Board Game">
-          Board G<span className="home__failing">a</span>me
+        <h1 aria-label={GAME_NAME}>
+          {GAME_NAME.slice(0, FAILING)}
+          <span className="home__failing">{GAME_NAME[FAILING]}</span>
+          {GAME_NAME.slice(FAILING + 1)}
         </h1>
         <p>Roll, buy and trade with {MIN_PLAYERS} to {MAX_PLAYERS} players.</p>
       </header>

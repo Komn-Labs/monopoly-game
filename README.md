@@ -1,4 +1,4 @@
-# monopoly-game
+# Spinit
 
 A multiplayer, browser-based property-trading board game in the style of online
 games like richup.io: players roll dice, move around a board, buy properties,

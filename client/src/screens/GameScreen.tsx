@@ -39,9 +39,9 @@ import { usePhoneLayout } from "../game/usePhoneLayout.js";
 import { NewsLine, PhoneIcon, PlayerRow, Sheet } from "../panels/PhoneParts.js";
 import { GameLog } from "../panels/GameLog.js";
 import { canFillScreen, canVibrate, setVibrationOn, toggleFillScreen, useBuzzWhen, useScreenAwake, vibrationOn } from "../game/phoneFeatures.js";
+import { GAME_NAME } from "../name.js";
 
 /** A placeholder: the game has no name yet. */
-const TITLE = "Board Game";
 
 /** What a sheet on a phone shows: a player's properties, the trades, the game log, the chat or the menu. */
 type PhoneSheet = { kind: "properties"; playerId: PlayerId } | { kind: "trade" | "history" | "chat" | "menu" };
@@ -366,7 +366,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
       busy={busy}
       watching={game.watching}
       // Online the name stands over the chat.
-      title={!game.chat && !phone ? TITLE : undefined}
+      title={!game.chat && !phone ? GAME_NAME : undefined}
       seed={seed}
       sound={sound}
       onSound={() => {
@@ -404,7 +404,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           <button type="button" className="phone-round" aria-label="Menu" onClick={() => setSheet({ kind: "menu" })}>
             <PhoneIcon name="menu" />
           </button>
-          <h1 className="phone-top__title">{TITLE}</h1>
+          <h1 className="phone-top__title">{GAME_NAME}</h1>
           {game.chat ? (
             <button type="button" className="phone-round" aria-label="Chat" onClick={() => setSheet({ kind: "chat" })}>
               <PhoneIcon name="chat" />
@@ -531,7 +531,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
       {/* Online: the chat stands to the left of the board, not on it. */}
       {game.chat && (
         <aside className="chat-column">
-          <h1 className="game-menu__title">{TITLE}</h1>
+          <h1 className="game-menu__title">{GAME_NAME}</h1>
           <ChatPanel chat={game.chat} colorOf={colorOf} drawn title="Chat" />
         </aside>
       )}

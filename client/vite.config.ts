@@ -1,9 +1,10 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { GAME_NAME } from "./src/name.js";
 import { gameVersion } from "../scripts/gameVersion.js";
 
 export default defineConfig(({ command }) => ({
-  plugins: [react()],
+  plugins: [react(), { name: "game-name", transformIndexHtml: (page) => page.replaceAll("%GAME_NAME%", GAME_NAME) }],
   // A built page knows its game version, so a server with other rules asks it to reload
   // (scripts/gameVersion.ts). The dev server doesn't: shared/ changes while it runs.
   define: command === "build" ? { __GAME_VERSION__: JSON.stringify(gameVersion()) } : {},
