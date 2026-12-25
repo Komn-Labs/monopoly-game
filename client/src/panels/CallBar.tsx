@@ -8,7 +8,8 @@ export type CallControl = Pick<LiveCall, "view" | "subscribe" | "join" | "leave"
 const useCall = (call: CallControl): CallView => useSyncExternalStore(call.subscribe, call.view, call.view);
 
 /** What a person's mark says, for those who can't see it. */
-function stateOf({ muted, speaking, link }: CallPerson): string {
+function stateOf({ muted, speaking, link, blocked }: CallPerson): string {
+  if (blocked) return "blocked";
   if (link === "failed") return "can't connect";
   if (link === "connecting") return "connecting";
   return muted ? "muted" : speaking ? "speaking" : "listening";
@@ -40,8 +41,9 @@ export function CallBar({ call, me, colorOf, canJoin }: CallBarProps) {
             >
               <span className="call__dot" style={{ background: colorOf(person.id) ?? "#9aa1b5" }} aria-hidden />
               <span className="call__name">{person.id === me ? "You" : person.name}</span>
-              {person.muted && <MicIcon off />}
-              {person.link !== "ok" && <span className="call__link">{person.link === "failed" ? "can't connect" : "connecting…"}</span>}
+              {person.blocked && <span className="call__link">blocked</span>}
+              {person.muted && !person.blocked && <MicIcon off />}
+              {!person.blocked && person.link !== "ok" && <span className="call__link">{person.link === "failed" ? "can't connect" : "connecting…"}</span>}
               <span className="call__state">{stateOf(person)}</span>
             </li>
           ))}

@@ -9,13 +9,16 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type RoomListing, type RoomVisibility } from "@game/shared";
 import { NightStreet } from "./NightStreet.js";
 import { Segments } from "./Segments.js";
-import { ServerNote } from "./ErrorScreens.js";
+import { ConnectivityNote, ServerNote } from "./ErrorScreens.js";
 import { describeListing, hasRoomForPerson, pickRoomToJoin } from "../game/rooms.js";
 import { BotMark } from "../game/BotMark.js";
 import { useNickname } from "../game/useNickname.js";
 import { useRoomList, type RoomList as RoomListState } from "../game/useRoomList.js";
 import type { OnlineLobby } from "../game/useOnlineGame.js";
-import { LOCAL } from "../route.js";
+import { LOCAL, followLink } from "../route.js";
+import { LegalLinks } from "./LegalPage.js";
+import { ResumeOffer } from "./ResumeOffer.js";
+import { GAME_NAME } from "../name.js";
 
 /** The two ways to play with friends. */
 const WAYS = [
@@ -31,6 +34,9 @@ const DOORS: readonly { value: RoomVisibility; label: string }[] = [
   { value: "private", label: "Friends" },
   { value: "public", label: "Anyone" },
 ];
+
+/** The letter of the sign that fails now and then: the last but one. */
+const FAILING = GAME_NAME.length - 2;
 
 export function HomeScreen({ lobby }: { lobby: OnlineLobby }) {
   const list = useRoomList(lobby.connected && !lobby.comingBack);
@@ -59,6 +65,8 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
 
   /** Quick play: the first public room taking players, or a new public room if there is none. */
   const quickPlay = send(async () => {
+    // Asked before looking for a room, which could be full by the time they answer.
+    if (lobby.mayPlay && !(await lobby.mayPlay())) return;
     const open = pickRoomToJoin(await list.refresh());
     if (open) await lobby.join(open.code, name);
     else await lobby.create(name, 4, "public");
@@ -69,8 +77,10 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
       <NightStreet />
       <header className="home__title">
         {/* One letter of the sign is failing; screen readers hear the name whole. */}
-        <h1 aria-label="Board Game">
-          Board G<span className="home__failing">a</span>me
+        <h1 aria-label={GAME_NAME}>
+          {GAME_NAME.slice(0, FAILING)}
+          <span className="home__failing">{GAME_NAME[FAILING]}</span>
+          {GAME_NAME.slice(FAILING + 1)}
         </h1>
         <p>Roll, buy and trade with {MIN_PLAYERS} to {MAX_PLAYERS} players.</p>
       </header>
@@ -78,6 +88,9 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
       <div className="home__dialog">
         <div className="home__start">
           {lobby.comingBack && <p className="front__note">Getting back to your game…</p>}
+          {/* First thing on the page, so a phone shows why the buttons wait without scrolling. */}
+          <ConnectivityNote server={lobby.server} />
+          <ResumeOffer lobby={lobby} />
           <label className="field">
             Your name
             <input value={name} maxLength={MAX_NAME_LENGTH} autoComplete="off" onChange={(e) => setName(e.target.value)} />
@@ -130,6 +143,7 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
               {lobby.error}
             </p>
           )}
+          <LegalLinks />
         </div>
 
         <RoomList
@@ -143,7 +157,8 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
         />
       </div>
 
-      <a className="front__corner" href={LOCAL}>
+      {/* Opened inside the page, so it works with no internet too. */}
+      <a className="front__corner" href={LOCAL} onClick={(event) => followLink(event, LOCAL)}>
         Play on one screen
       </a>
     </main>
@@ -177,7 +192,8 @@ export function RoomList({
         {rooms === null && waiting && !problem ? null : rooms === null ? (
           <p className="home__empty">{problem ?? "Looking for rooms…"}</p>
         ) : rooms.length === 0 ? (
-          <p className="home__empty">No public rooms right now. Press Play to open one.</p>
+          // A list loaded before the connection went says nothing now: Play waits too.
+          waiting ? null : <p className="home__empty">No public rooms right now. Press Play to open one.</p>
         ) : (
           <ul className="home__list">
             {rooms.map((room) => {

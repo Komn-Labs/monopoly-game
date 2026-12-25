@@ -807,7 +807,7 @@ span.room-theme__choice {
 
 .room__chat .chat__line {
   display: grid;
-  grid-template-columns: 40px auto minmax(0, 1fr);
+  grid-template-columns: 40px auto minmax(0, 1fr) auto;
   align-items: baseline;
   column-gap: 10px;
 }

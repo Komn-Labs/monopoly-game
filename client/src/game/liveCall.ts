@@ -18,6 +18,8 @@ export interface CallPerson {
   name: string;
   muted: boolean;
   speaking: boolean;
+  /** This player has blocked them: their voice isn't played here. */
+  blocked: boolean;
   /** Whether their voice can reach this browser: still connecting, or it couldn't. */
   link: "ok" | "connecting" | "failed";
 }
@@ -46,6 +48,9 @@ export interface CallPage {
 
 /** A browser at the other end. */
 interface Peer {
+  id: PlayerId;
+  /** Their voice, once it arrives; played unless they are blocked. */
+  voice: MediaStream | null;
   connection: RTCPeerConnection;
   /** This browser calls the other; the other only answers. */
   calls: boolean;
@@ -83,6 +88,7 @@ export class LiveCall {
   private readonly peers = new Map<number, Peer>();
   /** When each session was last heard speaking. */
   private readonly heard = new Map<number, number>();
+  private blocked: ReadonlySet<PlayerId> = new Set();
   private listening: ReturnType<typeof setInterval> | undefined;
   /** Goes up whenever what is in progress no longer counts. */
   private attempt = 0;
@@ -133,6 +139,20 @@ export class LiveCall {
     if (this.status === "in") this.page.mute(muted);
     this.changed();
   };
+
+  /** Whose voices this player doesn't want to hear. Nobody else is told. */
+  setBlocked = (blocked: ReadonlySet<PlayerId>): void => {
+    const before = this.blocked;
+    this.blocked = blocked;
+    for (const peer of this.peers.values()) if (before.has(peer.id) !== blocked.has(peer.id)) this.hear(peer);
+    this.changed();
+  };
+
+  /** Plays their voice, or stops it if they are blocked. */
+  private hear(peer: Peer): void {
+    peer.quiet();
+    peer.quiet = peer.voice && !this.blocked.has(peer.id) ? this.page.play(peer.voice) : () => {};
+  }
 
   /** This tab has a seat, or has it again after a lost connection: then the call goes on. */
   seated(me: PlayerId): void {
@@ -199,20 +219,20 @@ export class LiveCall {
   /** One connection to everyone else in the call, and none to anyone who isn't. */
   private connect(): void {
     if (!this.joined) return;
-    const others = new Set(this.members.filter((member) => member.id !== this.me).map((member) => member.session));
+    const others = new Map(this.members.filter((member) => member.id !== this.me).map((member) => [member.session, member.id]));
     for (const session of [...this.peers.keys()]) if (!others.has(session)) this.hangUp(session);
-    for (const session of others) if (!this.peers.has(session)) this.call(session, this.joined);
+    for (const [session, id] of others) if (!this.peers.has(session)) this.call(session, id, this.joined);
   }
 
-  private call(session: number, { iceServers, relayOnly, session: mine }: CallJoined): void {
+  private call(session: number, id: PlayerId, { iceServers, relayOnly, session: mine }: CallJoined): void {
     const connection = this.page.connection({ iceServers, iceTransportPolicy: relayOnly ? "relay" : "all" });
     // Whoever joined last calls, so the two never call each other at once.
-    const peer: Peer = { connection, calls: mine > session, work: Promise.resolve(), early: [], found: [], sending: undefined, quiet: () => {} };
+    const peer: Peer = { id, voice: null, connection, calls: mine > session, work: Promise.resolve(), early: [], found: [], sending: undefined, quiet: () => {} };
     this.peers.set(session, peer);
     for (const track of this.microphone!.getAudioTracks()) connection.addTrack(track, this.microphone!);
     connection.ontrack = ({ streams, track }) => {
-      peer.quiet();
-      peer.quiet = this.page.play(streams[0] ?? new MediaStream([track]));
+      peer.voice = streams[0] ?? new MediaStream([track]);
+      this.hear(peer);
     };
     connection.onicecandidate = ({ candidate }) => {
       if (!candidate?.candidate) return;
@@ -313,7 +333,8 @@ export class LiveCall {
       id,
       name,
       muted,
-      speaking: !muted && Date.now() - (this.heard.get(session) ?? 0) < SPEAKING_FOR_MS,
+      blocked: id !== this.me && this.blocked.has(id),
+      speaking: !muted && (id === this.me || !this.blocked.has(id)) && Date.now() - (this.heard.get(session) ?? 0) < SPEAKING_FOR_MS,
       link: state === undefined || state === "connected" ? "ok" : state === "failed" ? "failed" : "connecting",
     };
   };

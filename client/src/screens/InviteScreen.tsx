@@ -10,8 +10,11 @@ import { MAX_NAME_LENGTH } from "@game/shared";
 import type { OnlineLobby } from "../game/useOnlineGame.js";
 import { useNickname } from "../game/useNickname.js";
 import { HOME, goTo } from "../route.js";
-import { ServerNote } from "./ErrorScreens.js";
+import { ConnectivityNote, ServerNote } from "./ErrorScreens.js";
 import { NightStreet } from "./NightStreet.js";
+import { LegalLinks } from "./LegalPage.js";
+import { ResumeOffer } from "./ResumeOffer.js";
+import { GAME_NAME } from "../name.js";
 
 export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string }) {
   const [name, setName] = useNickname();
@@ -32,7 +35,7 @@ export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string
     <main className="front front--night">
       <NightStreet />
       <header className="home__title">
-        <p className="brand">Board Game</p>
+        <p className="brand">{GAME_NAME}</p>
         <h1>Come and play</h1>
         <p>
           You're invited to room <strong className="room-code">{code}</strong>.
@@ -41,6 +44,8 @@ export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string
 
       <div className="home__dialog home__dialog--invite">
         <form className="home__start" onSubmit={(event) => void send(() => lobby.join(code, name))(event)}>
+          <ConnectivityNote server={lobby.server} />
+          <ResumeOffer lobby={lobby} code={code} />
           {lobby.comingBack ? (
             <p>Getting back to your game…</p>
           ) : (
@@ -66,6 +71,7 @@ export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string
               {lobby.error}
             </p>
           )}
+          <LegalLinks />
         </form>
       </div>
 

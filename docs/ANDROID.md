@@ -12,40 +12,117 @@ pages as the website.
 
 ## Where things are
 
-- `client/capacitor.config.json`: the app's ID and name. The ID can't change after
-  the app is published. "Board Game" is a placeholder.
+- `client/capacitor.config.json`: the app's ID and name. The ID,
+  `com.komnlabs.boardgame`, can't change once it is on Google Play; players don't see it. The name is
+  also in `client/android/app/src/main/res/values/strings.xml`.
 - `client/.env.app`: the server's address, built into the app.
 - `client/src/app/`: what differs in the app (below). `IN_APP` is false on the website.
 - `scripts/pack-app.ts`: puts the app's files into the website, for the app to update itself.
 - `client/android/`: the Android project: icon, colours, permissions, signing.
 - `server/src/worker.ts`, `APP_ORIGINS`: lets the packed page connect.
-- `.github/workflows/android.yml`: builds the APK on GitHub.
+- `.github/workflows/android.yml`: builds the app on GitHub, and sends it to Google Play when asked.
+- `scripts/make-android-key.sh`: makes the signing key.
 
 `npm run build:app` packs the game into `client/android` (Node 24). To build the APK
 on your own computer, then open `client/android` in Android Studio.
 
-## Get an APK from GitHub
+## From a change to players' phones
 
-1. Actions, **Android app**, **Run workflow**. A pull request that touches the app builds one by itself.
-2. Open the finished run and download **board-game-android** under Artifacts. Unzip it.
-3. Copy `board-game.apk` to the phone, open it, and allow installing from that source.
+1. A change is merged into `main`. The website and the server update by themselves; Google Play gets nothing.
+2. **When you want an app release:** Actions, **Android app**, **Run workflow** on `main`. Choose where it goes:
 
-Without a signing key this is a test APK: each one has a new key, so uninstall the
-app before installing the next. That also deletes the saved game.
+   | Where to send it | Who gets it |
+   | --- | --- |
+   | Nowhere, only build the files | Nobody. Download `spinit.apk` (to try) and `spinit.aab` (for Google Play) from the run |
+   | Internal testing | Up to 100 people you name, usually within minutes |
+   | Closed testing | A larger list of testers. Google reviews it |
+   | Production (everyone) | Everyone on Google Play. Google reviews it |
 
-## The signing key (once)
+3. **Release it** sends it out. **Save as a draft** waits in Play Console until you press the button there.
 
-Android updates an app only with an APK signed by the same key. **Keep the file and
-its password safe, with a backup. Never commit them.**
+The run tests the project first, signs the app and gives it the next number by itself
+(`1.0.<run number>`). It refuses to send anything but `main`.
 
-1. Make the key (needs Java). It asks for a password:
-   `keytool -genkeypair -v -keystore boardgame.keystore -storetype PKCS12 -alias boardgame -keyalg RSA -keysize 4096 -validity 10000`
-2. Turn the file into text: `base64 -w0 boardgame.keystore` (Linux), `base64 -i boardgame.keystore` (Mac), or in
-   PowerShell `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\boardgame.keystore"))`.
-3. In the repository's Settings, Secrets and variables, Actions, add
-   `ANDROID_KEYSTORE_BASE64` (that text) and `ANDROID_KEYSTORE_PASSWORD`.
+**Try a version in Internal testing before Production.** To give everyone exactly the version you tried,
+use **Promote release** in Play Console instead of a new run.
 
-From then on, a run started by hand on Actions is signed with it.
+**Does every change need an app release?** No. The app fetches the new game by itself when the rules
+change (below). Make a release when `client/android/` or a Capacitor plugin changed, when
+the pages changed in a way app players should see, and now and then, so that new players start with a recent game.
+
+A pull request that touches the app builds a test `spinit.apk` by itself. Each test APK has a new
+key, so uninstall the app before installing another. An app from Google Play is signed by Google, so
+it doesn't update one installed from a file, or the other way round.
+
+## Set up once
+
+### 1. The signing key
+
+In the project's folder: `bash scripts/make-android-key.sh`. It makes a folder `spinit-android-key` in
+your home folder. **Copy that folder somewhere safe. Never commit or send it.** This is the *upload
+key*: Google checks our uploads with it, and signs the app for the players with a key of its own (Play
+App Signing), so a lost upload key can be replaced by asking Google.
+
+### 2. The secrets on GitHub
+
+Repository, Settings, Secrets and variables, Actions, **New repository secret**, three times:
+
+| Name | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | All the text in `ANDROID_KEYSTORE_BASE64.txt` |
+| `ANDROID_KEYSTORE_PASSWORD` | The text in `ANDROID_KEYSTORE_PASSWORD.txt` |
+| `PLAY_SERVICE_ACCOUNT_JSON` | All the text in the service account's JSON file, from `{` to `}` |
+
+### 3. The service account
+
+1. Google Cloud, the project the account is in: enable **Google Play Android Developer API**. The account needs no role there.
+2. Play Console, **Users and permissions**, **Invite new users**: the account's email (`client_email` in the
+   JSON file). Under App permissions add the app with: View app information, Release to testing
+   tracks, and Release to production. Nothing more.
+
+### 4. The app in Play Console, and the first upload by hand
+
+Google takes uploads from GitHub only for an app that already has one.
+
+1. **Create app**: name Spinit, default language **English (United States)** (the notes from GitHub are sent as `en-US`), Game, Free.
+2. Run the workflow with "Nowhere, only build the files", and download `spinit.aab`.
+3. **Testing, Internal testing, Create new release**: accept Play App Signing, upload `spinit.aab`, and roll it
+   out. Add your own email to the testers and open the link on your phone.
+4. From then on use the workflow. Until Google has published the app once it may only take a
+   **draft**: then finish the release in Play Console.
+
+### 5. What Google asks about the app
+
+Play Console, **Policy and programs, App content** (check the answers yourself: they are your statements):
+
+| Question | Answer |
+| --- | --- |
+| Privacy policy | `https://spinit.komnlabs.com/privacy` |
+| Ads | No |
+| App access | Everything is open: no account or password |
+| Target age | 13–15, 16–17 and 18 and over. Not younger: online play is from 13 |
+| Content rating | A board game with play money. Players talk to each other by text and voice, and can be blocked and reported. No real money and no prizes |
+| Data safety: collected | Player name; messages in the app; voice messages; actions in the game. All are needed to play online, for the game to work. Encrypted on the way: yes |
+| Data safety: shared | No. (The other players get what a player sends them, and Cloudflare and Discord work for us; Google counts neither as sharing) |
+| Data safety: deleting | Yes, on request, by email. Rooms are deleted when they close |
+| Government, financial or health app, news | No |
+
+The store page also needs a 512 × 512 icon, a 1024 × 500 picture, at least two phone screenshots, and a short and a full description.
+
+**A personal developer account made after 13 November 2023** can't publish to everyone at once: Google
+first wants a closed test with at least 12 testers for 14 days in a row. Then it lets you apply for production.
+
+## If Google Play refuses it
+
+| Message | What to do |
+| --- | --- |
+| `Package not found` | The first upload by hand isn't done (step 4) |
+| `The caller does not have permission` | The service account isn't invited, or lacks a permission (step 3). New permissions can take some hours |
+| `Google Play Android Developer API has not been used` | Enable it (step 3.1) |
+| `Only releases with status draft may be created on draft app` | Run again with "Save as a draft", then roll it out in Play Console |
+| `Version code … has already been used` | Start a new run instead of running an old one again |
+| `Precondition check failed` for Production | Send one to Internal testing first; and is production access granted? |
+| The bundle is signed with the wrong key | The secret isn't the key of the first upload. Lost it? Play Console, App integrity, Request upload key reset |
 
 ## What differs in the app
 
@@ -69,11 +146,12 @@ from `/app/game.zip` on the website and opens them (`UpdateScreen.tsx`, `update.
 - If the new files don't start, the plugin goes back to the ones before. The app tries by itself once
   for each version, then shows "Try again".
 - Only web files are updated this way. A change in `client/android/`, or a new Capacitor
-  plugin, needs a new APK.
+  plugin, needs a new release on Google Play.
+- Google Play lets an app fetch JavaScript that runs in a web view, as this does, but not native code. Keep it to the same game.
 
 ## Not done yet
 
-- An invite link opening the app instead of the browser: needs the signing key's fingerprint on the website.
+- An invite link opening the app instead of the browser: needs the fingerprint of Google's signing key (Play Console, App integrity) on the website.
 - Notifications: a web view has no Web Push (13.9), so the app needs Firebase and its keys.
-- For the Play Store: the final name and icon, an AAB (`bundleRelease`), a privacy policy, terms of use,
-  and a way to report and block players.
+- For the Play Store: a final icon (now a plain die), the store page's pictures and words, and someone with legal
+  knowledge reading the privacy policy and terms.

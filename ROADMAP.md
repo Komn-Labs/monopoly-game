@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 24 December 2026.* **86 of 123 steps done.**
+*Updated 26 December 2026.* **88 of 125 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -226,6 +226,8 @@ How we get from today's board demo to a finished online multiplayer game.
   **8.8** done (24 December 2026): a loading page fetches the game's pictures before
   the first page opens, and the browser keeps them; the walking pieces' big sheets come
   in the background, this game's characters first.
+  **8.10** done (25 December 2026): a player can block another (for themselves only) and
+  report a message or a player, which reaches the team's Discord channel.
 - 🎸 **Phase 10, Theme boards**: started, 0 of 8. A game has a theme now: the
   host picks it in the waiting room (or the players on the setup screen), and
   the board, pieces, houses and cards change for everyone. There is one now,
@@ -244,7 +246,7 @@ How we get from today's board demo to a finished online multiplayer game.
   shows the picked theme's board in 3D, with the players' characters standing under it
   and moving at random. **Next: the rest of 11.7
   (message pages and the one-screen setup page).**
-- 🚀 **Phase 9, Launch**: 4 of 7. **9.1** and **9.2** done early (before Phase
+- 🚀 **Phase 9, Launch**: 5 of 8. **9.1** and **9.2** done early (before Phase
   8): the page on Cloudflare Pages, the server on Render. **9.6** (added 24
   December 2026) done: the page and the server are one Cloudflare Worker, with
   the rooms in a Durable Object and plain WebSockets in place of Socket.IO
@@ -1948,6 +1950,8 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     passes.
 - [ ] **8.1 Name and branding**
   - Build: final game name, logo, colours and board theme; replace "Board Game".
+  - So far (26 December 2026): the name is **Spinit**, from one place (`client/src/name.ts`).
+    Left: the logo and the icon.
   - Achieve: our own look, nothing copied from other games.
 - [x] **8.2 Animations**
   - Build: money changes, buying, cards, building.
@@ -2081,6 +2085,14 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     in the call after a lost network and after a server restart. Still to do on the
     live site, once the relay's key is there: a call in a public room, and one
     between a phone on mobile data and a computer.
+- [x] **8.10 Block and report a player** · S (#221) *(added 25 December 2026, at the owner's request)*
+  - Build: anyone can stop seeing and hearing another player, and report a message or
+    a player to the team, with a reason. Google Play asks for both.
+  - How: SPEC.md Part 2, C4. `client/src/game/blocked.ts`, `dialogs/SafetyDialog.tsx`,
+    `chat:report` and `server/src/reports.ts` (a Discord webhook).
+  - Achieve: ✓ in two real browsers, a computer and a phone, a blocked player's
+    messages and voice are gone for the one who blocked them only; ✓ `check:worker`:
+    a report arrives with what was said.
 
 **Phase done when:**
 - [ ] People who try it understand the game without explanation.
@@ -2168,6 +2180,14 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     run check:online` does it in a real browser during a game.
   - Next (proposed): measure how many rooms 128 MB holds. Coming back after closing
     the tab would need the seat's token kept longer in the browser.
+- [x] **9.8 Privacy policy and terms of use** · S (#222) *(added 26 December 2026)*
+  - Build: both pages, linked from the home page, and accepting the terms before a
+    player's first online game.
+  - How: SPEC.md Part 2, C5. `client/src/screens/LegalText.tsx` (the words),
+    `TermsDialog.tsx`, `game/terms.ts`.
+  - Achieve: ✓ both open by their address, with no server, on a computer and a phone;
+    ✓ `check:online`: no room before the terms are accepted, and nobody is asked twice.
+    Before the launch: someone with legal knowledge reads them.
 
 **Phase done when:**
 - [ ] 🚀 Anyone with the link can play a full game online.
@@ -2606,8 +2626,8 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - Build: a manifest and icons, a service worker (opens at once; a game on
     one phone plays without a connection), an Update bar for new versions,
     and Install in the menu (Android's prompt; how-to on an iPhone).
-  - How: `client/public/`, `client/src/app/`; the app's name from one place,
-    "Board Game" until the owner chooses one.
+  - How: `client/public/`, `client/src/app/`; the app's name from one place
+    (`client/src/name.ts`).
   - Achieve: Chrome finds it installable; offline, a game on one phone plays;
     installed on a real Android phone and iPhone.
 - [ ] **13.9 Notifications** · M (#179)
@@ -2621,10 +2641,12 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     installed iPhone get all four.
 - [ ] **13.11 The Android app** · M *(added 25 December 2026, before Part A was done, at the owner's request)*
   - Build: the game packed inside an Android app with Capacitor. Games with bots need no
-    internet; online rooms use the same server as the website. An APK built on GitHub.
+    internet; online rooms use the same server as the website. Built on GitHub, which
+    sends it to Google Play only when someone runs the workflow by hand.
   - How: [docs/ANDROID.md](docs/ANDROID.md); `client/android/`, `client/src/app/`, `.github/workflows/android.yml`.
   - Achieve: on a real Android phone, a game with bots plays in flight mode and an online game plays
-    against the website. (Built; still to be tried on a phone.)
+    against the website; a version from the workflow reaches a phone through Google Play's
+    Internal testing. (Built; left: an online game on a real phone, and the first upload.)
 - [ ] **13.10 Checks and playtest** · S (#180)
   - Build: `check:pr` and CI play on a small phone, sideways, a tablet and the
     phone online join; four people play a whole online game on real phones.

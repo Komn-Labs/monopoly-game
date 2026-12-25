@@ -18,6 +18,7 @@ describe("the phone's Back button", () => {
     expect(backStep("local", { window: false, online: true })).toBe("home");
     expect(backStep("local", { window: false, online: false })).toBe("home");
     expect(backStep("room", { window: false, online: false })).toBe("home");
+    for (const page of ["privacy", "terms"] as const) expect(backStep(page, { window: false, online: false })).toBe("home");
     expect(backStep("home", { window: false, online: false })).toBe("leaveApp");
   });
 });

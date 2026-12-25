@@ -210,8 +210,8 @@ Update" bar instead of an error (it works with the server's version check).
 **Install** in the menu: Chrome's own prompt on Android; on an iPhone, a sheet
 that shows how (Share, then Add to Home Screen). Opened from the home screen
 there is no browser bar, so the game's own Back must be enough everywhere.
-The app's name comes from one place: the game has no final name yet, so it
-says "Board Game" until the owner chooses one. Files: `client/public/`
+The app's name comes from one place: `GAME_NAME` in
+`client/src/name.ts`. Files: `client/public/`
 (manifest, icons), `client/vite.config.ts`, a new `client/src/app/`
 (service worker, install, update). Check: Chrome's installability check passes
 in the browser check; with the network off, a game on one phone loads and plays.

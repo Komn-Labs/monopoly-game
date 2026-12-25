@@ -13,6 +13,9 @@ const lobby: OnlineLobby = {
   status: "lobby",
   connected: true,
   comingBack: false,
+  resumable: null,
+  resume: async () => {},
+  forgetResumable: () => {},
   error: null,
   problem: null,
   server: "connected",
@@ -47,6 +50,25 @@ describe("HomeView", () => {
     for (const text of ["Play", "Create a room", "Join", "Watch"]) expect(offline.find((b) => b.text === text)!.disabled).toBe(true);
   });
 
+  it("offline, says so at once at the top of the form (once), keeps the buttons waiting, and the one-screen link stays", () => {
+    const html = home({ lobby: { ...lobby, connected: false, server: "offline" } });
+    expect(html.match(/You&#x27;re offline\./g)).toHaveLength(1);
+    // Before the name box, so a phone shows it without scrolling.
+    expect(html.indexOf("You&#x27;re offline.")).toBeLessThan(html.indexOf("Your name"));
+    expect(html).not.toContain("waking up");
+    expect(html).not.toContain("Looking for rooms");
+    expect(html).not.toContain("No public rooms right now");
+    for (const text of ["Play", "Create a room", "Join", "Watch"]) expect(buttons(html).find((b) => b.text === text)!.disabled).toBe(true);
+    // The note and the corner both lead to the one-screen game.
+    expect(html.match(/href="\/local"/g)).toHaveLength(2);
+  });
+
+  it("while the server only wakes (the device is online), still says it is waking up", () => {
+    const html = home({ lobby: { ...lobby, connected: false, server: "waking" } });
+    expect(html).toContain("Waking up the game server");
+    expect(html).not.toContain("offline");
+  });
+
   it("has the rooms in the same dialog as Play, and a background screen readers skip", () => {
     const html = home({ list: list([open]) });
     const dialog = html.slice(html.indexOf('class="home__dialog"'), html.indexOf('href="/local"'));
@@ -54,7 +76,7 @@ describe("HomeView", () => {
     expect(dialog).toContain("Public rooms");
     expect(dialog).toContain("ABCD");
     expect(html).toContain('<div class="night" aria-hidden="true">');
-    expect(html).toContain('<h1 aria-label="Board Game">');
+    expect(html).toContain('<h1 aria-label="Spinit">Spin<span class="home__failing">i</span>t</h1>');
   });
 
   it("starts on a new private room for 4, with the form for a code out of reach", () => {
@@ -289,3 +311,29 @@ describe("the lobby pages have no board (it comes with the game)", () => {
     expect(renderToStaticMarkup(<OutdatedScreen />)).not.toMatch(/class="[^"]*\bboard\b/);
   });
 });
+
+describe("HomeView: a seat from a closed tab", () => {
+  const seat = { code: "KXBWQZ", name: "Ann", started: true };
+  it("offers to go back to the game, naming the room and the player", () => {
+    const html = home({ lobby: { ...lobby, resumable: seat } });
+    expect(html).toContain("Your game is still going.");
+    expect(html).toContain("You were Ann in room");
+    expect(html).toContain("KXBWQZ");
+    expect(buttons(html).map((b) => b.text)).toEqual(expect.arrayContaining(["Go back to your game", "No thanks"]));
+  });
+
+  it("says a room that hasn't started is waiting", () => {
+    expect(home({ lobby: { ...lobby, resumable: { ...seat, started: false } } })).toContain("Your room is still waiting.");
+  });
+
+  it("offers nothing when there is no seat, or while the tab is already getting back to one", () => {
+    expect(home()).not.toContain("Go back to your game");
+    expect(home({ lobby: { ...lobby, resumable: seat, comingBack: true } })).not.toContain("Go back to your game");
+  });
+
+  it("can't be pressed without a connection", () => {
+    const html = home({ lobby: { ...lobby, resumable: seat, connected: false } });
+    expect(buttons(html).find((b) => b.text === "Go back to your game")?.disabled).toBe(true);
+  });
+});
+

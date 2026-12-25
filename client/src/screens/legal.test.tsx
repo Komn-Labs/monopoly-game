@@ -1,0 +1,44 @@
+/** The privacy policy, the terms, and the window that asks to accept them. */
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { CHAT_HISTORY, REPORT_REASONS } from "@game/shared";
+import { MIN_AGE } from "../game/terms.js";
+import { LegalPage } from "./LegalPage.js";
+import { CONTACT, WHO } from "./LegalText.js";
+import { TermsDialog } from "./TermsDialog.js";
+
+const page = (name: "privacy" | "terms") => renderToStaticMarkup(<LegalPage name={name} />);
+
+describe("the pages to read", () => {
+  it("each say what they are, who runs the game, how to reach them and since when, with the way back and to the other", () => {
+    for (const [name, title] of [["privacy", "Privacy policy"], ["terms", "Terms of use"]] as const) {
+      const html = page(name);
+      expect(html).toContain(`<h1>${title}</h1>`);
+      for (const part of [WHO, `mailto:${CONTACT}`, "Last changed:", 'href="/"', 'href="/privacy"', 'href="/terms"']) expect(html).toContain(part);
+    }
+  });
+
+  it("the policy gives the numbers the game really uses", () => {
+    expect(page("privacy")).toContain(`latest ${CHAT_HISTORY},`);
+    expect(page("privacy")).toContain(`under ${MIN_AGE}`);
+  });
+
+  it("the terms name the report for a child in danger as the chat does", () => {
+    expect(page("terms")).toContain(REPORT_REASONS.child);
+    expect(page("terms")).toMatch(/sexual abuse or exploitation of children/);
+  });
+});
+
+describe("accepting the terms before playing online", () => {
+  it("needs the box ticked, which it never is by itself, and leaves a way out", () => {
+    const html = renderToStaticMarkup(<TermsDialog onAnswer={() => {}} />);
+    expect(html).toContain(`I am ${MIN_AGE} or older`);
+    expect(html).not.toContain("checked");
+    expect(html).toMatch(/<button type="submit"[^>]*disabled=""/);
+    expect(html).toContain("Not now");
+  });
+
+  it("opens either text inside it", () => {
+    expect(renderToStaticMarkup(<TermsDialog onAnswer={() => {}} reading="privacy" />)).toContain("In short");
+  });
+});

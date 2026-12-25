@@ -450,6 +450,62 @@ messages stay for everyone else.
   call of four with everything through the relay is roughly 0.3 GB an hour.
   Removing the key from the Worker turns the relay off.
 
+## C4. Blocking and reporting (built 25 December 2026, step 8.10)
+
+In public rooms strangers write and talk to each other, and Google Play asks for
+both of these in the app. They are in the chat: the flag on another person's
+message, and **Block or report a player** under the box to write in. Watchers have
+them too. Bots can't be blocked or reported.
+
+- **Blocking is only for the one who blocks.** Their browser no longer shows the
+  player's messages, written or spoken, and no longer plays their voice in the live
+  chat. The server isn't told, and nobody else is. It can be undone, and it is kept
+  in the browser for a reload (`client/src/game/blocked.ts`). There are no accounts:
+  a player is known by their seat, so someone who leaves a room before the start and
+  joins again is a new player.
+- **A report goes to the people who run the game**, as a message in their private
+  Discord channel through a webhook (`server/src/reports.ts`, the Worker's secret
+  `REPORT_WEBHOOK_URL`). The player hears that it was sent only once Discord has it.
+- **What is in it:** the reason, both names, the room's code, and the reported
+  player's last 10 written messages, with a mark on the reported one. The window says
+  so before it is sent. The messages come from the server's own chat, so nobody can
+  make up what another said. A voice message is only named: its sound isn't sent.
+- **What is kept:** nothing on our server or in its logs. Discord keeps the message
+  until someone deletes it: **delete a report when it is dealt with, and after 30
+  days at the latest.**
+- **Limits:** three at once from one connection, then one a minute; 20 a minute for
+  the whole game, so that a program can't fill the channel.
+- **Not built:** removing or banning a player from the outside (that needs the admin
+  page, Phase 14, and some way to know a player again).
+
+## C5. Privacy policy and terms of use (built 26 December 2026, step 9.8)
+
+`/privacy` and `/terms` say in plain words what the game does with players' data,
+and its rules. Google Play asks for both, and for the terms to be accepted before
+players can write to each other. Links stand at the foot of the home and invite pages.
+
+- **Who:** Komn Labs, Sri Lanka, support@komnlabs.com. **Youngest age online:** 13.
+- **Accepting:** asked once in each browser, before a player's first online game
+  (Play, Create a room, Join, Go back to your game). The box is never ticked by
+  itself. Watching and a game on one screen don't ask. There are no accounts, so
+  only the browser knows it (`client/src/game/terms.ts`); a new `TERMS_VERSION`
+  asks everyone again.
+- **The texts must stay true** (`client/src/screens/LegalText.tsx`). What they
+  rest on, so change them together:
+
+  | What | Kept | Where |
+  | --- | --- | --- |
+  | Names, seats, moves, the last 50 written messages | Until the room closes: its last player leaves, or 10 minutes with nobody connected | C, "What the server keeps" |
+  | The same, after the room closed | Up to 30 days in Cloudflare's own restore history of a Durable Object, which can't be turned off | Cloudflare's documentation |
+  | The last 10 voice messages | In memory only | C |
+  | The live chat | Never; a private room can connect browsers directly | C3 |
+  | Internet address, browser type | Cloudflare's logs for the Worker, 7 days at most | `observability` in `wrangler.jsonc` |
+  | Reports | In Discord, 30 days at most: the team deletes them by hand | C4 |
+  | Player name, sound, vibration, saved game, seat, blocked players, terms, best score | In the browser | `localStorage`, `sessionStorage` |
+
+  The admin dashboard (Phase 14) counts visits and countries: it changes the policy.
+- **Not done:** someone with legal knowledge has not read them yet.
+
 ## D. Hosting (decided 24 December 2026; before that Cloudflare Pages and Render, issue #63)
 
 **The page and the server are one Cloudflare Worker**, on the free plan, at one
@@ -459,7 +515,7 @@ address (https://spinit.komnlabs.com):
 | --- | --- |
 | `/socket` | The Worker passes the live connection (a WebSocket) to the game server, one Durable Object |
 | `/health` | The Worker: `{ ok, version }` |
-| anything else | The page's files, without running the Worker. An address that isn't a file (`/room/CODE`) gets the page from the Worker, but a missing `/assets/` file is a 404 |
+| anything else | The page's files, without running the Worker. An address that isn't a file (`/room/CODE`, `/privacy`) gets the page from the Worker, but a missing `/assets/` file is a 404 |
 
 A **Durable Object** is a small server with memory of its own. There is one for
 the whole game (`GameServerObject`, `server/src/worker.ts`), and it holds every

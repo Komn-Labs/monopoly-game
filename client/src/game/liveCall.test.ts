@@ -129,6 +129,28 @@ describe("the live chat", () => {
     expect(offers).toEqual(["Ben 1", "Cal 1", "Cal 2"]);
   });
 
+  it("doesn't play a blocked player's voice, before or after it arrives, and plays it again once unblocked", async () => {
+    const { player } = setUp();
+    const [ann, ben, cal] = [player("Ann"), player("Ben"), player("Cal")];
+    ann.call.setBlocked(new Set(["Ben"]));
+    for (const one of [ann, ben, cal]) {
+      await one.call.join();
+      await settle();
+    }
+    // Only Ann hears less, and she still talks to both.
+    expect([ann, ben, cal].map((one) => one.playing.size)).toEqual([1, 2, 2]);
+    expect(ann.open()).toHaveLength(2);
+    ann.open().forEach((wire) => (wire.level = 1));
+    await settle();
+    expect(ann.call.view().people.map(({ name, blocked, speaking }) => [name, blocked, speaking])).toEqual([["Ann", false, false], ["Ben", true, false], ["Cal", false, true]]);
+    ann.call.setBlocked(new Set(["Ben", "Cal"]));
+    expect(ann.playing.size).toBe(0);
+    ann.call.setBlocked(new Set());
+    expect(ann.playing.size).toBe(2);
+    ann.call.leave();
+    expect(ann.playing.size).toBe(0);
+  });
+
   it("keeps ways to the other that come before the description", async () => {
     const { player } = setUp();
     const ann = player("Ann");

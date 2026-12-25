@@ -6,12 +6,13 @@
  * page's own connection. The tests in server/ cover the game server itself, in
  * memory; this covers what only the real thing shows: which addresses give the
  * page and which the server, the game version in both, old pages and other
- * websites refused, a voice message whole at the other end, and rooms and a
+ * websites refused, a voice message whole at the other end, a report passed on, and rooms and a
  * game still there after the server restarts, or brought back by a browser when
  * they weren't saved.
  * Exits with 1 if anything is wrong.
  */
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Connection } from "../client/src/connection.js";
@@ -25,6 +26,16 @@ const PORT = 5177;
 const site = `http://127.0.0.1:${PORT}`;
 /** What a browser sends for an address typed in it; Cloudflare answers those with the page unless the Worker comes first. */
 const AS_A_BROWSER = { Accept: "text/html", "Sec-Fetch-Mode": "navigate" };
+/** Stands in for Discord: what players' reports arrive as. */
+const reports: Array<{ path: string; body: string }> = [];
+const discord = createServer((request, response) => {
+  let body = "";
+  request.on("data", (part) => (body += part));
+  request.on("end", () => {
+    reports.push({ path: request.url!, body });
+    response.end("{}");
+  });
+});
 const problems: string[] = [];
 const connections: Connection[] = [];
 
@@ -66,7 +77,9 @@ const upgradeFrom = async (origin: string): Promise<number> => {
 async function main(): Promise<void> {
   console.log("Building the game and starting it…");
   await buildGame(root, scratch);
-  let game = await startGame(root, scratch, PORT);
+  await new Promise<void>((listening) => discord.listen(PORT + 2000, "127.0.0.1", listening));
+  const vars = { REPORT_WEBHOOK_URL: `http://127.0.0.1:${PORT + 2000}/hook` };
+  let game = await startGame(root, scratch, PORT, vars);
   const version = gameVersion();
 
   const health = (await (await fetch(`${site}/health`, { headers: AS_A_BROWSER })).json()) as { ok: boolean; version: string };
@@ -104,6 +117,10 @@ async function main(): Promise<void> {
   const got = (await heard).voice?.audio;
   check("the largest voice message arrives whole", got instanceof ArrayBuffer && Buffer.from(got).equals(Buffer.from(audio)));
 
+  accepted(await ana.emitWithAck("chat:send", { text: "something rude" }));
+  accepted(await ben.emitWithAck("chat:report", { playerId: created.seatId, reason: "bullying", messageId: 2 }));
+  check("a report reaches the team's channel", reports.length === 1 && reports[0]!.path === "/hook?wait=true" && /something rude/.test(reports[0]!.body), reports);
+
   const start = new Promise<GameStart>((done) => ben.once("game:started", done));
   const moves: Move[] = [];
   ben.on("game:move", (move) => moves.push(move));
@@ -120,7 +137,7 @@ async function main(): Promise<void> {
     stop(game);
     await waitFor("the connections to drop", async () => ![ana, ben, cy].some((one) => one.connected));
     between();
-    game = await startGame(root, scratch, PORT);
+    game = await startGame(root, scratch, PORT, vars);
     await waitFor("the connections to return by themselves", async () => [ana, ben, cy].every((one) => one.connected));
   };
 
@@ -153,6 +170,7 @@ try {
 } finally {
   for (const connection of connections) connection.disconnect();
   stopAll();
+  discord.close();
   rmSync(scratch, { recursive: true, force: true });
 }
 

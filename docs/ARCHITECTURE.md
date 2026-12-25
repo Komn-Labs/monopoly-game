@@ -351,7 +351,7 @@ they wait), the tiles wear the theme's icons, and every card is a `PictureCard`.
 
 `client/src/route.ts` reads the address (no router library): `/` is the home
 page, `/local` the one-screen game (`/?seed=…` still opens it), `/room/CODE`
-a room's invite link. `App.tsx` opens the one-screen game for `/local` and online play
+a room's invite link, `/privacy` and `/terms` only something to read (SPEC.md Part 2, C5). `App.tsx` opens the one-screen game for `/local` and online play
 for the others; a room link without a seat there opens `screens/InviteScreen.tsx`
 (a nickname, then Join, or watch once the game has started). Online, `screens/HomeScreen.tsx` is the home page (name, quick
 play, "New room" or "I have a code", the public room list from
@@ -506,7 +506,10 @@ is a type error (`server/src/protocol.test.ts`, `client/src/protocol.test.ts`).
 
 They travel over a plain WebSocket as `shared/src/wire.ts` says. The page's end is
 `Connection` (`client/src/connection.ts`): it connects by itself, tries again
-after a drop, and sends what was written meanwhile. The server's end is the `Hub`
+after a drop, and sends what was written meanwhile. It opens only while an online page
+(home, invite, room) is on screen (`useServerConnection`, `client/src/socket.ts`) and closes
+when the last one goes: a game on one screen opens no connection, makes no tries offline and
+prints no errors. The server's end is the `Hub`
 (`server/src/hub.ts`): the open connections and which room each is in. The hub
 gets a `Line` for each connection and doesn't know what carries it: Cloudflare's
 WebSockets when live (`server/src/worker.ts`), memory in the tests
@@ -527,11 +530,32 @@ says how many the browser has, and is refused, so that the browser sends its lon
 copy (`room:restore`). `Storage` is the object's own when live (`worker.ts`), memory in
 the tests (`testing/storage.ts`).
 
+A tab keeps its seat in `sessionStorage` (each tab is its own player), which a closed
+tab loses. So each seat is also kept in `localStorage` for 10 minutes
+(`client/src/game/seatKeeper.ts`, the longest the server keeps a room nobody is
+connected to), and the home page, or the room's invite page, offers "Go back to your
+game". The player has to ask: nothing takes a seat by itself, so a tab opened for a
+second player stays a second player. A seat open in a tab is never offered in another:
+each tab holds a Web Lock for its seat, which the browser lets go of when the tab
+closes or crashes. The kept copy is the same token and moves, so it gives no more
+than the tab had: the server still checks the token (`room:rejoin`, with a limit on
+wrong guesses), the game holds no secret, and a seat taken in a second place tells the
+first (`seat:replaced`). A kept seat is forgotten when the player leaves, when the game is
+over, when the server says the seat or room is gone, and after 10 minutes. A connection lost
+while getting back changes nothing: the next one asks for the seat again.
+
 The page and the server are one Cloudflare Worker at one address (SPEC.md Part 2,
 D), so the page connects to `/socket` on its own address, which Vite forwards to
 the server in development. While not connected, `serverWait`
 (`client/src/game/problems.ts`) moves from connecting to waking up to down, by
-time alone (the free server on Render slept; this one doesn't).
+time alone (the free server on Render slept; this one doesn't), unless the
+device says it has no internet (`navigator.onLine`, read by `useOnline`): then
+it is "offline" at once, whatever the time, and the home, invite and "getting
+back to your game" pages say so (`OfflineNote`) instead of "waking up". Only an
+"offline" is believed: "online" just means some network is attached. The note
+points to "Play on one screen", which `followLink` opens inside the page, so it
+works with no internet; the count starts again, and the page connects by itself
+(`socket.ts`), when the internet is back.
 
 The loading page (`client/src/loading/`) shows those waits. `index.html` has a
 plain HTML and CSS loader for the moment before the scripts arrive; React
@@ -612,6 +636,15 @@ can close the chat and talk on. Every join gets a new `session` number; of two
 browsers the one with the higher number calls and the other answers, so they never
 call each other at once. A connection to the server that is lost ends the
 browser's calls too, and `seated` joins again: one way back for every kind of loss.
+
+### Blocking and reporting
+
+Neither is part of the game: no move, event or saved room knows of them (SPEC.md
+Part 2, C4). `useOnlineGame` leaves a blocked player's messages out of the chat it
+gives the screens, so lists, counts and dots need to know nothing of it, and tells
+`LiveCall.setBlocked`, which stops playing that voice but keeps the connection. A
+report (`chat:report`) is answered only after `server/src/reports.ts` has passed it
+on; only `worker.ts` knows the address it goes to.
 
 ## Tests
 

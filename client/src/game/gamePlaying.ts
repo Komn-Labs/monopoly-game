@@ -4,7 +4,8 @@
  * it, so the same screens play both.
  */
 import type { CallControl } from "../panels/CallBar.js";
-import type { ChatMessage, DiceRoll, GameAction, GameState, PlayerId, TurnActionType } from "@game/shared";
+import type { ChatMessage, DiceRoll, GameAction, GameState, PlayerId, ReportReason, TurnActionType } from "@game/shared";
+import type { Stranger } from "./blocked.js";
 import type { LogEntry } from "./log.js";
 import type { Message } from "./playMove.js";
 import type { Effect } from "./effects.js";
@@ -87,6 +88,18 @@ export interface ChatView {
   sendVoice: (clip: { audio: ArrayBuffer; mime: string; ms: number }) => Promise<string | null>;
   /** The room's live chat (left out in tests that don't need it). */
   call?: CallControl;
+  /** Blocking and reporting the others (left out in tests that don't need it). `messages` has none of a blocked player's. */
+  safety?: ChatSafety;
+}
+
+/** Blocking and reporting (SPEC.md Part 2, C4). */
+export interface ChatSafety {
+  /** Those this player can block or report: people, never bots. */
+  people: readonly Stranger[];
+  blocked: ReadonlySet<PlayerId>;
+  setBlocked: (id: PlayerId, blocked: boolean) => void;
+  /** Resolves to why the report couldn't be sent, or null once it has arrived. */
+  report: (report: { playerId: PlayerId; reason: ReportReason; messageId?: number }) => Promise<string | null>;
 }
 
 /** Online: whose connection is lost, and how long the server waits for them (SPEC.md Part 2, C2). */

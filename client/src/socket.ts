@@ -16,13 +16,52 @@ function openSocket(): WebSocket {
   return new WebSocket(url);
 }
 
-/** One shared connection to the game server, open as soon as the page loads. */
+/**
+ * The one shared connection to the game server. It stays closed until a page that plays online
+ * wants it (`useServerConnection`): a game on one screen needs no server, so it opens no connection,
+ * makes no tries when offline and prints no errors.
+ */
 export const socket = new Connection({ open: openSocket });
+
+/**
+ * Who wants the connection now. The first to want it opens it, and when the last stops wanting it,
+ * it closes, so pages share one connection and the one-screen game has none.
+ */
+export class Wanted {
+  private count = 0;
+  constructor(private readonly connection: Pick<Connection, "connect" | "disconnect">) {}
+
+  /** Whether anyone wants the connection. */
+  get any(): boolean {
+    return this.count > 0;
+  }
+
+  /** Wants the connection until the returned function is called (once). */
+  want(): () => void {
+    if (++this.count === 1) this.connection.connect();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      if (--this.count === 0) this.connection.disconnect();
+    };
+  }
+}
+
+export const wanted = new Wanted(socket);
+
 // Tests load this file without a page to connect from.
 if (typeof window !== "undefined" && import.meta.env.MODE !== "test") {
-  socket.connect();
   window.addEventListener("offline", () => socket.networkLost());
-  window.addEventListener("online", () => socket.connect());
+  // The internet is back: connect again, but only if a page wants the server.
+  window.addEventListener("online", () => {
+    if (wanted.any) socket.connect();
+  });
+}
+
+/** Wants the server while `online`: on the pages that play online (home, invite, room). */
+export function useServerConnection(online: boolean): void {
+  useEffect(() => (online ? wanted.want() : undefined), [online]);
 }
 
 /** Tries the server at once ("Try again"), without waiting for the next try. */

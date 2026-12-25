@@ -72,3 +72,20 @@ describe("the chat of a game with pictures", () => {
     expect(page).not.toContain("portrait");
   });
 });
+
+describe("blocking and reporting in the chat", () => {
+  const safety = { people: [{ id: "b", name: "Ben" }], blocked: new Set<string>(), setBlocked: () => {}, report: async () => null };
+  const page = (people = safety.people) => {
+    const messages = [message(1, "a", "Ana", "hi"), message(2, "b", "Ben", "hello"), message(3, "bot", "Rob", "gl")];
+    return renderToStaticMarkup(<ChatPanel chat={{ messages, me: "a", send: async () => null, sendVoice: async () => null, safety: { ...safety, people } }} colorOf={() => undefined} />);
+  };
+
+  it("is on each message of another person, not on your own or a bot's, and in one place for everyone", () => {
+    expect(page().match(/aria-label="Block or report [^"]*"/g)).toEqual(['aria-label="Block or report Ben"']);
+    expect(page()).toContain("Block or report a player");
+  });
+
+  it("is left out when nobody else is a person", () => {
+    expect(page([])).not.toContain("Block or report");
+  });
+});
