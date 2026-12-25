@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 26 December 2026.* **88 of 125 steps done.**
+*Updated 26 December 2026.* **88 of 126 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -2639,18 +2639,18 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     the seat; VAPID keys on Render.
   - Achieve: server tests with a stand-in sender; a real Android phone and an
     installed iPhone get all four.
-- [ ] **13.11 The Android app** · M *(added 25 December 2026, before Part A was done, at the owner's request)*
-  - Build: the game packed inside an Android app with Capacitor. Games with bots need no
-    internet; online rooms use the same server as the website. Built on GitHub, which
-    sends it to Google Play only when someone runs the workflow by hand.
-  - How: [docs/ANDROID.md](docs/ANDROID.md); `client/android/`, `client/src/app/`, `.github/workflows/android.yml`.
-  - Achieve: on a real Android phone, a game with bots plays in flight mode and an online game plays
-    against the website; a version from the workflow reaches a phone through Google Play's
-    Internal testing. (Built; left: an online game on a real phone, and the first upload.)
 - [ ] **13.10 Checks and playtest** · S (#180)
   - Build: `check:pr` and CI play on a small phone, sideways, a tablet and the
     phone online join; four people play a whole online game on real phones.
   - Achieve: the owner plays a whole game on a phone and signs it off.
+- [ ] **13.11 The Android app** · M *(added 25 December 2026, before Part A was done, at the owner's request)*
+  - Build: the game packed inside an Android app with Capacitor. Games with bots need no
+    internet; online rooms use the same server as the website. Built on GitHub, which
+    sends it to Google Play only when someone runs the workflow by hand.
+  - How: [docs/ANDROID.md](docs/ANDROID.md); `client/android/`, `client/src/nativeApp/`, `.github/workflows/android-*.yml`.
+  - Achieve: on a real Android phone, a game with bots plays in flight mode and an online game plays
+    against the website; a version from the workflow reaches a phone through Google Play's
+    Internal testing. (Built; left: an online game on a real phone, and the first upload.)
 
 **Phase done when:**
 - [ ] A friend opens an invite link on a phone, plays a whole game, and it

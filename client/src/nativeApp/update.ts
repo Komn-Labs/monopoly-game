@@ -7,7 +7,7 @@
  * the files before if the new ones don't start (`gameStarted` never comes).
  */
 import { CapacitorUpdater } from "@capgo/capacitor-updater";
-import { APP_SERVER } from "./packaged.js";
+import { APP_SERVER } from "./inApp.js";
 
 /** Tells the plugin that these files work. */
 export function gameStarted(): void {

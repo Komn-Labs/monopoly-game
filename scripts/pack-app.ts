@@ -1,7 +1,7 @@
 /**
  * Puts the game's files for the Android app into the website, as
  * `client/dist/app/game.zip`: the app fetches them when the rules change
- * (client/src/app/update.ts, docs/ANDROID.md). `npm run build` runs it, so
+ * (client/src/nativeApp/update.ts, docs/ANDROID.md). `npm run build` runs it, so
  * they go live with the server they belong to.
  */
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";

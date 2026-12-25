@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A multiplayer, browser-based property-trading board game (genre: dice, buying,
 rent, trading). Our own game: invent names, wording and art; never copy an
 existing game's names, cards or look. The game is called **Spinit**
-(`GAME_NAME` in `client/src/name.ts`, the one place for it). The repository and the
+(`GAME_NAME` in `client/src/name.ts`; the Android project has its own copies, which a test compares). The repository and the
 Cloudflare Worker keep their old name, and so do the browser's storage keys
 (`boardGame.…`): changing those would make a second Worker and lose saved games.
 
@@ -67,9 +67,9 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   Making every page work on phones and tablets, then an installable app, is
   Phase 13, the main target now: [docs/MOBILE.md](docs/MOBILE.md).
 - **The Android app** is this same page packed with Capacitor (`client/android/`,
-  `client/src/app/`, `npm run build:app`): the same pages, and games with bots play with no server.
+  `client/src/nativeApp/`, `npm run build:app`): the same pages, and games with bots play with no server.
   A page needing the server must still work without it there: [docs/ANDROID.md](docs/ANDROID.md).
-  Merging never releases the app: the workflow **Android app** does, run by hand.
+  Merging never releases the app: the workflow **Android release** does, run by hand.
 - The privacy policy and terms (`client/src/screens/LegalText.tsx`) say what the game
   keeps and sends. A change to that changes them too (SPEC.md Part 2, C5).
 - `shared/` has no build step: the other packages import its TypeScript source,

@@ -5,7 +5,7 @@
  * and so does each open seat.
  */
 import { useEffect, useRef, useState } from "react";
-import { APP_SERVER } from "../app/packaged.js";
+import { APP_SERVER } from "../nativeApp/inApp.js";
 import { browserCopyTools, copyText } from "../game/copyText.js";
 import { inviteLink } from "../route.js";
 import { RoomIcon } from "./RoomIcons.js";

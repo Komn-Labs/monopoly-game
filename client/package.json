@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && npm run pack:app",
-    "pack:app": "vite build --mode app --outDir dist-app --emptyOutDir && tsx ../scripts/pack-app.ts",
-    "build:app": "tsc --noEmit && vite build --mode app --outDir dist-app --emptyOutDir && cap sync android",
+    "build": "tsc --noEmit && vite build && npm run vite:app && tsx ../scripts/pack-app.ts",
+    "build:app": "tsc --noEmit && npm run vite:app && cap sync android",
+    "vite:app": "vite build --mode app --outDir dist-app --emptyOutDir",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

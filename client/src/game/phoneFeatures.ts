@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { IN_APP } from "../app/packaged.js";
+import { IN_APP } from "../nativeApp/inApp.js";
 
 /**
  * What a phone can do that a computer window can't (8.4): buzz, keep the

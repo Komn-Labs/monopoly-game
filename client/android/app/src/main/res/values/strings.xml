@@ -1,7 +1,5 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- The same as GAME_NAME in client/src/name.ts. -->
     <string name="app_name">Spinit</string>
-    <string name="title_activity_main">Spinit</string>
-    <string name="package_name">com.komnlabs.boardgame</string>
-    <string name="custom_url_scheme">com.komnlabs.boardgame</string>
 </resources>

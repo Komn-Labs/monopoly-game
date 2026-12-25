@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { DEV_VERSION, SOCKET_PATH } from "@game/shared";
-import { APP_SERVER } from "./app/packaged.js";
+import { APP_SERVER } from "./nativeApp/inApp.js";
 import { Connection } from "./connection.js";
 
 // Set by `vite build` (vite.config.ts); the dev server has none.

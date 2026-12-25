@@ -12,24 +12,31 @@ pages as the website.
 
 ## Where things are
 
-- `client/capacitor.config.json`: the app's ID and name. The ID,
-  `com.komnlabs.boardgame`, can't change once it is on Google Play; players don't see it. The name is
-  also in `client/android/app/src/main/res/values/strings.xml`.
-- `client/.env.app`: the server's address, built into the app.
-- `client/src/app/`: what differs in the app (below). `IN_APP` is false on the website.
-- `scripts/pack-app.ts`: puts the app's files into the website, for the app to update itself.
-- `client/android/`: the Android project: icon, colours, permissions, signing.
-- `server/src/worker.ts`, `APP_ORIGINS`: lets the packed page connect.
-- `.github/workflows/android.yml`: builds the app on GitHub, and sends it to Google Play when asked.
-- `scripts/make-android-key.sh`: makes the signing key.
+| Where | What |
+| --- | --- |
+| `client/src/nativeApp/` | What the page does differently in the app (below). `IN_APP` (`inApp.ts`) is false on the website |
+| `client/android/` | The Android project: ID, icon, colours, permissions, signing |
+| `client/capacitor.config.json` | Capacitor's settings: the app's ID and name |
+| `client/.env.app` | The server's address, built into the app |
+| `scripts/pack-app.ts` | Puts the app's files into the website, for the app to update itself |
+| `scripts/make-android-key.sh` | Makes the signing key, once |
+| `.github/workflows/android-test-build.yml` | A test APK for each pull request that touches the app |
+| `.github/workflows/android-release.yml` | By hand: the signed app, and sending it to Google Play |
+| `server/src/worker.ts`, `APP_ORIGINS` | Lets the packed page connect |
 
-`npm run build:app` packs the game into `client/android` (Node 24). To build the APK
+The app's ID, `com.komnlabs.boardgame`, can't change once it is on Google Play; players don't see
+it. The name and ID are written in several of these files, and `androidProject.test.ts` checks that they agree.
+
+In `client/android/`, `capacitor.build.gradle` and `capacitor.settings.gradle` are written by Capacitor
+(don't edit them), and `variables.gradle` holds the Android versions its upgrades change.
+
+`npm run build:app` packs the game into `client/android` (Node 24). To build the app
 on your own computer, then open `client/android` in Android Studio.
 
 ## From a change to players' phones
 
 1. A change is merged into `main`. The website and the server update by themselves; Google Play gets nothing.
-2. **When you want an app release:** Actions, **Android app**, **Run workflow** on `main`. Choose where it goes:
+2. **When you want an app release:** Actions, **Android release**, **Run workflow** on `main`. Choose where it goes:
 
    | Where to send it | Who gets it |
    | --- | --- |
@@ -40,8 +47,8 @@ on your own computer, then open `client/android` in Android Studio.
 
 3. **Release it** sends it out. **Save as a draft** waits in Play Console until you press the button there.
 
-The run tests the project first, signs the app and gives it the next number by itself
-(`1.0.<run number>`). It refuses to send anything but `main`.
+The run needs the key (Set up once), tests the project, signs the app and gives it the next number by itself
+(`1.0.<run number>`). It releases only `main`.
 
 **Try a version in Internal testing before Production.** To give everyone exactly the version you tried,
 use **Promote release** in Play Console instead of a new run.
@@ -50,7 +57,7 @@ use **Promote release** in Play Console instead of a new run.
 change (below). Make a release when `client/android/` or a Capacitor plugin changed, when
 the pages changed in a way app players should see, and now and then, so that new players start with a recent game.
 
-A pull request that touches the app builds a test `spinit.apk` by itself. Each test APK has a new
+A pull request that touches the app builds `spinit-test.apk` by itself (Artifacts, in the run **Android test build**). Each test APK has a new
 key, so uninstall the app before installing another. An app from Google Play is signed by Google, so
 it doesn't update one installed from a file, or the other way round.
 

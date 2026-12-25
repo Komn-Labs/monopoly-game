@@ -1,13 +1,7 @@
 apply plugin: 'com.android.application'
+apply from: 'capacitor.build.gradle'
 
-def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
-def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
-def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
-def junitVersion = rootProject.ext.junitVersion
-def androidxJunitVersion = rootProject.ext.androidxJunitVersion
-def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
-
-// The signing key (docs/ANDROID.md): given by the build on GitHub, never kept in the repository.
+// Given by the release build on GitHub, never kept in the repository (docs/ANDROID.md).
 def keystorePath = System.getenv("ANDROID_KEYSTORE_FILE")
 
 android {
@@ -16,22 +10,17 @@ android {
     defaultConfig {
         applicationId "com.komnlabs.boardgame"
         minSdkVersion rootProject.ext.minSdkVersion
-        // Android only updates to a higher number: the build on GitHub counts up.
+        targetSdk = rootProject.ext.targetSdkVersion
+        // Google Play and phones only take a higher number than the last: the release build counts up.
         versionCode((System.getenv("ANDROID_VERSION_CODE") ?: "1").toInteger())
         versionName(System.getenv("ANDROID_VERSION_NAME") ?: "1.0.0")
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        aaptOptions {
-             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
-             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
-            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
-        }
     }
     signingConfigs {
         release {
             if (keystorePath) {
                 storeFile file(keystorePath)
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyAlias "spinit"
                 keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
             }
         }
@@ -46,23 +35,7 @@ android {
 }
 
 dependencies {
-    implementation fileTree(include: ['*.jar'], dir: 'libs')
-    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
-    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
-    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation "androidx.appcompat:appcompat:${rootProject.ext.androidxAppCompatVersion}"
+    implementation "androidx.core:core-splashscreen:${rootProject.ext.coreSplashScreenVersion}"
     implementation project(':capacitor-android')
-    testImplementation "junit:junit:$junitVersion"
-    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
-    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
-}
-
-apply from: 'capacitor.build.gradle'
-
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }

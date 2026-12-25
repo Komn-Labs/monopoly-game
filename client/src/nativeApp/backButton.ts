@@ -7,7 +7,6 @@
  *   - from any other page it goes to the home page (a game on one screen is
  *     saved, and "Play on one screen" goes on with it);
  *   - from the home page it leaves the app, as Back does in other apps.
- * The app loads this (main.tsx); the website never does.
  */
 import { App } from "@capacitor/app";
 import { HOME, parseRoute, type Route } from "../route.js";
