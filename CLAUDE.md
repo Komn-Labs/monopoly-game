@@ -4,8 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A multiplayer, browser-based property-trading board game (genre: dice, buying,
 rent, trading). Our own game: invent names, wording and art; never copy an
-existing game's names, cards or look. The final game name isn't chosen yet
-("Board Game" is a placeholder).
+existing game's names, cards or look. The game is called **Spinit**
+(`GAME_NAME` in `client/src/name.ts`, the one place for it). The repository and the
+Cloudflare Worker keep their old name, and so do the browser's storage keys
+(`boardGame.…`): changing those would make a second Worker and lose saved games.
 
 ## Read first
 

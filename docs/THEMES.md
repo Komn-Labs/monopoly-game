@@ -36,7 +36,7 @@ every board.
 
 | Part | General | Last Encore |
 | --- | --- | --- |
-| Title | Board Game (until 8.1) | Last Encore |
+| Title | Spinit | Last Encore |
 | Tile names | today's | section 4 |
 | Card decks and texts | Surprise, Treasure | Backstage Pass, Merch Crate (section 5) |
 | Words | house, hotel, Jail | amp stack, main stage, Security Room |

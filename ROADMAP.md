@@ -1949,6 +1949,8 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     passes.
 - [ ] **8.1 Name and branding**
   - Build: final game name, logo, colours and board theme; replace "Board Game".
+  - So far (26 December 2026): the name is **Spinit**, from one place (`client/src/name.ts`).
+    Left: the logo and the icon.
   - Achieve: our own look, nothing copied from other games.
 - [x] **8.2 Animations**
   - Build: money changes, buying, cards, building.
@@ -2623,8 +2625,8 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - Build: a manifest and icons, a service worker (opens at once; a game on
     one phone plays without a connection), an Update bar for new versions,
     and Install in the menu (Android's prompt; how-to on an iPhone).
-  - How: `client/public/`, `client/src/app/`; the app's name from one place,
-    "Board Game" until the owner chooses one.
+  - How: `client/public/`, `client/src/app/`; the app's name from one place
+    (`client/src/name.ts`).
   - Achieve: Chrome finds it installable; offline, a game on one phone plays;
     installed on a real Android phone and iPhone.
 - [ ] **13.9 Notifications** · M (#179)

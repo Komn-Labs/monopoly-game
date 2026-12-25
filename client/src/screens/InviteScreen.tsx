@@ -14,6 +14,7 @@ import { ConnectivityNote, ServerNote } from "./ErrorScreens.js";
 import { NightStreet } from "./NightStreet.js";
 import { LegalLinks } from "./LegalPage.js";
 import { ResumeOffer } from "./ResumeOffer.js";
+import { GAME_NAME } from "../name.js";
 
 export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string }) {
   const [name, setName] = useNickname();
@@ -34,7 +35,7 @@ export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string
     <main className="front front--night">
       <NightStreet />
       <header className="home__title">
-        <p className="brand">Board Game</p>
+        <p className="brand">{GAME_NAME}</p>
         <h1>Come and play</h1>
         <p>
           You're invited to room <strong className="room-code">{code}</strong>.

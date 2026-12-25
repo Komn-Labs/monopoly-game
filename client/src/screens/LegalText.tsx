@@ -7,6 +7,7 @@
 import type { ReactNode } from "react";
 import { CHAT_HISTORY, REPORT_MESSAGES, VOICE_HISTORY } from "@game/shared";
 import { MIN_AGE } from "../game/terms.js";
+import { GAME_NAME } from "../name.js";
 
 export type LegalTextName = "privacy" | "terms";
 
@@ -25,7 +26,7 @@ function Privacy() {
   return (
     <>
       <p>
-        This is the privacy policy of the board game at {SITE} and its app. The game is made and run by {WHO}, {COUNTRY} (“we”). Questions, or a
+        This is the privacy policy of {GAME_NAME}, the board game at {SITE}, and its app. It is made and run by {WHO}, {COUNTRY} (“we”). Questions, or a
         request about your data: <Mail />.
       </p>
 
@@ -130,7 +131,7 @@ function Terms() {
   return (
     <>
       <p>
-        These are the rules for using the board game at {SITE} and its app. The game is made and run by {WHO}, {COUNTRY} (“we”). By playing online
+        These are the rules for using {GAME_NAME}, the board game at {SITE}, and its app. It is made and run by {WHO}, {COUNTRY} (“we”). By playing online
         you accept them. If you don’t, please don’t play online.
       </p>
 
