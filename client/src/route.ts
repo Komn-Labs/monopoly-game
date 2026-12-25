@@ -54,6 +54,21 @@ export function goTo(path: string, { replace = false }: { replace?: boolean } = 
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
+/**
+ * A click on a link to another page of this app: go there without loading the
+ * page, so it works with no internet (the page and its pictures are here
+ * already). A click that means something else (a new tab, a new window) keeps
+ * its usual meaning.
+ */
+export function followLink(
+  event: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; preventDefault: () => void },
+  path: string,
+): void {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  goTo(path);
+}
+
 const readRoute = (): Route => parseRoute(window.location.pathname, window.location.search);
 
 /** The current route; it changes with the Back and Forward buttons and with `goTo`. */

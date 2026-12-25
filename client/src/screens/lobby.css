@@ -321,6 +321,49 @@
   font-size: 0.9375rem;
 }
 
+/*
+ * The connection notes (ErrorScreens.tsx): a banner with a small picture, so it
+ * reads as a status and not as a stray paragraph. Neutral, not red: being
+ * offline is not an error. They top the home and invite forms and stand on the
+ * loading page, so nothing here may depend on the page they are in.
+ */
+.connectivity-note {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 36rem;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--note-edge);
+  background: var(--note-fill);
+  color: var(--ink, #f6efe2);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.connectivity-note--offline {
+  --note-edge: rgb(240 190 100 / 0.55);
+  --note-fill: rgb(240 190 100 / 0.14);
+}
+
+.connectivity-note--online {
+  --note-edge: rgb(90 210 140 / 0.55);
+  --note-fill: rgb(90 210 140 / 0.14);
+}
+
+.connectivity-note__icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.connectivity-note a {
+  color: inherit;
+  font-weight: 700;
+  text-underline-offset: 2px;
+}
+
 /* The public rooms (where they stand is in night.css). */
 .home__list {
   min-width: 0;

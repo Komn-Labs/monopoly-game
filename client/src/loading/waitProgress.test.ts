@@ -1,13 +1,13 @@
 /** The progress of a wait, its steps and its words; and the tips. */
 import { describe, expect, it } from "vitest";
 import { AUCTION_MS, JAIL_FINE, LAND_ON_START_BONUS, MAX_DOUBLES, PASS_START_BONUS, THEMES } from "@game/shared";
-import type { ServerWait } from "../game/problems.js";
+import type { PanelWait } from "../game/problems.js";
 import { LOADING_TIPS, TIP_MS, tipAt } from "./loadingTips.js";
 import { USUAL_WAKE_MS, currentStep, waitProgress, waitSteps, waitTimeNote } from "./waitProgress.js";
 
 describe("the progress of a wait", () => {
   const timeline = Array.from({ length: 241 }, (_, i) => i * 500); // two minutes
-  const stage = (ms: number): ServerWait => (ms < 3000 ? "connecting" : "waking");
+  const stage = (ms: number): PanelWait => (ms < 3000 ? "connecting" : "waking");
 
   it("keeps moving and never goes back while the server wakes", () => {
     const shares = timeline.map((ms) => waitProgress(stage(ms), "server", ms));

@@ -47,6 +47,25 @@ describe("HomeView", () => {
     for (const text of ["Play", "Create a room", "Join", "Watch"]) expect(offline.find((b) => b.text === text)!.disabled).toBe(true);
   });
 
+  it("offline, says so at once at the top of the form (once), keeps the buttons waiting, and the one-screen link stays", () => {
+    const html = home({ lobby: { ...lobby, connected: false, server: "offline" } });
+    expect(html.match(/You&#x27;re offline\./g)).toHaveLength(1);
+    // Before the name box, so a phone shows it without scrolling.
+    expect(html.indexOf("You&#x27;re offline.")).toBeLessThan(html.indexOf("Your name"));
+    expect(html).not.toContain("waking up");
+    expect(html).not.toContain("Looking for rooms");
+    expect(html).not.toContain("No public rooms right now");
+    for (const text of ["Play", "Create a room", "Join", "Watch"]) expect(buttons(html).find((b) => b.text === text)!.disabled).toBe(true);
+    // The note and the corner both lead to the one-screen game.
+    expect(html.match(/href="\/local"/g)).toHaveLength(2);
+  });
+
+  it("while the server only wakes (the device is online), still says it is waking up", () => {
+    const html = home({ lobby: { ...lobby, connected: false, server: "waking" } });
+    expect(html).toContain("Waking up the game server");
+    expect(html).not.toContain("offline");
+  });
+
   it("has the rooms in the same dialog as Play, and a background screen readers skip", () => {
     const html = home({ list: list([open]) });
     const dialog = html.slice(html.indexOf('class="home__dialog"'), html.indexOf('href="/local"'));
