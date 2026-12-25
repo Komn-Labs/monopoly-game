@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 24 December 2026.* **86 of 123 steps done.**
+*Updated 25 December 2026.* **87 of 124 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -226,6 +226,8 @@ How we get from today's board demo to a finished online multiplayer game.
   **8.8** done (24 December 2026): a loading page fetches the game's pictures before
   the first page opens, and the browser keeps them; the walking pieces' big sheets come
   in the background, this game's characters first.
+  **8.10** done (25 December 2026): a player can block another (for themselves only) and
+  report a message or a player, which reaches the team's Discord channel.
 - 🎸 **Phase 10, Theme boards**: started, 0 of 8. A game has a theme now: the
   host picks it in the waiting room (or the players on the setup screen), and
   the board, pieces, houses and cards change for everyone. There is one now,
@@ -2080,6 +2082,14 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     in the call after a lost network and after a server restart. Still to do on the
     live site, once the relay's key is there: a call in a public room, and one
     between a phone on mobile data and a computer.
+- [x] **8.10 Block and report a player** · S (#221) *(added 25 December 2026, at the owner's request)*
+  - Build: anyone can stop seeing and hearing another player, and report a message or
+    a player to the team, with a reason. Google Play asks for both.
+  - How: SPEC.md Part 2, C4. `client/src/game/blocked.ts`, `dialogs/SafetyDialog.tsx`,
+    `chat:report` and `server/src/reports.ts` (a Discord webhook).
+  - Achieve: ✓ in two real browsers, a computer and a phone, a blocked player's
+    messages and voice are gone for the one who blocked them only; ✓ `check:worker`:
+    a report arrives with what was said.
 
 **Phase done when:**
 - [ ] People who try it understand the game without explanation.

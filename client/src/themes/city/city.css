@@ -1874,7 +1874,7 @@
 :root[data-theme="city"] .chat-column .chat__line {
   flex: none;
   display: grid;
-  grid-template-columns: 34px auto minmax(0, 1fr);
+  grid-template-columns: 34px auto minmax(0, 1fr) auto;
   column-gap: 9px;
   padding: 7px 10px 8px 8px;
   border: 1px solid var(--line);
