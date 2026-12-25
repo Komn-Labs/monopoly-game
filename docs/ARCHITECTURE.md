@@ -530,11 +530,32 @@ says how many the browser has, and is refused, so that the browser sends its lon
 copy (`room:restore`). `Storage` is the object's own when live (`worker.ts`), memory in
 the tests (`testing/storage.ts`).
 
+A tab keeps its seat in `sessionStorage` (each tab is its own player), which a closed
+tab loses. So each seat is also kept in `localStorage` for 10 minutes
+(`client/src/game/seatKeeper.ts`, the longest the server keeps a room nobody is
+connected to), and the home page, or the room's invite page, offers "Go back to your
+game". The player has to ask: nothing takes a seat by itself, so a tab opened for a
+second player stays a second player. A seat open in a tab is never offered in another:
+each tab holds a Web Lock for its seat, which the browser lets go of when the tab
+closes or crashes. The kept copy is the same token and moves, so it gives no more
+than the tab had: the server still checks the token (`room:rejoin`, with a limit on
+wrong guesses), the game holds no secret, and a seat taken in a second place tells the
+first (`seat:replaced`). A kept seat is forgotten when the player leaves, when the game is
+over, when the server says the seat or room is gone, and after 10 minutes. A connection lost
+while getting back changes nothing: the next one asks for the seat again.
+
 The page and the server are one Cloudflare Worker at one address (SPEC.md Part 2,
 D), so the page connects to `/socket` on its own address, which Vite forwards to
 the server in development. While not connected, `serverWait`
 (`client/src/game/problems.ts`) moves from connecting to waking up to down, by
-time alone (the free server on Render slept; this one doesn't).
+time alone (the free server on Render slept; this one doesn't), unless the
+device says it has no internet (`navigator.onLine`, read by `useOnline`): then
+it is "offline" at once, whatever the time, and the home, invite and "getting
+back to your game" pages say so (`OfflineNote`) instead of "waking up". Only an
+"offline" is believed: "online" just means some network is attached. The note
+points to "Play on one screen", which `followLink` opens inside the page, so it
+works with no internet; the count starts again, and the page connects by itself
+(`socket.ts`), when the internet is back.
 
 The loading page (`client/src/loading/`) shows those waits. `index.html` has a
 plain HTML and CSS loader for the moment before the scripts arrive; React

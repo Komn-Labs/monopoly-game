@@ -8,6 +8,9 @@ const lobby: OnlineLobby = {
   status: "lobby",
   connected: true,
   comingBack: false,
+  resumable: null,
+  resume: async () => {},
+  forgetResumable: () => {},
   error: null,
   problem: null,
   server: "connected",
@@ -47,6 +50,15 @@ describe("the invite page a room's link opens", () => {
     expect(invite({ error: "The game has already started" })).toContain("The game has already started");
   });
 
+  it("offline, says so at once and keeps the name box, with the way to play on one screen", () => {
+    const html = invite({ connected: false, server: "offline" });
+    expect(html).toContain("You&#x27;re offline.");
+    expect(html).toContain('href="/local"');
+    expect(html).not.toContain("waking");
+    expect(html).toContain("Your name");
+    expect(buttons(html).find((b) => b.text === "Join the room")!.disabled).toBe(true);
+  });
+
   it("while the server wakes, says so and keeps the name box: the player types while it wakes", () => {
     const html = invite({ connected: false, server: "waking" });
     expect(html).toContain("Waking up the game server");
@@ -78,5 +90,15 @@ describe("the invite link in the waiting room", () => {
     expect(view("failed")).toContain("readOnly");
     expect(view("idle")).not.toContain("copied");
     expect(view("idle")).not.toContain("<input");
+  });
+});
+
+describe("InviteScreen: a seat from a closed tab", () => {
+  const seat = { code: "KXBWQZ", name: "Ann", started: false };
+  it("offers the seat when it is this room's own", () => {
+    expect(invite({ resumable: seat })).toContain("Go back to your game");
+  });
+  it("offers nothing for another room's seat, so the invite is about this room", () => {
+    expect(invite({ resumable: { ...seat, code: "ABCD" } })).not.toContain("Go back to your game");
   });
 });
