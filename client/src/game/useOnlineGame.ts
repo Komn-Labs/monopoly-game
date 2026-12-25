@@ -88,6 +88,8 @@ export interface OnlineLobby {
   dismissProblem: () => void;
   /** Try to connect again now, without waiting for the next automatic try. */
   retry: () => void;
+  /** Whether the player accepts the terms, asked the first time (App.tsx adds it); `create`, `join` and `resume` ask by themselves. */
+  mayPlay?: () => Promise<boolean>;
   create: (name: string, maxPlayers: number, visibility: RoomVisibility) => Promise<void>;
   join: (code: string, name: string) => Promise<void>;
   /** Look at a room's game without a seat (7.2): any room whose code is known, started or not. */

@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DEFAULT_THEME, type ThemeId } from "@game/shared";
+import { TermsQuestion } from "./game/terms.js";
 import { useLocalGame } from "./game/useLocalGame.js";
 import { useOnlineGame, type OnlineGame, type OnlineLobby } from "./game/useOnlineGame.js";
 import { GameScreen } from "./screens/GameScreen.js";
 import { HomeScreen } from "./screens/HomeScreen.js";
 import { InviteScreen } from "./screens/InviteScreen.js";
 import { CrashGuard, ProblemScreen, ServerDownScreen } from "./screens/ErrorScreens.js";
+import { LegalPage } from "./screens/LegalPage.js";
+import { TermsDialog } from "./screens/TermsDialog.js";
 import { OutdatedScreen, WaitingScreen } from "./screens/OnlineScreens.js";
 import { SetupScreen } from "./screens/SetupScreen.js";
 import { LoadingScreen } from "./loading/LoadingScreen.js";
@@ -24,11 +27,24 @@ import { useServerConnection } from "./socket.js";
  */
 export function App() {
   const route = useRoute();
-  // Every page but the one-screen game is online. Asked here, outside the crash guard: a player whose
+  const online = route.page === "home" || route.page === "room";
+  // The one-screen game and the pages to read need no server. Asked here, outside the crash guard: a player whose
   // page crashed stays connected, so the seat is kept until they reload, as the crash page says.
-  useServerConnection(route.page !== "local");
+  useServerConnection(online);
   // A crash anywhere shows a page that says so and offers a reload, never a blank screen (7.6).
-  return <CrashGuard>{route.page === "local" ? <LocalApp /> : <OnlineApp code={route.page === "room" ? route.code : null} />}</CrashGuard>;
+  return (
+    <CrashGuard>
+      {route.page === "local" ? (
+        <LocalApp />
+      ) : route.page === "privacy" || route.page === "terms" ? (
+        <ThemeRoot theme={LOBBY_THEME} remember={false}>
+          <LegalPage name={route.page} />
+        </ThemeRoot>
+      ) : (
+        <OnlineApp code={route.page === "room" ? route.code : null} />
+      )}
+    </CrashGuard>
+  );
 }
 
 function LocalApp() {
@@ -83,6 +99,40 @@ export function OnlinePage({ game, code }: { game: OnlineGame; code: string | nu
 }
 
 function Lobby({ game, code }: { game: OnlineLobby; code: string | null }) {
+  const { lobby, asking, answer } = useTerms(game);
+  return (
+    <>
+      <LobbyScreen game={lobby} code={code} />
+      {asking && <TermsDialog onAnswer={answer} />}
+    </>
+  );
+}
+
+/** The ways into a seat, each only after the player has accepted the terms (game/terms.ts). Watching needs none. */
+function useTerms(game: OnlineLobby) {
+  const [asking, setAsking] = useState(false);
+  const kept = useRef<TermsQuestion>(undefined);
+  const { ask, answer } = (kept.current ??= new TermsQuestion(browserStorage(), setAsking));
+  const lobby: OnlineLobby = {
+    ...game,
+    mayPlay: ask,
+    create: async (...room) => void ((await ask()) && (await game.create(...room))),
+    join: async (...room) => void ((await ask()) && (await game.join(...room))),
+    resume: async () => void ((await ask()) && (await game.resume())),
+  };
+  return { lobby, asking, answer };
+}
+
+/** This browser's storage; none only means that the terms are asked again after a reload. */
+function browserStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function LobbyScreen({ game, code }: { game: OnlineLobby; code: string | null }) {
   // An error screen first (7.6): a server that can't be reached, then a room that refused or let this tab go.
   if (game.server === "down") return <ServerDownScreen onRetry={game.retry} />;
   if (game.problem) return <ProblemScreen problem={game.problem} onWatch={(room) => void game.watch(room)} onHome={game.dismissProblem} />;

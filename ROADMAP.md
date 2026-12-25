@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 25 December 2026.* **87 of 124 steps done.**
+*Updated 26 December 2026.* **88 of 125 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -246,7 +246,7 @@ How we get from today's board demo to a finished online multiplayer game.
   shows the picked theme's board in 3D, with the players' characters standing under it
   and moving at random. **Next: the rest of 11.7
   (message pages and the one-screen setup page).**
-- 🚀 **Phase 9, Launch**: 4 of 7. **9.1** and **9.2** done early (before Phase
+- 🚀 **Phase 9, Launch**: 5 of 8. **9.1** and **9.2** done early (before Phase
   8): the page on Cloudflare Pages, the server on Render. **9.6** (added 24
   December 2026) done: the page and the server are one Cloudflare Worker, with
   the rooms in a Durable Object and plain WebSockets in place of Socket.IO
@@ -2177,6 +2177,14 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     run check:online` does it in a real browser during a game.
   - Next (proposed): measure how many rooms 128 MB holds. Coming back after closing
     the tab would need the seat's token kept longer in the browser.
+- [x] **9.8 Privacy policy and terms of use** · S (#222) *(added 26 December 2026)*
+  - Build: both pages, linked from the home page, and accepting the terms before a
+    player's first online game.
+  - How: SPEC.md Part 2, C5. `client/src/screens/LegalText.tsx` (the words),
+    `TermsDialog.tsx`, `game/terms.ts`.
+  - Achieve: ✓ both open by their address, with no server, on a computer and a phone;
+    ✓ `check:online`: no room before the terms are accepted, and nobody is asked twice.
+    Before the launch: someone with legal knowledge reads them.
 
 **Phase done when:**
 - [ ] 🚀 Anyone with the link can play a full game online.
