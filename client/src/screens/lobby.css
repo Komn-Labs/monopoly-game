@@ -321,9 +321,43 @@
   font-size: 0.9375rem;
 }
 
-/* The offline note tops the home page's form: room under it before the name box. */
-.front .offline-note {
-  margin-bottom: 14px;
+/*
+ * The connection notes top the home and invite forms: a banner with a small
+ * picture, so it reads as a status and not as a stray paragraph. Neutral, not
+ * red: being offline is not an error. Room under it before the name box.
+ */
+.front .connectivity-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--note-edge);
+  background: var(--note-fill);
+  color: var(--ink, #f6efe2);
+  line-height: 1.4;
+}
+
+.front .connectivity-note--offline {
+  --note-edge: rgb(240 190 100 / 0.55);
+  --note-fill: rgb(240 190 100 / 0.14);
+}
+
+.front .connectivity-note--online {
+  --note-edge: rgb(90 210 140 / 0.55);
+  --note-fill: rgb(90 210 140 / 0.14);
+}
+
+.connectivity-note__icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.front .connectivity-note a {
+  color: inherit;
+  font-weight: 700;
+  text-underline-offset: 2px;
 }
 
 /* The public rooms (where they stand is in night.css). */

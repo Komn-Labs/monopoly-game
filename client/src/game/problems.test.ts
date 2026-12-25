@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ErrorCode } from "@game/shared";
 import { applyAction, createGame } from "@game/shared";
-import { DOWN_AFTER_MS, REMOVED_BECAUSE, WAKING_AFTER_MS, describeProblem, joinProblem, lostSeatProblem, removalToShow, serverWait } from "./problems.js";
+import { BACK_ONLINE_MS, DOWN_AFTER_MS, REMOVED_BECAUSE, nextBackOnline, type BackOnline, WAKING_AFTER_MS, describeProblem, joinProblem, lostSeatProblem, removalToShow, serverWait } from "./problems.js";
 import { NOBODY } from "./viewer.js";
 
 describe("which refusals get an error screen", () => {
@@ -120,5 +120,35 @@ describe("a device with no internet", () => {
     expect(serverWait(false, DOWN_AFTER_MS - 1, true)).toBe("waking");
     expect(serverWait(false, DOWN_AFTER_MS, true)).toBe("down");
     expect(serverWait(false, 60_000)).toBe("waking"); // online is the default
+  });
+});
+
+describe("saying 'back online'", () => {
+  const start: BackOnline = { wasOffline: false, shown: false };
+
+  it("stays quiet while nothing was lost", () => {
+    for (const server of ["connected", "connecting", "waking", "down"] as const) expect(nextBackOnline(start, server)).toBe(start);
+  });
+
+  it("is armed when the internet goes, and starts when the page is no longer offline, once", () => {
+    const gone = nextBackOnline(start, "offline");
+    expect(gone).toEqual({ wasOffline: true, shown: false });
+    expect(nextBackOnline(gone, "offline")).toBe(gone); // still offline: nothing new
+    const back = nextBackOnline(gone, "connecting");
+    expect(back).toEqual({ wasOffline: false, shown: true });
+    // The connection and the stages after it don't start it again.
+    for (const server of ["connecting", "waking", "connected"] as const) expect(nextBackOnline(back, server)).toBe(back);
+  });
+
+  it("goes at once if the internet goes again while it shows, and comes again after that", () => {
+    const back = nextBackOnline(nextBackOnline(start, "offline"), "connecting");
+    const again = nextBackOnline(back, "offline");
+    expect(again).toEqual({ wasOffline: true, shown: false });
+    expect(nextBackOnline(again, "connected")).toEqual({ wasOffline: false, shown: true });
+  });
+
+  it("shows for a few seconds, no longer", () => {
+    expect(BACK_ONLINE_MS).toBeGreaterThanOrEqual(2000);
+    expect(BACK_ONLINE_MS).toBeLessThanOrEqual(6000);
   });
 });

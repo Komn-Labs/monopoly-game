@@ -5,9 +5,10 @@
  */
 import { Component, useCallback, useState, type ErrorInfo, type ReactNode } from "react";
 import type { RemovalReason } from "@game/shared";
-import { OFFLINE, REMOVED_BECAUSE, SERVER_DOWN, WAKING, describeProblem, type Problem, type ServerWait } from "../game/problems.js";
+import { BACK_ONLINE, OFFLINE, REMOVED_BECAUSE, SERVER_DOWN, WAKING, describeProblem, type Problem, type ServerWait } from "../game/problems.js";
 import { HOME, LOCAL, followLink } from "../route.js";
 import { retryNow, useServerConnected } from "../socket.js";
+import { useBackOnline } from "../game/useBackOnline.js";
 import { lastLook } from "../loading/lastLook.js";
 import { WaitPanel } from "../loading/WaitPanel.js";
 import { LobbyPage } from "./LobbyPage.js";
@@ -58,7 +59,8 @@ export function ServerNote({ server }: { server: ServerWait }) {
     setOnline(server === "connected");
     if (server !== "connected") setSince(Date.now());
   }
-  if (server === "offline") return <OfflineNote />;
+  // No internet has a note of its own (`ConnectivityNote`), at the top of the page.
+  if (server === "offline") return null;
   if (server === "connecting") {
     return (
       <p className="online__note loading-inline" role="status">
@@ -73,20 +75,60 @@ export function ServerNote({ server }: { server: ServerWait }) {
   return null;
 }
 
+/** A small picture for a note: a crossed-out cloud for "no internet", a tick for "back". */
+function NoteIcon({ kind }: { kind: "offline" | "online" }) {
+  return (
+    <svg className="connectivity-note__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {kind === "offline" ? (
+        <>
+          <path d="M7 18h10.2a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.3 9.2 4.5 4.5 0 0 0 7 18z" />
+          <path d="M4 4l16 16" />
+        </>
+      ) : (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M8 12.5l2.7 2.7L16 9.8" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 /**
- * The device has no internet: said at once (not "waking up"), with the one
- * thing that works without it. The page connects by itself when it is back.
+ * The device has no internet: said at once (not "waking up"), as a banner that
+ * stays, with the one thing that works without it. The page connects by itself
+ * when the internet is back.
  */
 export function OfflineNote() {
   return (
-    <p className="online__note offline-note" role="status">
-      <strong>{OFFLINE.lead}</strong> {OFFLINE.text}{" "}
-      <a href={LOCAL} onClick={(event) => followLink(event, LOCAL)}>
-        {OFFLINE.local}
-      </a>{" "}
-      {OFFLINE.localAfter}
+    <p className="online__note connectivity-note connectivity-note--offline offline-note" role="status">
+      <NoteIcon kind="offline" />
+      <span>
+        <strong>{OFFLINE.lead}</strong> {OFFLINE.text}{" "}
+        <a href={LOCAL} onClick={(event) => followLink(event, LOCAL)}>
+          {OFFLINE.local}
+        </a>{" "}
+        {OFFLINE.localAfter}
+      </span>
     </p>
   );
+}
+
+/** The internet is back: shown for a moment after the offline note goes. */
+export function BackOnlineNote() {
+  return (
+    <p className="online__note connectivity-note connectivity-note--online" role="status">
+      <NoteIcon kind="online" />
+      <strong>{BACK_ONLINE}</strong>
+    </p>
+  );
+}
+
+/** At the top of the home and invite pages: the offline banner, and for a moment after it the "back online" one. */
+export function ConnectivityNote({ server }: { server: ServerWait }) {
+  const back = useBackOnline(server);
+  if (server === "offline") return <OfflineNote />;
+  return back ? <BackOnlineNote /> : null;
 }
 
 /** The server can't be reached: the page keeps trying, and the player can try at once or play on one screen. */

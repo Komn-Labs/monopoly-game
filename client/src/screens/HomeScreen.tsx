@@ -9,7 +9,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type RoomListing, type RoomVisibility } from "@game/shared";
 import { NightStreet } from "./NightStreet.js";
 import { Segments } from "./Segments.js";
-import { OfflineNote, ServerNote } from "./ErrorScreens.js";
+import { ConnectivityNote, ServerNote } from "./ErrorScreens.js";
 import { describeListing, hasRoomForPerson, pickRoomToJoin } from "../game/rooms.js";
 import { BotMark } from "../game/BotMark.js";
 import { useNickname } from "../game/useNickname.js";
@@ -79,7 +79,7 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
         <div className="home__start">
           {lobby.comingBack && <p className="front__note">Getting back to your game…</p>}
           {/* First thing on the page, so a phone shows why the buttons wait without scrolling. */}
-          {lobby.server === "offline" && <OfflineNote />}
+          <ConnectivityNote server={lobby.server} />
           <label className="field">
             Your name
             <input value={name} maxLength={MAX_NAME_LENGTH} autoComplete="off" onChange={(e) => setName(e.target.value)} />
@@ -139,7 +139,7 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
           problem={list.problem}
           disabled={disabled}
           waiting={lobby.server !== "connected"}
-          note={lobby.server === "offline" ? null : <ServerNote server={lobby.server} />}
+          note={<ServerNote server={lobby.server} />}
           onJoin={(room) => void send(() => lobby.join(room.code, name))()}
           onWatch={(room) => void send(() => lobby.watch(room.code))()}
         />

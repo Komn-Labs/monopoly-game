@@ -125,6 +125,27 @@ export const OFFLINE = {
   localAfter: "works without internet.",
 };
 
+/** Shown for a moment when the internet returns, so the note going away doesn't go unnoticed. */
+export const BACK_ONLINE = "You're back online.";
+export const BACK_ONLINE_MS = 4000;
+
+/** What the page remembers to say "back online": that it was offline, and that the confirmation is showing now. */
+export interface BackOnline {
+  wasOffline: boolean;
+  shown: boolean;
+}
+
+/**
+ * The next state given where the server wait stands: going offline arms it,
+ * and the first moment the device is no longer offline starts the
+ * confirmation (the page hides it after `BACK_ONLINE_MS`, or at once if the
+ * internet goes again). The same object comes back when nothing changed.
+ */
+export function nextBackOnline(state: BackOnline, server: ServerWait): BackOnline {
+  if (server === "offline") return state.wasOffline && !state.shown ? state : { wasOffline: true, shown: false };
+  return state.wasOffline ? { wasOffline: false, shown: true } : state;
+}
+
 /** The server down screen: only after DOWN_AFTER_MS, never while a sleeping server may still be waking. */
 export const SERVER_DOWN = {
   title: "Can't reach the game server",

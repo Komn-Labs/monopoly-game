@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CrashGuard, ConnectionBannerView, OfflineNote, ProblemScreen, RemovedNotice, ServerDownScreen, ServerNote } from "./ErrorScreens.js";
+import { BackOnlineNote, CrashGuard, ConnectionBannerView, ConnectivityNote, OfflineNote, ProblemScreen, RemovedNotice, ServerDownScreen, ServerNote } from "./ErrorScreens.js";
 import { LoadingScreen } from "../loading/LoadingScreen.js";
 
 /** The words on each button. */
@@ -67,7 +67,7 @@ describe("the note while the server isn't connected yet", () => {
 });
 
 describe("the note while the device is offline", () => {
-  const offline = renderToStaticMarkup(<ServerNote server="offline" />);
+  const offline = renderToStaticMarkup(<ConnectivityNote server="offline" />);
 
   it("says so, and that the page connects by itself, not that a server is waking", () => {
     expect(offline).toContain("You&#x27;re offline.");
@@ -81,6 +81,32 @@ describe("the note while the device is offline", () => {
     expect(offline).toContain("Play on one screen");
     expect(offline).toContain("works without internet");
     expect(renderToStaticMarkup(<OfflineNote />)).toBe(offline);
+  });
+
+  it("is a banner with a picture (a crossed-out cloud), so it reads as a status and not as a stray paragraph", () => {
+    expect(offline).toContain("connectivity-note--offline");
+    expect(offline).toMatch(/<svg[^>]*aria-hidden/);
+    expect(offline).toContain("M4 4l16 16"); // the line through the cloud
+    // Neutral, not an error: no alert role, nothing red.
+    expect(offline).not.toContain('role="alert"');
+  });
+
+  it("has no second note under the rooms or the form: the banner at the top is the only one", () => {
+    expect(renderToStaticMarkup(<ServerNote server="offline" />)).toBe("");
+  });
+
+  it("says nothing when there is internet (and never at first, before it has gone)", () => {
+    for (const server of ["connected", "connecting", "waking", "down"] as const) {
+      expect(renderToStaticMarkup(<ConnectivityNote server={server} />)).toBe("");
+    }
+  });
+
+  it("the 'back online' banner says so, with a tick, in its own colour", () => {
+    const back = renderToStaticMarkup(<BackOnlineNote />);
+    expect(back).toContain("You&#x27;re back online.");
+    expect(back).toContain("connectivity-note--online");
+    expect(back).toContain('role="status"');
+    expect(back).not.toContain("M4 4l16 16");
   });
 
   it("takes the whole loading page too when getting back into a game with no internet", () => {
