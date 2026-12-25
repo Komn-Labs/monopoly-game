@@ -1,0 +1,41 @@
+apply plugin: 'com.android.application'
+apply from: 'capacitor.build.gradle'
+
+// Given by the release build on GitHub, never kept in the repository (docs/ANDROID.md).
+def keystorePath = System.getenv("ANDROID_KEYSTORE_FILE")
+
+android {
+    namespace = "com.komnlabs.boardgame"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.komnlabs.boardgame"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdk = rootProject.ext.targetSdkVersion
+        // Google Play and phones only take a higher number than the last: the release build counts up.
+        versionCode((System.getenv("ANDROID_VERSION_CODE") ?: "1").toInteger())
+        versionName(System.getenv("ANDROID_VERSION_NAME") ?: "1.0.0")
+    }
+    signingConfigs {
+        release {
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias "spinit"
+                keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            // The game is web files, so shrinking the little Java there is saves nothing.
+            minifyEnabled false
+            if (keystorePath) signingConfig signingConfigs.release
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:${rootProject.ext.androidxAppCompatVersion}"
+    implementation "androidx.core:core-splashscreen:${rootProject.ext.coreSplashScreenVersion}"
+    implementation project(':capacitor-android')
+}

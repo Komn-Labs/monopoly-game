@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The die of client/public/favicon.svg, until the game has its name and logo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#3b82f6" android:pathData="M39,28h30a11,11 0 0,1 11,11v30a11,11 0 0,1 -11,11h-30a11,11 0 0,1 -11,-11v-30a11,11 0 0,1 11,-11z"/>
+    <path android:fillColor="#ffffff" android:pathData="M37,42a5,5 0 1,0 10,0a5,5 0 1,0 -10,0zM61,42a5,5 0 1,0 10,0a5,5 0 1,0 -10,0zM49,54a5,5 0 1,0 10,0a5,5 0 1,0 -10,0zM37,66a5,5 0 1,0 10,0a5,5 0 1,0 -10,0zM61,66a5,5 0 1,0 10,0a5,5 0 1,0 -10,0z"/>
+</vector>

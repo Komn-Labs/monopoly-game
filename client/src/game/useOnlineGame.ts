@@ -46,7 +46,9 @@ import {
 } from "@game/shared";
 import { HOME, goTo, parseRoute, roomPath } from "../route.js";
 import { retryNow, socket } from "../socket.js";
-import { clearSession, loadSession, replay, restoreAfter, saveSession, type Session } from "./onlineSession.js";
+import { IN_APP } from "../nativeApp/inApp.js";
+import { seatStorage } from "../nativeApp/seatStorage.js";
+import { clearSession, loadSession, replay, restoreAfter, saveSession, type Session, type SessionStorage } from "./onlineSession.js";
 import { SeatLocks, browserLocks, forgetSeat, keepForLater, keptSeats } from "./seatKeeper.js";
 import type { ChatSafety, ChatView, Connections, GamePlaying } from "./gamePlaying.js";
 import { loadBlocked, saveBlocked, strangers, withBlocked, withoutBlocked } from "./blocked.js";
@@ -125,12 +127,19 @@ export interface OnlineOutdated {
 export type OnlineGame = OnlineLobby | OnlineWaiting | OnlineOutdated | GamePlaying;
 
 /** This tab's storage; none (private mode with storage off) only loses coming back after a refresh. */
-const storage = (): Storage | null => {
+const storage = (): SessionStorage | null => {
   try {
-    return window.sessionStorage;
+    // The app has one window, and Android may close it: there the seat outlives it (nativeApp/seatStorage.ts).
+    return IN_APP ? seatStorage(window.localStorage) : window.sessionStorage;
   } catch {
     return null;
   }
+};
+
+/** Whether the page opens by going back to a seat. The app opens without internet too, for a game on one screen: then it doesn't wait for a seat it can't reach. */
+const hasSeatToComeBackTo = (): boolean => {
+  const kept = storage();
+  return kept !== null && loadSession(kept) !== null && !(IN_APP && !navigator.onLine);
 };
 
 /** This browser's storage that outlives the tab; none only loses coming back after closing the tab. */
@@ -152,7 +161,7 @@ const NOT_SENT = "There is no connection to the server, so your report wasn't se
 export function useOnlineGame(): OnlineGame {
   const [connected, setConnected] = useState(socket.connected);
   const [outdated, setOutdated] = useState(false);
-  const [comingBack, setComingBack] = useState(() => storage() !== null && loadSession(storage()!) !== null);
+  const [comingBack, setComingBack] = useState(hasSeatToComeBackTo);
   const [room, setRoom] = useState<Room | null>(null);
   const [me, setMe] = useState<PlayerId | null>(null);
   /** Looking at a room's game without a seat: nothing is kept to come back to. */

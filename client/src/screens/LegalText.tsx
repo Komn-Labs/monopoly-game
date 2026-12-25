@@ -91,6 +91,9 @@ function Privacy() {
           <strong>Discord</strong> brings players’ reports to our team, in a private channel.
         </li>
         <li>
+          <strong>Google Play,</strong> if you install the app from there, under Google’s own privacy policy. We add nothing of Google’s to the app.
+        </li>
+        <li>
           <strong>The authorities,</strong> only if the law requires it or someone is in danger.
         </li>
       </ul>

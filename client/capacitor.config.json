@@ -1,0 +1,15 @@
+{
+  "appId": "com.komnlabs.boardgame",
+  "appName": "Spinit",
+  "webDir": "dist-app",
+  "backgroundColor": "#07040d",
+  "zoomEnabled": false,
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "updateUrl": "",
+      "statsUrl": "",
+      "channelUrl": ""
+    }
+  }
+}

@@ -60,10 +60,13 @@ async function notAFile(request: Request, url: URL, env: Env): Promise<Response>
   return (await env.ASSETS.fetch(new Request(new URL("/", url), request) as never)) as unknown as Response;
 }
 
+/** The pages packed inside our apps (docs/ANDROID.md): their files are on the phone, at these addresses. */
+const APP_ORIGINS: readonly string[] = ["https://localhost", "capacitor://localhost"]; // Android, iPhone
+
 /** Another website's page must not use this server. A program can say anything here, so this protects nothing else. */
 function fromThisSite(request: Request, url: URL): boolean {
   const origin = request.headers.get("Origin");
-  if (origin === null) return true;
+  if (origin === null || APP_ORIGINS.includes(origin)) return true;
   if (!URL.canParse(origin)) return false;
   const { host, hostname } = new URL(origin);
   // In development the page comes from Vite, on another port of the same computer.

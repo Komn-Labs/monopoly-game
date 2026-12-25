@@ -98,6 +98,7 @@ async function main(): Promise<void> {
     check("a missing one is not found, and not kept", missing.status === 404 && missing.headers.get("Cache-Control") === "no-store", [missing.status, missing.headers.get("Cache-Control")]);
   }
   check("this site's page may connect", (await upgradeFrom(site)) === 101);
+  check("the Android and iPhone apps may connect", (await upgradeFrom("https://localhost")) === 101 && (await upgradeFrom("capacitor://localhost")) === 101);
   check("another website's page may not", (await upgradeFrom("https://example.com")) === 403);
 
   const old = open("an-older-version");

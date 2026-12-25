@@ -1,0 +1,125 @@
+# Builds the signed Android app and, if asked, sends it to Google Play (docs/ANDROID.md).
+# It runs only by hand: Actions, "Android release", Run workflow. Merging releases nothing.
+name: Android release
+run-name: Android 1.0.${{ github.run_number }} → ${{ inputs.send_to }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      send_to:
+        description: Where to send it
+        type: choice
+        options:
+          - Nowhere, only build the files
+          - Internal testing
+          - Closed testing
+          - Production (everyone)
+      release:
+        description: What Google Play does with it (a draft waits for you in Play Console)
+        type: choice
+        options:
+          - Save as a draft
+          - Release it
+      notes:
+        description: What's new, for the players (500 characters at most; may be empty)
+        type: string
+
+permissions:
+  contents: read
+
+# One release at a time, and never stopped halfway.
+concurrency:
+  group: android-release
+
+env:
+  VERSION_NAME: 1.0.${{ github.run_number }}
+  SENDING: ${{ inputs.send_to != 'Nowhere, only build the files' }}
+
+jobs:
+  build:
+    name: Build and sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check that everything needed is there
+        env:
+          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          HAS_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || stop "Only main is released. Choose main under 'Use workflow from'."
+          [ "$HAS_KEY" = true ] || stop "The secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD are needed (docs/ANDROID.md)."
+          [ "$SENDING" = false ] || [ "$HAS_ACCOUNT" = true ] || stop "The secret PLAY_SERVICE_ACCOUNT_JSON is needed (docs/ANDROID.md)."
+          [ "$(printf '%s' "$NOTES" | LC_ALL=C.UTF-8 wc -m)" -le 500 ] || stop "What's new is longer than 500 characters."
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Pack the game into the app
+        run: npm run build:app
+      - name: Build and sign the APK and the bundle
+        working-directory: client/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
+          ANDROID_VERSION_NAME: ${{ env.VERSION_NAME }}
+        run: |
+          # Google Play takes each number once: running the same run again needs a new one.
+          export ANDROID_VERSION_CODE=$((GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode --ignore-garbage > "$ANDROID_KEYSTORE_FILE"
+          ./gradlew --no-daemon assembleRelease bundleRelease
+      - name: Collect them
+        run: |
+          mkdir app
+          mv client/android/app/build/outputs/apk/release/app-release.apk app/spinit.apk
+          mv client/android/app/build/outputs/bundle/release/app-release.aab app/spinit.aab
+          jarsigner -verify app/spinit.aab | grep -q "jar verified"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: spinit-android
+          path: app/
+          if-no-files-found: error
+
+  send:
+    name: Send to Google Play
+    needs: build
+    if: inputs.send_to != 'Nowhere, only build the files'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: spinit-android
+          path: app
+      - name: Write what's new
+        id: notes
+        if: inputs.notes != ''
+        env:
+          NOTES: ${{ inputs.notes }}
+        run: |
+          mkdir whatsnew
+          printf '%s' "$NOTES" > whatsnew/whatsnew-en-US
+          echo "folder=whatsnew" >> "$GITHUB_OUTPUT"
+      # Someone else's action gets the key to our Play account, so it is held to one exact version (v1.1.5).
+      - uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.komnlabs.boardgame
+          releaseFiles: app/spinit.aab
+          releaseName: ${{ env.VERSION_NAME }}
+          tracks: ${{ inputs.send_to == 'Production (everyone)' && 'production' || inputs.send_to == 'Closed testing' && 'alpha' || 'internal' }}
+          status: ${{ inputs.release == 'Release it' && 'completed' || 'draft' }}
+          whatsNewDirectory: ${{ steps.notes.outputs.folder }}
+      - name: Help, if it failed
+        if: failure()
+        run: echo "::notice::What Google Play's usual messages mean is in docs/ANDROID.md, 'If Google Play refuses it'."

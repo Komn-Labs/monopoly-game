@@ -5,6 +5,7 @@
  * and so does each open seat.
  */
 import { useEffect, useRef, useState } from "react";
+import { APP_SERVER } from "../nativeApp/inApp.js";
 import { browserCopyTools, copyText } from "../game/copyText.js";
 import { inviteLink } from "../route.js";
 import { RoomIcon } from "./RoomIcons.js";
@@ -14,8 +15,8 @@ export const COPIED_MS = 2500;
 
 export type CopyState = "idle" | "copied" | "failed";
 
-/** This page's origin ("https://example.com"); none outside a browser. */
-const pageOrigin = (): string => (typeof window === "undefined" ? "" : window.location.origin);
+/** The website's origin ("https://example.com"), also in the app; none outside a browser. */
+const pageOrigin = (): string => APP_SERVER ?? (typeof window === "undefined" ? "" : window.location.origin);
 
 /** `label`: what the button says, "Copy invite link" at the top, "Invite" on an open seat. */
 export function InviteLink({ code, label = "Copy invite link", className = "", origin = pageOrigin() }: { code: string; label?: string; className?: string; origin?: string }) {

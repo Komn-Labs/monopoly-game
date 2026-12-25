@@ -1,8 +1,10 @@
 node_modules/
 dist/
+dist-app/
 build/
 .env
 .env.*
+!client/.env.app
 *.log
 .DS_Store
 

@@ -1,6 +1,8 @@
 /** The screens around an online game: a new version is out, and the waiting room before the host starts. */
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { MIN_PLAYERS, THEMES, type PlayerId } from "@game/shared";
+import { IN_APP } from "../nativeApp/inApp.js";
+import { UpdateScreen } from "../nativeApp/UpdateScreen.js";
 import { CallMark } from "../panels/CallBar.js";
 import { ChatPanel } from "../panels/ChatPanel.js";
 import { Sheet } from "../panels/PhoneParts.js";
@@ -16,8 +18,12 @@ import { LobbyPage } from "./LobbyPage.js";
 import { Stage } from "./Stage.js";
 import type { OnlineWaiting } from "../game/useOnlineGame.js";
 
-/** The server runs another version of the game: everyone in a room must run the same rules. */
-export function OutdatedScreen() {
+/**
+ * The server runs another version of the game: everyone in a room must run the same rules.
+ * The app's files are on the phone, so a reload changes nothing there: it gets the new ones (nativeApp/UpdateScreen.tsx).
+ */
+export function OutdatedScreen({ inApp = IN_APP }: { inApp?: boolean }) {
+  if (inApp) return <UpdateScreen />;
   return (
     <LobbyPage>
       <h2 className="lobby__heading">A new version is out</h2>

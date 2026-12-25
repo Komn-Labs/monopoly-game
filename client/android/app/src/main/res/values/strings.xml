@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The same as GAME_NAME in client/src/name.ts. -->
+    <string name="app_name">Spinit</string>
+</resources>
