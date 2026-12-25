@@ -173,6 +173,8 @@ export function useOnlineGame(): OnlineGame {
   }, []);
   const watchingRef = useRef(false);
   watchingRef.current = watching;
+  // Leaving the online pages (for the one-screen game, say) closes the connection (`useServerConnection`), so a live chat ends with it.
+  useEffect(() => () => liveCall.left(), []);
   /** What this tab keeps to come back: updated with every room change and move. */
   const sessionRef = useRef<Session | null>(null);
   /** Coming back is in progress: moves that arrive meanwhile wait here, to be applied after the replay. */

@@ -144,7 +144,14 @@ async function main(): Promise<void> {
       void page.send("Page.handleJavaScriptDialog", { accept: true });
     }
   });
-  await Promise.all(["Runtime", "Log", "Page"].map((domain) => page.send(`${domain}.enable`)));
+  // Every live connection the page opens to the server: a game on one screen must open none (#223).
+  let socketsOpened = 0;
+  let socketsClosed = 0;
+  page.listeners.push((method) => {
+    if (method === "Network.webSocketCreated") socketsOpened++;
+    if (method === "Network.webSocketClosed") socketsClosed++;
+  });
+  await Promise.all(["Runtime", "Log", "Page", "Network"].map((domain) => page.send(`${domain}.enable`)));
   await page.send(
     "Emulation.setDeviceMetricsOverride",
     options.phone ? { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } : { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false },
@@ -330,6 +337,16 @@ async function main(): Promise<void> {
     const shown = await page.evaluate<boolean>(`/winner|results|won/i.test(document.body.innerText)`);
     if (!shown) problem("The game finished but the page doesn't say who won");
   }
+  // The whole game on one screen, reloads included, opened no connection to the server (#223).
+  if (socketsOpened > 0) problem(`The game on one screen opened ${socketsOpened} connection(s) to the server; it needs none`);
+  // Going on to the home page, inside the page, connects as before; coming back to the game closes it again.
+  const goTo = (path: string) => page.evaluate(`(() => { history.pushState(null, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate")); })()`);
+  await goTo("/");
+  await waitFor("the home page to connect to the server", () => page.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`), 20_000).catch((error: Error) => problem(error.message));
+  if (socketsOpened !== 1) problem(`Going from the game on one screen to the home page opened ${socketsOpened} connection(s), expected 1`);
+  await goTo("/local");
+  await waitFor("the connection to close on leaving the online pages", async () => socketsClosed >= 1, 10_000).catch((error: Error) => problem(error.message));
+  log("  one screen: no connection; home page: one; back to the game: closed");
   page.close();
 }
 

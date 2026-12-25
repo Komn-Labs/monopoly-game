@@ -14,6 +14,7 @@ import { usePictures } from "./loading/pictures.js";
 import { ThemeRoot } from "./themes/ThemeRoot.js";
 import { useScreenTheme } from "./game/usePhoneLayout.js";
 import { useRoute } from "./route.js";
+import { useServerConnection } from "./socket.js";
 
 /**
  * No page opens before the game's pictures are here (loading/pictures.ts), or ten seconds have
@@ -56,7 +57,10 @@ const LOBBY_THEME: ThemeId = "city";
 /** `code`: the room the address names (a shared link), or null. */
 function OnlineApp({ code }: { code: string | null }) {
   // Connects to the server while the pictures come, so nobody waits for one and then the other.
+  // (Only online pages do: the one-screen game opens no connection.)
   const game = useOnlineGame();
+  // After `useOnlineGame`, so on leaving it stops listening before the connection closes.
+  useServerConnection();
   const pictures = usePictures();
   return pictures.ready ? <OnlinePage game={game} code={code} /> : <PicturesPage wait={pictures} />;
 }
