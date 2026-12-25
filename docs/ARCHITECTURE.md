@@ -351,7 +351,7 @@ they wait), the tiles wear the theme's icons, and every card is a `PictureCard`.
 
 `client/src/route.ts` reads the address (no router library): `/` is the home
 page, `/local` the one-screen game (`/?seed=…` still opens it), `/room/CODE`
-a room's invite link. `App.tsx` opens the one-screen game for `/local` and online play
+a room's invite link, `/privacy` and `/terms` only something to read (SPEC.md Part 2, C5). `App.tsx` opens the one-screen game for `/local` and online play
 for the others; a room link without a seat there opens `screens/InviteScreen.tsx`
 (a nickname, then Join, or watch once the game has started). Online, `screens/HomeScreen.tsx` is the home page (name, quick
 play, "New room" or "I have a code", the public room list from

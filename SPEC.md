@@ -478,6 +478,34 @@ them too. Bots can't be blocked or reported.
 - **Not built:** removing or banning a player from the outside (that needs the admin
   page, Phase 14, and some way to know a player again).
 
+## C5. Privacy policy and terms of use (built 26 December 2026, step 9.8)
+
+`/privacy` and `/terms` say in plain words what the game does with players' data,
+and its rules. Google Play asks for both, and for the terms to be accepted before
+players can write to each other. Links stand at the foot of the home and invite pages.
+
+- **Who:** Komn Labs, Sri Lanka, support@komnlabs.com. **Youngest age online:** 13.
+- **Accepting:** asked once in each browser, before a player's first online game
+  (Play, Create a room, Join, Go back to your game). The box is never ticked by
+  itself. Watching and a game on one screen don't ask. There are no accounts, so
+  only the browser knows it (`client/src/game/terms.ts`); a new `TERMS_VERSION`
+  asks everyone again.
+- **The texts must stay true** (`client/src/screens/LegalText.tsx`). What they
+  rest on, so change them together:
+
+  | What | Kept | Where |
+  | --- | --- | --- |
+  | Names, seats, moves, the last 50 written messages | Until the room closes: its last player leaves, or 10 minutes with nobody connected | C, "What the server keeps" |
+  | The same, after the room closed | Up to 30 days in Cloudflare's own restore history of a Durable Object, which can't be turned off | Cloudflare's documentation |
+  | The last 10 voice messages | In memory only | C |
+  | The live chat | Never; a private room can connect browsers directly | C3 |
+  | Internet address, browser type | Cloudflare's logs for the Worker, 7 days at most | `observability` in `wrangler.jsonc` |
+  | Reports | In Discord, 30 days at most: the team deletes them by hand | C4 |
+  | Player name, sound, vibration, saved game, seat, blocked players, terms, best score | In the browser | `localStorage`, `sessionStorage` |
+
+  The admin dashboard (Phase 14) counts visits and countries: it changes the policy.
+- **Not done:** someone with legal knowledge has not read them yet.
+
 ## D. Hosting (decided 24 December 2026; before that Cloudflare Pages and Render, issue #63)
 
 **The page and the server are one Cloudflare Worker**, on the free plan, at one
@@ -487,7 +515,7 @@ address (https://spinit.komnlabs.com):
 | --- | --- |
 | `/socket` | The Worker passes the live connection (a WebSocket) to the game server, one Durable Object |
 | `/health` | The Worker: `{ ok, version }` |
-| anything else | The page's files, without running the Worker. An address that isn't a file (`/room/CODE`) gets the page from the Worker, but a missing `/assets/` file is a 404 |
+| anything else | The page's files, without running the Worker. An address that isn't a file (`/room/CODE`, `/privacy`) gets the page from the Worker, but a missing `/assets/` file is a 404 |
 
 A **Durable Object** is a small server with memory of its own. There is one for
 the whole game (`GameServerObject`, `server/src/worker.ts`), and it holds every

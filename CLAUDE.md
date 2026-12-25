@@ -64,6 +64,8 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   to either must work there: `npm run check:browser -- --phone`.
   Making every page work on phones and tablets, then an installable app, is
   Phase 13, the main target now: [docs/MOBILE.md](docs/MOBILE.md).
+- The privacy policy and terms (`client/src/screens/LegalText.tsx`) say what the game
+  keeps and sends. A change to that changes them too (SPEC.md Part 2, C5).
 - `shared/` has no build step: the other packages import its TypeScript source,
   and relative imports end in `.js`.
 

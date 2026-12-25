@@ -10,11 +10,14 @@
  *                opening it brings the player back to their seat, or to the
  *                invite page, which asks for a nickname and joins (or watches)
  *
- * Anything else is the home page. No router library: three pages need none.
+ *   /privacy     the privacy policy, and
+ *   /terms       the terms of use: only something to read, with no server
+ *
+ * Anything else is the home page. No router library: a few pages need none.
  */
 import { useEffect, useState } from "react";
 
-export type Route = { page: "home" } | { page: "local" } | { page: "room"; code: string };
+export type Route = { page: "home" } | { page: "local" } | { page: "room"; code: string } | { page: "privacy" } | { page: "terms" };
 
 /** The part of a room code the address may hold: letters only, as long as the server makes them (4 or 6) with room to spare. */
 const CODE_IN_ADDRESS = /^[A-Za-z]{4,8}$/;
@@ -28,9 +31,11 @@ export const roomPath = (code: string): string => `/room/${normalizeCode(code)}`
 /** The invite link to share: the room's address on this page's own origin, e.g. "https://example.com/room/KXBWQZ". */
 export const inviteLink = (origin: string, code: string): string => `${origin}${roomPath(code)}`;
 
-/** The address of the home page, and of the one-screen game. */
+/** The addresses that are always the same. */
 export const HOME = "/";
 export const LOCAL = "/local";
+export const PRIVACY = "/privacy";
+export const TERMS = "/terms";
 
 /** Reads the address (`window.location.pathname` and `.search`). */
 export function parseRoute(pathname: string, search: string): Route {
@@ -39,6 +44,8 @@ export function parseRoute(pathname: string, search: string): Route {
   if (pathname === LOCAL || pathname === `${LOCAL}/` || (pathname === HOME && new URLSearchParams(search).has("seed"))) {
     return { page: "local" };
   }
+  if (pathname === PRIVACY || pathname === `${PRIVACY}/`) return { page: "privacy" };
+  if (pathname === TERMS || pathname === `${TERMS}/`) return { page: "terms" };
   return { page: "home" };
 }
 

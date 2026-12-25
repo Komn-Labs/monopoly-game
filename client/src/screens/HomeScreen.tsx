@@ -16,6 +16,7 @@ import { useNickname } from "../game/useNickname.js";
 import { useRoomList, type RoomList as RoomListState } from "../game/useRoomList.js";
 import type { OnlineLobby } from "../game/useOnlineGame.js";
 import { LOCAL, followLink } from "../route.js";
+import { LegalLinks } from "./LegalPage.js";
 import { ResumeOffer } from "./ResumeOffer.js";
 
 /** The two ways to play with friends. */
@@ -60,6 +61,8 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
 
   /** Quick play: the first public room taking players, or a new public room if there is none. */
   const quickPlay = send(async () => {
+    // Asked before looking for a room, which could be full by the time they answer.
+    if (lobby.mayPlay && !(await lobby.mayPlay())) return;
     const open = pickRoomToJoin(await list.refresh());
     if (open) await lobby.join(open.code, name);
     else await lobby.create(name, 4, "public");
@@ -134,6 +137,7 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
               {lobby.error}
             </p>
           )}
+          <LegalLinks />
         </div>
 
         <RoomList

@@ -66,7 +66,7 @@ describe("which pages want the server", () => {
   it("the online pages ask for it and the one-screen game does not", () => {
     const app = source("./App.tsx");
     const local = app.slice(app.indexOf("function LocalApp"), app.indexOf("const LOBBY_THEME"));
-    expect(app).toContain('useServerConnection(route.page !== "local")');
+    expect(app).toContain('const online = route.page === "home" || route.page === "room";');
     expect(local).not.toContain("useServerConnection");
     expect(local).not.toContain("useOnlineGame");
   });

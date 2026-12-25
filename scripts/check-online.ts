@@ -5,7 +5,8 @@
  * two people and three bots in a room (docs/BOTS.md, section 8). It builds the
  * page, starts the server, and opens three tabs in headless Chrome:
  *   - Ann creates a room and adds three bots; Ben joins it by its link; Ann
- *     starts the game. Ann runs the bots (she is the host).
+ *     starts the game. Ann must accept the terms first; Ben, in the same browser,
+ *     isn't asked again. Ann runs the bots (she is the host).
  *   - Ben closes his tab and opens the site again: the home page offers his seat
  *     (and not Ann's open tab), he takes it back, and it is the same seat.
  *   - Both join the live chat before the start (Chrome's pretend microphone
@@ -199,6 +200,11 @@ async function main(): Promise<void> {
   await ann.page.evaluate(typeInto(".home__start input", "Ann"));
   await ann.page.evaluate(pressButton("6", "[aria-label=Players]"));
   await ann.page.evaluate(pressButton("Create a room"));
+  // Her first online game in this browser: the terms come first, and nothing happens until she accepts them.
+  await waitFor("the terms", () => ann.page.evaluate<boolean>(`!!document.querySelector(".terms")`));
+  if (await ann.page.evaluate<boolean>(pressButton("Accept and play", ".terms"))) problem("The terms can be accepted without ticking the box");
+  await ann.page.evaluate(`document.querySelector(".terms__agree input").click()`);
+  await waitFor("Accept and play", () => ann.page.evaluate<boolean>(pressButton("Accept and play", ".terms")));
   await waitFor("Ann's waiting room", () => ann.page.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
   const code = (await ann.page.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
   log(`  room ${code}`);

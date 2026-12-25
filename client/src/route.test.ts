@@ -21,6 +21,11 @@ describe("parseRoute", () => {
     expect(parseRoute("/room/ABCD/", "")).toEqual({ page: "room", code: "ABCD" });
   });
 
+  it("reads /privacy and /terms as the pages to read", () => {
+    for (const page of ["privacy", "terms"]) for (const path of [`/${page}`, `/${page}/`]) expect(parseRoute(path, "")).toEqual({ page });
+    expect(parseRoute("/privacy/x", "")).toEqual({ page: "home" });
+  });
+
   it("treats anything that can't be a room link as the home page", () => {
     for (const path of ["/room", "/room/", "/room/ab", "/room/ABCD1", "/room/A B C D", "/room/ABCD/extra", "/rooms/ABCD", "/other", "/locally"]) {
       expect(parseRoute(path, "")).toEqual({ page: "home" });

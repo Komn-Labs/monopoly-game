@@ -12,6 +12,7 @@ import { useNickname } from "../game/useNickname.js";
 import { HOME, goTo } from "../route.js";
 import { ConnectivityNote, ServerNote } from "./ErrorScreens.js";
 import { NightStreet } from "./NightStreet.js";
+import { LegalLinks } from "./LegalPage.js";
 import { ResumeOffer } from "./ResumeOffer.js";
 
 export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string }) {
@@ -69,6 +70,7 @@ export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string
               {lobby.error}
             </p>
           )}
+          <LegalLinks />
         </form>
       </div>
 
