@@ -58,9 +58,9 @@ if (typeof window !== "undefined" && import.meta.env.MODE !== "test") {
   });
 }
 
-/** While the calling page is on screen, it wants the server: online pages (home, invite, room) call this. */
-export function useServerConnection(): void {
-  useEffect(() => wanted.want(), []);
+/** Wants the server while `online`: on the pages that play online (home, invite, room). */
+export function useServerConnection(online: boolean): void {
+  useEffect(() => (online ? wanted.want() : undefined), [online]);
 }
 
 /** Tries the server at once ("Try again"), without waiting for the next try. */

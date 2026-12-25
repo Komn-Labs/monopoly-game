@@ -65,10 +65,17 @@ describe("which pages want the server", () => {
 
   it("the online pages ask for it and the one-screen game does not", () => {
     const app = source("./App.tsx");
-    const online = app.slice(app.indexOf("function OnlineApp"), app.indexOf("export function OnlinePage"));
     const local = app.slice(app.indexOf("function LocalApp"), app.indexOf("const LOBBY_THEME"));
-    expect(online).toContain("useServerConnection()");
+    expect(app).toContain('useServerConnection(route.page !== "local")');
     expect(local).not.toContain("useServerConnection");
     expect(local).not.toContain("useOnlineGame");
+  });
+
+  it("is asked for outside the crash guard: a crashed online page stays connected, so the seat is kept until the reload", () => {
+    const app = source("./App.tsx");
+    const outer = app.slice(app.indexOf("export function App()"), app.indexOf("function LocalApp"));
+    expect(outer).toContain("useServerConnection(");
+    expect(outer.indexOf("useServerConnection(")).toBeLessThan(outer.indexOf("<CrashGuard>"));
+    expect(app.match(/useServerConnection\(/g)).toHaveLength(1);
   });
 });
