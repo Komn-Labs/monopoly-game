@@ -26,6 +26,8 @@ export const LIMITS: Readonly<Record<string, Limit>> = {
   "chat:send": { burst: 5, perSecond: 0.5, maxChars: 6_000 },
   // A recording is binary: its size is checked on its own (voice.ts) and by `maxFrame`.
   "chat:voice": { burst: 2, perSecond: 0.1, maxChars: 1_000 },
+  // Each one reaches a person: a few at once, then one a minute.
+  "chat:report": { burst: 3, perSecond: 1 / 60, maxChars: 300 },
   "call:join": { burst: 5, perSecond: 0.2, maxChars: 100 },
   "call:leave": { burst: 5, perSecond: 0.5, maxChars: 100 },
   "call:mute": { burst: 10, perSecond: 1, maxChars: 100 },

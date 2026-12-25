@@ -20,6 +20,7 @@
  */
 import {
   DEV_VERSION,
+  REPORT_REASONS,
   ROOM_VISIBILITIES,
   versionsMatch,
   type CallJoined,
@@ -27,6 +28,7 @@ import {
   type PlayerId,
   type IceServer,
   type Reply,
+  type ReportReason,
   type ReplyTo,
 } from "@game/shared";
 import { Calls, checkSignal } from "./calls.js";
@@ -35,6 +37,7 @@ import type { GameSocket, Hub } from "./hub.js";
 import { GuessLimit, RoomError, type RoomStore } from "./rooms.js";
 import { RateLimiter, measure } from "./limits.js";
 import type { Relay } from "./relay.js";
+import type { SendReport } from "./reports.js";
 import { checkVoice } from "./voice.js";
 
 type Timer = ReturnType<typeof setTimeout>;
@@ -59,6 +62,8 @@ export interface ConnectionOptions {
   botFill?: false | { first?: readonly [number, number]; gap?: readonly [number, number]; random?: () => number };
   /** The relay for live chat; none: private rooms connect directly or not at all, and public rooms have no live chat. */
   relay?: Relay;
+  /** Passes a player's report on to the people who run the game; none: players are told that reports can't be sent. */
+  sendReport?: SendReport;
   /** Limit how fast, and how big, each connection's messages may be (limits.ts); on unless a test turns it off. */
   rateLimits?: boolean;
 }
@@ -469,6 +474,33 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         hub.to(code).emit("chat:message", store.chatVoice(code, id, voice));
         return {};
       });
+    });
+
+    socket.on("chat:report", async (request: unknown, reply) => {
+      const answered = (result: Reply) => {
+        if (typeof reply === "function") reply(result);
+      };
+      try {
+        const held = socket.data.seat;
+        const code = held?.code ?? socket.data.watching;
+        if (!code) throw new RoomError("not-in-room", "You aren't in a room");
+        if (!isRecord(request) || typeof request.reason !== "string" || !Object.hasOwn(REPORT_REASONS, request.reason)) throw badMessage("A report needs a player and a reason");
+        if (request.playerId === held?.id) throw new RoomError("not-allowed", "You can't report yourself");
+        const { name, messages, about } = store.reported(code, request.playerId, request.messageId);
+        const room = store.get(code)!;
+        const sent = await options.sendReport?.({
+          reason: request.reason as ReportReason,
+          name,
+          by: room.seats.find((seat) => seat.id === held?.id)?.name ?? null,
+          room: { code, visibility: room.visibility, started: room.started },
+          messages,
+          about,
+        });
+        if (!sent) throw new RoomError("server-busy", "Your report couldn't be sent. Please try again in a few minutes");
+        answered({ ok: true });
+      } catch (error) {
+        answered(refusal(error));
+      }
     });
 
     socket.on("call:join", async (request: unknown, reply) => {

@@ -27,6 +27,7 @@ import {
   CHAT_HISTORY,
   DEFAULT_SETTINGS,
   MAX_CHAT_LENGTH,
+  REPORT_MESSAGES,
   MAX_NAME_LENGTH,
   VOICE_HISTORY,
   MAX_PLAYERS,
@@ -571,6 +572,22 @@ export class RoomStore {
   /** The room's latest messages, oldest first (empty if none, or no such room). */
   chatHistory(code: string): ChatMessage[] {
     return [...(this.chats.get(normalizeRoomCode(code))?.messages ?? [])];
+  }
+
+  /**
+   * What the room knows of a person someone reports: their name and their latest
+   * messages, with the one it is about. Someone who left is known by what they wrote.
+   */
+  reported(code: string, playerId: unknown, messageId: unknown): { name: string; messages: ChatMessage[]; about: ChatMessage | undefined } {
+    const room = this.find(code);
+    const seat = room.seats.find((one) => one.id === playerId);
+    const theirs = this.chatHistory(room.code).filter((message) => message.from === playerId);
+    const name = seat?.name ?? theirs.at(-1)?.name;
+    if (name === undefined) throw new RoomError("bad-message", "That player isn't in this room");
+    if (seat?.bot) throw new RoomError("not-allowed", "That is a computer player");
+    const about = theirs.find((message) => message.id === messageId);
+    const latest = theirs.slice(-REPORT_MESSAGES);
+    return { name, messages: about && !latest.includes(about) ? [about, ...latest.slice(1)] : latest, about };
   }
 
   /**

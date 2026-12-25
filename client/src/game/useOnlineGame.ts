@@ -10,7 +10,7 @@
  * after a refresh or a lost connection the browser comes back to its seat and
  * replays the game, and after a server restart it opens the room again.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BotChatter,
   CHAT_HISTORY,
@@ -48,7 +48,8 @@ import { HOME, goTo, parseRoute, roomPath } from "../route.js";
 import { retryNow, socket } from "../socket.js";
 import { clearSession, loadSession, replay, restoreAfter, saveSession, type Session } from "./onlineSession.js";
 import { SeatLocks, browserLocks, forgetSeat, keepForLater, keptSeats } from "./seatKeeper.js";
-import type { ChatView, Connections, GamePlaying } from "./gamePlaying.js";
+import type { ChatSafety, ChatView, Connections, GamePlaying } from "./gamePlaying.js";
+import { loadBlocked, saveBlocked, strangers, withBlocked, withoutBlocked } from "./blocked.js";
 import { liveCall } from "./liveCall.js";
 import { receiveMove, type Truth } from "./onlineMoves.js";
 import { startingLog } from "./log.js";
@@ -143,6 +144,7 @@ const kept = (): Storage | null => {
 const CHAT_KEPT = CHAT_HISTORY;
 
 const LOST = "The connection to the server was lost; getting back to your seat…";
+const NOT_SENT = "There is no connection to the server, so your report wasn't sent. Please try again in a moment";
 
 
 export function useOnlineGame(): OnlineGame {
@@ -166,6 +168,8 @@ export function useOnlineGame(): OnlineGame {
   const [looking, setLooking] = useState<Record<PlayerId, number>>({});
   const [clock, setClock] = useState<Connections["clock"]>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [blocked, setBlockedPlayers] = useState(() => loadBlocked(kept()));
+  useEffect(() => liveCall.setBlocked(blocked), [blocked]);
   const playback = usePlayback(null, () => [], me ?? NOBODY);
   const { view, busy, enqueue, reset } = playback;
 
@@ -706,12 +710,30 @@ export function useOnlineGame(): OnlineGame {
     const reply = await socket.emitWithAck("chat:voice", clip);
     return reply.ok ? null : reply.error.message;
   }, []);
+  const setBlocked = useCallback((id: PlayerId, on: boolean) => {
+    setBlockedPlayers((old) => {
+      const next = withBlocked(old, id, on);
+      saveBlocked(kept(), next);
+      return next;
+    });
+  }, []);
+  const report = useCallback<ChatSafety["report"]>(async (about) => {
+    if (!socket.connected) return NOT_SENT;
+    try {
+      const reply = await socket.emitWithAck("chat:report", about);
+      return reply.ok ? null : reply.error.message;
+    } catch {
+      return NOT_SENT; // the connection was lost before the answer
+    }
+  }, []);
+  const messages = useMemo(() => withoutBlocked(chatMessages, blocked, me), [chatMessages, blocked, me]);
+  const safety: ChatSafety = { people: strangers(room?.seats ?? [], chatMessages, me), blocked, setBlocked, report };
   // A watcher reads the chat and can't write in it.
   const WATCHERS_DONT_WRITE = "Only players can write in the chat";
   const chat: ChatView | null = me
-    ? { messages: chatMessages, me, send: sendChat, sendVoice, call: liveCall }
+    ? { messages, me, send: sendChat, sendVoice, call: liveCall, safety }
     : watching
-      ? { messages: chatMessages, me: NOBODY, readOnly: true, send: async () => WATCHERS_DONT_WRITE, sendVoice: async () => WATCHERS_DONT_WRITE, call: liveCall }
+      ? { messages, me: NOBODY, readOnly: true, send: async () => WATCHERS_DONT_WRITE, sendVoice: async () => WATCHERS_DONT_WRITE, call: liveCall, safety }
       : null;
 
   if (outdated) return { status: "outdated" };

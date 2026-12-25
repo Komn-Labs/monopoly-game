@@ -637,6 +637,15 @@ browsers the one with the higher number calls and the other answers, so they nev
 call each other at once. A connection to the server that is lost ends the
 browser's calls too, and `seated` joins again: one way back for every kind of loss.
 
+### Blocking and reporting
+
+Neither is part of the game: no move, event or saved room knows of them (SPEC.md
+Part 2, C4). `useOnlineGame` leaves a blocked player's messages out of the chat it
+gives the screens, so lists, counts and dots need to know nothing of it, and tells
+`LiveCall.setBlocked`, which stops playing that voice but keeps the connection. A
+report (`chat:report`) is answered only after `server/src/reports.ts` has passed it
+on; only `worker.ts` knows the address it goes to.
+
 ## Tests
 
 - One test file per rule, next to it (`shared/src/rules/*.test.ts`).
