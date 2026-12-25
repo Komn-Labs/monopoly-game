@@ -506,7 +506,10 @@ is a type error (`server/src/protocol.test.ts`, `client/src/protocol.test.ts`).
 
 They travel over a plain WebSocket as `shared/src/wire.ts` says. The page's end is
 `Connection` (`client/src/connection.ts`): it connects by itself, tries again
-after a drop, and sends what was written meanwhile. The server's end is the `Hub`
+after a drop, and sends what was written meanwhile. It opens only while an online page
+(home, invite, room) is on screen (`useServerConnection`, `client/src/socket.ts`) and closes
+when the last one goes: a game on one screen opens no connection, makes no tries offline and
+prints no errors. The server's end is the `Hub`
 (`server/src/hub.ts`): the open connections and which room each is in. The hub
 gets a `Line` for each connection and doesn't know what carries it: Cloudflare's
 WebSockets when live (`server/src/worker.ts`), memory in the tests

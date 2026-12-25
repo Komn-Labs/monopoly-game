@@ -14,6 +14,7 @@ import { usePictures } from "./loading/pictures.js";
 import { ThemeRoot } from "./themes/ThemeRoot.js";
 import { useScreenTheme } from "./game/usePhoneLayout.js";
 import { useRoute } from "./route.js";
+import { useServerConnection } from "./socket.js";
 
 /**
  * No page opens before the game's pictures are here (loading/pictures.ts), or ten seconds have
@@ -23,6 +24,9 @@ import { useRoute } from "./route.js";
  */
 export function App() {
   const route = useRoute();
+  // Every page but the one-screen game is online. Asked here, outside the crash guard: a player whose
+  // page crashed stays connected, so the seat is kept until they reload, as the crash page says.
+  useServerConnection(route.page !== "local");
   // A crash anywhere shows a page that says so and offers a reload, never a blank screen (7.6).
   return <CrashGuard>{route.page === "local" ? <LocalApp /> : <OnlineApp code={route.page === "room" ? route.code : null} />}</CrashGuard>;
 }
