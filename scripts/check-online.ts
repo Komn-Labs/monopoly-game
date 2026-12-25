@@ -6,6 +6,8 @@
  * page, starts the server, and opens three tabs in headless Chrome:
  *   - Ann creates a room and adds three bots; Ben joins it by its link; Ann
  *     starts the game. Ann runs the bots (she is the host).
+ *   - Ben closes his tab and opens the site again: the home page offers his seat
+ *     (and not Ann's open tab), he takes it back, and it is the same seat.
  *   - Both join the live chat before the start (Chrome's pretend microphone
  *     beeps), and each must hear the other, straight from browser to browser.
  *     Ben must be alone in it once Ann's tab closes, and still be in it after
@@ -73,6 +75,7 @@ let cutOff = false;
 interface Kept {
   room: { code: string; botRunner?: string; seats: Array<{ id: string; name: string; bot?: true }> };
   seatId: string;
+  token: string;
   game: { moves: Array<{ seq: number; playerId: string }> } | null;
 }
 
@@ -208,7 +211,7 @@ async function main(): Promise<void> {
   if (new Set(seatsAnn.map((n) => n.toLowerCase())).size !== seatsAnn.length) problem(`Two seats have the same name: ${seatsAnn}`);
 
   // ---- Ben joins by the link ----
-  const ben = await openTab("Ben");
+  let ben = await openTab("Ben");
   await ben.page.send("Page.navigate", { url: `${site}/room/${code}` });
   await waitFor("the invitation", () => ben.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite input")`));
   // Two words: one of the bots may be called Ben, and a name in the room is refused.
@@ -219,6 +222,28 @@ async function main(): Promise<void> {
   const benSees = await ben.page.evaluate<number>(`document.querySelectorAll(".stage__seat:not(.stage__seat--open) .bot-mark").length`);
   if (benSees !== BOTS) problem(`Ben sees ${benSees} bots in the waiting room, expected ${BOTS}`);
   if (await ben.page.evaluate<boolean>(`!!document.querySelector(".stage__add-bot, .stage__remove")`)) problem("Ben, who is not the host, is offered to add or remove a bot");
+
+  // ---- Ben closes his tab and opens the site again: the page offers his seat (issue #219) ----
+  const offerOf = (tab: Tab) => tab.page.evaluate<string | null>(`document.querySelector(".resume-offer")?.textContent.replace(/\\s+/g, " ").trim() ?? null`);
+  const benSeat = (await kept(ben))!.seatId;
+  const benToken = (await kept(ben))!.token;
+  const annOffer = await ann.page.evaluate<boolean>(`!!document.querySelector(".resume-offer")`);
+  if (annOffer) problem("Ann's own tab, which has her seat open, is offered a seat to go back to");
+  await closeTab(ben);
+  await sleep(1000);
+  ben = await openTab("Ben");
+  await ben.page.send("Page.navigate", { url: `${site}/` });
+  await waitFor("the home page offering Ben's seat", async () => (await offerOf(ben)) !== null, 15_000).catch((error: Error) => problem(error.message));
+  const offer = await offerOf(ben);
+  if (offer && !(offer.includes("Go back to your game") && offer.includes(code))) problem(`Ben's closed tab is offered the wrong thing: "${offer}"`);
+  if (await ben.page.evaluate<boolean>(`!!document.querySelector(".room .room-code")`)) problem("The reopened page took Ben's seat without being asked");
+  await waitFor("the Go back button", () => ben.page.evaluate<boolean>(pressButton("Go back to your game")));
+  await waitFor("Ben back in the room", () => ben.page.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
+  const back = await kept(ben);
+  if (back?.seatId !== benSeat || back?.token !== benToken) problem("Ben came back to a different seat than he had");
+  const afterSeats = await ben.page.evaluate<number>(`document.querySelectorAll(".stage__seat:not(.stage__seat--open) .stage__name").length`);
+  if (afterSeats !== 2 + BOTS) problem(`After Ben came back the room has ${afterSeats} seats, expected ${2 + BOTS}`);
+  log("  Ben closed his tab, opened the site again and took his seat back");
 
   // ---- Both join the live chat, and hear each other ----
   /** Who is in the live chat as this tab shows it, and whether it is in it itself. */
@@ -299,8 +324,10 @@ async function main(): Promise<void> {
 
   const watcher = await openTab("Watcher", true);
   await watcher.page.send("Page.navigate", { url: `${site}/room/${code}` });
-  await waitFor("the invitation for the watcher", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite .text-button")`));
-  await watcher.page.evaluate(`document.querySelector(".home__dialog--invite .text-button").click()`);
+  // (This browser has Ann's seat, whose tab just closed: the invitation to her own room offers it too, beside "watch it".)
+  await waitFor("the invitation for the watcher", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite .front__note .text-button")`));
+  if (!(await offerOf(watcher))?.includes("Ann")) problem("The invitation to Ann's room, opened in the browser her tab closed in, doesn't offer her seat");
+  await watcher.page.evaluate(`document.querySelector(".home__dialog--invite .front__note .text-button").click()`);
   await waitFor("the watcher to see the game", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".players .player, .phone-player")`));
 
   // The new runner's bots chat too.

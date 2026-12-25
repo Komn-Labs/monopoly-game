@@ -8,6 +8,9 @@ const lobby: OnlineLobby = {
   status: "lobby",
   connected: true,
   comingBack: false,
+  resumable: null,
+  resume: async () => {},
+  forgetResumable: () => {},
   error: null,
   problem: null,
   server: "connected",
@@ -78,5 +81,15 @@ describe("the invite link in the waiting room", () => {
     expect(view("failed")).toContain("readOnly");
     expect(view("idle")).not.toContain("copied");
     expect(view("idle")).not.toContain("<input");
+  });
+});
+
+describe("InviteScreen: a seat from a closed tab", () => {
+  const seat = { code: "KXBWQZ", name: "Ann", started: false };
+  it("offers the seat when it is this room's own", () => {
+    expect(invite({ resumable: seat })).toContain("Go back to your game");
+  });
+  it("offers nothing for another room's seat, so the invite is about this room", () => {
+    expect(invite({ resumable: { ...seat, code: "ABCD" } })).not.toContain("Go back to your game");
   });
 });

@@ -16,6 +16,7 @@ import { useNickname } from "../game/useNickname.js";
 import { useRoomList, type RoomList as RoomListState } from "../game/useRoomList.js";
 import type { OnlineLobby } from "../game/useOnlineGame.js";
 import { LOCAL } from "../route.js";
+import { ResumeOffer } from "./ResumeOffer.js";
 
 /** The two ways to play with friends. */
 const WAYS = [
@@ -78,6 +79,7 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
       <div className="home__dialog">
         <div className="home__start">
           {lobby.comingBack && <p className="front__note">Getting back to your game…</p>}
+          <ResumeOffer lobby={lobby} />
           <label className="field">
             Your name
             <input value={name} maxLength={MAX_NAME_LENGTH} autoComplete="off" onChange={(e) => setName(e.target.value)} />

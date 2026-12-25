@@ -13,6 +13,9 @@ const lobby: OnlineLobby = {
   status: "lobby",
   connected: true,
   comingBack: false,
+  resumable: null,
+  resume: async () => {},
+  forgetResumable: () => {},
   error: null,
   problem: null,
   server: "connected",
@@ -289,3 +292,29 @@ describe("the lobby pages have no board (it comes with the game)", () => {
     expect(renderToStaticMarkup(<OutdatedScreen />)).not.toMatch(/class="[^"]*\bboard\b/);
   });
 });
+
+describe("HomeView: a seat from a closed tab", () => {
+  const seat = { code: "KXBWQZ", name: "Ann", started: true };
+  it("offers to go back to the game, naming the room and the player", () => {
+    const html = home({ lobby: { ...lobby, resumable: seat } });
+    expect(html).toContain("Your game is still going.");
+    expect(html).toContain("You were Ann in room");
+    expect(html).toContain("KXBWQZ");
+    expect(buttons(html).map((b) => b.text)).toEqual(expect.arrayContaining(["Go back to your game", "No thanks"]));
+  });
+
+  it("says a room that hasn't started is waiting", () => {
+    expect(home({ lobby: { ...lobby, resumable: { ...seat, started: false } } })).toContain("Your room is still waiting.");
+  });
+
+  it("offers nothing when there is no seat, or while the tab is already getting back to one", () => {
+    expect(home()).not.toContain("Go back to your game");
+    expect(home({ lobby: { ...lobby, resumable: seat, comingBack: true } })).not.toContain("Go back to your game");
+  });
+
+  it("can't be pressed without a connection", () => {
+    const html = home({ lobby: { ...lobby, resumable: seat, connected: false } });
+    expect(buttons(html).find((b) => b.text === "Go back to your game")?.disabled).toBe(true);
+  });
+});
+
