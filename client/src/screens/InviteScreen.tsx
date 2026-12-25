@@ -12,6 +12,7 @@ import { useNickname } from "../game/useNickname.js";
 import { HOME, goTo } from "../route.js";
 import { ConnectivityNote, ServerNote } from "./ErrorScreens.js";
 import { NightStreet } from "./NightStreet.js";
+import { ResumeOffer } from "./ResumeOffer.js";
 
 export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string }) {
   const [name, setName] = useNickname();
@@ -42,6 +43,7 @@ export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string
       <div className="home__dialog home__dialog--invite">
         <form className="home__start" onSubmit={(event) => void send(() => lobby.join(code, name))(event)}>
           <ConnectivityNote server={lobby.server} />
+          <ResumeOffer lobby={lobby} code={code} />
           {lobby.comingBack ? (
             <p>Getting back to your game…</p>
           ) : (

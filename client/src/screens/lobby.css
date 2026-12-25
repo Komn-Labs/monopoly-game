@@ -439,3 +439,28 @@
   cursor: pointer;
 }
 
+
+/* "Go back to your game": a seat from a closed tab (ResumeOffer.tsx, seatKeeper.ts). Stands on its own, like the connectivity note. */
+.resume-offer {
+  box-sizing: border-box;
+  max-width: 36rem;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgb(120 190 255 / 0.55);
+  background: rgb(120 190 255 / 0.14);
+  color: var(--ink, #f6efe2);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.resume-offer p {
+  margin: 0 0 10px;
+}
+
+.resume-offer__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
