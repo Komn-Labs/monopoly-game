@@ -10,7 +10,7 @@
  * fills when the server answers.
  */
 import type { ThemeId } from "@game/shared";
-import type { ServerWait } from "../game/problems.js";
+import type { PanelWait } from "../game/problems.js";
 
 /** What is being waited for: the server (home and invite pages), or getting back into your game. */
 export type WaitKind = "server" | "rejoin";
@@ -48,7 +48,7 @@ export const waitSteps = (look: ThemeId, kind: WaitKind): WaitStep[] => STEPS[lo
  * Which step is going on (0-based; the page itself, step 0, is always done):
  * reaching the server, waking it, or the last step once it has answered.
  */
-export function currentStep(server: ServerWait): number {
+export function currentStep(server: PanelWait): number {
   if (server === "connected") return 3;
   return server === "connecting" ? 1 : 2;
 }
@@ -59,7 +59,7 @@ export function currentStep(server: ServerWait): number {
  * once the server answers, a server wait is done and getting back into a game
  * stands at 95% until the game arrives.
  */
-export function waitProgress(server: ServerWait, kind: WaitKind, elapsedMs: number): number {
+export function waitProgress(server: PanelWait, kind: WaitKind, elapsedMs: number): number {
   const t = Math.max(0, elapsedMs);
   if (server === "connected") return kind === "server" ? 1 : 0.95;
   if (server === "connecting") return 0.05 + 0.1 * Math.min(1, t / 3000);
@@ -67,7 +67,7 @@ export function waitProgress(server: ServerWait, kind: WaitKind, elapsedMs: numb
 }
 
 /** What to say about the time: how long it has been, and what to expect. */
-export function waitTimeNote(server: ServerWait, elapsedMs: number): string {
+export function waitTimeNote(server: PanelWait, elapsedMs: number): string {
   if (server === "connected") return "Ready";
   const seconds = Math.floor(Math.max(0, elapsedMs) / 1000);
   if (server === "connecting") return seconds < 1 ? "Just a moment" : `${seconds} s`;

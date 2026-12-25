@@ -47,6 +47,15 @@ describe("the invite page a room's link opens", () => {
     expect(invite({ error: "The game has already started" })).toContain("The game has already started");
   });
 
+  it("offline, says so at once and keeps the name box, with the way to play on one screen", () => {
+    const html = invite({ connected: false, server: "offline" });
+    expect(html).toContain("You&#x27;re offline.");
+    expect(html).toContain('href="/local"');
+    expect(html).not.toContain("waking");
+    expect(html).toContain("Your name");
+    expect(buttons(html).find((b) => b.text === "Join the room")!.disabled).toBe(true);
+  });
+
   it("while the server wakes, says so and keeps the name box: the player types while it wakes", () => {
     const html = invite({ connected: false, server: "waking" });
     expect(html).toContain("Waking up the game server");

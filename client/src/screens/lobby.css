@@ -321,6 +321,11 @@
   font-size: 0.9375rem;
 }
 
+/* The offline note tops the home page's form: room under it before the name box. */
+.front .offline-note {
+  margin-bottom: 14px;
+}
+
 /* The public rooms (where they stand is in night.css). */
 .home__list {
   min-width: 0;

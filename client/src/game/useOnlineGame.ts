@@ -53,6 +53,7 @@ import { receiveMove, type Truth } from "./onlineMoves.js";
 import { startingLog } from "./log.js";
 import { NOBODY } from "./viewer.js";
 import { usePlayback } from "./usePlayback.js";
+import { useOnline } from "./useOnline.js";
 import { useOnlineBots } from "./useOnlineBots.js";
 import { DOWN_AFTER_MS, WAKING_AFTER_MS, joinProblem, lostSeatProblem, serverWait, type Problem, type ServerWait } from "./problems.js";
 
@@ -467,13 +468,16 @@ export function useOnlineGame(): OnlineGame {
   }, []);
 
   // The wait for the server moves on in stages: connecting, then waking up, then down (problems.ts).
+  // A device that says it is offline isn't waiting for a server: it says so at once, and the count
+  // starts again when the internet is back (the page then connects by itself, socket.ts).
+  const online = useOnline();
   useEffect(() => {
     setWaitedMs(0);
-    if (connected) return;
+    if (connected || !online) return;
     const timers = [WAKING_AFTER_MS, DOWN_AFTER_MS].map((ms) => setTimeout(() => setWaitedMs(ms), ms));
     return () => timers.forEach(clearTimeout);
-  }, [connected, tries]);
-  const server = serverWait(connected, waitedMs);
+  }, [connected, tries, online]);
+  const server = serverWait(connected, waitedMs, online);
 
   // Without a connection these are refused at once. Kept for later, they would reach the
   // server before this tab has its seat back, and be lost without a word.

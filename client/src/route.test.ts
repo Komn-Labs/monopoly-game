@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { inviteLink, normalizeCode, parseRoute, roomPath } from "./route.js";
+import { afterEach, vi } from "vitest";
+import { followLink, inviteLink, normalizeCode, parseRoute, roomPath } from "./route.js";
 
 describe("parseRoute", () => {
   it("reads / as the home page, whatever else is in the address", () => {
@@ -40,5 +41,41 @@ describe("room addresses", () => {
 
   it("normalizeCode trims and capitalises, as the server does", () => {
     expect(normalizeCode(" abcd ")).toBe("ABCD");
+  });
+});
+
+describe("followLink", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const click = (over: Partial<Parameters<typeof followLink>[0]> = {}) => ({ button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, preventDefault: vi.fn(), ...over });
+  /** A page at "/" whose history and popstate we can watch. */
+  const page = () => {
+    const pushed: string[] = [];
+    const events: string[] = [];
+    vi.stubGlobal("window", {
+      location: { pathname: "/", search: "" },
+      history: { pushState: (_: unknown, __: string, path: string) => pushed.push(path), replaceState: () => {} },
+      dispatchEvent: (event: Event) => events.push(event.type),
+    });
+    vi.stubGlobal("PopStateEvent", class { type = "popstate"; });
+    return { pushed, events };
+  };
+
+  it("goes to the page without loading it: the click is taken over and the route changes", () => {
+    const { pushed, events } = page();
+    const event = click();
+    followLink(event, "/local");
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(pushed).toEqual(["/local"]);
+    expect(events).toEqual(["popstate"]);
+  });
+
+  it("leaves a click that means something else alone (a new tab, a new window, the middle button)", () => {
+    const { pushed } = page();
+    for (const over of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }]) {
+      const event = click(over);
+      followLink(event, "/local");
+      expect(event.preventDefault).not.toHaveBeenCalled();
+    }
+    expect(pushed).toEqual([]);
   });
 });

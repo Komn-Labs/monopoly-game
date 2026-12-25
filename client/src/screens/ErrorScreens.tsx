@@ -5,8 +5,8 @@
  */
 import { Component, useCallback, useState, type ErrorInfo, type ReactNode } from "react";
 import type { RemovalReason } from "@game/shared";
-import { REMOVED_BECAUSE, SERVER_DOWN, WAKING, describeProblem, type Problem, type ServerWait } from "../game/problems.js";
-import { HOME, LOCAL } from "../route.js";
+import { OFFLINE, REMOVED_BECAUSE, SERVER_DOWN, WAKING, describeProblem, type Problem, type ServerWait } from "../game/problems.js";
+import { HOME, LOCAL, followLink } from "../route.js";
 import { retryNow, useServerConnected } from "../socket.js";
 import { lastLook } from "../loading/lastLook.js";
 import { WaitPanel } from "../loading/WaitPanel.js";
@@ -58,6 +58,7 @@ export function ServerNote({ server }: { server: ServerWait }) {
     setOnline(server === "connected");
     if (server !== "connected") setSince(Date.now());
   }
+  if (server === "offline") return <OfflineNote />;
   if (server === "connecting") {
     return (
       <p className="online__note loading-inline" role="status">
@@ -70,6 +71,22 @@ export function ServerNote({ server }: { server: ServerWait }) {
     return <WaitPanel kind="server" server={server} look={look} compact note={WAKING} onFinished={finished} since={since} />;
   }
   return null;
+}
+
+/**
+ * The device has no internet: said at once (not "waking up"), with the one
+ * thing that works without it. The page connects by itself when it is back.
+ */
+export function OfflineNote() {
+  return (
+    <p className="online__note offline-note" role="status">
+      <strong>{OFFLINE.lead}</strong> {OFFLINE.text}{" "}
+      <a href={LOCAL} onClick={(event) => followLink(event, LOCAL)}>
+        {OFFLINE.local}
+      </a>{" "}
+      {OFFLINE.localAfter}
+    </p>
+  );
 }
 
 /** The server can't be reached: the page keeps trying, and the player can try at once or play on one screen. */

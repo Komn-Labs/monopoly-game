@@ -104,3 +104,21 @@ describe("a seat that can't be taken back", () => {
     expect(lostSeatProblem("Gone", "KXBWQZ", "ABCD")).toBeNull();
   });
 });
+
+describe("a device with no internet", () => {
+  it("is offline at once, whatever the time, until the server answers", () => {
+    for (const ms of [0, WAKING_AFTER_MS - 1, WAKING_AFTER_MS, 60_000, DOWN_AFTER_MS, DOWN_AFTER_MS * 5]) {
+      expect(serverWait(false, ms, false)).toBe("offline");
+    }
+    // A connection that is still there is a connection, whatever the device says.
+    expect(serverWait(true, 0, false)).toBe("connected");
+  });
+
+  it("changes nothing for a device that says it is online: a slow or sleeping server still waits, wakes, then is down", () => {
+    expect(serverWait(false, 0, true)).toBe("connecting");
+    expect(serverWait(false, WAKING_AFTER_MS, true)).toBe("waking");
+    expect(serverWait(false, DOWN_AFTER_MS - 1, true)).toBe("waking");
+    expect(serverWait(false, DOWN_AFTER_MS, true)).toBe("down");
+    expect(serverWait(false, 60_000)).toBe("waking"); // online is the default
+  });
+});

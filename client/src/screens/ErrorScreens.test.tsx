@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CrashGuard, ConnectionBannerView, ProblemScreen, RemovedNotice, ServerDownScreen, ServerNote } from "./ErrorScreens.js";
+import { CrashGuard, ConnectionBannerView, OfflineNote, ProblemScreen, RemovedNotice, ServerDownScreen, ServerNote } from "./ErrorScreens.js";
+import { LoadingScreen } from "../loading/LoadingScreen.js";
 
 /** The words on each button. */
 const buttons = (html: string) => [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(([, text]) => text);
@@ -62,6 +63,32 @@ describe("the note while the server isn't connected yet", () => {
   it("says nothing once connected (and the down screen takes over after that)", () => {
     expect(renderToStaticMarkup(<ServerNote server="connected" />)).toBe("");
     expect(renderToStaticMarkup(<ServerNote server="down" />)).toBe("");
+  });
+});
+
+describe("the note while the device is offline", () => {
+  const offline = renderToStaticMarkup(<ServerNote server="offline" />);
+
+  it("says so, and that the page connects by itself, not that a server is waking", () => {
+    expect(offline).toContain("You&#x27;re offline.");
+    expect(offline).toContain("connects to the game server by itself when your internet is back");
+    expect(offline).toContain('role="status"');
+    for (const wrong of ["waking", "Waking", "usually under a minute", "Connecting to the server"]) expect(offline).not.toContain(wrong);
+  });
+
+  it("points to the one-screen game, which works without internet", () => {
+    expect(offline).toContain('href="/local"');
+    expect(offline).toContain("Play on one screen");
+    expect(offline).toContain("works without internet");
+    expect(renderToStaticMarkup(<OfflineNote />)).toBe(offline);
+  });
+
+  it("takes the whole loading page too when getting back into a game with no internet", () => {
+    const page = renderToStaticMarkup(<LoadingScreen kind="rejoin" server="offline" />);
+    expect(page).toContain("You&#x27;re offline.");
+    expect(page).not.toContain("The city is waking up");
+    // With internet, the same page still tells the wake-up.
+    expect(renderToStaticMarkup(<LoadingScreen kind="rejoin" server="waking" />)).toContain("Getting back to your game");
   });
 });
 
