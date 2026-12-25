@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { BackOnlineNote, CrashGuard, ConnectionBannerView, ConnectivityNote, OfflineNote, ProblemScreen, RemovedNotice, ServerDownScreen, ServerNote } from "./ErrorScreens.js";
@@ -89,6 +90,17 @@ describe("the note while the device is offline", () => {
     expect(offline).toContain("M4 4l16 16"); // the line through the cloud
     // Neutral, not an error: no alert role, nothing red.
     expect(offline).not.toContain('role="alert"');
+  });
+
+  it("is styled on its own: the banner looks the same on the home page, the invite page and the loading page", () => {
+    const css = readFileSync(new URL("./lobby.css", import.meta.url), "utf8");
+    const rules = [...css.matchAll(/([^{}]*connectivity-note[^{]*)\{/g)].map(([, selector]) => selector!.trim());
+    expect(rules.length).toBeGreaterThanOrEqual(4);
+    // A rule tied to one page (".front .connectivity-note") leaves the others plain text with a stray icon.
+    for (const selector of rules) expect(selector).not.toMatch(/\.(front|loading-page|lobby-page|room|app)\b/);
+    // And it doesn't borrow the small text of an ordinary note.
+    expect(offline).not.toContain("online__note");
+    expect(css).toMatch(/\.connectivity-note \{[^}]*display: flex;/);
   });
 
   it("has no second note under the rooms or the form: the banner at the top is the only one", () => {

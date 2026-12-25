@@ -101,7 +101,7 @@ function NoteIcon({ kind }: { kind: "offline" | "online" }) {
  */
 export function OfflineNote() {
   return (
-    <p className="online__note connectivity-note connectivity-note--offline offline-note" role="status">
+    <p className="connectivity-note connectivity-note--offline" role="status">
       <NoteIcon kind="offline" />
       <span>
         <strong>{OFFLINE.lead}</strong> {OFFLINE.text}{" "}
@@ -117,7 +117,7 @@ export function OfflineNote() {
 /** The internet is back: shown for a moment after the offline note goes. */
 export function BackOnlineNote() {
   return (
-    <p className="online__note connectivity-note connectivity-note--online" role="status">
+    <p className="connectivity-note connectivity-note--online" role="status">
       <NoteIcon kind="online" />
       <strong>{BACK_ONLINE}</strong>
     </p>
