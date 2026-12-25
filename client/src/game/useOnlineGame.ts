@@ -47,7 +47,7 @@ import {
 import { HOME, goTo, parseRoute, roomPath } from "../route.js";
 import { retryNow, socket } from "../socket.js";
 import { clearSession, loadSession, replay, restoreAfter, saveSession, type Session } from "./onlineSession.js";
-import { SeatLocks, browserLocks, forgetSeat, keepSeat, keptSeats } from "./seatKeeper.js";
+import { SeatLocks, browserLocks, forgetSeat, keepForLater, keptSeats } from "./seatKeeper.js";
 import type { ChatView, Connections, GamePlaying } from "./gamePlaying.js";
 import { liveCall } from "./liveCall.js";
 import { receiveMove, type Truth } from "./onlineMoves.js";
@@ -215,7 +215,7 @@ export function useOnlineGame(): OnlineGame {
     if (store) saveSession(store, sessionRef.current);
     // Also for later, if this tab is closed; and hold the seat so no other tab offers it.
     const later = kept();
-    if (later) keepSeat(later, sessionRef.current, Date.now());
+    if (later) keepForLater(later, sessionRef.current, truthRef.current?.state.status === "finished", Date.now());
     void seatLocks.current.hold(sessionRef.current.room.code, sessionRef.current.seatId);
   }, []);
 
@@ -347,6 +347,8 @@ export function useOnlineGame(): OnlineGame {
       seatAt(reply);
       for (const move of pendingRef.current ?? []) takeMove(move);
     } catch (problem) {
+      // The connection went before the answer came: the seat is still ours, and the next connection asks again.
+      if (!socket.connected) return;
       console.error(problem);
       lost("Couldn't get back into your game");
     } finally {
@@ -486,16 +488,19 @@ export function useOnlineGame(): OnlineGame {
   useEffect(() => {
     const renew = () => {
       const later = kept();
-      if (later && sessionRef.current) keepSeat(later, sessionRef.current, Date.now());
+      if (later && sessionRef.current) keepForLater(later, sessionRef.current, truthRef.current?.state.status === "finished", Date.now());
     };
     const hidden = () => {
       if (document.visibilityState === "hidden") renew();
     };
+    const locks = seatLocks.current;
     window.addEventListener("pagehide", renew);
     document.addEventListener("visibilitychange", hidden);
     return () => {
       window.removeEventListener("pagehide", renew);
       document.removeEventListener("visibilitychange", hidden);
+      // Gone to a game on one screen inside the page: the tab lives on, but no longer has the seat open.
+      locks.release();
     };
   }, []);
 

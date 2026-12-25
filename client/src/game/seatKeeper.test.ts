@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "@game/shared";
 import type { Session, SessionStorage } from "./onlineSession.js";
-import { KEPT_KEY, KEPT_MS, SeatLocks, forgetSeat, keepSeat, keptSeats, type LockManagerLike } from "./seatKeeper.js";
+import { KEPT_KEY, KEPT_MS, SeatLocks, forgetSeat, keepForLater, keepSeat, keptSeats, type LockManagerLike } from "./seatKeeper.js";
 
 function memory(): SessionStorage & { items: Map<string, string> } {
   const items = new Map<string, string>();
@@ -59,6 +59,14 @@ describe("kept seats", () => {
     expect(store.items.has(KEPT_KEY)).toBe(false);
   });
 
+  it("forgets a seat whose game is over: there is nothing to go back to", () => {
+    const store = memory();
+    keepForLater(store, session(), false, 1000);
+    expect(keptSeats(store, 1000)).toHaveLength(1);
+    keepForLater(store, session(), true, 2000);
+    expect(keptSeats(store, 2000)).toEqual([]);
+  });
+
   it("keeps no more than four, dropping the oldest", () => {
     const store = memory();
     for (let i = 0; i < 6; i++) keepSeat(store, session(`ROOM${i}`.replace(/\d/g, (d) => "ABCDEF"[Number(d)]!), "a", `t${i}`), 1000 + i);
@@ -95,6 +103,7 @@ function lockManager(): LockManagerLike & { held: Set<string> } {
       held.add(name);
       return Promise.resolve(callback({})).finally(() => held.delete(name));
     },
+    query: () => Promise.resolve({ held: [...held].map((name) => ({ name })) }),
   };
 }
 
@@ -110,6 +119,11 @@ describe("SeatLocks", () => {
     await Promise.resolve();
     expect(await second.heldElsewhere("KXBWQZ", "b")).toBe(false);
     expect(await second.hold("KXBWQZ", "b")).toBe(true);
+  });
+
+  it("looking twice at once finds a free seat free both times (returning to a page tells it twice)", async () => {
+    const tab = new SeatLocks(lockManager());
+    expect(await Promise.all([tab.heldElsewhere("KXBWQZ", "b"), tab.heldElsewhere("KXBWQZ", "b")])).toEqual([false, false]);
   });
 
   it("another seat of the same browser is not held (two tabs can be two players)", async () => {

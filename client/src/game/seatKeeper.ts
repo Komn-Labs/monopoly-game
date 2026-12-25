@@ -73,6 +73,15 @@ export function keepSeat(storage: SessionStorage, session: Session, now: number)
   write(storage, [{ session, savedAt: now }, ...others].slice(0, MAX_KEPT));
 }
 
+/**
+ * Keeps this tab's seat for if the tab is closed. Not once its game is over: there is nothing to go
+ * back to, and the offer would say the game is still going.
+ */
+export function keepForLater(storage: SessionStorage, session: Session, over: boolean, now: number): void {
+  if (over) forgetSeat(storage, session.room.code, session.seatId);
+  else keepSeat(storage, session, now);
+}
+
 /** Forgets a seat: the player left, or the server says it is gone. */
 export function forgetSeat(storage: SessionStorage, code: string, seatId: string): void {
   write(storage, read(storage).filter((kept) => !sameSeat(kept.session, code, seatId)));
@@ -88,6 +97,7 @@ export function keptSeats(storage: SessionStorage, now: number): KeptSeat[] {
 /** The part of the browser's `LockManager` this needs. */
 export interface LockManagerLike {
   request(name: string, options: { ifAvailable: true }, callback: (lock: object | null) => Promise<void> | void): Promise<unknown>;
+  query(): Promise<{ held?: Array<{ name?: string }> }>;
 }
 
 const lockName = (code: string, seatId: string): string => `boardgame.seat.${code}.${seatId}`;
@@ -127,14 +137,15 @@ export class SeatLocks {
     this.held = null;
   }
 
-  /** Whether another tab has this seat open now. */
-  heldElsewhere(code: string, seatId: string): Promise<boolean> {
-    if (!this.locks || this.held?.name === lockName(code, seatId)) return Promise.resolve(false);
-    return new Promise((resolve) => {
-      void this.locks!.request(lockName(code, seatId), { ifAvailable: true }, (lock) => {
-        resolve(lock === null);
-      });
-    });
+  /**
+   * Whether another tab has this seat open now. It only looks: trying to take the lock would, for that
+   * moment, make a second look (the page is told twice when a player returns to it) find the seat taken.
+   */
+  async heldElsewhere(code: string, seatId: string): Promise<boolean> {
+    const name = lockName(code, seatId);
+    if (!this.locks || this.held?.name === name) return false;
+    const { held = [] } = await this.locks.query();
+    return held.some((lock) => lock.name === name);
   }
 }
 

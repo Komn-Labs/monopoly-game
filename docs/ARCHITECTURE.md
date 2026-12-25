@@ -537,8 +537,9 @@ each tab holds a Web Lock for its seat, which the browser lets go of when the ta
 closes or crashes. The kept copy is the same token and moves, so it gives no more
 than the tab had: the server still checks the token (`room:rejoin`, with a limit on
 wrong guesses), the game holds no secret, and a seat taken in a second place tells the
-first (`seat:replaced`). A kept seat is forgotten when the player leaves, when the server
-says the seat or room is gone, and after 10 minutes.
+first (`seat:replaced`). A kept seat is forgotten when the player leaves, when the game is
+over, when the server says the seat or room is gone, and after 10 minutes. A connection lost
+while getting back changes nothing: the next one asks for the seat again.
 
 The page and the server are one Cloudflare Worker at one address (SPEC.md Part 2,
 D), so the page connects to `/socket` on its own address, which Vite forwards to
