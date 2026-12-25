@@ -5,6 +5,7 @@
  * itself when it arrives. In the theme of the last game seen in this browser.
  */
 import type { ServerWait } from "../game/problems.js";
+import { OfflineNote } from "../screens/ErrorScreens.js";
 import { WaitPanel } from "./WaitPanel.js";
 import { lastLook } from "./lastLook.js";
 import type { WaitKind } from "./waitProgress.js";
@@ -14,7 +15,8 @@ export function LoadingScreen({ kind, server }: { kind: WaitKind; server: Server
   return (
     <main className="loading-page" data-look={look}>
       <h1 className="loading-page__title">Board Game</h1>
-      <WaitPanel kind={kind} server={server} look={look} />
+      {/* No internet: nothing is being woken, so no street of lots, just what to do. */}
+      {server === "offline" ? <OfflineNote /> : <WaitPanel kind={kind} server={server} look={look} />}
     </main>
   );
 }

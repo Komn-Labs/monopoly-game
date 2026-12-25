@@ -544,7 +544,14 @@ The page and the server are one Cloudflare Worker at one address (SPEC.md Part 2
 D), so the page connects to `/socket` on its own address, which Vite forwards to
 the server in development. While not connected, `serverWait`
 (`client/src/game/problems.ts`) moves from connecting to waking up to down, by
-time alone (the free server on Render slept; this one doesn't).
+time alone (the free server on Render slept; this one doesn't), unless the
+device says it has no internet (`navigator.onLine`, read by `useOnline`): then
+it is "offline" at once, whatever the time, and the home, invite and "getting
+back to your game" pages say so (`OfflineNote`) instead of "waking up". Only an
+"offline" is believed: "online" just means some network is attached. The note
+points to "Play on one screen", which `followLink` opens inside the page, so it
+works with no internet; the count starts again, and the page connects by itself
+(`socket.ts`), when the internet is back.
 
 The loading page (`client/src/loading/`) shows those waits. `index.html` has a
 plain HTML and CSS loader for the moment before the scripts arrive; React

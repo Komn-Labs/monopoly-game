@@ -9,6 +9,7 @@ import type { LocalGameSetup } from "../game/useLocalGame.js";
 import { playerPicture } from "./lobbyArt.js";
 import { useSheets } from "../loading/sheets.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
+import { HOME, followLink } from "../route.js";
 import { BotMark } from "../game/BotMark.js";
 import { addBotRow, addRow, canBeBot, initialRows, removeRow, setRowKind, toNewPlayers, updateRow, type SetupRow } from "./setupRows.js";
 
@@ -160,7 +161,8 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
         <button type="submit" className="roll-button setup__start">
           Start game
         </button>
-        <a className="link-button setup__online" href="/">
+        {/* Opened inside the page, so it works with no internet too: the home page then says "You're offline". */}
+        <a className="link-button setup__online" href={HOME} onClick={(event) => followLink(event, HOME)}>
           Play online with friends →
         </a>
       </div>
