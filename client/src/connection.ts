@@ -24,6 +24,8 @@ interface OwnEvents {
   connect: () => void;
   /** The connection was lost. */
   disconnect: () => void;
+  /** The server answered after the page asked whether it was still there (`wake`): what it sent before is here. */
+  awake: () => void;
   /** A try failed; `OLD_VERSION` as its message: the page must reload, and the tries stop. */
   connect_error: (problem: Error) => void;
 }
@@ -71,10 +73,14 @@ export class Connection {
   private retry: ReturnType<typeof setTimeout> | undefined;
   private watch: ReturnType<typeof setInterval> | undefined;
   private probing: ReturnType<typeof setTimeout> | undefined;
+  /** A question to the server (`wake`) is waiting for any answer. */
+  private asking = false;
   /** When anything last came from the server (by the clock, as a hidden page's timers run late). */
   private heardAt = 0;
   /** How many things have come from the server: a question's answer is any of them. */
   private heard = 0;
+  /** When the socket now trying or open was made. */
+  private openedAt = 0;
   private readonly options: Required<ConnectionOptions>;
 
   constructor(options: ConnectionOptions) {
@@ -124,7 +130,11 @@ export class Connection {
    * (so that the next try comes at once) if the server doesn't answer within `probeMs`.
    */
   wake(): void {
-    if (!this.connected) return this.connect();
+    if (!this.connected) {
+      // The page says it is back in several ways at once (visibility, pageshow, online): one try is enough for a moment.
+      if (this.socket && Date.now() - this.openedAt < 1000) return;
+      return this.connect();
+    }
     if (this.probing !== undefined) return;
     const heard = this.heard;
     this.emit("ping");
@@ -132,6 +142,7 @@ export class Connection {
       this.probing = undefined;
       if (this.connected && this.heard === heard) this.over("The server didn't answer after the page came back", true);
     }, this.options.probeMs);
+    this.asking = true;
   }
 
   /** The device lost its network: the socket may not say so for a long time. */
@@ -166,6 +177,7 @@ export class Connection {
     clearInterval(this.watch);
     clearTimeout(this.probing);
     this.probing = undefined;
+    this.asking = false;
     const old = this.socket;
     this.socket = null;
     old?.close();
@@ -176,6 +188,7 @@ export class Connection {
     const socket = this.options.open();
     this.socket = socket;
     this.heardAt = Date.now();
+    this.openedAt = Date.now();
     // By the clock, as a hidden page's timers run late: a page back from sleep finds the silence at once.
     const { giveUpMs, silentMs } = this.options;
     this.watch = setInterval(() => {
@@ -185,7 +198,10 @@ export class Connection {
       if (this.socket !== socket) return;
       this.heardAt = Date.now();
       this.heard++;
-      if (data === PING) socket.send(PONG);
+      if (data === PING) {
+        socket.send(PONG);
+        this.answered();
+      }
       else if (data === WELCOME) this.welcomed();
       else if (typeof data === "string") this.read(data);
     });
@@ -196,6 +212,15 @@ export class Connection {
         this.say("connect_error", new Error(OLD_VERSION));
       } else this.over("The connection was closed");
     });
+  }
+
+  /** The server has answered the question of `wake`: it is there, and has said what it had to say. */
+  private answered(): void {
+    if (!this.asking || !this.connected) return;
+    this.asking = false;
+    clearTimeout(this.probing);
+    this.probing = undefined;
+    this.say("awake");
   }
 
   private welcomed(): void {
@@ -211,7 +236,12 @@ export class Connection {
   private read(text: string): void {
     const frame = decodeFrame(text);
     if (!frame) return console.error("The server sent something that isn't a message");
-    if ("event" in frame) return this.say(frame.event, ...frame.args);
+    if ("event" in frame) {
+      this.say(frame.event, ...frame.args);
+      // The server's answer to the page's question: everything it sent before it has been taken in.
+      if (frame.event === "pong") this.answered();
+      return;
+    }
     this.answers.get(frame.answerTo)?.resolve(frame.reply as never);
     this.answers.delete(frame.answerTo);
   }

@@ -19,6 +19,7 @@ import type { VanState } from "./policeVan.js";
 import { hush, playDice, playDiceDown, playSound, startVanSound } from "./sound.js";
 import { soundOf } from "./sounds.js";
 import { Timeline } from "./timeline.js";
+import { unplayed } from "./unplayed.js";
 import type { Viewer } from "./viewer.js";
 
 /** An auction ends this long after the last bid (or its start): the same time the server uses online. */
@@ -93,6 +94,9 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
   const playback = useRef(0);
   const queue = useRef<QueuedMove[]>([]);
   const running = useRef(false);
+  /** The move being played, and how many of its events are in the log already (for a jump to the end). */
+  const inflight = useRef<QueuedMove | null>(null);
+  const inflightLogged = useRef(0);
   const logId = useRef(Math.max(0, ...log.map((entry) => entry.id)));
   /** When the last move ended: the next one begins no earlier. */
   const lastEnd = useRef(0);
@@ -146,6 +150,7 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
           van: setVan,
           message: setCard,
           event: (event, view) => {
+            inflightLogged.current++;
             addLog(event, view);
             showEffects(event, view);
             const sound = soundOf(event, viewer.current);
@@ -180,7 +185,10 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
     while (queue.current.length > 0) {
       const move = queue.current.shift()!;
       const time = new Timeline(Math.max(move.at, lastEnd.current));
+      inflight.current = move;
+      inflightLogged.current = 0;
       if (!(await play(move, time, stopped))) return; // stopped by a reset, which cleared the queue
+      inflight.current = null;
       lastEnd.current = time.end;
       setNews((old) => newsAfter(old, move.events, move.after));
       if (move.events.some((e) => e.type === "gameOver")) {
@@ -201,10 +209,14 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
   );
 
   const catchUp = useCallback(
-    (moves: ReadonlyArray<{ events: GameEvent[]; after: GameState }>) => {
+    (taken: ReadonlyArray<{ events: GameEvent[]; after: GameState }>) => {
+      let moves = [...taken];
       const last = moves.at(-1);
       if (!last) return;
-      // What was playing, and what was waiting to, is over: the screen goes to where the game is now.
+      // What was playing, and what was waiting to, is over: the screen goes to where the game is now, with
+      // the log and the news holding what it had not yet shown of them.
+      moves = [...unplayed(inflight.current, inflightLogged.current, queue.current), ...moves];
+      inflight.current = null;
       playback.current++;
       queue.current = [];
       running.current = false;

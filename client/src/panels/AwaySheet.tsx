@@ -13,8 +13,8 @@ export function AwaySheet({ summary, onClose }: { summary: AwaySummary; onClose:
       <div className="away">
         {lines.length > 0 && (
           <ul className="away__lines">
-            {lines.map((line) => (
-              <li key={line}>{line}</li>
+            {lines.map((line, i) => (
+              <li key={`${i}-${line}`}>{line}</li>
             ))}
           </ul>
         )}
@@ -22,8 +22,8 @@ export function AwaySheet({ summary, onClose }: { summary: AwaySummary; onClose:
           <section className="away__offers" aria-label="Waiting for your answer">
             <h3>Waiting for your answer</h3>
             <ul className="away__lines">
-              {offers.map((offer) => (
-                <li key={offer}>{offer}</li>
+              {offers.map((offer, i) => (
+                <li key={`${i}-${offer}`}>{offer}</li>
               ))}
             </ul>
           </section>

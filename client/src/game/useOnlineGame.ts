@@ -224,7 +224,7 @@ export function useOnlineGame(): OnlineGame {
   /** "While you were away" (13.4): the moves taken in while the page was hidden or off the server, and since when. */
   const awayMoves = useRef<MissedMove[]>([]);
   const awaySince = useRef<number | null>(null);
-  /** The game this tab had when the connection was lost: what the rejoin's game is compared with. */
+  /** The game this tab had kept when it went to get its seat back: what the rejoin's game is compared with. */
   const awayBefore = useRef<GameSoFar | null>(null);
   const clockRef = useRef<Connections["clock"]>(null);
   clockRef.current = clock;
@@ -235,22 +235,20 @@ export function useOnlineGame(): OnlineGame {
    */
   const showAway = useCallback((settled = false) => {
     const since = awaySince.current;
-    const moves = awayMoves.current;
     const truth = truthRef.current;
     const me = meRef.current;
     if (document.hidden || since === null || !truth || me === null) return;
-    // Nothing missed yet: the connection may still be getting the moves (it asks the server when the page is shown
-    // again, and the answer is a few seconds off). Once it has (`settled`), nothing missed means nothing to say.
-    if (moves.length === 0) {
-      if (settled) awaySince.current = null;
-      return;
-    }
+    const moves = awayMoves.current;
+    // Nothing missed yet, and the server hasn't said it is there: the moves may still be on their way (a dead
+    // connection is found out a few seconds after the page is shown). Wait for `settled`: it answered, or the seat is back.
+    if (moves.length === 0 && !settled) return;
     awaySince.current = null;
     awayMoves.current = [];
     if (Date.now() - since < AWAY_MIN_MS) return;
     const clock = clockRef.current;
     const summary = awaySummary(moves, truth.state, me, clock && clock.playerId === me ? clock.removeAt - Date.now() : null);
-    if (summary.lines.length > 0 || summary.offers.length > 0) setAway(summary);
+    // Something happened, or the game waits for the player (with the time they have), or it is over.
+    if (summary.lines.length > 0 || summary.offers.length > 0 || summary.turn.mine || truth.state.status === "finished") setAway(summary);
   }, []);
 
   // The page is shown again: say what happened. (The connection is woken by socket.ts.)
@@ -262,7 +260,13 @@ export function useOnlineGame(): OnlineGame {
       } else showAway();
     };
     document.addEventListener("visibilitychange", shown);
-    return () => document.removeEventListener("visibilitychange", shown);
+    // The server answered the question asked when the page came back: what it had for us has been taken in.
+    const answered = () => showAway(true);
+    socket.on("awake", answered);
+    return () => {
+      document.removeEventListener("visibilitychange", shown);
+      socket.off("awake", answered);
+    };
   }, [showAway]);
   /** Coming back is in progress: moves that arrive meanwhile wait here, to be applied after the replay. */
   const pendingRef = useRef<Move[] | null>(null);
@@ -297,6 +301,11 @@ export function useOnlineGame(): OnlineGame {
       truthRef.current = null;
       sessionRef.current = null;
       pendingRef.current = null;
+      // What was missed in a room is not told in the next one.
+      awayMoves.current = [];
+      awaySince.current = null;
+      awayBefore.current = null;
+      setAway(null);
       botMemories.current = new Map();
       typing.current.forEach(clearTimeout);
       typing.current.clear();
@@ -342,8 +351,11 @@ export function useOnlineGame(): OnlineGame {
         }
         if (document.hidden) {
           // Nobody is looking: no animation to wait for, no sounds. The screen goes to the game as it is now.
-          awaySince.current ??= Date.now();
-          awayMoves.current.push({ events: received.events, after: received.truth.state });
+          // (A watcher is told nothing: there is no one to tell.)
+          if (meRef.current !== null) {
+            awaySince.current ??= Date.now();
+            awayMoves.current.push({ events: received.events, after: received.truth.state });
+          }
           catchUp([{ events: received.events, after: received.truth.state }]);
         } else enqueue(current.state, received.events, received.truth.state);
         const bots = botsHere();

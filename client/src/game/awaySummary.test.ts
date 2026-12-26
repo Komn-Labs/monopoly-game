@@ -85,4 +85,20 @@ describe("awaySummary", () => {
     const s = awaySummary([move([{ type: "diceRolled", playerId: ben.id, dice: [1, 2], doubles: false }, { type: "moved", playerId: ben.id, from: 0, to: 3, steps: 3 }])], game, ann.id);
     expect(s.lines).toEqual([]);
   });
+
+  it("says nothing of payments another line already tells: an auction's price, a trade's cash, a player leaving", () => {
+    const pay = (reason: "auction" | "trade" | "bankruptcy", from: string, to: string): GameEvent => ({ type: "payment", from, to, amount: 60, reason } as GameEvent);
+    const s = awaySummary(
+      [move([{ type: "auctionWon", playerId: ann.id, tileIndex: tile("Mudbrook"), price: 60 }, pay("auction", ann.id, "bank"), pay("trade", ben.id, ann.id), pay("bankruptcy", ann.id, "bank")])],
+      game,
+      ann.id,
+    );
+    expect(s.lines).toEqual(["You won the auction for Mudbrook at $60"]);
+  });
+
+  it("says when someone couldn't pay the player in full", () => {
+    const s = awaySummary([move([{ type: "debtOwed", from: ben.id, to: ann.id, amount: 80, reason: "rent" }])], game, ann.id);
+    expect(s.lines).toEqual([`${ben.name} couldn’t pay you $80 in full and owes you the rest`]);
+    expect(awaySummary([move([{ type: "debtOwed", from: ben.id, to: "bank", amount: 80, reason: "tax" }])], game, ann.id).lines).toEqual([]);
+  });
 });

@@ -26,6 +26,9 @@ const MOST = 4;
 
 const tileName = (index: number): string => BOARD[index]?.name ?? "a tile";
 
+/** The payments that say nothing of their own: what they were for is told by another line, or isn't news. */
+const SILENT: ReadonlySet<PaymentReason> = new Set(["purchase", "building", "buildingSale", "mortgage", "unmortgage", "auction", "trade", "bankruptcy"]);
+
 /** Why money moved, as the words that follow "You paid $x" or "You received $x" (rent also says to or from whom). */
 const WHY: Partial<Record<PaymentReason, { paid: string; got: string }>> = {
   rent: { paid: "in rent", got: "in rent" },
@@ -81,8 +84,13 @@ export function awaySummary(moves: readonly MissedMove[], now: GameState, me: Pl
         case "tradeDeclined":
           if (event.from === me) things.push(`${nameOf(event.to, after)} turned your offer down`);
           break;
+        case "debtOwed":
+          if (event.to === me && event.from !== me) things.push(`${nameOf(event.from, after)} couldn’t pay you ${formatMoney(event.amount)} in full and owes you the rest`);
+          break;
         case "payment": {
-          if (event.reason === "purchase" || event.reason === "building" || event.reason === "buildingSale" || event.reason === "mortgage" || event.reason === "unmortgage") break;
+          // Buying, building and loans are not "money paid"; an auction's price and a trade's cash are told by the line
+          // about the auction or the trade; a player leaving hands their cash to the bank.
+          if (SILENT.has(event.reason)) break;
           const why = WHY[event.reason];
           if (event.to === me && event.from !== me) add(got, event.reason === "rent" ? `in rent from ${nameOf(event.from, after)}` : (why?.got ?? "from others"), event.amount);
           else if (event.from === me && event.to !== me) add(paid, event.reason === "rent" ? `in rent to ${nameOf(event.to, after)}` : (why?.paid ?? "to others"), event.amount);

@@ -49,8 +49,31 @@ describe("Connection.wake: the page is shown again", () => {
 
   it("while a try is going on, starts a fresh one instead of waiting for the next", () => {
     connection.connect();
+    vi.advanceTimersByTime(1000);
     connection.wake();
     expect(sockets).toHaveLength(2);
+  });
+
+  it("visibility, pageshow and online come together: one new try is enough for a moment", () => {
+    connection.connect();
+    connection.wake();
+    connection.wake();
+    connection.wake();
+    expect(sockets).toHaveLength(1);
+  });
+
+  it("says 'awake' when the server answers, after what it sent first", () => {
+    connected();
+    const order: string[] = [];
+    connection.on("awake", () => order.push("awake"));
+    connection.on("room:updated" as never, (() => order.push("room")) as never);
+    connection.wake();
+    sockets[0]!.say(encodeMessage("room:updated" as never, [{}] as never));
+    sockets[0]!.say(encodeMessage("pong", [Date.now()]));
+    expect(order).toEqual(["room", "awake"]);
+    // Only once, and not for a server that was never asked.
+    sockets[0]!.say(encodeMessage("pong", [Date.now()]));
+    expect(order).toEqual(["room", "awake"]);
   });
 
   it("a connection that answers is kept", () => {

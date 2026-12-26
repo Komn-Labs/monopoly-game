@@ -2621,7 +2621,8 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     moves missed on a lost connection are found by comparing the rejoined game with what the tab had
     (`missedMoves`); `awaySummary` words what happened (buys, rent paid to and by you, offers waiting, whose turn,
     the seconds left if it is yours) for `panels/AwaySheet.tsx`, said once and only if the player was away 4 s or
-    more; a local game is saved when the page is hidden (only if this tab has something unsaved, so a second
+    more; the sheet also shows when it is your turn (with the seconds left) or the game is over, even if nothing else
+    happened; a local game is saved when the page is hidden (only if this tab has something unsaved, so a second
     tab can't overwrite the first's progress). The phone check leaves a guest away for 20 s three ways (hidden,
     connection dead, frozen by `Page.setWebLifecycleState`) and checks each comes back caught up in 8 s, with the
     host's money, and told.

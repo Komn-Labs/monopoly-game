@@ -280,6 +280,8 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
           await host.evaluate(PLAY_STEP);
           await sleep(400);
         }
+        // The host's own last move is over before the guest looks: what the guest is asked to have jumped over is what it missed.
+        await waitFor("the host to finish its move", () => quiet(host), 8000).catch(() => undefined);
         if (kind === "frozen") await guest.send("Page.setWebLifecycleState", { state: "active" });
         const back = Date.now();
         await guest.send("Page.bringToFront");
