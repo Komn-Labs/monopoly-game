@@ -1,0 +1,85 @@
+# For each pull request that touches the iPhone app: plays it on an iPhone simulator, and
+# builds it for a real iPhone. Open the run and download it under "Artifacts" (docs/IOS.md).
+# The app isn't signed: the tool that puts it on your iPhone does that. Nothing goes to Apple.
+name: iPhone test build
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - client/ios/**
+      - client/capacitor.config.json
+      - client/.env.app
+      - client/src/nativeApp/**
+      - .github/workflows/ios-*.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-test-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: iPhone test build
+    runs-on: xcode-27 # Capacitor 9 needs Xcode 27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      # ---- On a simulator, against the game server on this Mac ----
+      - name: Start the game server
+        run: |
+          npm run dev -w @game/server > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in $(seq 60); do curl -fs http://localhost:3001/health && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/server.log"; exit 1
+      - name: Pack the game, for the server on this Mac
+        env:
+          VITE_APP_SERVER: http://localhost:3001
+        run: |
+          npm run build:ios
+          # Only for this test: the app itself may only use https.
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" client/ios/App/App/Info.plist
+      - name: Play it on an iPhone simulator
+        working-directory: client/ios/App
+        run: |
+          set -o pipefail
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name == "iPhone 17")][0].udid')
+          xcodebuild test -project App.xcodeproj -scheme App -destination "id=$phone" \
+            -derivedDataPath "$RUNNER_TEMP/simulator" -resultBundlePath "$RUNNER_TEMP/result.xcresult" CODE_SIGNING_ALLOWED=NO \
+            | grep -vE '^    (/|cd |export |builtin-)'
+      - name: Collect the screenshots
+        if: always()
+        run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path screenshots
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: iphone-screenshots
+          path: screenshots/
+
+      # ---- For a real iPhone, with the real server ----
+      - name: Pack the game
+        run: |
+          git checkout client/ios/App/App/Info.plist
+          npm run build:ios
+      - name: Build the app, not signed
+        working-directory: client/ios/App
+        run: |
+          xcodebuild build -quiet -project App.xcodeproj -scheme App -configuration Release -destination "generic/platform=iOS" \
+            -derivedDataPath "$RUNNER_TEMP/phone" CODE_SIGNING_ALLOWED=NO
+          mkdir "$RUNNER_TEMP/Payload"
+          mv "$RUNNER_TEMP/phone/Build/Products/Release-iphoneos/App.app" "$RUNNER_TEMP/Payload/"
+          grep -rqs "https://spinit.komnlabs.com" "$RUNNER_TEMP/Payload/App.app/public/assets"
+          ! grep -rqs "http://localhost:3001" "$RUNNER_TEMP/Payload/App.app/public/assets"
+          cd "$RUNNER_TEMP" && zip -qry "$GITHUB_WORKSPACE/spinit-test.ipa" Payload
+      - uses: actions/upload-artifact@v5
+        with:
+          name: spinit-test-ipa
+          path: spinit-test.ipa
+          if-no-files-found: error

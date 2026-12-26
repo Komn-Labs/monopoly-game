@@ -1,0 +1,149 @@
+import XCTest
+
+/// Plays the real app on an iPhone simulator, by touch, as a player would (docs/IOS.md).
+/// The workflow "iPhone test build" runs it, with the game server running on the same Mac.
+final class AppUITests: XCTestCase {
+    private let app = XCUIApplication()
+
+    override func setUp() {
+        continueAfterFailure = false
+        app.launch()
+    }
+
+    /// A game with a bot: it needs no server, and it is still there after going back, after the home screen, and after the app was closed.
+    func testGameOnOneScreen() {
+        openGameOnOneScreen()
+        find("+ Add bot").tap()
+        picture("1 setup")
+        find("Start game").tap()
+
+        let dice = app.webViews.buttons["Roll the dice"]
+        XCTAssertTrue(dice.waitForExistence(timeout: 60), "The game didn't start")
+        picture("2 the game starts")
+
+        var rolls = 0
+        let end = Date().addingTimeInterval(150)
+        while rolls < 4 && Date() < end {
+            if dice.exists && dice.isHittable {
+                dice.tap()
+                rolls += 1
+            } else {
+                press(["Buy", "End turn", "Pay"])
+            }
+            sleep(1)
+        }
+        XCTAssertGreaterThanOrEqual(rolls, 4, "The game stopped moving")
+        picture("3 the game after four rolls")
+
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(find("Start game", wait: 3, required: false).exists, "The game was gone after the home screen")
+
+        app.terminate()
+        app.launch()
+        openGameOnOneScreen()
+        XCTAssertFalse(find("Start game", wait: 5, required: false).exists, "The game wasn't saved")
+        picture("4 the saved game, after the app was closed")
+    }
+
+    /// An iPhone has no Back button: a swipe from the left edge goes back, and a short one doesn't.
+    func testSwipeBack() {
+        openGameOnOneScreen()
+        _ = find("Start game")
+        swipeFromLeftEdge(to: 0.12)
+        XCTAssertTrue(find("Start game").exists, "A short swipe went back")
+        swipeFromLeftEdge(to: 0.8)
+        XCTAssertTrue(find("Create a room").exists, "The swipe didn't go back to the home page")
+    }
+
+    /// Online: a room on the server, the invite link, the microphone's question, and the seat after the app was closed.
+    func testOnlineRoom() {
+        let create = find("Create a room")
+        XCTAssertTrue(waitUntil(30) { create.isEnabled }, "The app didn't connect to the server")
+        picture("5 the home page")
+        create.tap()
+        app.webViews.switches.firstMatch.exists ? app.webViews.switches.firstMatch.tap() : find("I am ").tap()
+        picture("6 the terms")
+        find("Accept and play").tap()
+
+        let invite = find("Copy invite link")
+        picture("7 the waiting room")
+        invite.tap()
+        XCTAssertTrue(find("Copied").exists, "The invite link wasn't copied")
+
+        swipeFromLeftEdge(to: 0.8)
+        XCTAssertTrue(find("Copy invite link").exists, "A swipe left the room")
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(find("Copy invite link", wait: 30).exists, "The seat was gone after the app was closed")
+
+        let record = app.webViews.buttons["Record a voice message"]
+        XCTAssertTrue(record.waitForExistence(timeout: 10), "The app can't record")
+        record.tap()
+        let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: 10), "iOS didn't ask for the microphone")
+        picture("8 the microphone's question")
+        question.buttons.element(boundBy: question.buttons.count - 1).tap()
+        sleep(2)
+        XCTAssertEqual(app.state, .runningForeground, "The app closed when it used the microphone")
+        picture("9 after the microphone's question")
+    }
+
+    // MARK: - Helpers
+
+    private func openGameOnOneScreen() {
+        find("Play on one screen").tap()
+    }
+
+    /// The first button, link or text on the page whose words start with (or contain) `words`.
+    @discardableResult
+    private func find(_ words: String, wait: TimeInterval = 20, required: Bool = true) -> XCUIElement {
+        let match = NSPredicate(format: "label CONTAINS %@", words)
+        let page = app.webViews
+        let end = Date().addingTimeInterval(wait)
+        repeat {
+            for kind in [page.buttons, page.links, page.staticTexts] {
+                let found = kind.matching(match).firstMatch
+                if found.exists { return found }
+            }
+            usleep(300_000)
+        } while Date() < end
+        if required {
+            picture("missing: \(words)")
+            XCTFail("Not on the page: \(words)\n\(app.debugDescription)")
+        }
+        return page.buttons.matching(match).firstMatch
+    }
+
+    private func press(_ starts: [String]) {
+        for start in starts {
+            let button = app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND enabled == true", start)).firstMatch
+            if button.exists && button.isHittable { return button.tap() }
+        }
+    }
+
+    private func swipeFromLeftEdge(to across: CGFloat) {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: across, dy: 0.5)))
+        sleep(1)
+    }
+
+    private func waitUntil(_ seconds: TimeInterval, _ done: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while Date() < end {
+            if done() { return true }
+            usleep(300_000)
+        }
+        return done()
+    }
+
+    private func picture(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}

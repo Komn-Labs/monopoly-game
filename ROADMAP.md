@@ -280,14 +280,15 @@ How we get from today's board demo to a finished online multiplayer game.
   **12.9** built, waiting for the
   owner's playtest of a public room that fills with bots (checks: bot games in
   `check:full`, a whole online game with bots, `check:online` with a phone).
-- 📱 **Phase 13, Mobile**: planned 22 December 2026, 0 of 11. **The main
+- 📱 **Phase 13, Mobile**: planned 22 December 2026, 0 of 12. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
   the home screen like an app and sends notifications
   ([docs/MOBILE.md](docs/MOBILE.md)). It builds on 8.4's phone game screen.
   Ravimal builds it, alongside Phase 11. Part of 13.3 is done (23 December
   2026, at the owner's request): the setup page for a game on one phone. The
-  Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
+  Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)), and so
+  does the iPhone app (13.12, [docs/IOS.md](docs/IOS.md)).
   **Next: 13.1 (join on a phone).**
 - 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
   private page at `/admin` (secret key) shows the games being played now,
@@ -2651,6 +2652,12 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - Achieve: on a real Android phone, a game with bots plays in flight mode and an online game plays
     against the website; a version from the workflow reaches a phone through Google Play's
     Internal testing. (Built; left: an online game on a real phone, and the first upload.)
+- [ ] **13.12 The iPhone app** · M *(added 26 December 2026, at the owner's request)*
+  - Build: the same page packed inside an iPhone app with Capacitor, like 13.11. GitHub plays it on an
+    iPhone simulator and builds it for a real iPhone. TestFlight and the App Store come later: they need a paid Apple account.
+  - How: [docs/IOS.md](docs/IOS.md); `client/ios/`, `client/src/nativeApp/`, `.github/workflows/ios-test-build.yml`.
+  - Achieve: the simulator tests pass, and on a real iPhone the list in docs/IOS.md, "What to check", works.
+    (Built; left: a real iPhone.)
 
 **Phase done when:**
 - [ ] A friend opens an invite link on a phone, plays a whole game, and it

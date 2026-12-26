@@ -17,7 +17,7 @@ computer page squeezed onto a small screen.
 
 | Question | Decision |
 | --- | --- |
-| How far does it go? | **First, every page works in a phone browser** (Part A). **Then the game installs to the home screen** like an app: its own icon, full screen, no browser bar (Part B). No Play Store or App Store. *Changed 25 December 2026: an Android app too, with the game packed inside ([ANDROID.md](ANDROID.md)).* |
+| How far does it go? | **First, every page works in a phone browser** (Part A). **Then the game installs to the home screen** like an app: its own icon, full screen, no browser bar (Part B). No Play Store or App Store. *Changed 25 December 2026: an Android app too, with the game packed inside ([ANDROID.md](ANDROID.md)); and on 26 December an iPhone app ([IOS.md](IOS.md)).* |
 | Which devices? | **Phones upright, phones sideways, and tablets.** |
 | Which look on a phone? | **Model city only**, as 8.4 built it. General needn't work on a phone. |
 | Which look on a tablet? | **The computer layout made touch-ready**: board with the panels beside it, large buttons, nothing that needs a mouse. An upright tablet gets a taller version. Both themes work on a tablet. |

@@ -1,7 +1,7 @@
 /**
  * Where the app keeps the player's online seat (game/onlineSession.ts).
  *
- * A browser tab uses `sessionStorage`, which goes with the tab. Android closes
+ * A browser tab uses `sessionStorage`, which goes with the tab. A phone closes
  * an app it needs the memory of, a phone call being enough, and the seat would
  * go with it. The app is one window, so the seat can stay on the phone. Only for
  * a while: an old one would bring back a game everyone has left.

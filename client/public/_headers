@@ -3,6 +3,6 @@
 # new address: the browser may keep each one for a year without asking again.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
-# The game's files for the Android app (docs/ANDROID.md): the same address each time, so never kept.
+# The game's files for the phone apps (docs/ANDROID.md, docs/IOS.md): the same address each time, so never kept.
 /app/*
   Cache-Control: no-store
