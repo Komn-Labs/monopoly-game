@@ -280,7 +280,7 @@ How we get from today's board demo to a finished online multiplayer game.
   **12.9** built, waiting for the
   owner's playtest of a public room that fills with bots (checks: bot games in
   `check:full`, a whole online game with bots, `check:online` with a phone).
-- 📱 **Phase 13, Mobile**: planned 22 December 2026, 0 of 11. **The main
+- 📱 **Phase 13, Mobile**: planned 22 December 2026, 1 of 11. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
   the home screen like an app and sends notifications
@@ -288,7 +288,7 @@ How we get from today's board demo to a finished online multiplayer game.
   Ravimal builds it, alongside Phase 11. Part of 13.3 is done (23 December
   2026, at the owner's request): the setup page for a game on one phone. The
   Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
-  **Next: 13.1 (join on a phone).**
+  **13.1** (join on a phone) is built. **Next: 13.2 (windows in a game on a phone).**
 - 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
   private page at `/admin` (secret key) shows the games being played now,
   visitors per day, their countries and game stats, kept in a free Postgres
@@ -2554,7 +2554,7 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
 
 **Part A: the phone browser**
 
-- [ ] **13.1 Join on a phone** · M (#171)
+- [x] **13.1 Join on a phone** · M (#171)
   - Build: the invite link opened on a phone, to the start of the game: the
     invite page, typing a name, the waiting room (host's settings, theme
     picker, chat, Start), watching, lost connection; the host shares the link
@@ -2566,6 +2566,15 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - Achieve: `check:browser --phone` gets an online part (one page makes a
     room, a second phone page joins by the link, they start and play);
     screenshots at three sizes.
+  - Done (26 December 2026): every button in the invite page and the waiting room is at least
+    44 × 44 px (the top bar, the seats' Invite and Add bot, the piece coins in two rows of four);
+    a phone too short for the room scrolls up and down, never sideways, with Start staying at the
+    foot; "connection lost" lies in the page's flow (over the board when sideways) and a seat's
+    "Connection lost" wraps instead of running into the next seat; the invite page's name and Join
+    the room both stay on the screen with the keyboard up, also on a phone held sideways; the
+    Invite button opens the phone's share sheet where there is one (`game/shareInvite.ts`), and
+    Copy stays elsewhere. `scripts/check-phone-online.ts` is the check's online part. Sideways, a
+    seat's own Invite is hidden (the top bar's is one tap away): see the pull request.
 - [ ] **13.2 Windows in a game on a phone** · M (#172)
   - Build: every window fits a small phone and works with a thumb: the
     property card (a tap explains what hover explains on a computer), the

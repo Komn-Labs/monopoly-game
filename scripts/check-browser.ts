@@ -36,6 +36,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { DEFAULT_THEME, THEMES, amountOwed, isThemeId, type GameState } from "../shared/src/index.js";
 import { checkState } from "../shared/src/testing/gameCheck.js";
+import { phoneOnline } from "./check-phone-online.js";
 import { Devtools, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stopAll, waitFor } from "./browserTools.js";
 
 const { values: options } = parseArgs({
@@ -348,6 +349,11 @@ async function main(): Promise<void> {
   await waitFor("the connection to close on leaving the online pages", async () => socketsClosed >= 1, 10_000).catch((error: Error) => problem(error.message));
   log("  one screen: no connection; home page: one; back to the game: closed");
   page.close();
+
+  // The same phone, online: one page makes a room, a second joins by the invite link, they play (13.1).
+  if (options.phone && !options.bots) {
+    await phoneOnline({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, problem, log, playMs: 25_000 });
+  }
 }
 
 function cleanUp(): void {
