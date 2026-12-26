@@ -3,7 +3,7 @@ import type { GameEvent } from "@game/shared";
 import type { TokenName } from "../board/PlayerToken.js";
 import { footstepsOf } from "../themes/look.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
-import { EVENT_GAP, SOUNDS, Spacing, soundOf, type SoundName } from "./sounds.js";
+import { callOf, EVENT_GAP, soundOf, SOUNDS, Spacing, type SoundName } from "./sounds.js";
 import { NOBODY } from "./viewer.js";
 
 const side = { cash: 0, tiles: [], jailCards: 0 };
@@ -121,5 +121,20 @@ describe("a piece's footsteps", () => {
     expect(spacing.place("creep1", 5)).toBe(5);
     expect(spacing.place("creepStart", 5)).toBe(5);
     expect(spacing.place("creep2", 5.32)).toBe(5.32);
+  });
+});
+
+describe("what calls a player back from another tab", () => {
+  const turn = (playerId: string): GameEvent => ({ type: "turnStarted", playerId }) as GameEvent;
+  const bought = { type: "bought", playerId: "p2", tileIndex: 1, price: 60 } as GameEvent;
+
+  it("is their own turn or an offer to them, whatever else happened", () => {
+    expect(callOf([bought, turn("p1")], "p1")).toBe("turn");
+    expect(callOf([{ type: "tradeOffered", from: "p2", to: "p1" } as unknown as GameEvent, bought], "p1")).toBe("offer");
+  });
+
+  it("is nothing for what others do", () => {
+    expect(callOf([bought, turn("p2")], "p1")).toBeNull();
+    expect(callOf([], "p1")).toBeNull();
   });
 });

@@ -13,7 +13,7 @@
  */
 import { useEffect, useState, type CSSProperties } from "react";
 import type { ThemeId } from "@game/shared";
-import type { ServerWait } from "../game/problems.js";
+import type { PanelWait } from "../game/problems.js";
 import { LapTheBlock } from "./LapTheBlock.js";
 import { LOADING_TIPS, tipAt } from "./loadingTips.js";
 import { currentStep, waitProgress, waitSteps, waitTimeNote, type WaitKind } from "./waitProgress.js";
@@ -70,7 +70,7 @@ export const DONE_SHOWN_MS = 4000;
 
 interface WaitPanelProps {
   kind: WaitKind;
-  server: ServerWait;
+  server: PanelWait;
   look: ThemeId;
   /** Folded game, for a page that stays usable while it waits. */
   compact?: boolean;

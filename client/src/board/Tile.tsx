@@ -52,6 +52,8 @@ export function Tile({ tile, players, owner, property, onClick, van, newSet = fa
       className={`tile tile--${side} tile--${tile.type} ${onClick ? "tile--clickable" : ""} ${mortgaged ? "tile--mortgaged" : ""} ${newSet ? "tile--new-set" : ""}`}
       style={{ gridRow: row, gridColumn: col }}
       title={label}
+      // The long press on a phone finds the tile it is on by this (useBoardZoom.ts).
+      data-tile={tile.index}
       // Money paid into the Holiday pot flies here.
       {...button}
     >

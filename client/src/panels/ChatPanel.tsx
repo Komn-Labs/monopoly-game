@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { MAX_CHAT_LENGTH, MAX_VOICE_MS, type ChatMessage, type PlayerId, type VoiceClip } from "@game/shared";
+import { createPortal } from "react-dom";
 import { PlayerPortrait, PlayerToken } from "../board/PlayerToken.js";
 import type { ChatView } from "../game/gamePlaying.js";
 import { canCall } from "../game/liveCall.js";
+import { SafetyDialog, type SafetyStep } from "../dialogs/SafetyDialog.js";
 import { canRecord, formatDuration, useVoiceRecorder } from "../game/voiceRecorder.js";
 import { voicePlayer } from "../game/voicePlayer.js";
 import type { Look } from "../themes/look.js";
@@ -33,6 +35,8 @@ export function ChatPanel({ chat, colorOf, drawn = false, title }: ChatPanelProp
   const [sending, setSending] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const [voiceProblem, setVoiceProblem] = useState<string | null>(null);
+  const { safety } = chat;
+  const [asking, setAsking] = useState<SafetyStep | null>(null);
   const recorder = useVoiceRecorder((clip) => {
     void chat.sendVoice(clip).then(setVoiceProblem);
   });
@@ -47,6 +51,30 @@ export function ChatPanel({ chat, colorOf, drawn = false, title }: ChatPanelProp
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [count]);
+  // Also when the list gets shorter (the live chat opens, a tablet turns, the keyboard comes up), unless the
+  // player had scrolled up to read.
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    let atEnd = true;
+    let height = el.clientHeight;
+    const onScroll = () => {
+      // A new height moves the list by itself: that says nothing about the player.
+      if (el.clientHeight === height) atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+    };
+    const watcher = new ResizeObserver(() => {
+      height = el.clientHeight;
+      if (atEnd) el.scrollTop = el.scrollHeight;
+    });
+    el.addEventListener("scroll", onScroll, { passive: true });
+    watcher.observe(el);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      watcher.disconnect();
+    };
+  }, []);
+
+  const personOf = (message: ChatMessage) => safety?.people.find((person) => person.id === message.from);
 
   const send = async (event: FormEvent) => {
     event.preventDefault();
@@ -70,7 +98,15 @@ export function ChatPanel({ chat, colorOf, drawn = false, title }: ChatPanelProp
       <ol ref={list} className="chat__messages" role="log" aria-live="polite">
         {chat.messages.length === 0 && <li className="chat__empty">No messages yet</li>}
         {chat.messages.map((message) => (
-          <Line key={`${message.at}-${message.id}`} message={message} mine={message.from === chat.me} color={colorOf(message.from)} piece={drawn} portrait={title ? look : null} />
+          <Line
+            key={`${message.at}-${message.id}`}
+            message={message}
+            mine={message.from === chat.me}
+            color={colorOf(message.from)}
+            piece={drawn}
+            portrait={title ? look : null}
+            onFlag={personOf(message) && (() => setAsking({ kind: "person", person: personOf(message)!, message }))}
+          />
         ))}
       </ol>
       {chat.call && <CallBar call={chat.call} me={chat.me} colorOf={colorOf} canJoin={!chat.readOnly && !recorder.recording && canCall()} />}
@@ -130,6 +166,14 @@ export function ChatPanel({ chat, colorOf, drawn = false, title }: ChatPanelProp
           {problem ?? voiceProblem ?? recorder.problem}
         </p>
       )}
+      {safety && safety.people.length > 0 && (
+        <button type="button" className="chat__safety" onClick={() => setAsking({ kind: "people" })}>
+          <FlagIcon />
+          Block or report a player
+        </button>
+      )}
+      {/* Over the whole page: the chat may be in a sheet, which moves. */}
+      {safety && asking && createPortal(<SafetyDialog safety={safety} start={asking} onClose={() => setAsking(null)} />, document.body)}
     </section>
   );
 }
@@ -153,6 +197,12 @@ const SendIcon = () => (
   </svg>
 );
 
+const FlagIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M4.5 18V3h10.5l-2.5 4 2.5 4H4.5" />
+  </svg>
+);
+
 interface LineProps {
   message: ChatMessage;
   mine: boolean;
@@ -160,9 +210,11 @@ interface LineProps {
   piece: boolean;
   /** Their portrait in a gold ring, as in the players' panel, in place of the piece. */
   portrait: Look | null;
+  /** Block or report who wrote it: only for another person's. */
+  onFlag?: () => void;
 }
 
-function Line({ message, mine, color, piece, portrait }: LineProps) {
+function Line({ message, mine, color, piece, portrait, onFlag }: LineProps) {
   return (
     <li className={`chat__line ${mine ? "chat__line--mine" : ""}`}>
       {portrait && color ? (
@@ -176,6 +228,11 @@ function Line({ message, mine, color, piece, portrait }: LineProps) {
       <time className="chat__time" dateTime={new Date(message.at).toISOString()}>
         {clock(message.at)}
       </time>
+      {onFlag && (
+        <button type="button" className="chat__flag" onClick={onFlag} aria-label={`Block or report ${message.name}`} title="Block or report">
+          <FlagIcon />
+        </button>
+      )}
       {message.voice ? <Voice clip={message.voice} /> : <span className="chat__text">{message.text}</span>}
     </li>
   );

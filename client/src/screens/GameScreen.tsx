@@ -35,13 +35,16 @@ import { GameMenu } from "../panels/GameMenu.js";
 import { turnHeading, waitingLine } from "../game/turnText.js";
 import { ConnectionBanner, RemovedNotice } from "./ErrorScreens.js";
 import { removalToShow } from "../game/problems.js";
-import { usePhoneLayout } from "../game/usePhoneLayout.js";
+import { usePhoneLayout, useTouchScreen } from "../game/usePhoneLayout.js";
+import { TapTips } from "../panels/TapTips.js";
+import { useBoardZoom } from "../game/useBoardZoom.js";
 import { NewsLine, PhoneIcon, PlayerRow, Sheet } from "../panels/PhoneParts.js";
+import { AwaySheet } from "../panels/AwaySheet.js";
 import { GameLog } from "../panels/GameLog.js";
-import { canFillScreen, canVibrate, setVibrationOn, toggleFillScreen, useBuzzWhen, useScreenAwake, vibrationOn } from "../game/phoneFeatures.js";
+import { buzz, canFillScreen, canVibrate, setVibrationOn, toggleFillScreen, useBuzzWhen, useScreenAwake, vibrationOn } from "../game/phoneFeatures.js";
+import { GAME_NAME } from "../name.js";
 
 /** A placeholder: the game has no name yet. */
-const TITLE = "Board Game";
 
 /** What a sheet on a phone shows: a player's properties, the trades, the game log, the chat or the menu. */
 type PhoneSheet = { kind: "properties"; playerId: PlayerId } | { kind: "trade" | "history" | "chat" | "menu" };
@@ -57,6 +60,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const look = useLook();
   // A phone (upright, or on its side): the players over the board, the rest in sheets (8.4).
   const phone = usePhoneLayout();
+  const touch = useTouchScreen();
   const [sheet, setSheet] = useState<PhoneSheet | null>(null);
   const { state, view, dice, rolling, tumble, busy, error, seed, card, van, effects, news, dismissNews } = game;
   const { me, act, leaveGame, endCelebration, looking, lookAt } = game;
@@ -122,8 +126,16 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const [asked, setAsked] = useState<Asked | null>(null);
   const question = asked && questionFor(asked, state, view, me);
   if (asked && !question) setAsked(null);
+  // Reading what they missed (13.4) counts as a window: their turn doesn't pass, and no offer pops up under it.
   const boardClear =
-    !busy && !auctionOpen && !buyDialogOpen && !taxDialogOpen && card === null && van === null && detailsTile === null && !tradeOpen && !openOffer && !question;
+    !game.away && !busy && !auctionOpen && !buyDialogOpen && !taxDialogOpen && card === null && van === null && detailsTile === null && !tradeOpen && !openOffer && !question;
+
+  // Pinch and double-tap to look closer at the board (13.5). It is at rest, and can't be zoomed, while a piece moves or a card or window is open.
+  const longPress = useCallback((tile: number) => {
+    buzz(30);
+    setDetailsTile(tile);
+  }, []);
+  const boardZoom = useBoardZoom({ enabled: phone, blocked: !boardClear || state.status !== "playing", onLongPress: longPress });
 
   // A window this player must look at closes the sheet over it (a drawn card only shows, so it doesn't).
   const needsMe = auctionOpen || buyDialogOpen || taxDialogOpen || detailsTile !== null || tradeOpen || openOffer !== undefined || question !== null;
@@ -140,13 +152,14 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   // Online, the phone buzzes when the game waits for this player; and the screen stays on while it plays.
   const [vibration, setVibration] = useState(vibrationOn);
   useBuzzWhen(phone && me !== null && game.seed === null && myTurn && !busy && state.status === "playing", YOUR_TURN_BUZZ);
-  useScreenAwake(phone && state.status === "playing");
+  useScreenAwake((phone || touch) && state.status === "playing");
   // A phone has no End turn: once the player's turn has nothing left to do, it passes by itself after a moment.
-  // It waits while they look at a card or a sheet (to build or trade first) and while they owe (End turn waits for the debt).
+  // It waits while they look at a card, a sheet or the board close up (to build or trade first) and while they owe (End turn waits for the debt).
   const passTurn =
     phone &&
     myTurn &&
     boardClear &&
+    !boardZoom.zoomed &&
     sheet === null &&
     state.status === "playing" &&
     available.includes("endTurn") &&
@@ -231,8 +244,8 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         </p>
       )}
 
-      {/* On a phone a tap on the dice rolls them. */}
-      <Dice dice={dice} tumble={tumble} onTap={phone && boardClear && !game.outOfStep && connectedOrLocal && available.includes("roll") ? () => onAct("roll") : undefined} />
+      {/* A finger taps the dice to roll them, on a phone or a tablet. */}
+      <Dice dice={dice} tumble={tumble} onTap={(phone || touch) && boardClear && !game.outOfStep && connectedOrLocal && available.includes("roll") ? () => onAct("roll") : undefined} />
 
       <ActionBar
         state={state}
@@ -250,6 +263,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         waiting={myTurn && !isBot(current?.id) ? null : waitingLine(view, me)}
         offline={game.connections !== undefined && !connected}
         phone={phone}
+        touch={touch}
       />
 
       {game.connections && <ConnectionBanner outOfStep={game.outOfStep} />}
@@ -366,7 +380,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
       busy={busy}
       watching={game.watching}
       // Online the name stands over the chat.
-      title={!game.chat && !phone ? TITLE : undefined}
+      title={!game.chat && !phone ? GAME_NAME : undefined}
       seed={seed}
       sound={sound}
       onSound={() => {
@@ -392,6 +406,10 @@ export function GameScreen({ game }: { game: GamePlaying }) {
     <PropertiesPanel view={view} player={current} isMe={me === current.id} mine={actsAs(me, current.id)} busy={busy} newSets={newSets} onTileClick={setDetailsTile} />
   );
 
+  // What the player missed while away (13.4), said once, over whichever layout is shown.
+  const awaySheet = game.away && game.dismissAway ? <AwaySheet summary={game.away} onClose={game.dismissAway} /> : null;
+  const tapTips = touch && <TapTips />;
+
   if (phone) {
     // On one screen "mine" is whoever's turn it is; online, this screen's own player.
     const mine = (me !== null ? view.players.find((p) => p.id === me) : undefined) ?? current;
@@ -404,7 +422,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           <button type="button" className="phone-round" aria-label="Menu" onClick={() => setSheet({ kind: "menu" })}>
             <PhoneIcon name="menu" />
           </button>
-          <h1 className="phone-top__title">{TITLE}</h1>
+          <h1 className="phone-top__title">{GAME_NAME}</h1>
           {game.chat ? (
             <button type="button" className="phone-round" aria-label="Chat" onClick={() => setSheet({ kind: "chat" })}>
               <PhoneIcon name="chat" />
@@ -417,8 +435,21 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         </header>
         <PlayerRow view={view} me={me} onOpen={(playerId) => setSheet({ kind: "properties", playerId })} />
         {/* The board takes the room left between the players and the news, whatever size the text is. */}
-        <div className="phone-stage">{board}</div>
-        <NewsLine log={game.log} view={view} />
+        <div className="phone-stage" {...boardZoom.stageProps}>
+          <div className="phone-zoom" style={boardZoom.boardStyle}>
+            {board}
+          </div>
+        </div>
+        {/* In the news' place while zoomed: on the board it would lie over a corner. */}
+        {boardZoom.zoomed ? (
+          <div className="phone-news">
+            <button type="button" className="phone-zoom__out" onClick={boardZoom.reset}>
+              Zoom out
+            </button>
+          </div>
+        ) : (
+          <NewsLine log={game.log} view={view} />
+        )}
         <nav className="phone-bar" aria-label="Game">
           {mine && (
             <button type="button" className="phone-bar__button" onClick={() => setSheet({ kind: "properties", playerId: mine.id })}>
@@ -522,6 +553,8 @@ export function GameScreen({ game }: { game: GamePlaying }) {
             </div>
           </Sheet>
         )}
+        {awaySheet}
+        {tapTips}
       </main>
     );
   }
@@ -531,7 +564,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
       {/* Online: the chat stands to the left of the board, not on it. */}
       {game.chat && (
         <aside className="chat-column">
-          <h1 className="game-menu__title">{TITLE}</h1>
+          <h1 className="game-menu__title">{GAME_NAME}</h1>
           <ChatPanel chat={game.chat} colorOf={colorOf} drawn title="Chat" />
         </aside>
       )}
@@ -544,6 +577,8 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           {offersPanel}
         </div>
       </aside>
+      {awaySheet}
+      {tapTips}
     </main>
   );
 }

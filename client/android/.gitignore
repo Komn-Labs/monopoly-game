@@ -1,0 +1,20 @@
+# Made by the build (Gradle, Android Studio)
+.gradle/
+.idea/
+*.iml
+build/
+captures/
+local.properties
+
+# The app itself
+*.apk
+*.aab
+
+# Signing keys never belong here (docs/ANDROID.md)
+*.jks
+*.keystore
+
+# Written by `npm run build:app` (cap sync)
+capacitor-cordova-android-plugins/
+app/src/main/assets/
+app/src/main/res/xml/config.xml

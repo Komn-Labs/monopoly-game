@@ -1,4 +1,4 @@
-# monopoly-game
+# Spinit
 
 A multiplayer, browser-based property-trading board game in the style of online
 games like richup.io: players roll dice, move around a board, buy properties,
@@ -72,10 +72,14 @@ the games stop for some seconds (SPEC.md Part 2, E). Cloudflare does it (Workers
    | Builds for other branches | off (a branch would need a game server of its own) |
 
    The Node version comes from `.node-version`. There are no build variables.
-2. After the first deploy: the Worker → Settings → Variables and Secrets → add
-   `MOVE_KEY` as a **Secret**: long random text (`openssl rand -hex 32`), kept
-   private and **never changed afterwards**, or games can't be restored after a
-   restart. (A plain variable would be removed by the next deploy.)
+2. The Worker needs the **Secret** `MOVE_KEY`: long random text (`openssl rand -hex 32`),
+   kept private and **never changed afterwards**, or games can't be restored after a
+   restart. A deploy without it fails and leaves the version before live
+   (`secrets` in `wrangler.jsonc`), and a server without it refuses to run: `/health`
+   answers 503. So the very first deploy is by hand, with the key in a file you then
+   delete: `npx wrangler deploy --secrets-file key.env` (one line, `MOVE_KEY=…`). Later:
+   the Worker → Settings → Variables and Secrets. (A plain variable would be removed
+   by the next deploy.)
 3. The Worker → Settings → Domains & Routes → add the custom domain
    `spinit.komnlabs.com`. The `workers.dev` address is off (`wrangler.jsonc`).
 4. The domain `komnlabs.com` → SSL/TLS → Edge Certificates → turn on **Always Use
@@ -85,7 +89,12 @@ the games stop for some seconds (SPEC.md Part 2, E). Cloudflare does it (Workers
    `TURN_KEY_ID` and `TURN_KEY_SECRET` (Settings → Variables and Secrets, or
    `npx wrangler secret put TURN_KEY_ID`). Without them public rooms have no live
    chat, and in private rooms some players can't connect (SPEC.md Part 2, C3).
-6. Open https://spinit.komnlabs.com/health, then play a game in two browsers.
+6. For players' reports (SPEC.md Part 2, C4): in Discord make a server with a private
+   channel, then the channel's settings → Integrations → Webhooks → New Webhook → Copy
+   Webhook URL, and add it to the Worker as a **Secret**, `REPORT_WEBHOOK_URL`. Keep it
+   private: anyone who has it can write in the channel. If it leaks, delete the webhook
+   and make a new one. Without it players are told that their report couldn't be sent.
+7. Open https://spinit.komnlabs.com/health, then play a game in two browsers.
 
 If Cloudflare refuses the repository because another account uses it (the old
 Pages project is still linked to it): deploy by hand as below, try the game there,

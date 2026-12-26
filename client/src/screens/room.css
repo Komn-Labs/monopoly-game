@@ -807,7 +807,7 @@ span.room-theme__choice {
 
 .room__chat .chat__line {
   display: grid;
-  grid-template-columns: 40px auto minmax(0, 1fr);
+  grid-template-columns: 40px auto minmax(0, 1fr) auto;
   align-items: baseline;
   column-gap: 10px;
 }
@@ -1216,15 +1216,15 @@ span.room-theme__choice {
 
 .room--phone .room__leave {
   grid-area: leave;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   justify-content: center;
   padding: 0;
   border-radius: 14px;
 }
 
 .room--phone .invite--top .invite__copy {
-  height: 36px;
+  height: 44px;
   padding: 0 16px;
   font-size: 0.9375rem;
   color: #2a1d06;
@@ -1268,24 +1268,32 @@ span.room-theme__choice {
 .room--phone .stage__note {
   gap: 3px;
   margin-top: 1px;
-  font-size: 0.6875rem;
-  white-space: nowrap;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  /* "Connection lost" is longer than a seat is wide: it goes on a second line instead of into the next seat. */
+  display: block;
+  white-space: normal;
+  text-align: center;
 }
 
 .room--phone .stage__note .room-icon {
+  display: inline;
+  vertical-align: -2px;
+  margin-right: 3px;
   width: 13px;
   height: 13px;
 }
 
 .room--phone .invite--seat {
-  margin-top: 3px;
+  margin-top: 6px;
 }
 
 .room--phone .invite--seat .invite__copy {
-  height: 26px;
+  height: 44px;
+  min-width: 44px;
   gap: 4px;
-  padding: 0 10px;
-  font-size: 0.75rem;
+  padding: 0 12px;
+  font-size: 0.8125rem;
 }
 
 .room--phone .invite--seat .invite__copy .room-icon {
@@ -1408,15 +1416,19 @@ button.room__row > .room-icon {
   gap: 6px;
 }
 
+/* Eight pieces in two rows of four, each coin at least 44 px with 8 px between (13.1). */
 .room__row--piece .setup__colors {
-  flex-wrap: nowrap;
-  justify-content: space-between;
-  gap: 2px;
+  /* The picked piece stands up over the row's title: room for it. */
+  padding-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  justify-items: center;
+  gap: 8px;
 }
 
 .room--phone .swatch--coin {
-  width: min(38px, 9.4vw);
-  height: min(38px, 9.4vw);
+  width: 48px;
+  height: 48px;
 }
 
 .room--phone .swatch__owner {
@@ -1456,6 +1468,64 @@ button.room__row > .room-icon {
   padding: 12px 0 4px;
   font-size: 1rem;
   text-align: center;
+}
+
+/*
+ * A phone too short for everything (a small phone, or the address bar showing): the room scrolls up
+ * and down, never sideways, and Start stays at the foot (13.1). The board and the players keep
+ * the room they need, so nothing lies over anything.
+ */
+.room--phone {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 0;
+}
+
+.room--phone .room__middle {
+  flex: 1 0 auto;
+}
+
+.room--phone .room__board {
+  min-height: 110px;
+}
+
+.room--phone .room__dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-inline: -12px;
+  padding: 10px 12px calc(var(--safe-bottom) + 12px);
+  background: linear-gradient(180deg, transparent, #081d21 28%);
+}
+
+/* "Connection lost": in the page's flow under the top bar, so it covers neither the bar nor the players (13.1). */
+.room--phone .banner {
+  position: static;
+  flex: none;
+  width: auto;
+  transform: none;
+}
+
+/* The sheets that open from the rows (house rules, theme): every control at least 44 px (13.1). */
+.room--phone .rules__row {
+  min-height: 52px;
+  max-height: none;
+}
+
+.room--phone .stepper {
+  height: 46px;
+  border-radius: 23px;
+}
+
+.room--phone .stepper button {
+  width: 44px;
+}
+
+/* A pressed look at once, as a hover can't be seen on a finger. */
+.room--phone :is(.invite__copy, .room__leave, .stage__add-bot, .stage__remove, .room__row, .room__start:enabled):active {
+  transform: scale(0.97);
+  filter: brightness(1.15);
 }
 
 /* The sheets (on a phone; the chat also on a narrow computer): what was a panel, without its own card. */
@@ -1502,14 +1572,52 @@ button.room__row > .room-icon {
     grid-template-areas: "title meta invite leave";
   }
 
+  .room--phone {
+    overflow: hidden;
+    padding-bottom: calc(var(--safe-bottom) + 12px);
+  }
+
   .room--phone .room__middle {
     grid-area: middle;
+    flex: initial;
+    overflow-y: auto;
+  }
+
+  /* In the grid a banner in the flow would push the columns about: it lies over the board, under the top bar. */
+  .room--phone .banner {
+    position: absolute;
+    z-index: 20;
+    top: calc(var(--safe-top) + 64px);
+    left: calc(var(--safe-x) + 12px);
+    width: min(52%, 460px);
+    margin: 0;
+    padding: 8px 12px;
+    font-size: 0.9375rem;
+    justify-content: flex-start;
+  }
+
+  /* The top bar has Invite one tap away; the seat's own would not fit under the players. */
+  .room--phone .invite--seat {
+    display: none;
+  }
+
+  .room--phone .room__dock {
+    position: static;
+    margin-inline: 0;
+    padding: 0;
+    background: none;
   }
 
   .room--phone .room__rows {
     grid-area: rows;
     min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* Rows keep their height and the column scrolls, so the pieces never lie over the rules (13.1). */
+  .room--phone .room__rows > * {
+    flex-shrink: 0;
   }
 
   .room--phone .room__dock {
@@ -1577,11 +1685,12 @@ button.room__row > .room-icon {
 
 .room--phone .stage__add-bot,
 .room--phone .stage__remove {
-  height: 26px;
-  margin-top: 3px;
-  padding: 0 7px;
+  height: 44px;
+  min-width: 44px;
+  margin-top: 8px;
+  padding: 0 10px;
   gap: 3px;
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
 }
 
 /* On a phone a seat is narrow: "Add bot" keeps its words, and loses its picture. */

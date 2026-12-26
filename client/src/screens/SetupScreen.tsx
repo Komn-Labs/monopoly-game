@@ -2,15 +2,17 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { GameSetupError, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type ThemeId } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { PlayerToken, tokenNameFor } from "../board/PlayerToken.js";
-import { usePhoneLayout } from "../game/usePhoneLayout.js";
+import { useRoomySetup } from "../game/usePhoneLayout.js";
 import { ThemePicker } from "./ThemePicker.js";
 import { ColorPicker, pieceName } from "./ColorPicker.js";
 import type { LocalGameSetup } from "../game/useLocalGame.js";
 import { playerPicture } from "./lobbyArt.js";
 import { useSheets } from "../loading/sheets.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
+import { HOME, followLink } from "../route.js";
 import { BotMark } from "../game/BotMark.js";
 import { addBotRow, addRow, canBeBot, initialRows, removeRow, setRowKind, toNewPlayers, updateRow, type SetupRow } from "./setupRows.js";
+import { GAME_NAME } from "../name.js";
 
 interface SetupScreenProps {
   setup: LocalGameSetup;
@@ -22,7 +24,7 @@ interface SetupScreenProps {
 export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
   const [rows, setRows] = useState(() => initialRows(setup.lastPlayers));
   const [error, setError] = useState<string | null>(null);
-  const phone = usePhoneLayout();
+  const phone = useRoomySetup();
   // These players' pieces walk as soon as the game starts, if their pictures are here by then.
   useSheets(LOOKS[theme], rows.map((row) => row.color));
   // On a phone, the row whose pieces show (one at a time, so all the players fit on the screen).
@@ -57,7 +59,7 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
   // On a phone the page is a screen of its own, not a form squeezed into the board's middle.
   const form = (
     <form className="setup" onSubmit={start}>
-      <h1 className={phone ? "phone-top__title setup__title" : "board__title"}>Board Game</h1>
+      <h1 className={phone ? "phone-top__title setup__title" : "board__title"}>{GAME_NAME}</h1>
       <h2 className="setup__heading">New game</h2>
 
       {/* Two groups, laid out only on a phone on its side (side by side); elsewhere their parts stand in one column. */}
@@ -160,7 +162,8 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
         <button type="submit" className="roll-button setup__start">
           Start game
         </button>
-        <a className="link-button setup__online" href="/">
+        {/* Opened inside the page, so it works with no internet too: the home page then says "You're offline". */}
+        <a className="link-button setup__online" href={HOME} onClick={(event) => followLink(event, HOME)}>
           Play online with friends →
         </a>
       </div>

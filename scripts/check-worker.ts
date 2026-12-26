@@ -6,12 +6,13 @@
  * page's own connection. The tests in server/ cover the game server itself, in
  * memory; this covers what only the real thing shows: which addresses give the
  * page and which the server, the game version in both, old pages and other
- * websites refused, a voice message whole at the other end, and rooms and a
+ * websites refused, a voice message whole at the other end, a report passed on, and rooms and a
  * game still there after the server restarts, or brought back by a browser when
  * they weren't saved.
  * Exits with 1 if anything is wrong.
  */
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Connection } from "../client/src/connection.js";
@@ -25,6 +26,16 @@ const PORT = 5177;
 const site = `http://127.0.0.1:${PORT}`;
 /** What a browser sends for an address typed in it; Cloudflare answers those with the page unless the Worker comes first. */
 const AS_A_BROWSER = { Accept: "text/html", "Sec-Fetch-Mode": "navigate" };
+/** Stands in for Discord: what players' reports arrive as. */
+const reports: Array<{ path: string; body: string }> = [];
+const discord = createServer((request, response) => {
+  let body = "";
+  request.on("data", (part) => (body += part));
+  request.on("end", () => {
+    reports.push({ path: request.url!, body });
+    response.end("{}");
+  });
+});
 const problems: string[] = [];
 const connections: Connection[] = [];
 
@@ -66,7 +77,9 @@ const upgradeFrom = async (origin: string): Promise<number> => {
 async function main(): Promise<void> {
   console.log("Building the game and starting it…");
   await buildGame(root, scratch);
-  let game = await startGame(root, scratch, PORT);
+  await new Promise<void>((listening) => discord.listen(PORT + 2000, "127.0.0.1", listening));
+  const vars = { REPORT_WEBHOOK_URL: `http://127.0.0.1:${PORT + 2000}/hook` };
+  let game = await startGame(root, scratch, PORT, vars);
   const version = gameVersion();
 
   const health = (await (await fetch(`${site}/health`, { headers: AS_A_BROWSER })).json()) as { ok: boolean; version: string };
@@ -84,7 +97,24 @@ async function main(): Promise<void> {
     const missing = await fetch(`${site}/assets/from-an-older-build.webp`, { headers });
     check("a missing one is not found, and not kept", missing.status === 404 && missing.headers.get("Cache-Control") === "no-store", [missing.status, missing.headers.get("Cache-Control")]);
   }
+  // The page and its files get these from client/public/_headers, the other answers from the Worker.
+  const answers: Array<[path: string, isPage: boolean]> = [["/", true], ["/room/KXBWQZ", true], [`/assets/${scripts[0]}`, true], ["/favicon.svg", true], ["/health", false], ["/assets/from-an-older-build.webp", false], [SOCKET_PATH, false]];
+  for (const [path, isPage] of answers) {
+    const { headers } = await fetch(`${site}${path}`, { headers: AS_A_BROWSER });
+    const policy = headers.get("Content-Security-Policy") ?? "";
+    const missing = [
+      /(^|; )default-src 'none'(;|$)/.test(policy) || "nothing allowed by default",
+      /(^|; )frame-ancestors 'none'(;|$)/.test(policy) || "no frames",
+      !isPage || /(^|; )script-src 'self'(;|$)/.test(policy) || "scripts only from here",
+      headers.get("X-Frame-Options") === "DENY" || "X-Frame-Options",
+      headers.get("X-Content-Type-Options") === "nosniff" || "X-Content-Type-Options",
+      headers.get("Referrer-Policy") === "same-origin" || "Referrer-Policy",
+      /^max-age=\d{8,}$/.test(headers.get("Strict-Transport-Security") ?? "") || "Strict-Transport-Security",
+    ].filter((one) => one !== true);
+    check(`${path.replace(scripts[0]!, "….js")} has the security headers`, missing.length === 0, missing);
+  }
   check("this site's page may connect", (await upgradeFrom(site)) === 101);
+  check("the Android and iPhone apps may connect", (await upgradeFrom("https://localhost")) === 101 && (await upgradeFrom("capacitor://localhost")) === 101);
   check("another website's page may not", (await upgradeFrom("https://example.com")) === 403);
 
   const old = open("an-older-version");
@@ -103,6 +133,10 @@ async function main(): Promise<void> {
   const got = (await heard).voice?.audio;
   check("the largest voice message arrives whole", got instanceof ArrayBuffer && Buffer.from(got).equals(Buffer.from(audio)));
 
+  accepted(await ana.emitWithAck("chat:send", { text: "something rude" }));
+  accepted(await ben.emitWithAck("chat:report", { playerId: created.seatId, reason: "bullying", messageId: 2 }));
+  check("a report reaches the team's channel", reports.length === 1 && reports[0]!.path === "/hook?wait=true" && /something rude/.test(reports[0]!.body), reports);
+
   const start = new Promise<GameStart>((done) => ben.once("game:started", done));
   const moves: Move[] = [];
   ben.on("game:move", (move) => moves.push(move));
@@ -119,7 +153,7 @@ async function main(): Promise<void> {
     stop(game);
     await waitFor("the connections to drop", async () => ![ana, ben, cy].some((one) => one.connected));
     between();
-    game = await startGame(root, scratch, PORT);
+    game = await startGame(root, scratch, PORT, vars);
     await waitFor("the connections to return by themselves", async () => [ana, ben, cy].every((one) => one.connected));
   };
 
@@ -143,6 +177,16 @@ async function main(): Promise<void> {
   check("a player's own copy brings the game back", restored.ok && restored.room.code === code && restored.game?.moves.length === 1, restored);
   const back = await ana.emitWithAck("room:restore", { ...backup, seatId: created.seatId, token: created.token });
   check("and the other player is back in it", back.ok && back.room.away.length === 0, back);
+
+  console.log("Starting it without its key…");
+  for (const connection of connections) connection.disconnect();
+  stop(game);
+  game = await startGame(root, scratch, PORT, { ...vars, MOVE_KEY: "" });
+  const keyless = await fetch(`${site}/health`);
+  check("/health says that it isn't well, and nothing more", keyless.status === 503 && JSON.stringify(await keyless.json()) === JSON.stringify({ ok: false, version }), keyless.status);
+  const refused = await upgradeFrom(site);
+  check("nobody can play on it", refused >= 500, refused);
+  check("the page is still there, for a game on one screen", (await fetch(site, { headers: AS_A_BROWSER })).status === 200);
 }
 
 try {
@@ -152,6 +196,7 @@ try {
 } finally {
   for (const connection of connections) connection.disconnect();
   stopAll();
+  discord.close();
   rmSync(scratch, { recursive: true, force: true });
 }
 

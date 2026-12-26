@@ -89,24 +89,62 @@ export function removalToShow(view: GameState, me: Viewer): RemovalReason | null
  * How the page is getting on with reaching the server (9.1). A free server
  * sleeps after a quiet spell and takes about a minute to wake (SPEC.md Part 2,
  * D), and failed attempts come thick and fast meanwhile, so a failure alone
- * says nothing: only time does.
+ * says nothing: only time does. Except when the device says it has no
+ * internet at all: then it is "offline", whatever the time.
  */
-export type ServerWait = "connected" | "connecting" | "waking" | "down";
+export type ServerWait = "connected" | "connecting" | "waking" | "down" | "offline";
+
+/** The waits the loading panel tells (never "offline": that has a note of its own, `OFFLINE`). */
+export type PanelWait = Exclude<ServerWait, "offline">;
 
 /** Until then, just "connecting": most connections take far less. */
 export const WAKING_AFTER_MS = 3000;
 /** Until then, "waking up": a sleeping server answers within about a minute, often a little more. */
 export const DOWN_AFTER_MS = 120_000;
 
-/** Where the wait stands after `waitedMs` without a connection. */
-export function serverWait(connected: boolean, waitedMs: number): ServerWait {
+/**
+ * Where the wait stands after `waitedMs` without a connection. `online` is
+ * what the device says (`navigator.onLine`): only a "no" is believed, since
+ * "yes" only means some network is attached, not that the internet is there.
+ */
+export function serverWait(connected: boolean, waitedMs: number, online = true): ServerWait {
   if (connected) return "connected";
+  if (!online) return "offline";
   if (waitedMs < WAKING_AFTER_MS) return "connecting";
   return waitedMs < DOWN_AFTER_MS ? "waking" : "down";
 }
 
 /** On the home and invite pages while the server wakes: the page stays usable, its buttons wait. */
 export const WAKING = "Waking up the game server: this can take up to a minute. You can type your name meanwhile.";
+
+/** The note on the home and invite pages while the device is offline (the page connects by itself when it is back). */
+export const OFFLINE = {
+  lead: "You're offline.",
+  text: "The page connects to the game server by itself when your internet is back.",
+  local: "Play on one screen",
+  localAfter: "works without internet.",
+};
+
+/** Shown for a moment when the internet returns, so the note going away doesn't go unnoticed. */
+export const BACK_ONLINE = "You're back online.";
+export const BACK_ONLINE_MS = 4000;
+
+/** What the page remembers to say "back online": that it was offline, and that the confirmation is showing now. */
+export interface BackOnline {
+  wasOffline: boolean;
+  shown: boolean;
+}
+
+/**
+ * The next state given where the server wait stands: going offline arms it,
+ * and the first moment the device is no longer offline starts the
+ * confirmation (the page hides it after `BACK_ONLINE_MS`, or at once if the
+ * internet goes again). The same object comes back when nothing changed.
+ */
+export function nextBackOnline(state: BackOnline, server: ServerWait): BackOnline {
+  if (server === "offline") return state.wasOffline && !state.shown ? state : { wasOffline: true, shown: false };
+  return state.wasOffline ? { wasOffline: false, shown: true } : state;
+}
 
 /** The server down screen: only after DOWN_AFTER_MS, never while a sleeping server may still be waking. */
 export const SERVER_DOWN = {

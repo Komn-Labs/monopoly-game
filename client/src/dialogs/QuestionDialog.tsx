@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Question } from "../game/questions.js";
+import { useBackToClose } from "../game/useBackToClose.js";
 
 interface QuestionDialogProps {
   question: Question;
@@ -24,6 +25,8 @@ export function QuestionDialog({ question, busy = false, onGo, onClose }: Questi
     onClose();
     opener?.focus?.();
   };
+
+  useBackToClose(close);
 
   // Heard before any window under this one hears it, so Escape closes only the question.
   useEffect(() => {

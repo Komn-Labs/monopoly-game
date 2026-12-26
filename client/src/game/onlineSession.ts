@@ -5,10 +5,11 @@
  * browser can open the room again (`room:restore`, SPEC.md Part 2, C).
  *
  * Kept in `sessionStorage`: each tab is its own player (two tabs can be two
- * players), it survives a refresh, and closing the tab forgets it. Pure apart
- * from the storage it is given, so it can be tested without a page.
+ * players), it survives a refresh, and closing the tab forgets it. (A closed
+ * tab's seat is offered again by `seatKeeper.ts`.) Pure apart from the
+ * storage it is given, so it can be tested without a page.
  */
-import { startOnlineGame, type ErrorCode, type GameSoFar, type PlayerId, type Room } from "@game/shared";
+import { startOnlineGame, type ErrorCode, type GameEvent, type GameSoFar, type GameState, type PlayerId, type Room } from "@game/shared";
 import { addToLog, logEntry, startingLog, type LogEntry } from "./log.js";
 import { receiveMove, type Truth } from "./onlineMoves.js";
 
@@ -40,6 +41,14 @@ export function clearSession(storage: SessionStorage): void {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** Whether a value has the outline of a session (the server and `replay` check the rest). */
+export function isSession(value: unknown): value is Session {
+  if (!isRecord(value) || !isRecord(value.room) || typeof value.room.code !== "string") return false;
+  if (typeof value.seatId !== "string" || typeof value.token !== "string") return false;
+  const { game } = value;
+  return game === null || (isRecord(game) && isRecord(game.start) && Array.isArray(game.moves));
+}
+
 /**
  * The saved session, or null if there is none or it can't be read. Only its
  * outline is checked here: the server checks a copy sent back to it, and
@@ -52,11 +61,7 @@ export function loadSession(storage: SessionStorage): Session | null {
   } catch {
     return null;
   }
-  if (!isRecord(value) || !isRecord(value.room) || typeof value.room.code !== "string") return null;
-  if (typeof value.seatId !== "string" || typeof value.token !== "string") return null;
-  const { game } = value;
-  if (game !== null && !(isRecord(game) && isRecord(game.start) && Array.isArray(game.moves))) return null;
-  return value as unknown as Session;
+  return isSession(value) ? value : null;
 }
 
 /**
@@ -97,4 +102,27 @@ export function replay(game: GameSoFar, me: PlayerId | null): Replayed {
     }
   }
   return { truth, log };
+}
+
+/**
+ * The moves a browser missed: those in `now` after the last it had in `had` (the game as it kept it), each with
+ * its events and the game it led to, for "While you were away". Nothing if it had no game (a game it joined at
+ * its start has no missed moves), or if the moves don't play.
+ */
+export function missedMoves(had: GameSoFar | null, now: GameSoFar | null, me: PlayerId | null): Array<{ events: GameEvent[]; after: GameState }> {
+  if (!had || !now) return [];
+  try {
+    let { truth } = replay(had, me);
+    const missed: Array<{ events: GameEvent[]; after: GameState }> = [];
+    for (const move of now.moves) {
+      if (move.seq <= truth.seq) continue;
+      const received = receiveMove(truth, move, me);
+      if (received.kind === "outOfStep") break;
+      truth = received.truth;
+      if (received.kind === "applied") missed.push({ events: received.events, after: received.truth.state });
+    }
+    return missed;
+  } catch {
+    return [];
+  }
 }

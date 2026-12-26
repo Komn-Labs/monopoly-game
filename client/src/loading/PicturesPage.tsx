@@ -9,6 +9,7 @@ import { lastLook } from "./lastLook.js";
 import { LOADING_TIPS, tipAt } from "./loadingTips.js";
 import type { PicturesWait } from "./pictures.js";
 import { Street } from "./WaitPanel.js";
+import { GAME_NAME } from "../name.js";
 
 /** How long the page stays empty, so it doesn't flash past when the pictures are in the browser already. */
 export const SHOWN_AFTER_MS = 300;
@@ -33,7 +34,7 @@ export function PicturesPanel({ wait: { done, total } }: { wait: PicturesWait })
   const count = `Loading pictures: ${done} of ${total}`;
   return (
     <>
-      <h1 className="loading-page__title">Board Game</h1>
+      <h1 className="loading-page__title">{GAME_NAME}</h1>
       <section className="loading" aria-labelledby="loading-title">
         <div className="loading__head">
           <h2 id="loading-title" className="loading__title">

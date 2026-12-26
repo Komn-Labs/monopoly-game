@@ -43,15 +43,18 @@
   background:
     radial-gradient(120% 60% at 50% 45%, #0b3a35 0%, transparent 70%),
     linear-gradient(#06302b, #021d1a);
-  /* A game, not a page: no double-tap zoom, no bounce, no text picked up by a long press. */
-  touch-action: manipulation;
+  /* A game, not a page: no pinch or double-tap zoom of the page (the board has its own, 13.5), no bounce,
+     no text picked up by a long press. */
+  touch-action: pan-x pan-y;
   overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 
+:root[data-theme="city"]:has(.game--phone),
 :root[data-theme="city"]:has(.game--phone) body {
+  /* No pull-to-refresh, no glow at the edges: a swipe down in a game is the game's. */
   overscroll-behavior: none;
 }
 
@@ -194,12 +197,24 @@
   padding: 1px 0;
   display: flex;
   gap: 4px;
+  /* Six players don't fit across a phone: the row slides sideways (13.5), and stops on a player. */
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  touch-action: pan-x;
 }
 
+.phone-players::-webkit-scrollbar {
+  display: none;
+}
+
+/* The players share the row while each has room for a portrait and their money; past that the row slides. */
 .phone-player {
-  flex: 1 1 0;
+  flex: 1 0 80px;
   min-width: 0;
   container-type: inline-size;
+  scroll-snap-align: start;
 }
 
 /* A small portrait, and the name over the money beside it. */
@@ -515,7 +530,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35em;
-  min-height: 0;
+  min-height: 44px;
   padding: 0.2em 0.4em;
   font-family: "Source Serif 4", Georgia, serif;
   font-size: 4.6em;
@@ -563,7 +578,8 @@
 }
 
 :root[data-theme="city"] .game--phone :is(.dialog--card, .dialog--card .place-card) {
-  --c: min(340px / 436, (var(--board-size) * 0.95 - 16px) / 436, (var(--board-high) * 0.95 - 12px) / 720);
+  /* The card is 628 units high and its foot (--foot, 92 when it has the usual one) more. */
+  --c: min(340px / 436, (var(--board-size) * 0.95 - 16px) / 436, (var(--board-high) * 0.95 - 12px) / (628 + var(--foot, 92)));
 }
 
 /* A drawn card, with who drew it over it and its countdown under it. */
@@ -571,9 +587,200 @@
   --c: min(290px / 436, (var(--board-size) * 0.95 - 16px) / 436, (var(--board-high) * 0.95 - 70px) / 704);
 }
 
+/*
+ * The trade windows on a phone (13.2): one column. The builder's two sides are two tabs ("You give",
+ * "You receive"); an offer to answer shows its two sides one under the other. The window is as tall as the
+ * board, its title is one line, and the buttons and rows are at least 44 px.
+ */
 :root[data-theme="city"] .game--phone .deal {
   max-height: 100%;
+  width: min(100%, 26em);
+  height: 100%;
+  font-size: 14px;
+  gap: 6px;
+  padding: 8px 10px 10px;
 }
+
+.game--phone .deal .deal__title {
+  margin: 0 48px 0 0;
+  justify-content: flex-start;
+  font-size: 1.25em;
+}
+
+.game--phone .deal :is(.deal__title, .deal__players)::before,
+.game--phone .deal :is(.deal__title, .deal__players)::after {
+  display: none;
+}
+
+.game--phone .deal > .card-close {
+  top: 4px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
+}
+
+.game--phone .deal__you {
+  display: none;
+}
+
+/* The two players: portraits and money, one line each side, no arrows between (the tabs say which is which). */
+.game--phone .deal__players {
+  grid-template-columns: minmax(0, 1fr) 2.4em minmax(0, 1fr);
+}
+
+.game--phone .deal__players > .deal__swap {
+  grid-area: 1 / 2;
+  justify-self: center;
+}
+
+.game--phone .deal__players > .deal__player:last-child {
+  grid-area: 1 / 3;
+}
+
+.game--phone .deal__player > .portrait {
+  width: 2.8em;
+  height: 2.8em;
+}
+
+.game--phone .deal__player {
+  gap: 0.4em;
+  padding: 0;
+}
+
+.game--phone .deal__name {
+  font-size: 1.1em;
+}
+
+.game--phone .deal__cash-now {
+  font-size: 0.85em;
+  white-space: normal;
+}
+
+.game--phone .deal__others {
+  max-width: 3em;
+}
+
+.game--phone .deal__tabs {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+
+.game--phone .deal__tab {
+  flex: 1 1 0;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  font: inherit;
+  font-weight: 700;
+  color: #cfe3da;
+  border: 1.5px solid #6d8f7d;
+  border-radius: 0.7em;
+  background: linear-gradient(#00302a, #00221d);
+}
+
+.game--phone .deal__tab[aria-selected="true"] {
+  color: #fbf3df;
+  border-color: #dcae55;
+  background: linear-gradient(#00644d, #00432f);
+}
+
+.game--phone .deal__count {
+  min-width: 1.6em;
+  padding: 0.1em 0.4em;
+  font-size: 0.85em;
+  line-height: 1.3;
+  color: #2a1d06;
+  border-radius: 1em;
+  background: #f0cf86;
+}
+
+.game--phone .deal__halves {
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
+  gap: 10px;
+  overflow-y: auto;
+  background: none;
+}
+
+/* Tabs: only the side being looked at. */
+.game--phone .deal__halves--tabs[data-tab="give"] > .deal__half:nth-child(2),
+.game--phone .deal__halves--tabs[data-tab="get"] > .deal__half:nth-child(1) {
+  display: none;
+}
+
+.game--phone .deal__halves--tabs .deal__band {
+  display: none;
+}
+
+.game--phone .deal__half {
+  min-height: 0;
+}
+
+.game--phone .deal__halves--tabs .deal__half {
+  height: 100%;
+}
+
+/* Cash and its steps in one row; each step and the clear button a thumb wide. */
+.game--phone .deal__money {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.game--phone .deal__cash-box {
+  flex: 1 1 5em;
+  min-height: 44px;
+}
+
+.game--phone .deal__cash-box input {
+  min-height: 44px;
+}
+
+.game--phone .deal :is(.deal__step, .deal__clear, .deal__other) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.game--phone .deal__line {
+  min-height: 48px;
+}
+
+/* The builder's list takes what is left of its tab and scrolls; an offer's lists are as long as they are. */
+.game--phone .deal__halves--tabs .deal__list {
+  flex: 1 1 0;
+}
+
+.game--phone .deal__note {
+  margin: 0;
+}
+
+/* What each side comes to is in the tabs' counts and the ticks; the line is for a computer. */
+.game--phone .deal__halves--tabs ~ .deal__sum {
+  display: none;
+}
+
+.game--phone .deal__button {
+  min-height: 44px;
+  flex: 1 1 0;
+  padding: 0 0.4em;
+  font-size: 1em;
+}
+
+.game--phone .deal__actions {
+  gap: 8px;
+}
+
+.game--phone .deal__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 14px;
+}
+
 
 :root[data-theme="city"] .game--phone .deal__cash-now {
   display: block;
@@ -595,6 +802,60 @@
 
 :root[data-theme="city"] .game--phone .deal__cash-box {
   flex-basis: 5em;
+}
+
+/*
+ * Nothing to tap in a window, a sheet or the action bar is under 44 px, whatever the window's own
+ * scale makes of it (13.2). The player row and the sheets' rows too.
+ */
+:root[data-theme="city"] .game--phone :is(.dialog-backdrop, .sheet, .action-bar, .phone-player) :is(button, .link-button) {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* The Income Tax card sets its own sizes from its width: its two buttons are 44 px at least too. */
+:root[data-theme="city"]:not([data-lobby]) .game--phone .tax-card .tax-card__foot {
+  height: max(44px, calc(148 * var(--t)));
+}
+
+/* The card is as tall as its foot needs (the foot may be taller than the card's own picture of it). */
+:root[data-theme="city"] .game--phone .tax-card--foot {
+  height: max(calc(1146 * var(--t)), calc(936 * var(--t) + 44px + 14px));
+}
+
+:root[data-theme="city"]:not([data-lobby]) .game--phone .tax-card .tax-card__foot .roll-button {
+  min-height: 44px;
+}
+
+:root[data-theme="city"] .game--phone .dialog-backdrop .link-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 10px;
+}
+
+/* The card's icons wear their names on a phone (build, sell, mortgage), and keep the tip for why one can't be used. */
+.card-action__word {
+  display: none;
+}
+
+:root[data-theme="city"] .game--phone .card-action {
+  flex-direction: column;
+  gap: 0;
+}
+
+:root[data-theme="city"] .game--phone .card-action .city-icon {
+  width: calc(26 * var(--c));
+  height: calc(26 * var(--c));
+  min-width: 18px;
+  min-height: 18px;
+}
+
+:root[data-theme="city"] .game--phone .card-action__word {
+  display: block;
+  font-size: max(11px, calc(19 * var(--c)));
+  font-weight: 700;
+  line-height: 1.1;
 }
 
 /* A tap shows why a card's button can't be used, as pointing at it does on a computer. */
@@ -689,8 +950,8 @@
 
 .sheet__close {
   grid-column: 3;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   padding: 0;
@@ -884,6 +1145,8 @@
 @media (min-aspect-ratio: 9/10) {
   :root[data-theme="city"] .game--phone {
     display: grid;
+    /* `.app` centres what it holds (place-items): here the board and the column beside it fill their cells. */
+    justify-items: stretch;
     grid-template-columns: minmax(0, 1fr) minmax(250px, 42%);
     grid-template-rows: auto auto minmax(0, 1fr) auto;
     column-gap: 10px;
@@ -1229,5 +1492,100 @@
 
   .setup__figure {
     animation: none;
+  }
+}
+
+/* ---------- "While you were away" (13.4) ---------- */
+
+.away {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 2px 8px;
+}
+
+.away__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.away__lines li {
+  padding: 10px 12px;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--row);
+}
+
+.away h3 {
+  margin: 4px 0 8px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #f0cf86;
+}
+
+.away__turn {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--ink);
+}
+
+.away__turn--mine {
+  color: #f0cf86;
+}
+
+.away__go {
+  width: 100%;
+  min-height: 52px;
+}
+
+
+/* ---------- Looking closer at the board (13.5) ---------- */
+
+/* The stage is the board's: its own gestures, no page zoom or pull-to-refresh. Not while a window is open: it scrolls. */
+.game--phone .phone-stage {
+  position: relative;
+  /* The zoomed board is cut at the stage's edge, not drawn over the players and the buttons. */
+  overflow: hidden;
+  /* (`hidden` alone still scrolls when something in it gets the focus.) */
+  overflow: clip;
+}
+
+.game--phone .phone-stage:not(:has(.dialog-backdrop)) {
+  touch-action: none;
+}
+
+.phone-zoom {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  transform-origin: 50% 50%;
+}
+
+.phone-zoom__out {
+  min-height: 44px;
+  padding: 0 16px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  border: 1.5px solid #c99a45;
+  border-radius: 22px;
+  background: rgb(2 27 24 / 0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-zoom {
+    transition: none !important;
   }
 }

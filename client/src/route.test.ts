@@ -1,5 +1,7 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { inviteLink, normalizeCode, parseRoute, roomPath } from "./route.js";
+import { afterEach, vi } from "vitest";
+import { followLink, inviteLink, normalizeCode, parseRoute, roomPath } from "./route.js";
 
 describe("parseRoute", () => {
   it("reads / as the home page, whatever else is in the address", () => {
@@ -17,6 +19,11 @@ describe("parseRoute", () => {
     expect(parseRoute("/room/ABCD", "")).toEqual({ page: "room", code: "ABCD" });
     expect(parseRoute("/room/kqwxzt", "")).toEqual({ page: "room", code: "KQWXZT" });
     expect(parseRoute("/room/ABCD/", "")).toEqual({ page: "room", code: "ABCD" });
+  });
+
+  it("reads /privacy and /terms as the pages to read", () => {
+    for (const page of ["privacy", "terms"]) for (const path of [`/${page}`, `/${page}/`]) expect(parseRoute(path, "")).toEqual({ page });
+    expect(parseRoute("/privacy/x", "")).toEqual({ page: "home" });
   });
 
   it("treats anything that can't be a room link as the home page", () => {
@@ -40,5 +47,54 @@ describe("room addresses", () => {
 
   it("normalizeCode trims and capitalises, as the server does", () => {
     expect(normalizeCode(" abcd ")).toBe("ABCD");
+  });
+});
+
+describe("followLink", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const click = (over: Partial<Parameters<typeof followLink>[0]> = {}) => ({ button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, preventDefault: vi.fn(), ...over });
+  /** A page at "/" whose history and popstate we can watch. */
+  const page = () => {
+    const pushed: string[] = [];
+    const events: string[] = [];
+    vi.stubGlobal("window", {
+      location: { pathname: "/", search: "" },
+      history: { pushState: (_: unknown, __: string, path: string) => pushed.push(path), replaceState: () => {} },
+      dispatchEvent: (event: Event) => events.push(event.type),
+    });
+    vi.stubGlobal("PopStateEvent", class { type = "popstate"; });
+    return { pushed, events };
+  };
+
+  it("goes to the page without loading it: the click is taken over and the route changes", () => {
+    const { pushed, events } = page();
+    const event = click();
+    followLink(event, "/local");
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(pushed).toEqual(["/local"]);
+    expect(events).toEqual(["popstate"]);
+  });
+
+  it("leaves a click that means something else alone (a new tab, a new window, the middle button)", () => {
+    const { pushed } = page();
+    for (const over of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }]) {
+      const event = click(over);
+      followLink(event, "/local");
+      expect(event.preventDefault).not.toHaveBeenCalled();
+    }
+    expect(pushed).toEqual([]);
+  });
+
+  it("is on every link between the home page and a game on one screen: a page loaded anew is a browser error with no internet", () => {
+    const screens = new URL("./screens/", import.meta.url);
+    const links = readdirSync(screens)
+      .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
+      .flatMap((file) => readFileSync(new URL(file, screens), "utf8").match(/<a\s[^>]*href=(?:\{LOCAL\}|\{HOME\}|"\/(?:local)?")[\s\S]*?<\/a>/g) ?? []);
+    expect(links.length).toBeGreaterThanOrEqual(5);
+    for (const link of links) {
+      // The crash page loads the page anew on purpose, to start clean.
+      if (link.includes("secondary-button")) continue;
+      expect(link).toMatch(/followLink\(|goTo\(/);
+    }
   });
 });

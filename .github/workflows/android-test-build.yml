@@ -1,0 +1,49 @@
+# A test APK for each pull request that touches the Android app: open the run and
+# download it under "Artifacts", to try before merging (docs/ANDROID.md).
+# It is signed with a throwaway key, and nothing goes to Google Play.
+name: Android test build
+
+on:
+  pull_request:
+    paths:
+      - client/android/**
+      - client/capacitor.config.json
+      - client/.env.app
+      - client/src/nativeApp/**
+      - .github/workflows/android-*.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-test-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Android test build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Pack the game into the app
+        run: npm run build:app
+      # The bundle for Google Play is built too, so that a problem with it shows here and not on release day.
+      - name: Build the APK and the bundle
+        working-directory: client/android
+        run: ./gradlew --no-daemon assembleDebug bundleRelease
+      - run: mv client/android/app/build/outputs/apk/debug/app-debug.apk spinit-test.apk
+      - uses: actions/upload-artifact@v5
+        with:
+          name: spinit-test-apk
+          path: spinit-test.apk
+          if-no-files-found: error

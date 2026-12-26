@@ -24,6 +24,8 @@
  *   --theme <id>    the theme to play in (default: the first, Model city)
  *   --phone         play on a phone held upright (390 × 844, a touch screen): the
  *                   phone layout, always in Model city, with tap to roll and sheets (8.4)
+ *   --tablet        play on a tablet, upright (768 × 1024) and from halfway sideways (1180 × 820): the computer layout made
+ *                   for a finger; then every window, taps, and two tablets online (13.6: check-tablet.ts)
  *   --people <n>    with --bots: how many seats are people (default 1; with more, they share the screen)
  *   --bots          one person against bots: seats after the people are computer players. Also fails if
  *                   a bot's turn shows buttons, a bot has no robot mark, the bots don't play, or
@@ -36,6 +38,11 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { DEFAULT_THEME, THEMES, amountOwed, isThemeId, type GameState } from "../shared/src/index.js";
 import { checkState } from "../shared/src/testing/gameCheck.js";
+import { phoneOnline } from "./check-phone-online.js";
+import { gameEnd } from "./check-game-end.js";
+import { TABLET_LAYOUT, tablets } from "./check-tablet.js";
+import { phoneGestures } from "./check-phone-gestures.js";
+import { phoneWindows } from "./check-phone-windows.js";
 import { Devtools, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stopAll, waitFor } from "./browserTools.js";
 
 const { values: options } = parseArgs({
@@ -45,6 +52,7 @@ const { values: options } = parseArgs({
     players: { type: "string", default: "3" },
     theme: { type: "string", default: DEFAULT_THEME },
     phone: { type: "boolean", default: false },
+    tablet: { type: "boolean", default: false },
     bots: { type: "boolean", default: false },
     people: { type: "string", default: "1" },
     keep: { type: "boolean", default: false },
@@ -93,6 +101,17 @@ const GIVE_UP = `(async () => {
   return Boolean(go);
 })()`;
 
+/** Runs in the page as it loads again: notes the saved game as soon as the game is on the screen. */
+const RELOADED_GAME = `(() => {
+  const look = new MutationObserver(() => {
+    if (!document.querySelector(".players, .phone-players")) return;
+    look.disconnect();
+    // The page saves what it loaded just after it shows it; a bot thinks far longer than this.
+    setTimeout(() => sessionStorage.setItem("check.after", localStorage.getItem(${JSON.stringify(SAVE_KEY)}) ?? ""), 100);
+  });
+  look.observe(document, { childList: true, subtree: true });
+})()`;
+
 const PAGE_STATE = `(() => ({
   // Events still play while the action bar says it is busy (on a phone nothing shows it).
   idle: !document.querySelector(".action-bar[data-busy], .action-bar .roll-button[disabled]") && !document.querySelector(".dialog-backdrop"),
@@ -113,6 +132,28 @@ async function savedGame(page: Devtools): Promise<GameState | null> {
   return raw ? (JSON.parse(raw).state as GameState) : null;
 }
 
+/** The home page on an iPhone 17, in a tab of its own: nothing may be behind its notch, or behind the line at the bottom (#237). */
+async function checkNotch(): Promise<void> {
+  const tab = (await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/new?about:blank`, { method: "PUT" })).json()) as { webSocketDebuggerUrl: string };
+  const page = await Devtools.connect(tab.webSocketDebuggerUrl, scratch);
+  const ways = [
+    { held: "upright", width: 393, height: 852, insets: { top: 59, right: 0, bottom: 34, left: 0 } },
+    { held: "sideways", width: 852, height: 393, insets: { top: 0, right: 59, bottom: 21, left: 59 } },
+  ];
+  for (const { held, width, height, insets } of ways) {
+    await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
+    await page.send("Emulation.setSafeAreaInsetsOverride", { insets });
+    await page.send("Page.navigate", { url: `http://127.0.0.1:${PAGE_PORT}/` });
+    await waitFor("the home page", () => page.evaluate<boolean>(`location.pathname === "/" && !!document.querySelector(".home__title h1")`));
+    const behind = await page.evaluate<string[]>(`[".home__title h1", ".home__dialog", ".front__corner"].filter((part) => {
+      const box = document.querySelector(part)?.getBoundingClientRect();
+      return !box || box.top < ${insets.top} || box.left < ${insets.left} || box.right > innerWidth - ${insets.right} || box.bottom > innerHeight - ${insets.bottom};
+    })`);
+    if (behind.length > 0) problem(`On an iPhone held ${held}, ${behind.join(", ")} of the home page is missing, or behind the notch or the line at the bottom`);
+  }
+  await page.send("Page.close");
+}
+
 async function main(): Promise<void> {
   const log = (message: string): void => console.log(message);
 
@@ -124,7 +165,7 @@ async function main(): Promise<void> {
 
   log(`Starting Chrome (${findChrome()})…`);
   start(findChrome(), [
-    "--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--window-size=1280,900",
+    "--headless", "--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--disable-gpu", "--disable-dev-shm-usage", "--window-size=1280,900",
     `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${join(scratch, "profile")}`, "about:blank",
   ], root);
   await waitFor("Chrome", reachable(`http://127.0.0.1:${DEBUG_PORT}/json/version`));
@@ -144,12 +185,21 @@ async function main(): Promise<void> {
       void page.send("Page.handleJavaScriptDialog", { accept: true });
     }
   });
-  await Promise.all(["Runtime", "Log", "Page"].map((domain) => page.send(`${domain}.enable`)));
+  // Every live connection the page opens to the server: a game on one screen must open none (#223).
+  let socketsOpened = 0;
+  let socketsClosed = 0;
+  page.listeners.push((method) => {
+    if (method === "Network.webSocketCreated") socketsOpened++;
+    if (method === "Network.webSocketClosed") socketsClosed++;
+  });
+  await Promise.all(["Runtime", "Log", "Page", "Network"].map((domain) => page.send(`${domain}.enable`)));
   await page.send(
     "Emulation.setDeviceMetricsOverride",
-    options.phone ? { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } : { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false },
+    options.tablet ? { width: 768, height: 1024, deviceScaleFactor: 2, mobile: true } : options.phone ? { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } : { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false },
   );
-  if (options.phone) await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  if (options.phone || options.tablet) await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+
+  if (options.phone) await checkNotch();
 
   // Setup screen: the right number of players, then Start game.
   await page.send("Page.navigate", { url: `http://127.0.0.1:${PAGE_PORT}/local?seed=${encodeURIComponent(options.seed)}` });
@@ -198,7 +248,7 @@ async function main(): Promise<void> {
   await sleep(100);
   await page.evaluate(`document.querySelector(".setup__start").click()`);
   await waitFor("the game to start", async () => (await savedGame(page)) !== null);
-  log(`Playing for ${seconds} s in the ${options.theme} theme${options.phone ? " on a phone" : ""}…`);
+  log(`Playing for ${seconds} s in the ${options.theme} theme${options.tablet ? " on a tablet, upright" : options.phone ? " on a phone" : ""}…`);
   // A phone shows every game in Model city, whichever theme the game has.
   const onPage = options.phone ? "city" : options.theme;
   const checkTheme = async (when: string): Promise<void> => {
@@ -288,6 +338,7 @@ async function main(): Promise<void> {
         if (size.high > size.h + 1 || size.wide > size.w + 1) problem(`On the phone the page scrolls: it is ${size.wide} × ${size.high} on a ${size.w} × ${size.h} screen (turn ${state.turn.number})`);
         if (size.off.length > 0) problem(`On the phone ${size.off.join(", ")} ${size.off.length === 1 ? "is" : "are"} not wholly on the screen (turn ${state.turn.number})`);
       }
+      if (options.tablet) for (const wrong of await page.evaluate<string[]>(TABLET_LAYOUT)) problem(`On the tablet ${reloaded ? "sideways" : "upright"}, ${wrong} (turn ${state.turn.number})`);
       if (Date.now() - lastChange > 40000) {
         problem(`The game is stuck: nothing changed for 40 s (turn ${state.turn.number}, ${state.turn.stage.type}; last action "${did}")`);
         await page.screenshot("stuck");
@@ -296,11 +347,16 @@ async function main(): Promise<void> {
       // Halfway: a reload must bring back the same game.
       if (!reloaded && Date.now() - started > (seconds * 1000) / 2) {
         reloaded = true;
-        const before = JSON.stringify(await savedGame(page));
+        // Bots move by themselves, so the page notes both moments itself: the saved game as it leaves, and as the game shows again.
+        const { identifier } = await page.send("Page.addScriptToEvaluateOnNewDocument", { source: RELOADED_GAME });
+        await page.evaluate(`addEventListener("pagehide", () => sessionStorage.setItem("check.before", localStorage.getItem(${JSON.stringify(SAVE_KEY)}) ?? ""))`);
+        // The tablet is turned as well: the same game, sideways.
+        if (options.tablet) await page.send("Emulation.setDeviceMetricsOverride", { width: 1180, height: 820, deviceScaleFactor: 2, mobile: true });
         await page.send("Page.reload");
-        await waitFor("the page after a reload", () => page.evaluate<boolean>(`!!document.querySelector(".players, .phone-players")`));
-        const after = JSON.stringify(await savedGame(page));
-        if (before !== after) problem("After a reload the saved game is not the same game");
+        await waitFor("the page after a reload", () => page.evaluate<boolean>(`!!document.querySelector(".players, .phone-players") && sessionStorage.getItem("check.after") !== null`));
+        await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+        const [before, after] = await page.evaluate<[string, string]>(`["check.before", "check.after"].map((key) => sessionStorage.getItem(key))`);
+        if (!before || before !== after) problem("After a reload the saved game is not the same game");
         else log("  reload: same game came back");
         await checkTheme("After a reload");
         lastChange = Date.now();
@@ -330,7 +386,38 @@ async function main(): Promise<void> {
     const shown = await page.evaluate<boolean>(`/winner|results|won/i.test(document.body.innerText)`);
     if (!shown) problem("The game finished but the page doesn't say who won");
   }
+  // The whole game on one screen, reloads included, opened no connection to the server (#223).
+  if (socketsOpened > 0) problem(`The game on one screen opened ${socketsOpened} connection(s) to the server; it needs none`);
+  // Going on to the home page, inside the page, connects as before; coming back to the game closes it again.
+  const goTo = (path: string) => page.evaluate(`(() => { history.pushState(null, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate")); })()`);
+  await goTo("/");
+  await waitFor("the home page to connect to the server", () => page.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`), 20_000).catch((error: Error) => problem(error.message));
+  if (socketsOpened !== 1) problem(`Going from the game on one screen to the home page opened ${socketsOpened} connection(s), expected 1`);
+  await goTo("/local");
+  await waitFor("the connection to close on leaving the online pages", async () => socketsClosed >= 1, 10_000).catch((error: Error) => problem(error.message));
+  log("  one screen: no connection; home page: one; back to the game: closed");
+  // Leaves the game too: bots play on in an open tab, and save over the games the next parts put there.
+  await page.send("Page.navigate", { url: "about:blank" });
+  await waitFor("the page to leave the game", () => page.evaluate<boolean>(`location.href === "about:blank"`));
   page.close();
+
+  // The game above seldom has a winner: the results are looked at in one that does.
+  await gameEnd({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, screen: options.tablet ? { width: 768, height: 1024, mobile: true } : options.phone ? { width: 390, height: 844, mobile: true } : { width: 1280, height: 900, mobile: false }, problem, log });
+
+  // Every window on a tablet, a finger's taps, and two tablets online (13.6).
+  if (options.tablet) await tablets({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, problem, log });
+
+  // Every window of a game on a phone, looked at as a thumb needs and used (13.2).
+  if (options.phone && !options.bots) {
+    await phoneWindows({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, problem, log });
+    // Pinch, drag, double-tap, long press and the row of players, with real touch events (13.5).
+    await phoneGestures({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, problem, log });
+  }
+
+  // The same phone, online: one page makes a room, a second joins by the invite link, they play (13.1).
+  if (options.phone && !options.bots) {
+    await phoneOnline({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, problem, log, playMs: 25_000 });
+  }
 }
 
 function cleanUp(): void {

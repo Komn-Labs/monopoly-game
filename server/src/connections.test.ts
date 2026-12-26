@@ -37,6 +37,7 @@ import {
 import { randomStep } from "../../shared/src/testing/gameCheck.js";
 import type { ClockTimes } from "./clock.js";
 import { handleConnections, type ConnectionOptions } from "./connections.js";
+import type { Report } from "./reports.js";
 import { MAX_WRONG_GUESSES, RoomStore, type RoomStoreOptions } from "./rooms.js";
 import { Hub, type Heartbeat } from "./hub.js";
 import { SavedRooms } from "./saving.js";
@@ -1375,6 +1376,93 @@ describe("live chat over sockets", () => {
     give(null);
     expect(await joining).toMatchObject({ ok: false, error: { code: "not-in-room" } });
     expect(heard.members).toEqual([]);
+  });
+});
+
+describe("reports over sockets", () => {
+  let sent: Report[];
+  let arrives: boolean;
+  const reporting = (options: ConnectionOptions = {}) =>
+    startServer(undefined, { rateLimits: false, sendReport: async (one: Report) => (sent.push(one), arrives), ...options });
+  beforeEach(() => {
+    sent = [];
+    arrives = true;
+  });
+  const say = (browser: Browser, text: string) => browser.socket.emitWithAck("chat:send", { text });
+  const report = (browser: Browser, playerId: string, messageId?: number, reason = "hate") =>
+    browser.socket.emitWithAck("chat:report", { playerId, messageId, reason } as never);
+  const code = (reply: Awaited<ReturnType<typeof report>>) => (reply.ok ? "ok" : reply.error.code);
+
+  it("passes on who, why and only that player's latest messages, as the server has them, and tells nobody in the room", async () => {
+    reporting();
+    const [ana, ben] = await room("Ana", "Ben");
+    await say(ben!, "the first");
+    await say(ana!, "Ana's own words");
+    for (let i = 1; i <= 12; i++) await say(ben!, `line ${i}`);
+    const events: string[] = [];
+    for (const event of ["chat:message", "room:updated"] as const) ben!.socket.on(event, () => void events.push(event));
+    expect(await report(ana!, ben!.seatId, 1)).toEqual({ ok: true });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ reason: "hate", name: "Ben", by: "Ana", room: { code: ana!.room!.code, visibility: "private", started: false } });
+    expect(sent[0]!.messages.map((m) => m.text)).toEqual(["the first", ...Array.from({ length: 9 }, (_, i) => `line ${i + 4}`)]);
+    expect(sent[0]!.about?.text).toBe("the first");
+    await report(ana!, ben!.seatId);
+    expect(sent[1]!.messages.map((m) => m.text)).toEqual(Array.from({ length: 10 }, (_, i) => `line ${i + 3}`));
+    expect(sent[1]!.about).toBeUndefined();
+    expect(events).toEqual([]);
+  });
+
+  it("another player's message is never sent as theirs", async () => {
+    reporting();
+    const [ana, ben] = await room("Ana", "Ben");
+    await say(ana!, "Ana's own words");
+    await report(ana!, ben!.seatId, 1);
+    expect(sent[0]).toMatchObject({ messages: [], about: undefined });
+  });
+
+  it("a watcher can report too, and someone who wrote and left can be reported", async () => {
+    reporting();
+    const [ana, ben] = await room("Ana", "Ben");
+    const watcher = await openBrowser();
+    await watcher.socket.emitWithAck("room:watch", { code: ana!.room!.code });
+    await say(ben!, "bye");
+    await ben!.socket.emitWithAck("room:leave");
+    expect(code(await report(watcher, ben!.seatId, 1))).toBe("ok");
+    expect(sent[0]).toMatchObject({ name: "Ben", by: null });
+  });
+
+  it("refuses a stranger, oneself, a bot, someone not here, and a reason that isn't one", async () => {
+    reporting();
+    const browsers = await room("Ana", "Ben");
+    const [ana, ben] = browsers;
+    const other = await openBrowser();
+    expect(code(await report(other, ben!.seatId))).toBe("not-in-room");
+    expect(code(await report(ana!, ana!.seatId))).toBe("not-allowed");
+    expect(code(await report(ana!, "nobody"))).toBe("bad-message");
+    for (const reason of ["", "toString", "rude"]) expect(code(await report(ana!, ben!.seatId, undefined, reason))).toBe("bad-message");
+    await ben!.socket.emitWithAck("room:leave");
+    await ana!.socket.emitWithAck("room:addBot");
+    await until(() => ana!.room!.seats.some((seat) => seat.bot), "the bot");
+    expect(code(await report(ana!, ana!.room!.seats.find((seat) => seat.bot)!.id))).toBe("not-allowed");
+    expect(sent).toEqual([]);
+  });
+
+  it("says so when the report didn't arrive, or can't be sent at all", async () => {
+    reporting();
+    let [ana, ben] = await room("Ana", "Ben");
+    arrives = false;
+    expect(code(await report(ana!, ben!.seatId))).toBe("server-busy");
+    startServer();
+    [ana, ben] = await room("Ana", "Ben");
+    expect(code(await report(ana!, ben!.seatId))).toBe("server-busy");
+  });
+
+  it("one connection can't send many", async () => {
+    reporting({ rateLimits: true });
+    const [ana, ben] = await room("Ana", "Ben");
+    const codes = [];
+    for (let i = 0; i < 4; i++) codes.push(code(await report(ana!, ben!.seatId)));
+    expect(codes).toEqual(["ok", "ok", "ok", "too-fast"]);
   });
 });
 

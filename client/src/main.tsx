@@ -1,16 +1,22 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.js";
+import { IN_APP } from "./nativeApp/inApp.js";
 import "./styles.css";
 import "./effects.css";
 import "./themes/city/city.css";
 import "./themes/city/phone.css";
+import "./themes/city/tablet.css";
 import "./dog/dog.css";
 import "./loading/loading.css";
 import "./screens/lobby.css";
 import "./screens/room.css";
 import "./screens/night.css";
+import "./dialogs/safety.css";
+import "./screens/legal.css";
 import "./themes/smooth.css";
+
+if (IN_APP) void import("./nativeApp/start.js");
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

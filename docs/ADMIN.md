@@ -194,7 +194,8 @@ the server.
 ## 10. Privacy
 
 - Data kept: a hashed visitor key, country, device, first page, and anonymous
-  game rows. No names, addresses, emails or chat.
+  game rows. No names, addresses, emails or chat. (A player's report goes to the
+  team's Discord channel with names and chat, and is not kept here: SPEC.md Part 2, C4.)
 - A short line on the home page (and in the README): "We count visits and the
   country they come from. We don't keep internet addresses."
 - The visitor key is kept in the browser. In the EU, a key kept in the

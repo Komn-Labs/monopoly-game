@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 25 December 2026.* **87 of 123 steps done.**
+*Updated 26 December 2026.* **94 of 126 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -226,6 +226,8 @@ How we get from today's board demo to a finished online multiplayer game.
   **8.8** done (24 December 2026): a loading page fetches the game's pictures before
   the first page opens, and the browser keeps them; the walking pieces' big sheets come
   in the background, this game's characters first.
+  **8.10** done (25 December 2026): a player can block another (for themselves only) and
+  report a message or a player, which reaches the team's Discord channel.
 - 🎸 **Phase 10, Theme boards**: started, 0 of 8. A game has a theme now: the
   host picks it in the waiting room (or the players on the setup screen), and
   the board, pieces, houses and cards change for everyone. There is one now,
@@ -244,7 +246,7 @@ How we get from today's board demo to a finished online multiplayer game.
   shows the picked theme's board in 3D, with the players' characters standing under it
   and moving at random. **Next: the rest of 11.7
   (message pages and the one-screen setup page).**
-- 🚀 **Phase 9, Launch**: 4 of 7. **9.1** and **9.2** done early (before Phase
+- 🚀 **Phase 9, Launch**: 5 of 8. **9.1** and **9.2** done early (before Phase
   8): the page on Cloudflare Pages, the server on Render. **9.6** (added 24
   December 2026) done: the page and the server are one Cloudflare Worker, with
   the rooms in a Durable Object and plain WebSockets in place of Socket.IO
@@ -278,14 +280,15 @@ How we get from today's board demo to a finished online multiplayer game.
   **12.9** built, waiting for the
   owner's playtest of a public room that fills with bots (checks: bot games in
   `check:full`, a whole online game with bots, `check:online` with a phone).
-- 📱 **Phase 13, Mobile**: planned 22 December 2026, 0 of 10. **The main
+- 📱 **Phase 13, Mobile**: planned 22 December 2026, 5 of 11. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
   the home screen like an app and sends notifications
   ([docs/MOBILE.md](docs/MOBILE.md)). It builds on 8.4's phone game screen.
   Ravimal builds it, alongside Phase 11. Part of 13.3 is done (23 December
-  2026, at the owner's request): the setup page for a game on one phone.
-  **Next: 13.1 (join on a phone).**
+  2026, at the owner's request): the setup page for a game on one phone. The
+  Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
+  **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.4** (coming back after switching apps), **13.5** (gestures and board zoom) and **13.6** (tablets) are built. **Next: 13.3 (the other pages on a phone)**; its results page waits for the owner's 11.8.
 - 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
   private page at `/admin` (secret key) shows the games being played now,
   visitors per day, their countries and game stats, kept in a free Postgres
@@ -1947,6 +1950,8 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     passes.
 - [ ] **8.1 Name and branding**
   - Build: final game name, logo, colours and board theme; replace "Board Game".
+  - So far (26 December 2026): the name is **Spinit**, from one place (`client/src/name.ts`).
+    Left: the logo and the icon.
   - Achieve: our own look, nothing copied from other games.
 - [x] **8.2 Animations**
   - Build: money changes, buying, cards, building.
@@ -2080,6 +2085,14 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     in the call after a lost network and after a server restart. Still to do on the
     live site, once the relay's key is there: a call in a public room, and one
     between a phone on mobile data and a computer.
+- [x] **8.10 Block and report a player** · S (#221) *(added 25 December 2026, at the owner's request)*
+  - Build: anyone can stop seeing and hearing another player, and report a message or
+    a player to the team, with a reason. Google Play asks for both.
+  - How: SPEC.md Part 2, C4. `client/src/game/blocked.ts`, `dialogs/SafetyDialog.tsx`,
+    `chat:report` and `server/src/reports.ts` (a Discord webhook).
+  - Achieve: ✓ in two real browsers, a computer and a phone, a blocked player's
+    messages and voice are gone for the one who blocked them only; ✓ `check:worker`:
+    a report arrives with what was said.
 
 **Phase done when:**
 - [ ] People who try it understand the game without explanation.
@@ -2167,6 +2180,14 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
     run check:online` does it in a real browser during a game.
   - Next (proposed): measure how many rooms 128 MB holds. Coming back after closing
     the tab would need the seat's token kept longer in the browser.
+- [x] **9.8 Privacy policy and terms of use** · S (#222) *(added 26 December 2026)*
+  - Build: both pages, linked from the home page, and accepting the terms before a
+    player's first online game.
+  - How: SPEC.md Part 2, C5. `client/src/screens/LegalText.tsx` (the words),
+    `TermsDialog.tsx`, `game/terms.ts`.
+  - Achieve: ✓ both open by their address, with no server, on a computer and a phone;
+    ✓ `check:online`: no room before the terms are accepted, and nobody is asked twice.
+    Before the launch: someone with legal knowledge reads them.
 
 **Phase done when:**
 - [ ] 🚀 Anyone with the link can play a full game online.
@@ -2533,7 +2554,7 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
 
 **Part A: the phone browser**
 
-- [ ] **13.1 Join on a phone** · M (#171)
+- [x] **13.1 Join on a phone** · M (#171)
   - Build: the invite link opened on a phone, to the start of the game: the
     invite page, typing a name, the waiting room (host's settings, theme
     picker, chat, Start), watching, lost connection; the host shares the link
@@ -2545,7 +2566,16 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - Achieve: `check:browser --phone` gets an online part (one page makes a
     room, a second phone page joins by the link, they start and play);
     screenshots at three sizes.
-- [ ] **13.2 Windows in a game on a phone** · M (#172)
+  - Done (26 December 2026): every button in the invite page and the waiting room is at least
+    44 × 44 px (the top bar, the seats' Invite and Add bot, the piece coins in two rows of four);
+    a phone too short for the room scrolls up and down, never sideways, with Start staying at the
+    foot; "connection lost" lies in the page's flow (over the board when sideways) and a seat's
+    "Connection lost" wraps instead of running into the next seat; the invite page's name and Join
+    the room both stay on the screen with the keyboard up, also on a phone held sideways; the
+    Invite button opens the phone's share sheet where there is one (`game/shareInvite.ts`), and
+    Copy stays elsewhere. `scripts/check-phone-online.ts` is the check's online part. Sideways, a
+    seat's own Invite is hidden (the top bar's is one tap away): see the pull request.
+- [x] **13.2 Windows in a game on a phone** · M (#172)
   - Build: every window fits a small phone and works with a thumb: the
     property card (a tap explains what hover explains on a computer), the
     auction, the trade builder and offer (two tabs instead of two columns),
@@ -2554,6 +2584,16 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - How: `dialogs/`, `panels/`, `themes/city/phone.css`.
   - Achieve: the phone browser check also trades and raises money when
     owing; screenshots of every window at 360 × 640, 390 × 844 and sideways.
+  - Done (26 December 2026): every button in every window and sheet is at least 44 × 44 px; the
+    trade builder's two sides are two tabs with a count each, and an offer to answer shows its sides
+    one under the other; the auction's foot is two rows of 44 px (the card is a little smaller on a
+    phone); the card's icons wear their names (Build, Sell, Mortgage); owing says "Open Properties"
+    instead of "click"; the phone's Back button closes the top sheet or card
+    (`game/backStack.ts`, `useBackToClose`) and leaves nothing behind when a window is closed
+    another way. Found on the way: a game on a phone held **sideways** was drawn with the board
+    0 px wide (`.app` centred what the grid held); fixed. `scripts/check-phone-windows.ts` is the
+    check: every window at three sizes, a trade built, sent and accepted, money raised while owing,
+    the bankruptcy question, and Back.
 - [ ] **13.3 Home, setup, results and message pages on a phone** · M (#173)
   - Build: the home page and room list, the setup screen, the results page,
     the message pages and the loading screen.
@@ -2567,7 +2607,7 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     browser check fails if it scrolls, cuts something off, or a tap on a piece
     doesn't work.
   - Achieve: the phone browser check goes from the home page to the results.
-- [ ] **13.4 Coming back after switching apps** · M (#174)
+- [x] **13.4 Coming back after switching apps** · M (#174)
   - Build: the page reconnects at once when it is shown again, jumps over the
     moves it missed, and a "While you were away" sheet says what happened.
     The leave rules don't change (the owner).
@@ -2575,7 +2615,18 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     a quick catch-up in the playback; `panels/AwaySheet.tsx`.
   - Achieve: unit tests for the summary; the browser check freezes the page
     for 20 s and it comes back caught up, with the engine's money.
-- [ ] **13.5 Gestures and board zoom** · M (#175)
+  - Done (26 December 2026): the page asks the server a question when it is shown again (`Connection.wake`:
+    visibility, `pageshow`, `online`) and makes a new connection at once if there is no answer in 3 s; moves
+    that arrive while the page is hidden are taken in at once, with no animation (`usePlayback.catchUp`);
+    moves missed on a lost connection are found by comparing the rejoined game with what the tab had
+    (`missedMoves`); `awaySummary` words what happened (buys, rent paid to and by you, offers waiting, whose turn,
+    the seconds left if it is yours) for `panels/AwaySheet.tsx`, said once and only if the player was away 4 s or
+    more; the sheet also shows when it is your turn (with the seconds left) or the game is over, even if nothing else
+    happened; a local game is saved when the page is hidden (only if this tab has something unsaved, so a second
+    tab can't overwrite the first's progress). The phone check leaves a guest away for 20 s three ways (hidden,
+    connection dead, frozen by `Page.setWebLifecycleState`) and checks each comes back caught up in 8 s, with the
+    host's money, and told.
+- [x] **13.5 Gestures and board zoom** · M (#175)
   - Build: pinch and double-tap to zoom the board, drag to look around, back
     out by itself when a piece moves or a card opens; long-press a tile for
     its card; swipe the player row.
@@ -2583,13 +2634,31 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     so the browser's own zoom and pull-to-refresh stay out of a game.
   - Achieve: unit tests for the zoom limits; the browser check pinches and
     the board stays on the screen.
-- [ ] **13.6 Tablets** · M (#176)
+  - Done (26 December 2026): pinch or double-tap zooms into the board (to 2.6 ×), a finger drags it, and its edges
+    never come in from where they were at rest (`game/boardZoom.ts` the numbers, `game/boardGestures.ts` what the
+    fingers mean, both plain and tested; `useBoardZoom.ts` hears them, with no pointer capture so a tap still reaches the
+    tile or the dice); it is at rest, and can't be zoomed, while a piece moves or a card or window is open; a "Zoom out"
+    button stands in the news' place while zoomed, and the turn doesn't pass by itself then; a long press (0.5 s) on a
+    tile shows its card, a drag or pinch takes the click after it, a tap that wanders does not; six players slide in their row, which keeps the
+    player whose turn it is in sight; the game page can't be pinch-zoomed or pulled to refresh (`touch-action`,
+    `overscroll-behavior`, and Safari's `gesturestart`). `scripts/check-phone-gestures.ts` does all of it with real touch
+    events. Every browser check now also finishes a game (`scripts/check-game-end.ts`): results, the board, the results again.
+- [x] **13.6 Tablets** · M (#176)
   - Build: a tablet gets the computer layout made touch-ready (an upright one
     a taller version), in both themes.
   - How: `PHONE_LAYOUT` gets a width rule; `pointer: coarse` makes buttons
     large and tooltips open on a tap.
   - Achieve: `check:browser --tablet` at 768 × 1024 and 1180 × 820 in both
     themes; the phone check still passes.
+  - Done (26 December 2026): `PHONE_LAYOUT` has a width rule (a phone upright is at most 700 px wide, sideways at most
+    1000), so a tablet wider than that gets the computer layout, and a page being typed in keeps the layout it has when
+    the keyboard makes it short (`game/steadyLayout.ts`). Upright, the board is on top and the panels
+    under it, with the chat beside them online (`themes/city/tablet.css`). With a finger (`pointer: coarse`): 44 px
+    buttons, the dice rolled by a tap, words under a card's icons, no keyboard hint, and a tooltip opened by a tap where a
+    tap does nothing else (`panels/TapTips.tsx`). The setup page and the waiting room have their one-column layouts on
+    an upright tablet. `scripts/check-tablet.ts` opens the windows of a game at both sizes, taps with real touches, and
+    plays two tablets online at 13 sizes, in the live chat and not, with the keyboard up. The results and setup pages'
+    own buttons are 13.3's. Model city is the only theme now.
 - [ ] **13.7 Lighter on data and battery** · M (#177)
   - Build: measure on a mid-range phone, then smaller pictures, only the
     theme in use, later loading of rarely used parts, nothing running while
@@ -2605,8 +2674,8 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - Build: a manifest and icons, a service worker (opens at once; a game on
     one phone plays without a connection), an Update bar for new versions,
     and Install in the menu (Android's prompt; how-to on an iPhone).
-  - How: `client/public/`, `client/src/app/`; the app's name from one place,
-    "Board Game" until the owner chooses one.
+  - How: `client/public/`, `client/src/app/`; the app's name from one place
+    (`client/src/name.ts`).
   - Achieve: Chrome finds it installable; offline, a game on one phone plays;
     installed on a real Android phone and iPhone.
 - [ ] **13.9 Notifications** · M (#179)
@@ -2622,6 +2691,14 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - Build: `check:pr` and CI play on a small phone, sideways, a tablet and the
     phone online join; four people play a whole online game on real phones.
   - Achieve: the owner plays a whole game on a phone and signs it off.
+- [ ] **13.11 The Android app** · M *(added 25 December 2026, before Part A was done, at the owner's request)*
+  - Build: the game packed inside an Android app with Capacitor. Games with bots need no
+    internet; online rooms use the same server as the website. Built on GitHub, which
+    sends it to Google Play only when someone runs the workflow by hand.
+  - How: [docs/ANDROID.md](docs/ANDROID.md); `client/android/`, `client/src/nativeApp/`, `.github/workflows/android-*.yml`.
+  - Achieve: on a real Android phone, a game with bots plays in flight mode and an online game plays
+    against the website; a version from the workflow reaches a phone through Google Play's
+    Internal testing. (Built; left: an online game on a real phone, and the first upload.)
 
 **Phase done when:**
 - [ ] A friend opens an invite link on a phone, plays a whole game, and it

@@ -61,6 +61,22 @@ export interface ChatMessage {
   at: number;
 }
 
+/** Why a player reports another (SPEC.md Part 2, C4), and how it reads to them and to the team. */
+export const REPORT_REASONS = {
+  bullying: "Insults or bullying",
+  hate: "Hate speech",
+  sexual: "Sexual content",
+  threats: "Threats or violence",
+  child: "A child may be in danger",
+  spam: "Spam or adverts",
+  other: "Something else",
+} as const;
+
+export type ReportReason = keyof typeof REPORT_REASONS;
+
+/** How many of the reported player's latest written messages go with a report. */
+export const REPORT_MESSAGES = 10;
+
 /** Someone in the room's live chat (SPEC.md Part 2, C3). */
 export interface CallMember {
   id: PlayerId;
@@ -333,6 +349,14 @@ export interface ClientToServerEvents {
    * and `ms` is a whole number of at most MAX_VOICE_MS.
    */
   "chat:voice": (request: { audio: ArrayBuffer | Uint8Array; mime: string; ms: number }, reply: ReplyTo) => void;
+  /**
+   * Report a person in the room, or one who wrote in its chat and left, to the
+   * people who run the game; `messageId` is the message it is about. Players and
+   * watchers. What they wrote comes from the server's own chat, never from this
+   * message. `ok` once the report has arrived. Refused with `not-allowed` for a
+   * bot or oneself, and `server-busy` when it can't be passed on now.
+   */
+  "chat:report": (request: { playerId: PlayerId; reason: ReportReason; messageId?: number }, reply: ReplyTo) => void;
   /** Join the room's live chat, or join it again after a lost connection. Players only. Everyone gets `call:members`. */
   "call:join": (request: { muted: boolean }, reply: ReplyTo<CallJoined>) => void;
   /** Leave the live chat. Leaving the room or losing the connection does it too. */
