@@ -98,11 +98,13 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
     await sees(page, "The home page with a code", [[".front__way button", "Join"]]);
     // The keyboard is up: the name being typed stays in sight.
     await page.evaluate(`document.querySelector(".home__start input").focus()`);
-    for (const [size, name] of [[{ width: 360, height: 330 }, "upright"], [{ width: 844, height: 200 }, "sideways"]] as const) {
+    for (const [size, name] of [[{ width: 360, height: 330 }, "upright"], [{ width: 390, height: 430 }, "upright, larger"], [{ width: 844, height: 200 }, "sideways"]] as const) {
       await resize(page, size);
       await sleep(350);
       const box = await page.evaluate<{ top: number; bottom: number; high: number }>(`(() => { const r = document.activeElement.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, high: innerHeight }; })()`);
       if (box.top < 0 || box.bottom > box.high) problem(`The home page with the keyboard up, ${name}: the name being typed is out of sight (${Math.round(box.top)} to ${Math.round(box.bottom)} of ${box.high})`);
+      const covered = await page.evaluate<boolean>(`(() => { const [a, b] = [".home__title h1", ".front__corner"].map((part) => { const words = document.createRange(); words.selectNodeContents(document.querySelector(part)); return words.getBoundingClientRect(); }); return a.height > 0 && b.height > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; })()`);
+      if (covered) problem(`The home page with the keyboard up, ${name}: "Play on one screen" lies over the game's name`);
     }
     await resize(page, "phone");
 
