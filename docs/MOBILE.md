@@ -47,7 +47,7 @@ screen) and `themes/city/phone.css`.
 - **Pages outside the game:** the invite page, the name field, the waiting
   room, home, the setup screen, results, the message pages and the loading
   screen. `screens/lobby.css` has a few narrow-screen rules; nobody has
-  checked these pages on a phone.
+  checked these pages on a phone. *Fixed in 13.1 and 13.3.*
 - **Windows inside a game:** they lie over the board on a phone, but only
   some were checked on a small phone (360 × 640) or sideways. The trade window
   has two columns, and the build, sell and mortgage icons explain themselves
@@ -155,7 +155,7 @@ fix. It keeps one entry in the history per open window; a reload drops the page'
 address changes `goTo` makes (route.ts) keep what the entry holds and are not taken for a Back.
 
 **Done (26 December 2026):** 13.4, coming back. See ROADMAP.md 13.4 for what it does; the browser check
-(`scripts/check-phone-online.ts`) leaves a phone away three ways. 13.3 waits for the owner's 11.8, as its issue says.
+(`scripts/check-phone-online.ts`) leaves a phone away three ways.
 
 **Done (26 December 2026):** 13.5, gestures and board zoom: see ROADMAP.md 13.5; the check is
 `scripts/check-phone-gestures.ts`. A tap on a tile still opens its card; the long press is for a finger that is
@@ -174,6 +174,9 @@ owner's request): on a phone `SetupScreen.tsx` draws a screen of its own
 (`.setup-phone` in `themes/city/phone.css`), and the phone browser check
 checks it fits and that a tap on a piece works. When 11.7 rebuilds the setup
 page, keep that working.
+*Built 26 December 2026, before 11.8:* the other pages, in `screens/pages-phone.css`, checked by
+`scripts/check-phone-pages.ts`. When 11.8 rebuilds the results page, keep that check passing.
+Not tried on a real phone yet.
 
 **13.4 Coming back after switching apps.** (#174) The leave rules don't change
 (section 1). What changes: when the page becomes visible again
