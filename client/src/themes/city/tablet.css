@@ -1,26 +1,27 @@
 /*
  * Tablets (13.6): the computer layout, made for a finger. Two things, apart from each other:
- *  - held upright (wider than a phone, taller than wide): the board on top, the panels under it;
+ *  - held upright, or nearly square and too narrow for panels beside the board: the board on top, the panels under it
+ *    (the same words as STACKED in game/usePhoneLayout.ts);
  *  - worked with a finger (`pointer: coarse`), however it is held: 44 px buttons, no key named, words under icons.
  * A phone has its own layout (phone.css) and takes nothing from here but the tips.
  */
 
 /* What a sheet asks for (phone.css) where no phone layout sets it: on a tablet or a computer. */
 :root {
-  --safe-top: 0px;
-  --safe-bottom: 0px;
-  --safe-x: 0px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-x: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   --top: 12px;
 }
 
 /* ---------- Upright: the board on top, the panels under it ---------- */
 
-@media (min-width: 701px) and (max-aspect-ratio: 9/10) {
+@media (max-aspect-ratio: 9/10), (max-width: 1100px) and (max-aspect-ratio: 5/4) {
   :root[data-theme="city"] .app.game:not(.game--phone) {
     box-sizing: border-box;
     height: 100dvh;
     min-height: 0;
-    padding: 12px;
+    padding: max(12px, var(--safe-top)) max(12px, var(--safe-x)) max(12px, var(--safe-bottom));
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -30,8 +31,11 @@
 
   /* As wide as the page, less what the panels need (never less than half the height). */
   :root[data-theme="city"] .app.game:not(.game--phone) .board {
-    --w: min(100vw - 24px, max(100dvh - 348px, 50dvh));
+    --air: calc(max(12px, var(--safe-top)) + max(12px, var(--safe-bottom)) - 24px);
+    --w: min(100vw - 2 * max(12px, var(--safe-x)), max(100dvh - 348px - var(--air), 50dvh - var(--air)));
     justify-self: center;
+    /* The middle's words and dice follow the page's width: on a board much smaller than the page they ran over its tiles. */
+    font-size: min(1.15vmin, var(--w) * 0.0145);
   }
 
   :root[data-theme="city"] .app.game:not(.game--phone) .side {
@@ -91,6 +95,8 @@
   :root[data-theme="city"] .app.game--chat:not(.game--phone) .board {
     grid-column: 1 / -1;
     grid-row: 1;
+    /* The chat needs more height than the panels do. */
+    --w: min(100vw - 2 * max(12px, var(--safe-x)), max(100dvh - 430px - var(--air), 50dvh - var(--air)));
   }
 
   :root[data-theme="city"] .app.game--chat:not(.game--phone) .side {
@@ -106,13 +112,54 @@
     min-height: 0;
   }
 
-  /* The chat's own heading is enough here. */
-  :root[data-theme="city"] .app.game--chat:not(.game--phone) .chat-column > .game-menu__title {
+  /* Only what the chat is for: no headings, and the box to write in stands between its two buttons. */
+  :root[data-theme="city"] .app.game--chat:not(.game--phone) .chat-column :is(.game-menu__title, .chat__title) {
     display: none;
+  }
+
+  :root[data-theme="city"] .app.game--chat:not(.game--phone) .chat-column .chat {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  :root[data-theme="city"] .app.game--chat:not(.game--phone) .chat-column .chat__form {
+    flex-wrap: nowrap;
+  }
+
+  :root[data-theme="city"] .app.game--chat:not(.game--phone) .chat-column .chat__input {
+    order: 0;
+    flex: 1 1 0;
+    padding: 0 10px;
+  }
+
+  :root[data-theme="city"] .app.game--chat:not(.game--phone) .chat-column .chat__form .chat__send {
+    flex: 0 0 48px;
+  }
+
+  /* Who is in the live chat: one line that slides. */
+  :root[data-theme="city"] .app.game--chat:not(.game--phone) .call--in {
+    padding: 6px;
+    gap: 6px;
+  }
+
+  :root[data-theme="city"] .app.game--chat:not(.game--phone) .call__people {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  :root[data-theme="city"] .app.game--chat:not(.game--phone) .call__person {
+    flex: none;
+  }
+
+  :root[data-theme="city"] .app.game--chat:not(.game--phone) .chat__safety {
+    margin-block: -4px;
   }
 
   /* Beside the chat there is one column: the players, then the rest, scrolling together. */
   :root[data-theme="city"] .app.game--chat:not(.game--phone) .side__frame {
+    /* (Holds what is placed within it, words for a screen reader too: they made the page longer.) */
+    position: relative;
     display: flex;
     overflow-y: auto;
   }
@@ -137,6 +184,33 @@
 }
 
 /* ---------- A finger instead of a mouse ---------- */
+
+@media (pointer: coarse) and (min-aspect-ratio: 5/4) {
+  /* Panels beside the board: clear of a notch and the line at the bottom. */
+  :root[data-theme="city"] .app.game:not(.game--phone) {
+    --stage: min(96dvh, 100dvh - 2 * max(var(--safe-top), var(--safe-bottom)), 1400px);
+    padding-inline: max(2vmin, var(--safe-x));
+  }
+}
+
+/* Its keyboard is up: the panels keep to what is left of the page, and scroll in their frame. */
+@media (pointer: coarse) and (min-aspect-ratio: 5/4) and (max-height: 540px) {
+  :root[data-theme="city"] .app.game:not(.game--phone) {
+    height: 100dvh;
+    min-height: 0;
+    overflow: clip;
+  }
+
+  :root[data-theme="city"] .app.game:not(.game--phone) .side__frame {
+    position: relative;
+    overflow-y: auto;
+  }
+
+  :root[data-theme="city"] .app.game:not(.game--phone) .side__frame > * {
+    flex: none;
+    max-height: none;
+  }
+}
 
 @media (pointer: coarse) {
   /* A game, not a page: no double-tap zoom, no pull to refresh. (A phone zooms the board itself: phone.css, 13.5.) */
@@ -163,6 +237,10 @@
 
   .room:not(.room--phone) :is(.stage__add-bot, .stage__remove) {
     margin-top: 8px;
+  }
+
+  .room:not(.room--phone) .rules__row--switch {
+    min-height: 44px;
   }
 
   .room:not(.room--phone) .stepper {

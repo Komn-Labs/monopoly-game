@@ -19,14 +19,15 @@ const game = createGame({
   seed: "phone",
 });
 
-/** A window as wide and high as given, as `matchMedia` sees it. */
-function windowOf(width: number, height: number) {
+/** A window as wide and high as given, worked with a finger or a mouse, as `matchMedia` sees it. */
+function windowOf(width: number, height: number, touch = true) {
   const matches = (query: string) =>
     query.split(",").some((part) => {
       // Every condition of one part must hold, as in CSS.
       const ratio = /max-aspect-ratio:\s*(\d+)\/(\d+)/.exec(part);
       const high = /max-height:\s*(\d+)px/.exec(part);
       const wide = /max-width:\s*(\d+)px/.exec(part);
+      if (part.includes("pointer: fine") && touch) return false;
       if (!ratio && !high && !wide) return false;
       return (!ratio || width / height <= Number(ratio[1]) / Number(ratio[2])) && (!high || height <= Number(high[1])) && (!wide || width <= Number(wide[1]));
     });
@@ -61,6 +62,11 @@ describe("the phone layout", () => {
       windowOf(width, height);
       expect(phoneNow(), `${width} × ${height}`).toBe(phone);
     }
+    // A computer's window too short for the panels gets it too, as before (8.4).
+    windowOf(1280, 480, false);
+    expect(phoneNow()).toBe(true);
+    windowOf(1280, 700, false);
+    expect(phoneNow()).toBe(false);
   });
 
   it("shows a game in Model city on a phone and on a computer, the only theme there is", () => {

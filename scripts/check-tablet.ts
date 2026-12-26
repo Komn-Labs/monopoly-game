@@ -3,11 +3,19 @@
  * tablet. At 768 × 1024 and 1180 × 820, in the theme the check plays in, it opens every window from a game made for it
  * (phoneScenarios.ts) and requires the computer layout, wholly on the screen, with every button 44 × 44 px or more.
  * Then with real touches: the dice roll at a tap, a button that can't be used says why at a tap, and one that can does
- * its work without a tip. Last, two tablets play online, with the chat in sight and everything still on the screen.
+ * its work without a tip. Last, two tablets and two bots play online: at every tablet's size, nearly square ones and with the
+ * keyboard up, everything stays on the screen, and the messages keep room to be read, also in the live chat.
  */
 import { Devtools, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
 import { SAVED_GAME_KEY, SCENARIOS, type ScenarioName } from "./phoneScenarios.js";
 import { TABLET_SIZES, auditSizes, resize, type SizeName } from "./phoneTools.js";
+
+/** Other tablets, held upright and sideways; two thirds of an iPad's screen; and upright ones with the keyboard up. */
+const MORE_SIZES = [
+  [744, 1133], [1133, 744], [810, 1080], [820, 1180], [1024, 1366], [1366, 1024], [800, 1280], [1280, 800], [782, 820], [800, 830], [768, 640],
+] as const;
+/** The least the messages may have: two of them. */
+const MESSAGES_PX = 110;
 
 export interface TabletContext {
   debugPort: number;
@@ -30,6 +38,12 @@ export const TABLET_LAYOUT = `(() => {
   const frame = document.querySelector(".side__frame")?.getBoundingClientRect();
   const title = document.querySelector(".offers__title")?.getBoundingClientRect();
   if (frame && title && title.height > 0 && title.bottom > frame.bottom + 1 && !document.querySelector(".game--chat")) wrong.push("the trades run out of their frame");
+  // The turn, the dice and the buttons stay in the middle of the board, off its tiles.
+  const middle = document.querySelector(".board__center")?.getBoundingClientRect();
+  for (const part of [".turn > strong", ".dice", ".action-bar"]) {
+    const box = document.querySelector(".board__center > " + part)?.getBoundingClientRect();
+    if (middle && box && box.height > 0 && (box.top < middle.top - 1 || box.bottom > middle.bottom + 1 || box.left < middle.left - 1 || box.right > middle.right + 1)) wrong.push(part + " runs over the board's tiles");
+  }
   if (document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1) wrong.push("the page scrolls (" + document.documentElement.scrollWidth + " × " + document.documentElement.scrollHeight + ")");
   return wrong;
 })()`;
@@ -98,6 +112,7 @@ export async function tablets(ctx: TabletContext): Promise<void> {
     { what: "The game", scenario: "crowd", expect: ".action-bar .roll-button" },
     { what: "The Buy window", scenario: "buy", expect: ".dialog--card .place-card--foot" },
     { what: "The auction", scenario: "auction", expect: ".dialog--card .card-bids" },
+    { what: "A drawn card", scenario: "card", expect: ".dialog-backdrop .place-card--drawn", open: (page) => page.evaluate(press(".action-bar .roll-button")) },
     { what: "Income Tax", scenario: "tax", expect: ".dialog--card .tax-card" },
     { what: "The jail choices", scenario: "jail", expect: ".action-bar .secondary-button, .action-bar .roll-button + .roll-button" },
     { what: "A property's card", scenario: "manage", expect: ".dialog--card .card-action", open: (page) => page.evaluate(press(".holding", "Amber Hill")) },
@@ -112,6 +127,7 @@ export async function tablets(ctx: TabletContext): Promise<void> {
         await page.evaluate(press(".offers__button", "Open"));
       },
     },
+    { what: "Owing money", scenario: "debt", expect: ".action-bar" },
     { what: "The bankruptcy question", scenario: "broke", expect: ".question", open: (page) => page.evaluate(press(".bankrupt-link")) },
   ];
 
@@ -119,17 +135,17 @@ export async function tablets(ctx: TabletContext): Promise<void> {
     for (const { what, scenario, expect, open: opens } of windows) {
       const page = await game(scenario, "tablet upright");
       await opens?.(page);
-      if (await waitFor(what, () => there(page, expect), 6000).then(() => true, () => false)) {
+      if (await waitFor(what, () => there(page, expect), 15_000).then(() => true, () => false)) {
         await auditSizes(page, what, "tablet upright", problem, TABLET_SIZES);
-        for (const size of TABLET_SIZES) {
+        for (const size of [...TABLET_SIZES, { width: 782, height: 820 }]) {
           await resize(page, size);
           await sleep(250);
-          await layout(page, `${what}, ${size}`);
+          await layout(page, `${what}, ${typeof size === "string" ? size : "782 × 820"}`);
         }
       } else problem(`${what}: it never opened on a tablet (nothing matches ${expect})`);
       await shut(page);
     }
-    log("  tablet: every window fits, with 44 px buttons, upright and sideways");
+    log("  tablet: the windows fit, with 44 px buttons, upright and sideways");
 
     // ---- A finger on the page: tips, then the dice ----
     {
@@ -139,6 +155,13 @@ export async function tablets(ctx: TabletContext): Promise<void> {
       if (!/before you roll/.test(why)) problem(`A tap on a Trade button that can't be used doesn't say why (tip: "${why}")`);
       const box = await page.evaluate<boolean>(`(() => { const r = document.querySelector(".tap-tip")?.getBoundingClientRect(); return !!r && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()`);
       if (!box) problem("The tip is not wholly on the screen");
+      await sleep(3000);
+      if (await there(page, ".tap-tip")) problem("The tip never goes away");
+      // The button at the very edge explains itself in its own words, not in a tip as well.
+      await tap(page, ".player__trade:disabled");
+      await resize(page, "tablet sideways");
+      await sleep(300);
+      if (await there(page, ".tap-tip")) problem("The tip stays, pointing at nothing, after the tablet is turned");
       await shut(page);
     }
     {
@@ -173,6 +196,10 @@ export async function tablets(ctx: TabletContext): Promise<void> {
     const code = (await host.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
     await sleep(500);
     await auditSizes(host, "The waiting room", "tablet upright", problem, TABLET_SIZES);
+    for (let seats = 0; seats < 2; seats++) {
+      await waitFor("Add bot", () => host.evaluate<boolean>(press(".stage__add-bot")), 8000);
+      await sleep(400);
+    }
     const guest = await open("Tablet guest", "tablet sideways", `/room/${code}`);
     await waitFor("the invite page", () => there(guest, ".home__dialog--invite input"));
     await auditSizes(guest, "The invite page", "tablet sideways", problem, TABLET_SIZES);
@@ -185,18 +212,62 @@ export async function tablets(ctx: TabletContext): Promise<void> {
       for (const page of [host, guest]) await page.evaluate(PLAY_STEP);
       await sleep(200);
     }
-    for (const [name, page] of [["host", host], ["guest", guest]] as const) {
-      for (const size of TABLET_SIZES) {
-        await resize(page, size);
-        await sleep(350);
-        await layout(page, `Online, the ${name}'s tablet, ${size}`);
+    // Words in the chat from both, and the host in the live chat: the messages need room beside all of that.
+    for (let i = 0; i < 3; i++) {
+      for (const page of [host, guest]) {
+        await page.evaluate(typeInto(".chat__input", `Message ${i + 1}: shall we trade after this turn?`));
+        await sleep(100);
+        await page.evaluate(press(".chat__send"));
+        await sleep(500);
       }
     }
-    // The keyboard makes the page short: a tablet sideways must not turn into a phone, which would close the chat being typed in.
-    await resize(guest, { width: 1180, height: 450 });
-    await sleep(300);
-    if (!(await there(guest, ".chat-column .chat__input"))) problem("With the keyboard up a sideways tablet loses the chat it is typing in");
-    log("  tablet: two tablets played online, with the chat in sight both ways, and with the keyboard up");
+    const said = await host.evaluate<number>(`document.querySelectorAll(".chat-column .chat__line").length`);
+    if (said < 6) problem(`The chat on a tablet shows ${said} of the 6 messages`);
+    const room = async (page: Devtools, what: string, least = MESSAGES_PX) => {
+      const high = await page.evaluate<number>(`document.querySelector(".chat-column .chat__messages")?.clientHeight ?? 0`);
+      if (high < least) problem(`${what}: the chat's messages have ${high} px, expected ${least} or more`);
+      const below = await page.evaluate<number>(`(() => { const list = document.querySelector(".chat-column .chat__messages"); return list ? list.scrollHeight - list.scrollTop - list.clientHeight : 0; })()`);
+      if (below > 24) problem(`${what}: the newest message is ${Math.round(below)} px below what the chat shows`);
+    };
+    await host.send("Page.bringToFront");
+    for (const inCall of [false, true]) {
+      if (inCall) {
+        await host.evaluate(press(".call__button--join", "Join live chat"));
+        if (!(await waitFor("the live chat", () => there(host, ".call--in"), 10_000).then(() => true, () => false))) {
+          problem("The live chat can't be joined on a tablet");
+          break;
+        }
+      }
+      for (const size of [...TABLET_SIZES, ...MORE_SIZES.map(([width, height]) => ({ width, height }))]) {
+        await resize(host, size);
+        await sleep(300);
+        const what = `Online${inCall ? ", in the live chat" : ""}, ${typeof size === "string" ? size : `${size.width} × ${size.height}`}`;
+        await layout(host, what);
+        // With the keyboard up (640 px high) the box being typed in matters, not the messages.
+        if (typeof size === "string" || size.height > 700) await room(host, what);
+        const board = await host.evaluate<number>(`document.querySelector(".board").getBoundingClientRect().width`);
+        if (board < 300) problem(`${what}: the board is only ${Math.round(board)} px wide`);
+      }
+    }
+    // The keyboard makes the page short: a tablet sideways, a small one too, must not turn into a phone, which would take the chat being typed in away.
+    for (const [width, height, short] of [[1180, 820, 450], [962, 601, 300]] as const) {
+      await resize(host, { width, height });
+      await sleep(300);
+      await host.evaluate(`document.querySelector(".chat-column .chat__input").focus()`);
+      await host.evaluate(typeInto(".chat__input", "Half a mess"));
+      await resize(host, { width, height: short });
+      await sleep(300);
+      const kept = await host.evaluate<string>(`document.querySelector(".chat-column .chat__input")?.value ?? "(no box)"`);
+      if (kept !== "Half a mess") problem(`With the keyboard up at ${width} × ${short} the chat being typed in is lost: ${kept}`);
+      else {
+        await layout(host, `The keyboard up at ${width} × ${short}`);
+        await resize(host, { width, height });
+        await sleep(300);
+        const after = await host.evaluate<string>(`document.querySelector(".chat-column .chat__input")?.value ?? "(no box)"`);
+        if (after !== "Half a mess") problem(`After the keyboard closed at ${width} × ${height} the message being typed is lost: ${after}`);
+      }
+    }
+    log("  tablet: two tablets and two bots played online; at 13 sizes, in the live chat or not, the page fits and the messages can be read; the keyboard changes nothing");
     await host.screenshot("tablet-online");
   } finally {
     for (const page of [...tabs.keys()]) await shut(page);

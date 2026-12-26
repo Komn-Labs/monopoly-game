@@ -26,8 +26,8 @@ export function tipOf(target: Element | null): { element: Element; text: string 
 }
 
 /**
- * On a touch screen a tooltip opens on a tap (13.6): a finger can't point. Heard on the whole page, so every `title`
- * works, also on a disabled button (which hears no clicks of its own).
+ * On a touch screen a tooltip opens on a tap (13.6): a finger can't point. The game screen has it. Heard on the whole
+ * page, so every `title` there works, also on a disabled button (which hears no clicks of its own).
  */
 export function TapTips() {
   const [tip, setTip] = useState<Tip | null>(null);
@@ -39,20 +39,30 @@ export function TapTips() {
       const box = found.element.getBoundingClientRect();
       setTip({ text: found.text, x: box.left + box.width / 2, y: box.top });
     };
+    // Turned, the page puts everything elsewhere: the tip would point at nothing.
+    const onResize = () => setTip(null);
     document.addEventListener("pointerup", onUp);
-    return () => document.removeEventListener("pointerup", onUp);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("pointerup", onUp);
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
   useEffect(() => {
     if (!tip) return;
     const timer = setTimeout(() => setTip(null), TIP_MS);
     return () => clearTimeout(timer);
   }, [tip]);
-  if (!tip) return null;
   // Kept on the screen: 130 px is half the widest a tip gets.
-  const x = Math.min(window.innerWidth - 138, Math.max(138, tip.x));
+  const x = tip ? Math.min(window.innerWidth - 138, Math.max(138, tip.x)) : 0;
   return (
-    <p className={`tap-tip ${tip.y < 90 ? "tap-tip--under" : ""}`} role="status" style={{ left: x, top: tip.y }}>
-      {tip.text}
-    </p>
+    // Always there, empty or not: a screen reader reads out what comes into it, not a new one.
+    <div role="status">
+      {tip && (
+        <p className={`tap-tip ${tip.y < 90 ? "tap-tip--under" : ""}`} style={{ left: x, top: tip.y }}>
+          {tip.text}
+        </p>
+      )}
+    </div>
   );
 }

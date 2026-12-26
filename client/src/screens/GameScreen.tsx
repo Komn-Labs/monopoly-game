@@ -152,7 +152,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   // Online, the phone buzzes when the game waits for this player; and the screen stays on while it plays.
   const [vibration, setVibration] = useState(vibrationOn);
   useBuzzWhen(phone && me !== null && game.seed === null && myTurn && !busy && state.status === "playing", YOUR_TURN_BUZZ);
-  useScreenAwake(phone && state.status === "playing");
+  useScreenAwake((phone || touch) && state.status === "playing");
   // A phone has no End turn: once the player's turn has nothing left to do, it passes by itself after a moment.
   // It waits while they look at a card, a sheet or the board close up (to build or trade first) and while they owe (End turn waits for the debt).
   const passTurn =
@@ -554,7 +554,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           </Sheet>
         )}
         {awaySheet}
-      {tapTips}
+        {tapTips}
       </main>
     );
   }

@@ -2651,12 +2651,14 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - Achieve: `check:browser --tablet` at 768 × 1024 and 1180 × 820 in both
     themes; the phone check still passes.
   - Done (26 December 2026): `PHONE_LAYOUT` has a width rule (a phone upright is at most 700 px wide, sideways at most
-    1000), so a tablet gets the computer layout, also with its keyboard up. Upright, the board is on top and the panels
+    1000), so a tablet wider than that gets the computer layout, and a page being typed in keeps the layout it has when
+    the keyboard makes it short (`game/steadyLayout.ts`). Upright, the board is on top and the panels
     under it, with the chat beside them online (`themes/city/tablet.css`). With a finger (`pointer: coarse`): 44 px
     buttons, the dice rolled by a tap, words under a card's icons, no keyboard hint, and a tooltip opened by a tap where a
     tap does nothing else (`panels/TapTips.tsx`). The setup page and the waiting room have their one-column layouts on
-    an upright tablet. `scripts/check-tablet.ts` opens every window at both sizes, taps with real touches, and plays
-    two tablets online. Model city is the only theme now.
+    an upright tablet. `scripts/check-tablet.ts` opens the windows of a game at both sizes, taps with real touches, and
+    plays two tablets online at 13 sizes, in the live chat and not, with the keyboard up. The results and setup pages'
+    own buttons are 13.3's. Model city is the only theme now.
 - [ ] **13.7 Lighter on data and battery** · M (#177)
   - Build: measure on a mid-range phone, then smaller pictures, only the
     theme in use, later loading of rarely used parts, nothing running while
