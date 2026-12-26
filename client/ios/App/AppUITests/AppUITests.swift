@@ -49,7 +49,8 @@ final class AppUITests: XCTestCase {
     }
 
     /// An iPhone has no Back button: a swipe from the left edge goes back, and a short one doesn't.
-    func testSwipeBack() {
+    /// Its name puts it first (they run by name): with a saved game from another test there is no "Start game".
+    func testBackSwipe() {
         openGameOnOneScreen()
         _ = find("Start game")
         swipeFromLeftEdge(to: 0.12)
