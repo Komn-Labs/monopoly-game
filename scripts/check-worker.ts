@@ -97,6 +97,22 @@ async function main(): Promise<void> {
     const missing = await fetch(`${site}/assets/from-an-older-build.webp`, { headers });
     check("a missing one is not found, and not kept", missing.status === 404 && missing.headers.get("Cache-Control") === "no-store", [missing.status, missing.headers.get("Cache-Control")]);
   }
+  // The page and its files get these from client/public/_headers, the other answers from the Worker.
+  const answers: Array<[path: string, isPage: boolean]> = [["/", true], ["/room/KXBWQZ", true], [`/assets/${scripts[0]}`, true], ["/favicon.svg", true], ["/health", false], ["/assets/from-an-older-build.webp", false], [SOCKET_PATH, false]];
+  for (const [path, isPage] of answers) {
+    const { headers } = await fetch(`${site}${path}`, { headers: AS_A_BROWSER });
+    const policy = headers.get("Content-Security-Policy") ?? "";
+    const missing = [
+      /(^|; )default-src 'none'(;|$)/.test(policy) || "nothing allowed by default",
+      /(^|; )frame-ancestors 'none'(;|$)/.test(policy) || "no frames",
+      !isPage || /(^|; )script-src 'self'(;|$)/.test(policy) || "scripts only from here",
+      headers.get("X-Frame-Options") === "DENY" || "X-Frame-Options",
+      headers.get("X-Content-Type-Options") === "nosniff" || "X-Content-Type-Options",
+      headers.get("Referrer-Policy") === "same-origin" || "Referrer-Policy",
+      /^max-age=\d{8,}$/.test(headers.get("Strict-Transport-Security") ?? "") || "Strict-Transport-Security",
+    ].filter((one) => one !== true);
+    check(`${path.replace(scripts[0]!, "….js")} has the security headers`, missing.length === 0, missing);
+  }
   check("this site's page may connect", (await upgradeFrom(site)) === 101);
   check("the Android and iPhone apps may connect", (await upgradeFrom("https://localhost")) === 101 && (await upgradeFrom("capacitor://localhost")) === 101);
   check("another website's page may not", (await upgradeFrom("https://example.com")) === 403);
@@ -161,6 +177,16 @@ async function main(): Promise<void> {
   check("a player's own copy brings the game back", restored.ok && restored.room.code === code && restored.game?.moves.length === 1, restored);
   const back = await ana.emitWithAck("room:restore", { ...backup, seatId: created.seatId, token: created.token });
   check("and the other player is back in it", back.ok && back.room.away.length === 0, back);
+
+  console.log("Starting it without its key…");
+  for (const connection of connections) connection.disconnect();
+  stop(game);
+  game = await startGame(root, scratch, PORT, { ...vars, MOVE_KEY: "" });
+  const keyless = await fetch(`${site}/health`);
+  check("/health says that it isn't well, and nothing more", keyless.status === 503 && JSON.stringify(await keyless.json()) === JSON.stringify({ ok: false, version }), keyless.status);
+  const refused = await upgradeFrom(site);
+  check("nobody can play on it", refused >= 500, refused);
+  check("the page is still there, for a game on one screen", (await fetch(site, { headers: AS_A_BROWSER })).status === 200);
 }
 
 try {

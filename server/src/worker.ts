@@ -15,7 +15,7 @@ import { cloudflareRelay } from "./relay.js";
 import { discordReports } from "./reports.js";
 import { RoomStore } from "./rooms.js";
 import { SavedRooms, type Storage } from "./saving.js";
-import { Signer } from "./signing.js";
+import { keyProblem, signerFor } from "./signing.js";
 
 declare const WebSocketPair: typeof WebSocketPairType;
 
@@ -23,7 +23,7 @@ interface Env {
   /** The page's files. */
   ASSETS: Fetcher;
   GAME_SERVER: DurableObjectNamespace;
-  /** Signs moves and seat tokens (signing.ts): a secret, the same for good. Unset only in development. */
+  /** Signs moves and seat tokens (signing.ts): a secret, the same for good. Only `npm run dev` runs without it; a deploy without it fails (wrangler.jsonc). */
   MOVE_KEY?: string;
   /** The relay for live chat (relay.ts), a TURN key of Cloudflare Realtime: its ID, and its secret. Without them live chat works only in private rooms, for browsers that can connect directly. */
   TURN_KEY_ID?: string;
@@ -36,14 +36,27 @@ interface Env {
 declare const __GAME_VERSION__: string | undefined;
 const version = typeof __GAME_VERSION__ === "string" ? __GAME_VERSION__ : DEV_VERSION;
 
+/** For the Worker's own answers, which are never a page. The page and its files have theirs in client/public/_headers. */
+const HEADERS = {
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "same-origin",
+  "Strict-Transport-Security": "max-age=31536000",
+};
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    // Says that the server is up, and which game version it runs.
-    if (url.pathname === "/health") return Response.json({ ok: true, version });
+    // Says that the server is up, and which game version it runs. Without its key the game server doesn't start: the log says why.
+    if (url.pathname === "/health") {
+      const problem = keyProblem(env.MOVE_KEY, version);
+      if (problem) console.error(problem);
+      return Response.json({ ok: !problem, version }, { status: problem ? 503 : 200, headers: HEADERS });
+    }
     if (url.pathname !== SOCKET_PATH) return notAFile(request, url, env);
-    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
-    if (!fromThisSite(request, url)) return new Response("Another site's page can't connect", { status: 403 });
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket", { status: 426, headers: HEADERS });
+    if (!fromThisSite(request, url)) return new Response("Another site's page can't connect", { status: 403, headers: HEADERS });
     // Everyone reaches the same object. It is made in or near Western Europe, as the Render server was, and stays there.
     const server = env.GAME_SERVER.get(env.GAME_SERVER.idFromName("games"), { locationHint: "weur" });
     return (await server.fetch(request as never)) as unknown as Response;
@@ -56,7 +69,7 @@ export default {
  * would keep the page as that picture or script.
  */
 async function notAFile(request: Request, url: URL, env: Env): Promise<Response> {
-  if (url.pathname.startsWith("/assets/")) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+  if (url.pathname.startsWith("/assets/")) return new Response("Not found", { status: 404, headers: { ...HEADERS, "Cache-Control": "no-store" } });
   return (await env.ASSETS.fetch(new Request(new URL("/", url), request) as never)) as unknown as Response;
 }
 
@@ -103,13 +116,12 @@ export class GameServerObject {
   private readonly hub = new Hub();
 
   constructor(state: DurableObjectState, env: Env) {
-    const key = env.MOVE_KEY;
-    if (!key) console.warn("MOVE_KEY is not set: after a restart, copies of a game are trusted as they are. Set it in production.");
-    else if (key.length < 16) throw new Error("MOVE_KEY must be at least 16 characters");
+    const signer = signerFor(env.MOVE_KEY, version);
+    if (!signer) console.warn("MOVE_KEY is not set: after a restart, copies of a game are trusted as they are. Only for development.");
     const relay = env.TURN_KEY_ID && env.TURN_KEY_SECRET ? cloudflareRelay(env.TURN_KEY_ID, env.TURN_KEY_SECRET) : undefined;
     const sendReport = env.REPORT_WEBHOOK_URL ? discordReports(env.REPORT_WEBHOOK_URL) : undefined;
     if (!sendReport) console.warn("REPORT_WEBHOOK_URL is not set: players' reports can't be sent. Set it in production.");
-    handleConnections(this.hub, new RoomStore({ signer: key ? new Signer(key) : undefined, saved: new SavedRooms(sqlStorage(state.storage.sql)) }), { version, relay, sendReport });
+    handleConnections(this.hub, new RoomStore({ signer, saved: new SavedRooms(sqlStorage(state.storage.sql)) }), { version, relay, sendReport });
   }
 
   async fetch(request: Request): Promise<Response> {

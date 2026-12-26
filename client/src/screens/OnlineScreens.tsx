@@ -6,7 +6,7 @@ import { UpdateScreen } from "../nativeApp/UpdateScreen.js";
 import { CallMark } from "../panels/CallBar.js";
 import { ChatPanel } from "../panels/ChatPanel.js";
 import { Sheet } from "../panels/PhoneParts.js";
-import { usePhoneLayout } from "../game/usePhoneLayout.js";
+import { useUprightRoom } from "../game/usePhoneLayout.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
 import { ColorPicker } from "./ColorPicker.js";
 import { InviteLink } from "./InviteLink.js";
@@ -72,7 +72,7 @@ function lastLine(chat: OnlineWaiting["chat"]): string {
  * `phone`, `narrow`: draw it for a phone or a narrow computer whatever the screen (tests).
  */
 export function WaitingScreen({ waiting, phone: phoneGiven, narrow: narrowGiven }: { waiting: OnlineWaiting; phone?: boolean; narrow?: boolean }) {
-  const phoneNow = usePhoneLayout();
+  const phoneNow = useUprightRoom();
   const phone = phoneGiven ?? phoneNow;
   const narrowSeen = useSyncExternalStore(watchNarrow, narrowNow, narrowNow);
   // The chat is folded away (a row on a phone, a button on a narrow computer) and opens as a sheet.

@@ -543,6 +543,11 @@ one file, `worker.ts`; the hub, the rooms and the clock are plain TypeScript.
 - **Where it runs:** one place, asked to be in Western Europe (`locationHint: "weur"`),
   a middle point for players worldwide, as on Render. It is placed when it is first
   made and doesn't move afterwards.
+- **What the browser may do** (issue #243): the page loads only what comes from our own
+  address, and no other site can show it in a frame. The rules are in
+  `client/public/_headers` for the page and its files, and in `worker.ts` for the Worker's
+  own answers. A new source (a font, a statistics script) must be added there first: until
+  then the browser refuses it, and the browser checks fail.
 - **Other websites** can't use it: the Worker refuses a connection from another
   site's page. That is not a lock, as a program can say it is anyone; the
   server's own checks (6.9) keep games safe.
@@ -550,8 +555,9 @@ one file, `worker.ts`; the hub, the rooms and the clock are plain TypeScript.
 The only setting is the secret `MOVE_KEY` (any long random text, at least 16
 characters, the same for good). It signs every move and derives each seat's
 token, so that after a restart a game is restored only from copies this server
-made (ROADMAP 6.9). Without it the server starts, and warns that copies are
-trusted as they are (as in development).
+made (ROADMAP 6.9). Without it a deploy fails, and a server doesn't start
+(`server/src/signing.ts`, issue #243): copies would be trusted as they are, so anyone
+could bring back a game with made-up moves. Only `npm run dev` runs without it.
 
 ### Free plan limits (official pages, checked 24 December 2026)
 

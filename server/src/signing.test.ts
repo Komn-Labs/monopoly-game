@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { GameStart, Move } from "@game/shared";
-import { Signer, canonicalJson } from "./signing.js";
+import { DEV_VERSION, type GameStart, type Move } from "@game/shared";
+import { Signer, canonicalJson, keyProblem, signerFor } from "./signing.js";
 
 const signer = new Signer("a-long-secret-key-for-tests");
 const start: GameStart = { seats: [{ id: "p1", name: "Ana", color: "#f00" }], settings: { auctions: false }, seed: "seed-1" };
@@ -52,5 +52,30 @@ describe("signing", () => {
     expect(signer.tokenIsValid("ABCD", "p1", signer.tokenFor("ABCD", "p1"))).toBe(true);
     expect(signer.tokenIsValid("ABCD", "p2", signer.tokenFor("ABCD", "p1"))).toBe(false);
     expect(signer.tokenIsValid("ABCD", "p1", undefined)).toBe(false);
+  });
+});
+
+describe("a server without a good key", () => {
+  const LIVE = "3f2a9c1b";
+
+  it("doesn't start when it is live, so that nobody can bring back a made-up game", () => {
+    expect(() => signerFor(undefined, LIVE)).toThrow("MOVE_KEY is not set");
+    expect(() => signerFor("", LIVE)).toThrow("MOVE_KEY is not set");
+  });
+
+  it("starts in development, where nothing is signed", () => {
+    expect(signerFor(undefined, DEV_VERSION)).toBeUndefined();
+    expect(keyProblem(undefined, DEV_VERSION)).toBeNull();
+  });
+
+  it("doesn't start with a key that is too short, live or not, and never says the key", () => {
+    for (const version of [LIVE, DEV_VERSION]) {
+      expect(() => signerFor("fifteen-letters", version)).toThrow(/^MOVE_KEY must be at least 16 characters$/);
+    }
+  });
+
+  it("signs with a good one", () => {
+    const key = "sixteen-letters!";
+    expect(signerFor(key, LIVE)!.tokenFor("ABCD", "p1")).toBe(new Signer(key).tokenFor("ABCD", "p1"));
   });
 });

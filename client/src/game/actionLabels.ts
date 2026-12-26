@@ -72,15 +72,19 @@ export function jailPrompt(player: Player): string {
   );
 }
 
+/** How this screen is worked: a mouse, a finger on a tablet (the panels are in sight), or a phone (they are behind its buttons). */
+export type Pointing = "mouse" | "touch" | "phone";
+const DEBT_HOW: Record<Pointing, string> = { mouse: "Click your properties", touch: "Tap your properties", phone: "Open Properties" };
+
 /** What a player who owes can do about it, shown while the game waits for the money. */
-function debtStep(state: GameState, player: Player): string {
+function debtStep(state: GameState, player: Player, by: Pointing): string {
   const owed = `You owe ${owedText(state, player.id)}`;
   // After a third failed roll the fine keeps the player in jail.
   const jail = player.jailTurns >= MAX_JAIL_ROLLS ? "You stay in jail until the fine is paid. " : "";
   if (!canRaiseMoney(state, player)) {
     return `${jail}${owed} and have nothing left to sell or mortgage. Trade for the money, or declare bankruptcy.`;
   }
-  const how = "Click your properties to sell houses or mortgage";
+  const how = `${DEBT_HOW[by]} to sell houses or mortgage`;
   // Owing a player, bankruptcy waits until there is nothing left.
   return bankruptcyCreditor(state, player.id)
     ? `${jail}${owed}. ${how}, or trade, before you play on.`
@@ -107,13 +111,14 @@ export function blockedByDebt(state: GameState, available: readonly TurnActionTy
 /**
  * One line saying what the current player should do next, read from the
  * engine's state (what it is waiting for). Shown under the action buttons.
+ * `by`: how this screen is worked, so a finger is never told to click.
  */
-export function nextStep(state: GameState): string {
+export function nextStep(state: GameState, by: Pointing = "mouse"): string {
   const player = getCurrentPlayer(state);
   const { stage, doublesCount } = state.turn;
   // The winner is left as the current player.
   if (state.status === "finished") return `${player.name} wins the game!`;
-  if (mustPayFirst(state, player.id)) return debtStep(state, player);
+  if (mustPayFirst(state, player.id)) return debtStep(state, player, by);
   switch (stage.type) {
     case "awaitingBuyDecision": {
       const tile = BOARD[stage.tileIndex];
