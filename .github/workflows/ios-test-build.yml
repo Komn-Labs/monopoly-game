@@ -24,7 +24,9 @@ jobs:
   simulator:
     name: Play it on an iPhone simulator
     runs-on: xcode-27 # Capacitor 9 needs Xcode 27
-    timeout-minutes: 35
+    env:
+      IOS: 27-2 # the iOS version of the simulator
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -44,22 +46,34 @@ jobs:
           npm run build:ios
           # Only for this test: the app itself may only use https.
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" client/ios/App/App/Info.plist
-      - name: Play it on an iPhone simulator
+      - name: Build the app and its tests
         working-directory: client/ios/App
-        # Shorter than the job's limit, so that a test that hangs still leaves its screenshots.
-        timeout-minutes: 25
+        timeout-minutes: 10
         run: |
           xcodebuild build-for-testing -quiet -project App.xcodeproj -scheme App -destination "generic/platform=iOS Simulator" ARCHS=arm64 \
             -derivedDataPath "$RUNNER_TEMP/simulator" CODE_SIGNING_ALLOWED=NO
-          # Only now: a new Mac takes minutes to start its first simulator, and everything beside it crawls (npm ci took over 15 minutes).
-          # Xcode doesn't find a simulator that is still starting, so this waits until it is ready.
-          PHONE=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name == "iPhone 17")][0].udid')
+      # Only after the build: on GitHub's Macs of December 2026 a simulator that starts slows the whole machine down for
+      # good (github.com/actions/runner-images/issues/15553). With iOS 27.0 the tests hung; with 27.2 they ran.
+      - name: Start the simulator
+        timeout-minutes: 10
+        run: |
+          sudo mdutil -a -i off > /dev/null || true # no Spotlight index: it only adds work
+          xcrun simctl list runtimes
+          PHONE=$(xcrun simctl list devices available -j | jq -r --arg ios "$IOS" '[.devices | to_entries[] | select(.key | endswith("iOS-" + $ios)) | .value[] | select(.name == "iPhone 17")][0].udid // empty')
+          [ -n "$PHONE" ] || PHONE=$(xcrun simctl create Tester "iPhone 17" "com.apple.CoreSimulator.SimRuntime.iOS-$IOS")
+          echo "PHONE=$PHONE" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$PHONE" -b
-          xcodebuild test-without-building -project App.xcodeproj -scheme App -destination "id=$PHONE" -destination-timeout 180 \
+      - name: Play it on an iPhone simulator
+        working-directory: client/ios/App
+        # Shorter than the job's limit: a job that reaches its own limit leaves no log and no screenshots.
+        timeout-minutes: 20
+        run: |
+          xcodebuild test-without-building -project App.xcodeproj -scheme App -destination "id=$PHONE" -destination-timeout 300 \
             -derivedDataPath "$RUNNER_TEMP/simulator" -resultBundlePath "$RUNNER_TEMP/result.xcresult" \
-            -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 300
+            -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420
       - name: Collect the screenshots
         if: always()
+        timeout-minutes: 5
         run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path screenshots
       - uses: actions/upload-artifact@v5
         if: always()

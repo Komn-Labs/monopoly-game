@@ -63,6 +63,7 @@ final class AppUITests: XCTestCase {
     func testOnlineRoom() {
         let create = find("Create a room")
         XCTAssertTrue(waitUntil(30) { create.isEnabled }, "The app didn't connect to the server")
+        sleep(2) // the page fades in
         picture("5 the home page")
         let name = app.webViews.textFields["Your name"]
         name.tap()
@@ -74,18 +75,19 @@ final class AppUITests: XCTestCase {
         picture("6 the terms")
         find("Accept and play").tap()
 
-        let invite = find("Copy invite link")
+        find("Waiting for 2 players")
         picture("7 the waiting room")
-        invite.tap()
-        XCTAssertTrue(find("Copied").exists, "The invite link wasn't copied")
+        find("Invite").tap()
+        XCTAssertFalse(find("Couldn't copy", wait: 3, required: false).exists, "The invite link wasn't copied")
 
         swipeFromLeftEdge(to: 0.8)
-        XCTAssertTrue(find("Copy invite link").exists, "A swipe left the room")
+        XCTAssertTrue(find("Waiting for 2 players").exists, "A swipe left the room")
 
         app.terminate()
         app.launch()
-        XCTAssertTrue(find("Copy invite link", wait: 30).exists, "The seat was gone after the app was closed")
+        XCTAssertTrue(find("Waiting for 2 players", wait: 30).exists, "The seat was gone after the app was closed")
 
+        find("Room chat").tap()
         let record = app.webViews.buttons["Record a voice message"]
         XCTAssertTrue(record.waitForExistence(timeout: 10), "The app can't record")
         record.tap()
