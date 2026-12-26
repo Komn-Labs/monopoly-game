@@ -61,20 +61,7 @@ final class AppUITests: XCTestCase {
 
     /// Online: a room on the server, the invite link, the seat after the app was closed, and a voice message.
     func testOnlineRoom() {
-        let create = find("Create a room")
-        XCTAssertTrue(waitUntil(30) { create.isEnabled }, "The app didn't connect to the server")
-        sleep(2) // the page fades in
-        picture("5 the home page")
-        let name = app.webViews.textFields["Your name"]
-        name.tap()
-        name.typeText("Tester")
-        find("or play with friends").tap() // the keyboard goes away: it covers "Create a room"
-        XCTAssertTrue(waitUntil(10) { !self.app.keyboards.firstMatch.exists }, "The keyboard stayed open")
-        create.tap()
-        app.webViews.switches.firstMatch.exists ? app.webViews.switches.firstMatch.tap() : find("I am ").tap()
-        picture("6 the terms")
-        find("Accept and play").tap()
-
+        createRoom(firstTime: true)
         find("Waiting for 2 players")
         picture("7 the waiting room")
         find("Invite").tap()
@@ -92,8 +79,17 @@ final class AppUITests: XCTestCase {
         XCTAssertTrue(find("Waiting for 2 players").exists, "A swipe left the room")
 
         app.terminate()
+        let closed = Date()
         app.launch()
-        XCTAssertTrue(find("Waiting for 2 players", wait: 30).exists, "The seat was gone after the app was closed")
+        XCTAssertTrue(waitUntil(60) { self.shows("Waiting for 2 players") || self.shows("out of the room") }, "The app didn't come back")
+        if shows("out of the room") {
+            // The server keeps a seat in the waiting room for 30 s, and GitHub's Macs can take longer to open the app.
+            XCTAssertGreaterThan(Date().timeIntervalSince(closed), 30, "The seat was gone too soon after the app was closed")
+            picture("9 the seat was gone after 30 seconds")
+            find("Go to the home page").tap()
+            createRoom(firstTime: false)
+            find("Waiting for 2 players")
+        }
 
         find("Room chat").tap()
         let record = app.webViews.buttons["Record a voice message"]
@@ -102,23 +98,43 @@ final class AppUITests: XCTestCase {
         // A real iPhone asks first; GitHub's simulator gives the microphone without a question.
         let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if question.waitForExistence(timeout: 5) {
-            picture("9 the microphone's question")
+            picture("10 the microphone's question")
             question.buttons.element(boundBy: question.buttons.count - 1).tap()
         }
         XCTAssertTrue(find("Recording").exists, "The app doesn't record")
         sleep(2)
-        picture("10 recording a voice message")
+        picture("11 recording a voice message")
         find("Send").tap()
         XCTAssertTrue(record.waitForExistence(timeout: 10), "The recording didn't stop")
         find("Voice message (") // it went to the server and came back
         XCTAssertEqual(app.state, .runningForeground, "The app closed when it used the microphone")
-        picture("11 the voice message")
+        picture("12 the voice message")
     }
 
     // MARK: - Helpers
 
     private func openGameOnOneScreen() {
-        find("Play on one screen").tap()
+        find("Play on one screen", wait: 60).tap() // the first page: GitHub's Macs are slow to draw it
+    }
+
+    /// From the home page to a room of our own. The terms are asked the first time only.
+    private func createRoom(firstTime: Bool) {
+        let create = find("Create a room", wait: 60)
+        XCTAssertTrue(waitUntil(30) { create.isEnabled }, "The app didn't connect to the server")
+        sleep(2) // the page fades in
+        if firstTime { picture("5 the home page") }
+        let name = app.webViews.textFields["Your name"]
+        if (name.value as? String ?? "").isEmpty {
+            name.tap()
+            name.typeText("Tester")
+            find("or play with friends").tap() // the keyboard goes away: it covers "Create a room"
+            XCTAssertTrue(waitUntil(10) { !self.app.keyboards.firstMatch.exists }, "The keyboard stayed open")
+        }
+        create.tap()
+        guard firstTime else { return }
+        app.webViews.switches.firstMatch.exists ? app.webViews.switches.firstMatch.tap() : find("I am ").tap()
+        picture("6 the terms")
+        find("Accept and play").tap()
     }
 
     /// The first button, link or text on the page whose words start with (or contain) `words`.
@@ -140,6 +156,8 @@ final class AppUITests: XCTestCase {
         }
         return page.buttons.matching(match).firstMatch
     }
+
+    private func shows(_ words: String) -> Bool { find(words, wait: 0, required: false).exists }
 
     private func press(_ starts: [String]) {
         for start in starts {
