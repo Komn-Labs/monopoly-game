@@ -4,7 +4,8 @@
  * Each is a saved game (the page's own `boardGame.localGame`), so the browser check can open the window
  * at once and press its buttons, without playing to it by chance.
  */
-import type { GameState } from "../shared/src/index.js";
+import { PLAYER_COLORS, type GameState } from "../shared/src/index.js";
+import { fullGamePlans, playGame } from "../shared/src/testing/gameCheck.js";
 import { atStage, giveSet, newGame, play, playAs, withRolls } from "../shared/src/testUtils.js";
 
 /** The page's saved-game format. A different one is dropped by the page, and the check then says the window never opened. */
@@ -100,6 +101,15 @@ export const SCENARIOS = {
     state.players[0]!.position = 36;
     state.players[0]!.cash = 10;
     return wrap(play(withRolls(state, [1, 1]), "roll").state);
+  },
+  /** A whole game, played to its winner by the game checker's players: a long graph, many properties, two names as long as can be (one with nowhere to break). */
+  finished: () => {
+    const { state } = playGame(fullGamePlans("phone", 4)[1]!);
+    state.players.forEach((player, i) => {
+      player.name = ["Ann", "WWWWWWWWWWWWWWWWWW", "Maximilian Long Nm", "Dev", "Eve", "Fay"][i]!;
+      player.color = PLAYER_COLORS[i]!.value;
+    });
+    return wrap(state);
   },
   /** Six players: more than fit across a phone. */
   crowd: () => {
