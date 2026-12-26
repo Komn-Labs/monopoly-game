@@ -311,8 +311,9 @@ Decided by the owner on 10 December 2026, except where marked **(proposed)**.
   30 at once, then 10 a minute (`server/src/addresses.ts`). An IPv6 address counts
   by its /56, about what one home gets, and by its /48, which may do twice as much.
   A player with their seat's token always gets back, so a stranger on the same
-  network can't cost them their seat; if the server lost the room, their page sends
-  its copy of the game, which needs no code. While someone uses up a network's
+  network can't cost them their seat, and coming back never counts as a wrong code,
+  even after a restart that lost the room. If the server is too busy to take a
+  page's copy of the game, the page tries again every ten seconds and says so. While someone uses up a network's
   wrong codes, others on it can't join or watch by code: they wait, or use another
   network.
 - **Nobody can join after the host starts the game.**

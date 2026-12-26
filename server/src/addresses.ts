@@ -67,29 +67,14 @@ export class Addresses {
   /**
    * Runs a lookup by room code; a "not-found" counts as a wrong one. After too
    * many, every code is refused without a look, as right ones would give
-   * themselves away.
+   * themselves away. A player coming back who proves their seat isn't asked
+   * (`provesSeat` in rooms.ts): a stranger on the same mobile network who tries
+   * codes must not cost anyone their seat.
    */
   guess<T>(source: string, lookup: () => T): T {
-    if (!this.has("code", source, WRONG_CODES)) throw tooManyCodes();
-    return this.counted(source, lookup);
-  }
-
-  /**
-   * The same for a player coming back with their seat's token. Nobody can guess
-   * one, so the right one is always let in: a stranger on the same mobile network
-   * who tries codes must not cost anyone their seat. Every other answer is the same;
-   * a page with a copy of the game then sends that (`restoreAfter` in the client).
-   */
-  comeBack<T>(source: string, rejoin: () => T): T {
-    if (this.has("code", source, WRONG_CODES)) return this.counted(source, rejoin);
-    try {
-      return rejoin();
-    } catch (error) {
-      throw error instanceof RoomError ? tooManyCodes() : error;
+    if (!this.has("code", source, WRONG_CODES)) {
+      throw new RoomError("too-many-guesses", "Too many wrong room codes; please wait a minute and try again");
     }
-  }
-
-  private counted<T>(source: string, lookup: () => T): T {
     try {
       return lookup();
     } catch (error) {
@@ -128,4 +113,3 @@ export class Addresses {
 }
 
 const timesOf = ({ burst, perSecond }: Rate, times: number): Rate => ({ burst: burst * times, perSecond: perSecond * times });
-const tooManyCodes = () => new RoomError("too-many-guesses", "Too many wrong room codes; please wait a minute and try again");

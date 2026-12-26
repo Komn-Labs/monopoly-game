@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, applyMove, startOnlineGame, type ErrorCode, type GameSoFar, type GameStart, type Move, type Rejoined, type Reply } from "@game/shared";
 import {
   SESSION_KEY,
@@ -9,6 +9,7 @@ import {
   restoreAfter,
   saveSession,
   sendCopy,
+  COPY_AGAIN_MS,
   type Session,
   type SessionStorage,
 } from "./onlineSession.js";
@@ -87,14 +88,11 @@ describe("after the server refuses the token", () => {
     expect(restoreAfter("not-found", session({ start, moves }))).toBe(true);
     // Another browser opened the room again first, so the room is known but this token isn't yet.
     expect(restoreAfter("not-in-room", session({ start, moves }))).toBe(true);
-    // Someone on the same network tried too many codes: the server says neither, but takes a copy it made.
-    expect(restoreAfter("too-many-guesses", session({ start, moves }))).toBe(true);
   });
 
   it("gives up before the game starts, or for any other refusal", () => {
     expect(restoreAfter("not-found", session())).toBe(false);
     expect(restoreAfter("not-in-room", session())).toBe(false);
-    expect(restoreAfter("too-many-guesses", session())).toBe(false);
     expect(restoreAfter("server-error", session({ start, moves }))).toBe(false);
   });
 });
@@ -102,26 +100,35 @@ describe("after the server refuses the token", () => {
 describe("sending this tab's copy of the game", () => {
   const refused = (code: ErrorCode): Reply<Rejoined> => ({ ok: false, error: { code, message: code } });
   const taken = { ok: true } as Reply<Rejoined>;
-  /** Sends it with these answers, one for each try; how often it was sent and waited. */
-  async function sending(answers: Reply<Rejoined>[], wanted = () => true) {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+  /** Sends it with these answers, one for each try; how often it was sent and had to wait, and how long it took. */
+  async function sending(answers: Reply<Rejoined>[], over = new AbortController().signal) {
     let sent = 0;
     let waited = 0;
-    const reply = await sendCopy(async () => answers[Math.min(sent++, answers.length - 1)]!, wanted, async () => void waited++);
-    return { reply, sent, waited };
+    const began = Date.now();
+    const answer = sendCopy(async () => answers[Math.min(sent++, answers.length - 1)]!, over, () => void waited++).then((reply) => ({ reply, ms: Date.now() - began }));
+    await vi.advanceTimersByTimeAsync(COPY_TRIES * COPY_AGAIN_MS);
+    return { ...(await answer), sent, waited };
   }
 
   it("waits and sends it again while the server is full or busy, so nobody loses their seat", async () => {
-    expect(await sending([refused("too-fast"), refused("server-busy"), taken])).toEqual({ reply: taken, sent: 3, waited: 2 });
+    expect(await sending([refused("too-fast"), refused("server-busy"), taken])).toEqual({ reply: taken, sent: 3, waited: 2, ms: 2 * COPY_AGAIN_MS });
   });
 
   it("takes any other answer as it is, and doesn't try for ever", async () => {
-    expect(await sending([taken])).toEqual({ reply: taken, sent: 1, waited: 0 });
-    expect(await sending([refused("bad-copy")])).toEqual({ reply: refused("bad-copy"), sent: 1, waited: 0 });
+    expect(await sending([taken])).toEqual({ reply: taken, sent: 1, waited: 0, ms: 0 });
+    expect(await sending([refused("bad-copy")])).toEqual({ reply: refused("bad-copy"), sent: 1, waited: 0, ms: 0 });
     expect(await sending([refused("server-busy")])).toMatchObject({ reply: refused("server-busy"), sent: COPY_TRIES });
   });
 
-  it("stops when the player left meanwhile, or the connection went", async () => {
-    expect(await sending([refused("too-fast"), taken], () => false)).toEqual({ reply: null, sent: 1, waited: 1 });
+  it("stops at once when the player left meanwhile, or the connection went: before the answer, or during the wait", async () => {
+    const left = new AbortController();
+    left.abort();
+    expect(await sending([taken], left.signal)).toEqual({ reply: null, sent: 1, waited: 0, ms: 0 });
+    const leaving = new AbortController();
+    setTimeout(() => leaving.abort(), 100);
+    expect(await sending([refused("too-fast"), taken], leaving.signal)).toEqual({ reply: null, sent: 1, waited: 1, ms: 100 });
   });
 });
 

@@ -68,12 +68,11 @@ export function loadSession(storage: SessionStorage): Session | null {
  * Whether to send this tab's copy of the game (`room:restore`) after the
  * server refused its token. The server doesn't know the room (it restarted),
  * or knows it but not this token (another browser opened the room again
- * first), or says neither, as someone on this network tried too many codes:
- * either way the copy can bring the player back, if there is a game.
+ * first): either way the copy can bring the player back, if there is a game.
  * Before the game starts there is nothing to restore.
  */
 export const restoreAfter = (refused: ErrorCode, session: Session): boolean =>
-  session.game !== null && (refused === "not-found" || refused === "not-in-room" || refused === "too-many-guesses");
+  session.game !== null && (refused === "not-found" || refused === "not-in-room");
 
 /** Refused only for now: the server is full, or takes no more copies from this network or connection at the moment. */
 export const busyNow = (refused: ErrorCode): boolean => refused === "server-busy" || refused === "too-fast";
@@ -85,19 +84,35 @@ export const COPY_TRIES = 12;
 /**
  * Sends this tab's copy of the game, and again a little later for as long as the
  * server is too busy to take it: giving up at once would cost the player their
- * seat. Null: no longer wanted (`wanted`), as they left or the connection went.
+ * seat. Null once `over`, at once even in the middle of a wait: the player left
+ * or the connection went. `waiting` is told each time it has to wait.
  */
 export async function sendCopy(
   send: () => Promise<Reply<Rejoined>>,
-  wanted: () => boolean,
-  wait: () => Promise<void> = () => new Promise((done) => setTimeout(done, COPY_AGAIN_MS)),
+  over: AbortSignal,
+  waiting: () => void,
 ): Promise<Reply<Rejoined> | null> {
   for (let tries = 1; ; tries++) {
     const reply = await send();
+    if (over.aborted) return null;
     if (reply.ok || !busyNow(reply.error.code) || tries === COPY_TRIES) return reply;
-    await wait();
-    if (!wanted()) return null;
+    waiting();
+    await pause(COPY_AGAIN_MS, over);
+    if (over.aborted) return null;
   }
+}
+
+/** Waits this long, or until `over`. */
+function pause(ms: number, over: AbortSignal): Promise<void> {
+  return new Promise((done) => {
+    const end = () => {
+      clearTimeout(timer);
+      over.removeEventListener("abort", end);
+      done();
+    };
+    const timer = setTimeout(end, ms);
+    over.addEventListener("abort", end);
+  });
 }
 
 /** A game worked out from its start and moves: the truth, and the log of everything that happened. */

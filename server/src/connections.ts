@@ -423,9 +423,11 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         if (!isRecord(request) || typeof request.code !== "string" || typeof request.token !== "string") {
           throw badMessage("Coming back to a seat needs the room's code and the seat's token");
         }
-        const { code, token } = request;
+        const { code, seatId, token } = request;
         const moves = typeof request.moves === "number" ? request.moves : 0;
-        const rejoined = guesses.check(() => addresses.comeBack(socket.source, () => store.rejoin(code, token, moves)));
+        // A proven seat isn't a guess, even if this server lost the room: after a restart a whole school comes back at once.
+        const proven = store.provesSeat(code, seatId, token);
+        const rejoined = proven ? store.rejoin(code, token, moves, seatId as PlayerId) : guesses.check(() => addresses.guess(socket.source, () => store.rejoin(code, token, moves)));
         addresses.back(socket.source, rejoined.room.code);
         sitDown(rejoined.room.code, rejoined.seatId);
         socket.to(rejoined.room.code).emit("room:updated", rejoined.room);

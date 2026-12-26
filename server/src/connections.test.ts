@@ -341,8 +341,8 @@ describe("limits that a new connection doesn't reset", () => {
     expect(await useUpCodes()).toBe(WRONG_CODES.burst);
     // Nor by joining, or guessing a token.
     const eve = await openBrowser(undefined, HERE);
-    expect(await eve.socket.emitWithAck("room:join", { code, name: "Eve" })).toMatchObject({ ok: false, error: { code: "too-many-guesses" } });
-    expect(await eve.socket.emitWithAck("room:rejoin", { code, token: "guess" })).toMatchObject({ ok: false, error: { code: "too-many-guesses" } });
+    expect(await eve.socket.emitWithAck("room:join", { code, name: "Mallory" })).toMatchObject({ ok: false, error: { code: "too-many-guesses" } });
+    expect(await eve.socket.emitWithAck("room:rejoin", { code, seatId: made.seatId, token: "guess" })).toMatchObject({ ok: false, error: { code: "too-many-guesses" } });
     expect((await (await openBrowser(undefined, ELSEWHERE)).socket.emitWithAck("room:watch", { code })).ok).toBe(true);
   });
 
@@ -350,18 +350,61 @@ describe("limits that a new connection doesn't reset", () => {
     expect(await useUpCodes(how)).toBe(WRONG_CODES.burst);
   });
 
-  it("nor does a guesser cost anyone their game when the server lost the room: their copy is still taken", async () => {
-    const browsers = await room("Ana", "Ben");
-    await startGame(browsers);
-    server.stop();
-    await until(() => browsers.every((b) => !b.socket.connected), "the browsers to see the server gone");
-    await startServer(server.address);
-    await useUpCodes();
-    const [ana] = browsers;
-    const back = await openBrowser(undefined, HERE);
-    // The page takes this answer as "send your copy" (restoreAfter in the client).
-    expect(await back.socket.emitWithAck("room:rejoin", { code: ana!.room!.code, token: ana!.token })).toMatchObject({ ok: false, error: { code: "too-many-guesses" } });
-    expect(await back.socket.emitWithAck("room:restore", backupOf(ana!))).toMatchObject({ ok: true, seatId: ana!.seatId });
+  describe("coming back to a seat is no guess", () => {
+    const signer = new Signer("a-long-secret-key-for-tests");
+    const back = (from: Browser, moves = from.moves.length) => ({ code: from.room!.code, seatId: from.seatId, token: from.token, moves });
+    const restart = async () => {
+      const { address } = server;
+      server.stop();
+      await until(() => sockets.every((socket) => !socket.connected), "the browsers to see the server gone");
+      await startServer(address, {}, { signer });
+    };
+    beforeEach(async () => {
+      server.stop();
+      await startServer(undefined, {}, { signer });
+    });
+
+    it("when the server lost the room: not for a guesser's neighbour, nor for forty players of one school", async () => {
+      const browsers = await room("Ana", "Ben");
+      await startGame(browsers);
+      const [ana] = browsers;
+      await restart();
+      await useUpCodes();
+      const one = await openBrowser(undefined, HERE);
+      // The page sends its copy after this answer (`restoreAfter` in the client).
+      for (let i = 0; i < WRONG_CODES.burst + 10; i++) expect(await one.socket.emitWithAck("room:rejoin", back(ana!))).toMatchObject({ ok: false, error: { code: "not-found" } });
+      expect(await one.socket.emitWithAck("room:restore", backupOf(ana!))).toMatchObject({ ok: true, seatId: ana!.seatId });
+    });
+
+    it("forty coming back use up nothing: a friend's code still works from there", async () => {
+      const browsers = await room("Ana", "Ben");
+      await startGame(browsers);
+      await restart();
+      for (let i = 0; i < WRONG_CODES.burst + 10; i++) await (await openBrowser(undefined, HERE)).socket.emitWithAck("room:rejoin", back(browsers[0]!));
+      const made = await create(await openBrowser(undefined, ELSEWHERE));
+      if (!made.ok) throw new Error(made.error.message);
+      expect((await (await openBrowser(undefined, HERE)).socket.emitWithAck("room:watch", { code: made.room.code })).ok).toBe(true);
+    });
+
+    it("after another browser opened the game again, the seat is given back without a copy, unless this browser has more of the game", async () => {
+      const browsers = await room("Ana", "Ben", "Cy");
+      const [ana, ben, cy] = browsers;
+      await startGame(browsers);
+      const early = structuredClone(backupOf(ana!));
+      await send(ana!, browsers, { type: "roll" });
+      await restart();
+      const first = await openBrowser();
+      expect((await first.socket.emitWithAck("room:restore", early)).ok).toBe(true);
+      const { code } = ana!.room!;
+      const again = await openBrowser();
+      expect(await again.socket.emitWithAck("room:rejoin", back(ben!))).toMatchObject({ ok: false, error: { code: "not-found" } });
+      // Not with another seat's token, nor for a seat the room doesn't have.
+      expect(await again.socket.emitWithAck("room:rejoin", { ...back(ben!, 0), token: cy!.token })).toMatchObject({ ok: false, error: { code: "not-in-room" } });
+      const gone = { ...back(ben!, 0), seatId: "nobody", token: signer.tokenFor(code, "nobody") };
+      expect(await again.socket.emitWithAck("room:rejoin", gone)).toMatchObject({ ok: false, error: { code: "not-in-room" } });
+      expect(await again.socket.emitWithAck("room:rejoin", back(ben!, 0))).toMatchObject({ ok: true, seatId: ben!.seatId });
+      expect(store.get(code)!.away).toEqual([cy!.seatId]);
+    });
   });
 
   it("open rooms: those opened from a copy, or come back to after a restart, count too", async () => {
@@ -398,7 +441,7 @@ describe("limits that a new connection doesn't reset", () => {
     await until(() => ana!.room!.away.length === 1, "Ben to be away");
     await useUpCodes();
     const back = await openBrowser(undefined, HERE);
-    expect(await back.socket.emitWithAck("room:rejoin", { code: ana!.room!.code, token: ben!.token })).toMatchObject({ ok: true, seatId: ben!.seatId });
+    expect(await back.socket.emitWithAck("room:rejoin", { code: ana!.room!.code, seatId: ben!.seatId, token: ben!.token })).toMatchObject({ ok: true, seatId: ben!.seatId });
   });
 
   it("open rooms: one address can't take them all, and closing one makes space", async () => {

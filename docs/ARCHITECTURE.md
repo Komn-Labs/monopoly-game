@@ -531,7 +531,9 @@ stops at the day's limit or the limit of space, never stops a game. A move is ke
 only the fields its type has (`plainAction`), so nobody can fill that space with others.
 Then the server may have fewer moves than a browser after a restart: `room:rejoin`
 says how many the browser has, and is refused, so that the browser sends its longer
-copy (`room:restore`). `Storage` is the object's own when live (`worker.ts`), memory in
+copy (`room:restore`), and again every ten seconds while the server is too busy for it (`sendCopy`).
+`room:rejoin` also names the seat: its token proves it even to a server that lost the room
+(`provesSeat`), so coming back never counts as a wrong room code. `Storage` is the object's own when live (`worker.ts`), memory in
 the tests (`testing/storage.ts`).
 
 A tab keeps its seat in `sessionStorage` (each tab is its own player), which a closed

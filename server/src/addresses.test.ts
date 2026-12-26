@@ -75,15 +75,6 @@ describe("wrong room codes from one address", () => {
       expect(reason(() => addresses.guess("here", () => { throw new RoomError("full", "full"); }))).toBe("full");
     }
   });
-
-  it("never keep out a player with their seat's token, and tell one without it nothing", () => {
-    const { addresses } = usedUp();
-    expect(addresses.comeBack("here", () => "my seat")).toBe("my seat");
-    // Whether the room exists ("not-in-room") or not ("not-found"), the answer is the same.
-    for (const why of ["not-in-room", "not-found"] as const) {
-      expect(reason(() => addresses.comeBack("here", () => { throw new RoomError(why, why); }))).toBe("too-many-guesses");
-    }
-  });
 });
 
 describe("an IPv6 customer with many networks", () => {
