@@ -280,7 +280,7 @@ How we get from today's board demo to a finished online multiplayer game.
   **12.9** built, waiting for the
   owner's playtest of a public room that fills with bots (checks: bot games in
   `check:full`, a whole online game with bots, `check:online` with a phone).
-- 📱 **Phase 13, Mobile**: planned 22 December 2026, 3 of 11. **The main
+- 📱 **Phase 13, Mobile**: planned 22 December 2026, 4 of 11. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
   the home screen like an app and sends notifications
@@ -288,7 +288,7 @@ How we get from today's board demo to a finished online multiplayer game.
   Ravimal builds it, alongside Phase 11. Part of 13.3 is done (23 December
   2026, at the owner's request): the setup page for a game on one phone. The
   Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
-  **13.1** (join on a phone), **13.2** (windows in a game on a phone) and **13.4** (coming back after switching apps) are built; 13.3 waits for the owner's 11.8 (the results page), as its issue says. **Next: 13.5 (gestures and board zoom).**
+  **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.4** (coming back after switching apps) and **13.5** (gestures and board zoom) are built; 13.3 waits for the owner's 11.8 (the results page), as its issue says. **Next: 13.6 (tablets).**
 - 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
   private page at `/admin` (secret key) shows the games being played now,
   visitors per day, their countries and game stats, kept in a free Postgres
@@ -2626,7 +2626,7 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     tab can't overwrite the first's progress). The phone check leaves a guest away for 20 s three ways (hidden,
     connection dead, frozen by `Page.setWebLifecycleState`) and checks each comes back caught up in 8 s, with the
     host's money, and told.
-- [ ] **13.5 Gestures and board zoom** · M (#175)
+- [x] **13.5 Gestures and board zoom** · M (#175)
   - Build: pinch and double-tap to zoom the board, drag to look around, back
     out by itself when a piece moves or a card opens; long-press a tile for
     its card; swipe the player row.
@@ -2634,6 +2634,15 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     so the browser's own zoom and pull-to-refresh stay out of a game.
   - Achieve: unit tests for the zoom limits; the browser check pinches and
     the board stays on the screen.
+  - Done (26 December 2026): pinch or double-tap zooms into the board (to 2.6 ×), a finger drags it, and its edges
+    never come in from where they were at rest (`game/boardZoom.ts` the numbers, `game/boardGestures.ts` what the
+    fingers mean, both plain and tested; `useBoardZoom.ts` hears them, with no pointer capture so a tap still reaches the
+    tile or the dice); it is at rest, and can't be zoomed, while a piece moves or a card or window is open; a "Zoom out"
+    button stands in the news' place while zoomed, and the turn doesn't pass by itself then; a long press (0.5 s) on a
+    tile shows its card, a drag or pinch takes the click after it, a tap that wanders does not; six players slide in their row, which keeps the
+    player whose turn it is in sight; the game page can't be pinch-zoomed or pulled to refresh (`touch-action`,
+    `overscroll-behavior`, and Safari's `gesturestart`). `scripts/check-phone-gestures.ts` does all of it with real touch
+    events. Every browser check now also finishes a game (`scripts/check-game-end.ts`): results, the board, the results again.
 - [ ] **13.6 Tablets** · M (#176)
   - Build: a tablet gets the computer layout made touch-ready (an upright one
     a taller version), in both themes.

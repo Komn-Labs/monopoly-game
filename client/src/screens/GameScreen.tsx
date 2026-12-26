@@ -36,10 +36,11 @@ import { turnHeading, waitingLine } from "../game/turnText.js";
 import { ConnectionBanner, RemovedNotice } from "./ErrorScreens.js";
 import { removalToShow } from "../game/problems.js";
 import { usePhoneLayout } from "../game/usePhoneLayout.js";
+import { useBoardZoom } from "../game/useBoardZoom.js";
 import { NewsLine, PhoneIcon, PlayerRow, Sheet } from "../panels/PhoneParts.js";
 import { AwaySheet } from "../panels/AwaySheet.js";
 import { GameLog } from "../panels/GameLog.js";
-import { canFillScreen, canVibrate, setVibrationOn, toggleFillScreen, useBuzzWhen, useScreenAwake, vibrationOn } from "../game/phoneFeatures.js";
+import { buzz, canFillScreen, canVibrate, setVibrationOn, toggleFillScreen, useBuzzWhen, useScreenAwake, vibrationOn } from "../game/phoneFeatures.js";
 import { GAME_NAME } from "../name.js";
 
 /** A placeholder: the game has no name yet. */
@@ -127,6 +128,13 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const boardClear =
     !game.away && !busy && !auctionOpen && !buyDialogOpen && !taxDialogOpen && card === null && van === null && detailsTile === null && !tradeOpen && !openOffer && !question;
 
+  // Pinch and double-tap to look closer at the board (13.5). It is at rest, and can't be zoomed, while a piece moves or a card or window is open.
+  const longPress = useCallback((tile: number) => {
+    buzz(30);
+    setDetailsTile(tile);
+  }, []);
+  const boardZoom = useBoardZoom({ enabled: phone, blocked: !boardClear || state.status !== "playing", onLongPress: longPress });
+
   // A window this player must look at closes the sheet over it (a drawn card only shows, so it doesn't).
   const needsMe = auctionOpen || buyDialogOpen || taxDialogOpen || detailsTile !== null || tradeOpen || openOffer !== undefined || question !== null;
   useEffect(() => {
@@ -144,11 +152,12 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   useBuzzWhen(phone && me !== null && game.seed === null && myTurn && !busy && state.status === "playing", YOUR_TURN_BUZZ);
   useScreenAwake(phone && state.status === "playing");
   // A phone has no End turn: once the player's turn has nothing left to do, it passes by itself after a moment.
-  // It waits while they look at a card or a sheet (to build or trade first) and while they owe (End turn waits for the debt).
+  // It waits while they look at a card, a sheet or the board close up (to build or trade first) and while they owe (End turn waits for the debt).
   const passTurn =
     phone &&
     myTurn &&
     boardClear &&
+    !boardZoom.zoomed &&
     sheet === null &&
     state.status === "playing" &&
     available.includes("endTurn") &&
@@ -422,8 +431,21 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         </header>
         <PlayerRow view={view} me={me} onOpen={(playerId) => setSheet({ kind: "properties", playerId })} />
         {/* The board takes the room left between the players and the news, whatever size the text is. */}
-        <div className="phone-stage">{board}</div>
-        <NewsLine log={game.log} view={view} />
+        <div className="phone-stage" {...boardZoom.stageProps}>
+          <div className="phone-zoom" style={boardZoom.boardStyle}>
+            {board}
+          </div>
+        </div>
+        {/* In the news' place while zoomed: on the board it would lie over a corner. */}
+        {boardZoom.zoomed ? (
+          <div className="phone-news">
+            <button type="button" className="phone-zoom__out" onClick={boardZoom.reset}>
+              Zoom out
+            </button>
+          </div>
+        ) : (
+          <NewsLine log={game.log} view={view} />
+        )}
         <nav className="phone-bar" aria-label="Game">
           {mine && (
             <button type="button" className="phone-bar__button" onClick={() => setSheet({ kind: "properties", playerId: mine.id })}>

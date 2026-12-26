@@ -157,6 +157,10 @@ address changes `goTo` makes (route.ts) keep what the entry holds and are not ta
 **Done (26 December 2026):** 13.4, coming back. See ROADMAP.md 13.4 for what it does; the browser check
 (`scripts/check-phone-online.ts`) leaves a phone away three ways. 13.3 waits for the owner's 11.8, as its issue says.
 
+**Done (26 December 2026):** 13.5, gestures and board zoom: see ROADMAP.md 13.5; the check is
+`scripts/check-phone-gestures.ts`. A tap on a tile still opens its card; the long press is for a finger that is
+already looking around a zoomed board.
+
 **13.3 Home, setup, results and message pages on a phone.** (#173) The home page
 (make a room, join by code, the public room list), the setup screen for a game
 on one phone passed around, the results page (winner, places, money, the graph),

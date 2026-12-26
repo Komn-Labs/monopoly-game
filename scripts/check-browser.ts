@@ -37,6 +37,8 @@ import { parseArgs } from "node:util";
 import { DEFAULT_THEME, THEMES, amountOwed, isThemeId, type GameState } from "../shared/src/index.js";
 import { checkState } from "../shared/src/testing/gameCheck.js";
 import { phoneOnline } from "./check-phone-online.js";
+import { gameEnd } from "./check-game-end.js";
+import { phoneGestures } from "./check-phone-gestures.js";
 import { phoneWindows } from "./check-phone-windows.js";
 import { Devtools, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stopAll, waitFor } from "./browserTools.js";
 
@@ -93,6 +95,17 @@ const GIVE_UP = `(async () => {
   const go = document.querySelector(".question__go:not([disabled])");
   go?.click();
   return Boolean(go);
+})()`;
+
+/** Runs in the page as it loads again: notes the saved game as soon as the game is on the screen. */
+const RELOADED_GAME = `(() => {
+  const look = new MutationObserver(() => {
+    if (!document.querySelector(".players, .phone-players")) return;
+    look.disconnect();
+    // The page saves what it loaded just after it shows it; a bot thinks far longer than this.
+    setTimeout(() => sessionStorage.setItem("check.after", localStorage.getItem(${JSON.stringify(SAVE_KEY)}) ?? ""), 100);
+  });
+  look.observe(document, { childList: true, subtree: true });
 })()`;
 
 const PAGE_STATE = `(() => ({
@@ -329,11 +342,14 @@ async function main(): Promise<void> {
       // Halfway: a reload must bring back the same game.
       if (!reloaded && Date.now() - started > (seconds * 1000) / 2) {
         reloaded = true;
-        const before = JSON.stringify(await savedGame(page));
+        // Bots move by themselves, so the page notes both moments itself: the saved game as it leaves, and as the game shows again.
+        const { identifier } = await page.send("Page.addScriptToEvaluateOnNewDocument", { source: RELOADED_GAME });
+        await page.evaluate(`addEventListener("pagehide", () => sessionStorage.setItem("check.before", localStorage.getItem(${JSON.stringify(SAVE_KEY)}) ?? ""))`);
         await page.send("Page.reload");
-        await waitFor("the page after a reload", () => page.evaluate<boolean>(`!!document.querySelector(".players, .phone-players")`));
-        const after = JSON.stringify(await savedGame(page));
-        if (before !== after) problem("After a reload the saved game is not the same game");
+        await waitFor("the page after a reload", () => page.evaluate<boolean>(`!!document.querySelector(".players, .phone-players") && sessionStorage.getItem("check.after") !== null`));
+        await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+        const [before, after] = await page.evaluate<[string, string]>(`["check.before", "check.after"].map((key) => sessionStorage.getItem(key))`);
+        if (!before || before !== after) problem("After a reload the saved game is not the same game");
         else log("  reload: same game came back");
         await checkTheme("After a reload");
         lastChange = Date.now();
@@ -373,11 +389,19 @@ async function main(): Promise<void> {
   await goTo("/local");
   await waitFor("the connection to close on leaving the online pages", async () => socketsClosed >= 1, 10_000).catch((error: Error) => problem(error.message));
   log("  one screen: no connection; home page: one; back to the game: closed");
+  // Leaves the game too: bots play on in an open tab, and save over the games the next parts put there.
+  await page.send("Page.navigate", { url: "about:blank" });
+  await waitFor("the page to leave the game", () => page.evaluate<boolean>(`location.href === "about:blank"`));
   page.close();
+
+  // The game above seldom has a winner: the results are looked at in one that does.
+  await gameEnd({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, screen: options.phone ? { width: 390, height: 844, mobile: true } : { width: 1280, height: 900, mobile: false }, problem, log });
 
   // Every window of a game on a phone, looked at as a thumb needs and used (13.2).
   if (options.phone && !options.bots) {
     await phoneWindows({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, problem, log });
+    // Pinch, drag, double-tap, long press and the row of players, with real touch events (13.5).
+    await phoneGestures({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, problem, log });
   }
 
   // The same phone, online: one page makes a room, a second joins by the invite link, they play (13.1).
