@@ -31,13 +31,6 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      # A new Mac takes minutes to start its first simulator, so that goes on during the next steps.
-      - name: Start the simulator
-        run: |
-          phone=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name == "iPhone 17")][0].udid')
-          echo "PHONE=$phone" >> "$GITHUB_ENV"
-          xcrun simctl boot "$phone"
-          xcrun simctl list devices booted
       - run: npm ci
       - name: Start the game server
         run: |
@@ -58,8 +51,10 @@ jobs:
         run: |
           xcodebuild build-for-testing -quiet -project App.xcodeproj -scheme App -destination "generic/platform=iOS Simulator" ARCHS=arm64 \
             -derivedDataPath "$RUNNER_TEMP/simulator" CODE_SIGNING_ALLOWED=NO
-          # Xcode doesn't find a simulator that is still starting.
-          xcrun simctl bootstatus "$PHONE"
+          # Only now: a new Mac takes minutes to start its first simulator, and everything beside it crawls (npm ci took over 15 minutes).
+          # Xcode doesn't find a simulator that is still starting, so this waits until it is ready.
+          PHONE=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name == "iPhone 17")][0].udid')
+          xcrun simctl bootstatus "$PHONE" -b
           xcodebuild test-without-building -project App.xcodeproj -scheme App -destination "id=$PHONE" -destination-timeout 180 \
             -derivedDataPath "$RUNNER_TEMP/simulator" -resultBundlePath "$RUNNER_TEMP/result.xcresult" \
             -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 300
