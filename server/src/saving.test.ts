@@ -266,9 +266,13 @@ describe("when saving isn't possible", () => {
     const move = store.move(code, ana.seat.id, ROLL);
     const game = { start: store.game(code)!.start, moves: [move] };
     storage.broken = false;
-    const again = start();
+    // Also when the server is full: the game takes the place of its own lobby.
+    const again = start({ maxRooms: 1 });
     expect(() => again.rejoin(code, ben.token, 1)).toThrow(RoomError);
-    expect(again.restore({ room: { ...ben.room, started: true }, seatId: ben.seat.id, token: ben.token, game }).rejoined.game).toEqual(game);
+    const mayNot = () => {
+      throw new RoomError("server-busy", "too many rooms from here");
+    };
+    expect(again.restore({ room: { ...ben.room, started: true }, seatId: ben.seat.id, token: ben.token, game }, mayNot).rejoined.game).toEqual(game);
     expect(start().game(code)).toEqual(game);
   });
 });

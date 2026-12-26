@@ -13,6 +13,7 @@ const lobby: OnlineLobby = {
   status: "lobby",
   connected: true,
   comingBack: false,
+  giveUpComingBack: () => {},
   resumable: null,
   resume: async () => {},
   forgetResumable: () => {},

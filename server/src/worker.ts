@@ -45,6 +45,9 @@ const HEADERS = {
   "Strict-Transport-Security": "max-age=31536000",
 };
 
+/** How the Worker tells the game server a player's internet address, for its limits (addresses.ts). */
+const ADDRESS_HEADER = "X-Player-Address";
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -59,7 +62,10 @@ export default {
     if (!fromThisSite(request, url)) return new Response("Another site's page can't connect", { status: 403, headers: HEADERS });
     // Everyone reaches the same object. It is made in or near Western Europe, as the Render server was, and stays there.
     const server = env.GAME_SERVER.get(env.GAME_SERVER.idFromName("games"), { locationHint: "weur" });
-    return (await server.fetch(request as never)) as unknown as Response;
+    // Cloudflare writes CF-Connecting-IP, and refuses a visitor who sends one; `set` replaces what they wrote here.
+    const onward = new Request(request);
+    onward.headers.set(ADDRESS_HEADER, request.headers.get("CF-Connecting-IP") ?? "");
+    return (await server.fetch(onward as never)) as unknown as Response;
   },
 };
 
@@ -128,7 +134,7 @@ export class GameServerObject {
     const [page, line] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     // Not `acceptWebSocket`: that lets the object sleep between messages, which would clear its rooms.
     line.accept();
-    const socket = this.hub.open(line, new URL(request.url).searchParams.get("version"));
+    const socket = this.hub.open(line, new URL(request.url).searchParams.get("version"), request.headers.get(ADDRESS_HEADER));
     line.addEventListener("message", ({ data }) => socket.receive(data));
     line.addEventListener("close", () => socket.ended());
     line.addEventListener("error", () => socket.ended());

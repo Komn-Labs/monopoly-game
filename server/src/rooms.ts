@@ -79,7 +79,7 @@ export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
  * A public room's code is short, to read aloud; anyone can find the room in
  * the list anyway. A private room's code is its only protection, so it is
  * longer: 24⁶, about 190 million codes, against a few wrong guesses a minute
- * (`GuessLimit`).
+ * from one connection (`GuessLimit`) and from one address (addresses.ts).
  */
 export const ROOM_CODE_LENGTHS: Readonly<Record<RoomVisibility, number>> = { public: 4, private: 6 };
 
@@ -282,6 +282,12 @@ export class RoomStore {
     if (game) this.saved.moves(code, game.moves);
   }
 
+  private checkSpace(): void {
+    if (this.rooms.size >= this.maxRooms) {
+      throw new RoomError("server-busy", "The server has too many rooms open right now; please try again in a while");
+    }
+  }
+
   /** Opens a room with its creator in the first seat, as its host. */
   create(name: string, maxPlayers: number, visibility: RoomVisibility): Seated {
     if (!ROOM_VISIBILITIES.includes(visibility)) {
@@ -293,9 +299,7 @@ export class RoomStore {
         `Max players must be a whole number from ${MIN_PLAYERS} to ${MAX_PLAYERS}`,
       );
     }
-    if (this.rooms.size >= this.maxRooms) {
-      throw new RoomError("server-busy", "The server has too many rooms open right now; please try again in a while");
-    }
+    this.checkSpace();
     const seat = this.newSeat(name, []);
     const room: Room = {
       code: this.freeCode(ROOM_CODE_LENGTHS[visibility]),
@@ -392,10 +396,17 @@ export class RoomStore {
    * `moves` is how many moves the browser has. With fewer here (the last ones
    * weren't saved before a restart) the room is "not found", so the browser
    * sends its longer copy (`restore`) and the game doesn't go back in time.
+   * `proven`: the seat that this token is for (`provesSeat`). In a game that
+   * another browser opened again the server doesn't know the token yet: a
+   * browser with moves then sends its copy, to be compared (`restore`), and
+   * one with none, whose connection was lost as the game began, just gets its seat.
    */
-  rejoin(code: string, token: string, moves = 0): Rejoined {
+  rejoin(code: string, token: string, moves = 0, proven?: PlayerId): Rejoined {
     const room = this.find(code);
-    const seatId = [...this.tokens.get(room.code)!].find(([, t]) => t === token)?.[0];
+    const tokens = this.tokens.get(room.code)!;
+    const unknown = proven !== undefined && moves === 0 && room.started && !tokens.has(proven) && room.seats.some((seat) => seat.id === proven && !seat.bot);
+    if (unknown) tokens.set(proven, token);
+    const seatId = [...tokens].find(([, t]) => t === token)?.[0];
     if (typeof token !== "string" || !seatId) throw new RoomError("not-in-room", `You don't have a seat in room ${room.code}`);
     if ((this.games.get(room.code)?.moves.length ?? 0) < moves) {
       throw new RoomError("not-found", `The game in room ${room.code} isn't all here`);
@@ -404,6 +415,16 @@ export class RoomStore {
     this.updateRunner(room);
     this.save(room.code);
     return { room, seatId, token, game: this.gameSoFar(room.code) };
+  }
+
+  /**
+   * Whether this token is the one this server gives that seat. With a key it is
+   * worked out from the code and the seat, so it holds even if the server lost the room.
+   */
+  provesSeat(code: string, seatId: unknown, token: unknown): boolean {
+    if (typeof code !== "string" || typeof seatId !== "string" || typeof token !== "string") return false;
+    const key = normalizeRoomCode(code);
+    return this.signer ? this.signer.tokenIsValid(key, seatId, token) : this.tokens.get(key)?.get(seatId) === token;
   }
 
   /**
@@ -417,14 +438,20 @@ export class RoomStore {
    * Moves that differ end the game (`moves-differ`): nobody can tell which is
    * right. The server can't tell by the moves themselves that they are the
    * game's (it no longer remembers its random values): their signatures prove it (signing.ts).
+   * `mayOpen` throws if this browser may not open a room now; `opened`: it did.
    */
-  restore(backup: unknown): { rejoined: Rejoined; added: Move[] } {
+  restore(backup: unknown, mayOpen: () => void = () => {}): { rejoined: Rejoined; added: Move[]; opened: boolean } {
     const { room: saved, seatId, token, game } = checkBackup(backup);
     const code = normalizeRoomCode(saved.code);
     this.checkSigned(code, seatId, token, game);
     const room = this.rooms.get(code);
     // Saved before its game began, and not since: this seat's copy has the game.
     const lobby = room && !room.started && this.reopened.has(code) && this.tokens.get(code)!.get(seatId) === token;
+    if (!room) {
+      // A signed copy of an old game can be sent again and again: no more rooms than fit in memory. (A lobby gives its own place.)
+      this.checkSpace();
+      mayOpen();
+    }
     if (!room || lobby) {
       // Before anything changes: if the engine fails on the copy, there must be no room without its game.
       const followed = follow(game.start, game.moves);
@@ -444,7 +471,7 @@ export class RoomStore {
       this.games.set(code, followed);
       this.tokens.set(code, new Map([[seatId, token]]));
       this.save(code);
-      return { rejoined: { room: restored, seatId, token, game: this.gameSoFar(code) }, added: [] };
+      return { rejoined: { room: restored, seatId, token, game: this.gameSoFar(code) }, added: [], opened: true };
     }
 
     const kept = this.games.get(code);
@@ -475,7 +502,7 @@ export class RoomStore {
     room.away = room.away.filter((id) => id !== seatId);
     this.updateRunner(room);
     this.save(code);
-    return { rejoined: { room, seatId, token, game: this.gameSoFar(code) }, added };
+    return { rejoined: { room, seatId, token, game: this.gameSoFar(code) }, added, opened: false };
   }
 
   /**
