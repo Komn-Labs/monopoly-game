@@ -888,7 +888,7 @@ describe("after a server restart, with the rooms saved", () => {
   async function restart(browsers: Browser[], options: ConnectionOptions = {}): Promise<void> {
     server.stop();
     await until(() => browsers.every((b) => !b.socket.connected), "the browsers to see the server gone");
-    await startServer(server.address, options, saving());
+    await startServer(server.address, { emptyRoomMs: 5000, ...options }, saving());
     for (const browser of browsers) await reconnected(browser);
   }
 
@@ -902,7 +902,8 @@ describe("after a server restart, with the rooms saved", () => {
   beforeEach(async () => {
     storage = new MemoryStorage();
     server.stop();
-    await startServer(undefined, {}, saving());
+    // The old server closes a room nobody is in, and its rows with it: only a test that waits for that has it soon.
+    await startServer(undefined, { emptyRoomMs: 5000 }, saving());
   });
 
   it("a waiting room is still there: its players come back, others join, and the game starts", async () => {
@@ -943,7 +944,7 @@ describe("after a server restart, with the rooms saved", () => {
     const browsers = await room("Ana", "Ben");
     const [ana, ben] = browsers;
     await startGame(browsers);
-    await restart(browsers, { emptyRoomMs: 5000, clockTimes: { returnMs: 150 } });
+    await restart(browsers, { clockTimes: { returnMs: 150 } });
     await new Promise((r) => setTimeout(r, 400));
     expect(store.game(ana!.room!.code)!.moves).toEqual([]);
     // It is Ana's turn, and only Ben comes back.
@@ -957,7 +958,7 @@ describe("after a server restart, with the rooms saved", () => {
     const playing = await room("Cy", "Di");
     await startGame(playing);
     const [waiting, started] = [ana!.room!.code, playing[0]!.room!.code];
-    await restart([ana!, ben!, ...playing], { restartGraceMs: 300 });
+    await restart([ana!, ben!, ...playing], { restartGraceMs: 300, emptyRoomMs: EMPTY_MS });
     expect(store.size).toBe(2);
     await rejoin(ben!);
     // The host's seat goes to Ben, who came back; not before the longer wait after a restart.
