@@ -386,6 +386,20 @@ describe("limits that a new connection doesn't reset", () => {
       expect((await (await openBrowser(undefined, HERE)).socket.emitWithAck("room:watch", { code: made.room.code })).ok).toBe(true);
     });
 
+    it("a page with no copy, whose connection was lost as the game began, gets its seat in the game another opened again", async () => {
+      const browsers = await room("Ana", "Ben", "Cy");
+      const [ana, ben, cy] = browsers;
+      await startGame(browsers);
+      await restart();
+      expect((await (await openBrowser()).socket.emitWithAck("room:restore", backupOf(ana!))).ok).toBe(true);
+      const again = await openBrowser();
+      const { code } = ana!.room!;
+      const nobody = { ...back(ben!, 0), seatId: "nobody", token: signer.tokenFor(code, "nobody") };
+      for (const wrong of [nobody, { ...back(ben!, 0), token: cy!.token }, back(ben!, 1)]) expect((await again.socket.emitWithAck("room:rejoin", wrong)).ok).toBe(false);
+      expect(await again.socket.emitWithAck("room:rejoin", back(ben!, 0))).toMatchObject({ ok: true, seatId: ben!.seatId, game: { moves: [] } });
+      expect(store.get(code)!.away).toEqual([cy!.seatId]);
+    });
+
     it("nor when another browser opened the game again first: the page sends its copy, which must agree", async () => {
       const browsers = await room("Ana", "Ben", "Cy");
       const [ana, ben, cy] = browsers;
