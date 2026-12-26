@@ -221,8 +221,11 @@ export async function tablets(ctx: TabletContext): Promise<void> {
     const guest = await open("Tablet guest", "tablet sideways", `/room/${code}`);
     await waitFor("the invite page", () => there(guest, ".home__dialog--invite input"));
     await auditSizes(guest, "The invite page", "tablet sideways", problem, TABLET_SIZES);
-    await guest.evaluate(typeInto(".home__dialog--invite input", "Uma"));
+    // Two words: a bot may be called Uma, and a name in the room is refused.
+    await guest.evaluate(typeInto(".home__dialog--invite input", "Uma B"));
     await waitFor("Join the room", () => guest.evaluate<boolean>(press("button", "Join the room")));
+    // Two bots are enough to start: a host who doesn't wait for the guest starts without them on a slow computer.
+    await waitFor("the guest in the host's room", () => host.evaluate<boolean>(`[...document.querySelectorAll(".stage__seat")].some((seat) => seat.textContent.includes("Uma B"))`), 20_000);
     await waitFor("Start game", () => host.evaluate<boolean>(press(".room__start", "Start game")), 15_000);
     await waitFor("the game on both tablets", async () => (await there(host, ".players .player")) && (await there(guest, ".players .player")), 20_000);
     const end = Date.now() + 12_000;
