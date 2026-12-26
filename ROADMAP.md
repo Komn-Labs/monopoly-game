@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 26 December 2026.* **89 of 126 steps done.**
+*Updated 26 December 2026.* **94 of 126 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -2446,7 +2446,7 @@ changes: pull `main` before each (docs/BOTS.md, section 11).
     marks the last seats as bots and has the server take people out; its
     `checkState` fails a game that goes on with only bots in it.
 
-- [ ] **12.5 Bots in a local game** · M (#164)
+- [x] **12.5 Bots in a local game** · M (#164)
   - Build: on the setup page each seat can be a person or a bot (the bot gets
     a name and a personality at random; at least one person). Bots play by
     themselves with human timing; the screen shows no buttons for a bot's
