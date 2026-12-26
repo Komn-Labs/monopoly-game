@@ -145,7 +145,25 @@ export async function tablets(ctx: TabletContext): Promise<void> {
       } else problem(`${what}: it never opened on a tablet (nothing matches ${expect})`);
       await shut(page);
     }
-    log("  tablet: the windows fit, with 44 px buttons, upright and sideways");
+    // The pages before and after a game (13.3): sizes for a finger, nothing cut off at the side.
+    {
+      const results = await open("The results", "tablet upright", "/local?seed=scenario", "finished");
+      await waitFor("the results", () => there(results, ".results .graph__plot"), 20_000);
+      await auditSizes(results, "The results", "tablet upright", problem, TABLET_SIZES);
+      // Or the setup page would go straight back to this game.
+      await results.evaluate(`localStorage.removeItem(${JSON.stringify(SAVED_GAME_KEY)})`);
+      await shut(results);
+      const setup = await open("The setup page", "tablet upright", "/");
+      await waitFor("the home page", () => setup.evaluate<boolean>(`document.querySelector(".home__play")?.disabled === false`), 20_000);
+      await auditSizes(setup, "The home page", "tablet upright", problem, TABLET_SIZES);
+      await setup.evaluate(press(".front__corner", "Play on one screen"));
+      await waitFor("the setup page", () => there(setup, ".setup__start"));
+      await setup.evaluate(press(".setup__piece"));
+      await sleep(200);
+      await auditSizes(setup, "The setup page", "tablet upright", problem, TABLET_SIZES);
+      await shut(setup);
+    }
+    log("  tablet: the windows, the results, the home and the setup page fit, with 44 px buttons, upright and sideways");
 
     // ---- A finger on the page: tips, then the dice ----
     {
@@ -203,8 +221,11 @@ export async function tablets(ctx: TabletContext): Promise<void> {
     const guest = await open("Tablet guest", "tablet sideways", `/room/${code}`);
     await waitFor("the invite page", () => there(guest, ".home__dialog--invite input"));
     await auditSizes(guest, "The invite page", "tablet sideways", problem, TABLET_SIZES);
-    await guest.evaluate(typeInto(".home__dialog--invite input", "Uma"));
+    // Two words: a bot may be called Uma, and a name in the room is refused.
+    await guest.evaluate(typeInto(".home__dialog--invite input", "Uma B"));
     await waitFor("Join the room", () => guest.evaluate<boolean>(press("button", "Join the room")));
+    // Two bots are enough to start: a host who doesn't wait for the guest starts without them on a slow computer.
+    await waitFor("the guest in the host's room", () => host.evaluate<boolean>(`[...document.querySelectorAll(".stage__seat")].some((seat) => seat.textContent.includes("Uma B"))`), 20_000);
     await waitFor("Start game", () => host.evaluate<boolean>(press(".room__start", "Start game")), 15_000);
     await waitFor("the game on both tablets", async () => (await there(host, ".players .player")) && (await there(guest, ".players .player")), 20_000);
     const end = Date.now() + 12_000;

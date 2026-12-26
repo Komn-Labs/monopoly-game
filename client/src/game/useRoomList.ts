@@ -35,7 +35,8 @@ export function useRoomList(connected: boolean): RoomList {
       setProblem(null);
       return reply.rooms;
     } catch (error) {
-      console.error(error);
+      // The connection going while the list was asked for is nothing wrong with the game: it is asked for again.
+      if (socket.connected) console.error(error);
       setProblem("Couldn't get the list of rooms");
       return [];
     }

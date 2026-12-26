@@ -3,8 +3,8 @@
  * with a secret key the server holds across restarts (`MOVE_KEY`).
  *
  * After a restart the server has forgotten its rooms and the browsers open
- * them again from their own copies (ROADMAP 6.5). It can't check the moves
- * (it knows no rules, and has forgotten its random values), so without proof a
+ * them again from their own copies (ROADMAP 6.5). It can't tell by the
+ * moves alone that they are the game's (it has forgotten its random values), so without proof a
  * browser could send made-up moves, or claim another player's seat. With the
  * key, every move and every game start carries a signature, and a seat's
  * token is derived from the key: a copy is accepted only if the server could
