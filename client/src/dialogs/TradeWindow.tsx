@@ -53,7 +53,8 @@ export function TradePlayer({ look, player, you, cashAfter, children }: TradePla
       <div className="deal__who">
         <strong className="deal__name">
           {player.name}
-          {you && " (You)"}
+          {/* On a phone there is no room for it: the window says whose sides they are. */}
+          {you && <span className="deal__you"> (You)</span>}
         </strong>
         <span className="deal__cash-now">
           {formatMoney(player.cash)}{" "}
@@ -111,9 +112,11 @@ export function TradeTileLine({ look, tileIndex, mortgaged, completes, children 
 }
 
 /** One side of the trade, under its green heading. */
-export function TradeHalf({ title, color, children }: { title: string; color: string; children: ReactNode }) {
+export function TradeHalf({ title, color, side, children }: { title: string; color: string; side?: DealSide; children: ReactNode }) {
+  // With tabs (on a phone) the half is the tab's panel, named by it.
+  const panel = side ? ({ role: "tabpanel", id: `deal-panel-${side}`, "aria-labelledby": `deal-tab-${side}` } as const) : { "aria-label": title };
   return (
-    <section className="deal__half" aria-label={title} style={{ "--player-color": color } as CSSProperties}>
+    <section className="deal__half" {...panel} style={{ "--player-color": color } as CSSProperties}>
       <h3 className="deal__band">{title}</h3>
       {children}
     </section>
@@ -126,5 +129,52 @@ export function SetLine({ look, children }: { look: Look; children: ReactNode })
     <span className="deal__set">
       {look.icon("star")} {children}
     </span>
+  );
+}
+
+export type DealSide = "give" | "get";
+
+/** How many things one side of a trade holds (cash counts as one), for the tab that shows it. */
+export const sideCount = (side: { cash: number; tiles: readonly number[]; jailCards: number }): number =>
+  side.tiles.length + (side.cash > 0 ? 1 : 0) + (side.jailCards > 0 ? 1 : 0);
+
+/**
+ * On a phone the two sides of a trade are two tabs, "You give" and "You receive", with how many things
+ * each holds (13.2): one column that fits the screen instead of two that don't.
+ */
+export function DealTabs({ active, onPick, give, get }: { active: DealSide; onPick: (side: DealSide) => void; give: number; get: number }) {
+  const tab = (side: DealSide, title: string, count: number) => (
+    <button
+      type="button"
+      role="tab"
+      id={`deal-tab-${side}`}
+      aria-selected={active === side}
+      aria-controls={`deal-panel-${side}`}
+      // One tab stop, and the arrow keys move between the two, as tabs do.
+      tabIndex={active === side ? 0 : -1}
+      className="deal__tab"
+      onClick={() => onPick(side)}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          const other: DealSide = side === "give" ? "get" : "give";
+          onPick(other);
+          document.getElementById(`deal-tab-${other}`)?.focus();
+        }
+      }}
+    >
+      {title}
+      {count > 0 && (
+        <span className="deal__count" aria-label={`${count} ${count === 1 ? "thing" : "things"}`}>
+          {count}
+        </span>
+      )}
+    </button>
+  );
+  return (
+    <div className="deal__tabs" role="tablist" aria-label="Which side of the trade">
+      {tab("give", "You give", give)}
+      {tab("get", "You receive", get)}
+    </div>
   );
 }

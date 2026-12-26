@@ -11,10 +11,12 @@ import {
 import { PlayerPortrait } from "../board/PlayerToken.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { formatMoney } from "../game/format.js";
+import { usePhoneLayout } from "../game/usePhoneLayout.js";
+import { useBackToClose } from "../game/useBackToClose.js";
 import type { Look } from "../themes/look.js";
 import { GROUP_NAMES } from "./manageInfo.js";
 import { counterDraft, sameTrade } from "./offerInfo.js";
-import { SetLine, TradeHalf, TradePlayer, TradeSwap, TradeTileLine, TradeWindow, tileColor } from "./TradeWindow.js";
+import { DealTabs, sideCount, type DealSide, SetLine, TradeHalf, TradePlayer, TradeSwap, TradeTileLine, TradeWindow, tileColor } from "./TradeWindow.js";
 import {
   draftOutcome,
   isEmptyDraft,
@@ -87,7 +89,11 @@ export function TradeDialog({
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  useBackToClose(close);
   const look = useLook();
+  // On a phone the two sides are two tabs (13.2).
+  const phone = usePhoneLayout();
+  const [tab, setTab] = useState<DealSide>("give");
   const from = state.players.find((p) => p.id === fromId);
   const to = state.players.find((p) => p.id === draft.to);
   const partners = tradePartnerList(state, fromId);
@@ -129,9 +135,10 @@ export function TradeDialog({
         </TradePlayer>
       </div>
 
-      <div className="deal__halves">
-        <BuilderHalf look={look} title="You give" state={state} owner={from} receiver={to} side={draft.give} groups={tradeTileGroups(state, from.id, from.id, to.id)} onChange={(give) => setDraft({ ...draft, give })} />
-        <BuilderHalf look={look} title="You receive" state={state} owner={to} receiver={from} side={draft.get} groups={tradeTileGroups(state, to.id, from.id, to.id)} onChange={(get) => setDraft({ ...draft, get })} />
+      {phone && <DealTabs active={tab} onPick={setTab} give={sideCount(draft.give)} get={sideCount(draft.get)} />}
+      <div className={`deal__halves ${phone ? "deal__halves--tabs" : ""}`} data-tab={tab}>
+        <BuilderHalf look={look} panel={phone ? "give" : undefined} title="You give" state={state} owner={from} receiver={to} side={draft.give} groups={tradeTileGroups(state, from.id, from.id, to.id)} onChange={(give) => setDraft({ ...draft, give })} />
+        <BuilderHalf look={look} panel={phone ? "get" : undefined} title="You receive" state={state} owner={to} receiver={from} side={draft.get} groups={tradeTileGroups(state, to.id, from.id, to.id)} onChange={(get) => setDraft({ ...draft, get })} />
       </div>
 
       <div className="deal__sum" aria-live="polite">
@@ -192,6 +199,8 @@ function SumSide({ look, title, side, children }: { look: Look; title: string; s
 }
 
 interface BuilderHalfProps {
+  /** On a phone: which tab this is the panel of. */
+  panel?: DealSide;
   title: string;
   /** The player the cash, jail cards and tiles come from. */
   owner: Player;
@@ -205,11 +214,11 @@ interface BuilderHalfProps {
 }
 
 /** One side of the builder: cash, jail cards, and a line for each of the owner's tiles. */
-function BuilderHalf({ look, title, state, owner, receiver, side, groups, onChange }: BuilderHalfProps) {
+function BuilderHalf({ look, panel, title, state, owner, receiver, side, groups, onChange }: BuilderHalfProps) {
   const cards = owner.jailCards.length;
   const cashId = `trade-cash-${owner.id}`;
   return (
-    <TradeHalf title={title} color={owner.color}>
+    <TradeHalf title={title} color={owner.color} side={panel}>
       <div className="deal__money">
         {look.icon("coins", "deal__coins")}
         <label htmlFor={cashId}>Cash</label>

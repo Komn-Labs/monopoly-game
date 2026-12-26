@@ -53,10 +53,14 @@ export const wanted = new Wanted(socket);
 // Tests load this file without a page to connect from.
 if (typeof window !== "undefined" && import.meta.env.MODE !== "test") {
   window.addEventListener("offline", () => socket.networkLost());
-  // The internet is back: connect again, but only if a page wants the server.
-  window.addEventListener("online", () => {
-    if (wanted.any) socket.connect();
-  });
+  // The internet is back, or the page is shown again (a phone woken, an app switched back to, a page
+  // restored from the browser's memory): get the connection working now, if a page wants the server.
+  const wake = () => {
+    if (wanted.any && document.visibilityState === "visible") socket.wake();
+  };
+  window.addEventListener("online", wake);
+  window.addEventListener("pageshow", wake);
+  document.addEventListener("visibilitychange", wake);
 }
 
 /** Wants the server while `online`: on the pages that play online (home, invite, room). */

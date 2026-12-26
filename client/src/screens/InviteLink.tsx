@@ -7,6 +7,8 @@
 import { useEffect, useRef, useState } from "react";
 import { APP_SERVER } from "../nativeApp/inApp.js";
 import { browserCopyTools, copyText } from "../game/copyText.js";
+import { browserShareTools, canShareInvite, shareInvite, type ShareTools } from "../game/shareInvite.js";
+import { GAME_NAME } from "../name.js";
 import { inviteLink } from "../route.js";
 import { RoomIcon } from "./RoomIcons.js";
 
@@ -18,29 +20,72 @@ export type CopyState = "idle" | "copied" | "failed";
 /** The website's origin ("https://example.com"), also in the app; none outside a browser. */
 const pageOrigin = (): string => APP_SERVER ?? (typeof window === "undefined" ? "" : window.location.origin);
 
-/** `label`: what the button says, "Copy invite link" at the top, "Invite" on an open seat. */
-export function InviteLink({ code, label = "Copy invite link", className = "", origin = pageOrigin() }: { code: string; label?: string; className?: string; origin?: string }) {
+/**
+ * `label`: what the button says, "Copy invite link" at the top, "Invite" on an open seat.
+ * On a touch screen with a share sheet (a phone) the button opens it instead of copying (13.1);
+ * `share` says what the browser can do (tests pass their own).
+ */
+export function InviteLink({
+  code,
+  label = "Copy invite link",
+  className = "",
+  origin = pageOrigin(),
+  share = browserShareTools,
+}: {
+  code: string;
+  label?: string;
+  className?: string;
+  origin?: string;
+  share?: () => ShareTools;
+}) {
   const [state, setState] = useState<CopyState>("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const link = inviteLink(origin, code);
 
+  // For the button's picture; what the browser can do is asked again when it is pressed.
+  const sharing = canShareInvite(share());
+
   const copy = async () => {
+    // The share sheet first, where there is one; closing it is an answer, and nothing is copied after it.
+    const tools = share();
+    if (canShareInvite(tools)) {
+      const result = await shareInvite(link, `Come and play ${GAME_NAME} with me: room ${code}`, tools);
+      if (result !== "no") {
+        setState("idle");
+        return;
+      }
+    }
     const copied = await copyText(link, browserCopyTools());
     setState(copied ? "copied" : "failed");
     clearTimeout(timer.current);
     if (copied) timer.current = setTimeout(() => setState("idle"), COPIED_MS);
   };
 
-  return <InviteLinkView link={link} label={label} className={className} state={state} onCopy={() => void copy()} />;
+  return <InviteLinkView link={link} label={label} className={className} state={state} sharing={sharing} onCopy={() => void copy()} />;
 }
 
 /** The invite link as shown, with the copy state given (so it can be shown without a page). */
-export function InviteLinkView({ link, label = "Copy invite link", className = "", state, onCopy }: { link: string; label?: string; className?: string; state: CopyState; onCopy: () => void }) {
+export function InviteLinkView({
+  link,
+  label = "Copy invite link",
+  className = "",
+  state,
+  sharing = false,
+  onCopy,
+}: {
+  link: string;
+  label?: string;
+  className?: string;
+  state: CopyState;
+  /** The button opens the phone's share sheet (it still copies if that fails). */
+  sharing?: boolean;
+  onCopy: () => void;
+}) {
   return (
     <div className={`invite ${className}`}>
       <button type="button" className="invite__copy" onClick={onCopy} title={link}>
-        <RoomIcon name="link" />
+        <RoomIcon name={sharing ? "share" : "link"} />
         {state === "copied" ? "✓ Copied" : label}
       </button>
       <div className={`invite__status ${state === "failed" ? "invite__status--failed" : ""}`} role="status">

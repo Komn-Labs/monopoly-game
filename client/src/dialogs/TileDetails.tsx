@@ -6,9 +6,13 @@ import { PictureCard } from "./PictureCard.js";
 import { PlaceCard } from "./PlaceCard.js";
 import { TaxCard } from "./TaxCard.js";
 import { useLook } from "../themes/ThemeRoot.js";
+import { useTouchScreen, usePhoneLayout } from "../game/usePhoneLayout.js";
+import { useBackToClose } from "../game/useBackToClose.js";
 import { currentRentRow, tileExplanation, tileFacts } from "./tileInfo.js";
 
-/** Emoji, so they show in every browser's font (arrows like ⇩ don't). */
+/** What each icon is called under it on a phone, where pointing at it to read its tip isn't possible (13.2). */
+const ACTION_WORDS: Record<string, string> = { build: "Build", sellBuilding: "Sell", mortgage: "Mortgage", unmortgage: "Redeem" };
+
 interface TileDetailsProps {
   tileIndex: number;
   /** What the players see now (owners, cash). */
@@ -39,7 +43,12 @@ export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = f
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  useBackToClose(close);
   const look = useLook();
+  // On a phone the icons wear their names, so the card is taller at the foot.
+  const narrow = usePhoneLayout();
+  // Fingers need the taller foot on a tablet too (13.6).
+  const phone = useTouchScreen() || narrow;
   const tile = BOARD[tileIndex];
   if (!tile) return null;
   const titleId = "tile-details-title";
@@ -69,7 +78,7 @@ export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = f
             currentRow={currentRentRow(view, tile)}
             mortgaged={property?.mortgaged ?? false}
             top={top}
-            footHeight={72}
+            footHeight={phone ? 108 : 72}
             foot={
               controls &&
               onAct && (
@@ -93,6 +102,7 @@ export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = f
                       >
                         {look.icon(button.action.type)}
                         {controls.buttons.length === 1 && button.label}
+                        {controls.buttons.length > 1 && <span className="card-action__word">{ACTION_WORDS[button.action.type]}</span>}
                       </button>
                     );
                   })}
