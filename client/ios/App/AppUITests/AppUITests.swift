@@ -64,6 +64,11 @@ final class AppUITests: XCTestCase {
         let create = find("Create a room")
         XCTAssertTrue(waitUntil(30) { create.isEnabled }, "The app didn't connect to the server")
         picture("5 the home page")
+        let name = app.webViews.textFields["Your name"]
+        name.tap()
+        name.typeText("Tester")
+        find("or play with friends").tap() // the keyboard goes away: it covers "Create a room"
+        XCTAssertTrue(waitUntil(10) { !self.app.keyboards.firstMatch.exists }, "The keyboard stayed open")
         create.tap()
         app.webViews.switches.firstMatch.exists ? app.webViews.switches.firstMatch.tap() : find("I am ").tap()
         picture("6 the terms")
