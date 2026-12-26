@@ -308,9 +308,14 @@ Decided by the owner on 10 December 2026, except where marked **(proposed)**.
   and a limit per connection). **Built in 6.1b:** 6 letters (public rooms
   keep 4), and 10 wrong codes a minute per connection. **Since issue #243** also
   over all connections from one internet address, as a new connection costs nothing:
-  30 at once, then 10 a minute (`server/src/addresses.ts`). A player with their
-  seat's token always gets back, so a stranger on the same network can't cost them
-  their seat.
+  30 at once, then 10 a minute (`server/src/addresses.ts`). An IPv6 address counts
+  by its /56, about what one home gets, and by its /48, which may do twice as much.
+  A player with their seat's token always gets back, so a stranger on the same
+  network can't cost them their seat, and coming back never counts as a wrong code,
+  even after a restart that lost the room. If the server is too busy to take a
+  page's copy of the game, the page tries again every ten seconds and says so. While someone uses up a network's
+  wrong codes, others on it can't join or watch by code: they wait, or use another
+  network.
 - **Nobody can join after the host starts the game.**
 - **Watching:** anyone who can see a room (from the lobby, or with the link or
   code for a private room) can watch. Watchers only see the game and cannot
@@ -475,15 +480,18 @@ them too. Bots can't be blocked or reported.
   so before it is sent. The messages come from the server's own chat, so nobody can
   make up what another said. A voice message is only named: its sound isn't sent.
 - **What is kept:** nothing on our server or in its logs, but that it was sent, in
-  memory until the room closes. Discord keeps the message
+  memory for 10 minutes. Discord keeps the message
   until someone deletes it: **delete a report when it is dealt with, and after 30
   days at the latest.**
-- **Limits**, so that a program can't fill the channel or keep real reports out of it:
-  three at once from one connection, then one a minute; five at once from one internet
-  address, then one a minute, however often it reconnects; 20 a minute for the whole
-  game, at most 10 of them from people watching. **The same report again** (the same
+- **Limits**, so that one person can't fill the channel or keep real reports out of it:
+  three at once from one connection, then one a minute; five that arrive at once from one
+  internet address, then one a minute, however often it reconnects, and the same again
+  from people watching there; 20 a minute for the whole game, at most 10 of them from
+  people watching. Someone with many addresses can still use those up: the server's log
+  then says that reports are refused, and the window gives our email address with every
+  report that didn't arrive. **The same report again** within 10 minutes (the same
   person, player and reason, and nothing written since) is answered as sent, without
-  sending it: the team has it. A report is still only somebody's word: the team
+  sending it: the team has just had it. A report is still only somebody's word: the team
   judges it by the messages in it, which nobody can make up.
 - **Not built:** removing or banning a player from the outside (that needs the admin
   page, Phase 14, and some way to know a player again).
@@ -570,8 +578,8 @@ could bring back a game with made-up moves. Only `npm run dev` runs without it.
 | --- | --- | --- |
 | Time running | 13,000 GB-s a day | One object awake all day uses about 11,060 |
 | Requests | 100,000 a day | Connections and messages to the server. Cloudflare counts 20 messages as one when billing; whether the free limit does isn't said |
-| Memory | 128 MB for the object | Shared by all rooms, so at most 100 are open (`MAX_ROOMS`), 20 of them opened from one internet address (`MAX_ROOMS_AN_ADDRESS`), and 16 MB of recordings kept (`MAX_KEPT_SOUND_BYTES`). Reading a message can take a hundred times its size for a moment and holds up every game, so one refused for its name, length or speed isn't read, and one address may send 6 million characters of big messages at once, then 200,000 a second (`BIG_TEXT`). A room takes about 0.5 MB after 2,000 moves in Node; **not measured** on Cloudflare |
-| Rows written | 100,000 a day | **Past this the server can't start until the next day**, so saving stops at 80,000 (`MAX_ROWS_A_DAY`); games then go on without it. One room may use 5,000 of them, and the rooms opened from one internet address 10,000 (`MAX_ROWS_A_ROOM`, `MAX_ROWS_AN_OPENER`), so nobody alone stops the saving for all. A move, a message or a change to a room is one row (measured), so about 80 games of 900 moves |
+| Memory | 128 MB for the object | Shared by all rooms, so at most 100 are open (`MAX_ROOMS`), 20 of them opened from one internet address (`MAX_ROOMS_AN_ADDRESS`; after a restart a room counts for whoever is back first), and 16 MB of recordings kept (`MAX_KEPT_SOUND_BYTES`). A player whose copy of a game finds no space tries again for two minutes, and then still finds the seat on the home page. Reading a message can take a hundred times as long as refusing it and holds up every game, so one refused for its name, length or speed isn't read, and one address may send 6 million characters of longer messages (over 2,000) at once, then 200,000 a second (`LONG_TEXT`): about one message of the largest size every ten seconds. Many addresses together can still slow the server down. A room takes about 0.5 MB after 2,000 moves in Node; **not measured** on Cloudflare |
+| Rows written | 100,000 a day | **Past this the server can't start until the next day**, so saving stops at 80,000 (`MAX_ROWS_A_DAY`); games then go on without it. One room may use 5,000 of them (`MAX_ROWS_A_ROOM`), and the rooms opened from one internet address 20,000 (`MAX_ROWS_AN_OPENER`; a wide IPv6 network twice that), so one player who writes all the time doesn't stop the saving for all. A room's rows count for whoever opened it, whoever caused them (after a restart: for the first one back), and a restart starts these two counts again. What isn't saved is saved with the next change once there is room for it, and until then the browsers' copies bring a game back. Many addresses together can still use up the day. A move, a message or a change to a room is one row (measured), so about 80 games of 900 moves |
 | Storage | 5 GB | All saved rooms are read into memory at every start, so at most 15 MB is saved, 2 MB a room (`MAX_SAVED`): rooms that don't fit in memory would stop every start. Full, it loads in Node with 100 MB |
 | Builds | 3,000 minutes a month | |
 

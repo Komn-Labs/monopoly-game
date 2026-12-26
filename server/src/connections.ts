@@ -37,7 +37,7 @@ import { Calls, checkSignal } from "./calls.js";
 import { TurnClock, type ClockTimes } from "./clock.js";
 import type { GameSocket, Hub, Refusal } from "./hub.js";
 import { GuessLimit, RoomError, type RoomStore } from "./rooms.js";
-import { BIG, RateLimiter, measure, type Verdict } from "./limits.js";
+import { LONG, RateLimiter, measure, type Verdict } from "./limits.js";
 import type { Relay } from "./relay.js";
 import { SentReports, type SendReport } from "./reports.js";
 import { checkVoice } from "./voice.js";
@@ -238,7 +238,6 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     stopClock(code);
     calls.close(code);
     addresses.closed(code);
-    reports.closed(code);
   };
 
   /** A player gives up their seat (or it is given up for them); the last one out closes the room. */
@@ -304,7 +303,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         unread: (event, length, tooLong) => {
           if (tooLong) return refusalFor(limiter.refuse("too-big"));
           const verdict = limiter.speed(event);
-          if (verdict !== "ok" || length <= BIG || addresses.mayRead(socket.source, length)) return refusalFor(verdict);
+          if (verdict !== "ok" || length <= LONG || addresses.mayRead(socket.source, length)) return refusalFor(verdict);
           return refusalFor(limiter.refuse("too-fast"));
         },
         read: (event, args) => {
@@ -429,9 +428,13 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         if (!isRecord(request) || typeof request.code !== "string" || typeof request.token !== "string") {
           throw badMessage("Coming back to a seat needs the room's code and the seat's token");
         }
-        const { code, token } = request;
+        const { code, seatId, token } = request;
         const moves = typeof request.moves === "number" ? request.moves : 0;
-        const rejoined = guesses.check(() => addresses.comeBack(socket.source, () => store.rejoin(code, token, moves)));
+        // A proven seat isn't a guess, even if this server lost the room: after a restart a whole school comes back at once.
+        const proven = store.provesSeat(code, seatId, token);
+        const rejoined = proven ? store.rejoin(code, token, moves, seatId as PlayerId) : guesses.check(() => addresses.guess(socket.source, () => store.rejoin(code, token, moves)));
+        addresses.back(socket.source, rejoined.room.code);
+        store.backFrom(rejoined.room.code, socket.source);
         sitDown(rejoined.room.code, rejoined.seatId);
         socket.to(rejoined.room.code).emit("room:updated", rejoined.room);
         scheduleFill(rejoined.room.code);
@@ -456,7 +459,15 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         }
         const { rejoined, added, opened } = restored;
         const { code } = rejoined.room;
-        if (opened) addresses.opened(socket.source, code);
+        if (opened) {
+          // It may take the place of the lobby it began in, as saved: whoever is there isn't in this game, and the seats' timers end.
+          roomClosed(code, `Room ${code} closed: its game had already begun`);
+          for (const { id } of rejoined.room.seats) stopTimer(seatTimers, id);
+          addresses.opened(socket.source, code);
+        } else {
+          addresses.back(socket.source, code);
+          store.backFrom(code, socket.source);
+        }
         // The others back before this browser missed these moves: they get them in order.
         for (const move of added) hub.to(code).emit("game:move", move);
         sitDown(code, rejoined.seatId);
@@ -502,14 +513,14 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         const { name, messages, about } = store.reported(code, request.playerId, request.messageId);
         const room = store.get(code)!;
         const reason = request.reason as ReportReason;
-        // The same report again: from the same person, with the same reason, and nothing written since. A watcher is known by their address.
-        const key = JSON.stringify([held?.id ?? socket.source, request.playerId, reason, about?.id, messages.at(-1)?.id]);
-        const sent = await reports.once(code, key, async () => {
-          addresses.report(socket.source);
-          const by = room.seats.find((seat) => seat.id === held?.id)?.name ?? null;
-          const report = { reason, name, by, room: { code, visibility: room.visibility, started: room.started }, messages, about };
-          return (await options.sendReport?.(report)) ?? false;
-        });
+        const by = room.seats.find((seat) => seat.id === held?.id)?.name ?? null;
+        const report = { reason, name, by, room: { code, visibility: room.visibility, started: room.started }, messages, about };
+        // The same report again: from the same person, with the same reason, and nothing written since. A watcher is known by their
+        // address. The time too, as messages are numbered anew in a room opened again from a copy.
+        const last = messages.at(-1);
+        const key = JSON.stringify([code, held?.id ?? socket.source, request.playerId, reason, about?.id, last?.id, last?.at]);
+        const send = async () => (await options.sendReport?.(report)) ?? false;
+        const sent = await reports.once(key, () => addresses.report(socket.source, by === null, send));
         if (!sent) throw new RoomError("server-busy", "Your report couldn't be sent. Please try again in a few minutes");
         answered({ ok: true });
       } catch (error) {

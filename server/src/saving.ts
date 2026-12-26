@@ -16,6 +16,7 @@
  * Plain code: `Storage` is Cloudflare's when live (worker.ts), memory in the
  * tests (testing/storage.ts).
  */
+import { countedFor } from "./addresses.js";
 import type { ChatMessage, GameStart, Move, PlayerId, Room } from "@game/shared";
 
 /** Named texts that outlive the server. Writing and deleting say how many rows that cost. */
@@ -55,11 +56,12 @@ export const MAX_ROWS_A_DAY = 80_000;
 /**
  * Of those, the most for one room, and for all the rooms one internet address
  * opened: without them one player who writes or offers trades all the time
- * stops the saving for everyone (issue #243). A long game takes about 1,000. The
- * address counts too, as a new room costs nothing.
+ * stops the saving for everyone (issue #243). A long game takes about 1,000, and
+ * an address may have 20 rooms open (`MAX_ROOMS_AN_ADDRESS`). The address counts
+ * too, as a new room costs nothing.
  */
 export const MAX_ROWS_A_ROOM = 5_000;
-export const MAX_ROWS_AN_OPENER = 10_000;
+export const MAX_ROWS_AN_OPENER = 20_000;
 /** The count itself is saved this often: a restart forgets at most this many rows. */
 export const COUNT_EVERY = 100;
 /**
@@ -87,7 +89,7 @@ export class SavedRooms {
   private rows = 0;
   private counted = 0;
   private failing = false;
-  /** Who opened each room, scrambled (addresses.ts); not known of a room from before a restart. */
+  /** Who opened each room, scrambled (addresses.ts); of a room from before a restart, who came back first. */
   private readonly openers = new Map<string, string>();
   /** The rows written today for each room and for each opener; a restart forgets them. */
   private readonly shares = new Map<string, number>();
@@ -143,9 +145,14 @@ export class SavedRooms {
     return found;
   }
 
-  /** Says who opened a room, before it is first saved. */
+  /** Says who opened a room, best before it is first saved; only the first counts. */
   openedBy(code: string, opener: string): void {
-    this.openers.set(code, opener);
+    if (!this.openers.has(code)) this.openers.set(code, opener);
+  }
+
+  /** Rows written today. */
+  get written(): number {
+    return this.rows;
   }
 
   room(code: string, saved: SavedRoom): void {
@@ -200,7 +207,8 @@ export class SavedRooms {
   /** The shares a room's rows count for, with the most each may have. */
   private sharesOf(code: string): Array<[name: string, most: number]> {
     const opener = this.openers.get(code);
-    return [[`room ${code}`, this.maxShares.room], ...(opener === undefined ? [] : [[`opener ${opener}`, this.maxShares.opener] as [string, number]])];
+    const theirs = opener === undefined ? [] : countedFor(opener).map(({ name, times }): [string, number] => [`address ${name}`, this.maxShares.opener * times]);
+    return [[`room ${code}`, this.maxShares.room], ...theirs];
   }
 
   /** Whether it was written: not when the day's allowance or the room's share of it is used up, there is no space for it, or storage fails. */

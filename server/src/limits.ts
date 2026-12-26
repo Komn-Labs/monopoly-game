@@ -63,11 +63,16 @@ export function maxFrame(event: string | null): number {
   if (event === "room:restore") return LIMITS["room:restore"]!.maxChars;
   // base64 takes 4 characters for 3 bytes.
   if (event === "chat:voice") return Math.ceil(MAX_VOICE_BYTES / 3) * 4 + 1_000;
-  return BIG;
+  return 40_000;
 }
 
-/** A longer text is big: only a copy of a game and a recording may be. Each takes from what its address may send (`BIG_TEXT` in addresses.ts). */
-export const BIG = 40_000;
+/**
+ * A longer text takes from what its address may send (`LONG_TEXT` in
+ * addresses.ts). Few are in a game: copies of it, recordings, and what
+ * browsers say to begin a live chat. Without this, many of a middling size do
+ * what one big one can't.
+ */
+export const LONG = 2_000;
 
 /** Messages refused this many times within `ABUSE_WINDOW_MS` cost a connection its place. */
 export const ABUSE_REFUSALS = 100;
@@ -91,8 +96,8 @@ export class Buckets {
     return bucket ? Math.min(burst, bucket.tokens + ((this.now() - bucket.at) / 1000) * perSecond) : burst;
   }
 
-  has(name: string, rate: Rate): boolean {
-    return this.level(name, rate) >= 1;
+  has(name: string, rate: Rate, amount = 1): boolean {
+    return this.level(name, rate) >= amount;
   }
 
   /** Takes one out, or `amount`; false, and takes nothing, when there isn't that much. */
@@ -102,6 +107,11 @@ export class Buckets {
     this.buckets.set(name, { tokens: taken ? tokens - amount : tokens, at: this.now(), rate });
     if (this.buckets.size >= this.sweepAt) this.sweep();
     return taken;
+  }
+
+  /** Puts one back that was taken for nothing. */
+  giveBack(name: string, rate: Rate): void {
+    this.buckets.set(name, { tokens: Math.min(rate.burst, this.level(name, rate) + 1), at: this.now(), rate });
   }
 
   /** Forgets the full ones, which are as good as never used; next when there are twice as many as are left. */

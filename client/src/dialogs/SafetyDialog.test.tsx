@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { REPORT_REASONS, type ChatMessage } from "@game/shared";
-import { SafetyDialog, type SafetyStep } from "./SafetyDialog.js";
+import { CONTACT } from "../contact.js";
+import { NotSent, SafetyDialog, type SafetyStep } from "./SafetyDialog.js";
 
 const ben = { id: "b", name: "Ben" };
 const message: ChatMessage = { id: 1, from: "b", name: "Ben", text: "<b>rude</b>", at: 1 };
@@ -29,5 +30,11 @@ describe("the window to block or report a player", () => {
     expect(shown).toContain("last 10 written messages");
     expect(shown).toContain("Block Ben too");
     expect(page({ kind: "report", person: ben }, ["b"])).not.toContain("Block Ben too");
+  });
+
+  it("when a report didn't arrive, says why and gives another way to reach us", () => {
+    const shown = renderToStaticMarkup(<NotSent why="Too many reports were sent" />);
+    expect(shown).toContain("Too many reports were sent. If");
+    expect(shown).toContain(`mailto:${CONTACT}`);
   });
 });

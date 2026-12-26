@@ -66,34 +66,37 @@ export function discordMessage({ reason, name, by, room, messages, about }: Repo
   };
 }
 
+/** For this long the same report again says nothing new. Not longer: what is said in the live chat leaves no trace here, so it can be about something else. */
+export const SAME_REPORT_MS = 10 * 60_000;
+
 /**
- * Reports that say nothing new are sent once: the team has the first already.
- * Remembers, for as long as the room is open, which were sent (never what they
- * said). One that didn't arrive is forgotten, so it can be tried again.
+ * Reports that say nothing new are sent once: the team has just had the first.
+ * Remembers which were sent (never what they said). One that didn't arrive is
+ * forgotten, so it can be tried again.
  */
 export class SentReports {
-  private readonly rooms = new Map<string, Map<string, Promise<boolean>>>();
+  /** In the order they were sent. */
+  private readonly sent = new Map<string, { at: number; arrives: Promise<boolean> }>();
 
-  /** Whether the report has arrived, now or before. `key` is what makes it this report and no other. */
-  once(code: string, key: string, send: () => Promise<boolean>): Promise<boolean> {
-    const before = this.rooms.get(code)?.get(key);
-    if (before) return before;
-    const sending = send();
-    const reports = this.rooms.get(code) ?? new Map<string, Promise<boolean>>();
-    this.rooms.set(code, reports.set(key, sending));
-    const forget = () => void reports.delete(key);
-    sending.then((arrived) => arrived || forget(), forget);
-    return sending;
+  constructor(private readonly now: () => number = Date.now) {}
+
+  /** Whether the report has arrived, now or a moment ago. `key` is what makes it this report and no other. */
+  once(key: string, send: () => Promise<boolean>): Promise<boolean> {
+    for (const [old, { at }] of this.sent) {
+      if (this.now() - at < SAME_REPORT_MS) break;
+      this.sent.delete(old);
+    }
+    const before = this.sent.get(key);
+    if (before) return before.arrives;
+    const arrives = send();
+    this.sent.set(key, { at: this.now(), arrives });
+    const forget = () => void this.sent.delete(key);
+    arrives.then((arrived) => arrived || forget(), forget);
+    return arrives;
   }
 
-  /** The room is closed. */
-  closed(code: string): void {
-    this.rooms.delete(code);
-  }
-
-  /** How many rooms something is remembered of. */
   get size(): number {
-    return this.rooms.size;
+    return this.sent.size;
   }
 }
 
@@ -106,6 +109,7 @@ export function discordReports(address: string, ask: typeof fetch = (...request)
   // Discord then answers only once the message is really there.
   url.searchParams.set("wait", "true");
   let sent: Array<{ at: number; watching: boolean }> = [];
+  let warnedAt = -Infinity;
 
   /** How long to wait before trying again, null when it has arrived, or an error when trying again is no use. */
   const post = async (body: string): Promise<number | null> => {
@@ -122,8 +126,14 @@ export function discordReports(address: string, ask: typeof fetch = (...request)
     const now = Date.now();
     const watching = report.by === null;
     sent = sent.filter(({ at }) => now - at < 60_000);
-    if (sent.length >= REPORTS_PER_MINUTE) return false;
-    if (watching && sent.filter((one) => one.watching).length >= WATCHERS_REPORTS_PER_MINUTE) return false;
+    if (sent.length >= REPORTS_PER_MINUTE || (watching && sent.filter((one) => one.watching).length >= WATCHERS_REPORTS_PER_MINUTE)) {
+      // The team should know that reports are lost, also real ones.
+      if (now - warnedAt >= 60_000) {
+        warnedAt = now;
+        console.error(`Players' reports are refused: ${sent.length} were sent in the last minute`);
+      }
+      return false;
+    }
     sent.push({ at: now, watching });
     try {
       const body = JSON.stringify(discordMessage(report));

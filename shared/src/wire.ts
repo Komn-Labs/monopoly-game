@@ -103,13 +103,8 @@ function withSound(item: unknown): unknown {
   const keys = Object.keys(record);
   const text = record[BINARY];
   if (keys.length === 1 && typeof text === "string") return fromBase64(text);
-  for (const key of keys) {
-    const inside = record[key];
-    // Only what can hold a recording is written back: "__proto__" may be a name here, and setting it would do more than that.
-    if (typeof inside !== "object" || inside === null) continue;
-    const read = withSound(inside);
-    if (read !== inside) Object.defineProperty(record, key, { value: read, writable: true, enumerable: true, configurable: true });
-  }
+  // Also when one is called "__proto__": JSON.parse made it a property like any other.
+  for (const key of keys) record[key] = withSound(record[key]);
   return record;
 }
 

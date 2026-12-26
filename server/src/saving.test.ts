@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameAction, Move } from "@game/shared";
+import { WIDE, sourceOf } from "./addresses.js";
 import { RoomError, RoomStore, type RoomStoreOptions, type Seated } from "./rooms.js";
 import { COUNT_EVERY, MAX_ROWS_AN_OPENER, MAX_ROWS_A_DAY, MAX_ROWS_A_ROOM, MAX_SAVED_ROOM, MOVES_A_ROW, SavedRooms } from "./saving.js";
 import { Signer } from "./signing.js";
@@ -24,8 +25,8 @@ afterEach(() => {
 });
 
 /** A server that starts: a store with what storage holds. */
-function start(options: RoomStoreOptions & { maxRows?: number; maxSize?: number } = {}): RoomStore {
-  const store = new RoomStore({ saved: new SavedRooms(storage, options.maxRows, options.maxSize), ...options });
+function start(options: RoomStoreOptions & { maxRows?: number; maxSize?: number; shares?: { room: number; opener: number } } = {}): RoomStore {
+  const store = new RoomStore({ saved: new SavedRooms(storage, options.maxRows, options.maxSize, options.shares), ...options });
   store.loadSaved(EMPTY_MS);
   return store;
 }
@@ -265,9 +266,13 @@ describe("when saving isn't possible", () => {
     const move = store.move(code, ana.seat.id, ROLL);
     const game = { start: store.game(code)!.start, moves: [move] };
     storage.broken = false;
-    const again = start();
+    // Also when the server is full: the game takes the place of its own lobby.
+    const again = start({ maxRooms: 1 });
     expect(() => again.rejoin(code, ben.token, 1)).toThrow(RoomError);
-    expect(again.restore({ room: { ...ben.room, started: true }, seatId: ben.seat.id, token: ben.token, game }).rejoined.game).toEqual(game);
+    const mayNot = () => {
+      throw new RoomError("server-busy", "too many rooms from here");
+    };
+    expect(again.restore({ room: { ...ben.room, started: true }, seatId: ben.seat.id, token: ben.token, game }, mayNot).rejoined.game).toEqual(game);
     expect(start().game(code)).toEqual(game);
   });
 });
@@ -335,6 +340,135 @@ describe("each room's share of the day's rows", () => {
     expect(isSaved(store.create("Ana", 2, "private", "ana's address").room.code)).toBe(true);
     // Nothing is left of the closed ones.
     expect(rooms()).toHaveLength(1);
+  });
+
+  it("moves count too: past it they go on in memory, and the game that is saved stays whole", () => {
+    const store = start({ shares: { room: 30, opener: 1_000 } });
+    const { code } = playing(store, 100);
+    expect(storage.rows).toBeLessThanOrEqual(31);
+    expect(store.game(code)!.moves).toHaveLength(100);
+    const { moves } = start().game(code)!;
+    expect(moves.length).toBeGreaterThan(15);
+    expect(moves).toEqual(store.game(code)!.moves.slice(0, moves.length));
+  });
+
+  it("an address has its share again the next day, and a closed room costs it nothing more", () => {
+    const store = start({ shares: { room: 1_000, opener: 20 } });
+    const create = () => store.create("Eve", 2, "private", "here").room.code;
+    while (isSaved(create()));
+    expect(isSaved(create())).toBe(false);
+    vi.advanceTimersByTime(12 * HOUR);
+    const code = create();
+    expect(isSaved(code)).toBe(true);
+    // Its code is given to a room opened from elsewhere: that one doesn't count here.
+    store.close(code);
+    const saved = new SavedRooms(new MemoryStorage(), undefined, undefined, { room: 1_000, opener: 1 });
+    const texts = (opener: string, code: string) => {
+      saved.openedBy(code, opener);
+      const before = saved.written;
+      saved.chat(code, { messages: [], count: before });
+      return saved.written > before;
+    };
+    expect(texts("here", "AAAA")).toBe(true);
+    saved.forget("AAAA");
+    expect(texts("elsewhere", "AAAA")).toBe(true);
+    expect(texts("here", "BBBB")).toBe(false);
+  });
+
+  it("many networks of one IPv6 customer share what a wide network may use", () => {
+    const store = start({ shares: { room: 1_000, opener: 10 } });
+    const saved = Array.from({ length: 50 }, (_, i) => isSaved(store.create("Eve", 2, "private", sourceOf(`2001:db8:12:${(i * 256).toString(16)}::1`)).room.code));
+    expect(saved.filter(Boolean)).toHaveLength(10 * WIDE);
+    expect(isSaved(store.create("Ana", 2, "private", sourceOf("2001:db8:13::1")).room.code)).toBe(true);
+  });
+
+  it("a room from before a restart counts for whoever is back first", () => {
+    const before = start();
+    const [one, two] = [before.create("Eve", 2, "private"), before.create("Eve", 2, "private")];
+    const store = start({ shares: { room: 1_000, opener: 20 } });
+    for (const { room, token } of [one, two]) {
+      store.rejoin(room.code, token);
+      store.backFrom(room.code, "here");
+      store.backFrom(room.code, "elsewhere");
+    }
+    for (let i = 0; i < 50; i++) store.chat(one.room.code, one.seat.id, `line ${i}`);
+    expect(isSaved(store.create("Eve", 2, "private", "here").room.code)).toBe(false);
+    expect(isSaved(store.create("Ana", 2, "private", "elsewhere").room.code)).toBe(true);
+  });
+
+  describe("what wasn't saved is saved with the next change once there is room, so a restart loses nothing", () => {
+    const comesBack = (store: RoomStore, code: string) => {
+      const again = start();
+      expect(problems).not.toHaveBeenCalled();
+      expect(again.game(code)).toEqual(store.game(code));
+      expect(again.chatHistory(code)).toEqual(store.chatHistory(code));
+      return again;
+    };
+
+    it("how the game began", () => {
+      const store = start({ shares: { room: 20, opener: 1_000 } });
+      const ana = store.create("Ana", 4, "private");
+      const { code } = ana.room;
+      store.join(code, "Ben");
+      for (let i = 0; i < 30; i++) store.chat(code, ana.seat.id, `line ${i}`);
+      store.start(code, ana.seat.id);
+      vi.advanceTimersByTime(13 * HOUR);
+      store.move(code, ana.seat.id, ROLL);
+      store.chat(code, ana.seat.id, "hello");
+      comesBack(store, code);
+    });
+
+    it("the whole room, by a move or a message", () => {
+      for (const byMove of [true, false]) {
+        const store = start({ shares: { room: 1_000, opener: 5 } });
+        while (isSaved(store.create("Eve", 2, "private", "here").room.code));
+        const ana = store.create("Ana", 4, "private", "here");
+        const { code } = ana.room;
+        store.join(code, "Ben");
+        store.start(code, ana.seat.id);
+        expect(isSaved(code)).toBe(false);
+        vi.advanceTimersByTime(24 * HOUR);
+        if (byMove) store.move(code, ana.seat.id, ROLL);
+        else store.chat(code, ana.seat.id, "hello");
+        comesBack(store, code);
+      }
+    });
+
+    it("that somebody is there again", () => {
+      const store = start({ shares: { room: 9, opener: 1_000 } });
+      const { code, seats } = playing(store, 3);
+      for (const { seat } of seats) store.disconnect(code, seat.id);
+      expect(JSON.parse(storage.texts.get(`room/${code}`)!).emptySince).not.toBeNull();
+      for (const { token } of seats) store.rejoin(code, token);
+      vi.advanceTimersByTime(13 * HOUR);
+      store.move(code, seats[0]!.seat.id, ROLL);
+      comesBack(store, code);
+    });
+  });
+
+  it("a game whose beginning wasn't saved is opened from the copy of whoever is back first, also one who joined after the last save", () => {
+    const signer = new Signer("a-long-secret-key-for-tests");
+    const store = start({ signer, shares: { room: 20, opener: 1_000 } });
+    const ana = store.create("Ana", 4, "public");
+    const { code } = ana.room;
+    for (let i = 0; i < 30; i++) store.chat(code, ana.seat.id, `line ${i}`);
+    const cy = store.join(code, "Cy");
+    store.start(code, ana.seat.id);
+    store.move(code, ana.seat.id, ROLL);
+    const copy = (seated: Seated) => structuredClone({ room: store.get(code)!, seatId: seated.seat.id, token: seated.token, game: store.game(code)! }) as never;
+    const again = start({ signer });
+    expect(again.get(code)).toMatchObject({ started: false, seats: [{ name: "Ana" }] });
+    // Another room that got the same code is left alone.
+    const elsewhere = new MemoryStorage();
+    new RoomStore({ signer, makeCode: () => code, saved: new SavedRooms(elsewhere) }).create("Zed", 4, "public");
+    const other = new RoomStore({ signer, saved: new SavedRooms(elsewhere) });
+    other.loadSaved(EMPTY_MS);
+    expect(() => other.restore(copy(cy))).toThrow(/another room has its code/);
+    expect(other.get(code)!.seats.map((seat) => seat.name)).toEqual(["Zed"]);
+
+    expect(again.restore(copy(cy))).toMatchObject({ opened: true, rejoined: { seatId: cy.seat.id } });
+    expect(again.restore(copy(ana))).toMatchObject({ opened: false, rejoined: { seatId: ana.seat.id } });
+    expect(again.game(code)).toEqual(store.game(code));
   });
 
   it("is enough for a very long game", () => {
