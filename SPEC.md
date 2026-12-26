@@ -549,8 +549,9 @@ one file, `worker.ts`; the hub, the rooms and the clock are plain TypeScript.
 The only setting is the secret `MOVE_KEY` (any long random text, at least 16
 characters, the same for good). It signs every move and derives each seat's
 token, so that after a restart a game is restored only from copies this server
-made (ROADMAP 6.9). Without it the server starts, and warns that copies are
-trusted as they are (as in development).
+made (ROADMAP 6.9). Without it a deploy fails, and a server doesn't start
+(`server/src/signing.ts`, issue #243): copies would be trusted as they are, so anyone
+could bring back a game with made-up moves. Only `npm run dev` runs without it.
 
 ### Free plan limits (official pages, checked 24 December 2026)
 

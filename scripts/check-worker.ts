@@ -177,6 +177,16 @@ async function main(): Promise<void> {
   check("a player's own copy brings the game back", restored.ok && restored.room.code === code && restored.game?.moves.length === 1, restored);
   const back = await ana.emitWithAck("room:restore", { ...backup, seatId: created.seatId, token: created.token });
   check("and the other player is back in it", back.ok && back.room.away.length === 0, back);
+
+  console.log("Starting it without its key…");
+  for (const connection of connections) connection.disconnect();
+  stop(game);
+  game = await startGame(root, scratch, PORT, { ...vars, MOVE_KEY: "" });
+  const keyless = await fetch(`${site}/health`);
+  check("/health says that it isn't well, and nothing more", keyless.status === 503 && JSON.stringify(await keyless.json()) === JSON.stringify({ ok: false, version }), keyless.status);
+  const refused = await upgradeFrom(site);
+  check("nobody can play on it", refused >= 500, refused);
+  check("the page is still there, for a game on one screen", (await fetch(site, { headers: AS_A_BROWSER })).status === 200);
 }
 
 try {

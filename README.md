@@ -72,10 +72,14 @@ the games stop for some seconds (SPEC.md Part 2, E). Cloudflare does it (Workers
    | Builds for other branches | off (a branch would need a game server of its own) |
 
    The Node version comes from `.node-version`. There are no build variables.
-2. After the first deploy: the Worker → Settings → Variables and Secrets → add
-   `MOVE_KEY` as a **Secret**: long random text (`openssl rand -hex 32`), kept
-   private and **never changed afterwards**, or games can't be restored after a
-   restart. (A plain variable would be removed by the next deploy.)
+2. The Worker needs the **Secret** `MOVE_KEY`: long random text (`openssl rand -hex 32`),
+   kept private and **never changed afterwards**, or games can't be restored after a
+   restart. A deploy without it fails and leaves the version before live
+   (`secrets` in `wrangler.jsonc`), and a server without it refuses to run: `/health`
+   answers 503. So the very first deploy is by hand, with the key in a file you then
+   delete: `npx wrangler deploy --secrets-file key.env` (one line, `MOVE_KEY=…`). Later:
+   the Worker → Settings → Variables and Secrets. (A plain variable would be removed
+   by the next deploy.)
 3. The Worker → Settings → Domains & Routes → add the custom domain
    `spinit.komnlabs.com`. The `workers.dev` address is off (`wrangler.jsonc`).
 4. The domain `komnlabs.com` → SSL/TLS → Edge Certificates → turn on **Always Use
