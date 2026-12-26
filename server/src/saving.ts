@@ -52,6 +52,14 @@ export interface Found {
 
 /** Rows written in a day (UTC) before saving stops. Cloudflare's free limit is 100,000; the rest is for deleting closed rooms. */
 export const MAX_ROWS_A_DAY = 80_000;
+/**
+ * Of those, the most for one room, and for all the rooms one internet address
+ * opened: without them one player who writes or offers trades all the time
+ * stops the saving for everyone (issue #243). A long game takes about 1,000. The
+ * address counts too, as a new room costs nothing.
+ */
+export const MAX_ROWS_A_ROOM = 5_000;
+export const MAX_ROWS_AN_OPENER = 10_000;
 /** The count itself is saved this often: a restart forgets at most this many rows. */
 export const COUNT_EVERY = 100;
 /**
@@ -79,11 +87,16 @@ export class SavedRooms {
   private rows = 0;
   private counted = 0;
   private failing = false;
+  /** Who opened each room, scrambled (addresses.ts); not known of a room from before a restart. */
+  private readonly openers = new Map<string, string>();
+  /** The rows written today for each room and for each opener; a restart forgets them. */
+  private readonly shares = new Map<string, number>();
 
   constructor(
     private readonly storage: Storage,
     private readonly maxRows = MAX_ROWS_A_DAY,
     private readonly maxSize = MAX_SAVED,
+    private readonly maxShares = { room: MAX_ROWS_A_ROOM, opener: MAX_ROWS_AN_OPENER },
   ) {}
 
   /**
@@ -130,6 +143,11 @@ export class SavedRooms {
     return found;
   }
 
+  /** Says who opened a room, before it is first saved. */
+  openedBy(code: string, opener: string): void {
+    this.openers.set(code, opener);
+  }
+
   room(code: string, saved: SavedRoom): void {
     this.write(code, "room", JSON.stringify(saved));
   }
@@ -155,15 +173,17 @@ export class SavedRooms {
   /** The room is closed: nothing of it stays. */
   forget(code: string): void {
     const held = this.held.get(code);
-    if (!held) return;
-    this.held.delete(code);
-    this.size -= sum(held.sizes);
-    this.trying(`delete the saved room ${code}`, () => {
-      // The room's own row last: without it, what a failure leaves behind is deleted at the next start.
-      for (let part = 0; part < held.parts; part++) this.count(this.storage.delete(movesKey(code, part)));
-      if (held.chat !== undefined) this.count(this.storage.delete(`chat/${code}`));
-      if (held.room !== undefined) this.count(this.storage.delete(`room/${code}`));
-    });
+    if (held) {
+      this.held.delete(code);
+      this.size -= sum(held.sizes);
+      this.trying(`delete the saved room ${code}`, () => {
+        // The room's own row last: without it, what a failure leaves behind is deleted at the next start.
+        for (let part = 0; part < held.parts; part++) this.count(this.storage.delete(movesKey(code, part)), code);
+        if (held.chat !== undefined) this.count(this.storage.delete(`chat/${code}`), code);
+        if (held.room !== undefined) this.count(this.storage.delete(`room/${code}`), code);
+      });
+    }
+    this.openers.delete(code);
   }
 
   private of(code: string) {
@@ -177,10 +197,17 @@ export class SavedRooms {
     if (held[kind] !== text && this.put(code, `${kind}/${code}`, text)) held[kind] = text;
   }
 
-  /** Whether it was written: not when the day's allowance is used up, there is no space for it, or storage fails. */
+  /** The shares a room's rows count for, with the most each may have. */
+  private sharesOf(code: string): Array<[name: string, most: number]> {
+    const opener = this.openers.get(code);
+    return [[`room ${code}`, this.maxShares.room], ...(opener === undefined ? [] : [[`opener ${opener}`, this.maxShares.opener] as [string, number]])];
+  }
+
+  /** Whether it was written: not when the day's allowance or the room's share of it is used up, there is no space for it, or storage fails. */
   private put(code: string, key: string, value: string): boolean {
     this.newDay();
     if (this.rows >= this.maxRows) return false;
+    if (this.sharesOf(code).some(([name, most]) => (this.shares.get(name) ?? 0) >= most)) return false;
     const { sizes } = this.of(code);
     const more = value.length - (sizes.get(key) ?? 0);
     if (this.size + more > this.maxSize || sum(sizes) + more > MAX_SAVED_ROOM) return false;
@@ -188,7 +215,7 @@ export class SavedRooms {
       const rows = this.storage.put(key, value);
       sizes.set(key, value.length);
       this.size += more;
-      this.count(rows);
+      this.count(rows, code);
     });
     if (done && this.rows >= this.maxRows) console.warn(`${this.rows} rows written today: rooms aren't saved until tomorrow (UTC)`);
     return done;
@@ -213,11 +240,18 @@ export class SavedRooms {
     this.today = today;
     this.rows = 0;
     this.counted = 0;
+    this.shares.clear();
   }
 
-  private count(rows: number): void {
+  private count(rows: number, code: string): void {
     this.newDay();
     this.rows += rows;
+    for (const [name, most] of this.sharesOf(code)) {
+      const before = this.shares.get(name) ?? 0;
+      this.shares.set(name, before + rows);
+      // Which room or address isn't said: logs hold nothing about players.
+      if (before < most && before + rows >= most) console.warn(`One ${name.split(" ")[0]} used its share of the day's rows (${most}): its rooms aren't saved until tomorrow (UTC)`);
+    }
     if (this.rows - this.counted < COUNT_EVERY) return;
     this.counted = this.rows;
     this.rows += this.storage.put(COUNT_KEY, JSON.stringify({ day: this.today, rows: this.rows }));

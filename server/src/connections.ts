@@ -399,7 +399,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
           throw badMessage("Creating a room needs a name, a number of players, and public or private");
         }
         addresses.mayOpen(socket.source);
-        const { room, seat: created, token } = store.create(request.name, request.maxPlayers, request.visibility as never);
+        const { room, seat: created, token } = store.create(request.name, request.maxPlayers, request.visibility as never, socket.source);
         addresses.opened(socket.source, room.code);
         sitDown(room.code, created.id);
         scheduleFill(room.code);
@@ -445,7 +445,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         notSeated();
         let restored;
         try {
-          restored = store.restore(request, () => addresses.mayOpen(socket.source));
+          restored = store.restore(request, () => addresses.mayOpen(socket.source), socket.source);
         } catch (error) {
           if (error instanceof RoomError && error.reason === "moves-differ") {
             const code = (request as { room: { code: string } }).room.code.trim().toUpperCase();

@@ -377,6 +377,31 @@ describe("limits that a new connection doesn't reset", () => {
     expect((await create(more)).ok).toBe(true);
   });
 
+  it("saved rows: rooms opened over many connections share what one address may use, also those opened from a copy", async () => {
+    server.stop();
+    const storage = new MemoryStorage();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await startServer(undefined, {}, { saved: new SavedRooms(storage, undefined, undefined, { room: 1_000, opener: 40 }) });
+    const isSaved = (code: string) => storage.texts.has(`room/${code}`);
+    const browsers = await room("Ana", "Ben");
+    await startGame(browsers);
+    const copy = backupOf(browsers[0]!);
+    for (const b of browsers) await b.socket.emitWithAck("room:leave");
+    store.close(copy.room.code);
+    for (let i = 0; i < 30; i++) {
+      const eve = await openBrowser(undefined, HERE);
+      await create(eve);
+      await eve.socket.emitWithAck("room:leave");
+      eve.socket.disconnect();
+    }
+    const again = await create(await openBrowser(undefined, HERE));
+    expect(again.ok && isSaved(again.room.code)).toBe(false);
+    expect((await (await openBrowser(undefined, HERE)).socket.emitWithAck("room:restore", copy)).ok).toBe(true);
+    expect(isSaved(copy.room.code)).toBe(false);
+    const other = await create(await openBrowser(undefined, ELSEWHERE));
+    expect(other.ok && isSaved(other.room.code)).toBe(true);
+  });
+
   it("big messages: refused ones are never read, on however many connections they come", async () => {
     server.stop();
     await startServer(undefined, { rateLimits: true });

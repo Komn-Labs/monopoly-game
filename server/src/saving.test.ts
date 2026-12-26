@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameAction, Move } from "@game/shared";
 import { RoomError, RoomStore, type RoomStoreOptions, type Seated } from "./rooms.js";
-import { COUNT_EVERY, MAX_SAVED_ROOM, MOVES_A_ROW, SavedRooms } from "./saving.js";
+import { COUNT_EVERY, MAX_ROWS_AN_OPENER, MAX_ROWS_A_DAY, MAX_ROWS_A_ROOM, MAX_SAVED_ROOM, MOVES_A_ROW, SavedRooms } from "./saving.js";
 import { Signer } from "./signing.js";
 import { MemoryStorage } from "./testing/storage.js";
 
@@ -304,6 +304,43 @@ describe("the day's allowance of rows", () => {
     expect(storage.texts.size).toBeGreaterThan(1);
     store.close(code);
     expect(rooms()).toEqual([]);
+  });
+});
+
+describe("each room's share of the day's rows", () => {
+  const isSaved = (code: string) => storage.texts.has(`room/${code}`);
+
+  it("one that writes all day long doesn't stop the saving of the others, and is saved again the next day", () => {
+    const store = start();
+    const eve = store.create("Eve", 2, "private");
+    const say = (text: string) => store.chat(eve.room.code, eve.seat.id, text);
+    for (let i = 0; i < MAX_ROWS_A_DAY + 10; i++) say(`line ${i}`);
+    expect(storage.rows).toBeLessThan(MAX_ROWS_A_ROOM + MAX_ROWS_A_ROOM / COUNT_EVERY + 10);
+    // What isn't saved goes on in memory.
+    expect(store.chatHistory(eve.room.code).at(-1)!.text).toBe(`line ${MAX_ROWS_A_DAY + 9}`);
+    expect(isSaved(store.create("Ana", 2, "private").room.code)).toBe(true);
+    vi.advanceTimersByTime(12 * HOUR);
+    say("the next day");
+    expect(storage.texts.get(`chat/${eve.room.code}`)).toContain("the next day");
+  });
+
+  it("rooms opened and closed again and again count together for who opened them", () => {
+    const store = start();
+    for (let i = 0; i < MAX_ROWS_AN_OPENER; i++) {
+      const eve = store.create("Eve", 2, "private", "eve's address");
+      store.leave(eve.room.code, eve.seat.id);
+    }
+    expect(storage.rows).toBeLessThan(MAX_ROWS_AN_OPENER + MAX_ROWS_AN_OPENER / COUNT_EVERY + 10);
+    expect(isSaved(store.create("Eve", 2, "private", "eve's address").room.code)).toBe(false);
+    expect(isSaved(store.create("Ana", 2, "private", "ana's address").room.code)).toBe(true);
+    // Nothing is left of the closed ones.
+    expect(rooms()).toHaveLength(1);
+  });
+
+  it("is enough for a very long game", () => {
+    const store = start();
+    const { code } = playing(store, MAX_ROWS_A_ROOM - 500);
+    expect(start().game(code)).toEqual(store.game(code));
   });
 });
 

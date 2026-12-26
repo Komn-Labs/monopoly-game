@@ -287,8 +287,8 @@ export class RoomStore {
     }
   }
 
-  /** Opens a room with its creator in the first seat, as its host. */
-  create(name: string, maxPlayers: number, visibility: RoomVisibility): Seated {
+  /** Opens a room with its creator in the first seat, as its host. `opener`: where they are (addresses.ts), for its share of what is saved. */
+  create(name: string, maxPlayers: number, visibility: RoomVisibility, opener?: string): Seated {
     if (!ROOM_VISIBILITIES.includes(visibility)) {
       throw new RoomError("bad-settings", "A room must be public or private");
     }
@@ -311,6 +311,7 @@ export class RoomStore {
       away: [],
     };
     this.rooms.set(room.code, room);
+    if (opener !== undefined) this.saved?.openedBy(room.code, opener);
     this.tokens.set(room.code, new Map());
     const token = this.giveToken(room, seat.id);
     this.save(room.code);
@@ -423,7 +424,7 @@ export class RoomStore {
    * moves here; see ROADMAP 6.5. `mayOpen` throws if this browser may not open
    * a room now; `opened`: it did.
    */
-  restore(backup: unknown, mayOpen: () => void = () => {}): { rejoined: Rejoined; added: Move[]; opened: boolean } {
+  restore(backup: unknown, mayOpen: () => void = () => {}, opener?: string): { rejoined: Rejoined; added: Move[]; opened: boolean } {
     const { room: saved, seatId, token, game } = checkBackup(backup);
     const code = normalizeRoomCode(saved.code);
     this.checkSigned(code, seatId, token, game);
@@ -451,6 +452,7 @@ export class RoomStore {
       this.rooms.set(code, restored);
       this.games.set(code, follow(game.start, game.moves));
       this.tokens.set(code, new Map([[seatId, token]]));
+      if (opener !== undefined) this.saved?.openedBy(code, opener);
       this.save(code);
       return { rejoined: { room: restored, seatId, token, game: this.gameSoFar(code) }, added: [], opened: true };
     }
