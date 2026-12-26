@@ -1,14 +1,19 @@
 /**
- * The pictures a game can't look right without, fetched once when the page is
- * opened, behind a loading page (PicturesPage.tsx), so that no card or coin
- * shows before its picture has arrived. The walking pieces' big sheets are not
- * among them: they come later (sheets.ts).
+ * The pictures a page can't look right without, fetched behind a loading page
+ * (PicturesPage.tsx), so that no card or coin shows before its picture has
+ * arrived: what every game shows, and the pieces in this one (`picturesOf`). The
+ * home page needs none of them: it opens at once, and they come behind it
+ * (`usePicturesBehind`, 13.7). The walking pieces' big sheets come later (sheets.ts).
  *
  * A picture that fails is asked for again, and in the end left out: a page
  * with a picture missing can be played, one that never opens can't.
  */
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { tokenNameFor } from "../board/PlayerToken.js";
+import type { Look } from "../themes/look.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
+import { standPicture } from "../screens/lobbyArt.js";
+import { savesData } from "./connection.js";
 import { lastLook } from "./lastLook.js";
 
 /** How many are fetched at once. */
@@ -58,10 +63,12 @@ export async function fetchAll(urls: readonly string[], fetchPicture: FetchPictu
   await Promise.all(Array.from({ length: AT_ONCE }, worker));
 }
 
-/** One wait for a list of pictures, for a page to follow. It begins when `start` is first called. */
-export function picturesWait(urls: () => readonly string[], fetchPicture: FetchPicture) {
-  let now: PicturesWait = { done: 0, total: 0, ready: false };
-  let started = false;
+/** One wait for a list of pictures, for a page to follow. It begins when `start` is first called, unless `held` says they are all here. */
+export function picturesWait(urls: readonly string[], fetchPicture: FetchPicture, held: (url: string) => boolean = () => false) {
+  const list = [...new Set(urls)];
+  const here = list.every(held);
+  let now: PicturesWait = { done: here ? list.length : 0, total: list.length, ready: here };
+  let started = here;
   const listeners = new Set<() => void>();
   const change = (next: Partial<PicturesWait>): void => {
     now = { ...now, ...next };
@@ -76,8 +83,6 @@ export function picturesWait(urls: () => readonly string[], fetchPicture: FetchP
     start(): void {
       if (started) return;
       started = true;
-      const list = [...new Set(urls())];
-      change({ total: list.length });
       const limit = setTimeout(() => change({ ready: true }), LONGEST_WAIT_MS);
       void fetchAll(list, fetchPicture, () => change({ done: now.done + 1 })).then(() => {
         clearTimeout(limit);
@@ -89,12 +94,16 @@ export function picturesWait(urls: () => readonly string[], fetchPicture: FetchP
 
 /** Held on to for as long as the page is open: the browser may forget a picture nothing uses, and ask for it again. */
 const kept = new Map<string, HTMLImageElement>();
+/** On their way: one asked for behind a page, and then by the page that needs it, is fetched once. */
+const coming = new Map<string, Promise<HTMLImageElement>>();
 
 /** Fetches a picture and holds on to it; at once if it is held already. */
 export function openImage(url: string): Promise<HTMLImageElement> {
   const held = kept.get(url);
   if (held) return Promise.resolve(held);
-  return new Promise((resolve, reject) => {
+  const already = coming.get(url);
+  if (already) return already;
+  const picture = new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
     image.onload = () => {
       kept.set(url, image);
@@ -102,13 +111,66 @@ export function openImage(url: string): Promise<HTMLImageElement> {
     };
     image.onerror = () => reject(new Error(`No picture at ${url}`));
     image.src = url;
+  }).finally(() => coming.delete(url));
+  coming.set(url, picture);
+  return picture;
+}
+
+const fetchPicture: FetchPicture = async (url) => void (await openImage(url));
+/** Drawn without a browser (tests), every picture counts as here. */
+const isHeld = (url: string): boolean => typeof Image === "undefined" || kept.has(url);
+
+/** What a page of this theme with these pieces on it must have before it opens: what every game shows, then the pieces. */
+export const picturesOf = (look: Look, colors: readonly string[]): string[] => [...look.pictures, ...colors.flatMap((color) => look.piecePictures(tokenNameFor(color)))];
+
+/** What the waiting room shows besides: the board over the players, the theme's picture and button, and the stands of the pieces in it. */
+export const roomPictures = (look: Look, colors: readonly string[]): string[] => [...Object.values(look.room), ...colors.map((color) => standPicture(tokenNameFor(color)))];
+
+/** How the pictures of a page are coming. They are settled when the page is first drawn: a piece picked later doesn't close it again. */
+export function usePictures(urls: () => readonly string[]): PicturesWait {
+  const [wait] = useState(() => picturesWait(urls(), fetchPicture, isHeld));
+  useEffect(wait.start, [wait]);
+  return useSyncExternalStore(wait.subscribe, wait.now, wait.now);
+}
+
+/** Done when these pictures are here, or were waited for long enough; `null` if they are here now. */
+export function pictures(urls: readonly string[]): Promise<void> | null {
+  const wait = picturesWait(urls, fetchPicture, isHeld);
+  if (wait.now().ready) return null;
+  return new Promise((done) => {
+    wait.subscribe(() => wait.now().ready && done());
+    wait.start();
   });
 }
 
-const wait = picturesWait(() => LOOKS[lastLook()].pictures, async (url) => void (await openImage(url)));
+/** When the pictures on the page now, and its letters, have come (or failed): they have the line to themselves until then. */
+async function pageIsDrawn(): Promise<void> {
+  const own = [...document.images].filter((image) => !image.complete).map((image) => new Promise((done) => ["load", "error"].forEach((end) => image.addEventListener(end, done, { once: true }))));
+  await Promise.race([Promise.all([...own, document.fonts?.ready]), pause(LONGEST_WAIT_MS)]);
+}
 
-/** How the pictures are coming; the first page to ask starts them. */
-export function usePictures(): PicturesWait {
-  useEffect(wait.start, []);
-  return useSyncExternalStore(wait.subscribe, wait.now, wait.now);
+/** In the browser's list of what happened when: the home page has all of its own (scripts/check-size.ts looks for it). */
+export const BEHIND_MARK = "pictures-behind";
+
+/**
+ * Behind a page that needs none of them: what every game and the waiting room show, once the page has all of its own, so that
+ * they open sooner. Not with the data saver: then only what is needed is fetched, when it is.
+ */
+export function usePicturesBehind(): void {
+  useEffect(() => {
+    if (savesData()) return;
+    let left = false;
+    // A moment later, when what this page shows has been asked for.
+    const timer = setTimeout(() => {
+      void pageIsDrawn().then(() => {
+        if (left) return;
+        performance.mark(BEHIND_MARK);
+        void fetchAll([...LOOKS[lastLook()].pictures, ...roomPictures(LOOKS[lastLook()], [])], fetchPicture, () => {});
+      });
+    }, 100);
+    return () => {
+      left = true;
+      clearTimeout(timer);
+    };
+  }, []);
 }
