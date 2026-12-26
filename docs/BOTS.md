@@ -178,8 +178,8 @@ removed after 90 s, and a bot must never come close. Quick bots run about
   otherwise it refuses with an error. The move goes out with `playerId` set to
   the bot, so every browser applies it as the bot's.
 - A move the old runner sent just before the handover may still arrive: the
-  server refuses it once the runner has changed, and a move the rules don't
-  allow is skipped by every browser, as today.
+  server refuses it once the runner has changed, as it refuses any move the rules
+  don't allow.
 - The turn clock treats a bot like anyone: a bot whose runner is gone (every
   person lost their connection) is removed after 90 s like an idle player.
 - The server never decides rules for bots: it only adds seats, picks names and

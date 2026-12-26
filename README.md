@@ -20,7 +20,7 @@ client/   @game/client  React + Vite UI: lobby, room, board
 
 Today a game is played on one shared screen and runs in the browser. The plan
 for online play is that every player's browser runs the shared engine, while the
-server passes the moves around and never runs the rules (see
+server puts the moves in order and passes on those the same engine allows (see
 [SPEC.md](SPEC.md), Part 2).
 
 ## Commands

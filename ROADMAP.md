@@ -24,8 +24,8 @@ How we get from today's board demo to a finished online multiplayer game.
    taking turns ("hot-seat"). That gives fast feedback on the interface and the
    rules, with no networking.
 2. **Then online.** Every player's browser runs the same engine. The server
-   passes the moves around in order and never decides the rules; it follows
-   the game only to run the turn clock ([SPEC.md](SPEC.md), Part 2).
+   passes the moves around in order and has no rules of its own; it follows the game with
+   the same engine to run the turn clock and to refuse a move the engine refuses ([SPEC.md](SPEC.md), Part 2).
 3. **Rules live in one place.** All game rules go in `shared/` as plain
    functions: `applyAction(state, playerId, action) → new state + events`. Local
    and online games both use it, and every rule has a unit test.
