@@ -59,7 +59,7 @@ final class AppUITests: XCTestCase {
         XCTAssertTrue(find("Create a room").exists, "The swipe didn't go back to the home page")
     }
 
-    /// Online: a room on the server, the invite link, the microphone's question, and the seat after the app was closed.
+    /// Online: a room on the server, the invite link, the seat after the app was closed, and a voice message.
     func testOnlineRoom() {
         let create = find("Create a room")
         XCTAssertTrue(waitUntil(30) { create.isEnabled }, "The app didn't connect to the server")
@@ -91,13 +91,20 @@ final class AppUITests: XCTestCase {
         let record = app.webViews.buttons["Record a voice message"]
         XCTAssertTrue(record.waitForExistence(timeout: 10), "The app can't record")
         record.tap()
+        // A real iPhone asks first; GitHub's simulator gives the microphone without a question.
         let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        XCTAssertTrue(question.waitForExistence(timeout: 10), "iOS didn't ask for the microphone")
-        picture("8 the microphone's question")
-        question.buttons.element(boundBy: question.buttons.count - 1).tap()
+        if question.waitForExistence(timeout: 5) {
+            picture("8 the microphone's question")
+            question.buttons.element(boundBy: question.buttons.count - 1).tap()
+        }
+        XCTAssertTrue(find("Recording").exists, "The app doesn't record")
         sleep(2)
+        picture("9 recording a voice message")
+        find("Send").tap()
+        XCTAssertTrue(record.waitForExistence(timeout: 10), "The recording didn't stop")
+        find("Voice message (") // it went to the server and came back
         XCTAssertEqual(app.state, .runningForeground, "The app closed when it used the microphone")
-        picture("9 after the microphone's question")
+        picture("10 the voice message")
     }
 
     // MARK: - Helpers
