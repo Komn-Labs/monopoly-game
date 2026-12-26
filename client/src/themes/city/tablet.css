@@ -139,8 +139,8 @@
 /* ---------- A finger instead of a mouse ---------- */
 
 @media (pointer: coarse) {
-  /* A game, not a page: no double-tap zoom, no pull to refresh. */
-  :root[data-theme="city"] .app.game {
+  /* A game, not a page: no double-tap zoom, no pull to refresh. (A phone zooms the board itself: phone.css, 13.5.) */
+  :root[data-theme="city"] .app.game:not(.game--phone) {
     touch-action: manipulation;
     overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
