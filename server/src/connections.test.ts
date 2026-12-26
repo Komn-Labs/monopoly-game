@@ -386,7 +386,7 @@ describe("limits that a new connection doesn't reset", () => {
       expect((await (await openBrowser(undefined, HERE)).socket.emitWithAck("room:watch", { code: made.room.code })).ok).toBe(true);
     });
 
-    it("after another browser opened the game again, the seat is given back without a copy, unless this browser has more of the game", async () => {
+    it("nor when another browser opened the game again first: the page sends its copy, which must agree", async () => {
       const browsers = await room("Ana", "Ben", "Cy");
       const [ana, ben, cy] = browsers;
       await startGame(browsers);
@@ -394,15 +394,16 @@ describe("limits that a new connection doesn't reset", () => {
       await send(ana!, browsers, { type: "roll" });
       await restart();
       const first = await openBrowser();
-      expect((await first.socket.emitWithAck("room:restore", early)).ok).toBe(true);
+      const opened = await first.socket.emitWithAck("room:restore", early);
+      if (!opened.ok) throw new Error(opened.error.message);
+      adopt(first, opened);
       const { code } = ana!.room!;
-      const again = await openBrowser();
-      expect(await again.socket.emitWithAck("room:rejoin", back(ben!))).toMatchObject({ ok: false, error: { code: "not-found" } });
-      // Not with another seat's token, nor for a seat the room doesn't have.
-      expect(await again.socket.emitWithAck("room:rejoin", { ...back(ben!, 0), token: cy!.token })).toMatchObject({ ok: false, error: { code: "not-in-room" } });
-      const gone = { ...back(ben!, 0), seatId: "nobody", token: signer.tokenFor(code, "nobody") };
-      expect(await again.socket.emitWithAck("room:rejoin", gone)).toMatchObject({ ok: false, error: { code: "not-in-room" } });
-      expect(await again.socket.emitWithAck("room:rejoin", back(ben!, 0))).toMatchObject({ ok: true, seatId: ben!.seatId });
+      await useUpCodes();
+      const again = await openBrowser(undefined, HERE);
+      expect(await again.socket.emitWithAck("room:rejoin", back(ben!))).toMatchObject({ ok: false, error: { code: "not-in-room" } });
+      // Another seat's token proves nothing.
+      expect(await again.socket.emitWithAck("room:rejoin", { ...back(ben!), token: cy!.token })).toMatchObject({ ok: false, error: { code: "too-many-guesses" } });
+      expect(await again.socket.emitWithAck("room:restore", backupOf(ben!))).toMatchObject({ ok: true, seatId: ben!.seatId });
       expect(store.get(code)!.away).toEqual([cy!.seatId]);
     });
   });

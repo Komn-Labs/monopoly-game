@@ -8,6 +8,7 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Connection } from "../connection.js";
 import type { useOnlineGame as Hook } from "./useOnlineGame.js";
+import { COPY_AGAIN_MS, COPY_TRIES } from "./onlineSession.js";
 import { handleConnections } from "../../../server/src/connections.js";
 import { Hub } from "../../../server/src/hub.js";
 import { RoomStore } from "../../../server/src/rooms.js";
@@ -64,6 +65,7 @@ let store: RoomStore;
 let server: TestServer;
 let socket: Connection;
 let root: Root;
+let openPage: (strict?: boolean) => void;
 let game: Game;
 /** How many of the next copies the server refuses as busy, and the copies sent. */
 let busy = 0;
@@ -89,7 +91,7 @@ const lobby = () => {
   if (game.status !== "lobby") throw new Error(`Not at the lobby: ${game.status}`);
   return game as Lobby;
 };
-const until = (check: () => boolean, what: string) => vi.waitFor(() => { if (!check()) throw new Error(`Waited for ${what}; ${JSON.stringify({ status: game.status, error: "error" in game && game.error })}`); }, { timeout: 5000, interval: 5 });
+const until = (check: () => boolean, what: string) => vi.waitFor(() => { if (!check()) throw new Error(`Waited for ${what}; ${JSON.stringify({ ...game, room: undefined })}`); }, { timeout: 3000, interval: 5 });
 
 beforeEach(async () => {
   const box = fakeBrowser();
@@ -109,8 +111,13 @@ beforeEach(async () => {
   const React = await import("react");
   const { createRoot } = await import("react-dom/client");
   const { useOnlineGame } = await import("./useOnlineGame.js");
-  root = createRoot(box as unknown as HTMLElement);
-  root.render(React.createElement(() => ((game = useOnlineGame()), null)));
+  const Page = () => ((game = useOnlineGame()), null);
+  openPage = (strict = false) => {
+    game = { status: "outdated" }; // nothing of the page before
+    root = createRoot(box as unknown as HTMLElement);
+    root.render(strict ? React.createElement(React.StrictMode, null, React.createElement(Page)) : React.createElement(Page));
+  };
+  openPage();
   await vi.waitFor(() => expect(game?.status === "lobby" && game.connected).toBe(true), { timeout: 5000 });
 });
 
@@ -181,4 +188,69 @@ it("a connection lost during the wait begins again at once when it is back", asy
   await until(() => store.get(code) !== undefined, "the game to be back");
   await until(() => playing().error === null, "the message to go");
   expect(copies).toBe(2);
+});
+
+/** The page is loaded again: nothing of it stays but the browser's storage. */
+async function refresh(strict = false) {
+  root.unmount();
+  dropLine(socket);
+  await until(() => !socket.connected, "the old page's connection to end");
+  openPage(strict);
+}
+const told = () => game.status === "lobby" && game.comingBack && game.error?.includes("server is busy") === true;
+
+it("after a refresh the player is told too, and the home page offers the seat at once when they stop waiting", async () => {
+  const code = await restartedWhilePlaying(1000);
+  await refresh();
+  await until(told, "the player to be told");
+  lobby().giveUpComingBack();
+  await until(() => lobby().resumable?.code === code && !lobby().comingBack, "the seat to be offered");
+  await until(() => lobby().connected, "the connection to be back");
+  const sent = copies;
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(copies).toBe(sent);
+  busy = 0;
+  await lobby().resume();
+  await until(() => game.status === "playing", "the game");
+  expect(store.get(code)!.away).toEqual([]);
+});
+
+it("who stops waiting just as the server takes the copy keeps the seat too", async () => {
+  const code = await restartedWhilePlaying(1000);
+  await refresh();
+  await until(told, "the player to be told");
+  busy = 0;
+  const sent = copies;
+  vi.advanceTimersByTime(COPY_AGAIN_MS);
+  for (let i = 0; i < 100 && copies === sent; i++) await Promise.resolve();
+  expect(copies).toBe(sent + 1);
+  lobby().giveUpComingBack();
+  await until(() => lobby().connected && lobby().resumable?.code === code, "the seat to be offered");
+  // The connection is free for something else.
+  expect(await socket.emitWithAck("room:watch", { code: "ZZZZ" })).toMatchObject({ ok: false, error: { code: "not-found" } });
+  await lobby().resume();
+  await until(() => game.status === "playing", "the game");
+});
+
+it("when the server stays busy to the end, the home page offers the seat", async () => {
+  const code = await restartedWhilePlaying(1000);
+  await refresh();
+  await until(told, "the player to be told");
+  for (let i = 0; i < COPY_TRIES && lobby().comingBack; i++) await vi.advanceTimersByTimeAsync(COPY_AGAIN_MS);
+  await until(() => lobby().resumable?.code === code, "the seat to be offered");
+  expect(lobby().problem).not.toBeNull();
+});
+
+it("React running the page's effects twice doesn't cost the seat", async () => {
+  await lobby().create("Ana", 2, "private");
+  await until(() => game.status === "waiting", "the room");
+  const { code } = waiting().room;
+  root.unmount();
+  dropLine(socket);
+  await new Promise<void>((done) => socket.once("connect", done));
+  openPage(true);
+  await until(() => game.status === "waiting", "the room again");
+  await new Promise((done) => setTimeout(done, 50));
+  expect(game).toMatchObject({ status: "waiting", room: { code } });
+  expect(asked).toHaveLength(1);
 });
