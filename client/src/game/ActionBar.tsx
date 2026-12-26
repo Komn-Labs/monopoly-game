@@ -37,6 +37,8 @@ interface ActionBarProps {
    * (GameScreen). A line says what to do only while the player owes.
    */
   phone?: boolean;
+  /** The player uses a finger (a tablet too): no key is named, and nothing says "click" (13.6). */
+  touch?: boolean;
 }
 
 /**
@@ -63,6 +65,7 @@ export function ActionBar({
   waiting = null,
   offline = false,
   phone = false,
+  touch = false,
 }: ActionBarProps) {
   const watching = waiting !== null;
   const shortcut = busy || dialogOpen || watching || offline ? null : shortcutAction(state, available);
@@ -183,7 +186,7 @@ export function ActionBar({
           role={nudge > 0 ? "alert" : undefined}
           aria-live={nudge > 0 ? undefined : "polite"}
         >
-          {nextStep(state)}
+          {nextStep(state, phone ? "phone" : touch ? "touch" : "mouse")}
         </p>
       )}
     </div>

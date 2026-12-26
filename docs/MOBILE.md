@@ -52,9 +52,9 @@ screen) and `themes/city/phone.css`.
   some were checked on a small phone (360 × 640) or sideways. The trade window
   has two columns, and the build, sell and mortgage icons explain themselves
   only when the mouse points at them.
-- **Tablets:** an upright iPad (768 × 1024) gets the *phone* layout today,
-  because `PHONE_LAYOUT` looks only at the shape of the screen; a sideways
-  iPad gets the computer layout with things that need a mouse.
+- **Tablets:** an upright iPad (768 × 1024) got the *phone* layout, because
+  `PHONE_LAYOUT` looked only at the shape of the screen; a sideways iPad got
+  the computer layout with things that need a mouse. *Fixed in 13.6.*
 - **Coming back:** the page reconnects by itself only when the server closed
   the connection (`afterDisconnect` in `game/problems.ts`); after a phone
   wakes up, the events it missed play one by one, slowly.
@@ -125,6 +125,14 @@ Files: `screens/InviteScreen.tsx`, `InviteLink.tsx`, `LobbyPage.tsx`,
 Check: `check:browser --phone` gets an online part: one page makes a room,
 a second phone page joins it by the invite link, they start and play.
 
+**Done (26 December 2026):** the waiting room and the invite page. Every button is 44 × 44 px
+or more; the waiting room scrolls (up and down only) on a phone too short for it, with Start
+fixed at the foot; "connection lost" no longer covers the top bar or runs into a neighbour; the
+invite page keeps the name box and Join the room on the screen with the keyboard up, also sideways;
+the invite button opens the share sheet (`game/shareInvite.ts`) where there is one. The browser
+check's online part is `scripts/check-phone-online.ts`: two phones, the invite link, the keyboard,
+the share sheet, the tap sizes at the three sizes, a game played to the end of its time.
+
 **13.2 Windows in a game on a phone.** (#172) Every window and card fits a small
 phone and works with a thumb: the property card (buy, auction, build, sell,
 mortgage: what the icons explain on hover, a tap explains on a phone), the
@@ -135,6 +143,23 @@ bankruptcy and the question windows, jail choices and the menu. The phone's
 Back button closes the top window or sheet. Files: `dialogs/`,
 `panels/`, `themes/city/phone.css`. Check: the browser check on a phone
 also makes and answers a trade and raises money when owing.
+
+**Done (26 December 2026):** 13.2, the windows. Everything in a window or sheet is 44 × 44 px or more
+(the Income Tax and Buy cards, the auction's bids, the card's actions, the trade windows, the sheets);
+the trade builder is two tabs; Back closes the top window or sheet; a game on a phone held sideways
+draws its board again (`justify-items: stretch` in `themes/city/phone.css`: before, it was 0 px wide).
+`scripts/check-phone-windows.ts` opens each window from a game made for it
+(`scripts/phoneScenarios.ts`) and uses them.
+Back closes windows on a computer too (the browser's Back button): the same loss of place, the same
+fix. It keeps one entry in the history per open window; a reload drops the page's old marks, and the
+address changes `goTo` makes (route.ts) keep what the entry holds and are not taken for a Back.
+
+**Done (26 December 2026):** 13.4, coming back. See ROADMAP.md 13.4 for what it does; the browser check
+(`scripts/check-phone-online.ts`) leaves a phone away three ways. 13.3 waits for the owner's 11.8, as its issue says.
+
+**Done (26 December 2026):** 13.5, gestures and board zoom: see ROADMAP.md 13.5; the check is
+`scripts/check-phone-gestures.ts`. A tap on a tile still opens its card; the long press is for a finger that is
+already looking around a zoomed board.
 
 **13.3 Home, setup, results and message pages on a phone.** (#173) The home page
 (make a room, join by code, the public room list), the setup screen for a game
@@ -180,8 +205,9 @@ rule, not only the shape); an upright tablet gets a taller version (the board
 on top, the panels under it, or what fits best in the screenshots); with a
 touch screen (`pointer: coarse`) buttons are large, tooltips open on a tap,
 and the dice can be tapped as on a phone. Both themes work. Files:
-`game/usePhoneLayout.ts`, `styles.css`, `themes/city/city.css`. Check:
-`check:browser --tablet` in both orientations and both themes.
+`game/usePhoneLayout.ts`, `themes/city/tablet.css`, `panels/TapTips.tsx`. Check:
+`check:browser --tablet` in both orientations. *Built 26 December 2026;
+not tried on a real tablet yet.*
 
 **13.7 Lighter on data and battery.** (#177) **Measure first**, on a mid-range
 Android phone (or Chrome's phone emulation with slow 4G and a slower

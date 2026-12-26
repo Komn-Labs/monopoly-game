@@ -3,6 +3,7 @@ import type { GameState, PlayerId } from "@game/shared";
 import { useLook } from "../themes/ThemeRoot.js";
 import { formatMoney } from "../game/format.js";
 import { playSound } from "../game/sound.js";
+import { useTouchScreen, usePhoneLayout } from "../game/usePhoneLayout.js";
 import { auctionStatus, cannotBid, defaultBidder, nextBidder, quickBids } from "./auctionInfo.js";
 import { CardPlayer } from "./CardCorner.js";
 import { PlaceCard } from "./PlaceCard.js";
@@ -22,6 +23,8 @@ interface AuctionDialogProps {
 
 /** The last seconds of an auction are heard. */
 const TICKS = 3;
+/** The card's foot on a phone, in card units: two rows of 44 px, the one saying whose bid it is and Pass, and the three bids (13.2). */
+const PHONE_FOOT = 196;
 
 /** Whole seconds left of `ms`, counting down from the moment `round` changes. */
 function useSecondsLeft(round: string, ms: number): number {
@@ -68,6 +71,9 @@ export function AuctionDialog({ state, me = null, busy, countdownMs, onBid }: Au
   }, [highBid]);
 
   const look = useLook();
+  const narrow = usePhoneLayout();
+  // Fingers need the taller foot on a tablet too (13.6).
+  const phone = useTouchScreen() || narrow;
   if (!status) return null;
   const { tile, minimum } = status;
 
@@ -107,7 +113,7 @@ export function AuctionDialog({ state, me = null, busy, countdownMs, onBid }: Au
           titleId="auction-title"
           currentRow={null}
           mortgaged={false}
-          footHeight={112}
+          footHeight={phone ? PHONE_FOOT : 112}
           top={
             <>
               <CardPlayer look={look} player={leader}>

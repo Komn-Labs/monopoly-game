@@ -24,6 +24,8 @@ interface OwnEvents {
   connect: () => void;
   /** The connection was lost. */
   disconnect: () => void;
+  /** The server answered after the page asked whether it was still there (`wake`): what it sent before is here. */
+  awake: () => void;
   /** A try failed; `OLD_VERSION` as its message: the page must reload, and the tries stop. */
   connect_error: (problem: Error) => void;
 }
@@ -54,6 +56,8 @@ export interface ConnectionOptions {
   giveUpMs?: number;
   /** A connection with no sign of the server for this long is lost. */
   silentMs?: number;
+  /** After the page comes back, the wait for the server's answer to a question before the connection is given up. */
+  probeMs?: number;
 }
 
 export class Connection {
@@ -68,10 +72,19 @@ export class Connection {
   private tries = 0;
   private retry: ReturnType<typeof setTimeout> | undefined;
   private watch: ReturnType<typeof setInterval> | undefined;
+  private probing: ReturnType<typeof setTimeout> | undefined;
+  /** A question to the server (`wake`) is waiting for any answer. */
+  private asking = false;
+  /** When anything last came from the server (by the clock, as a hidden page's timers run late). */
+  private heardAt = 0;
+  /** How many things have come from the server: a question's answer is any of them. */
+  private heard = 0;
+  /** When the socket now trying or open was made. */
+  private openedAt = 0;
   private readonly options: Required<ConnectionOptions>;
 
   constructor(options: ConnectionOptions) {
-    this.options = { retryMs: 1000, longestRetryMs: 5000, giveUpMs: 20_000, silentMs: SILENT_MS, ...options };
+    this.options = { retryMs: 1000, longestRetryMs: 5000, giveUpMs: 20_000, silentMs: SILENT_MS, probeMs: 3000, ...options };
   }
 
   on<E extends keyof Events>(event: E, listener: Events[E]): void {
@@ -110,6 +123,28 @@ export class Connection {
     this.open();
   }
 
+  /**
+   * The page is shown again, or the network is back (a phone woken, an app switched back to): get the
+   * connection working now instead of when the silence is noticed, up to a minute later. With no socket
+   * or one still trying it tries at once; a connection that looks fine is asked a question, and given up
+   * (so that the next try comes at once) if the server doesn't answer within `probeMs`.
+   */
+  wake(): void {
+    if (!this.connected) {
+      // The page says it is back in several ways at once (visibility, pageshow, online): one try is enough for a moment.
+      if (this.socket && Date.now() - this.openedAt < 1000) return;
+      return this.connect();
+    }
+    if (this.probing !== undefined) return;
+    const heard = this.heard;
+    this.emit("ping");
+    this.probing = setTimeout(() => {
+      this.probing = undefined;
+      if (this.connected && this.heard === heard) this.over("The server didn't answer after the page came back", true);
+    }, this.options.probeMs);
+    this.asking = true;
+  }
+
   /** The device lost its network: the socket may not say so for a long time. */
   networkLost(): void {
     if (this.socket) this.over("The network was lost");
@@ -140,6 +175,9 @@ export class Connection {
   private stop(): void {
     clearTimeout(this.retry);
     clearInterval(this.watch);
+    clearTimeout(this.probing);
+    this.probing = undefined;
+    this.asking = false;
     const old = this.socket;
     this.socket = null;
     old?.close();
@@ -149,16 +187,21 @@ export class Connection {
     this.stop();
     const socket = this.options.open();
     this.socket = socket;
-    let heardAt = Date.now();
+    this.heardAt = Date.now();
+    this.openedAt = Date.now();
     // By the clock, as a hidden page's timers run late: a page back from sleep finds the silence at once.
     const { giveUpMs, silentMs } = this.options;
     this.watch = setInterval(() => {
-      if (Date.now() - heardAt >= (this.connected ? silentMs : giveUpMs)) this.over("The server didn't answer");
+      if (Date.now() - this.heardAt >= (this.connected ? silentMs : giveUpMs)) this.over("The server didn't answer");
     }, Math.min(giveUpMs, silentMs) / 5);
     socket.addEventListener("message", ({ data }) => {
       if (this.socket !== socket) return;
-      heardAt = Date.now();
-      if (data === PING) socket.send(PONG);
+      this.heardAt = Date.now();
+      this.heard++;
+      if (data === PING) {
+        socket.send(PONG);
+        this.answered();
+      }
       else if (data === WELCOME) this.welcomed();
       else if (typeof data === "string") this.read(data);
     });
@@ -169,6 +212,15 @@ export class Connection {
         this.say("connect_error", new Error(OLD_VERSION));
       } else this.over("The connection was closed");
     });
+  }
+
+  /** The server has answered the question of `wake`: it is there, and has said what it had to say. */
+  private answered(): void {
+    if (!this.asking || !this.connected) return;
+    this.asking = false;
+    clearTimeout(this.probing);
+    this.probing = undefined;
+    this.say("awake");
   }
 
   private welcomed(): void {
@@ -184,17 +236,23 @@ export class Connection {
   private read(text: string): void {
     const frame = decodeFrame(text);
     if (!frame) return console.error("The server sent something that isn't a message");
-    if ("event" in frame) return this.say(frame.event, ...frame.args);
+    if ("event" in frame) {
+      this.say(frame.event, ...frame.args);
+      // The server's answer to the page's question: everything it sent before it has been taken in.
+      if (frame.event === "pong") this.answered();
+      return;
+    }
     this.answers.get(frame.answerTo)?.resolve(frame.reply as never);
     this.answers.delete(frame.answerTo);
   }
 
   /** The socket ended, or a try failed: try again in a while. */
-  private over(why: string): void {
+  private over(why: string, again = false): void {
     this.stop();
     const { retryMs, longestRetryMs } = this.options;
-    // Not all pages at the same moment, after a restart.
-    const wait = Math.min(longestRetryMs, retryMs * 2 ** this.tries++) * (0.5 + Math.random());
+    // Not all pages at the same moment, after a restart; at once when the page has just come back.
+    if (again) this.tries = 0;
+    const wait = again ? 0 : Math.min(longestRetryMs, retryMs * 2 ** this.tries++) * (0.5 + Math.random());
     this.retry = setTimeout(() => this.open(), wait);
     if (this.connected) this.drop();
     else this.say("connect_error", new Error(why));
