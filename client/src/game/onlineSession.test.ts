@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, applyMove, startOnlineGame, type GameSoFar, type GameStart, type Move } from "@game/shared";
+import { DEFAULT_SETTINGS, applyMove, startOnlineGame, type GameSoFar, type GameStart, type Move, type Rejoined, type Reply } from "@game/shared";
 import {
   SESSION_KEY,
   clearSession,
   loadSession,
   replay,
+  COPY_TRIES,
   restoreAfter,
   saveSession,
+  sendCopy,
   type Session,
   type SessionStorage,
 } from "./onlineSession.js";
@@ -91,6 +93,32 @@ describe("after the server refuses the token", () => {
     expect(restoreAfter("not-found", session())).toBe(false);
     expect(restoreAfter("not-in-room", session())).toBe(false);
     expect(restoreAfter("too-many-guesses", session({ start, moves }))).toBe(false);
+  });
+});
+
+describe("sending this tab's copy of the game", () => {
+  const refused = (code: "too-fast" | "bad-copy"): Reply<Rejoined> => ({ ok: false, error: { code, message: code } });
+  const taken = { ok: true } as Reply<Rejoined>;
+  /** Sends it with these answers, one for each try; how often it was sent and waited. */
+  async function sending(answers: Reply<Rejoined>[], wanted = () => true) {
+    let sent = 0;
+    let waited = 0;
+    const reply = await sendCopy(async () => answers[Math.min(sent++, answers.length - 1)]!, wanted, async () => void waited++);
+    return { reply, sent, waited };
+  }
+
+  it("waits and sends it again while the server is busy with others' copies, so nobody loses their seat", async () => {
+    expect(await sending([refused("too-fast"), refused("too-fast"), taken])).toEqual({ reply: taken, sent: 3, waited: 2 });
+  });
+
+  it("takes any other answer as it is, and doesn't try for ever", async () => {
+    expect(await sending([taken])).toEqual({ reply: taken, sent: 1, waited: 0 });
+    expect(await sending([refused("bad-copy")])).toEqual({ reply: refused("bad-copy"), sent: 1, waited: 0 });
+    expect(await sending([refused("too-fast")])).toMatchObject({ reply: refused("too-fast"), sent: COPY_TRIES });
+  });
+
+  it("stops when the player left meanwhile, or the connection went", async () => {
+    expect(await sending([refused("too-fast"), taken], () => false)).toEqual({ reply: null, sent: 1, waited: 1 });
   });
 });
 

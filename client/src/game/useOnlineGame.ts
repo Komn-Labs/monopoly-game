@@ -48,7 +48,7 @@ import { HOME, goTo, parseRoute, roomPath } from "../route.js";
 import { retryNow, socket } from "../socket.js";
 import { IN_APP } from "../nativeApp/inApp.js";
 import { seatStorage } from "../nativeApp/seatStorage.js";
-import { clearSession, loadSession, replay, restoreAfter, saveSession, type Session, type SessionStorage } from "./onlineSession.js";
+import { clearSession, loadSession, replay, restoreAfter, saveSession, sendCopy, type Session, type SessionStorage } from "./onlineSession.js";
 import { SeatLocks, browserLocks, forgetSeat, keepForLater, keptSeats } from "./seatKeeper.js";
 import type { ChatSafety, ChatView, Connections, GamePlaying } from "./gamePlaying.js";
 import { loadBlocked, saveBlocked, strangers, withBlocked, withoutBlocked } from "./blocked.js";
@@ -348,7 +348,11 @@ export function useOnlineGame(): OnlineGame {
         moves: saved.game?.moves.length ?? 0,
       });
       if (!reply.ok && saved.game && restoreAfter(reply.error.code, saved)) {
-        reply = await socket.emitWithAck("room:restore", { ...saved, game: saved.game });
+        const copy = { ...saved, game: saved.game };
+        const stillOurs = () => socket.connected && (sessionRef.current ?? (store && loadSession(store)))?.token === saved.token;
+        const answer = await sendCopy(() => socket.emitWithAck("room:restore", copy), stillOurs);
+        if (!answer) return;
+        reply = answer;
       }
       if (!reply.ok) {
         const { code, message } = reply.error;

@@ -9,7 +9,7 @@
  * tab's seat is offered again by `seatKeeper.ts`.) Pure apart from the
  * storage it is given, so it can be tested without a page.
  */
-import { startOnlineGame, type ErrorCode, type GameSoFar, type PlayerId, type Room } from "@game/shared";
+import { startOnlineGame, type ErrorCode, type GameSoFar, type PlayerId, type Rejoined, type Reply, type Room } from "@game/shared";
 import { addToLog, logEntry, startingLog, type LogEntry } from "./log.js";
 import { receiveMove, type Truth } from "./onlineMoves.js";
 
@@ -73,6 +73,28 @@ export function loadSession(storage: SessionStorage): Session | null {
  */
 export const restoreAfter = (refused: ErrorCode, session: Session): boolean =>
   session.game !== null && (refused === "not-found" || refused === "not-in-room");
+
+/** The server takes so many copies at a time from one address (a school after a restart), and from one connection one every ten seconds. */
+export const COPY_AGAIN_MS = 10_000;
+export const COPY_TRIES = 12;
+
+/**
+ * Sends this tab's copy of the game, and again a little later for as long as the
+ * server is too busy with others' to take it: giving up would cost the player
+ * their seat. Null: no longer wanted (`wanted`), as they left or the connection went.
+ */
+export async function sendCopy(
+  send: () => Promise<Reply<Rejoined>>,
+  wanted: () => boolean,
+  wait: () => Promise<void> = () => new Promise((done) => setTimeout(done, COPY_AGAIN_MS)),
+): Promise<Reply<Rejoined> | null> {
+  for (let tries = 1; ; tries++) {
+    const reply = await send();
+    if (reply.ok || reply.error.code !== "too-fast" || tries === COPY_TRIES) return reply;
+    await wait();
+    if (!wanted()) return null;
+  }
+}
 
 /** A game worked out from its start and moves: the truth, and the log of everything that happened. */
 export interface Replayed {

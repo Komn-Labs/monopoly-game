@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Addresses, WRONG_CODES, sourceOf } from "./addresses.js";
+import { LIMITS } from "./limits.js";
 import { RoomError } from "./rooms.js";
 
 describe("where a connection comes from", () => {
@@ -75,6 +76,20 @@ describe("wrong room codes from one address", () => {
     for (const why of ["not-in-room", "not-found"] as const) {
       expect(reason(() => addresses.comeBack("here", () => { throw new RoomError(why, why); }))).toBe("too-many-guesses");
     }
+  });
+});
+
+describe("big messages from one address", () => {
+  it("a whole class can send its copies of the game at once; copies of the largest size are few", () => {
+    let now = 0;
+    const addresses = new Addresses(() => now);
+    for (let i = 0; i < 30; i++) expect(addresses.mayRead("school", 160_000)).toBe(true);
+    const largest = LIMITS["room:restore"]!.maxChars;
+    const read = () => Array.from({ length: 50 }, () => addresses.mayRead("here", largest)).filter(Boolean).length;
+    expect(read()).toBe(3);
+    now = 10_000; // when a page tries again (COPY_AGAIN_MS in the client's onlineSession.ts)
+    expect(read()).toBe(1);
+    expect(addresses.mayRead("elsewhere", largest)).toBe(true);
   });
 });
 

@@ -48,8 +48,8 @@ export function encodeAnswer(id: number, reply: unknown): string {
 export function decodeFrame(text: string): Frame | null {
   let value: unknown;
   try {
-    // Reading piece by piece is slow, and only a recording needs it.
-    value = CARRY_SOUND.has(eventIn(text) ?? "") ? JSON.parse(text, readBinary) : JSON.parse(text);
+    value = JSON.parse(text);
+    if (CARRY_SOUND.has(eventIn(text) ?? "")) value = withSound(value);
   } catch {
     return null; // not JSON, nested too deep, or not base64
   }
@@ -70,6 +70,12 @@ export function eventIn(text: string): string | null {
   return /^\["([a-z]+(?::[a-zA-Z]+)?)",/.exec(text.slice(0, 40))?.[1] ?? null;
 }
 
+/** The number the sender wants its answer under, without reading the message; undefined if it wants none. */
+export function idIn(text: string): number | undefined {
+  const id = Number(/,(\d{1,16})\]$/.exec(text.slice(-20))?.[1] ?? NaN);
+  return Number.isSafeInteger(id) ? id : undefined;
+}
+
 const BINARY = "$bin";
 
 const bytesOf = (value: unknown): Uint8Array | null => {
@@ -86,10 +92,25 @@ function writeWithSound(value: unknown): string {
   });
 }
 
-function readBinary(_key: string, item: unknown): unknown {
-  if (typeof item !== "object" || item === null || Array.isArray(item)) return item;
-  const text = (item as Record<string, unknown>)[BINARY];
-  return typeof text === "string" && Object.keys(item).length === 1 ? fromBase64(text) : item;
+/** Puts the recordings in place, in the value itself. JSON.parse can do this too, but takes twenty times as long over many small things. */
+function withSound(item: unknown): unknown {
+  if (typeof item !== "object" || item === null) return item;
+  if (Array.isArray(item)) {
+    for (let i = 0; i < item.length; i++) item[i] = withSound(item[i]);
+    return item;
+  }
+  const record = item as Record<string, unknown>;
+  const keys = Object.keys(record);
+  const text = record[BINARY];
+  if (keys.length === 1 && typeof text === "string") return fromBase64(text);
+  for (const key of keys) {
+    const inside = record[key];
+    // Only what can hold a recording is written back: "__proto__" may be a name here, and setting it would do more than that.
+    if (typeof inside !== "object" || inside === null) continue;
+    const read = withSound(inside);
+    if (read !== inside) Object.defineProperty(record, key, { value: read, writable: true, enumerable: true, configurable: true });
+  }
+  return record;
 }
 
 // By hand, as shared/ has no browser or Node functions (`btoa`, `Buffer`).

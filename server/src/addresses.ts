@@ -39,6 +39,14 @@ export const MAX_ROOMS_AN_ADDRESS = 20;
 /** Reports of players from one address: this many at once, then one a minute. One connection has less (`LIMITS`). */
 export const REPORTS: Rate = { burst: 5, perSecond: 1 / 60 };
 
+/**
+ * How much text one address may send in big messages (`BIG` in limits.ts), in
+ * characters. Reading one stops every game for as long as it takes, up to half a
+ * second for a made-up copy of 2 million. A copy of a long game (1,000 moves) is
+ * about 160,000: after a restart a whole school can come back at once.
+ */
+export const BIG_TEXT: Rate = { burst: 6_000_000, perSecond: 200_000 };
+
 /** What each address has done lately. */
 export class Addresses {
   private readonly buckets: Buckets;
@@ -83,6 +91,11 @@ export class Addresses {
       if (error instanceof RoomError && error.reason === "not-found") this.buckets.take(`code ${source}`, WRONG_CODES);
       throw error;
     }
+  }
+
+  /** Counts a big message; false: there were too many, and it must not be read. */
+  mayRead(source: string, chars: number): boolean {
+    return this.buckets.take(`big ${source}`, BIG_TEXT, chars);
   }
 
   /** Counts a report, and refuses it when there were too many. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeFrame, encodeAnswer, encodeMessage, eventIn } from "./wire.js";
+import { decodeFrame, encodeAnswer, encodeMessage, eventIn, idIn } from "./wire.js";
 
 const bytes = (...values: number[]) => new Uint8Array(values);
 /** The bytes a message's first argument carries once read. */
@@ -57,6 +57,37 @@ describe("messages on the wire", () => {
     expect(eventIn(encodeMessage("room:addBot", [], 3))).toBe("room:addBot");
     expect(eventIn(encodeMessage("ping", []))).toBe("ping");
     for (const other of [encodeAnswer(1, {}), "", "x", ' ["ping",[]]', '["pi\\u006eg",[]]', `["${"a".repeat(60)}",[]]`]) expect(eventIn(other)).toBeNull();
+  });
+
+  it("say which number their answer goes under before they are read", () => {
+    expect(idIn(encodeMessage("room:addBot", [], 3))).toBe(3);
+    expect(idIn(encodeMessage("chat:send", [{ text: "x".repeat(1_000) }], 9_007_199_254_740_991))).toBe(9_007_199_254_740_991);
+    for (const none of [encodeMessage("ping", []), '["ping",[1,5]]', '["ping",[],"5"]', '["ping",[],-1]', '["ping",[],1.5]', '["ping",[],99999999999999999]', ""]) {
+      expect(idIn(none)).toBeUndefined();
+    }
+  });
+
+  it("a recording is found wherever it is, and everything around it stays as JSON.parse reads it", () => {
+    const sound = '{"$bin":"AAEC"}';
+    const text = `["chat:voice",[{"a":[1,${sound},{"b":${sound}}],"$bin":5,"__proto__":{"c":${sound}},"d":null,"e":{"$bin":"AAEC","f":1}},${sound}],1]`;
+    const { args } = decodeFrame(text) as unknown as { args: [Record<string, unknown>, unknown] };
+    const bytes = new Uint8Array([0, 1, 2]).buffer;
+    const expected = JSON.parse(text, (_key, item) => (item?.$bin === "AAEC" && Object.keys(item).length === 1 ? bytes : item));
+    expect(args).toEqual(expected[1]);
+    expect(Object.keys(args[0])).toEqual(["a", "$bin", "__proto__", "d", "e"]);
+    expect(Object.getPrototypeOf(args[0])).toBe(Object.prototype);
+  });
+
+  it("a made-up recording of many small things takes no longer to read than other text", () => {
+    const frame = (event: string) => `["${event}",[[${"{},".repeat(89_000)}{}]],1]`;
+    const timeOf = (text: string) => {
+      const started = Date.now();
+      for (let i = 0; i < 10; i++) decodeFrame(text);
+      return Date.now() - started;
+    };
+    timeOf(frame("chat:voice")); // warms up
+    // With JSON.parse's own way of changing what it reads, it took about twenty times as long.
+    expect(timeOf(frame("chat:voice"))).toBeLessThan(8 * timeOf(frame("room:restore")));
   });
 
   it.each([

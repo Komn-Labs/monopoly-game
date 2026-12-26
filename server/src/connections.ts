@@ -29,14 +29,15 @@ import {
   type IceServer,
   type Reply,
   type ReportReason,
+  type ErrorCode,
   type ReplyTo,
 } from "@game/shared";
 import { Addresses } from "./addresses.js";
 import { Calls, checkSignal } from "./calls.js";
 import { TurnClock, type ClockTimes } from "./clock.js";
-import type { GameSocket, Hub } from "./hub.js";
+import type { GameSocket, Hub, Refusal } from "./hub.js";
 import { GuessLimit, RoomError, type RoomStore } from "./rooms.js";
-import { RateLimiter, measure } from "./limits.js";
+import { BIG, RateLimiter, measure, type Verdict } from "./limits.js";
 import type { Relay } from "./relay.js";
 import { SentReports, type SendReport } from "./reports.js";
 import { checkVoice } from "./voice.js";
@@ -293,21 +294,24 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     const limiter = new RateLimiter();
     // Every incoming message passes the size and rate checks first; a refused one does nothing.
     if (options.rateLimits !== false) {
-      socket.screen((event, args) => {
-        const { chars, binary } = measure(args);
-        // Only a voice message is binary.
-        const verdict = binary && event !== "chat:voice" ? "too-big" : limiter.check(event, chars);
-        if (verdict === "ok") return true;
-        const ack = args.at(-1);
-        if (typeof ack === "function") {
-          (ack as ReplyTo)(
-            verdict === "too-fast"
-              ? { ok: false, error: { code: "too-fast", message: "You are sending too fast; wait a moment" } }
-              : { ok: false, error: { code: "bad-message", message: "That message is too big or isn't in the right form" } },
-          );
-        }
-        if (verdict === "abusive") socket.disconnect();
-        return false;
+      const refusalFor = (verdict: Verdict): Refusal | null => {
+        if (verdict === "ok") return null;
+        const [code, message]: [ErrorCode, string] =
+          verdict === "too-fast" ? ["too-fast", "You are sending too fast; wait a moment"] : ["bad-message", "That message is too big or isn't in the right form"];
+        return { answer: { ok: false, error: { code, message } }, end: verdict === "abusive" };
+      };
+      socket.screen({
+        unread: (event, length, tooLong) => {
+          if (tooLong) return refusalFor(limiter.refuse("too-big"));
+          const verdict = limiter.speed(event);
+          if (verdict !== "ok" || length <= BIG || addresses.mayRead(socket.source, length)) return refusalFor(verdict);
+          return refusalFor(limiter.refuse("too-fast"));
+        },
+        read: (event, args) => {
+          const { chars, binary } = measure(args);
+          // Only a voice message is binary.
+          return refusalFor(binary && event !== "chat:voice" ? limiter.refuse("too-big") : limiter.size(event, chars));
+        },
       });
     }
     /** The seat this connection holds; refuses a request that needs one. */

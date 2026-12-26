@@ -4,7 +4,7 @@
  * on (SPEC.md Part 2, C). The main check: all browsers have the same game
  * after every move, and a move the rules refuse changes nothing anywhere.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   DEFAULT_SETTINGS,
   MOVE_RANDOM_LIMIT,
@@ -19,6 +19,8 @@ import {
   OLD_VERSION,
   actionRejection,
   applyMove,
+  encodeMessage,
+  eventIn,
   availableActions,
   nextFloat,
   seedRng,
@@ -373,6 +375,29 @@ describe("limits that a new connection doesn't reset", () => {
     await more.socket.emitWithAck("room:leave");
     await eves[0]!.socket.emitWithAck("room:leave");
     expect((await create(more)).ok).toBe(true);
+  });
+
+  it("big messages: refused ones are never read, on however many connections they come", async () => {
+    server.stop();
+    await startServer(undefined, { rateLimits: true });
+    const big = "x".repeat(1_990_000);
+    const parse = vi.spyOn(JSON, "parse");
+    onTestFinished(() => void parse.mockRestore());
+    const codes: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const eve = await openBrowser(undefined, HERE);
+      for (let j = 0; j < 5; j++) {
+        const reply = await eve.socket.emitWithAck("room:restore", big as never);
+        codes.push(reply.ok ? "ok" : reply.error.code);
+      }
+      eve.socket.disconnect();
+    }
+    // Three of the largest fit what an address may send at once; each was read, and is no copy of a game.
+    expect(codes.filter((code) => code === "bad-message")).toHaveLength(3);
+    expect(codes.filter((code) => code === "too-fast")).toHaveLength(47);
+    expect(parse.mock.calls.filter(([text]) => text.length > 1_000_000)).toHaveLength(3);
+    const other = await openBrowser(undefined, ELSEWHERE);
+    expect(await other.socket.emitWithAck("room:restore", big as never)).toMatchObject({ ok: false, error: { code: "bad-message" } });
   });
 
   it("rooms opened again from a copy count too, so copies of old games can't fill the server", async () => {
@@ -1686,6 +1711,16 @@ describe("safety: messages of the wrong shape, size or speed", () => {
     await until(() => ben!.chat.length === 5, "the five messages that were allowed");
     // Ben has his own count: a connection never uses up another's.
     expect(await ben!.socket.emitWithAck("chat:send", { text: "hi" })).toEqual({ ok: true });
+  });
+
+  it("every message the server answers can be told by its first letters, or it would never be read", () => {
+    const socket = new Hub().open({ send: () => {}, close: () => {} }, DEV_VERSION);
+    const names: string[] = [];
+    socket.on = (event) => void names.push(event);
+    const hub = { admit: () => {}, onConnection: (connected: (one: typeof socket) => void) => connected(socket), to: () => socket, members: () => [] };
+    handleConnections(hub as unknown as Hub, new RoomStore());
+    expect(names.length).toBeGreaterThan(20);
+    for (const name of names) expect(eventIn(encodeMessage(name, []))).toBe(name);
   });
 
   it("refuses a message that is too big for its kind", async () => {

@@ -570,7 +570,7 @@ could bring back a game with made-up moves. Only `npm run dev` runs without it.
 | --- | --- | --- |
 | Time running | 13,000 GB-s a day | One object awake all day uses about 11,060 |
 | Requests | 100,000 a day | Connections and messages to the server. Cloudflare counts 20 messages as one when billing; whether the free limit does isn't said |
-| Memory | 128 MB for the object | Shared by all rooms, so at most 100 are open (`MAX_ROOMS`), 20 of them opened from one internet address (`MAX_ROOMS_AN_ADDRESS`), and 16 MB of recordings kept (`MAX_KEPT_SOUND_BYTES`). A room takes about 0.5 MB after 2,000 moves in Node; **not measured** on Cloudflare |
+| Memory | 128 MB for the object | Shared by all rooms, so at most 100 are open (`MAX_ROOMS`), 20 of them opened from one internet address (`MAX_ROOMS_AN_ADDRESS`), and 16 MB of recordings kept (`MAX_KEPT_SOUND_BYTES`). Reading a message can take a hundred times its size for a moment and holds up every game, so one refused for its name, length or speed isn't read, and one address may send 6 million characters of big messages at once, then 200,000 a second (`BIG_TEXT`). A room takes about 0.5 MB after 2,000 moves in Node; **not measured** on Cloudflare |
 | Rows written | 100,000 a day | **Past this the server can't start until the next day**, so saving stops at 80,000 (`MAX_ROWS_A_DAY`); games then go on without it. A move, a message or a change to a room is one row (measured), so about 80 games of 900 moves |
 | Storage | 5 GB | All saved rooms are read into memory at every start, so at most 15 MB is saved, 2 MB a room (`MAX_SAVED`): rooms that don't fit in memory would stop every start. Full, it loads in Node with 100 MB |
 | Builds | 3,000 minutes a month | |

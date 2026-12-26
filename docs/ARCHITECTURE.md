@@ -516,8 +516,10 @@ WebSockets when live (`server/src/worker.ts`), memory in the tests
 (`server/src/testing/lines.ts`).
 
 **Limits** count two ways. Each connection has its own (`server/src/limits.ts`), which reconnecting renews;
-wrong room codes, open rooms and reports count for an internet address over all its connections
-(`server/src/addresses.ts`), which it doesn't.
+wrong room codes, open rooms, reports and big messages count for an internet address over all its
+connections (`server/src/addresses.ts`), which it doesn't. A message's name and length are checked
+before it is read (`GameSocket.receive`), as reading a big one holds up every game: a refused one costs
+nothing. A copy of a game refused as too fast is sent again a little later (`sendCopy`).
 
 **Rooms are saved** (9.7). `RoomStore` works from memory; each method that changes a
 room saves it through `SavedRooms` (`server/src/saving.ts`) before it returns, so
