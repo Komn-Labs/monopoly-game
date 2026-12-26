@@ -679,8 +679,9 @@ export function useOnlineGame(): OnlineGame {
   const sendForBot = useCallback(async (action: GameAction, botId: PlayerId) => {
     if (!socket.connected || pendingRef.current) return;
     const reply = await socket.emitWithAck("game:move", { action, as: botId });
-    // Refused because the runner changed in the meantime: the new runner plays on, so this is no one's problem.
-    if (!reply.ok && reply.error.code !== "not-allowed") console.error(`A bot's move was refused: ${reply.error.message}`);
+    // Refused because the runner changed in the meantime (the new one plays on), or the game did (a bid a
+    // moment after the auction closed; the bot thinks again on the new game): no one's problem.
+    if (!reply.ok && !["not-allowed", "against-rules"].includes(reply.error.code)) console.error(`A bot's move was refused: ${reply.error.message}`);
   }, []);
   const botReading = useCallback((botId: PlayerId, offerId: number | null) => {
     if (socket.connected) socket.emit("offer:looking", { offerId, as: botId });

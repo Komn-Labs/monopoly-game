@@ -3,6 +3,7 @@ import type { GameAction, Move } from "@game/shared";
 import { RoomError, RoomStore, type RoomStoreOptions, type Seated } from "./rooms.js";
 import { COUNT_EVERY, MAX_SAVED_ROOM, MOVES_A_ROW, SavedRooms } from "./saving.js";
 import { Signer } from "./signing.js";
+import { playMoves } from "./testing/moves.js";
 import { MemoryStorage } from "./testing/storage.js";
 
 const HOUR = 3_600_000;
@@ -57,7 +58,7 @@ function playing(store: RoomStore, moves: number): { code: string; seats: Seated
   const { code } = ana.room;
   const seats = [ana, store.join(code, "Ben"), store.join(code, "Cy")];
   store.start(code, ana.seat.id);
-  for (let i = 0; i < moves; i++) store.move(code, seats[i % 3]!.seat.id, ROLL);
+  playMoves(store, code, moves);
   return { code, seats };
 }
 
@@ -113,12 +114,12 @@ describe("a restart of the server", () => {
     const store = start();
     const { code, seats } = playing(store, MOVES_A_ROW * 2 + 5);
     const rows = storage.rows;
-    store.move(code, seats[0]!.seat.id, ROLL);
+    playMoves(store, code, 1);
     expect(storage.rows).toBe(rows + 1);
     const again = start();
     expect(again.game(code)).toEqual(store.game(code));
     // And goes on from there.
-    again.move(code, seats[1]!.seat.id, ROLL);
+    playMoves(again, code, 1);
     expect(start().game(code)).toEqual(again.game(code));
   });
 
@@ -198,12 +199,12 @@ describe("when saving isn't possible", () => {
     const store = start();
     const { code, seats } = playing(store, 3);
     storage.broken = true;
-    for (let i = 0; i < MOVES_A_ROW * 2; i++) store.move(code, seats[0]!.seat.id, ROLL);
+    playMoves(store, code, MOVES_A_ROW * 2);
     store.chat(code, seats[0]!.seat.id, "hello?");
     expect(problems).toHaveBeenCalledOnce();
     expect(start().game(code)!.moves).toHaveLength(3);
     storage.broken = false;
-    store.move(code, seats[0]!.seat.id, ROLL);
+    playMoves(store, code, 1);
     expect(start().game(code)).toEqual(store.game(code));
   });
 
@@ -236,7 +237,7 @@ describe("when saving isn't possible", () => {
     const store = start({ signer });
     const { code, seats } = playing(store, 3);
     storage.broken = true;
-    const added: Move[] = [1, 2].map(() => store.move(code, seats[0]!.seat.id, ROLL));
+    const added: Move[] = playMoves(store, code, 2);
     storage.broken = false;
     const again = start({ signer });
     const [ana, ben] = seats;
@@ -284,7 +285,7 @@ describe("the day's allowance of rows", () => {
         store = start({ maxRows });
         store.restore({ room: seats[0]!.room, seatId: seats[0]!.seat.id, token: seats[0]!.token, game });
       }
-      store.move(code, seats[0]!.seat.id, ROLL);
+      playMoves(store, code, 1);
     }
     expect(storage.rows).toBeLessThan(maxRows + 10);
     expect(storage.rows).toBeGreaterThan(maxRows - COUNT_EVERY * 6);
@@ -294,7 +295,7 @@ describe("the day's allowance of rows", () => {
     expect(storage.rows).toBe(rows);
 
     vi.advanceTimersByTime(12 * HOUR);
-    store.move(code, seats[0]!.seat.id, ROLL);
+    playMoves(store, code, 1);
     expect(start({ maxRows }).game(code)).toEqual(store.game(code));
   });
 
@@ -312,7 +313,7 @@ describe("the space for saved rooms", () => {
     const store = start();
     const { code, seats } = playing(store, 0);
     const junk = "x".repeat(5000);
-    const side = { cash: 1, tiles: [3], jailCards: 0 };
+    const side = { cash: 1, tiles: [], jailCards: 0 };
     const offer = { type: "offerTrade", to: seats[1]!.seat.id, give: side, get: side } as const;
     store.move(code, seats[0]!.seat.id, { ...offer, give: { ...side, junk }, junk });
     expect(store.game(code)!.moves[0]!.action).toEqual(offer);
@@ -325,7 +326,7 @@ describe("the space for saved rooms", () => {
     const other = store.create("Di", 2, "public").room.code;
     const full = playing(store, MOVES_A_ROW * 3);
     const used = () => [...storage.texts].filter(([key]) => key !== "rows").reduce((all, [, text]) => all + text.length, 0);
-    for (let i = 0; i < 300; i++) store.move(full.code, full.seats[0]!.seat.id, ROLL);
+    playMoves(store, full.code, 300);
     expect(used()).toBeLessThanOrEqual(30_000);
     expect(used()).toBeGreaterThan(20_000);
     expect(store.game(full.code)!.moves).toHaveLength(600);
@@ -335,7 +336,7 @@ describe("the space for saved rooms", () => {
     const before = used();
     const { moves } = again.game(full.code)!;
     expect(moves.length).toBeLessThan(600);
-    for (let i = 0; i < 200; i++) again.move(full.code, full.seats[0]!.seat.id, ROLL);
+    playMoves(again, full.code, 200);
     expect(used()).toBeLessThanOrEqual(30_000);
     expect(used()).toBeGreaterThanOrEqual(before);
     again.close(full.code);
