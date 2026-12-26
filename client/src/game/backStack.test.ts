@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { BackStack, type HistoryLike } from "./backStack.js";
 
 /** A browser history in memory: pushState adds an entry, back() moves down one and says popstate later. */
-function browser() {
-  const entries: unknown[] = [null];
+function browser(first: unknown = null) {
+  const entries: unknown[] = [first];
   let at = 0;
   const waiting: Array<() => void> = [];
   const history: HistoryLike = {
@@ -15,6 +15,9 @@ function browser() {
       entries.push(state);
       at++;
     },
+    replaceState(state) {
+      entries[at] = state;
+    },
     back() {
       if (at === 0) return;
       at--;
@@ -22,7 +25,7 @@ function browser() {
     },
   };
   const timers: Array<() => void> = [];
-  const stack = new BackStack(history, (run) => (timers.push(run), timers.length as unknown as ReturnType<typeof setTimeout>), (t) => void (timers[(t as unknown as number) - 1] = () => {}));
+  const stack = new BackStack(history, (run) => (timers.push(run), timers.length as unknown as ReturnType<typeof setTimeout>), (t) => void (timers[(t as unknown as number) - 1] = () => {}), () => startedAt);
   return {
     stack,
     /** The user presses the phone's Back. */
@@ -38,6 +41,9 @@ function browser() {
     depth: () => at,
   };
 }
+
+/** The time the stack's ids start from; a test sets it to be a page later. */
+let startedAt = 1000;
 
 describe("BackStack", () => {
   it("Back closes the open window and leaves the page where it was", () => {
@@ -118,5 +124,35 @@ describe("BackStack", () => {
     b.pressBack();
     b.settle();
     expect(b.depth()).toBe(0);
+  });
+
+  it("a window's entry left over from before a reload is not taken for a window of this page", () => {
+    startedAt = 1000;
+    const before = browser();
+    before.stack.enter(() => {}); // an earlier page opened a window, then was reloaded
+    const left = { spinitWindow: 1001 };
+    startedAt = 1000; // the new page starts its ids from the same time (a reload within a millisecond)
+    const b = browser(left);
+    // The new page strips the stale mark from the entry it starts on...
+    let closed = 0;
+    b.stack.enter(() => closed++);
+    // ...so the first Back closes the new window instead of being wasted on the old entry.
+    b.pressBack();
+    expect(closed).toBe(1);
+    expect(b.depth()).toBe(0);
+  });
+
+  it("ids of a later page are all above an earlier page's", () => {
+    startedAt = 5000;
+    const early = browser();
+    const entry = early.stack.enter(() => {});
+    startedAt = 6000;
+    const late = browser({ spinitWindow: 5001 });
+    let closed = 0;
+    late.stack.enter(() => closed++);
+    late.pressBack();
+    expect(closed).toBe(1);
+    expect(entry).toBeDefined();
+    startedAt = 1000;
   });
 });

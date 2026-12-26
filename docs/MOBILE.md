@@ -150,6 +150,9 @@ the trade builder is two tabs; Back closes the top window or sheet; a game on a 
 draws its board again (`justify-items: stretch` in `themes/city/phone.css`: before, it was 0 px wide).
 `scripts/check-phone-windows.ts` opens each window from a game made for it
 (`scripts/phoneScenarios.ts`) and uses them.
+Back closes windows on a computer too (the browser's Back button): the same loss of place, the same
+fix. It keeps one entry in the history per open window; a reload drops the page's old marks, and the
+address changes `goTo` makes (route.ts) keep what the entry holds and are not taken for a Back.
 
 **13.3 Home, setup, results and message pages on a phone.** (#173) The home page
 (make a room, join by code, the public room list), the setup screen for a game

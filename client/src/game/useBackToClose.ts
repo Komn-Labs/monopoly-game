@@ -7,7 +7,8 @@ let stack: BackStack | null = null;
 function backStack(): BackStack {
   if (!stack) {
     stack = new BackStack(window.history);
-    window.addEventListener("popstate", () => stack!.popped());
+    // Only the browser's own: `goTo` (route.ts) says "popstate" itself to tell the page its address changed.
+    window.addEventListener("popstate", (event) => event.isTrusted && stack!.popped());
   }
   return stack;
 }

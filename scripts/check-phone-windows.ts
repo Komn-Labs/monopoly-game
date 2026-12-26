@@ -69,10 +69,18 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
   };
   const history = async (page: Devtools) => ((await page.send("Page.getNavigationHistory")).currentIndex as number) ?? 0;
 
-  async function check(name: ScenarioName, what: string, steps: (page: Devtools) => Promise<void>, sizes?: readonly SizeName[]) {
+  /**
+   * Opens `name`'s game, does `steps`, makes sure the window it is about is really open (`expect`: a selector
+   * the page must hold, so a game that never reached its window can't pass), and looks at it at every size.
+   */
+  async function check(name: ScenarioName, what: string, expect: string, steps: (page: Devtools) => Promise<void>, sizes?: readonly SizeName[]) {
     const page = await open(name);
     try {
       await steps(page);
+      if (!(await there(page, expect))) {
+        problem(`${what}: the window never opened (nothing matches ${expect})`);
+        return;
+      }
       await auditSizes(page, what, "phone", problem, sizes);
     } finally {
       page.close();
@@ -81,34 +89,34 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
 
   try {
     // ---- Every window, as a thumb meets it ----
-    await check("buy", "The Buy window", async () => {});
-    await check("auction", "The auction window", async () => {});
-    await check("tax", "The Income Tax window", async () => {});
-    await check("card", "A drawn card", async (page) => {
+    await check("buy", "The Buy window", ".dialog--card .place-card--foot", async () => {});
+    await check("auction", "The auction window", ".dialog--card .card-bids", async () => {});
+    await check("tax", "The Income Tax window", ".dialog--card .tax-card", async () => {});
+    await check("card", "A drawn card", ".dialog-backdrop .place-card--drawn", async (page) => {
       await page.evaluate(press(".dice--tap, .roll-button--tap"));
       await waitFor("the drawn card", () => there(page, ".dialog-backdrop .place-card--drawn"), 15_000);
     });
-    await check("jail", "The jail choices", async () => {});
-    await check("manage", "The Properties sheet", async (page) => void (await needs(page, "Properties", ".phone-bar button", "Properties")));
-    await check("manage", "A property's card", async (page) => {
+    await check("jail", "The jail choices", ".action-bar .roll-button, .action-bar .secondary-button", async () => {});
+    await check("manage", "The Properties sheet", ".sheet", async (page) => void (await needs(page, "Properties", ".phone-bar button", "Properties")));
+    await check("manage", "A property's card", ".dialog-backdrop .place-card .card-action", async (page) => {
       await needs(page, "Properties", ".phone-bar button", "Properties");
       await needs(page, "a property", ".sheet button", "Amber Hill");
       await waitFor("the property card", () => there(page, ".dialog-backdrop .place-card"));
     });
-    await check("manage", "The menu", async (page) => void (await needs(page, "the menu", ".phone-top button[aria-label=Menu]")));
-    await check("trade", "The Trade sheet", async (page) => void (await needs(page, "Trade", ".phone-bar button", "Trade")));
-    await check("trade", "The trade window", async (page) => {
+    await check("manage", "The menu", ".sheet", async (page) => void (await needs(page, "the menu", ".phone-top button[aria-label=Menu]")));
+    await check("trade", "The Trade sheet", ".sheet", async (page) => void (await needs(page, "Trade", ".phone-bar button", "Trade")));
+    await check("trade", "The trade window", ".deal .deal__tab", async (page) => {
       await needs(page, "Trade", ".phone-bar button", "Trade");
       await needs(page, "Ben", ".sheet button", "Ben");
       await waitFor("the trade window", () => there(page, ".deal"));
       await needs(page, "the You receive tab", ".deal__tab", "You receive");
     });
-    await check("offer", "An offer to answer", async (page) => {
+    await check("offer", "An offer to answer", ".deal .deal__button--gold", async (page) => {
       await needs(page, "Trade", ".phone-bar button", "Trade");
       await needs(page, "Open", ".sheet button", "Open");
       await waitFor("the offer window", () => there(page, ".deal"));
     });
-    await check("broke", "The bankruptcy question", async (page) => {
+    await check("broke", "The bankruptcy question", ".question", async (page) => {
       await needs(page, "the menu", ".phone-top button[aria-label=Menu]");
       await needs(page, "Declare bankruptcy", ".bankrupt-link");
       await waitFor("the question", () => there(page, ".question"));
@@ -227,6 +235,21 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
         await needs(page, "Close", ".sheet__close");
         await sleep(500);
         if ((await history(page)) !== start) problem("A sheet closed with its X leaves an entry behind in the history");
+        // The Android app closes a window with Escape: the entry goes then too.
+        await needs(page, "Properties", ".phone-bar button", "Properties");
+        await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+        await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+        await sleep(500);
+        if (await there(page, ".sheet")) problem("Escape doesn't close the sheet");
+        if ((await history(page)) !== start) problem("A sheet closed with Escape leaves an entry behind in the history");
+        // The page reloaded with a sheet open: its old entry must not eat the next Back.
+        await needs(page, "Properties", ".phone-bar button", "Properties");
+        await page.send("Page.reload");
+        await waitFor("the game after the reload", () => there(page, ".phone-player"), 20_000);
+        await sleep(600);
+        await needs(page, "Properties", ".phone-bar button", "Properties");
+        await back();
+        if (await there(page, ".sheet")) problem("After a reload the first Back doesn't close the next sheet (an old entry took it)");
         log("  phone windows: Back closes the top sheet or card, and a closed one leaves nothing behind");
       } finally {
         page.close();

@@ -112,9 +112,11 @@ export function TradeTileLine({ look, tileIndex, mortgaged, completes, children 
 }
 
 /** One side of the trade, under its green heading. */
-export function TradeHalf({ title, color, children }: { title: string; color: string; children: ReactNode }) {
+export function TradeHalf({ title, color, side, children }: { title: string; color: string; side?: DealSide; children: ReactNode }) {
+  // With tabs (on a phone) the half is the tab's panel, named by it.
+  const panel = side ? ({ role: "tabpanel", id: `deal-panel-${side}`, "aria-labelledby": `deal-tab-${side}` } as const) : { "aria-label": title };
   return (
-    <section className="deal__half" aria-label={title} style={{ "--player-color": color } as CSSProperties}>
+    <section className="deal__half" {...panel} style={{ "--player-color": color } as CSSProperties}>
       <h3 className="deal__band">{title}</h3>
       {children}
     </section>
@@ -142,7 +144,25 @@ export const sideCount = (side: { cash: number; tiles: readonly number[]; jailCa
  */
 export function DealTabs({ active, onPick, give, get }: { active: DealSide; onPick: (side: DealSide) => void; give: number; get: number }) {
   const tab = (side: DealSide, title: string, count: number) => (
-    <button type="button" role="tab" id={`deal-tab-${side}`} aria-selected={active === side} className="deal__tab" onClick={() => onPick(side)}>
+    <button
+      type="button"
+      role="tab"
+      id={`deal-tab-${side}`}
+      aria-selected={active === side}
+      aria-controls={`deal-panel-${side}`}
+      // One tab stop, and the arrow keys move between the two, as tabs do.
+      tabIndex={active === side ? 0 : -1}
+      className="deal__tab"
+      onClick={() => onPick(side)}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          const other: DealSide = side === "give" ? "get" : "give";
+          onPick(other);
+          document.getElementById(`deal-tab-${other}`)?.focus();
+        }
+      }}
+    >
       {title}
       {count > 0 && (
         <span className="deal__count" aria-label={`${count} ${count === 1 ? "thing" : "things"}`}>

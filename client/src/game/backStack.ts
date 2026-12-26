@@ -11,6 +11,7 @@
 export interface HistoryLike {
   state: unknown;
   pushState(state: unknown, title: string): void;
+  replaceState(state: unknown, title: string): void;
   back(): void;
 }
 
@@ -31,7 +32,8 @@ const idOf = (state: unknown): number | null =>
 
 export class BackStack {
   private open: Entry[] = [];
-  private lastId = 0;
+  /** Ids start from the time, so an entry that an earlier page (before a reload) left in the history can't pass for one of this page's. */
+  private lastId: number;
   /** `back()` calls made by this class whose `popstate` is still to come: they close nothing. */
   private ours = 0;
 
@@ -39,7 +41,12 @@ export class BackStack {
     private readonly history: HistoryLike,
     private readonly later: (run: () => void) => ReturnType<typeof setTimeout> = (run) => setTimeout(run, 0),
     private readonly cancel: (timer: ReturnType<typeof setTimeout>) => void = (timer) => clearTimeout(timer),
-  ) {}
+    now: () => number = () => Date.now(),
+  ) {
+    this.lastId = now();
+    // The page was reloaded with a window open: its entry is still here, but its window is not.
+    if (idOf(history.state) !== null) history.replaceState(null, "");
+  }
 
   /** A window opens: it can now be closed with Back. Returns its handle for `leave`. */
   enter(close: () => void): Entry {

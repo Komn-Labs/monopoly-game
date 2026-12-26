@@ -55,7 +55,8 @@ export function parseRoute(pathname: string, search: string): Route {
  */
 export function goTo(path: string, { replace = false }: { replace?: boolean } = {}): void {
   if (path === window.location.pathname + window.location.search) return;
-  if (replace) window.history.replaceState(null, "", path);
+  // Keeps what the entry holds: a window open on it (game/backStack.ts) still finds its entry.
+  if (replace) window.history.replaceState(window.history.state, "", path);
   else window.history.pushState(null, "", path);
   // `pushState` and `replaceState` say nothing to the page: tell `useRoute`.
   window.dispatchEvent(new PopStateEvent("popstate"));
