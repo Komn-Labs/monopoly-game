@@ -78,6 +78,8 @@ export interface OnlineLobby {
   connected: boolean;
   /** Getting back into a game this tab was in (after a refresh): the lobby waits. */
   comingBack: boolean;
+  /** Stop waiting for that (`error` says why it takes so long): the home page then offers the seat again. */
+  giveUpComingBack: () => void;
   /** A seat of this browser whose tab was closed, still worth going back to (seatKeeper.ts); null: none. */
   resumable: ResumableSeat | null;
   /** Take the seat in `resumable` again in this tab. */
@@ -275,6 +277,7 @@ export function useOnlineGame(): OnlineGame {
   const pendingRef = useRef<Move[] | null>(null);
   /** The try at coming back that is going on (`comeBack`): one at a time, over as soon as the player leaves or the connection goes. */
   const backing = useRef<AbortController | null>(null);
+  const mounted = useRef(true);
   const stopComingBack = useCallback(() => {
     backing.current?.abort();
     backing.current = null;
@@ -421,6 +424,7 @@ export function useOnlineGame(): OnlineGame {
     const attempt = new AbortController();
     backing.current = attempt;
     pendingRef.current = [];
+    void seatLocks.current.hold(saved.room.code, saved.seatId);
     const lost = (why: string, keepSeat = false) => {
       const address = parseRoute(window.location.pathname, window.location.search);
       leaveRoom(lostSeatProblem(why, saved.room.code, address.page === "room" ? address.code : null), { forget: !keepSeat });
@@ -541,10 +545,15 @@ export function useOnlineGame(): OnlineGame {
     socket.on("room:updated", onRoom);
     socket.on("game:started", onStarted);
     socket.on("game:move", onMove);
+    mounted.current = true;
     setConnected(socket.connected);
     if (socket.connected) void comeBack();
     return () => {
-      stopComingBack();
+      // Not when this effect only runs again (React's StrictMode): the server may already be giving the seat back.
+      mounted.current = false;
+      queueMicrotask(() => {
+        if (!mounted.current) stopComingBack();
+      });
       socket.off("connect", onConnect);
       socket.off("connect_error", onConnectError);
       socket.off("room:closed", onClosed);
@@ -584,7 +593,7 @@ export function useOnlineGame(): OnlineGame {
   // Look when the page opens, when the player comes back to it, and after leaving a room.
   const inRoom = room !== null;
   useEffect(() => {
-    if (inRoom) return;
+    if (inRoom || comingBack) return;
     void findResumable();
     const again = () => {
       if (document.visibilityState === "visible") void findResumable();
@@ -595,7 +604,7 @@ export function useOnlineGame(): OnlineGame {
       document.removeEventListener("visibilitychange", again);
       window.removeEventListener("focus", again);
     };
-  }, [inRoom, findResumable]);
+  }, [inRoom, comingBack, findResumable]);
 
   // The time a seat is kept counts from when the tab was last used, not from the last move.
   useEffect(() => {
@@ -635,6 +644,13 @@ export function useOnlineGame(): OnlineGame {
     setComingBack(true);
     if (socket.connected) void comeBack();
   }, [comeBack, findResumable]);
+
+  const giveUpComingBack = useCallback(() => {
+    leaveRoom(null, { forget: false });
+    // A copy may be on its way: with a new connection the server takes the player for away, not back.
+    socket.disconnect();
+    socket.connect();
+  }, [leaveRoom]);
 
   const forgetResumable = useCallback(() => {
     const session = offered.current;
@@ -845,7 +861,7 @@ export function useOnlineGame(): OnlineGame {
 
   if (outdated) return { status: "outdated" };
   if (!room || (!me && !watching)) {
-    return { status: "lobby", connected, comingBack, resumable, resume, forgetResumable, error, problem, server, dismissProblem, retry, create, join, watch };
+    return { status: "lobby", connected, comingBack, giveUpComingBack, resumable, resume, forgetResumable, error, problem, server, dismissProblem, retry, create, join, watch };
   }
   if (!truth || !view) return { status: "waiting", room, me, error, chooseColor, changeSettings, addBot, removeBot, start, leave, chat: chat! };
 

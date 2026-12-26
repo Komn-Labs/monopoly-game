@@ -310,10 +310,11 @@ Decided by the owner on 10 December 2026, except where marked **(proposed)**.
   over all connections from one internet address, as a new connection costs nothing:
   30 at once, then 10 a minute (`server/src/addresses.ts`). An IPv6 address counts
   by its /56, about what one home gets, and by its /48, which may do twice as much.
-  A player with their seat's token always gets back, so a stranger on the same
-  network can't cost them their seat, and coming back never counts as a wrong code,
-  even after a restart that lost the room. If the server is too busy to take a
-  page's copy of the game, the page tries again every ten seconds and says so. While someone uses up a network's
+  Coming back with the seat's token never counts as a wrong code, even after a
+  restart that lost the room, so a stranger on the same network can't cost anyone
+  their seat. If the server has no space for a page's copy of the game, the page
+  tries again every ten seconds for two minutes and says so; the player can go to
+  the home page meanwhile, which offers the seat again. While someone uses up a network's
   wrong codes, others on it can't join or watch by code: they wait, or use another
   network.
 - **Nobody can join after the host starts the game.**
