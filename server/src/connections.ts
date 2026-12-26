@@ -426,6 +426,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         const { code, token } = request;
         const moves = typeof request.moves === "number" ? request.moves : 0;
         const rejoined = guesses.check(() => addresses.comeBack(socket.source, () => store.rejoin(code, token, moves)));
+        addresses.back(socket.source, rejoined.room.code);
         sitDown(rejoined.room.code, rejoined.seatId);
         socket.to(rejoined.room.code).emit("room:updated", rejoined.room);
         scheduleFill(rejoined.room.code);
@@ -451,6 +452,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         const { rejoined, added, opened } = restored;
         const { code } = rejoined.room;
         if (opened) addresses.opened(socket.source, code);
+        else addresses.back(socket.source, code);
         // The others back before this browser missed these moves: they get them in order.
         for (const move of added) hub.to(code).emit("game:move", move);
         sitDown(code, rejoined.seatId);

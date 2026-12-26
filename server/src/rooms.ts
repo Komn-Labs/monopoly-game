@@ -432,11 +432,12 @@ export class RoomStore {
     if (room && !room.started && this.reopened.has(code) && this.tokens.get(code)!.get(seatId) === token) {
       this.close(code);
       room = undefined;
-    }
-    if (!room) {
-      // A signed copy of an old game can be sent again and again: no more rooms than fit in memory.
+    } else if (!room) {
+      // A signed copy of an old game can be sent again and again: no more rooms than fit in memory. (Above, one takes another's place.)
       this.checkSpace();
       mayOpen();
+    }
+    if (!room) {
       const restored: Room = {
         code,
         visibility: saved.visibility,

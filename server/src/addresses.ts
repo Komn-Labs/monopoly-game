@@ -4,31 +4,46 @@
  * may do (limits.ts) holds nobody back who opens another.
  *
  * An internet address is personal data (SPEC.md Part 2, C5): it is scrambled at
- * once with a key made anew at each start, kept in memory only for as long as a
- * limit needs it, and never saved, logged or sent. Many players can share one
+ * once with a key made anew at each start, kept in memory only, until the server
+ * restarts at the latest, and never saved, logged or sent. Many players can share one
  * (a home, a school, a mobile network), so these limits are roomy.
  */
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { Buckets, type Rate } from "./limits.js";
 import { RoomError } from "./rooms.js";
 
-/** The first half of an IPv6 address, the part a provider gives a customer: the rest they can choose at will. */
-function network(address: string): string {
-  if (!address.includes(":") || address.includes(".")) return address.slice(address.lastIndexOf(":") + 1); // IPv4, also inside IPv6
+/**
+ * The parts of an address to count by, the widest first. An IPv6 customer can
+ * use as many addresses as they like: a home gets a /56 or less, but some get a
+ * /48, which on a mobile network can hold thousands of phones. So both count,
+ * and the wide one may do more (`WIDE`).
+ */
+function networks(address: string): string[] {
+  if (!address.includes(":") || address.includes(".")) return [address.slice(address.lastIndexOf(":") + 1)]; // IPv4, also inside IPv6
   const [head = "", tail] = address.toLowerCase().split("::");
   const parts = head === "" ? [] : head.split(":");
   const after = tail ? tail.split(":") : [];
   while (tail !== undefined && parts.length + after.length < 8) parts.push("0");
-  return [...parts, ...after].slice(0, 4).map((part) => part.replace(/^0+(?=.)/, "")).join(":");
+  const [a, b, c, d] = [...parts, ...after].map((part) => parseInt(part, 16));
+  return [`${a}:${b}:${c}`, `${a}:${b}:${c}:${(d ?? 0) >> 8}`];
 }
 
 // Made when first needed: Cloudflare gives no random values while a program loads.
 let key: Buffer | undefined;
 
-/** A name for where a connection comes from: the same for the same address until the server restarts. Without an address (tests) each connection is its own. */
+/** A name for where a connection comes from: the same for the same network until the server restarts. Without an address (tests) each connection is its own. */
 export function sourceOf(address: string | null | undefined): string {
   key ??= randomBytes(32);
-  return address ? createHmac("sha256", key).update(network(address)).digest("base64url") : randomUUID();
+  return address ? networks(address).map((part) => createHmac("sha256", key!).update(part).digest("base64url")).join("/") : randomUUID();
+}
+
+/** A wide network may do this many times what one customer may. */
+export const WIDE = 2;
+
+/** The names a source's doings count for, and how many times the usual limit each may use. */
+export function countedFor(source: string): Array<{ name: string; times: number }> {
+  const slash = source.indexOf("/");
+  return slash < 0 ? [{ name: source, times: 1 }] : [{ name: source, times: 1 }, { name: source.slice(0, slash), times: WIDE }];
 }
 
 /** Wrong room codes from one address: this many at once, then ten a minute. One connection has less (`GuessLimit`). */
@@ -55,17 +70,18 @@ export class Addresses {
    * themselves away.
    */
   guess<T>(source: string, lookup: () => T): T {
-    if (!this.buckets.has(`code ${source}`, WRONG_CODES)) throw tooManyCodes();
+    if (!this.has("code", source, WRONG_CODES)) throw tooManyCodes();
     return this.counted(source, lookup);
   }
 
   /**
    * The same for a player coming back with their seat's token. Nobody can guess
    * one, so the right one is always let in: a stranger on the same mobile network
-   * who tries codes must not cost anyone their seat. Every other answer is the same.
+   * who tries codes must not cost anyone their seat. Every other answer is the same;
+   * a page with a copy of the game then sends that (`restoreAfter` in the client).
    */
   comeBack<T>(source: string, rejoin: () => T): T {
-    if (this.buckets.has(`code ${source}`, WRONG_CODES)) return this.counted(source, rejoin);
+    if (this.has("code", source, WRONG_CODES)) return this.counted(source, rejoin);
     try {
       return rejoin();
     } catch (error) {
@@ -77,14 +93,15 @@ export class Addresses {
     try {
       return lookup();
     } catch (error) {
-      if (error instanceof RoomError && error.reason === "not-found") this.buckets.take(`code ${source}`, WRONG_CODES);
+      if (error instanceof RoomError && error.reason === "not-found") this.take("code", source, WRONG_CODES);
       throw error;
     }
   }
 
   /** Refuses another room to an address that has too many open. */
   mayOpen(source: string): void {
-    if ([...this.openers.values()].filter((opener) => opener === source).length < this.maxRooms) return;
+    const opened = [...this.openers.values()].flatMap((opener) => countedFor(opener).map(({ name }) => name));
+    if (countedFor(source).every(({ name, times }) => opened.filter((one) => one === name).length < this.maxRooms * times)) return;
     throw new RoomError("server-busy", "Too many rooms are open from your network right now; please close one, or try again in a while");
   }
 
@@ -92,9 +109,23 @@ export class Addresses {
     this.openers.set(code, source);
   }
 
+  /** Someone is back in a room. After a restart nobody knows who opened it: it counts for whoever is back first. */
+  back(source: string, code: string): void {
+    if (!this.openers.has(code)) this.openers.set(code, source);
+  }
+
+  private has(what: string, source: string, rate: Rate): boolean {
+    return countedFor(source).every(({ name, times }) => this.buckets.has(`${what} ${name}`, timesOf(rate, times)));
+  }
+
+  private take(what: string, source: string, rate: Rate): void {
+    for (const { name, times } of countedFor(source)) this.buckets.take(`${what} ${name}`, timesOf(rate, times));
+  }
+
   closed(code: string): void {
     this.openers.delete(code);
   }
 }
 
+const timesOf = ({ burst, perSecond }: Rate, times: number): Rate => ({ burst: burst * times, perSecond: perSecond * times });
 const tooManyCodes = () => new RoomError("too-many-guesses", "Too many wrong room codes; please wait a minute and try again");

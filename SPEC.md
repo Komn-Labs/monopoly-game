@@ -308,9 +308,13 @@ Decided by the owner on 10 December 2026, except where marked **(proposed)**.
   and a limit per connection). **Built in 6.1b:** 6 letters (public rooms
   keep 4), and 10 wrong codes a minute per connection. **Since issue #243** also
   over all connections from one internet address, as a new connection costs nothing:
-  30 at once, then 10 a minute (`server/src/addresses.ts`). A player with their
-  seat's token always gets back, so a stranger on the same network can't cost them
-  their seat.
+  30 at once, then 10 a minute (`server/src/addresses.ts`). An IPv6 address counts
+  by its /56, about what one home gets, and by its /48, which may do twice as much.
+  A player with their seat's token always gets back, so a stranger on the same
+  network can't cost them their seat; if the server lost the room, their page sends
+  its copy of the game, which needs no code. While someone uses up a network's
+  wrong codes, others on it can't join or watch by code: they wait, or use another
+  network.
 - **Nobody can join after the host starts the game.**
 - **Watching:** anyone who can see a room (from the lobby, or with the link or
   code for a private room) can watch. Watchers only see the game and cannot
@@ -564,7 +568,7 @@ could bring back a game with made-up moves. Only `npm run dev` runs without it.
 | --- | --- | --- |
 | Time running | 13,000 GB-s a day | One object awake all day uses about 11,060 |
 | Requests | 100,000 a day | Connections and messages to the server. Cloudflare counts 20 messages as one when billing; whether the free limit does isn't said |
-| Memory | 128 MB for the object | Shared by all rooms, so at most 100 are open (`MAX_ROOMS`), 20 of them opened from one internet address (`MAX_ROOMS_AN_ADDRESS`), and 16 MB of recordings kept (`MAX_KEPT_SOUND_BYTES`). A room takes about 0.5 MB after 2,000 moves in Node; **not measured** on Cloudflare |
+| Memory | 128 MB for the object | Shared by all rooms, so at most 100 are open (`MAX_ROOMS`), 20 of them opened from one internet address (`MAX_ROOMS_AN_ADDRESS`; after a restart a room counts for whoever is back first). A player whose copy of a game finds no space tries again for two minutes, and then still finds the seat on the home page, and 16 MB of recordings kept (`MAX_KEPT_SOUND_BYTES`). A room takes about 0.5 MB after 2,000 moves in Node; **not measured** on Cloudflare |
 | Rows written | 100,000 a day | **Past this the server can't start until the next day**, so saving stops at 80,000 (`MAX_ROWS_A_DAY`); games then go on without it. A move, a message or a change to a room is one row (measured), so about 80 games of 900 moves |
 | Storage | 5 GB | All saved rooms are read into memory at every start, so at most 15 MB is saved, 2 MB a room (`MAX_SAVED`): rooms that don't fit in memory would stop every start. Full, it loads in Node with 100 MB |
 | Builds | 3,000 minutes a month | |

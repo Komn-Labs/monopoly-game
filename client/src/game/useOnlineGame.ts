@@ -49,7 +49,7 @@ import { HOME, goTo, parseRoute, roomPath } from "../route.js";
 import { retryNow, socket } from "../socket.js";
 import { IN_APP } from "../nativeApp/inApp.js";
 import { seatStorage } from "../nativeApp/seatStorage.js";
-import { clearSession, loadSession, missedMoves, replay, restoreAfter, saveSession, type Session, type SessionStorage } from "./onlineSession.js";
+import { busyNow, clearSession, loadSession, missedMoves, replay, restoreAfter, saveSession, sendCopy, type Session, type SessionStorage } from "./onlineSession.js";
 import { awaySummary, type AwaySummary, type MissedMove } from "./awaySummary.js";
 import { SeatLocks, browserLocks, forgetSeat, keepForLater, keptSeats } from "./seatKeeper.js";
 import { playSound } from "./sound.js";
@@ -294,7 +294,7 @@ export function useOnlineGame(): OnlineGame {
   const leaveRoom = useCallback(
     (why: string | null, { forget = true }: { forget?: boolean } = {}) => {
       // The seat this tab had: left, refused or closed, it is not offered again. (`forget: false`:
-      // another tab took it over and now keeps it.)
+      // another tab took it over and now keeps it, or the server couldn't take the player back just now.)
       const store = storage();
       const had = sessionRef.current ?? (store && loadSession(store));
       const later = kept();
@@ -413,9 +413,9 @@ export function useOnlineGame(): OnlineGame {
     if (!saved || backing.current) return;
     backing.current = true;
     pendingRef.current = [];
-    const lost = (why: string) => {
+    const lost = (why: string, keepSeat = false) => {
       const address = parseRoute(window.location.pathname, window.location.search);
-      leaveRoom(lostSeatProblem(why, saved.room.code, address.page === "room" ? address.code : null));
+      leaveRoom(lostSeatProblem(why, saved.room.code, address.page === "room" ? address.code : null), { forget: !keepSeat });
     };
     try {
       let reply: Reply<Rejoined> = await socket.emitWithAck("room:rejoin", {
@@ -424,7 +424,11 @@ export function useOnlineGame(): OnlineGame {
         moves: saved.game?.moves.length ?? 0,
       });
       if (!reply.ok && saved.game && restoreAfter(reply.error.code, saved)) {
-        reply = await socket.emitWithAck("room:restore", { ...saved, game: saved.game });
+        const copy = { ...saved, game: saved.game };
+        const stillOurs = () => socket.connected && (sessionRef.current ?? (store && loadSession(store)))?.token === saved.token;
+        const answer = await sendCopy(() => socket.emitWithAck("room:restore", copy), stillOurs);
+        if (!answer) return;
+        reply = answer;
       }
       if (!reply.ok) {
         const { code, message } = reply.error;
@@ -434,6 +438,8 @@ export function useOnlineGame(): OnlineGame {
             : code === "not-in-room"
               ? "Your seat was given up while you were away"
               : message,
+          // Not lost for good: the home page offers the seat again.
+          busyNow(code),
         );
         return;
       }
