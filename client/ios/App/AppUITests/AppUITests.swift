@@ -78,8 +78,8 @@ final class AppUITests: XCTestCase {
         swipeFromLeftEdge(to: 0.8)
         XCTAssertTrue(find("Waiting for 2 players").exists, "A swipe left the room")
 
+        let closed = Date() // before closing it: the server counts from the moment the connection drops
         app.terminate()
-        let closed = Date()
         app.launch()
         XCTAssertTrue(waitUntil(60) { self.shows("Waiting for 2 players") || self.shows("out of the room") }, "The app didn't come back")
         if shows("out of the room") {
