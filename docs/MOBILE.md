@@ -52,9 +52,9 @@ screen) and `themes/city/phone.css`.
   some were checked on a small phone (360 × 640) or sideways. The trade window
   has two columns, and the build, sell and mortgage icons explain themselves
   only when the mouse points at them.
-- **Tablets:** an upright iPad (768 × 1024) gets the *phone* layout today,
-  because `PHONE_LAYOUT` looks only at the shape of the screen; a sideways
-  iPad gets the computer layout with things that need a mouse.
+- **Tablets:** an upright iPad (768 × 1024) got the *phone* layout, because
+  `PHONE_LAYOUT` looked only at the shape of the screen; a sideways iPad got
+  the computer layout with things that need a mouse. *Fixed in 13.6.*
 - **Coming back:** the page reconnects by itself only when the server closed
   the connection (`afterDisconnect` in `game/problems.ts`); after a phone
   wakes up, the events it missed play one by one, slowly.
@@ -205,8 +205,9 @@ rule, not only the shape); an upright tablet gets a taller version (the board
 on top, the panels under it, or what fits best in the screenshots); with a
 touch screen (`pointer: coarse`) buttons are large, tooltips open on a tap,
 and the dice can be tapped as on a phone. Both themes work. Files:
-`game/usePhoneLayout.ts`, `styles.css`, `themes/city/city.css`. Check:
-`check:browser --tablet` in both orientations and both themes.
+`game/usePhoneLayout.ts`, `themes/city/tablet.css`, `panels/TapTips.tsx`. Check:
+`check:browser --tablet` in both orientations. *Built 26 December 2026;
+not tried on a real tablet yet.*
 
 **13.7 Lighter on data and battery.** (#177) **Measure first**, on a mid-range
 Android phone (or Chrome's phone emulation with slow 4G and a slower

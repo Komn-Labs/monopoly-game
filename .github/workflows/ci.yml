@@ -81,6 +81,8 @@ jobs:
       - run: npm run check:browser
       # On a phone held upright: its own layout, all on one screen, the dice tapped to roll (8.4).
       - run: npm run check:browser -- --phone --seconds 60
+      # On a tablet, upright then sideways: the computer layout made for a finger (13.6).
+      - run: npm run check:browser -- --tablet --seconds 50
       # One person against bots (12.5): no buttons on a bot's turn, the robot marks, bots carrying on after a reload.
       - run: npm run check:browser -- --bots --seconds 75
       - run: npm run check:browser -- --bots --phone --seconds 60

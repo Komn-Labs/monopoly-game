@@ -6,7 +6,7 @@ import { PictureCard } from "./PictureCard.js";
 import { PlaceCard } from "./PlaceCard.js";
 import { TaxCard } from "./TaxCard.js";
 import { useLook } from "../themes/ThemeRoot.js";
-import { usePhoneLayout } from "../game/usePhoneLayout.js";
+import { useTouchScreen, usePhoneLayout } from "../game/usePhoneLayout.js";
 import { useBackToClose } from "../game/useBackToClose.js";
 import { currentRentRow, tileExplanation, tileFacts } from "./tileInfo.js";
 
@@ -46,7 +46,9 @@ export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = f
   useBackToClose(close);
   const look = useLook();
   // On a phone the icons wear their names, so the card is taller at the foot.
-  const phone = usePhoneLayout();
+  const narrow = usePhoneLayout();
+  // Fingers need the taller foot on a tablet too (13.6).
+  const phone = useTouchScreen() || narrow;
   const tile = BOARD[tileIndex];
   if (!tile) return null;
   const titleId = "tile-details-title";

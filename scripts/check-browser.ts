@@ -24,6 +24,8 @@
  *   --theme <id>    the theme to play in (default: the first, Model city)
  *   --phone         play on a phone held upright (390 × 844, a touch screen): the
  *                   phone layout, always in Model city, with tap to roll and sheets (8.4)
+ *   --tablet        play on a tablet, upright (768 × 1024) and from halfway sideways (1180 × 820): the computer layout made
+ *                   for a finger; then every window, taps, and two tablets online (13.6: check-tablet.ts)
  *   --people <n>    with --bots: how many seats are people (default 1; with more, they share the screen)
  *   --bots          one person against bots: seats after the people are computer players. Also fails if
  *                   a bot's turn shows buttons, a bot has no robot mark, the bots don't play, or
@@ -38,6 +40,7 @@ import { DEFAULT_THEME, THEMES, amountOwed, isThemeId, type GameState } from "..
 import { checkState } from "../shared/src/testing/gameCheck.js";
 import { phoneOnline } from "./check-phone-online.js";
 import { gameEnd } from "./check-game-end.js";
+import { TABLET_LAYOUT, tablets } from "./check-tablet.js";
 import { phoneGestures } from "./check-phone-gestures.js";
 import { phoneWindows } from "./check-phone-windows.js";
 import { Devtools, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stopAll, waitFor } from "./browserTools.js";
@@ -49,6 +52,7 @@ const { values: options } = parseArgs({
     players: { type: "string", default: "3" },
     theme: { type: "string", default: DEFAULT_THEME },
     phone: { type: "boolean", default: false },
+    tablet: { type: "boolean", default: false },
     bots: { type: "boolean", default: false },
     people: { type: "string", default: "1" },
     keep: { type: "boolean", default: false },
@@ -191,9 +195,9 @@ async function main(): Promise<void> {
   await Promise.all(["Runtime", "Log", "Page", "Network"].map((domain) => page.send(`${domain}.enable`)));
   await page.send(
     "Emulation.setDeviceMetricsOverride",
-    options.phone ? { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } : { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false },
+    options.tablet ? { width: 768, height: 1024, deviceScaleFactor: 2, mobile: true } : options.phone ? { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } : { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false },
   );
-  if (options.phone) await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  if (options.phone || options.tablet) await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
 
   if (options.phone) await checkNotch();
 
@@ -244,7 +248,7 @@ async function main(): Promise<void> {
   await sleep(100);
   await page.evaluate(`document.querySelector(".setup__start").click()`);
   await waitFor("the game to start", async () => (await savedGame(page)) !== null);
-  log(`Playing for ${seconds} s in the ${options.theme} theme${options.phone ? " on a phone" : ""}…`);
+  log(`Playing for ${seconds} s in the ${options.theme} theme${options.tablet ? " on a tablet, upright" : options.phone ? " on a phone" : ""}…`);
   // A phone shows every game in Model city, whichever theme the game has.
   const onPage = options.phone ? "city" : options.theme;
   const checkTheme = async (when: string): Promise<void> => {
@@ -334,6 +338,7 @@ async function main(): Promise<void> {
         if (size.high > size.h + 1 || size.wide > size.w + 1) problem(`On the phone the page scrolls: it is ${size.wide} × ${size.high} on a ${size.w} × ${size.h} screen (turn ${state.turn.number})`);
         if (size.off.length > 0) problem(`On the phone ${size.off.join(", ")} ${size.off.length === 1 ? "is" : "are"} not wholly on the screen (turn ${state.turn.number})`);
       }
+      if (options.tablet) for (const wrong of await page.evaluate<string[]>(TABLET_LAYOUT)) problem(`On the tablet ${reloaded ? "sideways" : "upright"}, ${wrong} (turn ${state.turn.number})`);
       if (Date.now() - lastChange > 40000) {
         problem(`The game is stuck: nothing changed for 40 s (turn ${state.turn.number}, ${state.turn.stage.type}; last action "${did}")`);
         await page.screenshot("stuck");
@@ -345,6 +350,8 @@ async function main(): Promise<void> {
         // Bots move by themselves, so the page notes both moments itself: the saved game as it leaves, and as the game shows again.
         const { identifier } = await page.send("Page.addScriptToEvaluateOnNewDocument", { source: RELOADED_GAME });
         await page.evaluate(`addEventListener("pagehide", () => sessionStorage.setItem("check.before", localStorage.getItem(${JSON.stringify(SAVE_KEY)}) ?? ""))`);
+        // The tablet is turned as well: the same game, sideways.
+        if (options.tablet) await page.send("Emulation.setDeviceMetricsOverride", { width: 1180, height: 820, deviceScaleFactor: 2, mobile: true });
         await page.send("Page.reload");
         await waitFor("the page after a reload", () => page.evaluate<boolean>(`!!document.querySelector(".players, .phone-players") && sessionStorage.getItem("check.after") !== null`));
         await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
@@ -395,7 +402,10 @@ async function main(): Promise<void> {
   page.close();
 
   // The game above seldom has a winner: the results are looked at in one that does.
-  await gameEnd({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, screen: options.phone ? { width: 390, height: 844, mobile: true } : { width: 1280, height: 900, mobile: false }, problem, log });
+  await gameEnd({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, screen: options.tablet ? { width: 768, height: 1024, mobile: true } : options.phone ? { width: 390, height: 844, mobile: true } : { width: 1280, height: 900, mobile: false }, problem, log });
+
+  // Every window on a tablet, a finger's taps, and two tablets online (13.6).
+  if (options.tablet) await tablets({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, problem, log });
 
   // Every window of a game on a phone, looked at as a thumb needs and used (13.2).
   if (options.phone && !options.bots) {

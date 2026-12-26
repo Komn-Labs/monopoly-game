@@ -1,0 +1,233 @@
+/*
+ * Tablets (13.6): the computer layout, made for a finger. Two things, apart from each other:
+ *  - held upright (wider than a phone, taller than wide): the board on top, the panels under it;
+ *  - worked with a finger (`pointer: coarse`), however it is held: 44 px buttons, no key named, words under icons.
+ * A phone has its own layout (phone.css) and takes nothing from here but the tips.
+ */
+
+/* What a sheet asks for (phone.css) where no phone layout sets it: on a tablet or a computer. */
+:root {
+  --safe-top: 0px;
+  --safe-bottom: 0px;
+  --safe-x: 0px;
+  --top: 12px;
+}
+
+/* ---------- Upright: the board on top, the panels under it ---------- */
+
+@media (min-width: 701px) and (max-aspect-ratio: 9/10) {
+  :root[data-theme="city"] .app.game:not(.game--phone) {
+    box-sizing: border-box;
+    height: 100dvh;
+    min-height: 0;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    place-items: stretch;
+    gap: 12px;
+  }
+
+  /* As wide as the page, less what the panels need (never less than half the height). */
+  :root[data-theme="city"] .app.game:not(.game--phone) .board {
+    --w: min(100vw - 24px, max(100dvh - 348px, 50dvh));
+    justify-self: center;
+  }
+
+  :root[data-theme="city"] .app.game:not(.game--phone) .side {
+    width: auto;
+    height: auto;
+    min-height: 0;
+    gap: 8px;
+  }
+
+  /* The menu in one line: the name, then its buttons. */
+  :root[data-theme="city"] .app.game:not(.game--phone) .game-menu {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
+  }
+
+  :root[data-theme="city"] .app.game:not(.game--phone) .game-menu__buttons {
+    flex: 1;
+  }
+
+  :root[data-theme="city"] .app.game:not(.game--phone) .game-menu__why {
+    flex-basis: 100%;
+  }
+
+  /* The players on the left, their properties and the trades on the right; each scrolls by itself. */
+  :root[data-theme="city"] .app.game:not(.game--phone) .side__frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 10px 14px;
+  }
+
+  :root[data-theme="city"] .app.game:not(.game--phone) .side__frame > :first-child {
+    grid-row: 1 / -1;
+    max-height: none;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  :root[data-theme="city"] .app.game:not(.game--phone) .side__frame > :nth-child(2) {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* (45% of the column beside a board; here a percentage would be of its own row.) */
+  :root[data-theme="city"] .app.game:not(.game--phone) .offers {
+    max-height: 168px;
+    margin: 0;
+  }
+
+  /* Online the chat stands beside the panels, under the board. */
+  :root[data-theme="city"] .app.game--chat:not(.game--phone) {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  }
+
+  :root[data-theme="city"] .app.game--chat:not(.game--phone) .board {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  :root[data-theme="city"] .app.game--chat:not(.game--phone) .side {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  :root[data-theme="city"] .app.game--chat:not(.game--phone) .chat-column {
+    grid-column: 2;
+    grid-row: 2;
+    width: auto;
+    height: auto;
+    min-height: 0;
+  }
+
+  /* The chat's own heading is enough here. */
+  :root[data-theme="city"] .app.game--chat:not(.game--phone) .chat-column > .game-menu__title {
+    display: none;
+  }
+
+  /* Beside the chat there is one column: the players, then the rest, scrolling together. */
+  :root[data-theme="city"] .app.game--chat:not(.game--phone) .side__frame {
+    display: flex;
+    overflow-y: auto;
+  }
+
+  :root[data-theme="city"] .app.game--chat:not(.game--phone) .side__frame > * {
+    flex: none;
+    max-height: none;
+  }
+}
+
+/* ---------- The setup page sideways: a phone's, kept together in the middle instead of spread over the height ---------- */
+
+@media (min-aspect-ratio: 9/10) and (min-height: 541px) {
+  :root[data-theme="city"] .setup-phone {
+    align-items: center;
+  }
+
+  :root[data-theme="city"] .setup-phone .setup {
+    height: 100%;
+    max-height: 600px;
+  }
+}
+
+/* ---------- A finger instead of a mouse ---------- */
+
+@media (pointer: coarse) {
+  /* A game, not a page: no double-tap zoom, no pull to refresh. */
+  :root[data-theme="city"] .app.game {
+    touch-action: manipulation;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :root[data-theme="city"]:has(.app.game),
+  :root[data-theme="city"]:has(.app.game) body {
+    overscroll-behavior: none;
+  }
+
+  :root[data-theme="city"]:not([data-lobby]) .app:not(.game--phone, .setup-phone) :is(button, .link-button, select, input:not([type="checkbox"], [type="radio"])) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* The waiting room (a phone's sizes its own, room.css). */
+  .room:not(.room--phone) :is(.invite__copy, .room__leave, .room__chat-open, .stage__add-bot, .stage__remove) {
+    min-height: 44px;
+  }
+
+  .room:not(.room--phone) :is(.stage__add-bot, .stage__remove) {
+    margin-top: 8px;
+  }
+
+  .room:not(.room--phone) .stepper {
+    height: 46px;
+    border-radius: 23px;
+  }
+
+  .room:not(.room--phone) .stepper button {
+    width: 44px;
+  }
+
+  /* No key to press. */
+  :root[data-theme="city"] .game .shortcut {
+    display: none;
+  }
+
+  /* The dice roll at a tap: they are a button, and look pressed at once. */
+  :root[data-theme="city"] .game:not(.game--phone) .dice--tap {
+    cursor: pointer;
+  }
+
+  /* The card's icons wear their names, as on a phone; a tap says why one can't be used. */
+  :root[data-theme="city"] .game:not(.game--phone) .card-action {
+    flex-direction: column;
+    gap: 0;
+    height: auto;
+    align-self: center;
+  }
+
+  :root[data-theme="city"] .game:not(.game--phone) .card-action .city-icon {
+    width: calc(28 * var(--c));
+    height: calc(28 * var(--c));
+  }
+
+  :root[data-theme="city"] .game:not(.game--phone) .card-action__word {
+    display: block;
+    font-size: max(12px, 17 * var(--c));
+    line-height: 1.1;
+  }
+}
+
+/* ---------- A tooltip opened by a tap (panels/TapTips.tsx) ---------- */
+
+.tap-tip {
+  position: fixed;
+  z-index: 200;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 260px;
+  margin: 0;
+  padding: 9px 13px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  color: #f6ead8;
+  border: 1px solid #d9b25f;
+  border-radius: 10px;
+  background: #04201f;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.5);
+  transform: translate(-50%, calc(-100% - 8px));
+  pointer-events: none;
+}
+
+/* Near the top of the screen there is no room over it. */
+.tap-tip--under {
+  transform: translate(-50%, 52px);
+}
