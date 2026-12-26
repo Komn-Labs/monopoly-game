@@ -154,14 +154,16 @@ export async function tablets(ctx: TabletContext): Promise<void> {
       await results.evaluate(`localStorage.removeItem(${JSON.stringify(SAVED_GAME_KEY)})`);
       await shut(results);
       const setup = await open("The setup page", "tablet upright", "/");
-      await waitFor("the home page", () => setup.evaluate<boolean>(press(".front__corner", "Play on one screen")), 20_000);
+      await waitFor("the home page", () => setup.evaluate<boolean>(`document.querySelector(".home__play")?.disabled === false`), 20_000);
+      await auditSizes(setup, "The home page", "tablet upright", problem, TABLET_SIZES);
+      await setup.evaluate(press(".front__corner", "Play on one screen"));
       await waitFor("the setup page", () => there(setup, ".setup__start"));
       await setup.evaluate(press(".setup__piece"));
       await sleep(200);
       await auditSizes(setup, "The setup page", "tablet upright", problem, TABLET_SIZES);
       await shut(setup);
     }
-    log("  tablet: the windows, the results and the setup page fit, with 44 px buttons, upright and sideways");
+    log("  tablet: the windows, the results, the home and the setup page fit, with 44 px buttons, upright and sideways");
 
     // ---- A finger on the page: tips, then the dice ----
     {

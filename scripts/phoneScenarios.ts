@@ -102,11 +102,11 @@ export const SCENARIOS = {
     state.players[0]!.cash = 10;
     return wrap(play(withRolls(state, [1, 1]), "roll").state);
   },
-  /** A whole game, played to its winner by the game checker's players: a long graph, many properties, a long name. */
+  /** A whole game, played to its winner by the game checker's players: a long graph, many properties, two names as long as can be (one with nowhere to break). */
   finished: () => {
     const { state } = playGame(fullGamePlans("phone", 4)[1]!);
     state.players.forEach((player, i) => {
-      player.name = ["Ann", "Ben", "Maximilian Long Nm", "Dev", "Eve", "Fay"][i]!;
+      player.name = ["Ann", "WWWWWWWWWWWWWWWWWW", "Maximilian Long Nm", "Dev", "Eve", "Fay"][i]!;
       player.color = PLAYER_COLORS[i]!.value;
     });
     return wrap(state);

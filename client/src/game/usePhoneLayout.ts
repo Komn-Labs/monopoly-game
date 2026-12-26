@@ -75,11 +75,21 @@ export const useRoomySetup = (): boolean => useSyncExternalStore(setup.subscribe
 const room = steady(`${PHONE_LAYOUT}, ${STACKED}`);
 export const useUprightRoom = (): boolean => useSyncExternalStore(room.subscribe, room.now, room.now);
 
-/** A page as narrow as a phone held upright: the results' graph is drawn narrower, so its words stay large enough to read. */
-const NARROW = "(max-width: 700px)";
-const subscribeNarrow = listen(NARROW);
-const narrowNow = matches(NARROW);
-export const useNarrowPage = (): boolean => useSyncExternalStore(subscribeNarrow, narrowNow, narrowNow);
+/**
+ * The shape of the results page's graph (13.3), whose words shrink with it: drawn narrow and tall on a phone held upright
+ * (the same words as "Upright" in screens/pages-phone.css), smaller on a small phone held sideways, so it is never taller than the screen.
+ */
+export type PageShape = "wide" | "upright" | "sideways";
+const uprightPage = "(max-width: 479px), (max-width: 700px) and (max-aspect-ratio: 9/10)";
+const smallPage = "(max-width: 700px)";
+const [subscribeUpright, subscribeSmall] = [listen(uprightPage), listen(smallPage)];
+const [uprightNow, smallNow] = [matches(uprightPage), matches(smallPage)];
+const subscribeShape = (changed: () => void): (() => void) => {
+  const leave = [subscribeUpright(changed), subscribeSmall(changed)];
+  return () => leave.forEach((stop) => stop());
+};
+const shapeNow = (): PageShape => (uprightNow() ? "upright" : smallNow() ? "sideways" : "wide");
+export const usePageShape = (): PageShape => useSyncExternalStore(subscribeShape, shapeNow, shapeNow);
 
 /** The theme a game is drawn in on this screen: a phone always shows Model city, the one drawn for phones (8.4). No rule reads it. */
 export function useScreenTheme(chosen: ThemeId): ThemeId {

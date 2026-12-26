@@ -1,7 +1,8 @@
 /*
  * The pages outside a game on a phone (13.3): home, the messages, loading, setup and the results. Each page's own look is in
  * its own file; here is only what a phone changes: buttons a thumb can hit (44 px), what matters without scrolling, nothing
- * cut off at the side. Upright and sideways are the two halves of PHONE_LAYOUT (game/usePhoneLayout.ts).
+ * cut off at the side. Upright and sideways are the two halves of PHONE_LAYOUT (game/usePhoneLayout.ts), but a page narrower
+ * than 480 px is always upright here: no phone held sideways is so narrow, only one whose keyboard is up.
  */
 
 /* ---------- Any finger, on a phone or a tablet ---------- */
@@ -41,6 +42,12 @@
     min-height: 44px;
   }
 
+  /* Numbers to choose from, side by side. */
+  .front--night .segments button {
+    min-width: 44px;
+    padding-inline: 4px;
+  }
+
   /* The pieces to choose from: large enough to hit, in as many rows as that takes. */
   :root[data-theme="city"] .setup-phone .setup__colors {
     display: grid;
@@ -55,9 +62,47 @@
   }
 }
 
+/* ---------- Upright or sideways ---------- */
+
+@media (max-width: 700px), (max-width: 1000px) and (max-height: 540px) {
+  /* "New!" is a mark on its box, not a line more: a new best must not push the page past the foot of the screen. */
+  .loading-page .lap__score div {
+    position: relative;
+  }
+
+  .loading-page .lap__new {
+    position: absolute;
+    top: -0.4rem;
+    right: -0.4rem;
+    padding: 0 0.35rem;
+    color: var(--l-ground);
+    background: var(--l-done);
+    border-radius: 999px;
+  }
+
+  /* A name as long as the form allows goes on to a second line, not past the side. */
+  .results__place,
+  .graph__legend li {
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .results__place > strong,
+  .graph__legend li > strong {
+    flex: none;
+  }
+
+  .results__table th[scope="row"] {
+    min-width: 8em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* ---------- Upright ---------- */
 
-@media (max-width: 700px) and (max-aspect-ratio: 9/10) {
+@media (max-width: 479px), (max-width: 700px) and (max-aspect-ratio: 9/10) {
   /* The pieces in two even rows. */
   :root[data-theme="city"] .setup-phone .setup__colors {
     grid-template-columns: repeat(4, 1fr);
@@ -75,6 +120,8 @@
     align-items: center;
     justify-content: center;
     min-height: 52px;
+    padding-inline: 12px;
+    font-size: 1.25rem;
   }
 
   /* Loading: all of it on one screen, the game to play while waiting too. */
@@ -97,10 +144,7 @@
 
   .loading-page .lap__side {
     gap: 0.4rem;
-  }
-
-  .loading-page .lap__message {
-    min-height: 0;
+    max-width: none;
   }
 
   /* ---------- The results ---------- */
@@ -182,8 +226,6 @@
 
   .results__table th[scope="row"] {
     flex: 1 1 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 
   .results__table td[data-label]::before {
@@ -195,7 +237,7 @@
 }
 
 /* A small phone: the friends' part of the home page, and the game on the loading page, without scrolling to them. */
-@media (max-width: 700px) and (max-aspect-ratio: 9/10) and (max-height: 720px) {
+@media (max-width: 479px) and (max-height: 720px), (max-width: 700px) and (max-aspect-ratio: 9/10) and (max-height: 720px) {
   .front--night:not(:has(.home__dialog--invite)) {
     gap: 8px;
   }
@@ -251,19 +293,21 @@
   }
 
   .loading-page .lap__board {
-    --tile: 2.9rem;
+    --tile: 2.65rem;
   }
 }
 
 /* ---------- Sideways ---------- */
 
-@media (max-width: 1000px) and (max-height: 540px) {
+@media (min-width: 480px) and (max-width: 1000px) and (max-height: 540px) {
   /* Home: the name and Play side by side, so the friends' part starts on the screen. */
   .front--night:not(:has(.home__dialog--invite)) {
     gap: 8px;
   }
 
+  /* Beside the name also where there is no room for two columns (night.css puts it under the dialog there). */
   .front--night .front__corner {
+    position: absolute;
     top: 6px;
     min-height: 44px;
   }
@@ -312,6 +356,17 @@
     gap: 8px;
   }
 
+  /* A room's code and its buttons in one row. */
+  .front--night .front__way:has(.home__code) {
+    align-self: start;
+    flex-direction: row;
+    align-items: end;
+  }
+
+  .front--night .front__way > .field {
+    flex: 1;
+  }
+
   /* Beside each other where there is room for five numbers a finger wide. */
   .front--night .front__choices {
     gap: 8px;
@@ -323,11 +378,6 @@
 
   .front--night .front__choices > div:first-child {
     flex-basis: 228px;
-  }
-
-  .front--night .segments button {
-    min-width: 44px;
-    padding: 0 4px;
   }
 
   .front--night .field__label {
@@ -370,7 +420,7 @@
   }
 
   .loading-page .lap__board {
-    --tile: 2.35rem;
+    --tile: 2.1rem;
   }
 
   .loading-page .lap__name {
@@ -384,32 +434,19 @@
 
   .loading-page .lap__side {
     gap: 0.3rem;
+    max-width: 17rem;
   }
 
   .loading-page .lap__message {
-    min-height: 0;
-  }
-}
-
-/*
- * Beside the name also on a phone too narrow for two columns (night.css puts it under the dialog there); not on one held
- * upright, short only because its keyboard is up: there it would cover the name.
- */
-@media (min-width: 480px) and (max-width: 1000px) and (max-height: 540px) {
-  .front--night .front__corner {
-    position: absolute;
+    font-size: 0.8rem;
   }
 }
 
 /* A small phone sideways: only the wait and the game. */
-@media (max-width: 1000px) and (max-height: 380px) {
+@media (min-width: 480px) and (max-width: 1000px) and (max-height: 380px) {
   .loading-page :is(.loading-page__title, .loading__steps),
   .loading-page .loading > .loading__tip {
     display: none;
-  }
-
-  .loading-page .lap__board {
-    --tile: 2.1rem;
   }
 
   .results__table {

@@ -25,10 +25,12 @@ export const resize = (page: Devtools, size: SizeName | { width: number; height:
  * window wholly on the screen, never wider than it. The board's tiles are for the long press (13.5), not this.
  */
 export const AUDIT = `(() => {
+  // The screen itself. Not innerWidth and innerHeight: on a phone those grow with a page that is too wide, and would hide it.
+  const { clientWidth: wide, clientHeight: high } = document.documentElement;
   const root = [...document.querySelectorAll(".dialog-backdrop, .sheet-backdrop, .terms-backdrop")].pop();
   const win = root ? root.querySelector(".dialog, .sheet, .terms") ?? root : null;
   const scope = root ?? document;
-  const shown = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && r.right > 0 && r.left < innerWidth + 1; };
+  const shown = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && r.right > 0 && r.left < wide + 1; };
   const name = (el) => (el.getAttribute("aria-label") || el.textContent || el.title || el.className || el.tagName).replace(/\\s+/g, " ").trim().slice(0, 30);
   const target = (el) => (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio") ? el.closest("label") ?? el : el);
   const small = [...new Set([...scope.querySelectorAll("button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=tab]")].map(target))]
@@ -39,11 +41,11 @@ export const AUDIT = `(() => {
     .map(([el, r]) => name(el) + " " + Math.round(r.width) + "×" + Math.round(r.height));
   // A button cut off by the side of the screen (the page itself may hide it, so its width says nothing). A row that slides may hold some.
   const cut = [...scope.querySelectorAll("button, a[href], input:not([type=hidden])")].filter(shown).filter((el) => !el.closest(".tile, .phone-players"))
-    .filter((el) => { const r = el.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1; }).map(name);
+    .filter((el) => { const r = el.getBoundingClientRect(); return r.right > wide + 1 || r.left < -1; }).map(name);
   let outside = null;
-  if (win) { const r = win.getBoundingClientRect(); if (!(r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5)) outside = Math.round(r.left) + "," + Math.round(r.top) + " to " + Math.round(r.right) + "," + Math.round(r.bottom) + " on " + innerWidth + " × " + innerHeight; }
-  const sideways = document.documentElement.scrollWidth > innerWidth + 1;
-  return { small, cut, outside, sideways, width: document.documentElement.scrollWidth, screen: innerWidth, window: win ? String(win.className).split(" ")[0] : null };
+  if (win) { const r = win.getBoundingClientRect(); if (!(r.left >= -0.5 && r.top >= -0.5 && r.right <= wide + 0.5 && r.bottom <= high + 0.5)) outside = Math.round(r.left) + "," + Math.round(r.top) + " to " + Math.round(r.right) + "," + Math.round(r.bottom) + " on " + wide + " × " + high; }
+  const sideways = document.documentElement.scrollWidth > wide + 1;
+  return { small, cut, outside, sideways, width: document.documentElement.scrollWidth, screen: wide, window: win ? String(win.className).split(" ")[0] : null };
 })()`;
 
 export interface Audit {
