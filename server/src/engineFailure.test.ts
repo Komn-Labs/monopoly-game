@@ -28,6 +28,11 @@ it("a longer copy it fails on halfway adds none of its moves, so everyone still 
   const [short, long] = [copy(ana, 2), copy(ben, 5)];
 
   const restarted = new RoomStore();
+  // The first copy back: no room without a game stays behind.
+  failsAt = 1;
+  expect(() => restarted.restore(short)).toThrow("a bug in the engine");
+  expect(restarted.get(code)).toBeUndefined();
+  failsAt = Infinity;
   restarted.restore(short);
   const before = restarted.followed(code)!.state;
   failsAt = 4;

@@ -422,13 +422,13 @@ export class RoomStore {
     const { room: saved, seatId, token, game } = checkBackup(backup);
     const code = normalizeRoomCode(saved.code);
     this.checkSigned(code, seatId, token, game);
-    let room = this.rooms.get(code);
+    const room = this.rooms.get(code);
     // Saved before its game began, and not since: this seat's copy has the game.
-    if (room && !room.started && this.reopened.has(code) && this.tokens.get(code)!.get(seatId) === token) {
-      this.close(code);
-      room = undefined;
-    }
-    if (!room) {
+    const lobby = room && !room.started && this.reopened.has(code) && this.tokens.get(code)!.get(seatId) === token;
+    if (!room || lobby) {
+      // Before anything changes: if the engine fails on the copy, there must be no room without its game.
+      const followed = follow(game.start, game.moves);
+      if (lobby) this.close(code);
       const restored: Room = {
         code,
         visibility: saved.visibility,
@@ -441,7 +441,7 @@ export class RoomStore {
       };
       this.updateRunner(restored);
       this.rooms.set(code, restored);
-      this.games.set(code, follow(game.start, game.moves));
+      this.games.set(code, followed);
       this.tokens.set(code, new Map([[seatId, token]]));
       this.save(code);
       return { rejoined: { room: restored, seatId, token, game: this.gameSoFar(code) }, added: [] };
