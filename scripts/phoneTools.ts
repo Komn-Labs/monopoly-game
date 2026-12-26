@@ -2,7 +2,7 @@
  * What the phone parts of the browser check share (13.1, 13.2): the sizes, a page opened like a phone,
  * and the look at one page or window for what a thumb needs.
  */
-import { Devtools, sleep } from "./browserTools.js";
+import type { Devtools } from "./browserTools.js";
 
 export const SIZES = {
   "small phone": { width: 360, height: 640 },
@@ -16,8 +16,31 @@ export type SizeName = keyof typeof SIZES;
 export const SIZE_NAMES: readonly SizeName[] = ["small phone", "phone", "phone sideways"];
 export const TABLET_SIZES: readonly SizeName[] = ["tablet upright", "tablet sideways"];
 
-export const resize = (page: Devtools, size: SizeName | { width: number; height: number }) =>
-  page.send("Emulation.setDeviceMetricsOverride", { ...(typeof size === "string" ? SIZES[size] : size), deviceScaleFactor: 2, mobile: true });
+/** What a notch, rounded corners and the line at the bottom take from each side of the screen. */
+export interface Insets { top: number; right: number; bottom: number; left: number }
+export interface Size { width: number; height: number; insets?: Insets }
+
+export async function resize(page: Devtools, size: SizeName | Size): Promise<void> {
+  const { width, height, insets = { top: 0, right: 0, bottom: 0, left: 0 } }: Size = typeof size === "string" ? SIZES[size] : size;
+  await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: true });
+  await page.send("Emulation.setSafeAreaInsetsOverride", { insets });
+}
+
+/**
+ * Waits until the page has taken its new shape: no word, button or window has moved for three looks in a row, 50 ms
+ * apart (a second at most, for a page where something always moves). Sooner than a fixed wait on a quick computer, and safer on a slow one.
+ */
+export const settle = (page: Devtools): Promise<void> =>
+  page.evaluate<void>(`(async () => {
+    const shape = () => [...document.querySelectorAll(".dialog, .sheet, .terms, h1, h2, p, button, a, input, .graph__plot")].slice(0, 200).map((el) => { const r = el.getBoundingClientRect(); return Math.round(r.left) + "," + Math.round(r.top) + "," + Math.round(r.width) + "," + Math.round(r.height); }).join(" ") + innerWidth;
+    let last = "", same = 0;
+    for (let i = 0; i < 20 && same < 3; i++) {
+      await new Promise((next) => setTimeout(next, 50));
+      const now = shape();
+      same = now === last ? same + 1 : 0;
+      last = now;
+    }
+  })()`);
 
 /**
  * What a tap needs, of the top window (a window over the board, a sheet, the terms) or, with none open, of
@@ -65,7 +88,7 @@ export interface Audit {
 export async function auditSizes(page: Devtools, what: string, back: SizeName, problem: (message: string) => void, sizes: readonly SizeName[] = SIZE_NAMES): Promise<void> {
   for (const size of sizes) {
     await resize(page, size);
-    await sleep(500);
+    await settle(page);
     const seen = await page.evaluate<Audit>(AUDIT);
     if (seen.small.length > 0) problem(`${what}, ${size}: too small to tap (under 44 × 44): ${seen.small.join("; ")}`);
     if (seen.cut.length > 0) problem(`${what}, ${size}: cut off at the side of the screen: ${seen.cut.join("; ")}`);
@@ -73,5 +96,5 @@ export async function auditSizes(page: Devtools, what: string, back: SizeName, p
     if (seen.sideways) problem(`${what}, ${size}: the page is ${seen.width} px wide on a ${seen.screen} px screen`);
   }
   await resize(page, back);
-  await sleep(300);
+  await settle(page);
 }

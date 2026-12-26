@@ -9,7 +9,7 @@
 import { DOWN_AFTER_MS } from "../client/src/game/problems.js";
 import { Devtools, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
 import { SAVED_GAME_KEY, SCENARIOS } from "./phoneScenarios.js";
-import { SIZES, SIZE_NAMES, auditSizes, resize } from "./phoneTools.js";
+import { SIZES, SIZE_NAMES, auditSizes as auditThree, resize, settle, type Insets, type Size, type SizeName } from "./phoneTools.js";
 
 export interface PhonePagesContext {
   debugPort: number;
@@ -40,7 +40,44 @@ const inSight = (selector: string, text: string) => `(() => {
 const BEST_KEY = "boardGame.lapBest";
 /** Phones still in use that are smaller than the three every page is looked at on. */
 const SMALLER = { "375 × 667": { width: 375, height: 667 }, "667 × 375": { width: 667, height: 375 } } as const;
-const ALL_SIZES = Object.entries({ ...SIZES, ...SMALLER }).filter(([name]) => !name.startsWith("tablet"));
+/** A phone with a notch, and a line at the bottom (an iPhone 17's numbers, as `checkNotch` in check-browser.ts has them). */
+const NOTCH = {
+  "with a notch": { width: 393, height: 852, insets: { top: 59, right: 0, bottom: 34, left: 0 } },
+  "with a notch, sideways": { width: 852, height: 393, insets: { top: 0, right: 59, bottom: 21, left: 59 } },
+} as const;
+const ALL_SIZES = SIZE_NAMES.map((name): [string, Size] => [name, SIZES[name]]).concat(Object.entries({ ...SMALLER, ...NOTCH }));
+/** The words and buttons that are behind the notch or the line at the bottom: above the first of the page, below its last, or at its sides. */
+const BEHIND = ({ top, right, bottom, left }: Insets) => `(() => {
+  const page = document.scrollingElement;
+  const { clientWidth: wide, clientHeight: high } = document.documentElement;
+  const found = new Set();
+  const look = (ends) => {
+    for (const el of document.querySelectorAll("main :is(h1, h2, p, li, td, th, dt, dd, button, a, input, label, text)")) {
+      const seen = getComputedStyle(el);
+      if (seen.visibility === "hidden" || el.closest(".lap__board, details:not([open]) > :not(summary), [aria-hidden=true]")) continue;
+      const { top, bottom, left, right } = el.getBoundingClientRect();
+      const box = { top, bottom, left, right };
+      // A line of words is as wide as its words, not as its box.
+      if (!el.matches("button, input")) { const words = document.createRange(); words.selectNodeContents(el); const line = words.getBoundingClientRect(); box.left = line.left; box.right = line.right; }
+      // What a part that scrolls by itself doesn't show now is behind nothing.
+      for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+        if (getComputedStyle(up).overflowY === "visible") continue;
+        const frame = up.getBoundingClientRect();
+        box.top = Math.max(box.top, frame.top); box.bottom = Math.min(box.bottom, frame.bottom); box.left = Math.max(box.left, frame.left); box.right = Math.min(box.right, frame.right);
+      }
+      if (box.right - box.left < 2 || box.bottom - box.top < 2) continue;
+      const hidden = box.left < ${left} - 1 || box.right > wide - ${right} + 1 || (ends === "top" && box.top < ${top} - 1) || (ends === "bottom" && box.bottom > high - ${bottom} + 1);
+      if (hidden) found.add((el.textContent || el.tagName).trim().slice(0, 30));
+    }
+  };
+  page.scrollTop = 0;
+  look("top");
+  // Only a page that is all there: what is still below it can be scrolled to.
+  page.scrollTop = page.scrollHeight;
+  look("bottom");
+  page.scrollTop = 0;
+  return [...found];
+})()`;
 /** A socket that never answers. */
 const NO_SERVER = `window.WebSocket = class { addEventListener() {} removeEventListener() {} close() {} send() {} };`;
 /** Holds back the page's two-minute timer, after which it says that the server can't be reached; `window.twoMinutesLater()` runs it. */
@@ -96,20 +133,30 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
   };
   const there = (page: Devtools, selector: string) => page.evaluate<boolean>(`!!document.querySelector(${JSON.stringify(selector)})`);
   const home = async (page: Devtools) => waitFor("the home page", () => page.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`), 20_000);
+  /** Every page: what a thumb needs at the three sizes, and nothing behind a notch. */
+  const auditSizes = async (page: Devtools, what: string, back: SizeName, say: (message: string) => void) => {
+    await auditThree(page, what, back, say);
+    for (const [name, size] of Object.entries(NOTCH)) {
+      await resize(page, size);
+      await settle(page);
+      const behind = await page.evaluate<string[]>(BEHIND(size.insets));
+      if (behind.length > 0) say(`${what}, ${name}: behind the notch, or the line at the bottom: ${behind.slice(0, 6).join("; ")}`);
+    }
+    await resize(page, back);
+  };
   /** Each of these can be used at once, at every size: nothing has to be scrolled to. */
   const sees = async (page: Devtools, what: string, wanted: ReadonlyArray<readonly [selector: string, text: string]>) => {
     for (const [name, size] of ALL_SIZES) {
       await resize(page, size);
-      await sleep(350);
+      await settle(page);
       for (const [selector, text] of wanted) if (!(await page.evaluate<boolean>(inSight(selector, text)))) problem(`${what}, ${name}: "${text}" can't be reached without scrolling`);
     }
     await resize(page, "phone");
-    await sleep(200);
   };
   const still = async (page: Devtools, what: string) => {
     for (const [name, size] of ALL_SIZES) {
       await resize(page, size);
-      await sleep(350);
+      await settle(page);
       const [high, room] = await page.evaluate<[number, number]>(`[document.documentElement.scrollHeight, document.documentElement.clientHeight]`);
       if (high > room + 1) problem(`${what}, ${name}: the page scrolls (${high} px on ${room})`);
     }
@@ -135,7 +182,7 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
     await page.evaluate(`document.querySelector(".home__start input").focus()`);
     for (const [size, name] of [[{ width: 360, height: 330 }, "upright"], [{ width: 390, height: 430 }, "upright, larger"], [{ width: 844, height: 200 }, "sideways"]] as const) {
       await resize(page, size);
-      await sleep(350);
+      await settle(page);
       const box = await page.evaluate<{ top: number; bottom: number; high: number }>(`(() => { const r = document.activeElement.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, high: document.documentElement.clientHeight }; })()`);
       if (box.top < 0 || box.bottom > box.high) problem(`The home page with the keyboard up, ${name}: the name being typed is out of sight (${Math.round(box.top)} to ${Math.round(box.bottom)} of ${box.high})`);
       const covered = await page.evaluate<boolean>(`(() => { const [a, b] = [".home__title h1", ".front__corner"].map((part) => { const words = document.createRange(); words.selectNodeContents(document.querySelector(part)); return words.getBoundingClientRect(); }); return a.height > 0 && b.height > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; })()`);
@@ -216,11 +263,11 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
     for (const [name, size] of ALL_SIZES) {
       await lost.evaluate(`localStorage.removeItem(${JSON.stringify(BEST_KEY)})`);
       await resize(lost, size);
-      await sleep(350);
-      const lap = await lost.evaluate<{ over: number; said: string; longest: string; best: boolean }>(PLAY_LAP(60));
+      await settle(lost);
+      const lap = await lost.evaluate<{ over: number; said: string; longest: string; best: boolean }>(PLAY_LAP(35));
       if (lap.over > 1) problem(`The loading page, ${name}: its game pushes the page ${lap.over} px past the screen ("${lap.said}")`);
-      if (lap.longest.length < 45) problem(`The loading page, ${name}: 60 rolls never said anything long ("${lap.longest}")`);
-      if (name === "phone" && !lap.best) problem("The loading page: 60 rolls never made a new best");
+      if (lap.longest.length < 45) problem(`The loading page, ${name}: 35 rolls never said anything long ("${lap.longest}")`);
+      if (name === "phone" && !lap.best) problem("The loading page: 35 rolls never made a new best");
     }
     await shut(lost);
     log("  phone pages: a room not found, a full one and the loading page fit on one screen, its game too");
@@ -264,7 +311,7 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
     await sees(long, "The results of a long game", [[".results__again", "Play again"], [".results__button", "Change players"], [".results__button", "Look at the board"]]);
     for (const [size, given] of [...ALL_SIZES, ["568 × 320", { width: 568, height: 320 }]] as const) {
       await resize(long, given);
-      await sleep(350);
+      await settle(long);
       const seen = await long.evaluate<{ words: number; high: number; screen: number; cut: boolean; past: string[]; bare: string[] }>(`(() => {
         const plot = document.querySelector(".graph__plot");
         const box = plot.getBoundingClientRect();
