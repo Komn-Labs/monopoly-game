@@ -325,10 +325,10 @@ describe("limits that a new connection doesn't reset", () => {
   const ELSEWHERE = "198.51.100.9";
   const create = (from: Browser) => from.socket.emitWithAck("room:create", { name: "Eve", maxPlayers: 2, visibility: "private" });
   /** Tries wrong codes, a few to a connection, until the address may try no more; how many were looked up. */
-  async function useUpCodes(): Promise<number> {
+  async function useUpCodes(how: "room:watch" | "room:join" | "room:rejoin" = "room:watch"): Promise<number> {
     for (let tried = 0; ; tried++) {
       const eve = await openBrowser(undefined, HERE);
-      const reply = await eve.socket.emitWithAck("room:watch", { code: "ZZZZZZ" });
+      const reply = await eve.socket.emitWithAck(how as "room:join", { code: "ZZZZZZ", name: "Eve", token: "guess" } as never);
       eve.socket.disconnect();
       if (!reply.ok && reply.error.code === "too-many-guesses") return tried;
       if (tried > 100) throw new Error("Never refused");
@@ -336,14 +336,102 @@ describe("limits that a new connection doesn't reset", () => {
   }
 
   it("wrong room codes: reconnecting gives no more of them, and other addresses aren't held back", async () => {
-    const [ana] = await room("Ana", "Ben");
-    const { code } = ana!.room!;
+    const made = await create(await openBrowser(undefined, ELSEWHERE)); // with a free seat
+    if (!made.ok) throw new Error(made.error.message);
+    const { code } = made.room;
     expect(await useUpCodes()).toBe(WRONG_CODES.burst);
     // Nor by joining, or guessing a token.
     const eve = await openBrowser(undefined, HERE);
-    expect(await eve.socket.emitWithAck("room:join", { code, name: "Eve" })).toMatchObject({ ok: false, error: { code: "too-many-guesses" } });
-    expect(await eve.socket.emitWithAck("room:rejoin", { code, token: "guess" })).toMatchObject({ ok: false, error: { code: "too-many-guesses" } });
+    expect(await eve.socket.emitWithAck("room:join", { code, name: "Mallory" })).toMatchObject({ ok: false, error: { code: "too-many-guesses" } });
+    expect(await eve.socket.emitWithAck("room:rejoin", { code, seatId: made.seatId, token: "guess" })).toMatchObject({ ok: false, error: { code: "too-many-guesses" } });
     expect((await (await openBrowser(undefined, ELSEWHERE)).socket.emitWithAck("room:watch", { code })).ok).toBe(true);
+  });
+
+  it.each(["room:join", "room:rejoin"] as const)("wrong codes in %s count too", async (how) => {
+    expect(await useUpCodes(how)).toBe(WRONG_CODES.burst);
+  });
+
+  describe("coming back to a seat is no guess", () => {
+    const signer = new Signer("a-long-secret-key-for-tests");
+    const back = (from: Browser, moves = from.moves.length) => ({ code: from.room!.code, seatId: from.seatId, token: from.token, moves });
+    const restart = async () => {
+      const { address } = server;
+      server.stop();
+      await until(() => sockets.every((socket) => !socket.connected), "the browsers to see the server gone");
+      await startServer(address, {}, { signer });
+    };
+    beforeEach(async () => {
+      server.stop();
+      await startServer(undefined, {}, { signer });
+    });
+
+    it("when the server lost the room: not for a guesser's neighbour, nor for forty players of one school", async () => {
+      const browsers = await room("Ana", "Ben");
+      await startGame(browsers);
+      const [ana] = browsers;
+      await restart();
+      await useUpCodes();
+      const one = await openBrowser(undefined, HERE);
+      // The page sends its copy after this answer (`restoreAfter` in the client).
+      for (let i = 0; i < WRONG_CODES.burst + 10; i++) expect(await one.socket.emitWithAck("room:rejoin", back(ana!))).toMatchObject({ ok: false, error: { code: "not-found" } });
+      expect(await one.socket.emitWithAck("room:restore", backupOf(ana!))).toMatchObject({ ok: true, seatId: ana!.seatId });
+    });
+
+    it("forty coming back use up nothing: a friend's code still works from there", async () => {
+      const browsers = await room("Ana", "Ben");
+      await startGame(browsers);
+      await restart();
+      for (let i = 0; i < WRONG_CODES.burst + 10; i++) await (await openBrowser(undefined, HERE)).socket.emitWithAck("room:rejoin", back(browsers[0]!));
+      const made = await create(await openBrowser(undefined, ELSEWHERE));
+      if (!made.ok) throw new Error(made.error.message);
+      expect((await (await openBrowser(undefined, HERE)).socket.emitWithAck("room:watch", { code: made.room.code })).ok).toBe(true);
+    });
+
+    it("after another browser opened the game again, the seat is given back without a copy, unless this browser has more of the game", async () => {
+      const browsers = await room("Ana", "Ben", "Cy");
+      const [ana, ben, cy] = browsers;
+      await startGame(browsers);
+      const early = structuredClone(backupOf(ana!));
+      await send(ana!, browsers, { type: "roll" });
+      await restart();
+      const first = await openBrowser();
+      expect((await first.socket.emitWithAck("room:restore", early)).ok).toBe(true);
+      const { code } = ana!.room!;
+      const again = await openBrowser();
+      expect(await again.socket.emitWithAck("room:rejoin", back(ben!))).toMatchObject({ ok: false, error: { code: "not-found" } });
+      // Not with another seat's token, nor for a seat the room doesn't have.
+      expect(await again.socket.emitWithAck("room:rejoin", { ...back(ben!, 0), token: cy!.token })).toMatchObject({ ok: false, error: { code: "not-in-room" } });
+      const gone = { ...back(ben!, 0), seatId: "nobody", token: signer.tokenFor(code, "nobody") };
+      expect(await again.socket.emitWithAck("room:rejoin", gone)).toMatchObject({ ok: false, error: { code: "not-in-room" } });
+      expect(await again.socket.emitWithAck("room:rejoin", back(ben!, 0))).toMatchObject({ ok: true, seatId: ben!.seatId });
+      expect(store.get(code)!.away).toEqual([cy!.seatId]);
+    });
+  });
+
+  it("open rooms: those opened from a copy, or come back to after a restart, count too", async () => {
+    const storage = new MemoryStorage();
+    server.stop();
+    await startServer(undefined, {}, { saved: new SavedRooms(storage) });
+    const copies: RoomBackup[] = [];
+    const lobbies: Array<{ code: string; token: string }> = [];
+    for (let i = 0; i < MAX_ROOMS_AN_ADDRESS / 2; i++) {
+      const browsers = await room("Ana", "Ben");
+      await startGame(browsers);
+      copies.push(backupOf(browsers[0]!));
+      store.close(browsers[0]!.room!.code);
+      const lobby = await create(await openBrowser());
+      if (!lobby.ok) throw new Error(lobby.error.message);
+      lobbies.push({ code: lobby.room.code, token: lobby.token });
+    }
+    const { address } = server;
+    server.stop();
+    await startServer(address, {}, { saved: new SavedRooms(storage) });
+    for (const copy of copies) expect((await (await openBrowser(undefined, HERE)).socket.emitWithAck("room:restore", copy)).ok).toBe(true);
+    for (const lobby of lobbies.slice(1)) expect((await (await openBrowser(undefined, HERE)).socket.emitWithAck("room:rejoin", lobby)).ok).toBe(true);
+    expect((await create(await openBrowser(undefined, HERE))).ok).toBe(true);
+    // The twentieth was that one; the last lobby is theirs whatever the count says.
+    expect(await create(await openBrowser(undefined, HERE))).toMatchObject({ ok: false, error: { code: "server-busy" } });
+    expect((await (await openBrowser(undefined, HERE)).socket.emitWithAck("room:rejoin", lobbies[0]!)).ok).toBe(true);
   });
 
   it("a player on the same network as a guesser still gets their seat back", async () => {
@@ -354,7 +442,7 @@ describe("limits that a new connection doesn't reset", () => {
     await until(() => ana!.room!.away.length === 1, "Ben to be away");
     await useUpCodes();
     const back = await openBrowser(undefined, HERE);
-    expect(await back.socket.emitWithAck("room:rejoin", { code: ana!.room!.code, token: ben!.token })).toMatchObject({ ok: true, seatId: ben!.seatId });
+    expect(await back.socket.emitWithAck("room:rejoin", { code: ana!.room!.code, seatId: ben!.seatId, token: ben!.token })).toMatchObject({ ok: true, seatId: ben!.seatId });
   });
 
   it("open rooms: one address can't take them all, and closing one makes space", async () => {

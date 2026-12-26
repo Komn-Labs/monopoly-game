@@ -9,7 +9,7 @@
  * tab's seat is offered again by `seatKeeper.ts`.) Pure apart from the
  * storage it is given, so it can be tested without a page.
  */
-import { startOnlineGame, type ErrorCode, type GameEvent, type GameSoFar, type GameState, type PlayerId, type Room } from "@game/shared";
+import { startOnlineGame, type ErrorCode, type GameEvent, type GameSoFar, type GameState, type PlayerId, type Rejoined, type Reply, type Room } from "@game/shared";
 import { addToLog, logEntry, startingLog, type LogEntry } from "./log.js";
 import { receiveMove, type Truth } from "./onlineMoves.js";
 
@@ -73,6 +73,47 @@ export function loadSession(storage: SessionStorage): Session | null {
  */
 export const restoreAfter = (refused: ErrorCode, session: Session): boolean =>
   session.game !== null && (refused === "not-found" || refused === "not-in-room");
+
+/** Refused only for now: the server is full, or takes no more copies from this network or connection at the moment. */
+export const busyNow = (refused: ErrorCode): boolean => refused === "server-busy" || refused === "too-fast";
+
+/** One connection may send a copy every ten seconds. */
+export const COPY_AGAIN_MS = 10_000;
+export const COPY_TRIES = 12;
+
+/**
+ * Sends this tab's copy of the game, and again a little later for as long as the
+ * server is too busy to take it: giving up at once would cost the player their
+ * seat. Null once `over`, at once even in the middle of a wait: the player left
+ * or the connection went. `waiting` is told each time it has to wait.
+ */
+export async function sendCopy(
+  send: () => Promise<Reply<Rejoined>>,
+  over: AbortSignal,
+  waiting: () => void,
+): Promise<Reply<Rejoined> | null> {
+  for (let tries = 1; ; tries++) {
+    const reply = await send();
+    if (over.aborted) return null;
+    if (reply.ok || !busyNow(reply.error.code) || tries === COPY_TRIES) return reply;
+    waiting();
+    await pause(COPY_AGAIN_MS, over);
+    if (over.aborted) return null;
+  }
+}
+
+/** Waits this long, or until `over`. */
+function pause(ms: number, over: AbortSignal): Promise<void> {
+  return new Promise((done) => {
+    const end = () => {
+      clearTimeout(timer);
+      over.removeEventListener("abort", end);
+      done();
+    };
+    const timer = setTimeout(end, ms);
+    over.addEventListener("abort", end);
+  });
+}
 
 /** A game worked out from its start and moves: the truth, and the log of everything that happened. */
 export interface Replayed {

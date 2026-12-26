@@ -323,10 +323,11 @@ export interface ClientToServerEvents {
   /**
    * Come back to your seat after a refresh or a lost connection, with the
    * secret token from `Joined`. `moves` is how many moves of the game the
-   * browser has. Refused with `not-found` if the server lost the room, or some
+   * browser has. `seatId` with its token proves the seat even to a server that
+   * lost the room, so coming back never counts as a wrong room code. Refused with `not-found` if the server lost the room, or some
    * of those moves, in a restart: then send `room:restore`.
    */
-  "room:rejoin": (request: { code: string; token: string; moves?: number }, reply: ReplyTo<Rejoined>) => void;
+  "room:rejoin": (request: { code: string; seatId?: PlayerId; token: string; moves?: number }, reply: ReplyTo<Rejoined>) => void;
   /**
    * After a server restart: open the room again from this browser's copy, or,
    * if another browser already did, take your seat in it. Refused with
