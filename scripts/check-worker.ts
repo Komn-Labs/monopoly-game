@@ -97,6 +97,22 @@ async function main(): Promise<void> {
     const missing = await fetch(`${site}/assets/from-an-older-build.webp`, { headers });
     check("a missing one is not found, and not kept", missing.status === 404 && missing.headers.get("Cache-Control") === "no-store", [missing.status, missing.headers.get("Cache-Control")]);
   }
+  // The page and its files get these from client/public/_headers, the other answers from the Worker.
+  const answers: Array<[path: string, isPage: boolean]> = [["/", true], ["/room/KXBWQZ", true], [`/assets/${scripts[0]}`, true], ["/favicon.svg", true], ["/health", false], ["/assets/from-an-older-build.webp", false], [SOCKET_PATH, false]];
+  for (const [path, isPage] of answers) {
+    const { headers } = await fetch(`${site}${path}`, { headers: AS_A_BROWSER });
+    const policy = headers.get("Content-Security-Policy") ?? "";
+    const missing = [
+      /(^|; )default-src 'none'(;|$)/.test(policy) || "nothing allowed by default",
+      /(^|; )frame-ancestors 'none'(;|$)/.test(policy) || "no frames",
+      !isPage || /(^|; )script-src 'self'(;|$)/.test(policy) || "scripts only from here",
+      headers.get("X-Frame-Options") === "DENY" || "X-Frame-Options",
+      headers.get("X-Content-Type-Options") === "nosniff" || "X-Content-Type-Options",
+      headers.get("Referrer-Policy") === "same-origin" || "Referrer-Policy",
+      /^max-age=\d{8,}$/.test(headers.get("Strict-Transport-Security") ?? "") || "Strict-Transport-Security",
+    ].filter((one) => one !== true);
+    check(`${path.replace(scripts[0]!, "….js")} has the security headers`, missing.length === 0, missing);
+  }
   check("this site's page may connect", (await upgradeFrom(site)) === 101);
   check("the Android and iPhone apps may connect", (await upgradeFrom("https://localhost")) === 101 && (await upgradeFrom("capacitor://localhost")) === 101);
   check("another website's page may not", (await upgradeFrom("https://example.com")) === 403);

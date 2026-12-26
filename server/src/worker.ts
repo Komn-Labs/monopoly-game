@@ -36,14 +36,23 @@ interface Env {
 declare const __GAME_VERSION__: string | undefined;
 const version = typeof __GAME_VERSION__ === "string" ? __GAME_VERSION__ : DEV_VERSION;
 
+/** For the Worker's own answers, which are never a page. The page and its files have theirs in client/public/_headers. */
+const HEADERS = {
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "same-origin",
+  "Strict-Transport-Security": "max-age=31536000",
+};
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     // Says that the server is up, and which game version it runs.
-    if (url.pathname === "/health") return Response.json({ ok: true, version });
+    if (url.pathname === "/health") return Response.json({ ok: true, version }, { headers: HEADERS });
     if (url.pathname !== SOCKET_PATH) return notAFile(request, url, env);
-    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
-    if (!fromThisSite(request, url)) return new Response("Another site's page can't connect", { status: 403 });
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket", { status: 426, headers: HEADERS });
+    if (!fromThisSite(request, url)) return new Response("Another site's page can't connect", { status: 403, headers: HEADERS });
     // Everyone reaches the same object. It is made in or near Western Europe, as the Render server was, and stays there.
     const server = env.GAME_SERVER.get(env.GAME_SERVER.idFromName("games"), { locationHint: "weur" });
     return (await server.fetch(request as never)) as unknown as Response;
@@ -56,7 +65,7 @@ export default {
  * would keep the page as that picture or script.
  */
 async function notAFile(request: Request, url: URL, env: Env): Promise<Response> {
-  if (url.pathname.startsWith("/assets/")) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+  if (url.pathname.startsWith("/assets/")) return new Response("Not found", { status: 404, headers: { ...HEADERS, "Cache-Control": "no-store" } });
   return (await env.ASSETS.fetch(new Request(new URL("/", url), request) as never)) as unknown as Response;
 }
 
