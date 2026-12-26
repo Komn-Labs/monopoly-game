@@ -72,6 +72,8 @@ export function GameMenu({ state, view, me, busy, watching, title, seed, sound, 
             type="button"
             className={`link-button game-menu__out bankrupt-link ${blocked ? "bankrupt-link--blocked" : ""}`}
             aria-disabled={blocked !== null}
+            // It says why itself, under the menu: no second tip (TapTips.tsx).
+            data-says-why
             title={blocked ?? "Give up and leave the game"}
             onClick={() => {
               if (blocked) {

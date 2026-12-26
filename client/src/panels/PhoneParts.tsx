@@ -7,6 +7,7 @@ import type { LogEntry } from "../game/log.js";
 import type { Viewer } from "../game/viewer.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { balance } from "./playerSummary.js";
+import { useBackToClose } from "../game/useBackToClose.js";
 
 /*
  * The parts of the game screen on a phone (8.4), after the owner's pictures:
@@ -19,8 +20,18 @@ import { balance } from "./playerSummary.js";
 export function PlayerRow({ view, me, onOpen }: { view: GameState; me: Viewer; onOpen: (playerId: PlayerId) => void }) {
   const look = useLook();
   const currentId = view.players[view.currentPlayerIndex]?.id;
+  // With more players than fit, the row slides to the one whose turn it is.
+  const row = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const list = row.current;
+    const card = list?.querySelector<HTMLElement>(".phone-player--current");
+    if (!list || !card || list.scrollWidth <= list.clientWidth) return;
+    // (Measured from the row, not from the page: the card's offset parent isn't the row.)
+    const fromRow = card.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft;
+    list.scrollTo({ left: fromRow - (list.clientWidth - card.offsetWidth) / 2, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [currentId]);
   return (
-    <ol className="phone-players" aria-label="Players">
+    <ol ref={row} className="phone-players" aria-label="Players">
       {view.players.map((player) => {
         const money = balance(view, player);
         const current = player.id === currentId;
@@ -83,6 +94,8 @@ function Skyline() {
 export function Sheet({ title, onClose, children, wide = false }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ startY: number; y: number } | null>(null);
+  // The phone's Back button closes it (13.2).
+  useBackToClose(onClose);
   useEffect(() => {
     box.current?.focus();
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();

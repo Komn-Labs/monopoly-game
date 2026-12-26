@@ -9,7 +9,7 @@
  * tab's seat is offered again by `seatKeeper.ts`.) Pure apart from the
  * storage it is given, so it can be tested without a page.
  */
-import { startOnlineGame, type ErrorCode, type GameSoFar, type PlayerId, type Rejoined, type Reply, type Room } from "@game/shared";
+import { startOnlineGame, type ErrorCode, type GameEvent, type GameSoFar, type GameState, type PlayerId, type Rejoined, type Reply, type Room } from "@game/shared";
 import { addToLog, logEntry, startingLog, type LogEntry } from "./log.js";
 import { receiveMove, type Truth } from "./onlineMoves.js";
 
@@ -124,4 +124,27 @@ export function replay(game: GameSoFar, me: PlayerId | null): Replayed {
     }
   }
   return { truth, log };
+}
+
+/**
+ * The moves a browser missed: those in `now` after the last it had in `had` (the game as it kept it), each with
+ * its events and the game it led to, for "While you were away". Nothing if it had no game (a game it joined at
+ * its start has no missed moves), or if the moves don't play.
+ */
+export function missedMoves(had: GameSoFar | null, now: GameSoFar | null, me: PlayerId | null): Array<{ events: GameEvent[]; after: GameState }> {
+  if (!had || !now) return [];
+  try {
+    let { truth } = replay(had, me);
+    const missed: Array<{ events: GameEvent[]; after: GameState }> = [];
+    for (const move of now.moves) {
+      if (move.seq <= truth.seq) continue;
+      const received = receiveMove(truth, move, me);
+      if (received.kind === "outOfStep") break;
+      truth = received.truth;
+      if (received.kind === "applied") missed.push({ events: received.events, after: received.truth.state });
+    }
+    return missed;
+  } catch {
+    return [];
+  }
 }

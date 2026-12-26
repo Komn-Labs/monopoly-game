@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { OnlineLobby } from "../game/useOnlineGame.js";
-import { InviteLinkView, type CopyState } from "./InviteLink.js";
+import { InviteLink, InviteLinkView, type CopyState } from "./InviteLink.js";
 import { InviteScreen } from "./InviteScreen.js";
 
 const lobby: OnlineLobby = {
@@ -102,3 +102,21 @@ describe("InviteScreen: a seat from a closed tab", () => {
     expect(invite({ resumable: { ...seat, code: "ABCD" } })).not.toContain("Go back to your game");
   });
 });
+
+describe("the invite link on a phone (13.1)", () => {
+  const SHARE_PICTURE = "M8.7 10.8l6.6-4M8.7 13.2l6.6 4";
+  const phoneTools = { touch: true, share: async () => {} };
+
+  it("shows the share picture where the phone's share sheet opens, and the link picture where it copies", () => {
+    expect(renderToStaticMarkup(<InviteLinkView link="x" state="idle" sharing onCopy={() => {}} />)).toContain(SHARE_PICTURE);
+    expect(renderToStaticMarkup(<InviteLinkView link="x" state="idle" onCopy={() => {}} />)).not.toContain(SHARE_PICTURE);
+  });
+
+  it("opens the share sheet on a touch screen that has one, and copies on a computer", () => {
+    const html = (tools: { touch: boolean; share?: () => Promise<void> }) => renderToStaticMarkup(<InviteLink code="KXBWQZ" origin="https://x.test" share={() => tools} />);
+    expect(html(phoneTools)).toContain(SHARE_PICTURE);
+    expect(html({ touch: false, share: async () => {} })).not.toContain(SHARE_PICTURE);
+    expect(html({ touch: true })).not.toContain(SHARE_PICTURE);
+  });
+});
+

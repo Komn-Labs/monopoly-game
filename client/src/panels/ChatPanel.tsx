@@ -51,6 +51,28 @@ export function ChatPanel({ chat, colorOf, drawn = false, title }: ChatPanelProp
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [count]);
+  // Also when the list gets shorter (the live chat opens, a tablet turns, the keyboard comes up), unless the
+  // player had scrolled up to read.
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    let atEnd = true;
+    let height = el.clientHeight;
+    const onScroll = () => {
+      // A new height moves the list by itself: that says nothing about the player.
+      if (el.clientHeight === height) atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+    };
+    const watcher = new ResizeObserver(() => {
+      height = el.clientHeight;
+      if (atEnd) el.scrollTop = el.scrollHeight;
+    });
+    el.addEventListener("scroll", onScroll, { passive: true });
+    watcher.observe(el);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      watcher.disconnect();
+    };
+  }, []);
 
   const personOf = (message: ChatMessage) => safety?.people.find((person) => person.id === message.from);
 
