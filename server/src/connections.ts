@@ -428,7 +428,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         const moves = typeof request.moves === "number" ? request.moves : 0;
         // A proven seat isn't a guess, even if this server lost the room: after a restart a whole school comes back at once.
         const proven = store.provesSeat(code, seatId, token);
-        const rejoin = () => store.rejoin(code, token, moves);
+        const rejoin = () => store.rejoin(code, token, moves, proven ? (seatId as PlayerId) : undefined);
         const rejoined = proven ? rejoin() : guesses.check(() => addresses.guess(socket.source, rejoin));
         addresses.back(socket.source, rejoined.room.code);
         sitDown(rejoined.room.code, rejoined.seatId);
