@@ -288,7 +288,7 @@ How we get from today's board demo to a finished online multiplayer game.
   Ravimal builds it, alongside Phase 11. Part of 13.3 is done (23 December
   2026, at the owner's request): the setup page for a game on one phone. The
   Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
-  **13.1** (join on a phone), **13.2** (windows in a game on a phone) **13.4** (coming back after switching apps) and **13.5** (gestures and board zoom) are built; 13.3 waits for the owner's 11.8 (the results page), as its issue says. **Next: 13.6 (tablets).**
+  **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.4** (coming back after switching apps) and **13.5** (gestures and board zoom) are built; 13.3 waits for the owner's 11.8 (the results page), as its issue says. **Next: 13.6 (tablets).**
 - 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
   private page at `/admin` (secret key) shows the games being played now,
   visitors per day, their countries and game stats, kept in a free Postgres
@@ -2635,13 +2635,14 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - Achieve: unit tests for the zoom limits; the browser check pinches and
     the board stays on the screen.
   - Done (26 December 2026): pinch or double-tap zooms into the board (to 2.6 ×), a finger drags it, and its edges
-    never come in from where they were at rest (`game/boardZoom.ts`, plain numbers, tested; `useBoardZoom.ts`
-    reads the fingers, with no pointer capture so a tap still reaches the tile or the dice); it goes back to rest
-    when a piece moves or a card or window opens, with a "Zoom out" button while zoomed; a long press (0.5 s) on a
-    tile shows its card, a drag or pinch takes the click after it; six players slide in their row, which keeps the
+    never come in from where they were at rest (`game/boardZoom.ts` the numbers, `game/boardGestures.ts` what the
+    fingers mean, both plain and tested; `useBoardZoom.ts` hears them, with no pointer capture so a tap still reaches the
+    tile or the dice); it is at rest, and can't be zoomed, while a piece moves or a card or window is open; a "Zoom out"
+    button stands in the news' place while zoomed, and the turn doesn't pass by itself then; a long press (0.5 s) on a
+    tile shows its card, a drag or pinch takes the click after it, a tap that wanders does not; six players slide in their row, which keeps the
     player whose turn it is in sight; the game page can't be pinch-zoomed or pulled to refresh (`touch-action`,
     `overscroll-behavior`, and Safari's `gesturestart`). `scripts/check-phone-gestures.ts` does all of it with real touch
-    events.
+    events. Every browser check now also finishes a game (`scripts/check-game-end.ts`): results, the board, the results again.
 - [ ] **13.6 Tablets** · M (#176)
   - Build: a tablet gets the computer layout made touch-ready (an upright one
     a taller version), in both themes.

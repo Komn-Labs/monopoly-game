@@ -209,9 +209,9 @@
   display: none;
 }
 
-/* Up to three players share the row; more are each a third of it (a little less), and the row slides. */
+/* The players share the row while each has room for a portrait and their money; past that the row slides. */
 .phone-player {
-  flex: 1 0 max(104px, calc((100% - 8px) / 3));
+  flex: 1 0 80px;
   min-width: 0;
   container-type: inline-size;
   scroll-snap-align: start;
@@ -1557,6 +1557,8 @@
   position: relative;
   /* The zoomed board is cut at the stage's edge, not drawn over the players and the buttons. */
   overflow: hidden;
+  /* (`hidden` alone still scrolls when something in it gets the focus.) */
+  overflow: clip;
 }
 
 .game--phone .phone-stage:not(:has(.dialog-backdrop)) {
@@ -1572,10 +1574,6 @@
 }
 
 .phone-zoom__out {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 30;
   min-height: 44px;
   padding: 0 16px;
   font: inherit;

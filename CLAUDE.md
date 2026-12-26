@@ -144,6 +144,7 @@ know Cloudflare. A method of `RoomStore` that changes a room ends with `save`; t
 
 `npm run check:browser` builds the page, starts the real server (`wrangler dev`), opens headless
 Chrome and plays a real game by pressing the buttons a player would, for 90 s.
+It also finishes a game made for it (`scripts/check-game-end.ts`): the results, the board, the results again.
 It fails on any console error or script error, a game that stops moving, a
 saved game that breaks the engine's state rules (the same `checkState` as the
 game checker), money on a player's card that differs from the engine's, and a

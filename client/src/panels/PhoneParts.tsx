@@ -28,7 +28,7 @@ export function PlayerRow({ view, me, onOpen }: { view: GameState; me: Viewer; o
     if (!list || !card || list.scrollWidth <= list.clientWidth) return;
     // (Measured from the row, not from the page: the card's offset parent isn't the row.)
     const fromRow = card.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft;
-    list.scrollTo({ left: fromRow - (list.clientWidth - card.offsetWidth) / 2, behavior: "smooth" });
+    list.scrollTo({ left: fromRow - (list.clientWidth - card.offsetWidth) / 2, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, [currentId]);
   return (
     <ol ref={row} className="phone-players" aria-label="Players">

@@ -37,6 +37,7 @@ import { parseArgs } from "node:util";
 import { DEFAULT_THEME, THEMES, amountOwed, isThemeId, type GameState } from "../shared/src/index.js";
 import { checkState } from "../shared/src/testing/gameCheck.js";
 import { phoneOnline } from "./check-phone-online.js";
+import { gameEnd } from "./check-game-end.js";
 import { phoneGestures } from "./check-phone-gestures.js";
 import { phoneWindows } from "./check-phone-windows.js";
 import { Devtools, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stopAll, waitFor } from "./browserTools.js";
@@ -375,6 +376,9 @@ async function main(): Promise<void> {
   await waitFor("the connection to close on leaving the online pages", async () => socketsClosed >= 1, 10_000).catch((error: Error) => problem(error.message));
   log("  one screen: no connection; home page: one; back to the game: closed");
   page.close();
+
+  // The game above seldom has a winner: the results are looked at in one that does.
+  await gameEnd({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, screen: options.phone ? { width: 390, height: 844, mobile: true } : { width: 1280, height: 900, mobile: false }, problem, log });
 
   // Every window of a game on a phone, looked at as a thumb needs and used (13.2).
   if (options.phone && !options.bots) {

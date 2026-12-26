@@ -93,6 +93,14 @@ export const SCENARIOS = {
     }).state;
     return wrap({ ...made, currentPlayerIndex: 1 });
   },
+  /** Two players, and Ann owes the bank with nothing to sell: when she gives up, Ben has won. */
+  last: () => {
+    const state = newGame(2, { startingCash: 1500 } as never, "scenario");
+    state.players.forEach((player, i) => (player.name = ["Ann", "Ben"][i]!));
+    state.players[0]!.position = 36;
+    state.players[0]!.cash = 10;
+    return wrap(play(withRolls(state, [1, 1]), "roll").state);
+  },
   /** Six players: more than fit across a phone. */
   crowd: () => {
     const state = newGame(6, { startingCash: 1500 } as never, "scenario");

@@ -95,6 +95,52 @@ export async function phoneGestures(ctx: PhoneGesturesContext): Promise<void> {
       if (!covers(dragged.board, rest)) problem(`A long drag took the board off its place: ${JSON.stringify(dragged.board)} (rest ${JSON.stringify(rest)})`);
     }
 
+    // A tap straight after a drag is a tap: the drag had no click to take.
+    const near = await page.evaluate<{ x: number; y: number; index: number } | null>(`(() => {
+      const stage = document.querySelector(".phone-stage").getBoundingClientRect();
+      for (const el of document.querySelectorAll(".tile")) { const r = el.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; if (x > stage.left + 40 && x < stage.right - 40 && y > stage.top + 40 && y < stage.bottom - 40) return { x, y, index: Number(el.dataset.tile) }; }
+      return null;
+    })()`);
+    if (!near) problem("Dragged to its corner, the zoomed board shows no tile");
+    else {
+      await touch(page, "touchStart", [{ x: cx, y: cy }]);
+      await touch(page, "touchMove", [{ x: cx - 20, y: cy - 20 }]);
+      await touch(page, "touchEnd", []);
+      await sleep(60);
+      await tap(page, near);
+      await sleep(400);
+      if (!(await page.evaluate<boolean>(`!!document.querySelector(".dialog-backdrop")`))) problem(`A tap on tile ${near.index} just after a drag was lost (at ${Math.round(near.x)}, ${Math.round(near.y)}: ${await page.evaluate<string>(`document.elementFromPoint(${near.x}, ${near.y})?.className ?? "nothing"`)}; ${(await look(page)).transform})`);
+      if (scaleOf((await look(page)).transform) !== 1) problem("The board stayed zoomed under the card that opened");
+      // A window is open: fingers on it zoom nothing.
+      await touch(page, "touchStart", [{ x: cx - 30, y: cy }]);
+      await touch(page, "touchStart", [{ x: cx - 30, y: cy }, { x: cx + 30, y: cy }]);
+      await touch(page, "touchMove", [{ x: cx - 110, y: cy }, { x: cx + 110, y: cy }]);
+      await touch(page, "touchEnd", []);
+      await sleep(300);
+      if (scaleOf((await look(page)).transform) !== 1) problem("A pinch over an open window zoomed it");
+      await waitFor("the card to close", async () => {
+        await page.evaluate(`document.querySelector(".dialog-backdrop .card-close, .dialog-backdrop [aria-label=Close]")?.click()`);
+        return !(await page.evaluate<boolean>(`!!document.querySelector(".dialog-backdrop")`));
+      }, 8000);
+      if (scaleOf((await look(page)).transform) !== 1) problem("The board went back to its zoom after the card closed");
+    }
+
+    // One finger planted, the other moving: still a pinch.
+    await touch(page, "touchStart", [{ x: cx, y: cy }]);
+    await touch(page, "touchStart", [{ x: cx, y: cy }, { x: cx + 40, y: cy }]);
+    for (let i = 1; i <= 5; i++) await touch(page, "touchMove", [{ x: cx, y: cy }, { x: cx + 40 + i * 12, y: cy }]);
+    await touch(page, "touchEnd", []);
+    await sleep(400);
+    if (scaleOf((await look(page)).transform) < 1.5) problem("A pinch with one finger planted didn't zoom");
+    const stage = await page.evaluate<{ x: number; y: number }>(`(() => { document.querySelector('.tile[data-tile="0"]').focus({ focusVisible: true }); const s = document.querySelector(".phone-stage"); return { x: s.scrollLeft, y: s.scrollTop }; })()`);
+    if (stage.x !== 0 || stage.y !== 0) problem(`Focusing a tile scrolled the board's stage (${stage.x}, ${stage.y})`);
+    await sleep(300);
+    if (scaleOf((await look(page)).transform) !== 1) problem("A tile reached with the keyboard stayed out of the zoomed view");
+    await tap(page, { x: cx, y: cy - 80 });
+    await sleep(120);
+    await tap(page, { x: cx, y: cy - 80 });
+    await sleep(500);
+
     // Double-tap: out, then in.
     const empty = { x: cx, y: cy - 80 };
     await tap(page, empty);
@@ -141,7 +187,31 @@ export async function phoneGestures(ctx: PhoneGesturesContext): Promise<void> {
     await page.evaluate(`document.querySelector(".dice--tap, .roll-button--tap")?.click()`);
     await sleep(1500);
     if (scaleOf((await look(page)).transform) !== 1) problem("The board stayed zoomed when a piece moved");
-    log("  phone gestures: pinch, drag to the limits, double-tap, back to rest on a move, long press on a tile");
+    // While it moves the board can't be zoomed.
+    await tap(page, empty);
+    await sleep(100);
+    await tap(page, empty);
+    await sleep(300);
+    if (scaleOf((await look(page)).transform) !== 1) problem("The board could be zoomed while a piece moved");
+
+    // A real tap is not perfectly still: 10 px of wander still rolls the dice and presses a window's button.
+    const wobble = async (on: Devtools, selector: string) => {
+      const at = await on.evaluate<{ x: number; y: number }>(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+      await touch(on, "touchStart", [at]);
+      await touch(on, "touchMove", [{ x: at.x + 10, y: at.y }]);
+      await touch(on, "touchEnd", []);
+      await sleep(400);
+    };
+    const saved = (on: Devtools) => on.evaluate<string>(`localStorage.getItem(${JSON.stringify(SAVED_GAME_KEY)})`);
+    const buying = await open("buy");
+    const unsold = await saved(buying);
+    await wobble(buying, ".dialog-backdrop .roll-button");
+    if ((await saved(buying)) === unsold) problem("A tap on Buy that wandered 10 px was lost");
+    const rolling = await open("crowd");
+    const unrolled = await saved(rolling);
+    await wobble(rolling, ".dice--tap");
+    if ((await saved(rolling)) === unrolled) problem("A tap on the dice that wandered 10 px was lost");
+    log("  phone gestures: pinch, drag to the limits, double-tap, back to rest on a move, long press, taps that wander");
 
     // Six players: the row slides.
     const crowd = await open("crowd");

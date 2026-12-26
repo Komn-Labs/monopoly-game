@@ -1,22 +1,17 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
-import { NO_ZOOM, clampZoom, doubleTap, dragBy, isZoomed, pinch, zoomTransform, type Point, type Size, type Zoom } from "./boardZoom.js";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent, type PointerEvent } from "react";
+import { BoardGestures } from "./boardGestures.js";
+import { NO_ZOOM, isZoomed, zoomTransform, type Zoom } from "./boardZoom.js";
 
-/** How long a finger must stay on a tile for the long press, and how far it may wander. */
-export const LONG_PRESS_MS = 500;
-const WANDER_PX = 8;
-/** Two taps this close in time and place are a double-tap. */
-const DOUBLE_TAP_MS = 320;
-const DOUBLE_TAP_PX = 36;
+/** How long the browser's own click is waited for before one is made (it comes at once when it comes). */
+const OWN_CLICK_MS = 80;
 
 interface Options {
   /** Gestures on (the phone layout). */
   enabled: boolean;
-  /** Something that needs the whole board in sight (a piece moving, a card, a window): the zoom goes back to rest. */
-  resetWhen: boolean;
+  /** The whole board must be in sight (a piece moving, a card, a window): it is at rest, and no gesture starts. */
+  blocked: boolean;
   /** A long press on a tile (its index). */
   onLongPress: (tileIndex: number) => void;
-  /** A short buzz for the long press, where the phone can. */
-  buzz?: () => void;
 }
 
 export interface BoardZoom {
@@ -24,6 +19,7 @@ export interface BoardZoom {
   stageProps: {
     onPointerDown: (event: PointerEvent<HTMLElement>) => void;
     onClickCapture: (event: MouseEvent<HTMLElement>) => void;
+    onFocus: (event: FocusEvent<HTMLElement>) => void;
     ref: (element: HTMLElement | null) => void;
   };
   /** The style of the element holding the board, which is zoomed. */
@@ -34,159 +30,122 @@ export interface BoardZoom {
 }
 
 /**
- * Pinch and double-tap to zoom into the board, drag to look around, and a long press on a tile (13.5). The numbers
- * are boardZoom.ts's; this reads the fingers. No pointer capture: it would move the click from the tile or the dice to the
- * stage; the moves and the lift are heard on the window instead. A drag, a pinch or a long press takes the click that follows it.
+ * Pinch and double-tap to zoom into the board, drag to look around, and a long press on a tile (13.5). What the fingers mean
+ * is boardGestures.ts's; this hears them. No pointer capture: it would move the click from the tile or the dice to the
+ * stage, so the moves and the lift are heard on the window.
  */
-export function useBoardZoom({ enabled, resetWhen, onLongPress, buzz }: Options): BoardZoom {
-  const [zoom, setZoom] = useState<Zoom>(NO_ZOOM);
-  const [gesturing, setGesturing] = useState(false);
-  const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
+export function useBoardZoom({ enabled, blocked, onLongPress }: Options): BoardZoom {
+  const [held, setHeld] = useState<Zoom>(NO_ZOOM);
+  const [moving, setMoving] = useState(false);
+  const off = blocked || !enabled;
+  // At rest in the same frame as the thing that needs it, not one later.
+  const zoom = off ? NO_ZOOM : held;
+  const now = useRef({ zoom, onLongPress });
+  now.current = { zoom, onLongPress };
   const stage = useRef<HTMLElement | null>(null);
-  const callbacks = useRef({ onLongPress, buzz });
-  callbacks.current = { onLongPress, buzz };
-  /** After a gesture the click that follows it is not a tap. */
-  const swallowClick = useRef(false);
-  const lastTap = useRef<{ at: number; x: number; y: number } | null>(null);
-  /** A gesture is going on: the second finger of a pinch is part of it, not a new one. */
-  const active = useRef(false);
 
-  /** The click after a gesture is taken; if none comes (the finger slid off), the next real click must not be. */
-  const swallowNext = () => {
-    swallowClick.current = true;
-    setTimeout(() => (swallowClick.current = false), 400);
-  };
+  /** What the finger came down on, and the click made for it if the browser sends none. */
+  const pressed = useRef<{ on: Element; timer?: ReturnType<typeof setTimeout>; madeAt?: number } | null>(null);
 
-  const reset = useCallback(() => setZoom(NO_ZOOM), []);
+  const [gestures] = useState(
+    () =>
+      new BoardGestures({
+        zoom: () => now.current.zoom,
+        setZoom: (next) => {
+          now.current.zoom = next;
+          setHeld(next);
+        },
+        measure: () => {
+          const board = stage.current?.querySelector<HTMLElement>(".board");
+          const box = stage.current?.getBoundingClientRect();
+          // The board rests in the middle of its stage; its layout size is what it is at rest, however it is zoomed.
+          return board && box ? { size: { width: board.offsetWidth, height: board.offsetHeight }, centre: { x: box.left + box.width / 2, y: box.top + box.height / 2 } } : null;
+        },
+        longPress: (tile) => now.current.onLongPress(tile),
+        moving: setMoving,
+        tapped: () => {
+          const tap = pressed.current;
+          if (!tap) return;
+          tap.timer = setTimeout(() => {
+            tap.timer = undefined;
+            // `dispatchEvent`, not `click()`: a tile isn't a button element, and an SVG picture on it has no `click`.
+            if (tap.on.isConnected) tap.on.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+            tap.madeAt = Date.now();
+          }, OWN_CLICK_MS);
+        },
+        now: () => Date.now(),
+        later: (run, ms) => setTimeout(run, ms),
+        cancel: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+      }),
+  );
+
+  const reset = useCallback(() => setHeld(NO_ZOOM), []);
+
+  // Whatever was going on ends when the board may not be touched, and when it goes away.
   useEffect(() => {
-    if (resetWhen || !enabled) setZoom(NO_ZOOM);
-  }, [resetWhen, enabled]);
-
-  /** The board's size at rest, and a point's place measured from its middle. */
-  const measure = (): { size: Size; centre: Point } | null => {
-    const board = stage.current?.querySelector<HTMLElement>(".board");
-    const box = board?.getBoundingClientRect();
-    if (!board || !box) return null;
-    // `getBoundingClientRect` is of the zoomed board; the layout size is what it is at rest.
-    const size = { width: board.offsetWidth, height: board.offsetHeight };
-    const now = zoomRef.current;
-    return { size, centre: { x: box.left + box.width / 2 - now.x, y: box.top + box.height / 2 - now.y } };
-  };
+    if (off) {
+      gestures.stop();
+      setHeld(NO_ZOOM);
+      return;
+    }
+    const at = (event: globalThis.PointerEvent) => ({ x: event.clientX, y: event.clientY });
+    const move = (event: globalThis.PointerEvent) => gestures.move(event.pointerId, at(event));
+    const up = (event: globalThis.PointerEvent) => gestures.up(event.pointerId, at(event));
+    const stop = () => gestures.stop();
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", stop);
+    document.addEventListener("visibilitychange", stop);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", stop);
+      document.removeEventListener("visibilitychange", stop);
+      gestures.stop();
+    };
+  }, [off, gestures]);
+  useEffect(() => () => clearTimeout(pressed.current?.timer), []);
 
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLElement>) => {
-      if (!enabled || active.current || (event.pointerType === "mouse" && event.button !== 0)) return;
-      active.current = true;
-      const fingers = new Map<number, Point>([[event.pointerId, { x: event.clientX, y: event.clientY }]]);
-      const began = { ...zoomRef.current };
-      let pinchFrom: [Point, Point] | null = null;
-      let moved = false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let fired = false;
-      const start = measure();
-      const tile = (event.target as HTMLElement).closest<HTMLElement>("[data-tile]");
-      const downAt = { x: event.clientX, y: event.clientY, time: Date.now() };
-
-      const stop = () => {
-        window.removeEventListener("pointermove", move);
-        window.removeEventListener("pointerup", up);
-        window.removeEventListener("pointercancel", up);
-        clearTimeout(timer);
-        active.current = false;
-        setGesturing(false);
-      };
-      const join = (e: globalThis.PointerEvent) => {
-        // A second finger: a pinch. Nothing before it is a tap or a long press.
-        if (fingers.has(e.pointerId) || !start) return;
-        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        clearTimeout(timer);
-        moved = true;
-        setGesturing(true);
-        const [a, b] = [...fingers.values()];
-        pinchFrom = [a!, b!].map((p) => ({ x: p.x - start.centre.x, y: p.y - start.centre.y })) as [Point, Point];
-        began.scale = zoomRef.current.scale;
-        began.x = zoomRef.current.x;
-        began.y = zoomRef.current.y;
-      };
-      const move = (e: globalThis.PointerEvent) => {
-        if (!start) return;
-        if (!fingers.has(e.pointerId)) {
-          join(e);
-          return;
-        }
-        const before = fingers.get(e.pointerId)!;
-        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (pinchFrom && fingers.size >= 2) {
-          const [a, b] = [...fingers.values()];
-          const now = [a!, b!].map((p) => ({ x: p.x - start.centre.x, y: p.y - start.centre.y })) as [Point, Point];
-          setZoom(pinch(began, start.size, pinchFrom, now));
-          return;
-        }
-        if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > WANDER_PX) {
-          if (!moved) setGesturing(true);
-          moved = true;
-          clearTimeout(timer);
-        }
-        // One finger on a zoomed board looks around.
-        if (moved && isZoomed(zoomRef.current)) setZoom(dragBy(zoomRef.current, start.size, { x: e.clientX - before.x, y: e.clientY - before.y }));
-      };
-      const up = (e: globalThis.PointerEvent) => {
-        if (!fingers.has(e.pointerId)) return;
-        fingers.delete(e.pointerId);
-        if (fingers.size > 0) {
-          // One finger of a pinch is up: what is left is not a tap.
-          pinchFrom = null;
-          return;
-        }
-        stop();
-        // A long press already showed its card: the lift is only its end.
-        if (fired) {
-          swallowNext();
-          return;
-        }
-        if (moved) {
-          swallowNext();
-          setZoom((z) => (start ? clampZoom(z, start.size) : z));
-          return;
-        }
-        // A tap. A second one close to it, soon, is a double-tap.
-        // (A tap on a button, a tile or the dice is that button's, not a double-tap's.)
-        if ((e.target as HTMLElement | null)?.closest("button, [role=button], .dice--tap")) {
-          lastTap.current = null;
-          return;
-        }
-        const previous = lastTap.current;
-        const tapped = { at: Date.now(), x: e.clientX, y: e.clientY };
-        if (start && previous && tapped.at - previous.at < DOUBLE_TAP_MS && Math.hypot(tapped.x - previous.x, tapped.y - previous.y) < DOUBLE_TAP_PX) {
-          lastTap.current = null;
-          swallowNext();
-          setZoom(doubleTap(zoomRef.current, start.size, { x: tapped.x - start.centre.x, y: tapped.y - start.centre.y }));
-        } else lastTap.current = tapped;
-      };
-
-      window.addEventListener("pointermove", move);
-      window.addEventListener("pointerup", up);
-      window.addEventListener("pointercancel", up);
-      // A finger that stays on a tile: its card.
-      if (tile) {
-        timer = setTimeout(() => {
-          timer = undefined;
-          fired = true;
-          callbacks.current.buzz?.();
-          callbacks.current.onLongPress(Number(tile.dataset.tile));
-        }, LONG_PRESS_MS);
-      }
+      if (off) return gestures.forget();
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      // The first finger down: any other still counted is one whose lift was never told.
+      if (event.isPrimary) gestures.clear();
+      const target = event.target as HTMLElement;
+      clearTimeout(pressed.current?.timer);
+      pressed.current = event.pointerType === "mouse" ? null : { on: target };
+      const tile = target.closest<HTMLElement>("[data-tile]");
+      gestures.down(event.pointerId, { x: event.clientX, y: event.clientY }, { tile: tile ? Number(tile.dataset.tile) : null, control: target.closest("button, [role=button]") !== null });
     },
-    [enabled],
+    [off, gestures],
   );
 
   /** The click that comes after a gesture is part of it. */
-  const onClickCapture = useCallback((event: MouseEvent<HTMLElement>) => {
-    if (!swallowClick.current) return;
-    swallowClick.current = false;
-    event.preventDefault();
-    event.stopPropagation();
+  const onClickCapture = useCallback(
+    (event: MouseEvent<HTMLElement>) => {
+      const tap = pressed.current;
+      if (event.isTrusted && tap) {
+        // The browser's own click came: none is made for it. One that comes after ours is the same tap.
+        clearTimeout(tap.timer);
+        tap.timer = undefined;
+        if (tap.madeAt !== undefined && Date.now() - tap.madeAt < 700) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+      }
+      // (A click with no pointer, from a key, is never a gesture's.)
+      if (event.detail === 0 || !gestures.takesClick()) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    [gestures],
+  );
+
+  // A tile reached with the keyboard may be out of the zoomed view: the whole board shows again.
+  const onFocus = useCallback((event: FocusEvent<HTMLElement>) => {
+    if ((event.target as HTMLElement).matches(":focus-visible") && (event.target as HTMLElement).closest(".board")) setHeld(NO_ZOOM);
   }, []);
 
   // Safari ignores `touch-action` for pinch: its own gesture is told no.
@@ -201,9 +160,10 @@ export function useBoardZoom({ enabled, resetWhen, onLongPress, buzz }: Options)
     };
   }, [enabled]);
 
+  const [ref] = useState(() => (element: HTMLElement | null) => void (stage.current = element));
   return {
-    stageProps: { onPointerDown, onClickCapture, ref: (element) => void (stage.current = element) },
-    boardStyle: { transform: zoomTransform(zoom), transition: gesturing ? "none" : "transform 0.2s ease-out", willChange: "transform" },
+    stageProps: { onPointerDown, onClickCapture, onFocus, ref },
+    boardStyle: { transform: zoomTransform(zoom), transition: moving ? "none" : "transform 0.2s ease-out", willChange: "transform" },
     zoomed: isZoomed(zoom),
     reset,
   };
