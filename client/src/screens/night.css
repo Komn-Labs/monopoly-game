@@ -13,7 +13,11 @@
   align-items: center;
   justify-content: center;
   gap: clamp(10px, 2.4vh, 26px);
-  padding: 14px 20px;
+  /* Clear of a phone's notch, its rounded corners and the line at the bottom. */
+  --air: 14px;
+  --air-x: 20px;
+  padding: max(var(--air), env(safe-area-inset-top, 0px)) max(var(--air-x), env(safe-area-inset-right, 0px))
+    max(var(--air), env(safe-area-inset-bottom, 0px)) max(var(--air-x), env(safe-area-inset-left, 0px));
   background: #07040d;
 }
 
@@ -86,8 +90,8 @@
 }
 
 .front--night .front__corner {
-  top: 20px;
-  right: 24px;
+  top: max(20px, env(safe-area-inset-top, 0px));
+  right: max(24px, env(safe-area-inset-right, 0px));
   background: rgb(26 16 34 / 0.85);
   box-shadow: 0 0 0 1px rgb(216 165 72 / 0.6);
 }
@@ -310,7 +314,8 @@
 @media (max-width: 760px) {
   .front--night {
     justify-content: flex-start;
-    padding: 12px;
+    --air: 12px;
+    --air-x: 12px;
   }
 
   .home__title h1 {
