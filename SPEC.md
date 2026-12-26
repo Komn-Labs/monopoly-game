@@ -475,15 +475,18 @@ them too. Bots can't be blocked or reported.
   so before it is sent. The messages come from the server's own chat, so nobody can
   make up what another said. A voice message is only named: its sound isn't sent.
 - **What is kept:** nothing on our server or in its logs, but that it was sent, in
-  memory until the room closes. Discord keeps the message
+  memory for 10 minutes. Discord keeps the message
   until someone deletes it: **delete a report when it is dealt with, and after 30
   days at the latest.**
-- **Limits**, so that a program can't fill the channel or keep real reports out of it:
-  three at once from one connection, then one a minute; five at once from one internet
-  address, then one a minute, however often it reconnects; 20 a minute for the whole
-  game, at most 10 of them from people watching. **The same report again** (the same
+- **Limits**, so that one person can't fill the channel or keep real reports out of it:
+  three at once from one connection, then one a minute; five that arrive at once from one
+  internet address, then one a minute, however often it reconnects, and the same again
+  from people watching there; 20 a minute for the whole game, at most 10 of them from
+  people watching. Someone with many addresses can still use those up: the server's log
+  then says that reports are refused, and the window gives our email address with every
+  report that didn't arrive. **The same report again** within 10 minutes (the same
   person, player and reason, and nothing written since) is answered as sent, without
-  sending it: the team has it. A report is still only somebody's word: the team
+  sending it: the team has just had it. A report is still only somebody's word: the team
   judges it by the messages in it, which nobody can make up.
 - **Not built:** removing or banning a player from the outside (that needs the admin
   page, Phase 14, and some way to know a player again).

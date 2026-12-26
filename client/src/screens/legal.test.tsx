@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { CHAT_HISTORY, REPORT_REASONS } from "@game/shared";
 import { MIN_AGE } from "../game/terms.js";
 import { LegalPage } from "./LegalPage.js";
-import { CONTACT, WHO } from "./LegalText.js";
+import { CONTACT } from "../contact.js";
+import { WHO } from "./LegalText.js";
 import { TermsDialog } from "./TermsDialog.js";
 
 const page = (name: "privacy" | "terms") => renderToStaticMarkup(<LegalPage name={name} />);

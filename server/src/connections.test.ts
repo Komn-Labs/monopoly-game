@@ -1561,6 +1561,57 @@ describe("reports over sockets", () => {
     });
   });
 
+  describe("from two people on one network", () => {
+    const HOME = "203.0.113.7";
+    /** Ana and Cat are on the same network, Ben isn't. */
+    async function table() {
+      const ana = await openBrowser(undefined, HOME);
+      const made = await ana.socket.emitWithAck("room:create", { name: "Ana", maxPlayers: 4, visibility: "public" });
+      if (!made.ok) throw new Error(made.error.message);
+      const join = async (name: string, from: string) => {
+        const browser = await openBrowser(undefined, from);
+        const reply = await browser.socket.emitWithAck("room:join", { code: made.room.code, name });
+        if (!reply.ok) throw new Error(reply.error.message);
+        return { browser, id: reply.seatId };
+      };
+      const ben = await join("Ben", "198.51.100.1");
+      const cat = await join("Cat", HOME);
+      return { code: made.room.code, ana, ben: ben.browser, benId: ben.id, cat: cat.browser };
+    }
+    const watch = async (room: string, from: string) => {
+      const watcher = await openBrowser(undefined, from);
+      await watcher.socket.emitWithAck("room:watch", { code: room });
+      return watcher;
+    };
+
+    it("a watcher who reports all they can doesn't keep a player's report out", async () => {
+      reporting({ rateLimits: true });
+      const { code: room, ana, benId } = await table();
+      const reasons = Object.keys(REPORT_REASONS);
+      const answers = [];
+      for (let i = 0; i <= REPORTS.burst; i++) answers.push(code(await report(await watch(room, HOME), benId, undefined, reasons[i % reasons.length])));
+      expect(answers.at(-1)).toBe(reasons.length > REPORTS.burst ? "too-fast" : "ok");
+      expect(code(await report(ana, benId, undefined, "child"))).toBe("ok");
+      expect(sent.at(-1)).toMatchObject({ by: "Ana", reason: "child" });
+    });
+
+    it("reports that didn't arrive aren't counted", async () => {
+      reporting({ rateLimits: true });
+      const { ana, cat, benId } = await table();
+      arrives = false;
+      for (const browser of [ana, ana, ana, cat, cat]) expect(code(await report(browser, benId, undefined, "child"))).toBe("server-busy");
+      arrives = true;
+      expect(code(await report(cat, benId, undefined, "child"))).toBe("ok");
+    });
+
+    it("the same report from each of them is sent, and from watchers elsewhere", async () => {
+      reporting();
+      const { code: room, ana, cat, benId } = await table();
+      for (const browser of [ana, cat, await watch(room, HOME), await watch(room, "192.0.2.5")]) expect(code(await report(browser, benId, undefined, "child"))).toBe("ok");
+      expect(sent.map((one) => one.by)).toEqual(["Ana", "Cat", null, null]);
+    });
+  });
+
   it("a report is new when another person makes it, or the player has written more; one that didn't arrive can be tried again", async () => {
     reporting();
     const [ana, ben, cat] = await room("Ana", "Ben", "Cat");
