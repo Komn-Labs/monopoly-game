@@ -292,8 +292,8 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
         const took = Date.now() - back;
         if (took > 8000) problem(`Away (${what}): it took ${Math.round(took / 1000)} s to come back, expected a few`);
         // The moves it missed were not played one by one: nothing is busy a moment later.
-        await sleep(700);
-        if (kind !== "frozen" && !(await quiet(guest))) problem(`Away (${what}): the missed moves are still playing on the guest's screen`);
+        // (Played one by one, the moves of a turn take more than a few seconds; jumped over, nothing is playing.)
+        if (kind !== "frozen") await waitFor("the missed moves not to be playing", () => quiet(guest), 2500).catch(() => problem(`Away (${what}): the missed moves are still playing on the guest's screen`));
         // What was missed is said, once; the buttons are ours.
         const sheet = await waitFor("the away sheet", () => guest.evaluate<boolean>(`!!document.querySelector(".sheet .away")`), 3500).then(() => true, () => false);
         if (sheet) {
