@@ -10,7 +10,7 @@ page work). Update this file when the design changes.
 | --- | --- | --- | --- |
 | `@game/shared` | `shared/` | The game engine: every rule, plus types shared by client and server | In use; grows with each step |
 | `@game/client` | `client/` | The screen (React + Vite) | Local hot-seat game on the real engine |
-| `@game/server` | `server/` | Online play (Cloudflare Worker, WebSockets) | Rooms and games: orders the moves and adds random values; follows each game only for the turn clock, and sends its own moves (`removePlayer`, `closeAuction`, `openKick`) when time runs out; relays room chat (`chat:send`, not a move); limits the size and rate of every message, and with `MOVE_KEY` signs moves so a restored game can be trusted; decides no rules |
+| `@game/server` | `server/` | Online play (Cloudflare Worker, WebSockets) | Rooms and games: orders the moves and adds random values; follows each game with the same engine, for the turn clock and to refuse moves the rules refuse, and sends its own moves (`removePlayer`, `closeAuction`, `openKick`) when time runs out; relays room chat (`chat:send`, not a move); limits the size and rate of every message, and with `MOVE_KEY` signs moves so a restored game can be trusted; has no rules of its own |
 
 Rules are written once, in `shared/`, and run in the browser. Online (no screen yet,
 [SPEC.md](../SPEC.md) Part 2), every player's browser applies the same moves in
@@ -610,7 +610,7 @@ If the host picks a theme the first page didn't fetch, that theme's `pictures` c
 | Browser | `seat:color` | `{ color }`: this seat's colour, before the start; everyone then gets `room:updated` |
 | Browser | `room:settings` (host) | `{ settings }`: a change to the room's house rules or size, before the start; checked by `onlineSettingsProblem`; everyone then gets `room:updated` |
 | Browser | `game:start` (host) | nothing: the game starts with the room's settings (`Room.settings`, `Room.maxPlayers`) |
-| Browser | `game:move` | a `GameAction`; the reply's `seq` says it was put in order, not that the rules allow it |
+| Browser | `game:move` | a `GameAction`; the reply's `seq` says the rules allow it and it was put in order; `against-rules` says why not, and then nobody else hears of it |
 | Server | `room:updated` | the `Room`: seats (`id`, `name`, `color`), host, player limit, house rules (`settings`), whether the game started |
 | Server | `game:started` | `GameStart`: seats in turn order, settings and seed, enough for `createGame` |
 | Server | `game:move` | `Move`: `seq`, `playerId` (from the connection), `action`, `random` |
@@ -627,9 +627,11 @@ If the host picks a theme the first page didn't fetch, that theme's `pictures` c
 - A browser starts the game with `startOnlineGame(start)` and applies each
   move with `applyMove(state, move)` (`shared/src/online.ts`): it seeds the
   generator from the move's `random`, then runs `applyAction` for the move's
-  sender. A move the rules refuse is refused in every browser and changes
-  nothing. The server checks a start with `gameStartProblem` and a move's
-  shape with `isGameAction`, nothing more.
+  sender. The server does the same on its own copy first (`addMove` in
+  `rooms.ts`): a move the rules refuse, or that the engine fails on, isn't put in the
+  list. A game begun before issue #243 has refused moves in its list; they change
+  nothing in any copy. The server checks a start with `gameStartProblem` and a move's
+  shape with `isGameAction`.
 - The seat is the connection's: a `playerId` in a message is ignored. Until
   rejoining (6.5), a dropped connection gives up its seat.
 - `server/src/connections.test.ts` plays 400 random moves with three browsers

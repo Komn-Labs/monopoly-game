@@ -68,35 +68,36 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: GamePlaying; onLo
       <section className="results__card" aria-labelledby="results-money">
         <h2 id="results-money">Money and property at the end</h2>
         <div className="results__scroll">
-          <table className="results__table">
-            <thead>
-              <tr>
-                <th scope="col">Player</th>
-                <th scope="col">Cash</th>
-                <th scope="col">Properties</th>
-                <th scope="col">Houses</th>
-                <th scope="col">Hotels</th>
-                <th scope="col">Total value</th>
+          {/* The roles are the elements' own, said again: a phone draws a row as a block (pages-phone.css), and some browsers then stop calling it a table. */}
+          <table className="results__table" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Player</th>
+                <th scope="col" role="columnheader">Cash</th>
+                <th scope="col" role="columnheader">Properties</th>
+                <th scope="col" role="columnheader">Houses</th>
+                <th scope="col" role="columnheader">Hotels</th>
+                <th scope="col" role="columnheader">Total value</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {moneyRows(state).map((row) => (
-                <tr key={row.playerId}>
-                  <th scope="row">
+                <tr key={row.playerId} role="row">
+                  <th scope="row" role="rowheader">
                     <Dot color={row.color} />
                     {row.name}
                     {mark(row.playerId)}
                   </th>
                   {row.held ? (
                     <>
-                      <td>{formatMoney(row.held.cash)}</td>
-                      <td>{row.held.tiles.length}</td>
-                      <td>{row.held.houses}</td>
-                      <td>{row.held.hotels}</td>
-                      <td>{row.winner ? <strong>{formatMoney(row.held.total)}</strong> : formatMoney(row.held.total)}</td>
+                      <td role="cell" data-label="Cash">{formatMoney(row.held.cash)}</td>
+                      <td role="cell" data-label="Properties">{row.held.tiles.length}</td>
+                      <td role="cell" data-label="Houses">{row.held.houses}</td>
+                      <td role="cell" data-label="Hotels">{row.held.hotels}</td>
+                      <td role="cell" data-label="Total value">{row.winner ? <strong>{formatMoney(row.held.total)}</strong> : formatMoney(row.held.total)}</td>
                     </>
                   ) : (
-                    <td colSpan={5} className="results__out">
+                    <td role="cell" colSpan={5} className="results__out">
                       Bankrupt
                     </td>
                   )}

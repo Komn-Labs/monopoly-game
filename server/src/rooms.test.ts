@@ -12,6 +12,9 @@ import {
   startOnlineGame,
 } from "@game/shared";
 import { Signer } from "./signing.js";
+import { SavedRooms } from "./saving.js";
+import { playMoves } from "./testing/moves.js";
+import { MemoryStorage } from "./testing/storage.js";
 import {
   GUESS_WINDOW_MS,
   GuessLimit,
@@ -404,19 +407,52 @@ describe("moves", () => {
   it("are numbered in the order they arrive, with the sender and a fresh random value", () => {
     const store = twoInRoom();
     store.start("AAAA", "p1");
-    const first = store.move("AAAA", "p1", { type: "roll" });
-    const second = store.move("AAAA", "p2", { type: "endTurn" });
+    const [first] = playMoves(store, "AAAA", 1);
+    const [second] = playMoves(store, "AAAA", 1);
 
-    expect(first).toEqual({ seq: 1, playerId: "p1", action: { type: "roll" }, random: 1 });
-    expect(second).toEqual({ seq: 2, playerId: "p2", action: { type: "endTurn" }, random: 2 });
+    expect(first).toEqual({ seq: 1, playerId: "p1", action: expect.objectContaining({ type: "offerTrade", to: "p2" }), random: 1 });
+    expect(second).toEqual({ seq: 2, playerId: "p1", action: { type: "cancelTrade", offerId: 1 }, random: 2 });
     expect(store.game("AAAA")!.moves).toEqual([first, second]);
   });
 
-  it("are put in order whether or not the rules allow them: every browser decides that", () => {
+  it("are refused when the rules refuse them, with the engine's reason, and leave nothing behind", () => {
+    const storage = new MemoryStorage();
+    const store = makeStore(undefined, { saved: new SavedRooms(storage) });
+    store.create("Ana", 4, "public");
+    store.join("AAAA", "Ben");
+    store.start("AAAA", "p1");
+    playMoves(store, "AAAA", 1);
+    const before = structuredClone({ game: store.game("AAAA"), state: store.followed("AAAA")!.state, saved: [...storage.texts] });
+    const { rows } = storage;
+    for (let i = 0; i < 50; i++) {
+      expectRoomError(() => store.move("AAAA", "p2", { type: "roll" }), "against-rules"); // not Ben's turn
+      expectRoomError(() => store.move("AAAA", "p1", { type: "buy" }), "against-rules"); // nothing to buy
+    }
+    expect(() => store.move("AAAA", "p2", { type: "roll" })).toThrow("It's Ana's turn");
+    expect({ game: store.game("AAAA"), state: store.followed("AAAA")!.state, saved: [...storage.texts] }).toEqual(before);
+    expect(storage.rows).toBe(rows);
+    // The next allowed move has the next number: no browser misses one.
+    expect(store.move("AAAA", "p1", { type: "roll" }).seq).toBe(2);
+  });
+
+  it("the server's own are refused by the rules too", () => {
     const store = twoInRoom();
     store.start("AAAA", "p1");
-    // Not p2's turn, and nothing to buy: still ordered.
-    expect(store.move("AAAA", "p2", { type: "buy" }).seq).toBe(1);
+    expectRoomError(() => store.serverMove("AAAA", { type: "closeAuction" }), "against-rules");
+    expect(store.game("AAAA")!.moves).toEqual([]);
+  });
+
+  it("leave nothing behind if the engine fails on them: the others would miss a number and be out of step", () => {
+    const store = twoInRoom();
+    store.start("AAAA", "p1");
+    const { state } = store.followed("AAAA")!;
+    const players = vi.spyOn(state, "players", "get" as never).mockImplementation((() => {
+      throw new Error("a bug in the engine");
+    }) as never);
+    expect(() => store.move("AAAA", "p1", { type: "roll" })).toThrow("a bug in the engine");
+    players.mockRestore();
+    expect(store.game("AAAA")!.moves).toEqual([]);
+    expect(store.move("AAAA", "p1", { type: "roll" }).seq).toBe(1);
   });
 
   it("have random values from 0 up to MOVE_RANDOM_LIMIT by default", () => {
@@ -425,7 +461,7 @@ describe("moves", () => {
     store.join(room.code, "Ben");
     store.start(room.code, seat.id);
     for (let i = 0; i < 200; i++) {
-      const { random } = store.move(room.code, seat.id, { type: "roll" });
+      const { random } = playMoves(store, room.code, 1)[0]!;
       expect(Number.isInteger(random) && random >= 0 && random < MOVE_RANDOM_LIMIT).toBe(true);
     }
   });
@@ -488,7 +524,9 @@ describe("the host in a game", () => {
   it("refuses a player's vote to open a kick: only the server opens it", () => {
     const store = started();
     expectRoomError(() => store.move("AAAA", "p2", { type: "openKick", playerId: "p1" }), "server-only");
-    expect(store.move("AAAA", "p2", { type: "voteKick" }).seq).toBe(1);
+    expectRoomError(() => store.move("AAAA", "p2", { type: "voteKick" }), "against-rules");
+    store.serverMove("AAAA", { type: "openKick", playerId: "p1" });
+    expect(store.move("AAAA", "p2", { type: "voteKick" }).seq).toBe(2);
   });
 });
 
@@ -705,7 +743,7 @@ function playedRoom(moves = 3) {
   // House rules of the host's choosing: a restored room must keep them.
   store.changeSettings("AAAAAA", "p1", { startingCash: 2000, auctions: false });
   store.start("AAAAAA", "p1");
-  for (let i = 0; i < moves; i++) store.move("AAAAAA", "p1", { type: "roll" });
+  playMoves(store, "AAAAAA", moves);
   const room = structuredClone(store.get("AAAAAA")!);
   const game = structuredClone(store.game("AAAAAA")!) as GameSoFar;
   const backup = (seat: number, moveCount = game.moves.length): RoomBackup => ({
@@ -732,7 +770,7 @@ describe("restoring a room after a server restart", () => {
     });
     expect(restarted.list()).toEqual([]);
     // The game goes on, numbered after the restored moves.
-    expect(restarted.move(room.code, "p2", { type: "endTurn" }).seq).toBe(4);
+    expect(playMoves(restarted, room.code, 1)[0]!.seq).toBe(4);
   });
 
   it("then lets the others back with their own copies, which must agree", () => {
@@ -750,6 +788,16 @@ describe("restoring a room after a server restart", () => {
     // Coming back once more (a refresh) works with the token as usual.
     restarted.disconnect("AAAAAA", "p3");
     expect(restarted.rejoin("AAAAAA", "t3").seatId).toBe("p3");
+  });
+
+  it("a game from before the server refused moves comes back with them: they keep their number and change nothing", () => {
+    const { backup } = playedRoom(1);
+    const old = backup(1);
+    old.game.moves.push({ seq: 2, playerId: "p2", action: { type: "roll" }, random: 5 });
+    const restarted = makeStore();
+    expect(restarted.restore(old).rejoined.game!.moves).toHaveLength(2);
+    expect(restarted.followed("AAAAAA")!.state.turn.lastRoll).toBeNull();
+    expect(playMoves(restarted, "AAAAAA", 1)[0]!.seq).toBe(3);
   });
 
   it("takes the moves the first browser back had missed from the next one, to send to the others", () => {
@@ -888,7 +936,7 @@ describe("restoring with a key", () => {
     store.join("AAAAAA", "Ben");
     store.join("AAAAAA", "Cy");
     store.start("AAAAAA", "p1");
-    for (let i = 0; i < 3; i++) store.move("AAAAAA", "p1", { type: "roll" });
+    playMoves(store, "AAAAAA", 3);
     const room = structuredClone(store.get("AAAAAA")!);
     const game = structuredClone(store.game("AAAAAA")!) as GameSoFar;
     const tokens = [1, 2, 3].map((n) => signer.tokenFor("AAAAAA", `p${n}`));
@@ -958,7 +1006,7 @@ describe("restoring with a key", () => {
     other.join("AAAAAA", "Ben");
     other.join("AAAAAA", "Cy");
     other.start("AAAAAA", "p1");
-    other.move("AAAAAA", "p1", { type: "endTurn" });
+    playMoves(other, "AAAAAA", 1);
     const spliced = backup(2);
     spliced.game.moves[0] = structuredClone(other.game("AAAAAA")!.moves[0]!);
     expectRoomError(() => restarted().restore(spliced), "bad-copy");

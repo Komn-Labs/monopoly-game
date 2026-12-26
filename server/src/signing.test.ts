@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEV_VERSION, type GameStart, type Move } from "@game/shared";
 import { Signer, canonicalJson, keyProblem, signerFor } from "./signing.js";
@@ -61,6 +62,10 @@ describe("a server without a good key", () => {
   it("doesn't start when it is live, so that nobody can bring back a made-up game", () => {
     expect(() => signerFor(undefined, LIVE)).toThrow("MOVE_KEY is not set");
     expect(() => signerFor("", LIVE)).toThrow("MOVE_KEY is not set");
+  });
+
+  it("isn't put live at all: Cloudflare refuses the deploy", () => {
+    expect(readFileSync(new URL("../../wrangler.jsonc", import.meta.url), "utf8")).toMatch(/^\s*"secrets": \{ "required": \["MOVE_KEY"\] \}/m);
   });
 
   it("starts in development, where nothing is signed", () => {

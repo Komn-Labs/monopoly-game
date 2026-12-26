@@ -106,6 +106,10 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
   try {
     // ---- The host makes a room ----
     const host = await openPhone("Phone host", "phone");
+    // A new player, whatever another part of the check did in this browser before: the terms are asked. (Read as the page loads.)
+    await host.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `if (location.protocol.startsWith("http") && !sessionStorage.getItem("new")) { sessionStorage.setItem("new", "1"); localStorage.removeItem("boardgame.terms"); }`,
+    });
     await host.send("Page.navigate", { url: `${site}/` });
     await waitFor("the home page on the host's phone", () => host.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`));
     await host.evaluate(typeInto(".home__start input", "Pia"));

@@ -2,7 +2,7 @@
  * What the phone parts of the browser check share (13.1, 13.2): the sizes, a page opened like a phone,
  * and the look at one page or window for what a thumb needs.
  */
-import { Devtools, sleep } from "./browserTools.js";
+import type { Devtools } from "./browserTools.js";
 
 export const SIZES = {
   "small phone": { width: 360, height: 640 },
@@ -16,8 +16,31 @@ export type SizeName = keyof typeof SIZES;
 export const SIZE_NAMES: readonly SizeName[] = ["small phone", "phone", "phone sideways"];
 export const TABLET_SIZES: readonly SizeName[] = ["tablet upright", "tablet sideways"];
 
-export const resize = (page: Devtools, size: SizeName | { width: number; height: number }) =>
-  page.send("Emulation.setDeviceMetricsOverride", { ...(typeof size === "string" ? SIZES[size] : size), deviceScaleFactor: 2, mobile: true });
+/** What a notch, rounded corners and the line at the bottom take from each side of the screen. */
+export interface Insets { top: number; right: number; bottom: number; left: number }
+export interface Size { width: number; height: number; insets?: Insets }
+
+export async function resize(page: Devtools, size: SizeName | Size): Promise<void> {
+  const { width, height, insets = { top: 0, right: 0, bottom: 0, left: 0 } }: Size = typeof size === "string" ? SIZES[size] : size;
+  await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: true });
+  await page.send("Emulation.setSafeAreaInsetsOverride", { insets });
+}
+
+/**
+ * Waits until the page has taken its new shape: no word, button or window has moved for three looks in a row, 50 ms
+ * apart (a second at most, for a page where something always moves). Sooner than a fixed wait on a quick computer, and safer on a slow one.
+ */
+export const settle = (page: Devtools): Promise<void> =>
+  page.evaluate<void>(`(async () => {
+    const shape = () => [...document.querySelectorAll(".dialog, .sheet, .terms, h1, h2, p, button, a, input, .graph__plot")].slice(0, 200).map((el) => { const r = el.getBoundingClientRect(); return Math.round(r.left) + "," + Math.round(r.top) + "," + Math.round(r.width) + "," + Math.round(r.height); }).join(" ") + innerWidth;
+    let last = "", same = 0;
+    for (let i = 0; i < 20 && same < 3; i++) {
+      await new Promise((next) => setTimeout(next, 50));
+      const now = shape();
+      same = now === last ? same + 1 : 0;
+      last = now;
+    }
+  })()`);
 
 /**
  * What a tap needs, of the top window (a window over the board, a sheet, the terms) or, with none open, of
@@ -25,10 +48,12 @@ export const resize = (page: Devtools, size: SizeName | { width: number; height:
  * window wholly on the screen, never wider than it. The board's tiles are for the long press (13.5), not this.
  */
 export const AUDIT = `(() => {
+  // The screen itself. Not innerWidth and innerHeight: on a phone those grow with a page that is too wide, and would hide it.
+  const { clientWidth: wide, clientHeight: high } = document.documentElement;
   const root = [...document.querySelectorAll(".dialog-backdrop, .sheet-backdrop, .terms-backdrop")].pop();
   const win = root ? root.querySelector(".dialog, .sheet, .terms") ?? root : null;
   const scope = root ?? document;
-  const shown = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && r.right > 0 && r.left < innerWidth + 1; };
+  const shown = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && r.right > 0 && r.left < wide + 1; };
   const name = (el) => (el.getAttribute("aria-label") || el.textContent || el.title || el.className || el.tagName).replace(/\\s+/g, " ").trim().slice(0, 30);
   const target = (el) => (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio") ? el.closest("label") ?? el : el);
   const small = [...new Set([...scope.querySelectorAll("button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=tab]")].map(target))]
@@ -39,11 +64,11 @@ export const AUDIT = `(() => {
     .map(([el, r]) => name(el) + " " + Math.round(r.width) + "×" + Math.round(r.height));
   // A button cut off by the side of the screen (the page itself may hide it, so its width says nothing). A row that slides may hold some.
   const cut = [...scope.querySelectorAll("button, a[href], input:not([type=hidden])")].filter(shown).filter((el) => !el.closest(".tile, .phone-players"))
-    .filter((el) => { const r = el.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1; }).map(name);
+    .filter((el) => { const r = el.getBoundingClientRect(); return r.right > wide + 1 || r.left < -1; }).map(name);
   let outside = null;
-  if (win) { const r = win.getBoundingClientRect(); if (!(r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5)) outside = Math.round(r.left) + "," + Math.round(r.top) + " to " + Math.round(r.right) + "," + Math.round(r.bottom) + " on " + innerWidth + " × " + innerHeight; }
-  const sideways = document.documentElement.scrollWidth > innerWidth + 1;
-  return { small, cut, outside, sideways, width: document.documentElement.scrollWidth, screen: innerWidth, window: win ? String(win.className).split(" ")[0] : null };
+  if (win) { const r = win.getBoundingClientRect(); if (!(r.left >= -0.5 && r.top >= -0.5 && r.right <= wide + 0.5 && r.bottom <= high + 0.5)) outside = Math.round(r.left) + "," + Math.round(r.top) + " to " + Math.round(r.right) + "," + Math.round(r.bottom) + " on " + wide + " × " + high; }
+  const sideways = document.documentElement.scrollWidth > wide + 1;
+  return { small, cut, outside, sideways, width: document.documentElement.scrollWidth, screen: wide, window: win ? String(win.className).split(" ")[0] : null };
 })()`;
 
 export interface Audit {
@@ -63,7 +88,7 @@ export interface Audit {
 export async function auditSizes(page: Devtools, what: string, back: SizeName, problem: (message: string) => void, sizes: readonly SizeName[] = SIZE_NAMES): Promise<void> {
   for (const size of sizes) {
     await resize(page, size);
-    await sleep(500);
+    await settle(page);
     const seen = await page.evaluate<Audit>(AUDIT);
     if (seen.small.length > 0) problem(`${what}, ${size}: too small to tap (under 44 × 44): ${seen.small.join("; ")}`);
     if (seen.cut.length > 0) problem(`${what}, ${size}: cut off at the side of the screen: ${seen.cut.join("; ")}`);
@@ -71,5 +96,5 @@ export async function auditSizes(page: Devtools, what: string, back: SizeName, p
     if (seen.sideways) problem(`${what}, ${size}: the page is ${seen.width} px wide on a ${seen.screen} px screen`);
   }
   await resize(page, back);
-  await sleep(300);
+  await settle(page);
 }

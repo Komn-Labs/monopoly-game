@@ -1,8 +1,8 @@
 /**
  * Rooms: players gather in a room before (and while) they play online.
  * Once the host starts the game, the room puts the players' moves in order
- * and gives each a fresh random value; it never runs the rules (SPEC.md
- * Part 2, C): every browser does, with `applyMove`.
+ * and gives each a fresh random value. A move the engine refuses isn't taken
+ * (SPEC.md Part 2, C); every browser applies the others itself, with `applyMove`.
  *
  * A room is public (in the room list) or private (found only by its code),
  * and anyone who can find it can watch it (SPEC.md Part 2, C2).
@@ -138,27 +138,28 @@ export interface Seated {
 /**
  * A started game: how it began, every move so far in order, and the game
  * those moves make. The server follows the game only to know whom it waits
- * for (the turn clock) and when an auction runs out; it never refuses or
- * changes a move because of it: every browser decides that itself.
+ * for (the turn clock), when an auction runs out, and that a move is allowed:
+ * one the rules refuse isn't put in the list (`addMove`).
  */
 interface Game extends GameSoFar {
   state: GameState;
-  /** Whether the rules allowed the last move (it changed the game). */
-  lastApplied: boolean;
 }
 
 /** A game followed from its start through `moves`. */
 function follow(start: GameStart, moves: readonly Move[]): Game {
-  const game: Game = { start, moves: [], state: startOnlineGame(start), lastApplied: false };
+  const game: Game = { start, moves: [], state: startOnlineGame(start) };
   for (const move of moves) followMove(game, move);
   return game;
 }
 
-/** Adds a move to the game, and applies it to the server's copy as every browser does. */
+/**
+ * Adds a move that was sent before (a saved or restored game) to the server's
+ * copy, as every browser does. Games from before issue #243 have moves the rules
+ * refused in their lists: these keep their number and change nothing.
+ */
 function followMove(game: Game, move: Move): void {
-  game.moves.push(move);
   const result = applyMove(game.state, move);
-  game.lastApplied = result.ok;
+  game.moves.push(move);
   if (result.ok) game.state = result.state;
 }
 
@@ -444,10 +445,9 @@ export class RoomStore {
    * some the room lacks (the first one back may have missed them): the room
    * takes the longer list, and `added` are the moves to send to the others.
    * Moves that differ end the game (`moves-differ`): nobody can tell which is
-   * right. The server can't check the moves themselves (it knows no rules and
-   * no longer remembers its random values), so a browser could send made-up
-   * moves here; see ROADMAP 6.5. `mayOpen` throws if this browser may not open
-   * a room now; `opened`: it did.
+   * right. The server can't tell by the moves themselves that they are the
+   * game's (it no longer remembers its random values): their signatures prove it (signing.ts).
+   * `mayOpen` throws if this browser may not open a room now; `opened`: it did.
    */
   restore(backup: unknown, mayOpen: () => void = () => {}): { rejoined: Rejoined; added: Move[]; opened: boolean } {
     const { room: saved, seatId, token, game } = checkBackup(backup);
@@ -504,7 +504,10 @@ export class RoomStore {
       }
     }
     const added = game.moves.slice(kept.moves.length);
-    for (const move of added) followMove(kept, move);
+    // All or none: a move the engine fails on must not leave half of them behind.
+    const longer: Game = { ...kept, moves: [...kept.moves] };
+    for (const move of added) followMove(longer, move);
+    this.games.set(code, longer);
     tokens.set(seatId, token);
     room.away = room.away.filter((id) => id !== seatId);
     this.updateRunner(room);
@@ -795,8 +798,8 @@ export class RoomStore {
 
   /**
    * Puts a player's move next in the game's order, with a fresh random value.
-   * Only the shape of the action is checked: whether the rules allow it is
-   * decided by every browser when it applies the move.
+   * A move the rules refuse now is refused here, with the engine's reason: it
+   * gets no number, and nobody else hears of it.
    */
   move(code: string, playerId: string, action: unknown): Move {
     const room = this.find(code);
@@ -809,7 +812,7 @@ export class RoomStore {
     return this.addMove(room.code, playerId, plainAction(action));
   }
 
-  /** The server's own move (removing a player, closing an auction, opening a vote), sent as SERVER_ID. */
+  /** The server's own move (removing a player, closing an auction, opening a vote), sent as SERVER_ID. Refused by the rules like any other. */
   serverMove(code: string, action: GameAction): Move {
     return this.addMove(this.find(code).code, SERVER_ID, action);
   }
@@ -839,18 +842,22 @@ export class RoomStore {
     return game && { start: game.start, moves: game.moves };
   }
 
-  /** The game as the room's moves have made it, and whether the last move changed it; undefined before it starts. */
-  followed(code: string): { state: GameState; lastApplied: boolean } | undefined {
+  /** The game as the room's moves have made it; undefined before it starts. */
+  followed(code: string): { state: GameState } | undefined {
     const game = this.games.get(normalizeRoomCode(code));
-    return game && { state: game.state, lastApplied: game.lastApplied };
+    return game && { state: game.state };
   }
 
   private addMove(code: string, playerId: PlayerId, action: GameAction): Move {
     const game = this.games.get(code);
     if (!game) throw new RoomError("game-not-started", "The game hasn't started yet");
     const move: Move = { seq: game.moves.length + 1, playerId, action, random: this.makeRandom() };
+    // Before it is in the list: a move that is refused, or that the engine fails on, must leave nothing behind.
+    const result = applyMove(game.state, move);
+    if (!result.ok) throw new RoomError("against-rules", result.reason);
     if (this.signer) move.sig = this.signer.signMove(code, game.start.seed, move);
-    followMove(game, move);
+    game.moves.push(move);
+    game.state = result.state;
     // All of it: how the game began may not have been saved yet, and without that its moves are no use.
     this.save(code);
     return move;

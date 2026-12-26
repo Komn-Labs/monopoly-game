@@ -89,13 +89,14 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
    `player.cash +=` anywhere else.
 4. **All randomness comes from the game's own generator** (`state.rng`, via
    `rollGameDice`, `nextRandom`). Never use `Math.random()` in rules.
-5. **Online, every browser runs the game; the server never decides rules**
+5. **Online, every browser runs the game; the server has no rules of its own**
    (SPEC.md Part 2). The server orders moves, says who sent each one and
    supplies random values; browsers apply them with `applyMove`, which seeds
    the dice and cards from the move's random value, so the state has no
    secrets. The server follows each game (it applies every move to its own
-   copy) only to run the turn clock (`server/src/clock.ts`): it never refuses
-   or changes a move because of it. When time runs out it sends its own move
+   copy, with the same engine) to run the turn clock (`server/src/clock.ts`) and to
+   refuse a move the engine refuses: that one is answered to its sender, and not kept,
+   sent or saved (`addMove` in `rooms.ts`). It never changes a move. When time runs out it sends its own move
    as `SERVER_ID` (`removePlayer`, `closeAuction`), which no player can send.
 6. Keep `shared/` free of browser and Node APIs (its tsconfig has no DOM or
    Node types; e.g. use `clonePlain`, not `structuredClone`).
@@ -153,7 +154,7 @@ game checker), money on a player's card that differs from the engine's, and a
 reload that doesn't bring back the same game. `--theme city` plays in the Model
 city theme; `--tablet` plays on a tablet, upright then sideways, opens a game's windows and plays two tablets online at 13 sizes, in the live chat too (`scripts/check-tablet.ts`); `--phone` plays on a phone and also fails if the page scrolls or a
 part of the screen is cut off, then plays online on two phones (one makes a room, the other
-joins by the invite link; taps of 44 px, the keyboard, the share sheet: `scripts/check-phone-online.ts`); opens every window from a game made for it and uses it (44 px taps, a trade, owing money, Back: `scripts/check-phone-windows.ts`); leaves one of the phones away for 20 s three ways (hidden, connection dead, frozen) and checks it comes back caught up and told (`scripts/check-phone-online.ts`); pinches, drags, double-taps and long-presses the board with real touch events (`scripts/check-phone-gestures.ts`); `--bots` plays one person against bots and also fails if a
+joins by the invite link; taps of 44 px, the keyboard, the share sheet: `scripts/check-phone-online.ts`); looks at the pages outside a game (messages, a crash and the policy too; not "a new version is out") and goes from the home page to the results (`scripts/check-phone-pages.ts`); opens every window from a game made for it and uses it (44 px taps, a trade, owing money, Back: `scripts/check-phone-windows.ts`); leaves one of the phones away for 20 s three ways (hidden, connection dead, frozen) and checks it comes back caught up and told (`scripts/check-phone-online.ts`); pinches, drags, double-taps and long-presses the board with real touch events (`scripts/check-phone-gestures.ts`); `--bots` plays one person against bots and also fails if a
 bot's turn shows buttons, a bot has no robot mark, or the bots don't carry on after a reload
 (combine it with `--phone`). It uses `CHROME_PATH`, any Chrome
 on the path, or the cached Playwright one. When the browser check shows

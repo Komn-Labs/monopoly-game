@@ -34,8 +34,8 @@ interface Browser {
   seatId: string;
   state?: GameState;
   seq: number;
-  /** The moves of a bot that the rules refused here, and the moves it was sent. */
-  refusedBotMoves: number[];
+  /** Moves the server sent that the rules refused here: there are none, as it refuses them first. */
+  refusedMoves: number[];
 }
 
 const sockets: ClientSocket[] = [];
@@ -58,15 +58,14 @@ describe("a whole online game with bots", () => {
     const open = async (): Promise<Browser> => {
       const socket: ClientSocket = connect(address);
       sockets.push(socket);
-      const browser: Browser = { socket, seatId: "", seq: 0, refusedBotMoves: [] };
+      const browser: Browser = { socket, seatId: "", seq: 0, refusedMoves: [] };
       socket.on("game:started", (start) => {
         browser.state = startOnlineGame(start);
       });
       socket.on("game:move", (move) => {
         const result = applyMove(browser.state!, move);
         if (result.ok) browser.state = result.state;
-        // Auctions close after 15 ms here: a bid that comes just after that is late, not wrong.
-        else if (bots.has(move.playerId) && !(move.action.type === "bid" && browser.state!.turn.stage.type !== "auction")) browser.refusedBotMoves.push(move.seq);
+        else browser.refusedMoves.push(move.seq);
         browser.seq = move.seq;
         if (browser === ana) {
           if (bots.has(move.playerId)) botMoves.push(move);
@@ -101,6 +100,12 @@ describe("a whole online game with bots", () => {
     const people = [ana, ben];
     const sent = async (from: Browser, action: GameAction, as?: string) => {
       const reply = await from.socket.emitWithAck("game:move", { action, as });
+      // Auctions close after 15 ms here: a bid that comes just after that is late, not wrong.
+      if (!reply.ok && reply.error.code === "against-rules" && action.type === "bid") return until(() => ana.state!.turn.stage.type !== "auction", "the auction's end to reach Ana");
+      // The people here offer and counter at random, sometimes what nobody has: the game checker skips those too. A bot never may.
+      if (!reply.ok && reply.error.code === "against-rules" && (action.type === "offerTrade" || action.type === "counterTrade") && !as) return;
+      // An answer to an offer that the auction's end made impossible is late too.
+      if (!reply.ok && reply.error.code === "against-rules" && "offerId" in action) return until(() => !ana.state!.offers.some((offer) => offer.id === action.offerId), "the offer's end to reach Ana");
       if (!reply.ok) throw new Error(`${JSON.stringify(action)} was refused by the server: ${reply.error.message}`);
       await until(() => ana.seq >= reply.seq && ben.seq >= reply.seq, `move ${reply.seq} to reach both`);
     };
@@ -135,8 +140,8 @@ describe("a whole online game with bots", () => {
     expect(ana.state!.winnerId).not.toBeNull();
     expect(JSON.stringify(ben.state)).toBe(JSON.stringify(ana.state));
     expect(botMoves.length).toBeGreaterThan(20); // the bots really played, through the runner
-    expect(ana.refusedBotMoves).toEqual([]);
-    expect(ben.refusedBotMoves).toEqual([]);
+    expect(ana.refusedMoves).toEqual([]);
+    expect(ben.refusedMoves).toEqual([]);
   }, 120_000);
 });
 

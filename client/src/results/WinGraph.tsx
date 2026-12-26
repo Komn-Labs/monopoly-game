@@ -1,9 +1,16 @@
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { GameState } from "@game/shared";
+import { usePageShape, type PageShape } from "../game/usePhoneLayout.js";
 import { chanceLines, labelRows, nearestPoint, percent, type ChanceLine } from "./resultsInfo.js";
 
-const WIDTH = 720;
-const HEIGHT = 300;
+/** The drawing's size. It is scaled to the page's width, words too: a narrow page gets a narrow drawing. */
+const SIZE: Record<PageShape, { width: number; height: number }> = {
+  wide: { width: 720, height: 300 },
+  upright: { width: 340, height: 260 },
+  sideways: { width: 560, height: 240 },
+};
+/** On a phone, names at the ends of the lines go in two rows at most: more would cover the lines. The legend has them all. */
+const PHONE_ROWS = 2;
 const LEFT = 44;
 const RIGHT = 16;
 const TOP = 24;
@@ -20,12 +27,14 @@ function Key({ line }: { line: ChanceLine }) {
 
 /**
  * Each player's estimated chance of winning, turn by turn. Pointing, tapping or
- * the arrow keys pick a turn, whose numbers show in the legend. Each name is
+ * the arrow keys pick a turn, whose numbers show in the legend. A name is
  * also written where its line ends, lines differ by
  * pattern as well as colour, and a table gives the same numbers.
  */
 export function WinGraph({ state }: { state: GameState }) {
   const lines = chanceLines(state);
+  const shape = usePageShape();
+  const { width: WIDTH, height: HEIGHT } = SIZE[shape];
   const [picked, setPicked] = useState(state.history.length - 1);
   const lastTurn = Math.max(state.history.at(-1)?.turn ?? 1, 2);
   const x = (turn: number) => LEFT + ((turn - 1) / (lastTurn - 1)) * (WIDTH - LEFT - RIGHT);
@@ -43,7 +52,8 @@ export function WinGraph({ state }: { state: GameState }) {
   });
   const out = ends.filter((end) => end.y > y(0.5));
   const rows = labelRows(out);
-  const labelY = (end: (typeof ends)[number]) => end.y - 8 - (rows[out.indexOf(end)] ?? 0) * 14;
+  const rowOf = (end: (typeof ends)[number]) => rows[out.indexOf(end)] ?? 0;
+  const named = (end: (typeof ends)[number]) => shape === "wide" || rowOf(end) < PHONE_ROWS;
 
   const onPointer = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -110,9 +120,11 @@ export function WinGraph({ state }: { state: GameState }) {
         {ends.map((end) => (
           <g key={end.line.playerId}>
             <circle className="graph__dot" cx={end.at} cy={end.y} r="4" fill={end.line.color} />
-            <text className="graph__name" x={end.x} y={labelY(end)} textAnchor="end">
-              {end.line.name}
-            </text>
+            {named(end) && (
+              <text className="graph__name" x={end.x} y={end.y - 8 - rowOf(end) * 14} textAnchor="end">
+                {end.line.name}
+              </text>
+            )}
           </g>
         ))}
         {lines.map((line) => {

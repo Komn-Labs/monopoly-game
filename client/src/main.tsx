@@ -14,6 +14,7 @@ import "./screens/room.css";
 import "./screens/night.css";
 import "./dialogs/safety.css";
 import "./screens/legal.css";
+import "./screens/pages-phone.css";
 import "./themes/smooth.css";
 
 if (IN_APP) void import("./nativeApp/start.js");

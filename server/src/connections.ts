@@ -3,8 +3,8 @@
  * `shared/src/protocol.ts`. The player's seat comes from their connection,
  * never from a message, and moves go to everyone in the room in order. A
  * watcher is in the hub's room (hub.ts) too, so gets the same updates and
- * moves, but holds no seat and so can send no moves. The server never runs
- * the rules (SPEC.md Part 2, C).
+ * moves, but holds no seat and so can send no moves. A move the engine refuses
+ * is answered to its sender and goes no further (SPEC.md Part 2, C).
  *
  * A lost connection keeps its seat, marked away, for the player to come back
  * to with the seat's token (`room:rejoin`). Before the game starts, a seat
@@ -13,8 +13,8 @@
  * a restart the saved rooms are open again with everyone away: a waiting seat
  * is then kept for `restartGraceMs`.
  *
- * The server follows each game (the store applies every move to its own copy)
- * only to run the turn clock: when a player's time runs out, or an auction's,
+ * The server follows each game (the store applies every move to its own copy),
+ * which also runs the turn clock: when a player's time runs out, or an auction's,
  * the server sends its own move (`removePlayer`, `closeAuction`, `openKick`)
  * like any other, so every browser applies it at the same point.
  */
@@ -55,6 +55,7 @@ export interface ConnectionOptions {
   emptyRoomMs?: number;
   /** The turn clock's times (tests shorten them). */
   clockTimes?: Partial<ClockTimes>;
+  clockRetryMs?: number;
   /**
    * A public room fills itself with bots (12.7): the first after a wait in the
    * `first` window with nobody joining, then one every `gap`, until it is full
@@ -77,6 +78,8 @@ export const FILL_GAP_MS: readonly [number, number] = [5_000, 25_000];
 export const SEAT_GRACE_MS = 30_000;
 export const RESTART_GRACE_MS = 3 * 60_000;
 export const EMPTY_ROOM_MS = 10 * 60_000;
+/** The server's own move, if it ever fails, is tried again after this long. */
+export const CLOCK_RETRY_MS = 5_000;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -150,7 +153,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     if (due) held.timer = setTimeout(() => clockRanOut(code), Math.max(0, due.at - Date.now()));
   };
 
-  /** The game changed: the clock follows it. `mover` made the move, if the rules allowed it. */
+  /** The game changed: the clock follows it. `mover` is the player who made the move; null for the server. */
   const followClock = (code: string, mover: PlayerId | null) => {
     const held = clocks.get(code);
     const followed = store.followed(code);
@@ -182,8 +185,15 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
   const clockRanOut = (code: string) => {
     const due = clocks.get(code)?.clock.next();
     if (!due) return;
-    if (due.at > Date.now()) clockChanged(code);
-    else serverMove(code, due.action);
+    if (due.at > Date.now()) return clockChanged(code);
+    try {
+      serverMove(code, due.action);
+    } catch (error) {
+      // The clock and the rules should always agree. If they don't, not again at once, and again, for ever.
+      console.error(`The server's own move in room ${code} failed:`, error);
+      const held = clocks.get(code);
+      if (held) held.timer = setTimeout(() => clockRanOut(code), options.clockRetryMs ?? CLOCK_RETRY_MS);
+    }
   };
 
   /**
@@ -245,9 +255,12 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     stopTimer(seatTimers, id);
     holders.delete(id);
     hangUp(code, id);
-    if (store.leave(code, id)) {
+    const room = store.leave(code, id);
+    if (room) {
       roomUpdated(code);
       scheduleFill(code);
+      // The last one connected left, and the others are away: as when their connection is lost.
+      if (room.started && store.allAway(code)) closeIfEmpty(code);
     } else roomClosed(code, `Room ${code} closed: every player left`);
   };
 
@@ -677,7 +690,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         const sender = store.speaker(code, id, request.as);
         const move = store.move(code, sender, request.action);
         hub.to(code).emit("game:move", move);
-        followClock(code, store.followed(code)?.lastApplied ? sender : null);
+        followClock(code, sender);
         return { seq: move.seq };
       });
     });

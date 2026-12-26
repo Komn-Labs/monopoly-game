@@ -2,7 +2,7 @@
  * The server with the page's own connections (testing/lines.ts): browsers create and join a room, the host
  * starts the game, and every browser runs it from the moves the server passes
  * on (SPEC.md Part 2, C). The main check: all browsers have the same game
- * after every move, and a move the rules refuse changes nothing anywhere.
+ * after every move, and a move the rules refuse reaches nobody.
  */
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -61,7 +61,7 @@ interface Browser {
   state?: GameState;
   /** Every move received, in the order it arrived. */
   moves: Move[];
-  /** Moves the rules refused here. */
+  /** Moves the server sent that the rules refused here: always none, as it refuses them first. */
   refused: number[];
   /** The game just before each move arrived, by the move's number. */
   before: Map<number, GameState>;
@@ -142,6 +142,13 @@ async function until(ready: () => boolean, what: string): Promise<void> {
   }
 }
 
+/** Sends a move the rules must allow. */
+async function send(from: Browser, everyone: Browser[], action: unknown): Promise<number> {
+  const seq = await trySend(from, everyone, action);
+  if (seq === null) throw new Error(`The rules refused ${JSON.stringify(action)}`);
+  return seq;
+}
+
 /** Opens a private room with the first name and seats the others in it. */
 async function room(...names: string[]): Promise<Browser[]> {
   const browsers = await Promise.all(names.map(() => openBrowser()));
@@ -171,9 +178,10 @@ async function startGame(browsers: Browser[]): Promise<void> {
   await until(() => browsers.every((b) => b.state), "the game to start everywhere");
 }
 
-/** Sends a move from this browser and waits until every browser has received it. */
-async function send(from: Browser, everyone: Browser[], action: unknown): Promise<number> {
+/** Sends a move from this browser and waits until every browser has received it; null: the rules refused it. */
+async function trySend(from: Browser, everyone: Browser[], action: unknown): Promise<number | null> {
   const reply = await from.socket.emitWithAck("game:move", { action } as never);
+  if (!reply.ok && reply.error.code === "against-rules") return null;
   if (!reply.ok) throw new Error(reply.error.message);
   await until(() => everyone.every((b) => (b.moves.at(-1)?.seq ?? 0) >= reply.seq), `move ${reply.seq} to reach everyone`);
   return reply.seq;
@@ -793,7 +801,8 @@ async function playRandom(browsers: Browser[], count: number, seed = "moves"): P
       await serverCloses(browsers);
       continue;
     }
-    await send(browsers.find((b) => b.seatId === step.playerId)!, browsers, step.action);
+    // The random players sometimes try what the rules refuse (an empty offer).
+    await trySend(browsers.find((b) => b.seatId === step.playerId)!, browsers, step.action);
   }
 }
 
@@ -903,6 +912,19 @@ describe("coming back during a game", () => {
     });
   });
 
+  it("closes a started room also when the last one connected leaves while the others are away", async () => {
+    const browsers = await room("Ana", "Ben", "Cy");
+    const [ana, ben, cy] = browsers;
+    await startGame(browsers);
+    const { code } = ana!.room!;
+    ben!.socket.disconnect();
+    cy!.socket.disconnect();
+    await until(() => ana!.room!.away.length === 2, "Ben and Cy to be away");
+    await ana!.socket.emitWithAck("room:leave");
+    expect(store.get(code)).toBeDefined();
+    await until(() => store.get(code) === undefined, "the empty room to close");
+  });
+
   it("closes a started room when no player has been connected for a while", async () => {
     const browsers = await room("Ana", "Ben");
     await startGame(browsers);
@@ -924,9 +946,9 @@ describe("coming back during a game", () => {
 });
 
 /** A game between these players on a server with a short turn clock (in ms). */
-async function timedGame(names: string[], clockTimes: Partial<ClockTimes>): Promise<Browser[]> {
+async function timedGame(names: string[], clockTimes: Partial<ClockTimes>, options: ConnectionOptions = {}): Promise<Browser[]> {
   server.stop();
-  await startServer(undefined, { clockTimes: { auctionMs: AUCTION_CLOSE_MS, ...clockTimes } });
+  await startServer(undefined, { ...options, clockTimes: { auctionMs: AUCTION_CLOSE_MS, ...clockTimes } });
   const browsers = await room(...names);
   await startGame(browsers);
   return browsers;
@@ -1081,12 +1103,40 @@ describe("leaving and the turn clock", () => {
     expect(ben!.refused).toEqual([]);
   });
 
-  it("is the browsers that refuse a vote nobody opened: the server only passes it on", async () => {
+  it("a vote nobody opened is refused", async () => {
     const browsers = await timedGame(["Ana", "Ben"], { idleMs: 5000, kickAfterMs: 5000 });
     const [, ben] = browsers;
-    const seq = await send(ben!, browsers, { type: "voteKick" });
-    expect(ben!.refused).toEqual([seq]);
+    expect(await trySend(ben!, browsers, { type: "voteKick" })).toBeNull();
     expect(ben!.state!.kick).toBeNull();
+  });
+
+  it("a refused move doesn't give a player who isn't playing more time", async () => {
+    const browsers = await timedGame(["Ana", "Ben"], { idleMs: 300, kickAfterMs: 5000 });
+    const [ana, ben] = browsers;
+    const started = Date.now();
+    while (ben!.moves.length === 0 && Date.now() - started < 1500) {
+      expect(await trySend(ana!, browsers, { type: "buy" })).toBeNull();
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    expect(ben!.moves[0]?.action).toEqual({ type: "removePlayer", playerId: ana!.seatId, reason: "idle" });
+  });
+
+  it("if the server's own move ever fails, it is tried again later, not at once for ever", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const browsers = await timedGame(["Ana", "Ben"], { idleMs: 60, kickAfterMs: 5000 }, { clockRetryMs: 300 });
+    const failing = vi.spyOn(store, "serverMove").mockImplementation(() => {
+      throw new Error("the clock and the rules disagree");
+    });
+    await until(() => failing.mock.calls.length > 0, "the server to try");
+    const tried = Date.now();
+    await until(() => failing.mock.calls.length > 1, "the second try");
+    expect(Date.now() - tried).toBeGreaterThan(200);
+    expect(logged).toHaveBeenCalledTimes(failing.mock.calls.length);
+    expect(browsers[1]!.moves).toEqual([]);
+    // Once it works, the game goes on.
+    vi.restoreAllMocks();
+    await until(() => browsers[1]!.moves.length > 0, "the server's move");
+    expect(browsers[1]!.moves[0]).toMatchObject({ seq: 1, playerId: SERVER_ID });
   });
 
   it("closes an auction when its time runs out, as the server", async () => {
@@ -1204,7 +1254,7 @@ describe("after a server restart, with the rooms saved", () => {
   async function restart(browsers: Browser[], options: ConnectionOptions = {}): Promise<void> {
     server.stop();
     await until(() => browsers.every((b) => !b.socket.connected), "the browsers to see the server gone");
-    await startServer(server.address, options, saving());
+    await startServer(server.address, { emptyRoomMs: 5000, ...options }, saving());
     for (const browser of browsers) await reconnected(browser);
   }
 
@@ -1218,7 +1268,8 @@ describe("after a server restart, with the rooms saved", () => {
   beforeEach(async () => {
     storage = new MemoryStorage();
     server.stop();
-    await startServer(undefined, {}, saving());
+    // The old server closes a room nobody is in, and its rows with it: only a test that waits for that has it soon.
+    await startServer(undefined, { emptyRoomMs: 5000 }, saving());
   });
 
   it("a waiting room is still there: its players come back, others join, and the game starts", async () => {
@@ -1259,7 +1310,7 @@ describe("after a server restart, with the rooms saved", () => {
     const browsers = await room("Ana", "Ben");
     const [ana, ben] = browsers;
     await startGame(browsers);
-    await restart(browsers, { emptyRoomMs: 5000, clockTimes: { returnMs: 150 } });
+    await restart(browsers, { clockTimes: { returnMs: 150 } });
     await new Promise((r) => setTimeout(r, 400));
     expect(store.game(ana!.room!.code)!.moves).toEqual([]);
     // It is Ana's turn, and only Ben comes back.
@@ -1273,7 +1324,7 @@ describe("after a server restart, with the rooms saved", () => {
     const playing = await room("Cy", "Di");
     await startGame(playing);
     const [waiting, started] = [ana!.room!.code, playing[0]!.room!.code];
-    await restart([ana!, ben!, ...playing], { restartGraceMs: 300 });
+    await restart([ana!, ben!, ...playing], { restartGraceMs: 300, emptyRoomMs: EMPTY_MS });
     expect(store.size).toBe(2);
     await rejoin(ben!);
     // The host's seat goes to Ben, who came back; not before the longer wait after a restart.
@@ -1353,19 +1404,14 @@ describe("a game over sockets", () => {
     await startGame(browsers);
     const [ana, ben] = browsers;
 
-    // Ben pretends to be Ana, whose turn it is.
-    await send(ben!, browsers, { type: "roll" });
+    // Ben pretends to be Ana, whose turn it is: it is still Ben's move, so it is refused, and sent to nobody.
     const pretended = await ben!.socket.emitWithAck("game:move", { action: { type: "roll" }, playerId: ana!.seatId } as never);
-
-    expect(pretended.ok).toBe(true);
-    await until(() => browsers.every((b) => b.moves.length === 2), "both moves");
-    expect(ana!.moves.every((m) => m.playerId === ben!.seatId)).toBe(true);
-    // Not Ben's turn: every browser refuses both, and the game hasn't moved.
-    expect(browsers.map((b) => b.refused)).toEqual([
-      [1, 2],
-      [1, 2],
-    ]);
-    expect(ana!.state!.turn.lastRoll).toBeNull();
+    expect(pretended).toEqual({ ok: false, error: { code: "against-rules", message: "It's Ana's turn" } });
+    // Ana's own move is hers, whoever she says she is.
+    expect(await ana!.socket.emitWithAck("game:move", { action: { type: "roll" }, playerId: ben!.seatId } as never)).toEqual({ ok: true, seq: 1 });
+    await until(() => browsers.every((b) => b.moves.length === 1), "the move");
+    expect(ben!.moves[0]!.playerId).toBe(ana!.seatId);
+    expect(browsers.map((b) => b.refused)).toEqual([[], []]);
   });
 
   it("refuses an action that isn't a move in this game, and sends it to nobody", async () => {
@@ -1434,14 +1480,10 @@ describe("a game over sockets", () => {
       if (state.turn.stage.type === "auction") auctions++;
 
       if (i % 25 === 0) {
-        // Now and then someone acts out of turn: every browser refuses it, nothing changes.
+        // Now and then someone acts out of turn: it is refused, and nobody is sent it.
         const idle = browsers.find((b) => b.seatId !== state.players[state.currentPlayerIndex]!.id)!;
-        const seq = await send(idle, browsers, { type: "roll" });
-        if (state.turn.stage.type !== "auction") {
-          wrong++;
-          expect(browsers.every((b) => b.refused.includes(seq))).toBe(true);
-          expect(browsers.map((b) => json(b.state))).toEqual(Array(3).fill(json(browsers[0]!.before.get(seq))));
-        }
+        expect(await trySend(idle, browsers, { type: "roll" })).toBeNull();
+        wrong++;
         continue;
       }
 
@@ -1452,22 +1494,19 @@ describe("a game over sockets", () => {
         closed++;
         continue;
       }
-      // The random players sometimes try what the rules refuse (an offer to themselves): so must every browser.
+      // The random players sometimes try what the rules refuse (an offer to themselves): so must the server, and nothing else.
+      const seq = await trySend(bySeat.get(step.playerId)!, browsers, step.action);
       // Judged on the game as it was when the move arrived: the server may have closed an auction meanwhile.
-      const seq = await send(bySeat.get(step.playerId)!, browsers, step.action);
-      const at = browsers[0]!.before.get(seq)!;
-      const refusal = actionRejection(at, step.playerId, step.action);
-      const before = json(at);
-      expect(browsers.map((b) => b.refused.includes(seq)), `move ${seq}: ${refusal?.reason}`).toEqual(Array(3).fill(refusal !== null));
-      const after = json(browsers[0]!.state);
-      if (refusal) expect(after).toEqual(before);
-      expect(browsers.map((b) => json(b.state)), `after move ${seq}`).toEqual(Array(3).fill(after));
+      const refusal = actionRejection(seq === null ? browsers[0]!.state! : browsers[0]!.before.get(seq)!, step.playerId, step.action);
+      expect(seq === null, `${JSON.stringify(step.action)}: ${refusal?.reason}`).toBe(refusal !== null);
+      expect(browsers.map((b) => json(b.state)), `after move ${seq}`).toEqual(Array(3).fill(json(browsers[0]!.state)));
     }
 
     // Every browser received the same moves, numbered 1, 2, 3, … with no gaps.
     const seqs = browsers[0]!.moves.map((m) => m.seq);
     expect(seqs).toEqual(seqs.map((_, i) => i + 1));
     for (const b of browsers) expect(b.moves).toEqual(browsers[0]!.moves);
+    expect(browsers.map((b) => b.refused)).toEqual([[], [], []]);
     expect(seqs.length).toBeGreaterThan(300);
     expect(wrong).toBeGreaterThan(5);
     // Any auction was closed by the server (some before a player would have), in order with everyone else's moves.
@@ -2000,7 +2039,7 @@ describe("safety: messages of the wrong shape, size or speed", () => {
     }
     await cy!.socket.emitWithAck("rooms:list");
     for (const reply of replies) expect((reply as { error?: { code: string } }).error?.code).not.toBe("server-error");
-    // A move that is well formed but isn't allowed does reach the moves (browsers refuse it), but changes nothing.
+    // A move that is well formed but isn't allowed is refused like the rest.
     await until(() => ana!.moves.length === cy!.moves.length, "everyone to be level");
     expect(json(ana!.state)).toBe(before);
     expect(json(cy!.state)).toBe(before);
@@ -2090,7 +2129,8 @@ describe("safety: faked moves from the browser's dev tools", () => {
     const count = ben!.moves.length;
     for (const action of fakes) {
       // Whatever the message says about who is sending is ignored: the sender is the connection's seat.
-      await cy.socket.emitWithAck("game:move", { action, playerId: victim.seatId, from: victim.seatId } as never);
+      const reply = await cy.socket.emitWithAck("game:move", { action, playerId: victim.seatId, from: victim.seatId } as never);
+      expect(reply, JSON.stringify(action)).toMatchObject({ ok: false, error: { code: "against-rules" } });
     }
     // The server's own moves are refused outright, and reach nobody.
     for (const action of [
@@ -2101,11 +2141,10 @@ describe("safety: faked moves from the browser's dev tools", () => {
       expect(await cy.socket.emitWithAck("game:move", { action } as never)).toMatchObject({ ok: false, error: { code: "server-only" } });
     }
     await pause();
-    expect(ben!.moves.length).toBe(count + fakes.length);
+    // Nobody was sent any of it, and the server keeps none of it.
+    expect(ben!.moves.length).toBe(count);
+    expect(store.game(ana!.room!.code)!.moves).toHaveLength(count);
     for (const b of browsers) expect(json(b.state)).toBe(before);
-    // Every fake was refused by every browser's rules, and none is in the victim's name.
-    for (const move of ben!.moves.slice(count)) expect(move.playerId).toBe(cy.seatId);
-    expect(ben!.refused.length).toBeGreaterThanOrEqual(fakes.length);
   });
 });
 
@@ -2240,12 +2279,13 @@ describe("bots in a room over sockets", () => {
   it("the runner changes when it leaves or loses its connection, and the old runner's late move is refused", async () => {
     const { ana, ben, bot } = await roomWithBot();
     await startGame([ana, ben]);
-    expect(await move(ana, { type: "roll" }, bot.id)).toMatchObject({ ok: true }); // the runner, fine (the rules refuse it elsewhere)
+    // The runner may speak for the bot; it isn't the bot's turn, which the rules say, not the server's check of who sends.
+    expect(await move(ana, { type: "roll" }, bot.id)).toMatchObject({ ok: false, error: { code: "against-rules" } });
 
     // Ana's connection drops: Ben, the longest-seated of those connected, runs the bot.
     ana.socket.disconnect();
     await until(() => ben.room?.botRunner === ben.seatId, "Ben to become the runner");
-    expect(await move(ben, { type: "roll" }, bot.id)).toMatchObject({ ok: true });
+    expect(await move(ben, { type: "roll" }, bot.id)).toMatchObject({ ok: false, error: { code: "against-rules" } });
 
     // Ana comes back: she doesn't get the bots back, and her move for the bot is refused.
     const back = await openBrowser();
