@@ -6,6 +6,7 @@
 import type { CallControl } from "../panels/CallBar.js";
 import type { ChatMessage, DiceRoll, GameAction, GameState, PlayerId, ReportReason, TurnActionType } from "@game/shared";
 import type { Stranger } from "./blocked.js";
+import type { AwaySummary } from "./awaySummary.js";
 import type { LogEntry } from "./log.js";
 import type { Message } from "./playMove.js";
 import type { Effect } from "./effects.js";
@@ -72,6 +73,9 @@ export interface GamePlaying {
   connections?: Connections;
   /** Online: the room's chat. */
   chat?: ChatView;
+  /** Online: what the player missed while away, to be told once (13.4); null: nothing to say. */
+  away?: AwaySummary | null;
+  dismissAway?: () => void;
 }
 
 /** The room's chat, for the player at this screen. */

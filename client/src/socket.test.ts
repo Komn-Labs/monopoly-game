@@ -56,10 +56,12 @@ describe("which pages want the server", () => {
 
   it("the page does not connect when it loads", () => {
     const code = source("./socket.ts").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-    // The block that runs when the page loads only listens; it connects only inside the "online" listener, and only if wanted.
+    // The block that runs when the page loads only listens; it wakes the connection only when the page is shown again or the network is back, and only if wanted.
     const loading = code.slice(code.indexOf("if (typeof window"), code.indexOf("export function useServerConnection"));
     expect(loading).not.toMatch(/^\s{2}socket\.connect\(\);/m);
-    expect(loading).toMatch(/if \(wanted\.any\) socket\.connect\(\)/);
+    // It wakes the connection (asks it a question, or tries at once) only if a page wants the server, and only for a page being looked at.
+    expect(loading).toMatch(/if \(wanted\.any && document\.visibilityState === "visible"\) socket\.wake\(\)/);
+    for (const event of ["online", "pageshow", "visibilitychange"]) expect(loading).toContain(`"${event}", wake`);
     expect(code).not.toMatch(/^socket\.connect\(\)/m);
   });
 
