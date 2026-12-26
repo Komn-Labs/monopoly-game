@@ -91,7 +91,7 @@ Not built yet, because it needs the owner's paid **Apple Developer Program** mem
 What Apple's review looks at in a game like this ([guidelines](https://developer.apple.com/app-store/review/guidelines/)):
 
 - **1.2, players' messages and voice:** filtering, reporting, blocking and a contact address. Reporting, blocking and the address are
-  there; check the filtering before sending the app.
+  there. Nothing filters bad words yet: that has to be built first.
 - **4.2, more than a website in an app:** say in the review notes that games with bots play with no internet.
 - **2.5.2, downloaded code:** updates must stay the same game.
 
