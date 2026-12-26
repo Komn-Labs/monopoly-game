@@ -42,6 +42,7 @@ import { phoneOnline } from "./check-phone-online.js";
 import { gameEnd } from "./check-game-end.js";
 import { TABLET_LAYOUT, tablets } from "./check-tablet.js";
 import { phoneGestures } from "./check-phone-gestures.js";
+import { phonePages } from "./check-phone-pages.js";
 import { phoneWindows } from "./check-phone-windows.js";
 import { Devtools, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stopAll, waitFor } from "./browserTools.js";
 
@@ -406,6 +407,11 @@ async function main(): Promise<void> {
 
   // Every window on a tablet, a finger's taps, and two tablets online (13.6).
   if (options.tablet) await tablets({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, problem, log });
+
+  // Every page outside a game on a phone, and the way from the home page to the results (13.3).
+  if (options.phone && !options.bots) {
+    await phonePages({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, problem, log });
+  }
 
   // Every window of a game on a phone, looked at as a thumb needs and used (13.2).
   if (options.phone && !options.bots) {
