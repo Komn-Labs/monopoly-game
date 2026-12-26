@@ -53,7 +53,8 @@ export function TradePlayer({ look, player, you, cashAfter, children }: TradePla
       <div className="deal__who">
         <strong className="deal__name">
           {player.name}
-          {you && " (You)"}
+          {/* On a phone there is no room for it: the window says whose sides they are. */}
+          {you && <span className="deal__you"> (You)</span>}
         </strong>
         <span className="deal__cash-now">
           {formatMoney(player.cash)}{" "}
@@ -126,5 +127,34 @@ export function SetLine({ look, children }: { look: Look; children: ReactNode })
     <span className="deal__set">
       {look.icon("star")} {children}
     </span>
+  );
+}
+
+export type DealSide = "give" | "get";
+
+/** How many things one side of a trade holds (cash counts as one), for the tab that shows it. */
+export const sideCount = (side: { cash: number; tiles: readonly number[]; jailCards: number }): number =>
+  side.tiles.length + (side.cash > 0 ? 1 : 0) + (side.jailCards > 0 ? 1 : 0);
+
+/**
+ * On a phone the two sides of a trade are two tabs, "You give" and "You receive", with how many things
+ * each holds (13.2): one column that fits the screen instead of two that don't.
+ */
+export function DealTabs({ active, onPick, give, get }: { active: DealSide; onPick: (side: DealSide) => void; give: number; get: number }) {
+  const tab = (side: DealSide, title: string, count: number) => (
+    <button type="button" role="tab" id={`deal-tab-${side}`} aria-selected={active === side} className="deal__tab" onClick={() => onPick(side)}>
+      {title}
+      {count > 0 && (
+        <span className="deal__count" aria-label={`${count} ${count === 1 ? "thing" : "things"}`}>
+          {count}
+        </span>
+      )}
+    </button>
+  );
+  return (
+    <div className="deal__tabs" role="tablist" aria-label="Which side of the trade">
+      {tab("give", "You give", give)}
+      {tab("get", "You receive", get)}
+    </div>
   );
 }

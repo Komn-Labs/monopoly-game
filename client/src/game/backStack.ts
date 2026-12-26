@@ -1,0 +1,100 @@
+/**
+ * The phone's Back button closes the top window or sheet instead of leaving the game (13.2). A window
+ * that can be closed takes one entry in the browser's history when it opens (same address); Back then
+ * removes that entry, which closes the window. A window closed some other way (its X, Escape, a tap
+ * outside) takes its entry out again, so the next Back isn't wasted on it.
+ *
+ * Plain code that is given the browser's `history` and `popstate`, so it is tested without a page.
+ */
+
+/** The part of `window.history` this uses. */
+export interface HistoryLike {
+  state: unknown;
+  pushState(state: unknown, title: string): void;
+  back(): void;
+}
+
+interface Entry {
+  id: number;
+  close: () => void;
+  /** Its history entry was taken out already (by Back), or never made. */
+  pushed: boolean;
+  /** A removal waiting a moment, cancelled if the window comes straight back (React re-runs effects in development). */
+  leaving: ReturnType<typeof setTimeout> | undefined;
+  /** The window is gone but another opened over it, so its entry stays until Back reaches it and goes on past it. */
+  dead: boolean;
+}
+
+const KEY = "spinitWindow";
+const idOf = (state: unknown): number | null =>
+  typeof state === "object" && state !== null && typeof (state as Record<string, unknown>)[KEY] === "number" ? ((state as Record<string, number>)[KEY] ?? null) : null;
+
+export class BackStack {
+  private open: Entry[] = [];
+  private lastId = 0;
+  /** `back()` calls made by this class whose `popstate` is still to come: they close nothing. */
+  private ours = 0;
+
+  constructor(
+    private readonly history: HistoryLike,
+    private readonly later: (run: () => void) => ReturnType<typeof setTimeout> = (run) => setTimeout(run, 0),
+    private readonly cancel: (timer: ReturnType<typeof setTimeout>) => void = (timer) => clearTimeout(timer),
+  ) {}
+
+  /** A window opens: it can now be closed with Back. Returns its handle for `leave`. */
+  enter(close: () => void): Entry {
+    const entry: Entry = { id: ++this.lastId, close, pushed: true, leaving: undefined, dead: false };
+    this.history.pushState({ [KEY]: entry.id }, "");
+    this.open.push(entry);
+    return entry;
+  }
+
+  /** The same window again (the page runs its effects twice in development): it keeps its entry. */
+  reenter(entry: Entry, close: () => void): Entry {
+    if (entry.leaving !== undefined) {
+      this.cancel(entry.leaving);
+      entry.leaving = undefined;
+      entry.close = close;
+      return entry;
+    }
+    return this.enter(close);
+  }
+
+  /** The window closed some other way than Back: its history entry goes too, or, with another window over it, when Back gets there. */
+  leave(entry: Entry): void {
+    if (!this.open.includes(entry)) return;
+    entry.leaving = this.later(() => {
+      entry.leaving = undefined;
+      entry.dead = true;
+      this.skipDead();
+    });
+  }
+
+  /** The browser's `popstate`: Back (or forward) moved through the history. */
+  popped(): void {
+    if (this.ours > 0) {
+      this.ours--;
+      this.skipDead();
+      return;
+    }
+    // Back removed the entries above the one the browser is at now: close those windows, top first.
+    const now = idOf(this.history.state) ?? 0;
+    const gone = this.open.filter((entry) => entry.id > now);
+    this.open = this.open.filter((entry) => entry.id <= now);
+    for (const entry of gone.reverse()) {
+      entry.pushed = false;
+      if (!entry.dead) entry.close();
+    }
+    this.skipDead();
+  }
+
+  /** The browser is at the entry of a window that is gone: one more Back, past it. */
+  private skipDead(): void {
+    const now = idOf(this.history.state);
+    const entry = now === null ? undefined : this.open.find((e) => e.id === now);
+    if (!entry?.dead) return;
+    this.open = this.open.filter((e) => e !== entry);
+    this.ours++;
+    this.history.back();
+  }
+}

@@ -10,6 +10,7 @@
  *   - once playing, both screens fit without scrolling and show the same money.
  */
 import { PLAY_STEP, sleep, waitFor, Devtools } from "./browserTools.js";
+import { SIZES, SIZE_NAMES, auditSizes as auditPhone, resize, type SizeName } from "./phoneTools.js";
 
 export interface PhoneOnlineContext {
   /** Chrome's DevTools port and the game's address. */
@@ -22,28 +23,6 @@ export interface PhoneOnlineContext {
   /** How long both phones play (ms). */
   playMs: number;
 }
-
-const SIZES = {
-  "small phone": { width: 360, height: 640 },
-  phone: { width: 390, height: 844 },
-  "phone sideways": { width: 844, height: 390 },
-} as const;
-type SizeName = keyof typeof SIZES;
-
-/** What a tap needs: every button, link and box wide and high enough, and nothing wider than the screen. */
-const AUDIT = `(() => {
-  const shown = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && r.right > 0 && r.left < innerWidth + 1; };
-  const name = (el) => (el.getAttribute("aria-label") || el.textContent || el.title || el.className || el.tagName).replace(/\\s+/g, " ").trim().slice(0, 30);
-  // A checkbox or a radio is tapped by its label (or its row), which is what must be large.
-  const target = (el) => (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio") ? el.closest("label") ?? el : el);
-  const small = [...new Set([...document.querySelectorAll("button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=tab]")].map(target))]
-    .filter(shown)
-    .map((el) => [el, el.getBoundingClientRect()])
-    .filter(([, r]) => r.width < 43.5 || r.height < 43.5)
-    .map(([el, r]) => name(el) + " " + Math.round(r.width) + "×" + Math.round(r.height));
-  const sideways = document.documentElement.scrollWidth > innerWidth + 1;
-  return { small, sideways, width: document.documentElement.scrollWidth, screen: innerWidth };
-})()`;
 
 /** The page's own scrolling: a game on a phone is one screen that never scrolls. */
 const SCROLLS = `document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1`;
@@ -96,27 +75,13 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     return page;
   }
 
-  const resize = (page: Devtools, size: SizeName | { width: number; height: number }) =>
-    page.send("Emulation.setDeviceMetricsOverride", { ...(typeof size === "string" ? SIZES[size] : size), deviceScaleFactor: 2, mobile: true });
-
   /** A real tap on a part of the page that does nothing: the browser then lets the page buzz, as it does for a player who has tapped. */
   const tapSomewhere = async (page: Devtools): Promise<void> => {
     await page.send("Page.bringToFront");
     for (const type of ["touchStart", "touchEnd"]) await page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchStart" ? [{ x: 8, y: 8 }] : [] });
   };
 
-  /** Looks at the page at each size, for taps and sideways scrolling; leaves it at `back`. */
-  async function auditSizes(page: Devtools, what: string, back: SizeName): Promise<void> {
-    for (const size of Object.keys(SIZES) as SizeName[]) {
-      await resize(page, size);
-      await sleep(500);
-      const seen = await page.evaluate<{ small: string[]; sideways: boolean; width: number; screen: number }>(AUDIT);
-      if (seen.small.length > 0) problem(`${what}, ${size}: too small to tap (under 44 × 44): ${seen.small.join("; ")}`);
-      if (seen.sideways) problem(`${what}, ${size}: the page is ${seen.width} px wide on a ${seen.screen} px screen`);
-    }
-    await resize(page, back);
-    await sleep(300);
-  }
+  const auditSizes = (page: Devtools, what: string, back: SizeName) => auditPhone(page, what, back, problem);
 
   try {
     // ---- The host makes a room ----
@@ -141,7 +106,7 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
       await host.evaluate(`document.querySelector(".sheet__close").click()`);
       await waitFor(`the ${sheet} sheet to close`, async () => !(await host.evaluate<boolean>(`!!document.querySelector(".sheet")`)));
     }
-    for (const size of Object.keys(SIZES) as SizeName[]) {
+    for (const size of SIZE_NAMES) {
       await resize(host, size);
       await sleep(400);
       // Start (or the wait for players) is the way on: it must be on the screen, not below it.
@@ -171,7 +136,7 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     await sleep(500);
     await auditSizes(guest, "The invite page", "small phone");
     // The keyboard takes about 45% of the height (55% sideways); Chrome then makes the page that much shorter.
-    for (const size of Object.keys(SIZES) as SizeName[]) {
+    for (const size of SIZE_NAMES) {
       const { width, height } = SIZES[size];
       await resize(guest, { width, height: Math.round(height * (size === "phone sideways" ? 0.45 : 0.55)) });
       await guest.evaluate(`document.querySelector(".home__dialog--invite input").focus()`);
@@ -205,7 +170,7 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     await guest.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     await guest.evaluate(`dispatchEvent(new Event("offline"))`);
     await waitFor("the guest's banner", () => guest.evaluate<boolean>(`!!document.querySelector(".room .banner")`), 15_000);
-    for (const size of Object.keys(SIZES) as SizeName[]) {
+    for (const size of SIZE_NAMES) {
       await resize(guest, size);
       await sleep(400);
       const fits = await guest.evaluate<boolean>(`(() => { const b = document.querySelector(".room .banner").getBoundingClientRect(); return b.right <= innerWidth + 0.5 && b.left >= -0.5; })()`);

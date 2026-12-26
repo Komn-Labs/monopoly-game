@@ -8,6 +8,7 @@ import { offerOutcome } from "./tradeInfo.js";
 import { SetLine, TradeHalf, TradePlayer, TradeSwap, TradeTileLine, TradeWindow } from "./TradeWindow.js";
 import { actsFor, answerProblem, offerTiles, type AnswerType } from "./offerInfo.js";
 import type { Look } from "../themes/look.js";
+import { useBackToClose } from "../game/useBackToClose.js";
 
 interface OfferDialogProps {
   /** The engine's state, with this offer waiting in it. */
@@ -54,6 +55,7 @@ export function OfferDialog({ state, offer, me = null, busy, escapeCloses = true
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  useBackToClose(close, escapeCloses);
   const look = useLook();
   const from = getPlayer(state, offer.from);
   const to = getPlayer(state, offer.to);

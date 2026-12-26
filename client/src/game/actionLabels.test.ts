@@ -132,6 +132,13 @@ describe("nextStep for a player who owes", () => {
     );
   });
 
+  it("on a phone says to open Properties, not to click", () => {
+    const text = nextStep(owing(true), true);
+    expect(text).toBe(`You owe $30 to ${game.players[1]!.name}. Open Properties to sell houses or mortgage, or trade, before you play on.`);
+    expect(text).not.toMatch(/click/i);
+    expect(nextStep(owing(true))).toMatch(/Click your properties/);
+  });
+
   it("also offers bankruptcy when the money is owed to the bank", () => {
     const state = owing(true);
     state.debts = [{ from: ann.id, to: "bank", amount: 30, reason: "card" }];
