@@ -89,11 +89,11 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: GamePlaying; onLo
                   </th>
                   {row.held ? (
                     <>
-                      <td>{formatMoney(row.held.cash)}</td>
-                      <td>{row.held.tiles.length}</td>
-                      <td>{row.held.houses}</td>
-                      <td>{row.held.hotels}</td>
-                      <td>{row.winner ? <strong>{formatMoney(row.held.total)}</strong> : formatMoney(row.held.total)}</td>
+                      <td data-label="Cash">{formatMoney(row.held.cash)}</td>
+                      <td data-label="Properties">{row.held.tiles.length}</td>
+                      <td data-label="Houses">{row.held.houses}</td>
+                      <td data-label="Hotels">{row.held.hotels}</td>
+                      <td data-label="Total value">{row.winner ? <strong>{formatMoney(row.held.total)}</strong> : formatMoney(row.held.total)}</td>
                     </>
                   ) : (
                     <td colSpan={5} className="results__out">

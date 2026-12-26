@@ -42,3 +42,15 @@ describe("the results page with computer players", () => {
     expect(html).not.toContain("Only computer players");
   });
 });
+
+describe("the money table on a phone", () => {
+  it("names each number as its column does: there the headings are not shown", () => {
+    const plain = players.map(({ id, name, color }) => ({ id, name, color }));
+    const html = page(declare(declare(createGame({ players: plain, seed: "results-plain" }), "a"), "b"));
+    const table = html.slice(html.indexOf("<table"), html.indexOf("</table>"));
+    const headings = [...table.matchAll(/<th scope="col"[^>]*>([^<]*)</g)].map((found) => found[1]);
+    const labels = [...table.matchAll(/data-label="([^"]*)"/g)].map((found) => found[1]);
+    expect(labels).toEqual(["Cash", "Properties", "Houses", "Hotels", "Total value"]);
+    expect(headings.slice(1)).toEqual(labels);
+  });
+});

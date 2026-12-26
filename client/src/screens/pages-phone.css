@@ -1,0 +1,413 @@
+/*
+ * The pages outside a game on a phone (13.3): home, the messages, loading, setup and the results. Each page's own look is in
+ * its own file; here is only what a phone changes: buttons a thumb can hit (44 px), what matters without scrolling, nothing
+ * cut off at the side. Upright and sideways are the two halves of PHONE_LAYOUT (game/usePhoneLayout.ts).
+ */
+
+/* ---------- Any finger, on a phone or a tablet ---------- */
+
+@media (pointer: coarse) {
+  :is(.lobby, .results) :is(.roll-button, .secondary-button, .link-button, .results__button),
+  .results__buttons .results__again,
+  :is(.loading .loading__play-toggle, .lap__side button),
+  .graph__table summary {
+    min-height: 44px;
+  }
+
+  .lobby :is(.link-button, a.secondary-button) {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* (Not a flex box: that would take its arrow away.) */
+  .graph__table summary {
+    line-height: 44px;
+  }
+
+  /* A link within a sentence: more to hit above and below it, with the lines left where they are. */
+  .connectivity-note a,
+  .legal a[href^="mailto:"] {
+    padding-block: 12px;
+  }
+
+  :root[data-theme="city"] .setup-phone .setup__remove {
+    width: 44px;
+    height: 44px;
+  }
+
+  :root[data-theme="city"] .setup-phone :is(.setup__add, .setup__online) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* The pieces to choose from: large enough to hit, in as many rows as that takes. */
+  :root[data-theme="city"] .setup-phone .setup__colors {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+    gap: 8px;
+    justify-items: center;
+  }
+
+  :root[data-theme="city"] .setup-phone .swatch--coin {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ---------- Upright ---------- */
+
+@media (max-width: 700px) and (max-aspect-ratio: 9/10) {
+  /* The pieces in two even rows. */
+  :root[data-theme="city"] .setup-phone .setup__colors {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  /* A message: its buttons one under the other, as wide as the card. */
+  .lobby .problem__ways {
+    align-self: stretch;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lobby .problem__ways > * {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+  }
+
+  /* Loading: all of it on one screen, the game to play while waiting too. */
+  .loading-page {
+    gap: 0.6rem;
+  }
+
+  .loading-page .loading {
+    gap: 0.6rem;
+    padding: 1rem;
+  }
+
+  .loading-page .loading__title {
+    font-size: 1.15rem;
+  }
+
+  .loading-page .lap {
+    gap: 0.6rem;
+  }
+
+  .loading-page .lap__side {
+    gap: 0.4rem;
+  }
+
+  .loading-page .lap__message {
+    min-height: 0;
+  }
+
+  /* ---------- The results ---------- */
+
+  .results {
+    padding: 20px 12px 0;
+    gap: 12px;
+  }
+
+  /* The buttons stay at the foot of the screen, under a thumb, while the page scrolls. */
+  .results__head {
+    display: contents;
+  }
+
+  :root[data-theme="city"] .results__head > :not(.results__buttons) {
+    margin: 0;
+    color: var(--ink);
+    text-align: center;
+  }
+
+  .results__head h1 {
+    font-size: 1.75rem;
+    overflow-wrap: anywhere;
+  }
+
+  .results__buttons {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    order: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 0 -12px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--sand-dark);
+    background: var(--page);
+  }
+
+  .results__buttons .results__again {
+    grid-column: 1 / -1;
+    min-height: 52px;
+  }
+
+  .results__buttons .results__button {
+    padding-inline: 4px;
+  }
+
+  .results__card {
+    padding: 12px 14px 14px;
+  }
+
+  /* The money: a player to a block, each number with its name, instead of a table wider than the screen. */
+  .results__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .results__table :is(tbody, tr) {
+    display: block;
+  }
+
+  .results__table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 14px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--sand-dark);
+  }
+
+  .results__table :is(th[scope="row"], td) {
+    padding: 0;
+    border: 0;
+  }
+
+  .results__table th[scope="row"] {
+    flex: 1 1 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .results__table td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--ink-soft);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+}
+
+/* A small phone: the friends' part of the home page, and the game on the loading page, without scrolling to them. */
+@media (max-width: 700px) and (max-aspect-ratio: 9/10) and (max-height: 720px) {
+  .front--night:not(:has(.home__dialog--invite)) {
+    gap: 8px;
+  }
+
+  .front--night .home__title h1 {
+    font-size: 1.75rem;
+  }
+
+  .front--night .home__title p,
+  .home__start > .big-button.home__play + .front__note {
+    display: none;
+  }
+
+  .home__start:has(.home__play) {
+    padding-block: 8px;
+  }
+
+  /* So the public rooms' heading shows at the foot: there is more to scroll to. */
+  .home__start .legal-links {
+    margin: 2px 0 -8px;
+  }
+
+  .front--night .home__roomsInner {
+    padding-top: 6px;
+  }
+
+  .home__start > .big-button.home__play {
+    margin-top: 10px;
+    min-height: 54px;
+  }
+
+  .front--night .front__or {
+    margin: 10px 0 6px;
+  }
+
+  .front--night .front__ways,
+  .front--night .front__way,
+  .front--night .front__choices {
+    gap: 8px;
+  }
+
+  .front--night .front__ways {
+    margin-top: 8px;
+  }
+
+  .front--night .field__label {
+    margin-bottom: 2px;
+  }
+
+  /* What the steps and the tip say, the line under the street says too. */
+  .loading-page :is(.loading__steps, .loading__tip) {
+    display: none;
+  }
+
+  .loading-page .lap__board {
+    --tile: 2.9rem;
+  }
+}
+
+/* ---------- Sideways ---------- */
+
+@media (max-width: 1000px) and (max-height: 540px) {
+  /* Home: the name and Play side by side, so the friends' part starts on the screen. */
+  .front--night:not(:has(.home__dialog--invite)) {
+    gap: 8px;
+  }
+
+  .front--night .front__corner {
+    top: 6px;
+    min-height: 44px;
+  }
+
+  .front--night .home__title h1 {
+    font-size: 1.9rem;
+  }
+
+  /* Beside the name also on a phone too narrow for two columns (night.css puts it under the dialog there). */
+  .front--night .front__corner {
+    position: absolute;
+  }
+
+  .front--night:not(:has(.home__dialog--invite)) .home__title p {
+    display: none;
+  }
+
+  .home__start:has(.home__play) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    align-items: end;
+    gap: 0 12px;
+    padding: 12px 18px;
+  }
+
+  .home__start:has(.home__play) > :not(.field, .home__play) {
+    grid-column: 1 / -1;
+  }
+
+  .home__start > .big-button.home__play {
+    min-height: 48px;
+    margin-top: 0;
+    padding-inline: 30px;
+    font-size: 1.4rem;
+  }
+
+  .home__start > .big-button.home__play + .front__note {
+    display: none;
+  }
+
+  .front--night .front__or {
+    margin: 8px 0 6px;
+  }
+
+  .front--night .front__ways {
+    margin-top: 8px;
+  }
+
+  .front--night .front__way {
+    gap: 8px;
+  }
+
+  /* Beside each other where there is room for five numbers a finger wide. */
+  .front--night .front__choices {
+    gap: 8px;
+  }
+
+  .front--night .front__choices > div {
+    flex: 1 1 140px;
+  }
+
+  .front--night .front__choices > div:first-child {
+    flex-basis: 228px;
+  }
+
+  .front--night .segments button {
+    min-width: 44px;
+    padding: 0 4px;
+  }
+
+  .front--night .field__label {
+    margin-bottom: 2px;
+  }
+
+  /* Loading: the wait on the left, the game on the right. */
+  .loading-page {
+    gap: 0.4rem;
+    padding-block: 8px;
+  }
+
+  .loading-page__title {
+    font-size: 1.4rem;
+  }
+
+  .loading-page .loading {
+    width: min(100%, 54rem);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-auto-rows: auto;
+    align-content: center;
+    gap: 0.6rem 1.4rem;
+    padding: 0.7rem 1.2rem;
+  }
+
+  .loading-page .loading > * {
+    grid-column: 1;
+  }
+
+  .loading-page .loading > .lap {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+    padding: 0 0 0 1.2rem;
+    border-top: 0;
+    border-left: 1px dashed var(--l-line);
+  }
+
+  .loading-page .lap__board {
+    --tile: 2.35rem;
+  }
+
+  .loading-page .lap__name {
+    font-size: 0.5rem;
+  }
+
+  .loading-page .lap__middle .dice {
+    font-size: 0.3rem;
+    gap: 0.7rem;
+  }
+
+  .loading-page .lap__side {
+    gap: 0.3rem;
+  }
+
+  .loading-page .lap__message {
+    min-height: 0;
+  }
+}
+
+/* A small phone sideways: only the wait and the game. */
+@media (max-width: 1000px) and (max-height: 380px) {
+  .loading-page :is(.loading-page__title, .loading__steps),
+  .loading-page .loading > .loading__tip {
+    display: none;
+  }
+
+  .loading-page .lap__board {
+    --tile: 2.1rem;
+  }
+
+  .results__table {
+    font-size: 0.875rem;
+  }
+}

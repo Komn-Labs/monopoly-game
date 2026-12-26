@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 26 December 2026.* **94 of 126 steps done.**
+*Updated 26 December 2026.* **95 of 126 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -280,15 +280,13 @@ How we get from today's board demo to a finished online multiplayer game.
   **12.9** built, waiting for the
   owner's playtest of a public room that fills with bots (checks: bot games in
   `check:full`, a whole online game with bots, `check:online` with a phone).
-- 📱 **Phase 13, Mobile**: planned 22 December 2026, 5 of 11. **The main
+- 📱 **Phase 13, Mobile**: planned 22 December 2026, 6 of 11. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
   the home screen like an app and sends notifications
   ([docs/MOBILE.md](docs/MOBILE.md)). It builds on 8.4's phone game screen.
-  Ravimal builds it, alongside Phase 11. Part of 13.3 is done (23 December
-  2026, at the owner's request): the setup page for a game on one phone. The
-  Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
-  **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.4** (coming back after switching apps), **13.5** (gestures and board zoom) and **13.6** (tablets) are built. **Next: 13.3 (the other pages on a phone)**; its results page waits for the owner's 11.8.
+  The Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
+  **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.3** (the other pages on a phone), **13.4** (coming back after switching apps), **13.5** (gestures and board zoom) and **13.6** (tablets) are built. **Next: 13.7 (lighter on data and battery).** The owner's 11.8 will rebuild the results page: it must keep working on a phone, which the phone browser check looks at.
 - 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
   private page at `/admin` (secret key) shows the games being played now,
   visitors per day, their countries and game stats, kept in a free Postgres
@@ -369,7 +367,7 @@ with Play again, Change players and Look at the board.
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 | 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
 | 12 | Computer players (bots) | L | 8 / 9 | Bots fill rooms and play like people |
-| 13 | Mobile | L | 0 / 10 | Every page on a phone, then an app to install |
+| 13 | Mobile | L | 6 / 11 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
 
 Phase 11 comes before 8.5 and 10.3: they work on the pages it rebuilds.
@@ -2594,7 +2592,7 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     0 px wide (`.app` centred what the grid held); fixed. `scripts/check-phone-windows.ts` is the
     check: every window at three sizes, a trade built, sent and accepted, money raised while owing,
     the bankruptcy question, and Back.
-- [ ] **13.3 Home, setup, results and message pages on a phone** · M (#173)
+- [x] **13.3 Home, setup, results and message pages on a phone** · M (#173)
   - Build: the home page and room list, the setup screen, the results page,
     the message pages and the loading screen.
   - How: after the owner's 11.7 and 11.8, which rebuild those pages.
@@ -2607,6 +2605,12 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     browser check fails if it scrolls, cuts something off, or a tap on a piece
     doesn't work.
   - Achieve: the phone browser check goes from the home page to the results.
+  - Done (26 December 2026), before 11.8, so the results page of today was fitted, not rebuilt: what a phone changes on
+    these pages is in one file, `screens/pages-phone.css`. Buttons are 44 px with a finger, also on a tablet. Home: Play and
+    the friends' part are on the screen without scrolling, sideways too. Results: the buttons stay at the foot, the money
+    table becomes a block for each player, the graph is drawn narrower so its words can be read. A message's buttons go
+    under each other, and the loading page fits one screen with its little game.
+    `scripts/check-phone-pages.ts` looks at each page at the three sizes, then goes from home to the results as a player.
 - [x] **13.4 Coming back after switching apps** · M (#174)
   - Build: the page reconnects at once when it is shown again, jumps over the
     moves it missed, and a "While you were away" sheet says what happened.

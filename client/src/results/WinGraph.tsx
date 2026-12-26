@@ -1,9 +1,11 @@
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { GameState } from "@game/shared";
+import { useNarrowPage } from "../game/usePhoneLayout.js";
 import { chanceLines, labelRows, nearestPoint, percent, type ChanceLine } from "./resultsInfo.js";
 
-const WIDTH = 720;
-const HEIGHT = 300;
+/** The drawing's size. It is scaled to the page's width, words too: a narrow page gets a narrow drawing. */
+const WIDE = { width: 720, height: 300 };
+const NARROW = { width: 340, height: 260 };
 const LEFT = 44;
 const RIGHT = 16;
 const TOP = 24;
@@ -26,6 +28,7 @@ function Key({ line }: { line: ChanceLine }) {
  */
 export function WinGraph({ state }: { state: GameState }) {
   const lines = chanceLines(state);
+  const { width: WIDTH, height: HEIGHT } = useNarrowPage() ? NARROW : WIDE;
   const [picked, setPicked] = useState(state.history.length - 1);
   const lastTurn = Math.max(state.history.at(-1)?.turn ?? 1, 2);
   const x = (turn: number) => LEFT + ((turn - 1) / (lastTurn - 1)) * (WIDTH - LEFT - RIGHT);

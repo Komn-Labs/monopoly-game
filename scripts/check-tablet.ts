@@ -145,7 +145,23 @@ export async function tablets(ctx: TabletContext): Promise<void> {
       } else problem(`${what}: it never opened on a tablet (nothing matches ${expect})`);
       await shut(page);
     }
-    log("  tablet: the windows fit, with 44 px buttons, upright and sideways");
+    // The pages before and after a game (13.3): sizes for a finger, nothing cut off at the side.
+    {
+      const results = await open("The results", "tablet upright", "/local?seed=scenario", "finished");
+      await waitFor("the results", () => there(results, ".results .graph__plot"), 20_000);
+      await auditSizes(results, "The results", "tablet upright", problem, TABLET_SIZES);
+      // Or the setup page would go straight back to this game.
+      await results.evaluate(`localStorage.removeItem(${JSON.stringify(SAVED_GAME_KEY)})`);
+      await shut(results);
+      const setup = await open("The setup page", "tablet upright", "/");
+      await waitFor("the home page", () => setup.evaluate<boolean>(press(".front__corner", "Play on one screen")), 20_000);
+      await waitFor("the setup page", () => there(setup, ".setup__start"));
+      await setup.evaluate(press(".setup__piece"));
+      await sleep(200);
+      await auditSizes(setup, "The setup page", "tablet upright", problem, TABLET_SIZES);
+      await shut(setup);
+    }
+    log("  tablet: the windows, the results and the setup page fit, with 44 px buttons, upright and sideways");
 
     // ---- A finger on the page: tips, then the dice ----
     {
