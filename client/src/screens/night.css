@@ -387,6 +387,43 @@
   }
 }
 
+/*
+ * A phone held sideways with the keyboard up leaves about 175 px (13.1): the invite page's name
+ * and Join then sit side by side, under a one-line title, so both can be reached without scrolling.
+ */
+@media (max-height: 460px) and (orientation: landscape) {
+  .front--night:has(.home__dialog--invite) {
+    gap: 8px;
+  }
+
+  .front--night:has(.home__dialog--invite) .home__title :is(p, .brand) {
+    display: none;
+  }
+
+  .front--night:has(.home__dialog--invite) .home__title h1 {
+    margin: 0 0 6px;
+    font-size: 1.75rem;
+  }
+
+  .home__dialog--invite .home__start {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 6px 14px;
+    padding: 12px 20px;
+  }
+
+  .home__dialog--invite .home__start > :not(.field, .big-button) {
+    grid-column: 1 / -1;
+  }
+
+  .home__dialog--invite .home__start > .big-button {
+    margin-top: 0;
+    min-height: 52px;
+    padding-inline: 28px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home__failing,
   .night :is(.night__scene, .night__lights, .night__eyes, .night__fog) {

@@ -149,7 +149,8 @@ saved game that breaks the engine's state rules (the same `checkState` as the
 game checker), money on a player's card that differs from the engine's, and a
 reload that doesn't bring back the same game. `--theme city` plays in the Model
 city theme; `--phone` plays on a phone and also fails if the page scrolls or a
-part of the screen is cut off; `--bots` plays one person against bots and also fails if a
+part of the screen is cut off, then plays online on two phones (one makes a room, the other
+joins by the invite link; taps of 44 px, the keyboard, the share sheet: `scripts/check-phone-online.ts`); `--bots` plays one person against bots and also fails if a
 bot's turn shows buttons, a bot has no robot mark, or the bots don't carry on after a reload
 (combine it with `--phone`). It uses `CHROME_PATH`, any Chrome
 on the path, or the cached Playwright one. When the browser check shows

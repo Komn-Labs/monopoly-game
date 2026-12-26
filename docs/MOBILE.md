@@ -125,6 +125,14 @@ Files: `screens/InviteScreen.tsx`, `InviteLink.tsx`, `LobbyPage.tsx`,
 Check: `check:browser --phone` gets an online part: one page makes a room,
 a second phone page joins it by the invite link, they start and play.
 
+**Done (26 December 2026):** the waiting room and the invite page. Every button is 44 × 44 px
+or more; the waiting room scrolls (up and down only) on a phone too short for it, with Start
+fixed at the foot; "connection lost" no longer covers the top bar or runs into a neighbour; the
+invite page keeps the name box and Join the room on the screen with the keyboard up, also sideways;
+the invite button opens the share sheet (`game/shareInvite.ts`) where there is one. The browser
+check's online part is `scripts/check-phone-online.ts`: two phones, the invite link, the keyboard,
+the share sheet, the tap sizes at the three sizes, a game played to the end of its time.
+
 **13.2 Windows in a game on a phone.** (#172) Every window and card fits a small
 phone and works with a thumb: the property card (buy, auction, build, sell,
 mortgage: what the icons explain on hover, a tap explains on a phone), the
