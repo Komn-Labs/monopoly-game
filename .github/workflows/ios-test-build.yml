@@ -21,19 +21,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: iPhone test build
+  simulator:
+    name: Play it on an iPhone simulator
     runs-on: xcode-27 # Capacitor 9 needs Xcode 27
-    timeout-minutes: 45
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
+      # A new Mac takes minutes to start its first simulator, so that goes on during the next steps.
+      - name: Start the simulator
+        run: |
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name == "iPhone 17")][0].udid')
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+          xcrun simctl boot "$phone"
       - run: npm ci
-
-      # ---- On a simulator, against the game server on this Mac ----
       - name: Start the game server
         run: |
           npm run dev -w @game/server > "$RUNNER_TEMP/server.log" 2>&1 &
@@ -48,12 +52,15 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" client/ios/App/App/Info.plist
       - name: Play it on an iPhone simulator
         working-directory: client/ios/App
+        # Shorter than the job's limit, so that a test that hangs still leaves its screenshots.
+        timeout-minutes: 25
         run: |
-          set -o pipefail
-          phone=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name == "iPhone 17")][0].udid')
-          xcodebuild test -project App.xcodeproj -scheme App -destination "id=$phone" \
-            -derivedDataPath "$RUNNER_TEMP/simulator" -resultBundlePath "$RUNNER_TEMP/result.xcresult" CODE_SIGNING_ALLOWED=NO \
-            | grep -vE '^    (/|cd |export |builtin-)'
+          xcodebuild build-for-testing -quiet -project App.xcodeproj -scheme App -destination "id=$PHONE" \
+            -derivedDataPath "$RUNNER_TEMP/simulator" CODE_SIGNING_ALLOWED=NO
+          xcrun simctl bootstatus "$PHONE"
+          xcodebuild test-without-building -project App.xcodeproj -scheme App -destination "id=$PHONE" \
+            -derivedDataPath "$RUNNER_TEMP/simulator" -resultBundlePath "$RUNNER_TEMP/result.xcresult" \
+            -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 300
       - name: Collect the screenshots
         if: always()
         run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path screenshots
@@ -63,11 +70,19 @@ jobs:
           name: iphone-screenshots
           path: screenshots/
 
-      # ---- For a real iPhone, with the real server ----
+  phone:
+    name: Build it for a real iPhone
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - name: Pack the game
-        run: |
-          git checkout client/ios/App/App/Info.plist
-          npm run build:ios
+        run: npm run build:ios
       - name: Build the app, not signed
         working-directory: client/ios/App
         run: |
