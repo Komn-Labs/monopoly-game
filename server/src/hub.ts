@@ -153,7 +153,7 @@ export class GameSocket implements Outlet {
       });
     }
     try {
-      this.handlers.get(event)?.(...(args as never[]));
+      this.hub.running(this, () => this.handlers.get(event)?.(...(args as never[])));
     } catch (error) {
       console.error(error); // one connection's message must not stop the others' games
     }
@@ -182,7 +182,7 @@ export class GameSocket implements Outlet {
     if (this.gone) return;
     this.gone = true;
     this.hub.forget(this);
-    this.lost();
+    this.hub.running(this, () => this.lost());
   }
 }
 
@@ -199,6 +199,9 @@ export class Hub {
   admit(admits: (version: unknown) => boolean): void {
     this.admits = admits;
   }
+
+  /** How to run what a connection asked for, or what its end brings about. */
+  running: (socket: GameSocket, run: () => void) => void = (_socket, run) => run();
 
   onConnection(connected: (socket: GameSocket) => void): void {
     this.connected = connected;

@@ -193,6 +193,8 @@ export class RoomStore {
   /** The rooms opened from storage since the start: what was saved of them may be old. */
   private readonly reopened = new Set<string>();
   private readonly saved: SavedRooms | undefined;
+  /** Rooms with messages that storage doesn't have yet. */
+  private readonly unsavedChats = new Set<string>();
   private readonly makeCode: (length: number) => string;
   private readonly makeId: () => string;
   private readonly makeSeed: () => string;
@@ -263,7 +265,7 @@ export class RoomStore {
     return room;
   }
 
-  /** Saves the room as it is now, but for its chat (`addChat` does); what hasn't changed isn't written. */
+  /** Saves the room as it is now; what hasn't changed isn't written. */
   private save(code: string): void {
     const room = this.rooms.get(code);
     if (!room) return;
@@ -279,6 +281,7 @@ export class RoomStore {
       emptySince: this.emptySince.get(code) ?? null,
     });
     if (game) this.saved.moves(code, game.moves);
+    if (this.unsavedChats.has(code) && this.saved.chat(code, this.chats.get(code)!)) this.unsavedChats.delete(code);
   }
 
   private checkSpace(): void {
@@ -287,8 +290,8 @@ export class RoomStore {
     }
   }
 
-  /** Opens a room with its creator in the first seat, as its host. `opener`: where they are (addresses.ts), for its share of what is saved. */
-  create(name: string, maxPlayers: number, visibility: RoomVisibility, opener?: string): Seated {
+  /** Opens a room with its creator in the first seat, as its host. */
+  create(name: string, maxPlayers: number, visibility: RoomVisibility): Seated {
     if (!ROOM_VISIBILITIES.includes(visibility)) {
       throw new RoomError("bad-settings", "A room must be public or private");
     }
@@ -311,7 +314,6 @@ export class RoomStore {
       away: [],
     };
     this.rooms.set(room.code, room);
-    if (opener !== undefined) this.saved?.openedBy(room.code, opener);
     this.tokens.set(room.code, new Map());
     const token = this.giveToken(room, seat.id);
     this.save(room.code);
@@ -383,9 +385,10 @@ export class RoomStore {
     return room !== undefined && room.seats.some((seat) => !seat.bot && !room.away.includes(seat.id));
   }
 
-  /** Someone is back in a room: if nobody knows who opened it, as after a restart, its share of what is saved is theirs. */
-  backFrom(code: string, opener: string): void {
-    this.saved?.openedBy(normalizeRoomCode(code), opener);
+  /** Runs what a player asked for; what is saved of it counts for their address (addresses.ts). */
+  countingFor(source: string, run: () => void): void {
+    if (this.saved) this.saved.countingFor(source, run);
+    else run();
   }
 
   /** Whether every person in the room is away: nobody is connected (a bot has no connection). */
@@ -439,22 +442,23 @@ export class RoomStore {
    * moves here; see ROADMAP 6.5. `mayOpen` throws if this browser may not open
    * a room now; `opened`: it did.
    */
-  restore(backup: unknown, mayOpen: () => void = () => {}, opener?: string): { rejoined: Rejoined; added: Move[]; opened: boolean } {
+  restore(backup: unknown, mayOpen: () => void = () => {}): { rejoined: Rejoined; added: Move[]; opened: boolean } {
     const { room: saved, seatId, token, game } = checkBackup(backup);
     const code = normalizeRoomCode(saved.code);
     this.checkSigned(code, seatId, token, game);
-    let room = this.rooms.get(code);
+    const room = this.rooms.get(code);
     // Saved before its game began, and not since: the copy has the game, also if this player joined later than that.
     const sameRoom = () => game.start.seats.some((seat) => this.tokens.get(code)!.has(seat.id));
-    if (room && !room.started && this.reopened.has(code) && sameRoom()) {
-      this.close(code);
-      room = undefined;
-    } else if (!room) {
-      // A signed copy of an old game can be sent again and again: no more rooms than fit in memory. (Above, one takes another's place.)
-      this.checkSpace();
-      mayOpen();
-    }
-    if (!room) {
+    const lobby = room && !room.started && this.reopened.has(code) && sameRoom();
+    if (!room || lobby) {
+      // A signed copy of an old game can be sent again and again: no more rooms than fit in memory. (In place of a lobby it is no new one.)
+      if (!lobby) {
+        this.checkSpace();
+        mayOpen();
+      }
+      // Before anything changes: if the engine fails on the copy, there must be no room without its game.
+      const followed = follow(game.start, game.moves);
+      if (lobby) this.close(code);
       const restored: Room = {
         code,
         visibility: saved.visibility,
@@ -467,9 +471,8 @@ export class RoomStore {
       };
       this.updateRunner(restored);
       this.rooms.set(code, restored);
-      this.games.set(code, follow(game.start, game.moves));
+      this.games.set(code, followed);
       this.tokens.set(code, new Map([[seatId, token]]));
-      if (opener !== undefined) this.saved?.openedBy(code, opener);
       this.save(code);
       return { rejoined: { room: restored, seatId, token, game: this.gameSoFar(code) }, added: [], opened: true };
     }
@@ -525,6 +528,7 @@ export class RoomStore {
     this.games.delete(key);
     this.tokens.delete(key);
     this.chats.delete(key);
+    this.unsavedChats.delete(key);
     this.emptySince.delete(key);
     this.reopened.delete(key);
     this.saved?.forget(key);
@@ -563,8 +567,8 @@ export class RoomStore {
       if (++kept > VOICE_HISTORY) chat.messages[i] = { ...old, voice: { ...old.voice, audio: null } };
     }
     if (message.voice) this.letOldSoundGo();
+    this.unsavedChats.add(code);
     this.save(code);
-    this.saved?.chat(code, chat);
     return message;
   }
 

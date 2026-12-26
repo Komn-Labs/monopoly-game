@@ -467,11 +467,11 @@ describe("limits that a new connection doesn't reset", () => {
     expect((await create(more)).ok).toBe(true);
   });
 
-  it("saved rows: rooms opened over many connections share what one address may use, also those opened from a copy", async () => {
+  it("saved rows: what is done over many connections shares what one address may use, whatever they do", async () => {
     server.stop();
     const storage = new MemoryStorage();
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    await startServer(undefined, {}, { saved: new SavedRooms(storage, undefined, undefined, { room: 1_000, opener: 40 }) });
+    await startServer(undefined, {}, { saved: new SavedRooms(storage, undefined, undefined, { room: 1_000, address: 40 }) });
     const isSaved = (code: string) => storage.texts.has(`room/${code}`);
     const browsers = await room("Ana", "Ben");
     await startGame(browsers);
@@ -492,38 +492,36 @@ describe("limits that a new connection doesn't reset", () => {
     expect(other.ok && isSaved(other.room.code)).toBe(true);
   });
 
-  it("saved rows: a room from before a restart counts for whoever is back in it first, by token or by copy", async () => {
+  it("saved rows: a lost connection counts for its address too", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    for (const how of ["room:rejoin", "room:restore"] as const) {
-      const storage = new MemoryStorage();
-      server.stop();
-      await startServer(undefined, {}, { saved: new SavedRooms(storage) });
-      const browsers = await room("Ana", "Ben");
-      const [ana] = browsers;
-      await startGame(browsers);
-      const { address } = server;
-      server.stop();
-      await startServer(address, { emptyRoomMs: 5_000 }, { saved: new SavedRooms(storage, undefined, undefined, { room: 1_000, opener: 10 }) });
-      const back = await openBrowser(undefined, HERE);
-      const reply = how === "room:rejoin" ? await back.socket.emitWithAck(how, { code: ana!.room!.code, token: ana!.token }) : await back.socket.emitWithAck(how, backupOf(ana!));
-      expect(reply.ok).toBe(true);
-      for (let i = 0; i < 20; i++) await back.socket.emitWithAck("chat:send", { text: `line ${i}` });
-      const isSaved = async (from: string) => {
-        const made = await create(await openBrowser(undefined, from));
-        return made.ok && storage.texts.has(`room/${made.room.code}`);
-      };
-      expect(await isSaved(HERE), how).toBe(false);
-      expect(await isSaved(ELSEWHERE), how).toBe(true);
+    server.stop();
+    const storage = new MemoryStorage();
+    await startServer(undefined, { emptyRoomMs: 5_000 }, { saved: new SavedRooms(storage, undefined, undefined, { room: 1_000, address: 12 }) });
+    const browsers = await room("Ana", "Ben");
+    const [ana, ben] = browsers;
+    await startGame(browsers);
+    const { code } = ana!.room!;
+    // Each end of a connection that leaves nobody there saves since when.
+    ben!.socket.disconnect();
+    ana!.socket.disconnect();
+    for (let i = 0; i < 20; i++) {
+      await until(() => store.get(code)!.away.length === 2, "everyone to be away");
+      const eve = await openBrowser(undefined, HERE);
+      expect((await eve.socket.emitWithAck("room:rejoin", { code, token: ana!.token })).ok).toBe(true);
+      eve.socket.disconnect();
     }
+    const made = await create(await openBrowser(undefined, HERE));
+    expect(made.ok && storage.texts.has(`room/${made.room.code}`)).toBe(false);
+    expect(storage.rows).toBeLessThan(30);
   });
 
-  it("a game that is back takes the place of the lobby that was saved: a stranger there is told, and nobody's seat is given up", async () => {
+  it("a game that is back takes the place of the lobby that was saved: a stranger there is told, a player there comes back to it, and nobody's seat is given up", async () => {
     const storage = new MemoryStorage();
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const signer = new Signer("a-long-secret-key-for-tests");
     server.stop();
     // Only the lobby with Ana is saved.
-    await startServer(undefined, {}, { signer, saved: new SavedRooms(storage, undefined, undefined, { room: 1, opener: 1_000 }) });
+    await startServer(undefined, {}, { signer, saved: new SavedRooms(storage, undefined, undefined, { room: 1, address: 1_000 }) });
     const browsers = await room("Ana", "Ben", "Cy");
     const [ana, , cy] = browsers;
     await startGame(browsers);
@@ -536,9 +534,21 @@ describe("limits that a new connection doesn't reset", () => {
     const closed = vi.fn();
     zed.socket.on("room:closed", closed);
     expect((await zed.socket.emitWithAck("room:join", { code, name: "Zed" })).ok).toBe(true);
+    // Ana's page has no move yet, so she got the lobby.
+    const first = await openBrowser();
+    const [told, dropped] = [vi.fn(), vi.fn()];
+    first.socket.on("room:closed", told);
+    first.socket.on("disconnect", dropped);
+    expect(await first.socket.emitWithAck("room:rejoin", { code, seatId: ana!.seatId, token: ana!.token, moves: 0 })).toMatchObject({ ok: true, game: null });
     const back = await openBrowser();
     expect(await back.socket.emitWithAck("room:restore", backupOf(cy!))).toMatchObject({ ok: true, seatId: cy!.seatId });
     await until(() => closed.mock.calls.length > 0, "the stranger to be told");
+    // A dropped connection is what a page comes back from by itself; "closed" would cost her the seat.
+    await until(() => dropped.mock.calls.length > 0 && first.socket.connected, "Ana's connection to be back");
+    expect(told).not.toHaveBeenCalled();
+    const asks = { code, seatId: ana!.seatId, token: ana!.token, moves: 0 };
+    expect(await first.socket.emitWithAck("room:rejoin", asks)).toMatchObject({ ok: false, error: { code: "not-in-room" } });
+    expect(await first.socket.emitWithAck("room:restore", backupOf(ana!))).toMatchObject({ ok: true, seatId: ana!.seatId });
     expect((await zed.socket.emitWithAck("room:watch", { code })).ok).toBe(true);
     await new Promise((done) => setTimeout(done, 200));
     expect(store.get(code)!.seats.map((seat) => seat.name)).toEqual(["Ana", "Ben", "Cy"]);

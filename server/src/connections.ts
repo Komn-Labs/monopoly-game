@@ -287,6 +287,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
   }
 
   hub.admit((page) => versionsMatch(page, version));
+  hub.running = (socket, run) => store.countingFor(socket.source, run);
 
   hub.onConnection((socket: GameSocket) => {
     const guesses = new GuessLimit();
@@ -398,7 +399,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
           throw badMessage("Creating a room needs a name, a number of players, and public or private");
         }
         addresses.mayOpen(socket.source);
-        const { room, seat: created, token } = store.create(request.name, request.maxPlayers, request.visibility as never, socket.source);
+        const { room, seat: created, token } = store.create(request.name, request.maxPlayers, request.visibility as never);
         addresses.opened(socket.source, room.code);
         sitDown(room.code, created.id);
         scheduleFill(room.code);
@@ -435,7 +436,6 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         const rejoin = () => store.rejoin(code, token, moves);
         const rejoined = proven ? rejoin() : guesses.check(() => addresses.guess(socket.source, rejoin));
         addresses.back(socket.source, rejoined.room.code);
-        store.backFrom(rejoined.room.code, socket.source);
         sitDown(rejoined.room.code, rejoined.seatId);
         socket.to(rejoined.room.code).emit("room:updated", rejoined.room);
         scheduleFill(rejoined.room.code);
@@ -449,7 +449,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         notSeated();
         let restored;
         try {
-          restored = store.restore(request, () => addresses.mayOpen(socket.source), socket.source);
+          restored = store.restore(request, () => addresses.mayOpen(socket.source));
         } catch (error) {
           if (error instanceof RoomError && error.reason === "moves-differ") {
             const code = (request as { room: { code: string } }).room.code.trim().toUpperCase();
@@ -461,14 +461,20 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         const { rejoined, added, opened } = restored;
         const { code } = rejoined.room;
         if (opened) {
-          // It may take the place of the lobby it began in, as saved: whoever is there isn't in this game, and the seats' timers end.
+          // It may take the place of the lobby it began in, as saved. Whoever is there with a seat in the game only needs
+          // to come back to it, as after a lost connection; a stranger isn't in it. And the seats' timers end.
+          const seats = new Set(rejoined.room.seats.map((seat) => seat.id));
+          for (const member of hub.members(code)) {
+            const seated = member.data.seat;
+            if (!seated || !seats.has(seated.id)) continue;
+            member.data.seat = undefined;
+            holders.delete(seated.id);
+            member.disconnect();
+          }
           roomClosed(code, `Room ${code} closed: its game had already begun`);
-          for (const { id } of rejoined.room.seats) stopTimer(seatTimers, id);
+          for (const id of seats) stopTimer(seatTimers, id);
           addresses.opened(socket.source, code);
-        } else {
-          addresses.back(socket.source, code);
-          store.backFrom(code, socket.source);
-        }
+        } else addresses.back(socket.source, code);
         // The others back before this browser missed these moves: they get them in order.
         for (const move of added) hub.to(code).emit("game:move", move);
         sitDown(code, rejoined.seatId);

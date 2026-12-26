@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameAction, Move } from "@game/shared";
 import { WIDE, sourceOf } from "./addresses.js";
 import { RoomError, RoomStore, type RoomStoreOptions, type Seated } from "./rooms.js";
-import { COUNT_EVERY, MAX_ROWS_AN_OPENER, MAX_ROWS_A_DAY, MAX_ROWS_A_ROOM, MAX_SAVED_ROOM, MOVES_A_ROW, SavedRooms } from "./saving.js";
+import { COUNT_EVERY, MAX_ROWS_AN_ADDRESS, MAX_ROWS_A_DAY, MAX_ROWS_A_ROOM, MAX_SAVED_ROOM, MOVES_A_ROW, SavedRooms } from "./saving.js";
 import { Signer } from "./signing.js";
 import { MemoryStorage } from "./testing/storage.js";
 
@@ -25,10 +25,17 @@ afterEach(() => {
 });
 
 /** A server that starts: a store with what storage holds. */
-function start(options: RoomStoreOptions & { maxRows?: number; maxSize?: number; shares?: { room: number; opener: number } } = {}): RoomStore {
+function start(options: RoomStoreOptions & { maxRows?: number; maxSize?: number; shares?: { room: number; address: number } } = {}): RoomStore {
   const store = new RoomStore({ saved: new SavedRooms(storage, options.maxRows, options.maxSize, options.shares), ...options });
   store.loadSaved(EMPTY_MS);
   return store;
+}
+
+/** Does something as a player at this address. */
+function from<T>(store: RoomStore, address: string, run: () => T): T {
+  let result!: T;
+  store.countingFor(address, () => void (result = run()));
+  return result;
 }
 
 /** The names of what is saved, but for the count of rows. */
@@ -329,21 +336,35 @@ describe("each room's share of the day's rows", () => {
     expect(storage.texts.get(`chat/${eve.room.code}`)).toContain("the next day");
   });
 
-  it("rooms opened and closed again and again count together for who opened them", () => {
+  it("rooms opened and closed again and again count together for the address that did it", () => {
     const store = start();
-    for (let i = 0; i < MAX_ROWS_AN_OPENER; i++) {
-      const eve = store.create("Eve", 2, "private", "eve's address");
-      store.leave(eve.room.code, eve.seat.id);
+    const open = (name: string, address: string) => from(store, address, () => store.create(name, 2, "private"));
+    for (let i = 0; i < MAX_ROWS_AN_ADDRESS; i++) {
+      const eve = open("Eve", "eve's address");
+      from(store, "eve's address", () => store.leave(eve.room.code, eve.seat.id));
     }
-    expect(storage.rows).toBeLessThan(MAX_ROWS_AN_OPENER + MAX_ROWS_AN_OPENER / COUNT_EVERY + 10);
-    expect(isSaved(store.create("Eve", 2, "private", "eve's address").room.code)).toBe(false);
-    expect(isSaved(store.create("Ana", 2, "private", "ana's address").room.code)).toBe(true);
+    expect(storage.rows).toBeLessThan(MAX_ROWS_AN_ADDRESS + MAX_ROWS_AN_ADDRESS / COUNT_EVERY + 10);
+    expect(isSaved(open("Eve", "eve's address").room.code)).toBe(false);
+    expect(isSaved(open("Ana", "ana's address").room.code)).toBe(true);
     // Nothing is left of the closed ones.
     expect(rooms()).toHaveLength(1);
   });
 
+  it("a guest who writes in everyone's rooms uses up only their own share, and what they said is saved with the next thing another does", () => {
+    const store = start({ shares: { room: 1_000, address: 50 } });
+    const hosts = Array.from({ length: 10 }, (_, i) => from(store, `host ${i}`, () => store.create("Host", 3, "public")));
+    const eves = hosts.map(({ room }) => from(store, "eve", () => store.join(room.code, "Eve")));
+    const before = storage.rows;
+    for (let i = 0; i < 30; i++) for (const eve of eves) from(store, "eve", () => store.chat(eve.room.code, eve.seat.id, `line ${i}`));
+    expect(storage.rows - before).toBeLessThanOrEqual(50);
+    const { room, seat } = hosts[0]!;
+    from(store, "host 0", () => store.setColor(room.code, seat.id, "#ec4899"));
+    expect(start().chatHistory(room.code)).toEqual(store.chatHistory(room.code));
+    expect(start().chatHistory(room.code)).toHaveLength(30);
+  });
+
   it("moves count too: past it they go on in memory, and the game that is saved stays whole", () => {
-    const store = start({ shares: { room: 30, opener: 1_000 } });
+    const store = start({ shares: { room: 30, address: 1_000 } });
     const { code } = playing(store, 100);
     expect(storage.rows).toBeLessThanOrEqual(31);
     expect(store.game(code)!.moves).toHaveLength(100);
@@ -352,48 +373,30 @@ describe("each room's share of the day's rows", () => {
     expect(moves).toEqual(store.game(code)!.moves.slice(0, moves.length));
   });
 
-  it("an address has its share again the next day, and a closed room costs it nothing more", () => {
-    const store = start({ shares: { room: 1_000, opener: 20 } });
-    const create = () => store.create("Eve", 2, "private", "here").room.code;
+  it("an address has its share again the next day", () => {
+    const store = start({ shares: { room: 1_000, address: 20 } });
+    const create = () => from(store, "here", () => store.create("Eve", 2, "private")).room.code;
     while (isSaved(create()));
     expect(isSaved(create())).toBe(false);
     vi.advanceTimersByTime(12 * HOUR);
-    const code = create();
-    expect(isSaved(code)).toBe(true);
-    // Its code is given to a room opened from elsewhere: that one doesn't count here.
-    store.close(code);
-    const saved = new SavedRooms(new MemoryStorage(), undefined, undefined, { room: 1_000, opener: 1 });
-    const texts = (opener: string, code: string) => {
-      saved.openedBy(code, opener);
-      const before = saved.written;
-      saved.chat(code, { messages: [], count: before });
-      return saved.written > before;
-    };
-    expect(texts("here", "AAAA")).toBe(true);
-    saved.forget("AAAA");
-    expect(texts("elsewhere", "AAAA")).toBe(true);
-    expect(texts("here", "BBBB")).toBe(false);
+    expect(isSaved(create())).toBe(true);
+  });
+
+  it("what one player's request makes happen to another's counts for the one who asked", () => {
+    const store = start({ shares: { room: 1_000, address: 1 } });
+    from(store, "here", () => {
+      from(store, "elsewhere", () => store.create("Ana", 2, "private"));
+      expect(isSaved(store.create("Eve", 2, "private").room.code)).toBe(true);
+      expect(isSaved(store.create("Eve", 2, "private").room.code)).toBe(false);
+    });
+    expect(isSaved(store.create("Nobody", 2, "private").room.code)).toBe(true);
   });
 
   it("many networks of one IPv6 customer share what a wide network may use", () => {
-    const store = start({ shares: { room: 1_000, opener: 10 } });
-    const saved = Array.from({ length: 50 }, (_, i) => isSaved(store.create("Eve", 2, "private", sourceOf(`2001:db8:12:${(i * 256).toString(16)}::1`)).room.code));
-    expect(saved.filter(Boolean)).toHaveLength(10 * WIDE);
-    expect(isSaved(store.create("Ana", 2, "private", sourceOf("2001:db8:13::1")).room.code)).toBe(true);
-  });
-
-  it("a room from before a restart counts for whoever is back first", () => {
-    const before = start();
-    const [one, two] = [before.create("Eve", 2, "private"), before.create("Eve", 2, "private")];
-    const store = start({ shares: { room: 1_000, opener: 20 } });
-    for (const { room, token } of [one, two]) {
-      store.rejoin(room.code, token);
-      store.backFrom(room.code, "here");
-      store.backFrom(room.code, "elsewhere");
-    }
-    for (let i = 0; i < 50; i++) store.chat(one.room.code, one.seat.id, `line ${i}`);
-    expect(isSaved(store.create("Eve", 2, "private", "here").room.code)).toBe(false);
-    expect(isSaved(store.create("Ana", 2, "private", "elsewhere").room.code)).toBe(true);
+    const store = start({ shares: { room: 1_000, address: 10 } });
+    const saves = (address: string) => isSaved(from(store, sourceOf(address), () => store.create("Eve", 2, "private")).room.code);
+    expect(Array.from({ length: 50 }, (_, i) => saves(`2001:db8:12:${(i * 256).toString(16)}::1`)).filter(Boolean)).toHaveLength(10 * WIDE);
+    expect(saves("2001:db8:13::1")).toBe(true);
   });
 
   describe("what wasn't saved is saved with the next change once there is room, so a restart loses nothing", () => {
@@ -406,26 +409,28 @@ describe("each room's share of the day's rows", () => {
     };
 
     it("how the game began", () => {
-      const store = start({ shares: { room: 20, opener: 1_000 } });
+      const store = start({ shares: { room: 20, address: 1_000 } });
       const ana = store.create("Ana", 4, "private");
       const { code } = ana.room;
       store.join(code, "Ben");
       for (let i = 0; i < 30; i++) store.chat(code, ana.seat.id, `line ${i}`);
       store.start(code, ana.seat.id);
       vi.advanceTimersByTime(13 * HOUR);
+      // The messages too, though nobody writes one more.
       store.move(code, ana.seat.id, ROLL);
-      store.chat(code, ana.seat.id, "hello");
       comesBack(store, code);
     });
 
     it("the whole room, by a move or a message", () => {
       for (const byMove of [true, false]) {
-        const store = start({ shares: { room: 1_000, opener: 5 } });
-        while (isSaved(store.create("Eve", 2, "private", "here").room.code));
-        const ana = store.create("Ana", 4, "private", "here");
-        const { code } = ana.room;
-        store.join(code, "Ben");
-        store.start(code, ana.seat.id);
+        const store = start({ shares: { room: 1_000, address: 5 } });
+        const { ana, code } = from(store, "here", () => {
+          while (isSaved(store.create("Eve", 2, "private").room.code));
+          const ana = store.create("Ana", 4, "private");
+          store.join(ana.room.code, "Ben");
+          store.start(ana.room.code, ana.seat.id);
+          return { ana, code: ana.room.code };
+        });
         expect(isSaved(code)).toBe(false);
         vi.advanceTimersByTime(24 * HOUR);
         if (byMove) store.move(code, ana.seat.id, ROLL);
@@ -434,8 +439,21 @@ describe("each room's share of the day's rows", () => {
       }
     });
 
+    it("the moves only once how the game began is there: without it they would be no use", () => {
+      const store = start({ maxSize: 1_500 });
+      const ana = store.create("Ana", 4, "private");
+      const { code } = ana.room;
+      store.join(code, "Ben");
+      for (let i = 0; storage.texts.get(`chat/${code}`)?.includes(`line ${i - 1}`) ?? true; i++) store.chat(code, ana.seat.id, `line ${i}`);
+      store.start(code, ana.seat.id);
+      store.move(code, ana.seat.id, ROLL);
+      expect(rooms()).toEqual([`chat/${code}`, `room/${code}`]);
+      expect(start().get(code)).toMatchObject({ started: false });
+      expect(problems).not.toHaveBeenCalled();
+    });
+
     it("that somebody is there again", () => {
-      const store = start({ shares: { room: 9, opener: 1_000 } });
+      const store = start({ shares: { room: 9, address: 1_000 } });
       const { code, seats } = playing(store, 3);
       for (const { seat } of seats) store.disconnect(code, seat.id);
       expect(JSON.parse(storage.texts.get(`room/${code}`)!).emptySince).not.toBeNull();
@@ -448,7 +466,7 @@ describe("each room's share of the day's rows", () => {
 
   it("a game whose beginning wasn't saved is opened from the copy of whoever is back first, also one who joined after the last save", () => {
     const signer = new Signer("a-long-secret-key-for-tests");
-    const store = start({ signer, shares: { room: 20, opener: 1_000 } });
+    const store = start({ signer, shares: { room: 20, address: 1_000 } });
     const ana = store.create("Ana", 4, "public");
     const { code } = ana.room;
     for (let i = 0; i < 30; i++) store.chat(code, ana.seat.id, `line ${i}`);
@@ -517,6 +535,7 @@ describe("the space for saved rooms", () => {
 
   it("one endless game can't take it all", () => {
     const saved = new SavedRooms(storage);
+    saved.room("AAAA", { room: {} as never, tokens: [], start: {} as never, emptySince: null });
     const moves = Array.from({ length: 2000 }, (_, i): Move => ({ seq: i + 1, playerId: "p".repeat(3000), action: ROLL, random: 1 }));
     saved.moves("AAAA", moves);
     const used = [...storage.texts.values()].reduce((all, text) => all + text.length, 0);
