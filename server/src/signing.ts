@@ -11,10 +11,30 @@
  * have made it. A browser can still hold back the end of its copy (another's
  * longer copy then wins), but can't invent, change or splice moves.
  *
- * With no key (development) nothing is signed and copies are trusted as before.
+ * With no key nothing is signed and copies are trusted as they are. That is only
+ * for development: `signerFor` refuses it to a server that is live.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { GameStart, Move, PlayerId } from "@game/shared";
+import { DEV_VERSION, type GameStart, type Move, type PlayerId } from "@game/shared";
+
+const SHORTEST_KEY = 16;
+
+/**
+ * Why a server of this game version must not run with this key, or null. Only
+ * the source run by `npm run dev` may do without one: anywhere else a browser
+ * could bring back a game with made-up moves, or in another player's seat.
+ */
+export function keyProblem(key: string | undefined, version: string): string | null {
+  if (!key) return version === DEV_VERSION ? null : "MOVE_KEY is not set";
+  return key.length < SHORTEST_KEY ? `MOVE_KEY must be at least ${SHORTEST_KEY} characters` : null;
+}
+
+/** What signs this server's moves; undefined in development without a key. Throws if it may not run with this key. */
+export function signerFor(key: string | undefined, version: string): Signer | undefined {
+  const problem = keyProblem(key, version);
+  if (problem) throw new Error(problem);
+  return key ? new Signer(key) : undefined;
+}
 
 /** JSON with object keys in a fixed order, so the same data always signs the same. */
 export function canonicalJson(value: unknown): string {

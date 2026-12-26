@@ -79,11 +79,11 @@ export async function startGame(root: string, folder: string, port: number, vars
   const args = [
     "wrangler", "dev", join(folder, "server", "worker.js"), "--config", join(root, "wrangler.jsonc"), "--assets", join(folder, "page"),
     "--ip", "127.0.0.1", "--port", String(port), "--inspector-port", String(port + 1000), "--persist-to", stateFolder(folder),
-    "--var", "MOVE_KEY:only-for-the-checks-on-this-computer",
-    ...Object.entries(vars).flatMap(([name, value]) => ["--var", `${name}:${value}`]),
+    ...Object.entries({ MOVE_KEY: "only-for-the-checks-on-this-computer", ...vars }).flatMap(([name, value]) => ["--var", `${name}:${value}`]),
   ];
   const game = start("npx", args, root, { CI: "1", WRANGLER_SEND_METRICS: "false" });
-  await waitFor("the game", reachable(`http://127.0.0.1:${port}/health`));
+  // Any answer will do: a server that refuses to run says so here too.
+  await waitFor("the game", async () => (await fetch(`http://127.0.0.1:${port}/health`)).status > 0);
   return game;
 }
 
