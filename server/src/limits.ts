@@ -100,6 +100,11 @@ export class Buckets {
     return taken;
   }
 
+  /** Puts one back that was taken for nothing. */
+  giveBack(name: string, rate: Rate): void {
+    this.buckets.set(name, { tokens: Math.min(rate.burst, this.level(name, rate) + 1), at: this.now(), rate });
+  }
+
   /** Forgets the full ones, which are as good as never used; next when there are twice as many as are left. */
   private sweep(): void {
     for (const [name, { rate }] of this.buckets) if (this.level(name, rate) >= rate.burst) this.buckets.delete(name);

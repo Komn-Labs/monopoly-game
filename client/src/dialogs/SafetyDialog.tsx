@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { REPORT_MESSAGES, REPORT_REASONS, type ChatMessage, type ReportReason } from "@game/shared";
+import { CONTACT } from "../contact.js";
 import type { Stranger } from "../game/blocked.js";
 import { useBackToClose } from "../game/useBackToClose.js";
 import type { ChatSafety } from "../game/gamePlaying.js";
@@ -139,6 +140,13 @@ function Person({ safety, person, message, onStep, onClose }: StepProps & { pers
   );
 }
 
+/** The report didn't arrive: why, and the way that needs no server of ours. */
+export const NotSent = ({ why }: { why: string }) => (
+  <p className="chat__problem safety__problem" role="alert">
+    {why}. If it can’t wait, write to <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
+  </p>
+);
+
 function ReportForm({ safety, person, message, onStep, onClose }: StepProps & { person: Stranger; message?: ChatMessage }) {
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [block, setBlock] = useState(true);
@@ -186,11 +194,7 @@ function ReportForm({ safety, person, message, onStep, onClose }: StepProps & { 
         We send the room code, both your names and their last {REPORT_MESSAGES} written messages to the people who run the game. {person.name} isn’t told.
       </p>
       <div className="removed__ways">
-        {problem && (
-          <p className="chat__problem safety__problem" role="alert">
-            {problem}
-          </p>
-        )}
+        {problem && <NotSent why={problem} />}
         <button type="submit" className="roll-button" disabled={!reason || sending}>
           {sending ? "Sending…" : "Send report"}
         </button>

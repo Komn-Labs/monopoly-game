@@ -38,7 +38,7 @@ import type { GameSocket, Hub } from "./hub.js";
 import { GuessLimit, RoomError, type RoomStore } from "./rooms.js";
 import { RateLimiter, measure } from "./limits.js";
 import type { Relay } from "./relay.js";
-import type { SendReport } from "./reports.js";
+import { SentReports, type SendReport } from "./reports.js";
 import { checkVoice } from "./voice.js";
 
 type Timer = ReturnType<typeof setTimeout>;
@@ -129,6 +129,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
 
   /** The limits a new connection doesn't reset. */
   const addresses = new Addresses();
+  const reports = new SentReports();
   const calls = new Calls();
   const callChanged = (code: string) => hub.to(code).emit("call:members", calls.members(code));
   /** Out of the live chat: they left it or the room, or their connection is lost. */
@@ -513,14 +514,15 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         if (request.playerId === held?.id) throw new RoomError("not-allowed", "You can't report yourself");
         const { name, messages, about } = store.reported(code, request.playerId, request.messageId);
         const room = store.get(code)!;
-        const sent = await options.sendReport?.({
-          reason: request.reason as ReportReason,
-          name,
-          by: room.seats.find((seat) => seat.id === held?.id)?.name ?? null,
-          room: { code, visibility: room.visibility, started: room.started },
-          messages,
-          about,
-        });
+        const reason = request.reason as ReportReason;
+        const by = room.seats.find((seat) => seat.id === held?.id)?.name ?? null;
+        const report = { reason, name, by, room: { code, visibility: room.visibility, started: room.started }, messages, about };
+        // The same report again: from the same person, with the same reason, and nothing written since. A watcher is known by their
+        // address. The time too, as messages are numbered anew in a room opened again from a copy.
+        const last = messages.at(-1);
+        const key = JSON.stringify([code, held?.id ?? socket.source, request.playerId, reason, about?.id, last?.id, last?.at]);
+        const send = async () => (await options.sendReport?.(report)) ?? false;
+        const sent = await reports.once(key, () => addresses.report(socket.source, by === null, send));
         if (!sent) throw new RoomError("server-busy", "Your report couldn't be sent. Please try again in a few minutes");
         answered({ ok: true });
       } catch (error) {

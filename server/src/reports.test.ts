@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_CHAT_LENGTH, REPORT_MESSAGES, type ChatMessage } from "@game/shared";
-import { REPORTS_PER_MINUTE, discordMessage, discordReports, type Report } from "./reports.js";
+import { REPORTS_PER_MINUTE, SAME_REPORT_MS, SentReports, WATCHERS_REPORTS_PER_MINUTE, discordMessage, discordReports, type Report } from "./reports.js";
 
 const ADDRESS = "https://discord.example/api/webhooks/1/secret-token";
 const message = (id: number, text: string): ChatMessage => ({ id, from: "b", name: "Ben", text, at: Date.UTC(2026, 11, 25, 9, id) });
@@ -105,8 +105,53 @@ describe("sending a report", () => {
     expect(ask).toHaveBeenCalledTimes(REPORTS_PER_MINUTE + 1);
   });
 
+  it("keeps part of those for players: people watching can't use them all up", async () => {
+    const ask = answering([200]);
+    const sendReport = discordReports(ADDRESS, ask)!;
+    const results = async (by: string | null, times: number) => {
+      const all = [];
+      for (let i = 0; i < times; i++) all.push(await sendReport(report({ by })));
+      return all.filter(Boolean).length;
+    };
+    expect(await results(null, 30)).toBe(WATCHERS_REPORTS_PER_MINUTE);
+    expect(await results("Ana", 30)).toBe(REPORTS_PER_MINUTE - WATCHERS_REPORTS_PER_MINUTE);
+    vi.advanceTimersByTime(60_000);
+    // Players may use all of them.
+    expect(await results("Ana", 30)).toBe(REPORTS_PER_MINUTE);
+    // The team can see that some were refused: once a minute, without a word of what was in them.
+    expect(errors.filter((line) => JSON.stringify(line).includes("refused"))).toHaveLength(2);
+    expect(JSON.stringify(errors)).not.toMatch(/Ana|Ben/);
+  });
+
   it("an address that isn't one never stops the game from starting", () => {
     expect(discordReports("not an address")).toBeUndefined();
     expect(JSON.stringify(errors)).not.toContain("not an address");
+  });
+});
+
+describe("the same report again", () => {
+  it("is sent once, also when both come at once, and again after a while: it can be about something new", async () => {
+    let now = 0;
+    const reports = new SentReports(() => now);
+    const send = vi.fn(async () => true);
+    expect(await Promise.all([reports.once("a", send), reports.once("a", send)])).toEqual([true, true]);
+    now = SAME_REPORT_MS - 1;
+    expect(await reports.once("a", send)).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+    await reports.once("b", send);
+    expect(send).toHaveBeenCalledTimes(2);
+    now = SAME_REPORT_MS;
+    expect(await reports.once("a", send)).toBe(true);
+    expect(send).toHaveBeenCalledTimes(3);
+    now = 3 * SAME_REPORT_MS;
+    await reports.once("c", send);
+    expect(reports.size).toBe(1); // the old ones are forgotten
+  });
+
+  it("can be tried again when it didn't arrive or was refused", async () => {
+    const reports = new SentReports();
+    expect(await reports.once("a", async () => false)).toBe(false);
+    await expect(reports.once("a", async () => { throw new Error("too many"); })).rejects.toThrow("too many");
+    expect(await reports.once("a", async () => true)).toBe(true);
   });
 });

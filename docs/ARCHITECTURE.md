@@ -516,7 +516,7 @@ WebSockets when live (`server/src/worker.ts`), memory in the tests
 (`server/src/testing/lines.ts`).
 
 **Limits** count two ways. Each connection has its own (`server/src/limits.ts`), which reconnecting renews;
-wrong room codes and open rooms count for an internet address over all its connections
+wrong room codes, open rooms and reports count for an internet address over all its connections
 (`server/src/addresses.ts`), which it doesn't.
 
 **Rooms are saved** (9.7). `RoomStore` works from memory; each method that changes a
@@ -665,7 +665,8 @@ Part 2, C4). `useOnlineGame` leaves a blocked player's messages out of the chat 
 gives the screens, so lists, counts and dots need to know nothing of it, and tells
 `LiveCall.setBlocked`, which stops playing that voice but keeps the connection. A
 report (`chat:report`) is answered only after `server/src/reports.ts` has passed it
-on; only `worker.ts` knows the address it goes to.
+on; only `worker.ts` knows the address it goes to. The same report again isn't sent
+(`SentReports`).
 
 ## Tests
 

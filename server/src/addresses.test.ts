@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Addresses, WIDE, WRONG_CODES, countedFor, sourceOf } from "./addresses.js";
+import { Addresses, REPORTS, WIDE, WRONG_CODES, countedFor, sourceOf } from "./addresses.js";
 import { RoomError } from "./rooms.js";
 
 describe("where a connection comes from", () => {
@@ -74,6 +74,23 @@ describe("wrong room codes from one address", () => {
       expect(addresses.guess("here", () => "room")).toBe("room");
       expect(reason(() => addresses.guess("here", () => { throw new RoomError("full", "full"); }))).toBe("full");
     }
+  });
+});
+
+describe("reports from one address", () => {
+  const no = async () => false;
+  const yes = async () => true;
+  const refused = (sent: Promise<boolean>) => sent.then(() => null, (error: RoomError) => error.reason);
+
+  it("one that didn't arrive isn't counted, for a wide IPv6 network either, and watching takes nothing from the players", async () => {
+    const addresses = new Addresses(() => 0);
+    const at = (network: number) => sourceOf(`2001:db8:12:${(network * 256).toString(16)}::1`);
+    for (let i = 0; i < REPORTS.burst * WIDE + 5; i++) expect(await addresses.report(at(i), false, no)).toBe(false);
+    for (let i = 0; i < REPORTS.burst * WIDE; i++) expect(await addresses.report(at(i % WIDE), false, yes)).toBe(true);
+    // Another home of the same wide network: that has sent its share.
+    expect(await refused(addresses.report(at(9), false, yes))).toBe("too-fast");
+    expect(await addresses.report(at(9), true, yes)).toBe(true);
+    expect(await addresses.report(sourceOf("2001:db8:13::1"), false, yes)).toBe(true);
   });
 });
 

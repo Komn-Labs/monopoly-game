@@ -6,6 +6,7 @@
  */
 import type { ReactNode } from "react";
 import { CHAT_HISTORY, REPORT_MESSAGES, VOICE_HISTORY } from "@game/shared";
+import { CONTACT } from "../contact.js";
 import { MIN_AGE } from "../game/terms.js";
 import { GAME_NAME } from "../name.js";
 
@@ -15,7 +16,6 @@ export type LegalTextName = "privacy" | "terms";
 const CHANGED = "26 December 2026";
 export const WHO = "Komn Labs";
 const COUNTRY = "Sri Lanka";
-export const CONTACT = "support@komnlabs.com";
 const SITE = "spinit.komnlabs.com";
 
 const Mail = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
