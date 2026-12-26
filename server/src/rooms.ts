@@ -395,19 +395,14 @@ export class RoomStore {
    * `moves` is how many moves the browser has. With fewer here (the last ones
    * weren't saved before a restart) the room is "not found", so the browser
    * sends its longer copy (`restore`) and the game doesn't go back in time.
-   * `proven`: the seat this token is known to be for (`provesSeat`). In a game
-   * another browser opened again the server doesn't know this seat's token yet.
    */
-  rejoin(code: string, token: string, moves = 0, proven?: PlayerId): Rejoined {
+  rejoin(code: string, token: string, moves = 0): Rejoined {
     const room = this.find(code);
-    const tokens = this.tokens.get(room.code)!;
-    const back = proven !== undefined && room.started && !tokens.has(proven) && room.seats.some((seat) => seat.id === proven && !seat.bot);
-    const seatId = back ? proven : [...tokens].find(([, t]) => t === token)?.[0];
+    const seatId = [...this.tokens.get(room.code)!].find(([, t]) => t === token)?.[0];
     if (typeof token !== "string" || !seatId) throw new RoomError("not-in-room", `You don't have a seat in room ${room.code}`);
     if ((this.games.get(room.code)?.moves.length ?? 0) < moves) {
       throw new RoomError("not-found", `The game in room ${room.code} isn't all here`);
     }
-    tokens.set(seatId, token);
     room.away = room.away.filter((id) => id !== seatId);
     this.updateRunner(room);
     this.save(room.code);

@@ -49,6 +49,25 @@
   color: var(--l-title);
 }
 
+.loading-page__busy {
+  width: min(100%, 40rem);
+  text-align: center;
+  color: var(--l-soft);
+}
+
+.loading-page__busy p {
+  margin: 0;
+}
+
+.loading-page__busy .loading__play-toggle {
+  min-height: 44px;
+  padding-inline: 0.8rem;
+}
+
+.loading-page__busy [role="status"] {
+  color: var(--l-ink);
+}
+
 /* ---------- The panel (WaitPanel.tsx) ---------- */
 
 .loading {

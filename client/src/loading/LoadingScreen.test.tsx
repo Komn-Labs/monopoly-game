@@ -67,6 +67,15 @@ describe("the loading page", () => {
   });
 });
 
+describe("the loading page while the server is too busy", () => {
+  it("says so and offers the way home; else it has no such button", () => {
+    const html = renderToStaticMarkup(<LoadingScreen kind="rejoin" server="connected" busy="The server is busy" onHome={() => {}} />);
+    expect(html).toContain("The server is busy");
+    expect(html).toContain("Go to the home page");
+    expect(renderToStaticMarkup(<LoadingScreen kind="rejoin" server="connected" />)).not.toContain("home page");
+  });
+});
+
 describe("the page while the pictures arrive", () => {
   const wait = { done: 12, total: 48, ready: false };
 
