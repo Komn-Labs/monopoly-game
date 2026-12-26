@@ -4,7 +4,7 @@
  * on (SPEC.md Part 2, C). The main check: all browsers have the same game
  * after every move, and a move the rules refuse reaches nobody.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   DEFAULT_SETTINGS,
   MOVE_RANDOM_LIMIT,
@@ -19,6 +19,8 @@ import {
   OLD_VERSION,
   actionRejection,
   applyMove,
+  encodeMessage,
+  eventIn,
   availableActions,
   nextFloat,
   seedRng,
@@ -36,12 +38,13 @@ import {
   type RoomBackup,
 } from "@game/shared";
 import { randomStep } from "../../shared/src/testing/gameCheck.js";
-import { MAX_ROOMS_AN_ADDRESS, REPORTS, WRONG_CODES } from "./addresses.js";
+import { LONG_TEXT, MAX_ROOMS_AN_ADDRESS, REPORTS, WRONG_CODES } from "./addresses.js";
 import type { ClockTimes } from "./clock.js";
 import { handleConnections, type ConnectionOptions } from "./connections.js";
 import type { Report } from "./reports.js";
 import { MAX_WRONG_GUESSES, RoomStore, type RoomStoreOptions } from "./rooms.js";
 import { Hub, type Heartbeat } from "./hub.js";
+import { ABUSE_REFUSALS } from "./limits.js";
 import { SavedRooms } from "./saving.js";
 import { Signer } from "./signing.js";
 import { TestServer, connect, dropLine, killLine } from "./testing/lines.js";
@@ -484,6 +487,96 @@ describe("limits that a new connection doesn't reset", () => {
     await more.socket.emitWithAck("room:leave");
     await eves[0]!.socket.emitWithAck("room:leave");
     expect((await create(more)).ok).toBe(true);
+  });
+
+  it("big messages: refused ones are never read, on however many connections they come", async () => {
+    server.stop();
+    await startServer(undefined, { rateLimits: true });
+    const big = "x".repeat(1_990_000);
+    const parse = vi.spyOn(JSON, "parse");
+    onTestFinished(() => void parse.mockRestore());
+    const codes: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const eve = await openBrowser(undefined, HERE);
+      for (let j = 0; j < 5; j++) {
+        const reply = await eve.socket.emitWithAck("room:restore", big as never);
+        codes.push(reply.ok ? "ok" : reply.error.code);
+      }
+      eve.socket.disconnect();
+    }
+    // Three of the largest fit what an address may send at once; each was read, and is no copy of a game.
+    expect(codes.filter((code) => code === "bad-message")).toHaveLength(3);
+    expect(codes.filter((code) => code === "too-fast")).toHaveLength(47);
+    expect(parse.mock.calls.filter(([text]) => text.length > 1_000_000)).toHaveLength(3);
+    const other = await openBrowser(undefined, ELSEWHERE);
+    expect(await other.socket.emitWithAck("room:restore", big as never)).toMatchObject({ ok: false, error: { code: "bad-message" } });
+  });
+
+  describe("long messages", () => {
+    beforeEach(async () => {
+      server.stop();
+      await startServer(undefined, { rateLimits: true });
+    });
+    /** Texts longer than this that the server read. */
+    const readOver = (length: number) => {
+      const parse = vi.spyOn(JSON, "parse");
+      onTestFinished(() => void parse.mockRestore());
+      return () => parse.mock.calls.filter(([text]) => typeof text === "string" && text.length > length).length;
+    };
+
+    it("many of a middling size are few too, and so are recordings", async () => {
+      for (const [event, chars, eachConnection] of [["game:move", 39_000, 30], ["chat:voice", 400_000, 2]] as const) {
+        const from = event === "game:move" ? HERE : ELSEWHERE;
+        const read = readOver(chars - 1);
+        const most = Math.floor(LONG_TEXT.burst / chars);
+        const connections = Math.ceil((2 * most) / eachConnection);
+        const answers = await Promise.all(
+          Array.from({ length: connections }, async () => {
+            const eve = await openBrowser(undefined, from);
+            return Promise.all(Array.from({ length: eachConnection }, () => eve.socket.emitWithAck(event as "game:move", "x".repeat(chars) as never)));
+          }),
+        );
+        expect(answers.flat().filter((reply) => !reply.ok && reply.error.code === "too-fast").length, event).toBeGreaterThanOrEqual(connections * eachConnection - most - 1);
+        // One more may have come back while they were sent.
+        expect(read(), event).toBeGreaterThanOrEqual(most - 1);
+        expect(read(), event).toBeLessThanOrEqual(most + 1);
+        vi.restoreAllMocks();
+      }
+    });
+
+    it("whoever goes on sending them loses the connection, though none is read", async () => {
+      const read = readOver(2_000);
+      /** A connection, how to send on it without waiting for an answer, and whether the server cut it. */
+      const flooder = async () => {
+        const { socket } = await openBrowser(undefined, HERE);
+        const cut = vi.fn();
+        socket.on("disconnect", cut);
+        const send = (event: string, chars: number, times: number) => {
+          for (let i = 0; i < times; i++) (socket.emit as (event: string, what: string) => void).call(socket, event, "x".repeat(chars));
+        };
+        return { socket, cut, send };
+      };
+      // Too long for what they are.
+      const one = await flooder();
+      one.send("offer:looking", 50_000, ABUSE_REFUSALS);
+      await until(() => one.cut.mock.calls.length > 0, "the line to be cut");
+      expect(read()).toBe(0);
+
+      // Of a size that is read, and each kind within its speed, but the address has sent all it may.
+      const copies = Array.from({ length: 4 }, () => openBrowser(undefined, HERE).then(({ socket }) => socket.emitWithAck("room:restore", "x".repeat(1_490_000) as never)));
+      await Promise.all(copies);
+      const before = read();
+      const two = await flooder();
+      two.send("call:signal", 39_000, 60);
+      two.send("game:move", 39_000, 30);
+      await two.socket.emitWithAck("rooms:list");
+      expect(two.cut).not.toHaveBeenCalled();
+      const few = read() - before;
+      expect(few).toBeLessThanOrEqual(5);
+      two.send("offer:looking", 39_000, 10);
+      two.send("chat:send", 39_000, few);
+      await until(() => two.cut.mock.calls.length > 0, "the line to be cut");
+    });
   });
 
   it("rooms opened again from a copy count too, so copies of old games can't fill the server", async () => {
@@ -1879,6 +1972,16 @@ describe("safety: messages of the wrong shape, size or speed", () => {
     await until(() => ben!.chat.length === 5, "the five messages that were allowed");
     // Ben has his own count: a connection never uses up another's.
     expect(await ben!.socket.emitWithAck("chat:send", { text: "hi" })).toEqual({ ok: true });
+  });
+
+  it("every message the server answers can be told by its first letters, or it would never be read", () => {
+    const socket = new Hub().open({ send: () => {}, close: () => {} }, DEV_VERSION);
+    const names: string[] = [];
+    socket.on = (event) => void names.push(event);
+    const hub = { admit: () => {}, onConnection: (connected: (one: typeof socket) => void) => connected(socket), to: () => socket, members: () => [] };
+    handleConnections(hub as unknown as Hub, new RoomStore());
+    expect(names.length).toBeGreaterThan(20);
+    for (const name of names) expect(eventIn(encodeMessage(name, []))).toBe(name);
   });
 
   it("refuses a message that is too big for its kind", async () => {

@@ -54,6 +54,14 @@ export const MAX_ROOMS_AN_ADDRESS = 20;
 /** Reports that arrived from one address: this many at once, then one a minute, and as many from people who only watch. One connection has less (`LIMITS`). */
 export const REPORTS: Rate = { burst: 5, perSecond: 1 / 60 };
 
+/**
+ * How much text one address may send in long messages (`LONG` in limits.ts), in
+ * characters. Reading one stops every game for as long as it takes, up to half a
+ * second for a made-up copy of 2 million. A copy of a long game (1,000 moves) is
+ * about 160,000: after a restart a whole school can come back at once.
+ */
+export const LONG_TEXT: Rate = { burst: 6_000_000, perSecond: 200_000 };
+
 /** What each address has done lately. */
 export class Addresses {
   private readonly buckets: Buckets;
@@ -86,6 +94,13 @@ export class Addresses {
     }
   }
 
+  /** Counts a long message; false: there were too many, and it must not be read. */
+  mayRead(source: string, chars: number): boolean {
+    if (!this.has("long", source, LONG_TEXT, chars)) return false;
+    this.take("long", source, LONG_TEXT, chars);
+    return true;
+  }
+
   /**
    * Sends a report, unless too many came from here. Watching takes nothing from
    * the players: a stranger on the same network must not keep a player's report
@@ -116,12 +131,12 @@ export class Addresses {
     if (!this.openers.has(code)) this.openers.set(code, source);
   }
 
-  private has(what: string, source: string, rate: Rate): boolean {
-    return countedFor(source).every(({ name, times }) => this.buckets.has(`${what} ${name}`, timesOf(rate, times)));
+  private has(what: string, source: string, rate: Rate, many = 1): boolean {
+    return countedFor(source).every(({ name, times }) => this.buckets.has(`${what} ${name}`, timesOf(rate, times), many));
   }
 
-  private take(what: string, source: string, rate: Rate): void {
-    for (const { name, times } of countedFor(source)) this.buckets.take(`${what} ${name}`, timesOf(rate, times));
+  private take(what: string, source: string, rate: Rate, many = 1): void {
+    for (const { name, times } of countedFor(source)) this.buckets.take(`${what} ${name}`, timesOf(rate, times), many);
   }
 
   closed(code: string): void {
