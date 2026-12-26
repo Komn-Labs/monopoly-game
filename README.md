@@ -77,7 +77,8 @@ the games stop for some seconds (SPEC.md Part 2, E). Cloudflare does it (Workers
    restart. A deploy without it fails and leaves the version before live
    (`secrets` in `wrangler.jsonc`), and a server without it refuses to run: `/health`
    answers 503. So the very first deploy is by hand, with the key in a file you then
-   delete: `npx wrangler deploy --secrets-file key.env` (one line, `MOVE_KEY=…`). Later:
+   delete: `npx wrangler deploy --secrets-file .env.key` (one line, `MOVE_KEY=…`; git ignores
+   this name, so it can't be committed by mistake). Later:
    the Worker → Settings → Variables and Secrets. (A plain variable would be removed
    by the next deploy.)
 3. The Worker → Settings → Domains & Routes → add the custom domain

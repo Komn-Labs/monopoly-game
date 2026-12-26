@@ -559,6 +559,19 @@ describe("coming back during a game", () => {
     });
   });
 
+  it("closes a started room also when the last one connected leaves while the others are away", async () => {
+    const browsers = await room("Ana", "Ben", "Cy");
+    const [ana, ben, cy] = browsers;
+    await startGame(browsers);
+    const { code } = ana!.room!;
+    ben!.socket.disconnect();
+    cy!.socket.disconnect();
+    await until(() => ana!.room!.away.length === 2, "Ben and Cy to be away");
+    await ana!.socket.emitWithAck("room:leave");
+    expect(store.get(code)).toBeDefined();
+    await until(() => store.get(code) === undefined, "the empty room to close");
+  });
+
   it("closes a started room when no player has been connected for a while", async () => {
     const browsers = await room("Ana", "Ben");
     await startGame(browsers);

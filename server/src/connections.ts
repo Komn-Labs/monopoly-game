@@ -249,9 +249,12 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     stopTimer(seatTimers, id);
     holders.delete(id);
     hangUp(code, id);
-    if (store.leave(code, id)) {
+    const room = store.leave(code, id);
+    if (room) {
       roomUpdated(code);
       scheduleFill(code);
+      // The last one connected left, and the others are away: as when their connection is lost.
+      if (room.started && store.allAway(code)) closeIfEmpty(code);
     } else roomClosed(code, `Room ${code} closed: every player left`);
   };
 
