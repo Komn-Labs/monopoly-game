@@ -8,9 +8,13 @@ export const SIZES = {
   "small phone": { width: 360, height: 640 },
   phone: { width: 390, height: 844 },
   "phone sideways": { width: 844, height: 390 },
+  "tablet upright": { width: 768, height: 1024 },
+  "tablet sideways": { width: 1180, height: 820 },
 } as const;
 export type SizeName = keyof typeof SIZES;
-export const SIZE_NAMES = Object.keys(SIZES) as SizeName[];
+/** The phones; the tablets have a check of their own (check-tablet.ts). */
+export const SIZE_NAMES: readonly SizeName[] = ["small phone", "phone", "phone sideways"];
+export const TABLET_SIZES: readonly SizeName[] = ["tablet upright", "tablet sideways"];
 
 export const resize = (page: Devtools, size: SizeName | { width: number; height: number }) =>
   page.send("Emulation.setDeviceMetricsOverride", { ...(typeof size === "string" ? SIZES[size] : size), deviceScaleFactor: 2, mobile: true });
@@ -33,14 +37,18 @@ export const AUDIT = `(() => {
     .map((el) => [el, el.getBoundingClientRect()])
     .filter(([, r]) => r.width < 43.5 || r.height < 43.5)
     .map(([el, r]) => name(el) + " " + Math.round(r.width) + "×" + Math.round(r.height));
+  // A button cut off by the side of the screen (the page itself may hide it, so its width says nothing). A row that slides may hold some.
+  const cut = [...scope.querySelectorAll("button, a[href], input:not([type=hidden])")].filter(shown).filter((el) => !el.closest(".tile, .phone-players"))
+    .filter((el) => { const r = el.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1; }).map(name);
   let outside = null;
   if (win) { const r = win.getBoundingClientRect(); if (!(r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5)) outside = Math.round(r.left) + "," + Math.round(r.top) + " to " + Math.round(r.right) + "," + Math.round(r.bottom) + " on " + innerWidth + " × " + innerHeight; }
   const sideways = document.documentElement.scrollWidth > innerWidth + 1;
-  return { small, outside, sideways, width: document.documentElement.scrollWidth, screen: innerWidth, window: win ? String(win.className).split(" ")[0] : null };
+  return { small, cut, outside, sideways, width: document.documentElement.scrollWidth, screen: innerWidth, window: win ? String(win.className).split(" ")[0] : null };
 })()`;
 
 export interface Audit {
   small: string[];
+  cut: string[];
   outside: string | null;
   sideways: boolean;
   width: number;
@@ -58,6 +66,7 @@ export async function auditSizes(page: Devtools, what: string, back: SizeName, p
     await sleep(500);
     const seen = await page.evaluate<Audit>(AUDIT);
     if (seen.small.length > 0) problem(`${what}, ${size}: too small to tap (under 44 × 44): ${seen.small.join("; ")}`);
+    if (seen.cut.length > 0) problem(`${what}, ${size}: cut off at the side of the screen: ${seen.cut.join("; ")}`);
     if (seen.outside) problem(`${what}, ${size}: the ${seen.window} is not wholly on the screen (${seen.outside})`);
     if (seen.sideways) problem(`${what}, ${size}: the page is ${seen.width} px wide on a ${seen.screen} px screen`);
   }

@@ -6,6 +6,7 @@ import "./styles.css";
 import "./effects.css";
 import "./themes/city/city.css";
 import "./themes/city/phone.css";
+import "./themes/city/tablet.css";
 import "./dog/dog.css";
 import "./loading/loading.css";
 import "./screens/lobby.css";

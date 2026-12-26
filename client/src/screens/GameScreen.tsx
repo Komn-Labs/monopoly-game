@@ -35,7 +35,8 @@ import { GameMenu } from "../panels/GameMenu.js";
 import { turnHeading, waitingLine } from "../game/turnText.js";
 import { ConnectionBanner, RemovedNotice } from "./ErrorScreens.js";
 import { removalToShow } from "../game/problems.js";
-import { usePhoneLayout } from "../game/usePhoneLayout.js";
+import { usePhoneLayout, useTouchScreen } from "../game/usePhoneLayout.js";
+import { TapTips } from "../panels/TapTips.js";
 import { useBoardZoom } from "../game/useBoardZoom.js";
 import { NewsLine, PhoneIcon, PlayerRow, Sheet } from "../panels/PhoneParts.js";
 import { AwaySheet } from "../panels/AwaySheet.js";
@@ -59,6 +60,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const look = useLook();
   // A phone (upright, or on its side): the players over the board, the rest in sheets (8.4).
   const phone = usePhoneLayout();
+  const touch = useTouchScreen();
   const [sheet, setSheet] = useState<PhoneSheet | null>(null);
   const { state, view, dice, rolling, tumble, busy, error, seed, card, van, effects, news, dismissNews } = game;
   const { me, act, leaveGame, endCelebration, looking, lookAt } = game;
@@ -150,7 +152,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   // Online, the phone buzzes when the game waits for this player; and the screen stays on while it plays.
   const [vibration, setVibration] = useState(vibrationOn);
   useBuzzWhen(phone && me !== null && game.seed === null && myTurn && !busy && state.status === "playing", YOUR_TURN_BUZZ);
-  useScreenAwake(phone && state.status === "playing");
+  useScreenAwake((phone || touch) && state.status === "playing");
   // A phone has no End turn: once the player's turn has nothing left to do, it passes by itself after a moment.
   // It waits while they look at a card, a sheet or the board close up (to build or trade first) and while they owe (End turn waits for the debt).
   const passTurn =
@@ -242,8 +244,8 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         </p>
       )}
 
-      {/* On a phone a tap on the dice rolls them. */}
-      <Dice dice={dice} tumble={tumble} onTap={phone && boardClear && !game.outOfStep && connectedOrLocal && available.includes("roll") ? () => onAct("roll") : undefined} />
+      {/* A finger taps the dice to roll them, on a phone or a tablet. */}
+      <Dice dice={dice} tumble={tumble} onTap={(phone || touch) && boardClear && !game.outOfStep && connectedOrLocal && available.includes("roll") ? () => onAct("roll") : undefined} />
 
       <ActionBar
         state={state}
@@ -261,6 +263,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         waiting={myTurn && !isBot(current?.id) ? null : waitingLine(view, me)}
         offline={game.connections !== undefined && !connected}
         phone={phone}
+        touch={touch}
       />
 
       {game.connections && <ConnectionBanner outOfStep={game.outOfStep} />}
@@ -405,6 +408,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
 
   // What the player missed while away (13.4), said once, over whichever layout is shown.
   const awaySheet = game.away && game.dismissAway ? <AwaySheet summary={game.away} onClose={game.dismissAway} /> : null;
+  const tapTips = touch && <TapTips />;
 
   if (phone) {
     // On one screen "mine" is whoever's turn it is; online, this screen's own player.
@@ -550,6 +554,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           </Sheet>
         )}
         {awaySheet}
+        {tapTips}
       </main>
     );
   }
@@ -573,6 +578,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         </div>
       </aside>
       {awaySheet}
+      {tapTips}
     </main>
   );
 }

@@ -3,7 +3,7 @@ import type { GameState, PlayerId } from "@game/shared";
 import { useLook } from "../themes/ThemeRoot.js";
 import { formatMoney } from "../game/format.js";
 import { playSound } from "../game/sound.js";
-import { usePhoneLayout } from "../game/usePhoneLayout.js";
+import { useTouchScreen, usePhoneLayout } from "../game/usePhoneLayout.js";
 import { auctionStatus, cannotBid, defaultBidder, nextBidder, quickBids } from "./auctionInfo.js";
 import { CardPlayer } from "./CardCorner.js";
 import { PlaceCard } from "./PlaceCard.js";
@@ -71,7 +71,9 @@ export function AuctionDialog({ state, me = null, busy, countdownMs, onBid }: Au
   }, [highBid]);
 
   const look = useLook();
-  const phone = usePhoneLayout();
+  const narrow = usePhoneLayout();
+  // Fingers need the taller foot on a tablet too (13.6).
+  const phone = useTouchScreen() || narrow;
   if (!status) return null;
   const { tile, minimum } = status;
 
