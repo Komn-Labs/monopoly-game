@@ -28,6 +28,8 @@ const GIVE_UP_MS = 5_000;
 const LONGEST_WAIT_MS = 3_000;
 /** Of the whole game in a minute, so that a program can't fill the channel; Discord takes about 30. */
 export const REPORTS_PER_MINUTE = 20;
+/** Of those, the most from people watching: anyone with a room's code can watch, so the rest is kept for players. */
+export const WATCHERS_REPORTS_PER_MINUTE = 10;
 /** Discord takes 4,096 characters: ten messages of this length with their times. */
 const MAX_LINE = 370;
 
@@ -64,6 +66,37 @@ export function discordMessage({ reason, name, by, room, messages, about }: Repo
   };
 }
 
+/**
+ * Reports that say nothing new are sent once: the team has the first already.
+ * Remembers, for as long as the room is open, which were sent (never what they
+ * said). One that didn't arrive is forgotten, so it can be tried again.
+ */
+export class SentReports {
+  private readonly rooms = new Map<string, Map<string, Promise<boolean>>>();
+
+  /** Whether the report has arrived, now or before. `key` is what makes it this report and no other. */
+  once(code: string, key: string, send: () => Promise<boolean>): Promise<boolean> {
+    const before = this.rooms.get(code)?.get(key);
+    if (before) return before;
+    const sending = send();
+    const reports = this.rooms.get(code) ?? new Map<string, Promise<boolean>>();
+    this.rooms.set(code, reports.set(key, sending));
+    const forget = () => void reports.delete(key);
+    sending.then((arrived) => arrived || forget(), forget);
+    return sending;
+  }
+
+  /** The room is closed. */
+  closed(code: string): void {
+    this.rooms.delete(code);
+  }
+
+  /** How many rooms something is remembered of. */
+  get size(): number {
+    return this.rooms.size;
+  }
+}
+
 export function discordReports(address: string, ask: typeof fetch = (...request) => fetch(...request)): SendReport | undefined {
   if (!URL.canParse(address)) {
     console.error("REPORT_WEBHOOK_URL is not a web address: players' reports can't be sent");
@@ -72,7 +105,7 @@ export function discordReports(address: string, ask: typeof fetch = (...request)
   const url = new URL(address);
   // Discord then answers only once the message is really there.
   url.searchParams.set("wait", "true");
-  let sent: number[] = [];
+  let sent: Array<{ at: number; watching: boolean }> = [];
 
   /** How long to wait before trying again, null when it has arrived, or an error when trying again is no use. */
   const post = async (body: string): Promise<number | null> => {
@@ -87,9 +120,11 @@ export function discordReports(address: string, ask: typeof fetch = (...request)
 
   return async (report) => {
     const now = Date.now();
-    sent = sent.filter((at) => now - at < 60_000);
+    const watching = report.by === null;
+    sent = sent.filter(({ at }) => now - at < 60_000);
     if (sent.length >= REPORTS_PER_MINUTE) return false;
-    sent.push(now);
+    if (watching && sent.filter((one) => one.watching).length >= WATCHERS_REPORTS_PER_MINUTE) return false;
+    sent.push({ at: now, watching });
     try {
       const body = JSON.stringify(discordMessage(report));
       const wait = await post(body);

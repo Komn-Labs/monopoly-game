@@ -12,6 +12,7 @@ import {
   MAX_CHAT_LENGTH,
   MAX_VOICE_BYTES,
   PLAYER_COLORS,
+  REPORT_REASONS,
   VOICE_HISTORY,
   SERVER_ID,
   DEV_VERSION,
@@ -35,7 +36,7 @@ import {
   type RoomBackup,
 } from "@game/shared";
 import { randomStep } from "../../shared/src/testing/gameCheck.js";
-import { MAX_ROOMS_AN_ADDRESS, WRONG_CODES } from "./addresses.js";
+import { MAX_ROOMS_AN_ADDRESS, REPORTS, WRONG_CODES } from "./addresses.js";
 import type { ClockTimes } from "./clock.js";
 import { handleConnections, type ConnectionOptions } from "./connections.js";
 import type { Report } from "./reports.js";
@@ -1525,6 +1526,55 @@ describe("reports over sockets", () => {
     startServer();
     [ana, ben] = await room("Ana", "Ben");
     expect(code(await report(ana!, ben!.seatId))).toBe("server-busy");
+  });
+
+  describe("from someone who keeps reconnecting", () => {
+    const HERE = "203.0.113.7";
+    /** Reports as a watcher on a new connection each time. */
+    async function watcherReports(code: string, playerId: string, reason: string, from = HERE) {
+      const watcher = await openBrowser(undefined, from);
+      await watcher.socket.emitWithAck("room:watch", { code });
+      const reply = await report(watcher, playerId, undefined, reason);
+      watcher.socket.disconnect();
+      return reply;
+    }
+
+    it("the same report is sent once, and said to have arrived", async () => {
+      reporting({ rateLimits: true });
+      const [ana, ben] = await room("Ana", "Ben");
+      for (let i = 0; i < 30; i++) expect(await watcherReports(ana!.room!.code, ben!.seatId, "child")).toEqual({ ok: true });
+      expect(sent).toHaveLength(1);
+    });
+
+    it("different ones are limited over all connections of the address; others can still report", async () => {
+      reporting({ rateLimits: true });
+      const [ana, ben, cat] = await room("Ana", "Ben", "Cat");
+      const answers = [];
+      for (const target of [ana!, ben!, cat!]) {
+        for (const reason of Object.keys(REPORT_REASONS)) answers.push(code(await watcherReports(ana!.room!.code, target.seatId, reason)));
+      }
+      expect(answers.slice(0, REPORTS.burst)).toEqual(Array(REPORTS.burst).fill("ok"));
+      expect(new Set(answers.slice(REPORTS.burst))).toEqual(new Set(["too-fast"]));
+      expect(sent).toHaveLength(REPORTS.burst);
+      expect(code(await watcherReports(ana!.room!.code, cat!.seatId, "child", "198.51.100.9"))).toBe("ok");
+      expect(code(await report(ana!, ben!.seatId))).toBe("ok");
+    });
+  });
+
+  it("a report is new when another person makes it, or the player has written more; one that didn't arrive can be tried again", async () => {
+    reporting();
+    const [ana, ben, cat] = await room("Ana", "Ben", "Cat");
+    arrives = false;
+    expect(code(await report(ana!, ben!.seatId))).toBe("server-busy");
+    arrives = true;
+    sent = [];
+    expect(code(await report(ana!, ben!.seatId))).toBe("ok");
+    expect(code(await report(ana!, ben!.seatId))).toBe("ok");
+    expect(sent.map((one) => one.by)).toEqual(["Ana"]);
+    expect(code(await report(cat!, ben!.seatId))).toBe("ok");
+    await say(ben!, "and more");
+    expect(code(await report(ana!, ben!.seatId))).toBe("ok");
+    expect(sent.map((one) => [one.by, one.messages.length])).toEqual([["Ana", 0], ["Cat", 0], ["Ana", 1]]);
   });
 
   it("one connection can't send many", async () => {

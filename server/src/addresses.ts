@@ -36,6 +36,9 @@ export const WRONG_CODES: Rate = { burst: 30, perSecond: 10 / 60 };
 /** The most rooms open at once that one address opened: a fifth of `MAX_ROOMS`, so nobody alone can take them all. */
 export const MAX_ROOMS_AN_ADDRESS = 20;
 
+/** Reports of players from one address: this many at once, then one a minute. One connection has less (`LIMITS`). */
+export const REPORTS: Rate = { burst: 5, perSecond: 1 / 60 };
+
 /** What each address has done lately. */
 export class Addresses {
   private readonly buckets: Buckets;
@@ -80,6 +83,12 @@ export class Addresses {
       if (error instanceof RoomError && error.reason === "not-found") this.buckets.take(`code ${source}`, WRONG_CODES);
       throw error;
     }
+  }
+
+  /** Counts a report, and refuses it when there were too many. */
+  report(source: string): void {
+    if (this.buckets.take(`report ${source}`, REPORTS)) return;
+    throw new RoomError("too-fast", "Too many reports were sent from your network; please wait a minute and try again");
   }
 
   /** Refuses another room to an address that has too many open. */

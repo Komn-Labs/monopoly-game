@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_CHAT_LENGTH, REPORT_MESSAGES, type ChatMessage } from "@game/shared";
-import { REPORTS_PER_MINUTE, discordMessage, discordReports, type Report } from "./reports.js";
+import { REPORTS_PER_MINUTE, SentReports, WATCHERS_REPORTS_PER_MINUTE, discordMessage, discordReports, type Report } from "./reports.js";
 
 const ADDRESS = "https://discord.example/api/webhooks/1/secret-token";
 const message = (id: number, text: string): ChatMessage => ({ id, from: "b", name: "Ben", text, at: Date.UTC(2026, 11, 25, 9, id) });
@@ -105,8 +105,46 @@ describe("sending a report", () => {
     expect(ask).toHaveBeenCalledTimes(REPORTS_PER_MINUTE + 1);
   });
 
+  it("keeps part of those for players: people watching can't use them all up", async () => {
+    const ask = answering([200]);
+    const sendReport = discordReports(ADDRESS, ask)!;
+    const results = async (by: string | null, times: number) => {
+      const all = [];
+      for (let i = 0; i < times; i++) all.push(await sendReport(report({ by })));
+      return all.filter(Boolean).length;
+    };
+    expect(await results(null, 30)).toBe(WATCHERS_REPORTS_PER_MINUTE);
+    expect(await results("Ana", 30)).toBe(REPORTS_PER_MINUTE - WATCHERS_REPORTS_PER_MINUTE);
+    vi.advanceTimersByTime(60_000);
+    // Players may use all of them.
+    expect(await results("Ana", 30)).toBe(REPORTS_PER_MINUTE);
+  });
+
   it("an address that isn't one never stops the game from starting", () => {
     expect(discordReports("not an address")).toBeUndefined();
     expect(JSON.stringify(errors)).not.toContain("not an address");
+  });
+});
+
+describe("the same report again", () => {
+  it("is sent once while the room is open, also when both come at once", async () => {
+    const reports = new SentReports();
+    const send = vi.fn(async () => true);
+    expect(await Promise.all([reports.once("ROOM", "a", send), reports.once("ROOM", "a", send)])).toEqual([true, true]);
+    expect(await reports.once("ROOM", "a", send)).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+    await reports.once("ROOM", "b", send);
+    await reports.once("OTHER", "a", send);
+    expect(send).toHaveBeenCalledTimes(3);
+    reports.closed("ROOM");
+    reports.closed("OTHER");
+    expect(reports.size).toBe(0);
+  });
+
+  it("can be tried again when it didn't arrive or was refused", async () => {
+    const reports = new SentReports();
+    expect(await reports.once("ROOM", "a", async () => false)).toBe(false);
+    await expect(reports.once("ROOM", "a", async () => { throw new Error("too many"); })).rejects.toThrow("too many");
+    expect(await reports.once("ROOM", "a", async () => true)).toBe(true);
   });
 });
