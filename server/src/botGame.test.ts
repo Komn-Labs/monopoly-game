@@ -102,8 +102,8 @@ describe("a whole online game with bots", () => {
       const reply = await from.socket.emitWithAck("game:move", { action, as });
       // Auctions close after 15 ms here: a bid that comes just after that is late, not wrong.
       if (!reply.ok && reply.error.code === "against-rules" && action.type === "bid") return until(() => ana.state!.turn.stage.type !== "auction", "the auction's end to reach Ana");
-      // The game checker's players sometimes try an empty offer, which it skips too.
-      if (!reply.ok && reply.error.code === "against-rules" && action.type === "offerTrade" && !as) return;
+      // The people here offer and counter at random, sometimes what nobody has: the game checker skips those too. A bot never may.
+      if (!reply.ok && reply.error.code === "against-rules" && (action.type === "offerTrade" || action.type === "counterTrade") && !as) return;
       if (!reply.ok) throw new Error(`${JSON.stringify(action)} was refused by the server: ${reply.error.message}`);
       await until(() => ana.seq >= reply.seq && ben.seq >= reply.seq, `move ${reply.seq} to reach both`);
     };
