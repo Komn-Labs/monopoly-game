@@ -123,8 +123,9 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const [asked, setAsked] = useState<Asked | null>(null);
   const question = asked && questionFor(asked, state, view, me);
   if (asked && !question) setAsked(null);
+  // Reading what they missed (13.4) counts as a window: their turn doesn't pass, and no offer pops up under it.
   const boardClear =
-    !busy && !auctionOpen && !buyDialogOpen && !taxDialogOpen && card === null && van === null && detailsTile === null && !tradeOpen && !openOffer && !question;
+    !game.away && !busy && !auctionOpen && !buyDialogOpen && !taxDialogOpen && card === null && van === null && detailsTile === null && !tradeOpen && !openOffer && !question;
 
   // A window this player must look at closes the sheet over it (a drawn card only shows, so it doesn't).
   const needsMe = auctionOpen || buyDialogOpen || taxDialogOpen || detailsTile !== null || tradeOpen || openOffer !== undefined || question !== null;

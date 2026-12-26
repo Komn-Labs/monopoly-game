@@ -52,6 +52,8 @@ import { seatStorage } from "../nativeApp/seatStorage.js";
 import { clearSession, loadSession, missedMoves, replay, restoreAfter, saveSession, type Session, type SessionStorage } from "./onlineSession.js";
 import { awaySummary, type AwaySummary, type MissedMove } from "./awaySummary.js";
 import { SeatLocks, browserLocks, forgetSeat, keepForLater, keptSeats } from "./seatKeeper.js";
+import { playSound } from "./sound.js";
+import { callOf } from "./sounds.js";
 import type { ChatSafety, ChatView, Connections, GamePlaying } from "./gamePlaying.js";
 import { loadBlocked, saveBlocked, strangers, withBlocked, withoutBlocked } from "./blocked.js";
 import { liveCall } from "./liveCall.js";
@@ -350,13 +352,15 @@ export function useOnlineGame(): OnlineGame {
           rememberEvents(botMemories.current.get(seat.id)!, seat.id, received.events, current.state.turn.number);
         }
         if (document.hidden) {
-          // Nobody is looking: no animation to wait for, no sounds. The screen goes to the game as it is now.
+          // Nobody is looking: no animation to wait for, and no sound but the one that calls them back. The screen goes to the game as it is now.
           // (A watcher is told nothing: there is no one to tell.)
           if (meRef.current !== null) {
             awaySince.current ??= Date.now();
             awayMoves.current.push({ events: received.events, after: received.truth.state });
           }
           catchUp([{ events: received.events, after: received.truth.state }]);
+          const call = callOf(received.events, meRef.current);
+          if (call) playSound(call);
         } else enqueue(current.state, received.events, received.truth.state);
         const bots = botsHere();
         if (bots.length > 0) botSay(chatter.current.reactTo(received.events, received.truth.state, bots, Date.now()));
