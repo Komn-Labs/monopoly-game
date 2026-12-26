@@ -265,6 +265,17 @@ The app's name comes from one place: `GAME_NAME` in
 (service worker, install, update). Check: Chrome's installability check passes
 in the browser check; with the network off, a game on one phone loads and plays.
 
+*Built 26 December 2026.* How it works: docs/ARCHITECTURE.md, "The game kept on the phone". `npm run check:app` checks it.
+
+- **What is kept.** For everyone the page, and the pictures it has fetched itself: 67 KB more than without. All the pieces of a
+  game (another 1.7 MB) only for who opens "Play on one screen", has the game on their home screen, or is known to be on
+  Wi-Fi; never with the data saver.
+- **Back.** Every page has its own way to the home page. A game on one screen had none that kept the game: its menu has
+  "Home page" now. Online the way out is the game's own, as before.
+- **The icon** is the die of the browser's tab, as in the Android app (`client/public/icons/`): the owner may give another.
+- **Still to do by hand:** install it on a real Android phone and a real iPhone. The iPhone's part was only seen in Chrome that
+  says it is an iPhone.
+
 **13.9 Notifications.** (#179) With the player's permission, a notification when
 **it is your turn**, **someone offers you a trade**, **the host starts the
 game**, and **your turn clock is nearly out** (20 s left), sent only while

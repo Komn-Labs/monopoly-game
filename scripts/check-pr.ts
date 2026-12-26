@@ -50,6 +50,7 @@ const checks: Check[] = [
   { name: "Full games to a winner", command: ["npm", "run", "-s", "check:games", "--", "--full", quick ? "20" : "100"] },
   { name: "Bot games (check:bots)", command: ["npm", "run", "-s", "check:bots", ...(quick ? ["--", "--games", "60", "--versus", "20"] : [])] },
   { name: "Download size (what a phone fetches)", command: ["npm", "run", "-s", "check:size"] },
+  { name: "App check (installable, no internet, new versions)", command: ["npm", "run", "-s", "check:app"] },
   { name: "Browser check (a real game on the page)", command: ["npm", "run", "-s", "check:browser", "--", "--seconds", quick ? "30" : "90"] },
   { name: "Browser check on a phone", command: ["npm", "run", "-s", "check:browser", "--", "--phone", "--seconds", quick ? "20" : "60"] },
   { name: "Browser check on a tablet", command: ["npm", "run", "-s", "check:browser", "--", "--tablet", "--seconds", quick ? "20" : "50"] },

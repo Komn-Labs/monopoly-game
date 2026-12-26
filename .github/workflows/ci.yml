@@ -36,6 +36,8 @@ jobs:
       - run: npm run build
       # What a phone downloads, in the runner's Chrome, against its budget (13.7).
       - run: npm run check:size
+      # The game as an app on the home screen: installable, played with the server off, changing to a new version (13.8).
+      - run: npm run check:app
 
   rules:
     name: Project rules

@@ -143,7 +143,7 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
               {lobby.error}
             </p>
           )}
-          <LegalLinks />
+          <LegalLinks install />
         </div>
 
         <RoomList

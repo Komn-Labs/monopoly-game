@@ -32,6 +32,7 @@ server/  @game/server  Cloudflare Worker (port 3001 in development); rooms, and 
 · `npm run check:full` (100 games to a winner, about 3½ minutes)
 · `npm run check:bots` (the bot tournament, under a minute; docs/BOTS.md, section 10)
 · `npm run check:size` (what a phone downloads, against its budget; `--time` measures a slow phone)
+· `npm run check:app` (installs, plays with the server off, changes to a new version: `client/src/app/`, about a minute)
 · `npm run check:browser` (a real game on the real page) · `npm run check:pr` (all of it, see below)
 
 Node 24. There is no linter; `npm run typecheck` is the static check.

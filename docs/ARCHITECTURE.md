@@ -657,6 +657,26 @@ If the host picks a theme the first page didn't fetch, that theme's `pictures` c
 - `server/src/connections.test.ts` plays 400 random moves with three browsers
   and checks they agree after every move.
 
+### The game kept on the phone (13.8)
+
+The built website is an app a phone can put on its home screen (`client/appFiles.ts` writes the manifest and the service
+worker `/sw.js` as the page is built; not in development, and not in our Android and iPhone apps, whose files are on the phone).
+The code is in `client/src/app/`:
+
+- **`kept.ts`** (run by `worker.ts`) keeps each build in a store of its own. The page always opens from there, with or without
+  internet, so an old page stays an old page until its new version is taken. A build is installed whole or not at all; the
+  one before stays one more round, for a tab that still has it open. It never answers for `/socket`, `/health` or `/app/`.
+- **`updates.ts`** is the page's side. A new version waits: `UpdateBar` says "New version" on every page but a game, and Update
+  opens it. When the server runs other rules (`outdated`), the page can't play online, so `NewVersionScreen` changes to
+  the new version by itself, once in each tab. If no new version comes, the kept page is forgotten and the next one comes from
+  the server: only reloading would open the old one again, for ever.
+- **`whatToKeep.ts`** decides who gets all the pictures of a game before they need them.
+- **`install.ts`** holds on to Chrome's offer to install until the player presses "Install the app" (home page, a phone's menu).
+  An iPhone makes no offer: there the button opens a sheet that shows how.
+
+An address the server answers with another page than the game's would never be seen with a service worker that answers every
+address: a new one (`/admin`, Phase 14) must be added to `SERVER_ONLY` in `kept.ts`.
+
 ### Coming back after switching apps (13.4)
 
 A phone that goes to another app may keep its connection, lose it silently, or have the page taken from

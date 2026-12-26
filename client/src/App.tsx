@@ -18,6 +18,8 @@ import { lastLook } from "./loading/lastLook.js";
 import { picturesOf, roomPictures, usePictures, usePicturesBehind } from "./loading/pictures.js";
 import { LOOKS, ThemeRoot } from "./themes/ThemeRoot.js";
 import { useScreenTheme } from "./game/usePhoneLayout.js";
+import { UpdateBar } from "./app/UpdateBar.js";
+import { useKeptGame } from "./app/useApp.js";
 import { useRoute } from "./route.js";
 import { useServerConnection } from "./socket.js";
 
@@ -33,9 +35,11 @@ export function App() {
   // The one-screen game and the pages to read need no server. Asked here, outside the crash guard: a player whose
   // page crashed stays connected, so the seat is kept until they reload, as the crash page says.
   useServerConnection(online);
+  useKeptGame(route.page === "local");
   // A crash anywhere shows a page that says so and offers a reload, never a blank screen (7.6).
   return (
     <CrashGuard>
+      <UpdateBar />
       {route.page === "local" ? (
         <LocalApp />
       ) : route.page === "privacy" || route.page === "terms" ? (

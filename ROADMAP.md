@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 26 December 2026.* **96 of 126 steps done.**
+*Updated 26 December 2026.* **97 of 126 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -280,13 +280,13 @@ How we get from today's board demo to a finished online multiplayer game.
   **12.9** built, waiting for the
   owner's playtest of a public room that fills with bots (checks: bot games in
   `check:full`, a whole online game with bots, `check:online` with a phone).
-- 📱 **Phase 13, Mobile**: planned 22 December 2026, 7 of 11. **The main
+- 📱 **Phase 13, Mobile**: planned 22 December 2026, 8 of 11. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
   the home screen like an app and sends notifications
   ([docs/MOBILE.md](docs/MOBILE.md)). It builds on 8.4's phone game screen.
   The Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
-  **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.3** (the other pages on a phone), **13.4** (coming back after switching apps), **13.5** (gestures and board zoom), **13.6** (tablets) and **13.7** (lighter on data and battery) are built. **Next: 13.8.** The owner's 11.8 will rebuild the results page: it must keep working on a phone, which the phone browser check looks at.
+  **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.3** (the other pages on a phone), **13.4** (coming back after switching apps), **13.5** (gestures and board zoom), **13.6** (tablets), **13.7** (lighter on data and battery) and **13.8** (install to the home screen; not tried on real phones yet) are built. **Next: 13.9 (notifications).** The owner's 11.8 will rebuild the results page: it must keep working on a phone, which the phone browser check looks at.
 - 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
   private page at `/admin` (secret key) shows the games being played now,
   visitors per day, their countries and game stats, kept in Cloudflare's own
@@ -369,7 +369,7 @@ with Play again, Change players and Look at the board.
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 | 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
 | 12 | Computer players (bots) | L | 8 / 9 | Bots fill rooms and play like people |
-| 13 | Mobile | L | 7 / 11 | Every page on a phone, then an app to install |
+| 13 | Mobile | L | 8 / 11 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
 
 Phase 11 comes before 8.5 and 10.3: they work on the pages it rebuilds.
@@ -2681,7 +2681,7 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
 
 **Part B: the installable app**
 
-- [ ] **13.8 Install to the home screen** · M (#178)
+- [x] **13.8 Install to the home screen** · M (#178)
   - Build: a manifest and icons, a service worker (opens at once; a game on
     one phone plays without a connection), an Update bar for new versions,
     and Install in the menu (Android's prompt; how-to on an iPhone).
@@ -2689,6 +2689,9 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     (`client/src/name.ts`).
   - Achieve: Chrome finds it installable; offline, a game on one phone plays;
     installed on a real Android phone and iPhone.
+  - Done (26 December 2026): `npm run check:app` finds it installable, plays with the server off, and changes to a new version
+    three ways. **Not done: installing on a real Android phone and a real iPhone** (part of 13.10's playtest). The icon is
+    the browser tab's die until the owner gives another.
 - [ ] **13.9 Notifications** · M (#179)
   - Build: with permission, a notification for your turn, an offer to you,
     the game starting and your turn clock nearly out, only while the page is

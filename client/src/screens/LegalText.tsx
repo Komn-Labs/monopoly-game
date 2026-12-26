@@ -73,7 +73,7 @@ function Privacy() {
       <p>
         We use no cookies. The game keeps these in your browser or app: your player name, your sound and vibration choices, a game on one screen,
         your seat in an online game so that you can come back to it (with that game’s moves and player names), the players you blocked, that you
-        accepted the terms, and your best score in the small game on the loading page. Clear the site’s data in your browser, or remove the app, to
+        accepted the terms, your best score in the small game on the loading page, and the game’s own pages and pictures, so that it opens without internet. Clear the site’s data in your browser, or remove the app, to
         delete them.
       </p>
 

@@ -3,6 +3,7 @@ import { getCurrentPlayer, type GameState } from "@game/shared";
 import type { Asked } from "../game/questions.js";
 import { wayOut } from "../game/turnText.js";
 import type { Viewer } from "../game/viewer.js";
+import { HOME, goTo } from "../route.js";
 
 interface GameMenuProps {
   /** The engine's state (the truth). */
@@ -29,7 +30,8 @@ interface GameMenuProps {
  * Over the players: the sound, and the way out of the game. That is Declare
  * bankruptcy while the player is in it (faded when it isn't allowed, and a
  * press says why), and Leave game only after it. On one screen there is a new
- * game to start too. What would lose a game or a seat is asked about first.
+ * game to start too, and the home page, where the game waits: installed on an
+ * iPhone there is no other way back (13.8). What would lose a game or a seat is asked about first.
  */
 export function GameMenu({ state, view, me, busy, watching, title, seed, sound, onSound, onAsk, onBlocked, onLeave }: GameMenuProps) {
   const way = wayOut(state, view, me, { busy, watching });
@@ -62,6 +64,11 @@ export function GameMenu({ state, view, me, busy, watching, title, seed, sound, 
           {sound ? "🔊 Sound on" : "🔇 Sound off"}
         </button>
         {!title && newGame}
+        {me === null && (
+          <button type="button" className="link-button" onClick={() => goTo(HOME)}>
+            Home page
+          </button>
+        )}
         {way?.kind === "leave" && (
           <button type="button" className="link-button game-menu__out" onClick={() => (watching || view.status === "finished" ? onLeave() : onAsk({ about: "leave" }))}>
             {way.label}

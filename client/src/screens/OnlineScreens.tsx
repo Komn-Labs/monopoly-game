@@ -9,6 +9,7 @@ import { Sheet } from "../panels/PhoneParts.js";
 import { useUprightRoom } from "../game/usePhoneLayout.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
 import { ColorPicker } from "./ColorPicker.js";
+import { NewVersionScreen } from "../app/NewVersionScreen.js";
 import { InviteLink } from "./InviteLink.js";
 import { ConnectionBanner } from "./ErrorScreens.js";
 import { RoomTheme } from "./RoomTheme.js";
@@ -20,19 +21,11 @@ import type { OnlineWaiting } from "../game/useOnlineGame.js";
 
 /**
  * The server runs another version of the game: everyone in a room must run the same rules.
- * The app's files are on the phone, so a reload changes nothing there: it gets the new ones (nativeApp/UpdateScreen.tsx).
+ * The new version comes by itself: in the app its files are fetched (nativeApp/UpdateScreen.tsx), on the website the service
+ * worker's (app/NewVersionScreen.tsx).
  */
 export function OutdatedScreen({ inApp = IN_APP }: { inApp?: boolean }) {
-  if (inApp) return <UpdateScreen />;
-  return (
-    <LobbyPage>
-      <h2 className="lobby__heading">A new version is out</h2>
-      <p className="online__note">The game has been updated. Reload the page to play with everyone else.</p>
-      <button type="button" className="roll-button" onClick={() => window.location.reload()}>
-        Reload
-      </button>
-    </LobbyPage>
-  );
+  return inApp ? <UpdateScreen /> : <NewVersionScreen />;
 }
 
 /**
