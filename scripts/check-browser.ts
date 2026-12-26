@@ -115,6 +115,28 @@ async function savedGame(page: Devtools): Promise<GameState | null> {
   return raw ? (JSON.parse(raw).state as GameState) : null;
 }
 
+/** The home page on an iPhone 17, in a tab of its own: nothing may be behind its notch, or behind the line at the bottom (#237). */
+async function checkNotch(): Promise<void> {
+  const tab = (await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/new?about:blank`, { method: "PUT" })).json()) as { webSocketDebuggerUrl: string };
+  const page = await Devtools.connect(tab.webSocketDebuggerUrl, scratch);
+  const ways = [
+    { held: "upright", width: 393, height: 852, insets: { top: 59, right: 0, bottom: 34, left: 0 } },
+    { held: "sideways", width: 852, height: 393, insets: { top: 0, right: 59, bottom: 21, left: 59 } },
+  ];
+  for (const { held, width, height, insets } of ways) {
+    await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
+    await page.send("Emulation.setSafeAreaInsetsOverride", { insets });
+    await page.send("Page.navigate", { url: `http://127.0.0.1:${PAGE_PORT}/` });
+    await waitFor("the home page", () => page.evaluate<boolean>(`location.pathname === "/" && !!document.querySelector(".home__title h1")`));
+    const behind = await page.evaluate<string[]>(`[".home__title h1", ".home__dialog", ".front__corner"].filter((part) => {
+      const box = document.querySelector(part)?.getBoundingClientRect();
+      return !box || box.top < ${insets.top} || box.left < ${insets.left} || box.right > innerWidth - ${insets.right} || box.bottom > innerHeight - ${insets.bottom};
+    })`);
+    if (behind.length > 0) problem(`On an iPhone held ${held}, ${behind.join(", ")} of the home page is missing, or behind the notch or the line at the bottom`);
+  }
+  await page.send("Page.close");
+}
+
 async function main(): Promise<void> {
   const log = (message: string): void => console.log(message);
 
@@ -159,6 +181,8 @@ async function main(): Promise<void> {
     options.phone ? { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } : { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false },
   );
   if (options.phone) await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+
+  if (options.phone) await checkNotch();
 
   // Setup screen: the right number of players, then Start game.
   await page.send("Page.navigate", { url: `http://127.0.0.1:${PAGE_PORT}/local?seed=${encodeURIComponent(options.seed)}` });
