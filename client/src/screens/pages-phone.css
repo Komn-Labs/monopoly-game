@@ -153,8 +153,12 @@
     gap: 0.6rem;
   }
 
+  .loading-page .loading__tip {
+    font-size: 0.85rem;
+  }
+
   .loading-page .lap__board {
-    --tile: 2.85rem;
+    --tile: 2.6rem;
   }
 
   .loading-page .lap__side {
@@ -417,7 +421,8 @@
   .loading-page .loading {
     width: min(100%, 54rem);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    /* The game's side never changes its width with its messages, or the words beside it would wrap anew at every roll. */
+    grid-template-columns: minmax(0, 1fr) 18rem;
     grid-auto-rows: auto;
     align-content: center;
     gap: 0.6rem 1.4rem;
@@ -426,6 +431,10 @@
 
   .loading-page .loading > * {
     grid-column: 1;
+  }
+
+  .loading-page .loading__tip {
+    font-size: 0.8rem;
   }
 
   .loading-page .loading > .lap {
@@ -454,7 +463,7 @@
 
   .loading-page .lap__side {
     gap: 0.3rem;
-    max-width: 17rem;
+    max-width: 100%;
   }
 
   .loading-page .lap__message {
