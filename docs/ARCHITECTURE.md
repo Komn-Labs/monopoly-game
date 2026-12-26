@@ -627,6 +627,19 @@ If the host picks a theme the first page didn't fetch, that theme's `pictures` c
 - `server/src/connections.test.ts` plays 400 random moves with three browsers
   and checks they agree after every move.
 
+### Coming back after switching apps (13.4)
+
+A phone that goes to another app may keep its connection, lose it silently, or have the page taken from
+memory. When the page is shown again (`visibilitychange`, `pageshow`, `online`: `client/src/socket.ts`),
+`Connection.wake()` tries at once if there is no connection, and otherwise asks the server a question and
+gives the connection up, to make a new one, if there is no answer in 3 seconds (before, a dead connection
+was noticed after up to 45). Moves that arrive while the page is hidden are taken in at once
+(`usePlayback.catchUp`: no animation, no sound); moves missed while off the server are found by comparing the
+rejoined game with the one the tab had kept (`missedMoves`, `onlineSession.ts`). Both go to `awaySummary`
+(`game/awaySummary.ts`), which words them for the "While you were away" sheet (`panels/AwaySheet.tsx`). The
+server's leave rules are unchanged. A local game is also saved when the page is hidden, if this tab has
+unsaved changes (never a game it only loaded: another tab may have played on).
+
 ### Live chat
 
 The voices of the live chat (SPEC.md Part 2, C3) go from browser to browser and

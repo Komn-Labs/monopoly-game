@@ -37,6 +37,7 @@ import { ConnectionBanner, RemovedNotice } from "./ErrorScreens.js";
 import { removalToShow } from "../game/problems.js";
 import { usePhoneLayout } from "../game/usePhoneLayout.js";
 import { NewsLine, PhoneIcon, PlayerRow, Sheet } from "../panels/PhoneParts.js";
+import { AwaySheet } from "../panels/AwaySheet.js";
 import { GameLog } from "../panels/GameLog.js";
 import { canFillScreen, canVibrate, setVibrationOn, toggleFillScreen, useBuzzWhen, useScreenAwake, vibrationOn } from "../game/phoneFeatures.js";
 import { GAME_NAME } from "../name.js";
@@ -122,8 +123,9 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const [asked, setAsked] = useState<Asked | null>(null);
   const question = asked && questionFor(asked, state, view, me);
   if (asked && !question) setAsked(null);
+  // Reading what they missed (13.4) counts as a window: their turn doesn't pass, and no offer pops up under it.
   const boardClear =
-    !busy && !auctionOpen && !buyDialogOpen && !taxDialogOpen && card === null && van === null && detailsTile === null && !tradeOpen && !openOffer && !question;
+    !game.away && !busy && !auctionOpen && !buyDialogOpen && !taxDialogOpen && card === null && van === null && detailsTile === null && !tradeOpen && !openOffer && !question;
 
   // A window this player must look at closes the sheet over it (a drawn card only shows, so it doesn't).
   const needsMe = auctionOpen || buyDialogOpen || taxDialogOpen || detailsTile !== null || tradeOpen || openOffer !== undefined || question !== null;
@@ -392,6 +394,9 @@ export function GameScreen({ game }: { game: GamePlaying }) {
     <PropertiesPanel view={view} player={current} isMe={me === current.id} mine={actsAs(me, current.id)} busy={busy} newSets={newSets} onTileClick={setDetailsTile} />
   );
 
+  // What the player missed while away (13.4), said once, over whichever layout is shown.
+  const awaySheet = game.away && game.dismissAway ? <AwaySheet summary={game.away} onClose={game.dismissAway} /> : null;
+
   if (phone) {
     // On one screen "mine" is whoever's turn it is; online, this screen's own player.
     const mine = (me !== null ? view.players.find((p) => p.id === me) : undefined) ?? current;
@@ -522,6 +527,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
             </div>
           </Sheet>
         )}
+        {awaySheet}
       </main>
     );
   }
@@ -544,6 +550,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           {offersPanel}
         </div>
       </aside>
+      {awaySheet}
     </main>
   );
 }
