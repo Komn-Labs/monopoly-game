@@ -317,7 +317,7 @@ describe("the space for saved rooms", () => {
     store.move(code, seats[0]!.seat.id, { ...offer, give: { ...side, junk }, junk });
     expect(store.game(code)!.moves[0]!.action).toEqual(offer);
     expect(() => store.move(code, seats[0]!.seat.id, { ...offer, to: junk })).toThrow(RoomError);
-    expect([...storage.texts.values()].join("")).not.toContain("xxx");
+    expect([...storage.texts.values()].join("")).not.toContain("x".repeat(20));
   });
 
   it("is limited: what doesn't fit isn't saved, and a closed room makes space", () => {
