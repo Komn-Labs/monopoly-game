@@ -92,10 +92,11 @@ export class Addresses {
    * out. One that didn't arrive isn't counted.
    */
   async report(source: string, watching: boolean, send: () => Promise<boolean>): Promise<boolean> {
-    const name = `${watching ? "watcher's" : "player's"} report ${source}`;
-    if (!this.buckets.take(name, REPORTS)) throw new RoomError("too-fast", "Too many reports were sent from your network; please wait a minute and try again");
+    const what = `${watching ? "watcher's" : "player's"} report`;
+    if (!this.has(what, source, REPORTS)) throw new RoomError("too-fast", "Too many reports were sent from your network; please wait a minute and try again");
+    this.take(what, source, REPORTS);
     const arrived = await send();
-    if (!arrived) this.buckets.giveBack(name, REPORTS);
+    if (!arrived) for (const { name, times } of countedFor(source)) this.buckets.giveBack(`${what} ${name}`, timesOf(REPORTS, times));
     return arrived;
   }
 
