@@ -150,7 +150,7 @@ game checker), money on a player's card that differs from the engine's, and a
 reload that doesn't bring back the same game. `--theme city` plays in the Model
 city theme; `--phone` plays on a phone and also fails if the page scrolls or a
 part of the screen is cut off, then plays online on two phones (one makes a room, the other
-joins by the invite link; taps of 44 px, the keyboard, the share sheet: `scripts/check-phone-online.ts`); opens every window from a game made for it and uses it (44 px taps, a trade, owing money, Back: `scripts/check-phone-windows.ts`); leaves one of the phones away for 20 s three ways (hidden, connection dead, frozen) and checks it comes back caught up and told (`scripts/check-phone-online.ts`); `--bots` plays one person against bots and also fails if a
+joins by the invite link; taps of 44 px, the keyboard, the share sheet: `scripts/check-phone-online.ts`); opens every window from a game made for it and uses it (44 px taps, a trade, owing money, Back: `scripts/check-phone-windows.ts`); leaves one of the phones away for 20 s three ways (hidden, connection dead, frozen) and checks it comes back caught up and told (`scripts/check-phone-online.ts`); pinches, drags, double-taps and long-presses the board with real touch events (`scripts/check-phone-gestures.ts`); `--bots` plays one person against bots and also fails if a
 bot's turn shows buttons, a bot has no robot mark, or the bots don't carry on after a reload
 (combine it with `--phone`). It uses `CHROME_PATH`, any Chrome
 on the path, or the cached Playwright one. When the browser check shows

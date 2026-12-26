@@ -93,6 +93,12 @@ export const SCENARIOS = {
     }).state;
     return wrap({ ...made, currentPlayerIndex: 1 });
   },
+  /** Six players: more than fit across a phone. */
+  crowd: () => {
+    const state = newGame(6, { startingCash: 1500 } as never, "scenario");
+    state.players.forEach((player, i) => (player.name = ["Ann", "Ben", "Cleo", "Dev", "Eve", "Fay"][i]!));
+    return wrap(state);
+  },
   /** Ann's turn, with properties on both sides for a trade. */
   trade: () => {
     const state = three();

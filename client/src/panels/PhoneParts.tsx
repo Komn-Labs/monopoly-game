@@ -20,8 +20,18 @@ import { useBackToClose } from "../game/useBackToClose.js";
 export function PlayerRow({ view, me, onOpen }: { view: GameState; me: Viewer; onOpen: (playerId: PlayerId) => void }) {
   const look = useLook();
   const currentId = view.players[view.currentPlayerIndex]?.id;
+  // With more players than fit, the row slides to the one whose turn it is.
+  const row = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const list = row.current;
+    const card = list?.querySelector<HTMLElement>(".phone-player--current");
+    if (!list || !card || list.scrollWidth <= list.clientWidth) return;
+    // (Measured from the row, not from the page: the card's offset parent isn't the row.)
+    const fromRow = card.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft;
+    list.scrollTo({ left: fromRow - (list.clientWidth - card.offsetWidth) / 2, behavior: "smooth" });
+  }, [currentId]);
   return (
-    <ol className="phone-players" aria-label="Players">
+    <ol ref={row} className="phone-players" aria-label="Players">
       {view.players.map((player) => {
         const money = balance(view, player);
         const current = player.id === currentId;

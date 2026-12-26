@@ -36,10 +36,11 @@ import { turnHeading, waitingLine } from "../game/turnText.js";
 import { ConnectionBanner, RemovedNotice } from "./ErrorScreens.js";
 import { removalToShow } from "../game/problems.js";
 import { usePhoneLayout } from "../game/usePhoneLayout.js";
+import { useBoardZoom } from "../game/useBoardZoom.js";
 import { NewsLine, PhoneIcon, PlayerRow, Sheet } from "../panels/PhoneParts.js";
 import { AwaySheet } from "../panels/AwaySheet.js";
 import { GameLog } from "../panels/GameLog.js";
-import { canFillScreen, canVibrate, setVibrationOn, toggleFillScreen, useBuzzWhen, useScreenAwake, vibrationOn } from "../game/phoneFeatures.js";
+import { buzz, canFillScreen, canVibrate, setVibrationOn, toggleFillScreen, useBuzzWhen, useScreenAwake, vibrationOn } from "../game/phoneFeatures.js";
 import { GAME_NAME } from "../name.js";
 
 /** A placeholder: the game has no name yet. */
@@ -213,6 +214,9 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   }
 
   const connectedOrLocal = game.connections === undefined || connected;
+  // Pinch and double-tap to look closer at the board; it goes back to rest when a piece moves or a card or window opens (13.5).
+  const overlaid = buyDialogOpen || taxDialogOpen || auctionOpen || card !== null || detailsTile !== null || tradeOpen || openOffer !== undefined || question !== null;
+  const boardZoom = useBoardZoom({ enabled: phone, resetWhen: busy || overlaid, onLongPress: setDetailsTile, buzz: () => buzz(30) });
   const colorOf = (id: PlayerId) => view.players.find((p) => p.id === id)?.color;
   const board = (
     <Board
@@ -422,7 +426,16 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         </header>
         <PlayerRow view={view} me={me} onOpen={(playerId) => setSheet({ kind: "properties", playerId })} />
         {/* The board takes the room left between the players and the news, whatever size the text is. */}
-        <div className="phone-stage">{board}</div>
+        <div className="phone-stage" {...boardZoom.stageProps}>
+          <div className="phone-zoom" style={boardZoom.boardStyle}>
+            {board}
+          </div>
+          {boardZoom.zoomed && (
+            <button type="button" className="phone-zoom__out" onClick={boardZoom.reset}>
+              Zoom out
+            </button>
+          )}
+        </div>
         <NewsLine log={game.log} view={view} />
         <nav className="phone-bar" aria-label="Game">
           {mine && (
