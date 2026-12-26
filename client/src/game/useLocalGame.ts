@@ -164,13 +164,48 @@ export function useLocalGame(): LocalGame {
   useEffect(() => {
     if (game) saveGame(game);
     else localStorage.removeItem(STORAGE_KEY);
+    savedGame.current = game;
   }, [game]);
+
+  // And when the page is hidden or leaves (an app switched away from may be closed by the phone before it is seen
+  // again, with no later chance to save), if anything is still unsaved: what this screen holds and has not saved.
+  // Never a game that is only as it was loaded: another tab of the same browser may have played on since (13.4).
+  const savedGame = useRef<SavedGame | null>(game);
+  const logRef = useRef(log);
+  logRef.current = log;
+  const savedLog = useRef<LogEntry[]>(log);
+  useEffect(() => {
+    const save = () => {
+      const now = gameRef.current;
+      if (!now) return;
+      if (now !== savedGame.current) {
+        saveGame(now);
+        savedGame.current = now;
+      }
+      if (logRef.current !== savedLog.current) {
+        try {
+          localStorage.setItem(LOG_KEY, JSON.stringify(logRef.current));
+          savedLog.current = logRef.current;
+        } catch (error) {
+          console.warn("Couldn't save the log:", error);
+        }
+      }
+    };
+    const hidden = () => document.visibilityState === "hidden" && save();
+    window.addEventListener("pagehide", save);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("pagehide", save);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, []);
 
   // The log is saved as it grows (a refresh mid-move keeps the entries played so far).
   useEffect(() => {
     try {
       if (gameRef.current) localStorage.setItem(LOG_KEY, JSON.stringify(log));
       else localStorage.removeItem(LOG_KEY);
+      savedLog.current = log;
     } catch (error) {
       console.warn("Couldn't save the log:", error);
     }

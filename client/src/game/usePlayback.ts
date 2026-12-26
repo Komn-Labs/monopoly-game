@@ -58,6 +58,8 @@ export interface Playback {
   endCelebration: () => void;
   /** Play a move's events after the ones already playing. */
   enqueue: (before: GameState, events: GameEvent[], after: GameState) => void;
+  /** Take these moves in at once, with no playing: what a page does with the moves it got while hidden or away. */
+  catchUp: (moves: ReadonlyArray<{ events: GameEvent[]; after: GameState }>) => void;
   /** Show `state` (or no game) with nothing playing, and this log. */
   reset: (state: GameState | null, log: LogEntry[]) => void;
   /** Whether events are playing right now, for code that can't wait for a render. */
@@ -198,6 +200,30 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
     [run],
   );
 
+  const catchUp = useCallback(
+    (moves: ReadonlyArray<{ events: GameEvent[]; after: GameState }>) => {
+      const last = moves.at(-1);
+      if (!last) return;
+      // What was playing, and what was waiting to, is over: the screen goes to where the game is now.
+      playback.current++;
+      queue.current = [];
+      running.current = false;
+      lastEnd.current = 0;
+      setCard(null);
+      setVan(null);
+      setTravel(null);
+      clearEffects();
+      hush();
+      setTumble(null);
+      setBusy(false);
+      for (const { events, after } of moves) for (const event of events) addLog(event, after);
+      setNews((old) => moves.reduce((news, move) => newsAfter(news, move.events, move.after), old));
+      setView(last.after);
+      setDice(last.after.turn.lastRoll ?? [1, 1]);
+    },
+    [addLog, clearEffects, setDice],
+  );
+
   const reset = useCallback((state: GameState | null, fresh: LogEntry[]) => {
     playback.current++; // stop any playback in progress
     queue.current = [];
@@ -238,6 +264,7 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
     dismissNews,
     endCelebration,
     enqueue,
+    catchUp,
     reset,
     isBusy,
   };

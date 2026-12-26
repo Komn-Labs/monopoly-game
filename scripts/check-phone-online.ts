@@ -48,6 +48,21 @@ const buttonOnScreen = (text: string) => `(() => {
   return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight + 0.5 && r.right <= innerWidth + 0.5 ? "yes" : "no: " + Math.round(r.top) + " to " + Math.round(r.bottom) + " of " + innerHeight;
 })()`;
 
+/** Makes sockets that can be told to hear nothing: `__killSockets()` does it to the ones open now, not to later ones. */
+const QUIET_SOCKETS = `(() => {
+  const Original = window.WebSocket;
+  const open = [];
+  window.WebSocket = function (...args) { const socket = new Original(...args); open.push(socket); return socket; };
+  window.WebSocket.prototype = Original.prototype;
+  Object.assign(window.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
+  const add = Original.prototype.addEventListener;
+  Original.prototype.addEventListener = function (type, listener, ...rest) {
+    if (type !== "message" && type !== "close") return add.call(this, type, listener, ...rest);
+    return add.call(this, type, (event) => { if (!this.__silent) listener(event); }, ...rest);
+  };
+  window.__killSockets = () => open.forEach((socket) => { socket.__silent = true; });
+})();`;
+
 const CARDS = `(() => ({
   quiet: !document.querySelector(".action-bar[data-busy], .action-bar .roll-button[disabled]") && !document.querySelector(".dialog-backdrop"),
   cards: [...document.querySelectorAll(".phone-player")].map((el) => [...(el.querySelector(".phone-player__cash")?.childNodes ?? [])].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim()),
@@ -67,9 +82,14 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
       if (method === "Runtime.exceptionThrown") problem(`${name}: script error: ${params.exceptionDetails.exception?.description ?? params.exceptionDetails.text}`);
       if (method === "Runtime.consoleAPICalled" && params.type === "error") problem(`${name}: console error: ${params.args.map((a: any) => a.value ?? a.description ?? "").join(" ").slice(0, 300)}`);
       if (cutOff && method === "Log.entryAdded" && String(params.entry.text).includes("WebSocket connection to")) return;
+      // Chrome closes a frozen page's connection (it keeps the page in its back-forward cache) and says so.
+      if (method === "Log.entryAdded" && String(params.entry.text).includes("Back-Forward Cache")) return;
       if (method === "Log.entryAdded" && params.entry.level === "error") problem(`${name}: browser error: ${params.entry.text} ${params.entry.url ?? ""}`);
     });
     await Promise.all(["Runtime", "Log", "Page"].map((domain) => page.send(`${domain}.enable`)));
+    // Every socket the page opens can be made silent without closing it, as a phone that slept leaves it: what comes from
+    // the server is then dropped (the way back to life is the page's, not the browser's).
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: QUIET_SOCKETS });
     await resize(page, size);
     await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     return page;
@@ -222,6 +242,72 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     if (hostMoves < 6) problem(`Playing online on phones, only ${hostMoves} moves in ${Math.round(ctx.playMs / 1000)} s: the game is too slow or stuck`);
     if (Math.abs(hostMoves - guestMoves) > 1) problem(`The phones have ${hostMoves} and ${guestMoves} moves`);
     log(`  online on phones: played ${hostMoves} moves; both screens agree`);
+
+    // ---- A phone that goes to another app and comes back (13.4) ----
+    const turnOf = (page: Devtools) => page.evaluate<string>(`document.querySelector(".phone-player--current .phone-player__text")?.textContent ?? ""`);
+    // Nothing is playing and no window is open (a phone waiting for another's turn has a disabled roll button, which CARDS counts as busy).
+    const quiet = (page: Devtools) => page.evaluate<boolean>(`!document.querySelector(".action-bar[data-busy], .dialog-backdrop")`);
+    const cards = async (page: Devtools) => (await page.evaluate<{ cards: string[] }>(CARDS)).cards.join(" ");
+    /** Plays both phones on until the host is about to roll (so the guest can be away during the turn). */
+    const untilHostsTurn = async () => {
+      const end = Date.now() + 90_000;
+      while (Date.now() < end) {
+        // The host is about to roll (the dice wait for a tap): the guest is not the one to play, and can go away.
+        const mine = await turnOf(guest);
+        if (mine !== "You" && mine !== "" && (await host.evaluate<boolean>(`!!document.querySelector(".dice--tap")`)) && (await quiet(host))) return true;
+        for (const page of [host, guest]) await page.evaluate(PLAY_STEP);
+        await sleep(250);
+      }
+      return false;
+    };
+    const rounds: Array<{ kind: "hidden" | "silent" | "frozen"; what: string }> = [
+      { kind: "hidden", what: "another app for 20 s, the connection kept" },
+      { kind: "silent", what: "another app for 20 s, the connection dead (a phone that slept)" },
+      { kind: "frozen", what: "frozen for 20 s (the phone's memory taken back)" },
+    ];
+    for (const { kind, what } of rounds) {
+      let said = false;
+      for (let attempt = 0; attempt < 3 && !said; attempt++) {
+        if (!(await untilHostsTurn())) {
+          problem(`Away (${what}): the game never came to the host's turn`);
+          break;
+        }
+        await host.send("Page.bringToFront"); // the guest's page is now hidden
+        if (kind === "silent") await guest.evaluate(`window.__killSockets()`);
+        if (kind === "frozen") await guest.send("Page.setWebLifecycleState", { state: "frozen" });
+        const away = Date.now() + 20_000;
+        while (Date.now() < away) {
+          await host.evaluate(PLAY_STEP);
+          await sleep(400);
+        }
+        if (kind === "frozen") await guest.send("Page.setWebLifecycleState", { state: "active" });
+        const back = Date.now();
+        await guest.send("Page.bringToFront");
+        // Caught up: the same moves as the host, and the connection back, in a few seconds (the page asks at once;
+        // left to itself it would notice only after most of a minute).
+        const caught = () => guest.evaluate<boolean>(`(() => { const s = JSON.parse(sessionStorage.getItem("boardgame.online") ?? "null"); return !!s?.game && !document.querySelector(".room .banner, .banner") && document.querySelectorAll(".phone-player").length > 0; })()`);
+        await waitFor(`the guest to be back and caught up (${kind})`, async () => (await caught()) && (await moves(guest)) === (await moves(host)), 12_000).catch(async () => problem(`Away (${what}): the guest was not back and caught up ${Math.round((Date.now() - back) / 1000)} s after returning (${await moves(guest)} moves, the host ${await moves(host)})`));
+        const took = Date.now() - back;
+        if (took > 8000) problem(`Away (${what}): it took ${Math.round(took / 1000)} s to come back, expected a few`);
+        // The moves it missed were not played one by one: nothing is busy a moment later.
+        await sleep(700);
+        if (kind !== "frozen" && !(await quiet(guest))) problem(`Away (${what}): the missed moves are still playing on the guest's screen`);
+        // What was missed is said, once; the buttons are ours.
+        const sheet = await waitFor("the away sheet", () => guest.evaluate<boolean>(`!!document.querySelector(".sheet .away")`), 3500).then(() => true, () => false);
+        if (sheet) {
+          const text = await guest.evaluate<string>(`document.querySelector(".sheet")?.textContent ?? ""`);
+          if (!/While you were away/.test(text)) problem(`Away (${what}): the sheet doesn't say what it is: "${text.slice(0, 80)}"`);
+          if (!(await guest.evaluate<boolean>(pressButton("Back to the game", ".sheet")))) problem(`Away (${what}): the sheet has no "Back to the game" button`);
+          await sleep(400);
+          if (await guest.evaluate<boolean>(`!!document.querySelector(".sheet .away")`)) problem(`Away (${what}): the sheet stays after "Back to the game"`);
+          said = true;
+        }
+        await waitFor("both screens quiet", async () => (await quiet(host)) && (await quiet(guest)), 15_000).catch(() => undefined);
+        if ((await cards(host)) !== (await cards(guest))) problem(`Away (${what}): after coming back the phones show different money: ${await cards(host)} and ${await cards(guest)}`);
+      }
+      if (!said) problem(`Away (${what}): in three tries the guest was never told what happened while away`);
+    }
+    log("  online on phones: away for 20 s three ways, each came back caught up with the same money and was told what it missed");
     await host.screenshot("online-phone-host");
     await guest.screenshot("online-phone-guest");
   } finally {

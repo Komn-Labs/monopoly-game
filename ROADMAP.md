@@ -280,7 +280,7 @@ How we get from today's board demo to a finished online multiplayer game.
   **12.9** built, waiting for the
   owner's playtest of a public room that fills with bots (checks: bot games in
   `check:full`, a whole online game with bots, `check:online` with a phone).
-- 📱 **Phase 13, Mobile**: planned 22 December 2026, 2 of 11. **The main
+- 📱 **Phase 13, Mobile**: planned 22 December 2026, 3 of 11. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
   the home screen like an app and sends notifications
@@ -288,7 +288,7 @@ How we get from today's board demo to a finished online multiplayer game.
   Ravimal builds it, alongside Phase 11. Part of 13.3 is done (23 December
   2026, at the owner's request): the setup page for a game on one phone. The
   Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
-  **13.1** (join on a phone) and **13.2** (windows in a game on a phone) are built. **Next: 13.3 (home, setup, results and message pages on a phone).**
+  **13.1** (join on a phone), **13.2** (windows in a game on a phone) and **13.4** (coming back after switching apps) are built; 13.3 waits for the owner's 11.8 (the results page), as its issue says. **Next: 13.5 (gestures and board zoom).**
 - 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
   private page at `/admin` (secret key) shows the games being played now,
   visitors per day, their countries and game stats, kept in a free Postgres
@@ -2607,7 +2607,7 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     browser check fails if it scrolls, cuts something off, or a tap on a piece
     doesn't work.
   - Achieve: the phone browser check goes from the home page to the results.
-- [ ] **13.4 Coming back after switching apps** · M (#174)
+- [x] **13.4 Coming back after switching apps** · M (#174)
   - Build: the page reconnects at once when it is shown again, jumps over the
     moves it missed, and a "While you were away" sheet says what happened.
     The leave rules don't change (the owner).
@@ -2615,6 +2615,16 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     a quick catch-up in the playback; `panels/AwaySheet.tsx`.
   - Achieve: unit tests for the summary; the browser check freezes the page
     for 20 s and it comes back caught up, with the engine's money.
+  - Done (26 December 2026): the page asks the server a question when it is shown again (`Connection.wake`:
+    visibility, `pageshow`, `online`) and makes a new connection at once if there is no answer in 3 s; moves
+    that arrive while the page is hidden are taken in at once, with no animation (`usePlayback.catchUp`);
+    moves missed on a lost connection are found by comparing the rejoined game with what the tab had
+    (`missedMoves`); `awaySummary` words what happened (buys, rent paid to and by you, offers waiting, whose turn,
+    the seconds left if it is yours) for `panels/AwaySheet.tsx`, said once and only if the player was away 4 s or
+    more; a local game is saved when the page is hidden (only if this tab has something unsaved, so a second
+    tab can't overwrite the first's progress). The phone check leaves a guest away for 20 s three ways (hidden,
+    connection dead, frozen by `Page.setWebLifecycleState`) and checks each comes back caught up in 8 s, with the
+    host's money, and told.
 - [ ] **13.5 Gestures and board zoom** · M (#175)
   - Build: pinch and double-tap to zoom the board, drag to look around, back
     out by itself when a piece moves or a card opens; long-press a tile for

@@ -51,6 +51,8 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
     await Promise.all(["Runtime", "Log", "Page"].map((domain) => page.send(`${domain}.enable`)));
     await resize(page, "phone");
     await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    // A page in the background doesn't animate: this one is the one being looked at.
+    await page.send("Page.bringToFront");
     // Put the game in place once, before the page's own script runs; a reload then keeps what the page saved.
     await page.send("Page.addScriptToEvaluateOnNewDocument", {
       source: `if (!sessionStorage.getItem("scenario")) { sessionStorage.setItem("scenario", "1"); localStorage.setItem(${JSON.stringify(SAVED_GAME_KEY)}, ${JSON.stringify(SCENARIOS[name]())}); localStorage.removeItem(${JSON.stringify(SAVED_GAME_KEY + ".log")}); }`,
@@ -61,11 +63,32 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
     return page;
   }
 
+  /** Closes the page's tab, not only the line to it: a tab left open goes on saving its own game over the next one's. */
+  const shut = async (page: Devtools) => {
+    const tab = tabs.find((t) => t.page === page);
+    page.close();
+    if (tab) await fetch(`http://127.0.0.1:${ctx.debugPort}/json/close/${tab.id}`).catch(() => undefined);
+  };
+
   const saved = async (page: Devtools): Promise<GameState> => JSON.parse(await page.evaluate<string>(`localStorage.getItem(${JSON.stringify(SAVED_GAME_KEY)})`)).state;
   const there = (page: Devtools, selector: string) => page.evaluate<boolean>(`!!document.querySelector(${JSON.stringify(selector)})`);
   const needs = async (page: Devtools, what: string, selector: string, text = "") => {
     await waitFor(what, () => page.evaluate<boolean>(press(selector, text)), 8000);
     await sleep(350);
+  };
+  /**
+   * Presses a button that opens something and waits for it to be there, pressing again if a press was too early
+   * (the page was still setting up its handlers): a flaky wait is not a check.
+   */
+  const opens = async (page: Devtools, what: string, selector: string, text: string, opened: string) => {
+    for (let tries = 0; tries < 4; tries++) {
+      await waitFor(what, () => page.evaluate<boolean>(press(selector, text)), 8000);
+      if (await waitFor(`${what} to open`, () => there(page, opened), 2500).then(() => true, () => false)) {
+        await sleep(350);
+        return;
+      }
+    }
+    throw new Error(`Pressing ${what} never opened ${opened}`);
   };
   const history = async (page: Devtools) => ((await page.send("Page.getNavigationHistory")).currentIndex as number) ?? 0;
 
@@ -77,13 +100,14 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
     const page = await open(name);
     try {
       await steps(page);
-      if (!(await there(page, expect))) {
+      const opened = await waitFor(`${what} to open`, () => there(page, expect), 8000).then(() => true, () => false);
+      if (!opened) {
         problem(`${what}: the window never opened (nothing matches ${expect})`);
         return;
       }
       await auditSizes(page, what, "phone", problem, sizes);
     } finally {
-      page.close();
+      await shut(page);
     }
   }
 
@@ -97,28 +121,28 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
       await waitFor("the drawn card", () => there(page, ".dialog-backdrop .place-card--drawn"), 15_000);
     });
     await check("jail", "The jail choices", ".action-bar .roll-button, .action-bar .secondary-button", async () => {});
-    await check("manage", "The Properties sheet", ".sheet", async (page) => void (await needs(page, "Properties", ".phone-bar button", "Properties")));
+    await check("manage", "The Properties sheet", ".sheet", async (page) => void (await opens(page, "Properties", ".phone-bar button", "Properties", ".sheet")));
     await check("manage", "A property's card", ".dialog-backdrop .place-card .card-action", async (page) => {
-      await needs(page, "Properties", ".phone-bar button", "Properties");
-      await needs(page, "a property", ".sheet button", "Amber Hill");
+      await opens(page, "Properties", ".phone-bar button", "Properties", ".sheet");
+      await opens(page, "a property", ".sheet button", "Amber Hill", ".dialog-backdrop .place-card");
       await waitFor("the property card", () => there(page, ".dialog-backdrop .place-card"));
     });
-    await check("manage", "The menu", ".sheet", async (page) => void (await needs(page, "the menu", ".phone-top button[aria-label=Menu]")));
-    await check("trade", "The Trade sheet", ".sheet", async (page) => void (await needs(page, "Trade", ".phone-bar button", "Trade")));
+    await check("manage", "The menu", ".sheet", async (page) => void (await opens(page, "the menu", ".phone-top button[aria-label=Menu]", "", ".sheet")));
+    await check("trade", "The Trade sheet", ".sheet", async (page) => void (await opens(page, "Trade", ".phone-bar button", "Trade", ".sheet")));
     await check("trade", "The trade window", ".deal .deal__tab", async (page) => {
-      await needs(page, "Trade", ".phone-bar button", "Trade");
-      await needs(page, "Ben", ".sheet button", "Ben");
+      await opens(page, "Trade", ".phone-bar button", "Trade", ".sheet");
+      await opens(page, "Ben", ".sheet button", "Ben", ".deal");
       await waitFor("the trade window", () => there(page, ".deal"));
       await needs(page, "the You receive tab", ".deal__tab", "You receive");
     });
     await check("offer", "An offer to answer", ".deal .deal__button--gold", async (page) => {
-      await needs(page, "Trade", ".phone-bar button", "Trade");
-      await needs(page, "Open", ".sheet button", "Open");
-      await waitFor("the offer window", () => there(page, ".deal"));
+      await opens(page, "Trade", ".phone-bar button", "Trade", ".sheet");
+      // The offer may already have opened by itself (it can pop up when a player's turn begins).
+      if (!(await there(page, ".deal"))) await opens(page, "Open", ".sheet button", "Open", ".deal");
     });
     await check("broke", "The bankruptcy question", ".question", async (page) => {
-      await needs(page, "the menu", ".phone-top button[aria-label=Menu]");
-      await needs(page, "Declare bankruptcy", ".bankrupt-link");
+      await opens(page, "the menu", ".phone-top button[aria-label=Menu]", "", ".sheet");
+      await opens(page, "Declare bankruptcy", ".bankrupt-link", "", ".question");
       await waitFor("the question", () => there(page, ".question"));
     });
     log("  phone windows: every window fits, and every button in it is 44 px or more, at three sizes");
@@ -127,8 +151,8 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
     {
       const page = await open("trade");
       try {
-        await needs(page, "Trade", ".phone-bar button", "Trade");
-        await needs(page, "Ben", ".sheet button", "Ben");
+        await opens(page, "Trade", ".phone-bar button", "Trade", ".sheet");
+        await opens(page, "Ben", ".sheet button", "Ben", ".deal");
         await waitFor("the trade window", () => there(page, ".deal"));
         // The two tabs: only the side being looked at shows.
         const visible = () => page.evaluate<number>(`[...document.querySelectorAll(".deal__half")].filter((el) => el.getClientRects().length > 0).length`);
@@ -149,7 +173,7 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
         if (after.players[0]!.cash !== 1600 || after.players[1]!.cash !== 1400) problem(`After the trade the money is ${after.players[0]!.cash} and ${after.players[1]!.cash}, expected 1600 and 1400`);
         log("  phone windows: a trade was built with both tabs, sent and accepted");
       } finally {
-        page.close();
+        await shut(page);
       }
     }
 
@@ -162,7 +186,7 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
         const words = await page.evaluate<string>(`document.querySelector(".next-step")?.textContent ?? ""`);
         if (/click/i.test(words)) problem(`Owing, the phone is told to click: "${words}"`);
         for (let round = 0; round < 16 && (await saved(page)).debts.length > 0; round++) {
-          await needs(page, "Properties", ".phone-bar button", "Properties");
+          await opens(page, "Properties", ".phone-bar button", "Properties", ".sheet");
           const rows = await page.evaluate<string[]>(`[...document.querySelectorAll(".sheet button")].map((el) => el.textContent.replace(/\\s+/g, " ").trim()).filter((text) => /Hill|Boulevard|Court|Station/.test(text))`);
           let did = false;
           for (const row of rows) {
@@ -186,7 +210,7 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
         if (after.players[0]!.cash < 0) problem("Ann ended with less than nothing");
         log(`  phone windows: owing $${owed}, houses were sold and properties mortgaged until it was paid`);
       } finally {
-        page.close();
+        await shut(page);
       }
     }
 
@@ -194,8 +218,8 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
     {
       const page = await open("broke");
       try {
-        await needs(page, "the menu", ".phone-top button[aria-label=Menu]");
-        await needs(page, "Declare bankruptcy", ".bankrupt-link");
+        await opens(page, "the menu", ".phone-top button[aria-label=Menu]", "", ".sheet");
+        await opens(page, "Declare bankruptcy", ".bankrupt-link", "", ".question");
         await waitFor("the question", () => there(page, ".question"));
         await needs(page, "the safe answer", ".question .roll-button");
         await sleep(400);
@@ -203,7 +227,7 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
         if (await there(page, ".question")) problem("The bankruptcy question stays after the safe answer");
         log("  phone windows: the bankruptcy question was asked and refused");
       } finally {
-        page.close();
+        await shut(page);
       }
     }
 
@@ -217,41 +241,41 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
           await page.evaluate(`history.back()`);
           await sleep(500);
         };
-        await needs(page, "Properties", ".phone-bar button", "Properties");
+        await opens(page, "Properties", ".phone-bar button", "Properties", ".sheet");
         if ((await history(page)) !== start + 1) problem("Opening a sheet doesn't give Back something to close");
         await back();
         if (await there(page, ".sheet")) problem("Back doesn't close the sheet");
         if ((await page.evaluate<string>(`location.pathname + location.search`)) !== path) problem("Back from a sheet left the game's page");
         // A card opened from the sheet: one Back closes it, and the page is back where it was.
-        await needs(page, "Properties", ".phone-bar button", "Properties");
-        await needs(page, "a property", ".sheet button", "Amber Hill");
+        await opens(page, "Properties", ".phone-bar button", "Properties", ".sheet");
+        await opens(page, "a property", ".sheet button", "Amber Hill", ".dialog-backdrop .place-card");
         await waitFor("the property card", () => there(page, ".dialog-backdrop .place-card"));
         await back();
         await sleep(300);
         if (await there(page, ".dialog-backdrop .place-card")) problem("Back doesn't close the property card");
         if ((await history(page)) !== start) problem(`After Back closed the card, the history is ${await history(page)}, expected ${start}: a Back is wasted`);
         // Closed with its own button: no entry is left for Back to waste itself on.
-        await needs(page, "Properties", ".phone-bar button", "Properties");
+        await opens(page, "Properties", ".phone-bar button", "Properties", ".sheet");
         await needs(page, "Close", ".sheet__close");
         await sleep(500);
         if ((await history(page)) !== start) problem("A sheet closed with its X leaves an entry behind in the history");
         // The Android app closes a window with Escape: the entry goes then too.
-        await needs(page, "Properties", ".phone-bar button", "Properties");
+        await opens(page, "Properties", ".phone-bar button", "Properties", ".sheet");
         await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
         await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
         await sleep(500);
         if (await there(page, ".sheet")) problem("Escape doesn't close the sheet");
         if ((await history(page)) !== start) problem("A sheet closed with Escape leaves an entry behind in the history");
         // The page reloaded with a sheet open: its old entry must not eat the next Back.
-        await needs(page, "Properties", ".phone-bar button", "Properties");
+        await opens(page, "Properties", ".phone-bar button", "Properties", ".sheet");
         await page.send("Page.reload");
         await waitFor("the game after the reload", () => there(page, ".phone-player"), 20_000);
         await sleep(600);
-        await needs(page, "Properties", ".phone-bar button", "Properties");
+        await opens(page, "Properties", ".phone-bar button", "Properties", ".sheet");
         await back();
         if (await there(page, ".sheet")) problem("After a reload the first Back doesn't close the next sheet (an old entry took it)");
       } finally {
-        page.close();
+        await shut(page);
       }
       // A property's card over an offer: one Back each, and the game is still there.
       const over = await open("offer");
