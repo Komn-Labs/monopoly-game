@@ -306,7 +306,11 @@ Decided by the owner on 10 December 2026, except where marked **(proposed)**.
   code can find it. Because the code is the only protection, it must be hard
   to guess, and the server must limit wrong guesses (proposed: 6 characters,
   and a limit per connection). **Built in 6.1b:** 6 letters (public rooms
-  keep 4), and 10 wrong codes a minute per connection.
+  keep 4), and 10 wrong codes a minute per connection. **Since issue #243** also
+  over all connections from one internet address, as a new connection costs nothing:
+  30 at once, then 10 a minute (`server/src/addresses.ts`). A player with their
+  seat's token always gets back, so a stranger on the same network can't cost them
+  their seat.
 - **Nobody can join after the host starts the game.**
 - **Watching:** anyone who can see a room (from the lobby, or with the link or
   code for a private room) can watch. Watchers only see the game and cannot
@@ -499,6 +503,7 @@ players can write to each other. Links stand at the foot of the home and invite 
   | The same, after the room closed | Up to 30 days in Cloudflare's own restore history of a Durable Object, which can't be turned off | Cloudflare's documentation |
   | The last 10 voice messages | In memory only | C |
   | The live chat | Never; a private room can connect browsers directly | C3 |
+  | Internet address, scrambled, for the limits per address | In the game server's memory only, until it restarts at the latest: never saved, logged or sent (`server/src/addresses.ts`) | C2, D |
   | Internet address, browser type | Cloudflare's logs for the Worker, 7 days at most | `observability` in `wrangler.jsonc` |
   | Reports | In Discord, 30 days at most: the team deletes them by hand | C4 |
   | Player name, sound, vibration, saved game, seat, blocked players, terms, best score | In the browser | `localStorage`, `sessionStorage` |
@@ -559,7 +564,7 @@ could bring back a game with made-up moves. Only `npm run dev` runs without it.
 | --- | --- | --- |
 | Time running | 13,000 GB-s a day | One object awake all day uses about 11,060 |
 | Requests | 100,000 a day | Connections and messages to the server. Cloudflare counts 20 messages as one when billing; whether the free limit does isn't said |
-| Memory | 128 MB for the object | Shared by all rooms, so at most 100 are open (`MAX_ROOMS`) and 16 MB of recordings kept (`MAX_KEPT_SOUND_BYTES`). A room takes about 0.5 MB after 2,000 moves in Node; **not measured** on Cloudflare |
+| Memory | 128 MB for the object | Shared by all rooms, so at most 100 are open (`MAX_ROOMS`), 20 of them opened from one internet address (`MAX_ROOMS_AN_ADDRESS`), and 16 MB of recordings kept (`MAX_KEPT_SOUND_BYTES`). A room takes about 0.5 MB after 2,000 moves in Node; **not measured** on Cloudflare |
 | Rows written | 100,000 a day | **Past this the server can't start until the next day**, so saving stops at 80,000 (`MAX_ROWS_A_DAY`); games then go on without it. A move, a message or a change to a room is one row (measured), so about 80 games of 900 moves |
 | Storage | 5 GB | All saved rooms are read into memory at every start, so at most 15 MB is saved, 2 MB a room (`MAX_SAVED`): rooms that don't fit in memory would stop every start. Full, it loads in Node with 100 MB |
 | Builds | 3,000 minutes a month | |

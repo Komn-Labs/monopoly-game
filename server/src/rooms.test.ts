@@ -848,6 +848,17 @@ describe("how many rooms the server holds", () => {
     expect(store.create("Cy", 2, "public").room.code).toBeTruthy();
   });
 
+  it("a room opened again from a browser's copy counts too; coming back to one that is open doesn't", () => {
+    const { backup } = playedRoom();
+    const store = makeStore(["BBBB", "CCCC"], { maxRooms: 1 });
+    const other = store.create("Di", 2, "public");
+    expectRoomError(() => store.restore(backup(1)), "server-busy");
+    expect(store.size).toBe(1);
+    store.close(other.room.code);
+    expect(store.restore(backup(1)).opened).toBe(true);
+    expect(store.restore(backup(2)).opened).toBe(false);
+  });
+
   it("keeps the recordings of all rooms within one limit: the newest stay, and no message is lost", () => {
     let now = 0;
     const clock = vi.spyOn(Date, "now").mockImplementation(() => ++now);

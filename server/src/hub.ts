@@ -22,6 +22,7 @@ import {
   type PlayerId,
   type ServerToClientEvents,
 } from "@game/shared";
+import { sourceOf } from "./addresses.js";
 import { maxFrame } from "./limits.js";
 
 /** One connection as the hub writes to it. */
@@ -70,6 +71,8 @@ export class GameSocket implements Outlet {
   constructor(
     private readonly hub: Hub,
     private readonly line: Line,
+    /** Where it comes from (addresses.ts): the same for every connection from one internet address. */
+    readonly source: string,
   ) {}
 
   /** The message types are what a page should send: check them, as anything can arrive. */
@@ -178,9 +181,9 @@ export class Hub {
     this.connected = connected;
   }
 
-  /** A new connection from a page of this version; the caller passes on what arrives (`receive`) and its end (`ended`). */
-  open(line: Line, version: unknown): GameSocket {
-    const socket = new GameSocket(this, line);
+  /** A new connection from a page of this version, at this internet address; the caller passes on what arrives (`receive`) and its end (`ended`). */
+  open(line: Line, version: unknown, address?: string | null): GameSocket {
+    const socket = new GameSocket(this, line, sourceOf(address));
     if (!this.admits(version)) {
       // A browser can't read why a connection was refused, so it is opened and closed with the reason.
       socket.disconnect(CLOSED_OLD_VERSION, OLD_VERSION);

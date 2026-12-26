@@ -35,6 +35,7 @@ import {
   type RoomBackup,
 } from "@game/shared";
 import { randomStep } from "../../shared/src/testing/gameCheck.js";
+import { MAX_ROOMS_AN_ADDRESS, WRONG_CODES } from "./addresses.js";
 import type { ClockTimes } from "./clock.js";
 import { handleConnections, type ConnectionOptions } from "./connections.js";
 import type { Report } from "./reports.js";
@@ -99,8 +100,8 @@ afterEach(async () => {
   server.stop();
 });
 
-async function openBrowser(version?: string): Promise<Browser> {
-  const socket: ClientSocket = connect(url, version);
+async function openBrowser(version?: string, from?: string): Promise<Browser> {
+  const socket: ClientSocket = connect(url, version, {}, from);
   sockets.push(socket);
   const browser: Browser = { socket, seatId: "", token: "", moves: [], refused: [], before: new Map(), chat: [] };
   socket.on("chat:history", (messages) => {
@@ -139,7 +140,7 @@ async function until(ready: () => boolean, what: string): Promise<void> {
 
 /** Opens a private room with the first name and seats the others in it. */
 async function room(...names: string[]): Promise<Browser[]> {
-  const browsers = await Promise.all(names.map(openBrowser));
+  const browsers = await Promise.all(names.map(() => openBrowser()));
   const [host, ...guests] = browsers;
   const created = await host!.socket.emitWithAck("room:create", {
     name: names[0]!,
@@ -315,6 +316,75 @@ describe("room kinds and the room list over sockets", () => {
     });
     // Another connection is not held back.
     expect((await (await openBrowser()).socket.emitWithAck("room:watch", { code: ana!.room!.code })).ok).toBe(true);
+  });
+});
+
+describe("limits that a new connection doesn't reset", () => {
+  const HERE = "203.0.113.7";
+  const ELSEWHERE = "198.51.100.9";
+  const create = (from: Browser) => from.socket.emitWithAck("room:create", { name: "Eve", maxPlayers: 2, visibility: "private" });
+  /** Tries wrong codes, a few to a connection, until the address may try no more; how many were looked up. */
+  async function useUpCodes(): Promise<number> {
+    for (let tried = 0; ; tried++) {
+      const eve = await openBrowser(undefined, HERE);
+      const reply = await eve.socket.emitWithAck("room:watch", { code: "ZZZZZZ" });
+      eve.socket.disconnect();
+      if (!reply.ok && reply.error.code === "too-many-guesses") return tried;
+      if (tried > 100) throw new Error("Never refused");
+    }
+  }
+
+  it("wrong room codes: reconnecting gives no more of them, and other addresses aren't held back", async () => {
+    const [ana] = await room("Ana", "Ben");
+    const { code } = ana!.room!;
+    expect(await useUpCodes()).toBe(WRONG_CODES.burst);
+    // Nor by joining, or guessing a token.
+    const eve = await openBrowser(undefined, HERE);
+    expect(await eve.socket.emitWithAck("room:join", { code, name: "Eve" })).toMatchObject({ ok: false, error: { code: "too-many-guesses" } });
+    expect(await eve.socket.emitWithAck("room:rejoin", { code, token: "guess" })).toMatchObject({ ok: false, error: { code: "too-many-guesses" } });
+    expect((await (await openBrowser(undefined, ELSEWHERE)).socket.emitWithAck("room:watch", { code })).ok).toBe(true);
+  });
+
+  it("a player on the same network as a guesser still gets their seat back", async () => {
+    const browsers = await room("Ana", "Ben");
+    await startGame(browsers);
+    const [ana, ben] = browsers;
+    ben!.socket.disconnect();
+    await until(() => ana!.room!.away.length === 1, "Ben to be away");
+    await useUpCodes();
+    const back = await openBrowser(undefined, HERE);
+    expect(await back.socket.emitWithAck("room:rejoin", { code: ana!.room!.code, token: ben!.token })).toMatchObject({ ok: true, seatId: ben!.seatId });
+  });
+
+  it("open rooms: one address can't take them all, and closing one makes space", async () => {
+    const eves: Browser[] = [];
+    for (let i = 0; i < MAX_ROOMS_AN_ADDRESS; i++) {
+      eves.push(await openBrowser(undefined, HERE));
+      expect((await create(eves.at(-1)!)).ok).toBe(true);
+    }
+    const more = await openBrowser(undefined, HERE);
+    expect(await create(more)).toMatchObject({ ok: false, error: { code: "server-busy" } });
+    expect((await create(await openBrowser(undefined, ELSEWHERE))).ok).toBe(true);
+    // Joining a friend's room is no new room.
+    const friend = await create(await openBrowser(undefined, ELSEWHERE));
+    if (!friend.ok) throw new Error(friend.error.message);
+    expect((await more.socket.emitWithAck("room:join", { code: friend.room.code, name: "Friend" })).ok).toBe(true);
+    await more.socket.emitWithAck("room:leave");
+    await eves[0]!.socket.emitWithAck("room:leave");
+    expect((await create(more)).ok).toBe(true);
+  });
+
+  it("rooms opened again from a copy count too, so copies of old games can't fill the server", async () => {
+    const browsers = await room("Ana", "Ben");
+    await startGame(browsers);
+    const copy = backupOf(browsers[0]!);
+    for (const b of browsers) b.socket.disconnect();
+    await until(() => store.size === 0, "the empty room to close");
+    for (let i = 0; i < MAX_ROOMS_AN_ADDRESS; i++) await create(await openBrowser(undefined, HERE));
+    const eve = await openBrowser(undefined, HERE);
+    expect(await eve.socket.emitWithAck("room:restore", copy)).toMatchObject({ ok: false, error: { code: "server-busy" } });
+    expect(store.size).toBe(MAX_ROOMS_AN_ADDRESS);
+    expect((await (await openBrowser(undefined, ELSEWHERE)).socket.emitWithAck("room:restore", copy)).ok).toBe(true);
   });
 });
 

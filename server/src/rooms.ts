@@ -79,7 +79,7 @@ export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
  * A public room's code is short, to read aloud; anyone can find the room in
  * the list anyway. A private room's code is its only protection, so it is
  * longer: 24⁶, about 190 million codes, against a few wrong guesses a minute
- * (`GuessLimit`).
+ * from one connection (`GuessLimit`) and from one address (addresses.ts).
  */
 export const ROOM_CODE_LENGTHS: Readonly<Record<RoomVisibility, number>> = { public: 4, private: 6 };
 
@@ -281,6 +281,12 @@ export class RoomStore {
     if (game) this.saved.moves(code, game.moves);
   }
 
+  private checkSpace(): void {
+    if (this.rooms.size >= this.maxRooms) {
+      throw new RoomError("server-busy", "The server has too many rooms open right now; please try again in a while");
+    }
+  }
+
   /** Opens a room with its creator in the first seat, as its host. */
   create(name: string, maxPlayers: number, visibility: RoomVisibility): Seated {
     if (!ROOM_VISIBILITIES.includes(visibility)) {
@@ -292,9 +298,7 @@ export class RoomStore {
         `Max players must be a whole number from ${MIN_PLAYERS} to ${MAX_PLAYERS}`,
       );
     }
-    if (this.rooms.size >= this.maxRooms) {
-      throw new RoomError("server-busy", "The server has too many rooms open right now; please try again in a while");
-    }
+    this.checkSpace();
     const seat = this.newSeat(name, []);
     const room: Room = {
       code: this.freeCode(ROOM_CODE_LENGTHS[visibility]),
@@ -416,9 +420,10 @@ export class RoomStore {
    * Moves that differ end the game (`moves-differ`): nobody can tell which is
    * right. The server can't check the moves themselves (it knows no rules and
    * no longer remembers its random values), so a browser could send made-up
-   * moves here; see ROADMAP 6.5.
+   * moves here; see ROADMAP 6.5. `mayOpen` throws if this browser may not open
+   * a room now; `opened`: it did.
    */
-  restore(backup: unknown): { rejoined: Rejoined; added: Move[] } {
+  restore(backup: unknown, mayOpen: () => void = () => {}): { rejoined: Rejoined; added: Move[]; opened: boolean } {
     const { room: saved, seatId, token, game } = checkBackup(backup);
     const code = normalizeRoomCode(saved.code);
     this.checkSigned(code, seatId, token, game);
@@ -429,6 +434,9 @@ export class RoomStore {
       room = undefined;
     }
     if (!room) {
+      // A signed copy of an old game can be sent again and again: no more rooms than fit in memory.
+      this.checkSpace();
+      mayOpen();
       const restored: Room = {
         code,
         visibility: saved.visibility,
@@ -444,7 +452,7 @@ export class RoomStore {
       this.games.set(code, follow(game.start, game.moves));
       this.tokens.set(code, new Map([[seatId, token]]));
       this.save(code);
-      return { rejoined: { room: restored, seatId, token, game: this.gameSoFar(code) }, added: [] };
+      return { rejoined: { room: restored, seatId, token, game: this.gameSoFar(code) }, added: [], opened: true };
     }
 
     const kept = this.games.get(code);
@@ -472,7 +480,7 @@ export class RoomStore {
     room.away = room.away.filter((id) => id !== seatId);
     this.updateRunner(room);
     this.save(code);
-    return { rejoined: { room, seatId, token, game: this.gameSoFar(code) }, added };
+    return { rejoined: { room, seatId, token, game: this.gameSoFar(code) }, added, opened: false };
   }
 
   /**

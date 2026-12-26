@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABUSE_REFUSALS, ABUSE_WINDOW_MS, LIMITS, RateLimiter, measure } from "./limits.js";
+import { ABUSE_REFUSALS, ABUSE_WINDOW_MS, Buckets, LIMITS, RateLimiter, measure } from "./limits.js";
 
 /** A limiter on a clock the test moves. */
 function limiter() {
@@ -62,6 +62,28 @@ describe("the rate limiter", () => {
     later(ABUSE_WINDOW_MS + 1);
     expect(calm.check("chat:send", 1_000_000)).toBe("too-big");
     void wait;
+  });
+});
+
+describe("buckets", () => {
+  it("are forgotten once they are full again, so visitors who left take no memory; one in use is kept", () => {
+    let now = 0;
+    const buckets = new Buckets(() => now);
+    const rate = { burst: 2, perSecond: 1 };
+    for (let i = 0; i < 900; i++) buckets.take(`visitor ${i}`, rate);
+    now = 5_000;
+    buckets.take("busy", rate);
+    buckets.take("busy", rate);
+    for (let i = 900; i < 999; i++) buckets.take(`visitor ${i}`, rate);
+    expect(buckets.size).toBe(100);
+    expect(buckets.has("busy", rate)).toBe(false);
+  });
+
+  it("looking into one takes nothing out", () => {
+    const buckets = new Buckets(() => 0);
+    const rate = { burst: 1, perSecond: 1 };
+    for (let i = 0; i < 5; i++) expect(buckets.has("a", rate)).toBe(true);
+    expect([buckets.take("a", rate), buckets.has("a", rate), buckets.take("a", rate)]).toEqual([true, false, false]);
   });
 });
 

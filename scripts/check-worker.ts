@@ -16,7 +16,8 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Connection } from "../client/src/connection.js";
-import { MAX_VOICE_BYTES, OLD_VERSION, SOCKET_PATH, type ChatMessage, type GameStart, type Move } from "../shared/src/index.js";
+import { WRONG_CODES } from "../server/src/addresses.js";
+import { MAX_VOICE_BYTES, OLD_VERSION, SOCKET_PATH, WELCOME, type ChatMessage, type GameStart, type Move } from "../shared/src/index.js";
 import { buildGame, forgetSaved, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { gameVersion } from "./gameVersion.js";
 
@@ -156,6 +157,23 @@ async function main(): Promise<void> {
     game = await startGame(root, scratch, PORT, vars);
     await waitFor("the connections to return by themselves", async () => [ana, ben, cy].every((one) => one.connected));
   };
+
+  // Each try on a new connection, saying it comes from somewhere else: what counts is CF-Connecting-IP. Not claimed
+  // here, as only this computer's runtime would believe it: Cloudflare refuses a visitor who sends it (error 1000).
+  const guess = (n: number): Promise<string> =>
+    new Promise((done, fail) => {
+      const headers = { "X-Player-Address": `198.51.100.${n}`, "X-Forwarded-For": `198.51.100.${n}` };
+      const line = new WebSocket(`ws://127.0.0.1:${PORT}${SOCKET_PATH}?version=${version}`, { headers } as never);
+      line.onerror = () => fail(new Error("A guess couldn't connect"));
+      line.onmessage = ({ data }) => {
+        if (data === WELCOME) return line.send(JSON.stringify(["room:watch", [{ code: "ZZZZZZ" }], 1]));
+        line.close();
+        done(JSON.parse(String(data))[1].error.code);
+      };
+    });
+  const guesses: string[] = [];
+  for (let n = 1; n <= WRONG_CODES.burst + 5; n++) guesses.push(await guess(n));
+  check("wrong room codes are limited over all of an address's connections, whatever address they claim", guesses[0] === "not-found" && guesses.at(-1) === "too-many-guesses", guesses);
 
   console.log("Restarting the server…");
   await restart();

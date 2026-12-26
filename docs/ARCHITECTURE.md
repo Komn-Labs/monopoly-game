@@ -515,6 +515,10 @@ gets a `Line` for each connection and doesn't know what carries it: Cloudflare's
 WebSockets when live (`server/src/worker.ts`), memory in the tests
 (`server/src/testing/lines.ts`).
 
+**Limits** count two ways. Each connection has its own (`server/src/limits.ts`), which reconnecting renews;
+wrong room codes and open rooms count for an internet address over all its connections
+(`server/src/addresses.ts`), which it doesn't.
+
 **Rooms are saved** (9.7). `RoomStore` works from memory; each method that changes a
 room saves it through `SavedRooms` (`server/src/saving.ts`) before it returns, so
 before anyone hears of it. Storage holds named texts: `room/CODE` (the room, its

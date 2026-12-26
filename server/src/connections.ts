@@ -31,6 +31,7 @@ import {
   type ReportReason,
   type ReplyTo,
 } from "@game/shared";
+import { Addresses } from "./addresses.js";
 import { Calls, checkSignal } from "./calls.js";
 import { TurnClock, type ClockTimes } from "./clock.js";
 import type { GameSocket, Hub } from "./hub.js";
@@ -123,6 +124,8 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
   /** Each started game's turn clock, and the timer for its next move. */
   const clocks = new Map<string, { clock: TurnClock; timer?: Timer }>();
 
+  /** The limits a new connection doesn't reset. */
+  const addresses = new Addresses();
   const calls = new Calls();
   const callChanged = (code: string) => hub.to(code).emit("call:members", calls.members(code));
   /** Out of the live chat: they left it or the room, or their connection is lost. */
@@ -232,6 +235,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     stopTimer(fillTimers, code);
     stopClock(code);
     calls.close(code);
+    addresses.closed(code);
   };
 
   /** A player gives up their seat (or it is given up for them); the last one out closes the room. */
@@ -388,7 +392,9 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         ) {
           throw badMessage("Creating a room needs a name, a number of players, and public or private");
         }
+        addresses.mayOpen(socket.source);
         const { room, seat: created, token } = store.create(request.name, request.maxPlayers, request.visibility as never);
+        addresses.opened(socket.source, room.code);
         sitDown(room.code, created.id);
         scheduleFill(room.code);
         return { room, seatId: created.id, token };
@@ -402,7 +408,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
           throw badMessage("Joining a room needs its code and a name");
         }
         const { code, name } = request;
-        const { room, seat: joined, token } = guesses.check(() => store.join(code, name));
+        const { room, seat: joined, token } = guesses.check(() => addresses.guess(socket.source, () => store.join(code, name)));
         sitDown(room.code, joined.id);
         // The others hear about the new player; the player gets the room in the reply.
         socket.to(room.code).emit("room:updated", room);
@@ -419,7 +425,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         }
         const { code, token } = request;
         const moves = typeof request.moves === "number" ? request.moves : 0;
-        const rejoined = guesses.check(() => store.rejoin(code, token, moves));
+        const rejoined = guesses.check(() => addresses.comeBack(socket.source, () => store.rejoin(code, token, moves)));
         sitDown(rejoined.room.code, rejoined.seatId);
         socket.to(rejoined.room.code).emit("room:updated", rejoined.room);
         scheduleFill(rejoined.room.code);
@@ -433,7 +439,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         notSeated();
         let restored;
         try {
-          restored = store.restore(request);
+          restored = store.restore(request, () => addresses.mayOpen(socket.source));
         } catch (error) {
           if (error instanceof RoomError && error.reason === "moves-differ") {
             const code = (request as { room: { code: string } }).room.code.trim().toUpperCase();
@@ -442,8 +448,9 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
           }
           throw error;
         }
-        const { rejoined, added } = restored;
+        const { rejoined, added, opened } = restored;
         const { code } = rejoined.room;
+        if (opened) addresses.opened(socket.source, code);
         // The others back before this browser missed these moves: they get them in order.
         for (const move of added) hub.to(code).emit("game:move", move);
         sitDown(code, rejoined.seatId);
@@ -560,7 +567,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         notSeated();
         if (!isRecord(request) || typeof request.code !== "string") throw badMessage("Watching a room needs its code");
         const { code } = request;
-        const watching = guesses.check(() => store.watch(code));
+        const watching = guesses.check(() => addresses.guess(socket.source, () => store.watch(code)));
         const room = watching.room.code;
         socket.data.watching = room;
         socket.join(room);
