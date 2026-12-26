@@ -1,8 +1,8 @@
 /**
  * Rooms: players gather in a room before (and while) they play online.
  * Once the host starts the game, the room puts the players' moves in order
- * and gives each a fresh random value; it never runs the rules (SPEC.md
- * Part 2, C): every browser does, with `applyMove`.
+ * and gives each a fresh random value. A move the engine refuses isn't taken
+ * (SPEC.md Part 2, C); every browser applies the others itself, with `applyMove`.
  *
  * A room is public (in the room list) or private (found only by its code),
  * and anyone who can find it can watch it (SPEC.md Part 2, C2).
@@ -158,8 +158,8 @@ function follow(start: GameStart, moves: readonly Move[]): Game {
  * refused in their lists: these keep their number and change nothing.
  */
 function followMove(game: Game, move: Move): void {
-  game.moves.push(move);
   const result = applyMove(game.state, move);
+  game.moves.push(move);
   if (result.ok) game.state = result.state;
 }
 
@@ -415,9 +415,8 @@ export class RoomStore {
    * some the room lacks (the first one back may have missed them): the room
    * takes the longer list, and `added` are the moves to send to the others.
    * Moves that differ end the game (`moves-differ`): nobody can tell which is
-   * right. The server can't check the moves themselves (it knows no rules and
-   * no longer remembers its random values), so a browser could send made-up
-   * moves here; see ROADMAP 6.5.
+   * right. The server can't tell by the moves themselves that they are the
+   * game's (it no longer remembers its random values): their signatures prove it (signing.ts).
    */
   restore(backup: unknown): { rejoined: Rejoined; added: Move[] } {
     const { room: saved, seatId, token, game } = checkBackup(backup);
@@ -468,7 +467,10 @@ export class RoomStore {
       }
     }
     const added = game.moves.slice(kept.moves.length);
-    for (const move of added) followMove(kept, move);
+    // All or none: a move the engine fails on must not leave half of them behind.
+    const longer: Game = { ...kept, moves: [...kept.moves] };
+    for (const move of added) followMove(longer, move);
+    this.games.set(code, longer);
     tokens.set(seatId, token);
     room.away = room.away.filter((id) => id !== seatId);
     this.updateRunner(room);

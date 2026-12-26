@@ -580,9 +580,9 @@ describe("coming back during a game", () => {
 });
 
 /** A game between these players on a server with a short turn clock (in ms). */
-async function timedGame(names: string[], clockTimes: Partial<ClockTimes>): Promise<Browser[]> {
+async function timedGame(names: string[], clockTimes: Partial<ClockTimes>, options: ConnectionOptions = {}): Promise<Browser[]> {
   server.stop();
-  await startServer(undefined, { clockTimes: { auctionMs: AUCTION_CLOSE_MS, ...clockTimes } });
+  await startServer(undefined, { ...options, clockTimes: { auctionMs: AUCTION_CLOSE_MS, ...clockTimes } });
   const browsers = await room(...names);
   await startGame(browsers);
   return browsers;
@@ -757,16 +757,20 @@ describe("leaving and the turn clock", () => {
 
   it("if the server's own move ever fails, it is tried again later, not at once for ever", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    const browsers = await timedGame(["Ana", "Ben"], { idleMs: 60, kickAfterMs: 5000 });
+    const browsers = await timedGame(["Ana", "Ben"], { idleMs: 60, kickAfterMs: 5000 }, { clockRetryMs: 300 });
     const failing = vi.spyOn(store, "serverMove").mockImplementation(() => {
       throw new Error("the clock and the rules disagree");
     });
     await until(() => failing.mock.calls.length > 0, "the server to try");
-    await new Promise((r) => setTimeout(r, 200));
-    expect(failing).toHaveBeenCalledTimes(1);
-    expect(logged).toHaveBeenCalledTimes(1);
+    const tried = Date.now();
+    await until(() => failing.mock.calls.length > 1, "the second try");
+    expect(Date.now() - tried).toBeGreaterThan(200);
+    expect(logged).toHaveBeenCalledTimes(failing.mock.calls.length);
     expect(browsers[1]!.moves).toEqual([]);
+    // Once it works, the game goes on.
     vi.restoreAllMocks();
+    await until(() => browsers[1]!.moves.length > 0, "the server's move");
+    expect(browsers[1]!.moves[0]).toMatchObject({ seq: 1, playerId: SERVER_ID });
   });
 
   it("closes an auction when its time runs out, as the server", async () => {

@@ -53,6 +53,7 @@ export interface ConnectionOptions {
   emptyRoomMs?: number;
   /** The turn clock's times (tests shorten them). */
   clockTimes?: Partial<ClockTimes>;
+  clockRetryMs?: number;
   /**
    * A public room fills itself with bots (12.7): the first after a wait in the
    * `first` window with nobody joining, then one every `gap`, until it is full
@@ -186,7 +187,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
       // The clock and the rules should always agree. If they don't, not again at once, and again, for ever.
       console.error(`The server's own move in room ${code} failed:`, error);
       const held = clocks.get(code);
-      if (held) held.timer = setTimeout(() => clockRanOut(code), CLOCK_RETRY_MS);
+      if (held) held.timer = setTimeout(() => clockRanOut(code), options.clockRetryMs ?? CLOCK_RETRY_MS);
     }
   };
 

@@ -104,6 +104,8 @@ describe("a whole online game with bots", () => {
       if (!reply.ok && reply.error.code === "against-rules" && action.type === "bid") return until(() => ana.state!.turn.stage.type !== "auction", "the auction's end to reach Ana");
       // The people here offer and counter at random, sometimes what nobody has: the game checker skips those too. A bot never may.
       if (!reply.ok && reply.error.code === "against-rules" && (action.type === "offerTrade" || action.type === "counterTrade") && !as) return;
+      // An answer to an offer that the auction's end made impossible is late too.
+      if (!reply.ok && reply.error.code === "against-rules" && "offerId" in action) return until(() => !ana.state!.offers.some((offer) => offer.id === action.offerId), "the offer's end to reach Ana");
       if (!reply.ok) throw new Error(`${JSON.stringify(action)} was refused by the server: ${reply.error.message}`);
       await until(() => ana.seq >= reply.seq && ben.seq >= reply.seq, `move ${reply.seq} to reach both`);
     };
