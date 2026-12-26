@@ -136,7 +136,6 @@ export class SavedRooms {
         const moves = (parts.get(code) ?? []).flatMap((part) => JSON.parse(part) as Move[]);
         found.push({ code, saved: JSON.parse(room), chat: chat === undefined ? null : JSON.parse(chat), moves });
         this.held.get(code)!.moves = moves.length;
-        this.held.get(code)!.began = Boolean(found.at(-1)!.saved?.start);
       } catch (error) {
         console.error(`The saved room ${code} can't be read, so it is deleted:`, error);
         this.forget(code);

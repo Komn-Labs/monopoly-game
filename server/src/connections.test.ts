@@ -534,8 +534,8 @@ describe("limits that a new connection doesn't reset", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const signer = new Signer("a-long-secret-key-for-tests");
     server.stop();
-    // Only the lobby with Ana is saved.
-    await startServer(undefined, {}, { signer, saved: new SavedRooms(storage, undefined, undefined, { room: 1, address: 1_000 }) });
+    // Only the lobby with Ana and Ben is saved.
+    await startServer(undefined, {}, { signer, saved: new SavedRooms(storage, undefined, undefined, { room: 2, address: 1_000 }) });
     const browsers = await room("Ana", "Ben", "Cy");
     const [ana, , cy] = browsers;
     await startGame(browsers);
@@ -560,9 +560,8 @@ describe("limits that a new connection doesn't reset", () => {
     // A dropped connection is what a page comes back from by itself; "closed" would cost her the seat.
     await until(() => dropped.mock.calls.length > 0 && first.socket.connected, "Ana's connection to be back");
     expect(told).not.toHaveBeenCalled();
-    const asks = { code, seatId: ana!.seatId, token: ana!.token, moves: 0 };
-    expect(await first.socket.emitWithAck("room:rejoin", asks)).toMatchObject({ ok: false, error: { code: "not-in-room" } });
-    expect(await first.socket.emitWithAck("room:restore", backupOf(ana!))).toMatchObject({ ok: true, seatId: ana!.seatId });
+    const reply = await first.socket.emitWithAck("room:rejoin", { code, seatId: ana!.seatId, token: ana!.token, moves: 0 });
+    expect(reply).toMatchObject({ ok: true, seatId: ana!.seatId, game: { moves: [] } });
     expect((await zed.socket.emitWithAck("room:watch", { code })).ok).toBe(true);
     await new Promise((done) => setTimeout(done, 200));
     expect(store.get(code)!.seats.map((seat) => seat.name)).toEqual(["Ana", "Ben", "Cy"]);

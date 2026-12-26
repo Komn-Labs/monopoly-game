@@ -440,14 +440,21 @@ describe("each room's share of the day's rows", () => {
     });
 
     it("the moves only once how the game began is there: without it they would be no use", () => {
-      const store = start({ maxSize: 1_500 });
-      const ana = store.create("Ana", 4, "private");
+      const lobby = (store: RoomStore) => {
+        const ana = store.create("Ana", 4, "private");
+        store.join(ana.room.code, "Ben");
+        return ana;
+      };
+      const size = () => [...storage.texts.values()].reduce((all, text) => all + text.length, 0);
+      lobby(start());
+      // Space for a move, but not for how the game began.
+      const store = start({ maxSize: 2 * size() + 300 });
+      const ana = lobby(store);
       const { code } = ana.room;
-      store.join(code, "Ben");
-      for (let i = 0; storage.texts.get(`chat/${code}`)?.includes(`line ${i - 1}`) ?? true; i++) store.chat(code, ana.seat.id, `line ${i}`);
       store.start(code, ana.seat.id);
       store.move(code, ana.seat.id, ROLL);
-      expect(rooms()).toEqual([`chat/${code}`, `room/${code}`]);
+      expect(JSON.stringify(store.game(code)!.moves).length).toBeLessThan(200);
+      expect(rooms().filter((key) => key.includes(code))).toEqual([`room/${code}`]);
       expect(start().get(code)).toMatchObject({ started: false });
       expect(problems).not.toHaveBeenCalled();
     });
