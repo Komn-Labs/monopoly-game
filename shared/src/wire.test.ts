@@ -78,6 +78,12 @@ describe("messages on the wire", () => {
     expect(Object.getPrototypeOf(args[0])).toBe(Object.prototype);
   });
 
+  it("a recording can't take the place of what every object has", () => {
+    const { args } = decodeFrame('["chat:voice",[{"__proto__":{"$bin":"AAEC"}}],1]') as unknown as { args: [object] };
+    expect(Object.getPrototypeOf(args[0])).toBe(Object.prototype);
+    expect(Object.getOwnPropertyDescriptor(args[0], "__proto__")!.value).toEqual(new Uint8Array([0, 1, 2]).buffer);
+  });
+
   it("a made-up recording of many small things takes no longer to read than other text", () => {
     const frame = (event: string) => `["${event}",[[${"{},".repeat(89_000)}{}]],1]`;
     const timeOf = (text: string) => {
