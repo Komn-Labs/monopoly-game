@@ -1,4 +1,17 @@
 # Cloudflare reads this file (docs/ARCHITECTURE.md, "Pictures before the game").
+# What the browser may do with the page and every file (SPEC.md Part 2, D; issue #243). The Worker's own
+# answers don't get these: server/src/worker.ts has theirs. The page may load only what comes from here;
+# a new kind of source must be added, or the browser refuses it (the browser checks then fail).
+# - `data:` is a small picture that the build puts inside a file, `blob:` a voice message.
+# - The live connection by name too: Safari before 15.4 doesn't count it as 'self'.
+# - Styles may be written in the page (index.html has its loader's), scripts may not.
+# - No other site can show the game in a frame, or sees a room's code in the address its visitor came from.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; connect-src 'self' wss://spinit.komnlabs.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
 # Everything in /assets/ has its content's hash in its name, so a changed file is a
 # new address: the browser may keep each one for a year without asking again.
 /assets/*
