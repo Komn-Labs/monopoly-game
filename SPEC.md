@@ -219,8 +219,14 @@ How the code works inside is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 (Changed 10 December, step 6.6, decided by the owner: the server **follows**
 each game, applying every move to its own copy, only to know whom the game
-waits for, for the turn clock, and when an auction runs out. It never refuses
-or changes a move because of it.)
+waits for, for the turn clock, and when an auction runs out.)
+
+(Changed again 26 December, issue #243: a move the **engine** refuses on that copy
+is answered to its sender, and isn't put in the list. Until then everyone was sent
+it and refused it themselves, so one player could fill a game's list, and its saved
+space, with moves that did nothing. The server still has no rules of its own: it
+runs the same engine, in the same version, on the same moves, so it refuses exactly
+what every browser would.)
 
 1. A player's browser sends a move to the server.
 2. The server adds who sent it (from the connection, not from the message), a
@@ -228,7 +234,7 @@ or changes a move because of it.)
 3. The server sends it to everyone in the room, including the sender.
 4. Every browser applies the moves in order with `applyAction`. The same moves
    and random values give the same game everywhere. A move that breaks a rule
-   is rejected by every browser, so it changes nothing.
+   never gets that far: the engine refuses it on the server's copy.
 
 One-screen play stays, running in one browser as today.
 
@@ -551,8 +557,9 @@ one file, `worker.ts`; the hub, the rooms and the clock are plain TypeScript.
 - **What the browser may do** (issue #243): the page loads only what comes from our own
   address, and no other site can show it in a frame. The rules are in
   `client/public/_headers` for the page and its files, and in `worker.ts` for the Worker's
-  own answers. A new source (a font, a statistics script) must be added there first: until
-  then the browser refuses it, and the browser checks fail.
+  own answers. A new source (a font, a statistics script) must be added there first, and in
+  `scripts/check-worker.ts`, which compares them: until then the browser refuses it. The
+  browser checks notice what they use, but they play no voice message: try one by hand.
 - **Other websites** can't use it: the Worker refuses a connection from another
   site's page. That is not a lock, as a program can say it is anyone; the
   server's own checks (6.9) keep games safe.

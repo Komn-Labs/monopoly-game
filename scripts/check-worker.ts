@@ -98,7 +98,12 @@ async function main(): Promise<void> {
     const missing = await fetch(`${site}/assets/from-an-older-build.webp`, { headers });
     check("a missing one is not found, and not kept", missing.status === 404 && missing.headers.get("Cache-Control") === "no-store", [missing.status, missing.headers.get("Cache-Control")]);
   }
-  // The page and its files get these from client/public/_headers, the other answers from the Worker.
+  // The page and its files get these from client/public/_headers, the other answers from the Worker. Written out
+  // here too, so that no rule is loosened, or lost, by a change that meant something else.
+  const PAGE_POLICY = [
+    "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'", "media-src 'self' blob:",
+    "connect-src 'self' wss://spinit.komnlabs.com", "manifest-src 'self'", "worker-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+  ].join("; ");
   const answers: Array<[path: string, isPage: boolean]> = [["/", true], ["/room/KXBWQZ", true], [`/assets/${scripts[0]}`, true], ["/favicon.svg", true], ["/health", false], ["/assets/from-an-older-build.webp", false], [SOCKET_PATH, false]];
   for (const [path, isPage] of answers) {
     const { headers } = await fetch(`${site}${path}`, { headers: AS_A_BROWSER });
@@ -106,7 +111,7 @@ async function main(): Promise<void> {
     const missing = [
       /(^|; )default-src 'none'(;|$)/.test(policy) || "nothing allowed by default",
       /(^|; )frame-ancestors 'none'(;|$)/.test(policy) || "no frames",
-      !isPage || /(^|; )script-src 'self'(;|$)/.test(policy) || "scripts only from here",
+      !isPage || policy === PAGE_POLICY || `the page's rules, but: ${policy}`,
       headers.get("X-Frame-Options") === "DENY" || "X-Frame-Options",
       headers.get("X-Content-Type-Options") === "nosniff" || "X-Content-Type-Options",
       headers.get("Referrer-Policy") === "same-origin" || "Referrer-Policy",
