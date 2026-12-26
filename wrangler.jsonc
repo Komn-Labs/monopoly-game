@@ -25,5 +25,9 @@
   },
   // The free plan has only the SQLite kind (the open rooms are saved in it).
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameServerObject"] }],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Without these secrets a deploy fails, and the version before stays live: a server with no key
+  // doesn't start (server/src/signing.ts). The others the Worker can do without (worker.ts, `Env`).
+  // On your own computer wrangler then reads only these from .dev.vars: give the others with `--var NAME:value`.
+  "secrets": { "required": ["MOVE_KEY"] }
 }

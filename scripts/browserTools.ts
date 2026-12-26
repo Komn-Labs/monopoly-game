@@ -79,11 +79,11 @@ export async function startGame(root: string, folder: string, port: number, vars
   const args = [
     "wrangler", "dev", join(folder, "server", "worker.js"), "--config", join(root, "wrangler.jsonc"), "--assets", join(folder, "page"),
     "--ip", "127.0.0.1", "--port", String(port), "--inspector-port", String(port + 1000), "--persist-to", stateFolder(folder),
-    "--var", "MOVE_KEY:only-for-the-checks-on-this-computer",
-    ...Object.entries(vars).flatMap(([name, value]) => ["--var", `${name}:${value}`]),
+    ...Object.entries({ MOVE_KEY: "only-for-the-checks-on-this-computer", ...vars }).flatMap(([name, value]) => ["--var", `${name}:${value}`]),
   ];
   const game = start("npx", args, root, { CI: "1", WRANGLER_SEND_METRICS: "false" });
-  await waitFor("the game", reachable(`http://127.0.0.1:${port}/health`));
+  // Any answer will do: a server that refuses to run says so here too.
+  await waitFor("the game", async () => (await fetch(`http://127.0.0.1:${port}/health`)).status > 0);
   return game;
 }
 
@@ -164,6 +164,9 @@ export const PLAY_STEP = `(() => {
   const usable = (b) => b && !b.disabled && b.getAttribute("aria-disabled") !== "true" && b.offsetParent !== null;
   const click = (b, what) => { b.click(); return what; };
   const text = (el) => (el.textContent || "").replace(/\\s+/g, " ").trim();
+  // "While you were away" is read and closed first: nothing goes on under it (13.4).
+  const read = document.querySelector(".away__go");
+  if (usable(read)) return click(read, "sheet: " + text(read));
   // On a computer player's turn the screen shows no buttons for it (its offers and the auction aside).
   const turnCard = document.querySelector(".player--current, .phone-player--current");
   if (turnCard && turnCard.querySelector(".bot-mark") && !document.querySelector(".dialog-backdrop")) {

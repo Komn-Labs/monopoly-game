@@ -16,6 +16,7 @@
  * Anything else is the home page. No router library: a few pages need none.
  */
 import { useEffect, useState } from "react";
+import { whenBackSettled } from "./game/useBackToClose.js";
 
 export type Route = { page: "home" } | { page: "local" } | { page: "room"; code: string } | { page: "privacy" } | { page: "terms" };
 
@@ -54,11 +55,15 @@ export function parseRoute(pathname: string, search: string): Route {
  * entry instead of adding one: used when the address only follows the seat.
  */
 export function goTo(path: string, { replace = false }: { replace?: boolean } = {}): void {
-  if (path === window.location.pathname + window.location.search) return;
-  if (replace) window.history.replaceState(null, "", path);
-  else window.history.pushState(null, "", path);
-  // `pushState` and `replaceState` say nothing to the page: tell `useRoute`.
-  window.dispatchEvent(new PopStateEvent("popstate"));
+  // A window that has just closed may still be taking its entry out of the history: this comes after it.
+  whenBackSettled(() => {
+    if (path === window.location.pathname + window.location.search) return;
+    // Keeps what the entry holds: a window open on it (game/backStack.ts) still finds its entry.
+    if (replace) window.history.replaceState(window.history.state, "", path);
+    else window.history.pushState(null, "", path);
+    // `pushState` and `replaceState` say nothing to the page: tell `useRoute`.
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
 }
 
 /**

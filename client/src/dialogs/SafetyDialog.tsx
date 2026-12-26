@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { REPORT_MESSAGES, REPORT_REASONS, type ChatMessage, type ReportReason } from "@game/shared";
 import type { Stranger } from "../game/blocked.js";
+import { useBackToClose } from "../game/useBackToClose.js";
 import type { ChatSafety } from "../game/gamePlaying.js";
 
 /** What the window is about: everyone, one person (from a message of theirs, if from one), or reporting them. */
@@ -27,6 +28,7 @@ export function SafetyDialog({ safety, start, onClose }: SafetyDialogProps) {
     onClose();
     opener?.focus?.();
   };
+  useBackToClose(close);
   // Heard before the sheet under this window hears it, so Escape closes only this.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

@@ -149,6 +149,14 @@ export function dieKnock(strength: number, pitch: number): SoundPart[] {
 }
 
 /**
+ * What a player is called back with while they look at another tab or app: the game waits for them. The rest of
+ * the sounds go with what is seen, and nothing is seen then.
+ */
+export function callOf(events: readonly GameEvent[], me: Viewer): SoundName | null {
+  return events.map((event) => soundOf(event, me)).filter((sound) => sound === "turn" || sound === "offer").at(-1) ?? null;
+}
+
+/**
  * The sound an event makes on the screen of `me`, or null. The dice, the steps
  * of a move and the winning tune are not here: they follow the animation
  * (`usePlayback.ts`), not the event.

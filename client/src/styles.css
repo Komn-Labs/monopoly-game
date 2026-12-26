@@ -2215,7 +2215,9 @@ button.chip:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 2vmin;
-  padding: 2vmin;
+  /* Clear of a phone's notch and the line at the bottom. */
+  padding: max(2vmin, env(safe-area-inset-top, 0px)) max(2vmin, env(safe-area-inset-right, 0px)) max(2vmin, env(safe-area-inset-bottom, 0px))
+    max(2vmin, env(safe-area-inset-left, 0px));
 }
 
 .lobby {

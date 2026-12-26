@@ -78,7 +78,15 @@ final class AppUITests: XCTestCase {
         find("Waiting for 2 players")
         picture("7 the waiting room")
         find("Invite").tap()
-        XCTAssertFalse(find("Couldn't copy", wait: 3, required: false).exists, "The invite link wasn't copied")
+        // The iPhone's own share sheet, with the link in it.
+        let sheet = app.otherElements["ActivityListView"]
+        let copy = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Copy")).firstMatch
+        let shared = waitUntil(20) { sheet.exists || copy.exists }
+        picture("8 sharing the invite link")
+        XCTAssertTrue(shared, "The share sheet didn't open")
+        let close = app.buttons["Close"].firstMatch
+        close.exists ? close.tap() : app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        XCTAssertTrue(waitUntil(10) { !sheet.exists && !copy.exists }, "The share sheet stayed open")
 
         swipeFromLeftEdge(to: 0.8)
         XCTAssertTrue(find("Waiting for 2 players").exists, "A swipe left the room")
@@ -94,17 +102,17 @@ final class AppUITests: XCTestCase {
         // A real iPhone asks first; GitHub's simulator gives the microphone without a question.
         let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if question.waitForExistence(timeout: 5) {
-            picture("8 the microphone's question")
+            picture("9 the microphone's question")
             question.buttons.element(boundBy: question.buttons.count - 1).tap()
         }
         XCTAssertTrue(find("Recording").exists, "The app doesn't record")
         sleep(2)
-        picture("9 recording a voice message")
+        picture("10 recording a voice message")
         find("Send").tap()
         XCTAssertTrue(record.waitForExistence(timeout: 10), "The recording didn't stop")
         find("Voice message (") // it went to the server and came back
         XCTAssertEqual(app.state, .runningForeground, "The app closed when it used the microphone")
-        picture("10 the voice message")
+        picture("11 the voice message")
     }
 
     // MARK: - Helpers

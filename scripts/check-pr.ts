@@ -50,6 +50,7 @@ const checks: Check[] = [
   { name: "Bot games (check:bots)", command: ["npm", "run", "-s", "check:bots", ...(quick ? ["--", "--games", "60", "--versus", "20"] : [])] },
   { name: "Browser check (a real game on the page)", command: ["npm", "run", "-s", "check:browser", "--", "--seconds", quick ? "30" : "90"] },
   { name: "Browser check on a phone", command: ["npm", "run", "-s", "check:browser", "--", "--phone", "--seconds", quick ? "20" : "60"] },
+  { name: "Browser check on a tablet", command: ["npm", "run", "-s", "check:browser", "--", "--tablet", "--seconds", quick ? "20" : "50"] },
   { name: "Browser check with bots", command: ["npm", "run", "-s", "check:browser", "--", "--bots", "--seconds", quick ? "30" : "75"] },
   { name: "Browser check with bots on a phone", command: ["npm", "run", "-s", "check:browser", "--", "--bots", "--phone", "--seconds", quick ? "30" : "60"] },
   { name: "Worker check (the built server in Cloudflare's runtime)", command: ["npm", "run", "-s", "check:worker"] },

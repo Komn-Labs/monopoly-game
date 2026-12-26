@@ -19,14 +19,17 @@ const game = createGame({
   seed: "phone",
 });
 
-/** A window as wide and high as given, as `matchMedia` sees it. */
-function windowOf(width: number, height: number) {
+/** A window as wide and high as given, worked with a finger or a mouse, as `matchMedia` sees it. */
+function windowOf(width: number, height: number, touch = true) {
   const matches = (query: string) =>
     query.split(",").some((part) => {
+      // Every condition of one part must hold, as in CSS.
       const ratio = /max-aspect-ratio:\s*(\d+)\/(\d+)/.exec(part);
       const high = /max-height:\s*(\d+)px/.exec(part);
-      if (ratio) return width / height <= Number(ratio[1]) / Number(ratio[2]);
-      return high ? height <= Number(high[1]) : false;
+      const wide = /max-width:\s*(\d+)px/.exec(part);
+      if (part.includes("pointer: fine") && touch) return false;
+      if (!ratio && !high && !wide) return false;
+      return (!ratio || width / height <= Number(ratio[1]) / Number(ratio[2])) && (!high || height <= Number(high[1])) && (!wide || width <= Number(wide[1]));
     });
   vi.stubGlobal("window", { matchMedia: (query: string) => ({ matches: matches(query), addEventListener() {}, removeEventListener() {} }) });
 }
@@ -36,18 +39,34 @@ afterEach(() => {
 });
 
 describe("the phone layout", () => {
-  it("is for a phone held upright or on its side, not for a computer or a tablet on its side", () => {
+  it("is for a phone held upright or on its side, not for a computer or a tablet, however it is held", () => {
     expect(PHONE_LAYOUT).toContain("max-aspect-ratio");
     for (const [width, height, phone] of [
       [390, 844, true],
       [844, 390, true],
-      [820, 1180, true],
+      [360, 640, true],
+      [430, 932, true],
+      [932, 430, true],
+      // Upright with the keyboard up: still a phone.
+      [390, 464, true],
+      [360, 352, true],
+      // Tablets, upright and sideways, and sideways with the keyboard up.
+      [744, 1133, false],
+      [768, 1024, false],
+      [820, 1180, false],
+      [1024, 768, false],
+      [1180, 450, false],
       [1280, 900, false],
       [1180, 820, false],
     ] as const) {
       windowOf(width, height);
       expect(phoneNow(), `${width} × ${height}`).toBe(phone);
     }
+    // A computer's window too short for the panels gets it too, as before (8.4).
+    windowOf(1280, 480, false);
+    expect(phoneNow()).toBe(true);
+    windowOf(1280, 700, false);
+    expect(phoneNow()).toBe(false);
   });
 
   it("shows a game in Model city on a phone and on a computer, the only theme there is", () => {
