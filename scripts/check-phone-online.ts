@@ -34,11 +34,12 @@ type SizeName = keyof typeof SIZES;
 const AUDIT = `(() => {
   const shown = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && r.right > 0 && r.left < innerWidth + 1; };
   const name = (el) => (el.getAttribute("aria-label") || el.textContent || el.title || el.className || el.tagName).replace(/\\s+/g, " ").trim().slice(0, 30);
-  const small = [...document.querySelectorAll("button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=tab]")]
+  // A checkbox or a radio is tapped by its label (or its row), which is what must be large.
+  const target = (el) => (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio") ? el.closest("label") ?? el : el);
+  const small = [...new Set([...document.querySelectorAll("button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=tab]")].map(target))]
     .filter(shown)
     .map((el) => [el, el.getBoundingClientRect()])
-    // A checkbox is tapped by its label, which is what must be large.
-    .filter(([el, r]) => !(el instanceof HTMLInputElement && el.type === "checkbox") && (r.width < 43.5 || r.height < 43.5))
+    .filter(([, r]) => r.width < 43.5 || r.height < 43.5)
     .map(([el, r]) => name(el) + " " + Math.round(r.width) + "×" + Math.round(r.height));
   const sideways = document.documentElement.scrollWidth > innerWidth + 1;
   return { small, sideways, width: document.documentElement.scrollWidth, screen: innerWidth };
@@ -76,6 +77,8 @@ const CARDS = `(() => ({
 export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
   const { problem, log, site } = ctx;
   const tabs: Array<{ id: string; page: Devtools }> = [];
+  /** The guest's network is cut on purpose: a browser reports each failed try to connect. */
+  let cutOff = false;
 
   async function openPhone(name: string, size: SizeName): Promise<Devtools> {
     const target = (await (await fetch(`http://127.0.0.1:${ctx.debugPort}/json/new?about:blank`, { method: "PUT" })).json()) as { id: string; webSocketDebuggerUrl: string };
@@ -84,6 +87,7 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     page.listeners.push((method, params) => {
       if (method === "Runtime.exceptionThrown") problem(`${name}: script error: ${params.exceptionDetails.exception?.description ?? params.exceptionDetails.text}`);
       if (method === "Runtime.consoleAPICalled" && params.type === "error") problem(`${name}: console error: ${params.args.map((a: any) => a.value ?? a.description ?? "").join(" ").slice(0, 300)}`);
+      if (cutOff && method === "Log.entryAdded" && String(params.entry.text).includes("WebSocket connection to")) return;
       if (method === "Log.entryAdded" && params.entry.level === "error") problem(`${name}: browser error: ${params.entry.text} ${params.entry.url ?? ""}`);
     });
     await Promise.all(["Runtime", "Log", "Page"].map((domain) => page.send(`${domain}.enable`)));
@@ -129,6 +133,14 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     const code = (await host.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
     await sleep(800);
     await auditSizes(host, "The host's waiting room", "phone");
+    // The rows that open sheets: each sheet is audited too, at every size.
+    for (const [row, sheet] of [["Board theme", "board theme"], ["House rules", "house rules"], ["Room chat", "room chat"]] as const) {
+      await host.evaluate(`[...document.querySelectorAll(".room__row")].find((el) => el.textContent.includes(${JSON.stringify(row)}))?.click()`);
+      await waitFor(`the ${sheet} sheet`, () => host.evaluate<boolean>(`!!document.querySelector(".sheet")`));
+      await auditSizes(host, `The ${sheet} sheet (host)`, "phone");
+      await host.evaluate(`document.querySelector(".sheet__close").click()`);
+      await waitFor(`the ${sheet} sheet to close`, async () => !(await host.evaluate<boolean>(`!!document.querySelector(".sheet")`)));
+    }
     for (const size of Object.keys(SIZES) as SizeName[]) {
       await resize(host, size);
       await sleep(400);
@@ -177,6 +189,39 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     await sleep(800);
     await auditSizes(guest, "The guest's waiting room", "small phone");
     log(`  online on phones: room ${code}, a guest joined by the invite link`);
+
+    // ---- Watching, and a player's connection lost, as the phones show them (before the game starts) ----
+    const watcher = await openPhone("Phone watcher", "phone");
+    await watcher.send("Page.navigate", { url: `${site}/room/${code}` });
+    await waitFor("the invite page for the watcher", () => watcher.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite .front__note .text-button")`));
+    await watcher.evaluate(`document.querySelector(".home__dialog--invite .front__note .text-button").click()`);
+    await waitFor("the watcher in the room", () => watcher.evaluate<boolean>(`!!document.querySelector(".room__waiting, .room__watching")`));
+    await sleep(600);
+    await auditSizes(watcher, "Watching the waiting room", "phone");
+    if (!(await watcher.evaluate<boolean>(`/watching/i.test(document.querySelector(".room__waiting, .room__watching")?.textContent ?? "")`))) problem("A watcher's waiting room doesn't say they are watching");
+    // The guest's connection goes: the host's phone shows that seat as lost, wrapped inside its own seat.
+    cutOff = true;
+    await guest.send("Network.enable");
+    await guest.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await guest.evaluate(`dispatchEvent(new Event("offline"))`);
+    await waitFor("the guest's banner", () => guest.evaluate<boolean>(`!!document.querySelector(".room .banner")`), 15_000);
+    for (const size of Object.keys(SIZES) as SizeName[]) {
+      await resize(guest, size);
+      await sleep(400);
+      const fits = await guest.evaluate<boolean>(`(() => { const b = document.querySelector(".room .banner").getBoundingClientRect(); return b.right <= innerWidth + 0.5 && b.left >= -0.5; })()`);
+      const covers = await guest.evaluate<boolean>(`(() => { const b = document.querySelector(".room .banner").getBoundingClientRect(); return [...document.querySelectorAll(".room__top button")].some((el) => { const r = el.getBoundingClientRect(); return b.top < r.bottom - 1 && b.bottom > r.top + 1 && b.left < r.right && b.right > r.left; }); })()`);
+      if (covers) problem(`"Connection lost" covers a button of the top bar on the guest's phone (${size})`);
+      if (!fits) problem(`"Connection lost" is wider than the screen on the guest's phone (${size})`);
+    }
+    await resize(guest, "small phone");
+    await waitFor("the host to see the guest's seat as lost", () => host.evaluate<boolean>(`!!document.querySelector(".stage__seat--away")`), 40_000);
+    await auditSizes(host, "The host's waiting room with a seat's connection lost", "phone");
+    const overflowing = await host.evaluate<boolean>(`(() => { const seat = document.querySelector(".stage__seat--away"); const note = seat.querySelector(".stage__note").getBoundingClientRect(); const box = seat.getBoundingClientRect(); return note.left < box.left - 1 || note.right > box.right + 1; })()`);
+    if (overflowing) problem("A seat's \"Connection lost\" runs outside its own seat on the host's phone");
+    await guest.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await guest.evaluate(`dispatchEvent(new Event("online"))`);
+    await waitFor("the guest back", () => host.evaluate<boolean>(`!document.querySelector(".stage__seat--away")`), 40_000);
+    cutOff = false;
     for (const page of [host, guest]) await tapSomewhere(page);
 
     // ---- The host starts; both phones play ----

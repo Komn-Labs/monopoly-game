@@ -1507,6 +1507,21 @@ button.room__row > .room-icon {
   transform: none;
 }
 
+/* The sheets that open from the rows (house rules, theme): every control at least 44 px (13.1). */
+.room--phone .rules__row {
+  min-height: 52px;
+  max-height: none;
+}
+
+.room--phone .stepper {
+  height: 46px;
+  border-radius: 23px;
+}
+
+.room--phone .stepper button {
+  width: 44px;
+}
+
 /* A pressed look at once, as a hover can't be seen on a finger. */
 .room--phone :is(.invite__copy, .room__leave, .stage__add-bot, .stage__remove, .room__row, .room__start:enabled):active {
   transform: scale(0.97);
