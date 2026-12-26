@@ -38,6 +38,10 @@ function browser(first: unknown = null) {
       timers.splice(0).forEach((run) => run());
       waiting.splice(0).forEach((run) => run());
     },
+    /** The moment passes, but the browser hasn't answered yet. */
+    runTimers: () => timers.splice(0).forEach((run) => run()),
+    /** The browser took out the top entry instead of the one it was asked to (it was pushed too soon). */
+    loseTop: () => void entries.splice(at--, 1),
     depth: () => at,
   };
 }
@@ -154,5 +158,33 @@ describe("BackStack", () => {
     expect(closed).toBe(1);
     expect(entry).toBeDefined();
     startedAt = 1000;
+  });
+
+  it("a window that opens while the browser is still going back past another gets its entry again", () => {
+    const b = browser();
+    const closed: string[] = [];
+    const sheet = b.stack.enter(() => closed.push("sheet"));
+    b.stack.leave(sheet);
+    b.runTimers(); // the browser is told to go back, and hasn't said so yet...
+    b.stack.enter(() => closed.push("offer")); // ...when an offer pops up
+    b.loseTop(); // the entry that goes is the offer's
+    b.settle();
+    b.pressBack();
+    expect(closed).toEqual(["offer"]);
+    expect(b.depth()).toBe(0);
+  });
+
+  it("an address changes only once a closed window's entry is out of the history", () => {
+    const b = browser();
+    const changes: number[] = [];
+    b.stack.whenSettled(() => changes.push(b.depth()));
+    expect(changes).toEqual([0]); // nothing to wait for
+    const sheet = b.stack.enter(() => {});
+    b.stack.leave(sheet);
+    b.stack.whenSettled(() => changes.push(b.depth()));
+    b.runTimers();
+    expect(changes).toEqual([0]);
+    b.settle();
+    expect(changes).toEqual([0, 0]);
   });
 });

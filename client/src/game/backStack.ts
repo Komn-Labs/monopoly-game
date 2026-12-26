@@ -36,6 +36,8 @@ export class BackStack {
   private lastId: number;
   /** `back()` calls made by this class whose `popstate` is still to come: they close nothing. */
   private ours = 0;
+  /** What waits for the history to be still (`whenSettled`). */
+  private waiting: Array<() => void> = [];
 
   constructor(
     private readonly history: HistoryLike,
@@ -74,14 +76,31 @@ export class BackStack {
       entry.leaving = undefined;
       entry.dead = true;
       this.skipDead();
+      this.settled();
     });
+  }
+
+  /**
+   * Runs `change`, a change of the page's address, once no entry of ours is on its way out: at once, or a moment
+   * later. The browser goes back in its own time, and an address set before it has would be left behind.
+   */
+  whenSettled(change: () => void): void {
+    this.waiting.push(change);
+    this.settled();
+  }
+
+  private settled(): void {
+    if (this.ours > 0 || this.open.some((entry) => entry.leaving !== undefined)) return;
+    this.waiting.splice(0).forEach((change) => change());
   }
 
   /** The browser's `popstate`: Back (or forward) moved through the history. */
   popped(): void {
     if (this.ours > 0) {
       this.ours--;
+      if (this.ours === 0) this.putBack();
       this.skipDead();
+      this.settled();
       return;
     }
     // Back removed the entries above the one the browser is at now: close those windows, top first.
@@ -93,6 +112,15 @@ export class BackStack {
       if (!entry.dead) entry.close();
     }
     this.skipDead();
+    this.settled();
+  }
+
+  /** A window that opened while the browser was still going back lost its entry to that: it gets it again. */
+  private putBack(): void {
+    const now = idOf(this.history.state) ?? 0;
+    const lost = this.open.filter((entry) => entry.id > now);
+    this.open = this.open.filter((entry) => entry.id <= now || !entry.dead);
+    for (const entry of lost) if (!entry.dead) this.history.pushState({ [KEY]: entry.id }, "");
   }
 
   /** The browser is at the entry of a window that is gone: one more Back, past it. */

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useBackToClose } from "../game/useBackToClose.js";
 import { MIN_AGE } from "../game/terms.js";
 import { LEGAL_TITLES, LegalText, type LegalTextName } from "./LegalText.js";
 
@@ -25,6 +26,8 @@ export function TermsDialog({ onAnswer, reading: first }: TermsDialogProps) {
     onAnswer(accepted);
     opener?.focus?.();
   };
+  useBackToClose(() => answer(false));
+  useBackToClose(() => setReading(null), reading !== null);
   // Escape goes one step back: from a text to the question, from the question to the page.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

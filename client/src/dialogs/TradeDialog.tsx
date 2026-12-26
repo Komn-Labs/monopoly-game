@@ -89,7 +89,7 @@ export function TradeDialog({
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  useBackToClose(close, escapeCloses);
+  useBackToClose(close);
   const look = useLook();
   // On a phone the two sides are two tabs (13.2).
   const phone = usePhoneLayout();

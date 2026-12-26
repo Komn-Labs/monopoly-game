@@ -250,9 +250,32 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
         await needs(page, "Properties", ".phone-bar button", "Properties");
         await back();
         if (await there(page, ".sheet")) problem("After a reload the first Back doesn't close the next sheet (an old entry took it)");
-        log("  phone windows: Back closes the top sheet or card, and a closed one leaves nothing behind");
       } finally {
         page.close();
+      }
+      // A property's card over an offer: one Back each, and the game is still there.
+      const over = await open("offer");
+      const before = await history(over);
+      try {
+        await waitFor("the offer to pop up or be opened", async () => {
+          if (await there(over, ".deal")) return true;
+          await over.evaluate(`(document.querySelector(".sheet [class*=offer] button") ?? [...document.querySelectorAll(".phone-bar button")].find((b) => b.textContent.includes("Trade")))?.click()`);
+          await sleep(500);
+          return false;
+        }, 10_000);
+        await over.evaluate(`document.querySelector(".tile--clickable").click()`);
+        await waitFor("the card over the offer", () => there(over, ".place-card"));
+        for (const [left, gone] of [[".deal", ".place-card"], [".game--phone", ".deal"]] as const) {
+          const { entries, currentIndex } = await over.send("Page.getNavigationHistory");
+          await over.send("Page.navigateToHistoryEntry", { entryId: entries[currentIndex - 1].id });
+          await sleep(700);
+          if (await there(over, gone)) problem(`With a card over an offer, Back doesn't close ${gone}`);
+          if (!(await there(over, left))) problem(`With a card over an offer, Back closed ${gone} and took ${left} with it`);
+        }
+        if ((await history(over)) !== before) problem(`After an offer and a card closed with Back, the history is ${await history(over)}, expected ${before}`);
+        log("  phone windows: Back closes the top sheet or card, and a closed one leaves nothing behind");
+      } finally {
+        over.close();
       }
     }
   } finally {

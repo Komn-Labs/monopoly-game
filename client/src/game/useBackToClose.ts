@@ -15,8 +15,8 @@ function backStack(): BackStack {
 
 /**
  * While this window is open, the phone's Back button (or the browser's) closes it instead of leaving the
- * game. Call it in every window and sheet that has a close of its own (13.2); `enabled` false: it
- * doesn't close (the window under another that keeps Escape to itself, say).
+ * game. Call it in every window and sheet that has a close of its own (13.2). Back closes the top one, so a
+ * window under another needs nothing special. `enabled` false: there is nothing to close now.
  */
 export function useBackToClose(close: () => void, enabled = true): void {
   const closeRef = useRef(close);
@@ -31,4 +31,10 @@ export function useBackToClose(close: () => void, enabled = true): void {
       if (entry.current) back.leave(entry.current);
     };
   }, [enabled]);
+}
+
+/** Runs a change of the page's address once no closed window's entry is still on its way out of the history (route.ts). */
+export function whenBackSettled(change: () => void): void {
+  if (stack) stack.whenSettled(change);
+  else change();
 }

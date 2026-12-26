@@ -55,7 +55,7 @@ export function OfferDialog({ state, offer, me = null, busy, escapeCloses = true
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  useBackToClose(close, escapeCloses);
+  useBackToClose(close);
   const look = useLook();
   const from = getPlayer(state, offer.from);
   const to = getPlayer(state, offer.to);

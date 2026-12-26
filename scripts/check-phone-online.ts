@@ -92,6 +92,12 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     await host.evaluate(pressButton("Create a room"));
     await waitFor("the terms", () => host.evaluate<boolean>(`!!document.querySelector(".terms")`));
     await auditSizes(host, "The terms", "phone");
+    // The phone's Back closes them and stays on the page, with the name still there (13.2).
+    await host.evaluate(`history.back()`);
+    await waitFor("Back to close the terms", async () => !(await host.evaluate<boolean>(`!!document.querySelector(".terms")`)), 5000);
+    if (!(await host.evaluate<boolean>(`!!document.querySelector(".home__play")`))) problem("Back with the terms open left the home page");
+    await waitFor("Create a room again", () => host.evaluate<boolean>(pressButton("Create a room")));
+    await waitFor("the terms again", () => host.evaluate<boolean>(`!!document.querySelector(".terms")`));
     await host.evaluate(`document.querySelector(".terms__agree input").click()`);
     await waitFor("Accept and play", () => host.evaluate<boolean>(pressButton("Accept and play", ".terms")));
     await waitFor("the host's waiting room", () => host.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
