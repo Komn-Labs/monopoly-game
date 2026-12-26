@@ -144,6 +144,16 @@ Back button closes the top window or sheet. Files: `dialogs/`,
 `panels/`, `themes/city/phone.css`. Check: the browser check on a phone
 also makes and answers a trade and raises money when owing.
 
+**Done (26 December 2026):** 13.2, the windows. Everything in a window or sheet is 44 × 44 px or more
+(the Income Tax and Buy cards, the auction's bids, the card's actions, the trade windows, the sheets);
+the trade builder is two tabs; Back closes the top window or sheet; a game on a phone held sideways
+draws its board again (`justify-items: stretch` in `themes/city/phone.css`: before, it was 0 px wide).
+`scripts/check-phone-windows.ts` opens each window from a game made for it
+(`scripts/phoneScenarios.ts`) and uses them.
+Back closes windows on a computer too (the browser's Back button): the same loss of place, the same
+fix. It keeps one entry in the history per open window; a reload drops the page's old marks, and the
+address changes `goTo` makes (route.ts) keep what the entry holds and are not taken for a Back.
+
 **13.3 Home, setup, results and message pages on a phone.** (#173) The home page
 (make a room, join by code, the public room list), the setup screen for a game
 on one phone passed around, the results page (winner, places, money, the graph),

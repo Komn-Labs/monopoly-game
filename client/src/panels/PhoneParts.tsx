@@ -7,6 +7,7 @@ import type { LogEntry } from "../game/log.js";
 import type { Viewer } from "../game/viewer.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { balance } from "./playerSummary.js";
+import { useBackToClose } from "../game/useBackToClose.js";
 
 /*
  * The parts of the game screen on a phone (8.4), after the owner's pictures:
@@ -83,6 +84,8 @@ function Skyline() {
 export function Sheet({ title, onClose, children, wide = false }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ startY: number; y: number } | null>(null);
+  // The phone's Back button closes it (13.2).
+  useBackToClose(onClose);
   useEffect(() => {
     box.current?.focus();
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();

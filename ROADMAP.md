@@ -280,7 +280,7 @@ How we get from today's board demo to a finished online multiplayer game.
   **12.9** built, waiting for the
   owner's playtest of a public room that fills with bots (checks: bot games in
   `check:full`, a whole online game with bots, `check:online` with a phone).
-- 📱 **Phase 13, Mobile**: planned 22 December 2026, 1 of 11. **The main
+- 📱 **Phase 13, Mobile**: planned 22 December 2026, 2 of 11. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
   the home screen like an app and sends notifications
@@ -288,7 +288,7 @@ How we get from today's board demo to a finished online multiplayer game.
   Ravimal builds it, alongside Phase 11. Part of 13.3 is done (23 December
   2026, at the owner's request): the setup page for a game on one phone. The
   Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
-  **13.1** (join on a phone) is built. **Next: 13.2 (windows in a game on a phone).**
+  **13.1** (join on a phone) and **13.2** (windows in a game on a phone) are built. **Next: 13.3 (home, setup, results and message pages on a phone).**
 - 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
   private page at `/admin` (secret key) shows the games being played now,
   visitors per day, their countries and game stats, kept in a free Postgres
@@ -2575,7 +2575,7 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     Invite button opens the phone's share sheet where there is one (`game/shareInvite.ts`), and
     Copy stays elsewhere. `scripts/check-phone-online.ts` is the check's online part. Sideways, a
     seat's own Invite is hidden (the top bar's is one tap away): see the pull request.
-- [ ] **13.2 Windows in a game on a phone** · M (#172)
+- [x] **13.2 Windows in a game on a phone** · M (#172)
   - Build: every window fits a small phone and works with a thumb: the
     property card (a tap explains what hover explains on a computer), the
     auction, the trade builder and offer (two tabs instead of two columns),
@@ -2584,6 +2584,16 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - How: `dialogs/`, `panels/`, `themes/city/phone.css`.
   - Achieve: the phone browser check also trades and raises money when
     owing; screenshots of every window at 360 × 640, 390 × 844 and sideways.
+  - Done (26 December 2026): every button in every window and sheet is at least 44 × 44 px; the
+    trade builder's two sides are two tabs with a count each, and an offer to answer shows its sides
+    one under the other; the auction's foot is two rows of 44 px (the card is a little smaller on a
+    phone); the card's icons wear their names (Build, Sell, Mortgage); owing says "Open Properties"
+    instead of "click"; the phone's Back button closes the top sheet or card
+    (`game/backStack.ts`, `useBackToClose`) and leaves nothing behind when a window is closed
+    another way. Found on the way: a game on a phone held **sideways** was drawn with the board
+    0 px wide (`.app` centred what the grid held); fixed. `scripts/check-phone-windows.ts` is the
+    check: every window at three sizes, a trade built, sent and accepted, money raised while owing,
+    the bankruptcy question, and Back.
 - [ ] **13.3 Home, setup, results and message pages on a phone** · M (#173)
   - Build: the home page and room list, the setup screen, the results page,
     the message pages and the loading screen.

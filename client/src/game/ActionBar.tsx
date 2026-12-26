@@ -183,7 +183,7 @@ export function ActionBar({
           role={nudge > 0 ? "alert" : undefined}
           aria-live={nudge > 0 ? undefined : "polite"}
         >
-          {nextStep(state)}
+          {nextStep(state, phone)}
         </p>
       )}
     </div>
