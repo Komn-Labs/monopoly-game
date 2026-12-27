@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { GAME_NAME } from "../name.js";
 import { followLink } from "../route.js";
-import { LOOK_KEY } from "./AdminGuard.js";
+import { AdminGuard } from "./AdminGuard.js";
 import { Tips } from "./Charts.js";
 import { CountriesPage } from "./CountriesPage.js";
 import { Icon } from "./Icon.js";
@@ -46,7 +46,12 @@ export default function AdminPage({ view }: { view: string }) {
     setRefused(why);
     setKey(null);
   }, []);
-  return key === null ? <Login refused={refused} onOpen={open} /> : <Dashboard adminKey={key} page={pageOf(view)} look={look} onClose={close} />;
+  if (key === null) return <Login refused={refused} onOpen={open} />;
+  return (
+    <AdminGuard>
+      <Dashboard adminKey={key} page={pageOf(view)} look={look} onClose={close} />
+    </AdminGuard>
+  );
 }
 
 function useTitle() {
@@ -57,6 +62,7 @@ function useTitle() {
   }, []);
 }
 
+const LOOK_KEY = "boardGame.adminLook";
 interface LookChoice {
   dark: boolean;
   change: () => void;

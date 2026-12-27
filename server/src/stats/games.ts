@@ -21,6 +21,9 @@ interface Notes {
   back: number;
 }
 
+/** These columns keep what an earlier end of the same game knew. */
+const NOTED: ReadonlySet<string> = new Set<keyof Notes>(["written", "voice", "live", "back"]);
+
 /** A game without an end is given up as lost this long after its start, if its room isn't open. */
 export const LOST_AFTER_MS = 24 * 3_600_000;
 
@@ -47,8 +50,8 @@ const colorName = (value: string): string => PLAYER_COLORS.find((color) => color
 
 export class GameRecords {
   private readonly notes = new Map<string, Notes>();
-  /** The games that ended since the server started. */
-  private readonly told = new Set<string>();
+  /** The games that ended since the server started, and how. */
+  private readonly told = new Map<string, Ending>();
   /** One after the other. */
   private telling: Promise<void> = Promise.resolve();
 
@@ -72,22 +75,26 @@ export class GameRecords {
     this.stats.keep(insert(this.beginning(code), "NOTHING"));
   }
 
-  /** The room's game is over: it has a winner, or its room is about to close. Said again, it changes nothing. */
+  /**
+   * The room's game is over: it has a winner, or its room is about to close. Said again, it changes nothing; but a game that
+   * everyone left can be brought back by a browser's copy and played to its end: then it has a winner after all.
+   */
   over(code: string, endedAt = Date.now()): void {
     const game = this.store.game(code);
     const followed = this.store.followed(code);
     if (!game || !followed) return;
     const beginning = this.beginning(code);
-    const id = recordId(game.start.seed);
-    if (this.told.has(id)) return;
-    this.told.add(id);
     const { state } = followed;
     const left = state.players.every((player) => player.bot || player.removed);
     const winner = state.status === "finished" && !left ? state.players.findIndex((player) => player.id === state.winnerId) : -1;
+    const ending: Ending = winner < 0 ? "everyone-left" : "winner";
+    const id = recordId(game.start.seed);
+    if (this.told.has(id) && (ending !== "winner" || this.told.get(id) === "winner")) return;
+    this.told.set(id, ending);
     const { written, voice, live, back } = this.notesOf(code);
     const end: Row = {
       ended_at: Math.max(endedAt, Number(beginning.started_at)),
-      ending: winner < 0 ? "everyone-left" : "winner",
+      ending,
       winner_bot: winner < 0 ? null : Number(state.players[winner]!.bot === true),
       winner_seat: winner < 0 ? null : winner,
       written: Number(written),
@@ -99,8 +106,8 @@ export class GameRecords {
       // Without what happened the record is still worth keeping.
       const happened = await this.tell(game.start, game.moves).catch((error: unknown) => (console.warn("A finished game couldn't be counted:", error), null));
       const row = { ...end, ...(happened && counted(happened, winner >= 0)) };
-      const columns = Object.keys(row).map((column) => `${column} = excluded.${column}`);
-      this.stats.keep(insert({ ...beginning, ...row }, `UPDATE SET ${list(columns)} WHERE ended_at IS NULL`));
+      const columns = Object.keys(row).map((column) => `${column} = ${NOTED.has(column) ? `max(coalesce(${column}, 0), excluded.${column})` : `excluded.${column}`}`);
+      this.stats.keep(insert({ ...beginning, ...row }, `UPDATE SET ${list(columns)} WHERE ended_at IS NULL OR (ending = 'everyone-left' AND excluded.ending = 'winner')`));
       // The server may stop soon after the last player leaves.
       this.stats.hurry();
     });
