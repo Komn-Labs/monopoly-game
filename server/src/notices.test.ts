@@ -9,7 +9,7 @@ import { randomStep } from "../../shared/src/testing/gameCheck.js";
 import type { Connection } from "../../client/src/connection.js";
 import { handleConnections, type ConnectionOptions } from "./connections.js";
 import { Hub } from "./hub.js";
-import { NEARLY_OUT_MS, Notices, OFFER_GAP_MS } from "./notices.js";
+import { AGAIN_AFTER_MS, NEARLY_OUT_MS, NEW_ADDRESS_MS, Notices, OFFER_GAP_MS } from "./notices.js";
 import type { Pushed } from "./push.js";
 import { RoomStore } from "./rooms.js";
 import { TestServer, connect, dropLine } from "./testing/lines.js";
@@ -248,16 +248,6 @@ describe("who is never called", () => {
     expect(told).toEqual([]);
   });
 
-  it("a browser that took its address back", async () => {
-    await room("Ann", "Ben");
-    await looks("Ben", false);
-    result = "gone";
-    await begin();
-    await until("Ann");
-    await until("Ben");
-    expect(told).toHaveLength(1);
-  });
-
   it("but someone who lost the connection and came back still is: the seat keeps the address", async () => {
     await room("Ann", "Ben");
     dropLine(player("Ben").socket);
@@ -338,5 +328,98 @@ describe("what is kept", () => {
     now += 1;
     notices.follow("ONE", withOffer(3));
     expect(send).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("an address its service doesn't know", () => {
+  const at = (turn: number, player = 1): GameState => {
+    const state = startOnlineGame({ seats: [{ id: "a", name: "Ann", color: "#c62828" }, { id: "b", name: "Ben", color: "#1565c0" }], settings: {}, seed: "x" });
+    return { ...state, currentPlayerIndex: player, turn: { ...state.turn, number: turn } };
+  };
+  /** Ben asked to be called and is away; the service's answers, a clock we move, and the timers it set. */
+  function away(...answers: Pushed[]) {
+    let now = 1_000_000;
+    let timers: Array<{ at: number; run: () => void }> = [];
+    const send = vi.fn(async (_to: PushAddress, _notice: Notice, _how: { ttlS: number; topic: string }) => answers.shift() ?? ("sent" as const));
+    const notices = new Notices(send, () => now, (run, ms) => void timers.push({ at: now + ms, run }));
+    notices.seated("ONE", "b");
+    notices.callAt("b", phone("Ben"));
+    notices.looking("b", false);
+    notices.follow("ONE", at(1, 0));
+    const pass = async (ms: number) => {
+      await quiet(0);
+      now += ms;
+      const due = timers.filter((timer) => timer.at <= now);
+      timers = timers.filter((timer) => timer.at > now);
+      due.forEach(({ run }) => run());
+      await quiet(0);
+    };
+    return { notices, send, pass };
+  }
+
+  it("is asked again while it is new: the service may not have heard of it yet", async () => {
+    const { notices, send, pass } = away("gone", "gone", "sent");
+    notices.follow("ONE", at(2));
+    await pass(AGAIN_AFTER_MS[0]!);
+    expect(send).toHaveBeenCalledTimes(2);
+    await pass(AGAIN_AFTER_MS[1]!);
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(send.mock.calls[2]).toEqual(send.mock.calls[0]);
+    await pass(AGAIN_AFTER_MS[2]!);
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(notices.canCall("b")).toBe(true);
+  });
+
+  it("is given up for this notice after a while, and tried with the next one", async () => {
+    const { notices, send, pass } = away(...Array<Pushed>(1 + AGAIN_AFTER_MS.length).fill("gone"));
+    notices.follow("ONE", at(2));
+    for (const ms of AGAIN_AFTER_MS) await pass(ms);
+    await pass(60_000);
+    expect(send).toHaveBeenCalledTimes(1 + AGAIN_AFTER_MS.length);
+    notices.follow("ONE", at(4));
+    expect(send).toHaveBeenCalledTimes(2 + AGAIN_AFTER_MS.length);
+  });
+
+  it("is forgotten once it is no longer new, also if the page gave it again since", async () => {
+    const { notices, send, pass } = away("gone");
+    await pass(NEW_ADDRESS_MS);
+    notices.callAt("b", phone("Ben"));
+    notices.follow("ONE", at(2));
+    await pass(AGAIN_AFTER_MS[0]!);
+    notices.follow("ONE", at(4));
+    expect(send).toHaveBeenCalledOnce();
+    expect(notices.canCall("b")).toBe(false);
+  });
+
+  it("is not asked again for what is no longer news", async () => {
+    const reasons: Record<string, (notices: Notices) => void> = {
+      "came back": (notices) => notices.looking("b", true),
+      left: (notices) => notices.gone("b"),
+      "turned them off": (notices) => notices.callAt("b"),
+      "the turn is over": (notices) => notices.follow("ONE", at(3, 0)),
+      "the room closed": (notices) => notices.closed("ONE"),
+    };
+    for (const [reason, happen] of Object.entries(reasons)) {
+      const { notices, send, pass } = away("gone");
+      notices.follow("ONE", at(2));
+      await quiet(0);
+      happen(notices);
+      await pass(AGAIN_AFTER_MS[0]!);
+      expect(send, reason).toHaveBeenCalledOnce();
+    }
+    // Told something newer in its place: only that is sent again.
+    const { notices, send, pass } = away("gone", "gone");
+    notices.follow("ONE", at(2));
+    notices.follow("ONE", at(4));
+    await pass(AGAIN_AFTER_MS[0]!);
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+
+  it("is not asked again for the clock's warning, which would no longer be true", async () => {
+    const { notices, send, pass } = away("gone");
+    notices.clock("ONE", "b", NEARLY_OUT_MS, NEARLY_OUT_MS);
+    await pass(AGAIN_AFTER_MS[0]!);
+    expect(send).toHaveBeenCalledOnce();
+    expect(notices.canCall("b")).toBe(true);
   });
 });

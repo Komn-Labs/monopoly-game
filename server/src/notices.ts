@@ -6,7 +6,7 @@
  * It follows the games the server follows anyway for the turn clock, and never changes one. An address is held in memory with the
  * seat and goes with it: it is not saved, so after a restart the page gives it again when it is back.
  *
- * Plain code with no timers or connections: connections.ts tells it what happens.
+ * Plain code with no connections: connections.ts tells it what happens.
  */
 import type { GameState, Notice, PlayerId, PushAddress } from "@game/shared";
 import type { SendPush } from "./push.js";
@@ -18,6 +18,13 @@ export const OFFER_GAP_MS = 15_000;
 /** A notice that comes when the turn is long over helps nobody: a phone that is off for longer gets none. */
 const TTL_S: Record<Notice["kind"], number> = { started: 90, turn: 90, offer: 90, clock: 15 };
 
+/**
+ * Google can say "no such address" of one it gave a browser a moment ago, and take it seconds later (seen with a new Brave: refused at
+ * once, taken 10 s later). Until an address is this old, that answer is not believed: the notice is sent again.
+ */
+export const NEW_ADDRESS_MS = 60_000;
+export const AGAIN_AFTER_MS = [2_000, 4_000, 8_000, 16_000];
+
 interface Held {
   /** The room the seat is in. */
   code: string;
@@ -25,6 +32,10 @@ interface Held {
   looking: boolean;
   /** Where to call them back, if they asked for it. */
   address?: PushAddress;
+  /** When this address was first given. */
+  since: number;
+  /** The last notice of each topic: only that one may be sent again. */
+  last: Map<string, Notice>;
   offeredAt: number;
 }
 
@@ -36,13 +47,14 @@ export class Notices {
   constructor(
     private readonly send: SendPush | undefined,
     private readonly now: () => number = Date.now,
+    private readonly later: (run: () => void, ms: number) => void = (run, ms) => void setTimeout(run, ms),
   ) {}
 
   /** A player took this seat, or came back to it: they look at the game. */
   seated(code: string, id: PlayerId): void {
     const held = this.seats.get(id);
     if (held) held.looking = true;
-    else this.seats.set(id, { code, looking: true, offeredAt: -Infinity });
+    else this.seats.set(id, { code, looking: true, since: -Infinity, last: new Map(), offeredAt: -Infinity });
   }
 
   /** The player looks at the game, or no longer does (their page is hidden, or their connection lost). */
@@ -54,7 +66,10 @@ export class Notices {
   /** The player wants to be called back at this address; without one, no longer. */
   callAt(id: PlayerId, address?: PushAddress): void {
     const held = this.seats.get(id);
-    if (held) held.address = address;
+    if (!held) return;
+    // Given again at every seat: that doesn't make it new.
+    if (address?.endpoint !== held.address?.endpoint) held.since = this.now();
+    held.address = address;
   }
 
   /** Whether this player can be called back. */
@@ -125,13 +140,32 @@ export class Notices {
   /** Whether there was someone to tell. */
   private tell(id: PlayerId, notice: Notice): boolean {
     const held = this.seats.get(id);
-    const address = held?.address;
-    if (!this.send || !held || !address || held.looking) return false;
+    if (!this.send || !held?.address || held.looking) return false;
     // An offer doesn't take the place of "your turn", nor the other way round.
     const topic = `${notice.code}-${notice.kind === "offer" ? "offer" : "turn"}`;
-    void this.send(address, notice, { ttlS: TTL_S[notice.kind], topic }).then((result) => {
-      if (result === "gone" && held.address === address) held.address = undefined;
-    });
+    held.last.set(topic, notice);
+    this.call(id, held, notice, topic, this.games.get(notice.code)?.turn, 0);
     return true;
+  }
+
+  private call(id: PlayerId, held: Held, notice: Notice, topic: string, turn: number | undefined, tries: number): void {
+    const { address } = held;
+    if (!address) return;
+    void this.send!(address, notice, { ttlS: TTL_S[notice.kind], topic }).then((result) => {
+      if (result !== "gone" || held.address?.endpoint !== address.endpoint) return;
+      if (this.now() - held.since >= NEW_ADDRESS_MS) {
+        held.address = undefined;
+        return;
+      }
+      const wait = AGAIN_AFTER_MS[tries];
+      // The clock's warning would come too late to be true.
+      if (wait === undefined || notice.kind === "clock") return;
+      this.later(() => {
+        // Not if the player came back, left, was told something newer, or their turn is over.
+        if (this.seats.get(id) !== held || held.looking || held.last.get(topic) !== notice) return;
+        if (notice.kind === "turn" && this.games.get(notice.code)?.turn !== turn) return;
+        this.call(id, held, notice, topic, turn, tries + 1);
+      }, wait);
+    });
   }
 }

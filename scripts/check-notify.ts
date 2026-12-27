@@ -161,7 +161,8 @@ async function main(): Promise<void> {
   // ---- Hidden: the start, and her turn ----
   await hide();
   await waitFor("Start", () => ann.evaluate<boolean>(press(".room__start")), 15_000);
-  const begun = await told("The game's start", (shown) => shown.some((one) => one.startsWith("The game has started") && one.includes(code)));
+  // Her address is seconds old: Google may not know it yet, and the server then sends it again for 30 s.
+  const begun = await told("The game's start", (shown) => shown.some((one) => one.startsWith("The game has started") && one.includes(code)), 40_000);
   if (!begun.shown[0]!.includes("your turn")) await playUntil("Uma's turn", async () => (await shownIn(elsewhere)).some((one) => one.startsWith("It’s your turn")), [ann]);
   const turn = await shownIn(elsewhere);
   if (turn.length !== 1) problem(`One notice should take the place of the other; on the phone: ${JSON.stringify(turn)}`);
