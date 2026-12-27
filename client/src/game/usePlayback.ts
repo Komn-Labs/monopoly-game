@@ -238,6 +238,8 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
 
   const reset = useCallback((state: GameState | null, fresh: LogEntry[]) => {
     playback.current++; // stop any playback in progress
+    // Nor is the move that was playing left over: the fresh log has it already, and `catchUp` would tell it again.
+    inflight.current = null;
     queue.current = [];
     running.current = false;
     lastEnd.current = 0;

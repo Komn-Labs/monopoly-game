@@ -279,7 +279,7 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     };
     const rounds: Array<{ kind: "hidden" | "silent" | "frozen"; what: string }> = [
       { kind: "hidden", what: "another app for 20 s, the connection kept" },
-      { kind: "silent", what: "another app for 20 s, the connection dead (a phone that slept)" },
+      { kind: "silent", what: "another app for 20 s, the connection dead after the host's first move (a phone that fell asleep)" },
       { kind: "frozen", what: "frozen for 20 s (the phone's memory taken back)" },
     ];
     for (const { kind, what } of rounds) {
@@ -290,10 +290,16 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
           break;
         }
         await host.send("Page.bringToFront"); // the guest's page is now hidden
-        if (kind === "silent") await guest.evaluate(`window.__killSockets()`);
         if (kind === "frozen") await guest.send("Page.setWebLifecycleState", { state: "frozen" });
         const away = Date.now() + 20_000;
+        const before = await moves(guest);
+        let dead = false;
         while (Date.now() < away) {
+          // It has the first of the moves and misses the rest: what it is told must be about all of them.
+          if (kind === "silent" && !dead && ((await moves(guest)) > before || Date.now() > away - 10_000)) {
+            await guest.evaluate(`window.__killSockets()`);
+            dead = true;
+          }
           await host.evaluate(PLAY_STEP);
           await sleep(400);
         }
@@ -316,6 +322,9 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
         if (sheet) {
           const text = await guest.evaluate<string>(`document.querySelector(".sheet")?.textContent ?? ""`);
           if (!/While you were away/.test(text)) problem(`Away (${what}): the sheet doesn't say what it is: "${text.slice(0, 80)}"`);
+          // Whose turn it says it is, is whose turn it is.
+          const [says, turn] = await guest.evaluate<[string, string]>(`[document.querySelector(".away__turn")?.textContent ?? "", document.querySelector(".phone-player--current .phone-player__text")?.textContent ?? ""]`);
+          if (!(turn === "You" ? says.includes("It is your turn") : says.includes(`It is ${turn}’s turn`))) problem(`Away (${what}): the sheet says "${says}", and it is the turn of ${turn}`);
           if (!(await guest.evaluate<boolean>(pressButton("Back to the game", ".sheet")))) problem(`Away (${what}): the sheet has no "Back to the game" button`);
           await sleep(400);
           if (await guest.evaluate<boolean>(`!!document.querySelector(".sheet .away")`)) problem(`Away (${what}): the sheet stays after "Back to the game"`);

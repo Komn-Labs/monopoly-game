@@ -143,6 +143,12 @@ describe("the connection banner", () => {
     expect(buttons(banner(false))).toEqual(["Try now"]);
   });
 
+  it("promises no seat to who only watches", () => {
+    const html = renderToStaticMarkup(<ConnectionBannerView connected={false} outOfStep={false} watching onRetry={noop} onReload={noop} />);
+    expect(html).toContain("go on watching");
+    expect(html).not.toContain("seat");
+  });
+
   it("a game out of step with the server asks for a reload, connected or not", () => {
     for (const connected of [true, false]) {
       expect(banner(connected, true)).toContain("out of step");

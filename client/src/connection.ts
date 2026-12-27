@@ -73,11 +73,11 @@ export class Connection {
   private retry: ReturnType<typeof setTimeout> | undefined;
   private watch: ReturnType<typeof setInterval> | undefined;
   private probing: ReturnType<typeof setTimeout> | undefined;
-  /** A question to the server (`wake`) is waiting for any answer. */
+  /** A question to the server (`wake`) is waiting for its answer. */
   private asking = false;
   /** When anything last came from the server (by the clock, as a hidden page's timers run late). */
   private heardAt = 0;
-  /** How many things have come from the server: a question's answer is any of them. */
+  /** How many things have come from the server. */
   private heard = 0;
   /** When the socket now trying or open was made. */
   private openedAt = 0;
@@ -127,7 +127,9 @@ export class Connection {
    * The page is shown again, or the network is back (a phone woken, an app switched back to): get the
    * connection working now instead of when the silence is noticed, up to a minute later. With no socket
    * or one still trying it tries at once; a connection that looks fine is asked a question, and given up
-   * (so that the next try comes at once) if the server doesn't answer within `probeMs`.
+   * (so that the next try comes at once) if the server doesn't answer within `probeMs`. Only its answer
+   * counts: a dead connection may still hand over what came before the phone slept. While things keep
+   * coming (a slow line, with much to catch up on) the answer behind them is waited for.
    */
   wake(): void {
     if (!this.connected) {
@@ -136,13 +138,17 @@ export class Connection {
       return this.connect();
     }
     if (this.probing !== undefined) return;
-    const heard = this.heard;
     this.emit("ping");
-    this.probing = setTimeout(() => {
-      this.probing = undefined;
-      if (this.connected && this.heard === heard) this.over("The server didn't answer after the page came back", true);
-    }, this.options.probeMs);
     this.asking = true;
+    const wait = () => {
+      const heard = this.heard;
+      this.probing = setTimeout(() => {
+        this.probing = undefined;
+        if (this.heard !== heard) wait();
+        else this.over("The server didn't answer after the page came back", true);
+      }, this.options.probeMs);
+    };
+    wait();
   }
 
   /** The device lost its network: the socket may not say so for a long time. */
@@ -198,10 +204,7 @@ export class Connection {
       if (this.socket !== socket) return;
       this.heardAt = Date.now();
       this.heard++;
-      if (data === PING) {
-        socket.send(PONG);
-        this.answered();
-      }
+      if (data === PING) socket.send(PONG);
       else if (data === WELCOME) this.welcomed();
       else if (typeof data === "string") this.read(data);
     });
