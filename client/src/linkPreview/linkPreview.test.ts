@@ -4,11 +4,13 @@ import { MAX_PLAYERS, MIN_PLAYERS } from "@game/shared";
 import { describe, expect, it } from "vitest";
 import { GAME_NAME } from "../name.js";
 import { readJpeg, withComment } from "./jpeg.js";
+import { readTags } from "./readTags.js";
 import { PICTURE, PICTURE_SIZE, PICTURE_WORDS, PLACE, SITE, WORDS, previewTags, type Kind } from "./linkPreview.js";
 
 const picture = readFileSync(PICTURE);
 const file = (path: string): string => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 const KINDS: Kind[] = ["home", "room"];
+const titleIn = (tags: string): string | undefined => readTags(tags).get("og:title");
 
 describe("the link preview", () => {
   it("has a picture with the game's name of today", () => {
@@ -49,9 +51,9 @@ describe("the link preview", () => {
     expect(previewTags("home", picture)).toContain(`<meta property="og:image" content="${SITE}/preview.jpg?v=`);
   });
 
-  it("is an invitation for a room link, which no other address takes over", () => {
-    expect(previewTags("room", picture)).toContain(`<meta property="og:title" content="Come and play ${GAME_NAME} with me" />`);
-    expect(previewTags("room", picture)).not.toContain("og:url");
+  it("is an invitation for a room link", () => {
+    expect(titleIn(previewTags("room", picture))).toBe(`Come and play ${GAME_NAME} with me`);
+    expect(titleIn(previewTags("home", picture))).toBe(WORDS.home.title);
   });
 
   it("gives a new picture a new address, so that nobody is shown the old one", () => {

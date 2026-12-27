@@ -18,6 +18,7 @@ import { join, resolve } from "node:path";
 import { Connection } from "../client/src/connection.js";
 import { readJpeg } from "../client/src/linkPreview/jpeg.js";
 import { PICTURE_SIZE, SITE, WORDS, type Kind } from "../client/src/linkPreview/linkPreview.js";
+import { readTags } from "../client/src/linkPreview/readTags.js";
 import { WRONG_CODES } from "../server/src/addresses.js";
 import type { LiveAnswer } from "../server/src/adminApi.js";
 import { MAX_VOICE_BYTES, OLD_VERSION, SOCKET_PATH, WELCOME, type ChatMessage, type GameStart, type Move } from "../shared/src/index.js";
@@ -97,7 +98,8 @@ async function main(): Promise<void> {
   check("the page has the same version", scripts.some((file) => readFileSync(join(scratch, "page", "assets", file), "utf8").includes(version)));
   const index = readFileSync(join(scratch, "page", "index.html"), "utf8");
   const invitation = readFileSync(join(scratch, "page", "room.html"), "utf8");
-  for (const [path, page] of [["/", index], ["/room/KXBWQZ", invitation], ["/room/kxbw/", invitation], ["/admin", index]] as const) {
+  const invitationTo = (code: string): string => invitation.replace(`"og:url" content="${SITE}/"`, `"og:url" content="${site}/room/${code}"`);
+  for (const [path, page] of [["/", index], ["/room/KXBWQZ", invitationTo("KXBWQZ")], ["/room/kxbw/", invitationTo("KXBW")], ["/room/%22%3E", index], ["/admin", index]] as const) {
     const answer = await fetch(`${site}${path}`, { headers: AS_A_BROWSER });
     check(`${path} gives the page`, answer.status === 200 && (await answer.text()) === page, answer.status);
   }
@@ -106,9 +108,10 @@ async function main(): Promise<void> {
   for (const [kind, path] of [["home", "/"], ["room", "/room/KXBWQZ"]] as Array<[Kind, string]>) {
     // As WhatsApp and Facebook read a link: the page as it is sent, no scripts run, and only its beginning asked for.
     const answer = await fetch(`${site}${path}`, { headers: { "User-Agent": "facebookexternalhit/1.1", Accept: "*/*", Range: "bytes=0-524287" } });
-    const page = await answer.text();
-    const tag = (what: string): string | undefined => new RegExp(`<meta (?:name|property)="${what}" content="([^"]*)"`).exec(page)?.[1];
+    const tags = readTags(await answer.text());
+    const tag = (what: string): string | undefined => tags.get(what);
     const shown = { title: tag("og:title"), description: tag("og:description") };
+    check(`a link to ${path} says that this is its address`, tag("og:url") === (kind === "home" ? `${SITE}/` : `${site}${path}`), tag("og:url"));
     check(`a link to ${path} shows a title and a line`, answer.ok && JSON.stringify(shown) === JSON.stringify(WORDS[kind]) && tag("description") === shown.description && tag("twitter:card") === "summary_large_image", [answer.status, shown]);
     const address = tag("og:image") ?? "";
     const picture = await fetch(address.replace(SITE, site));

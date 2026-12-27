@@ -614,7 +614,7 @@ with the page, as a room link is, the browser would keep that as the picture.
 **What a shared link shows** (WhatsApp, Discord, Facebook; `client/src/linkPreview/`). Those sites
 read the page's tags and run no scripts, so the build writes the tags into the page (the plugin
 `linkPreview()` in `vite.config.ts`), and makes `room.html`, the same page with an invitation in its
-tags, which the Worker sends for `/room/CODE`. The page in our apps has no tags. The words take the
+tags, which the Worker sends for `/room/CODE` with the room's own address in `og:url`. The page in our apps has no tags. The words take the
 name from `name.ts`; the picture, `preview.jpg`, has the name drawn in it, so its script
 (`npm run make:preview`) also keeps the words inside the file, and a test fails when they aren't the
 game's words any more. The picture's address changes with it, as those sites keep a picture by its

@@ -17,8 +17,10 @@ export function readJpeg(file: Uint8Array): { width: number; height: number; com
   throw new Error("A JPEG picture without a size");
 }
 
+/** The comment goes behind the first part, which says that it is a JPEG and must stay first. */
 export function withComment(file: Uint8Array, comment: string): Uint8Array {
+  const at = 4 + new DataView(file.buffer, file.byteOffset, file.byteLength).getUint16(4);
   const text = new TextEncoder().encode(comment);
   const length = text.length + 2;
-  return Uint8Array.from([...file.subarray(0, 2), 0xff, COMMENT, length >> 8, length & 0xff, ...text, ...file.subarray(2)]);
+  return Uint8Array.from([...file.subarray(0, at), 0xff, COMMENT, length >> 8, length & 0xff, ...text, ...file.subarray(at)]);
 }

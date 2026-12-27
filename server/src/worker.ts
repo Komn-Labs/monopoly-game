@@ -8,7 +8,7 @@
  * live connections, to one Durable Object: a single small server that holds
  * every room in memory, as a Node server would.
  */
-import type { DurableObjectNamespace, DurableObjectState, Fetcher, SqlStorage, WebSocket, WebSocketPair as WebSocketPairType } from "@cloudflare/workers-types";
+import type { DurableObjectNamespace, DurableObjectState, Fetcher, HTMLRewriter as HTMLRewriterType, SqlStorage, WebSocket, WebSocketPair as WebSocketPairType } from "@cloudflare/workers-types";
 import { DEV_VERSION, SOCKET_PATH } from "@game/shared";
 import { ADMIN_API, adminKeyProblem, adminRefusal, liveAnswer } from "./admin.js";
 import { handleConnections } from "./connections.js";
@@ -20,6 +20,7 @@ import { SavedRooms, type Storage } from "./saving.js";
 import { keyProblem, signerFor } from "./signing.js";
 
 declare const WebSocketPair: typeof WebSocketPairType;
+declare const HTMLRewriter: typeof HTMLRewriterType;
 
 interface Env {
   /** The page's files. */
@@ -87,6 +88,9 @@ async function admin(request: Request, url: URL, env: Env): Promise<Response> {
   return new Response(body, { status, headers: { ...headers, "Content-Type": "application/json" } });
 }
 
+/** A room link, as the page reads it (client/src/route.ts). */
+const ROOM = /^\/room\/([A-Za-z]{4,8})\/?$/;
+
 /**
  * An address no file has. It gets the page, and a room link the same page with
  * an invitation for WhatsApp and the like to show (`room.html`,
@@ -96,7 +100,12 @@ async function admin(request: Request, url: URL, env: Env): Promise<Response> {
  */
 async function notAFile(request: Request, url: URL, env: Env): Promise<Response> {
   if (url.pathname.startsWith("/assets/")) return new Response("Not found", { status: 404, headers: { ...HEADERS, "Cache-Control": "no-store" } });
-  return (await env.ASSETS.fetch(new Request(new URL(url.pathname.startsWith("/room/") ? "/room" : "/", url), request) as never)) as unknown as Response;
+  const code = ROOM.exec(url.pathname)?.[1]?.toUpperCase();
+  const page = await env.ASSETS.fetch(new Request(new URL(code ? "/room" : "/", url), request) as never);
+  if (!code) return page as unknown as Response;
+  // The preview's own address: with the home page's, Facebook would show the home page for the room.
+  const own = new HTMLRewriter().on('meta[property="og:url"]', { element: (tag) => void tag.setAttribute("content", `${url.origin}/room/${code}`) });
+  return own.transform(page) as unknown as Response;
 }
 
 /** The pages packed inside our apps (docs/ANDROID.md): their files are on the phone, at these addresses. */

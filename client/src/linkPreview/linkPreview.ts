@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import type { Plugin } from "vite";
 import { GAME_NAME } from "../name.js";
 
-/** Where the game is. A preview needs whole addresses. */
+/** Where the game is. A preview needs whole addresses. If the game moves with a new name, this changes too, with `.env.app` (a test compares them). */
 export const SITE = "https://spinit.komnlabs.com";
 
 /** WhatsApp, Facebook and Discord all show this shape whole. */
@@ -46,15 +46,14 @@ type Tag = [by: "name" | "property", what: string, content: string];
 export function previewTags(kind: Kind, picture: Uint8Array): string {
   const { title, description } = WORDS[kind];
   const version = createHash("sha256").update(picture).digest("hex").slice(0, 8);
-  // Not for a room: Facebook then shows the page at this address instead.
-  const address: Tag[] = kind === "home" ? [["property", "og:url", `${SITE}/`]] : [];
   const tags: Tag[] = [
     ["name", "description", description],
     ["property", "og:type", "website"],
     ["property", "og:site_name", GAME_NAME],
     ["property", "og:title", title],
     ["property", "og:description", description],
-    ...address,
+    // WhatsApp asks for it, and Facebook shows the page at this address instead: for a room the Worker puts the room's own here.
+    ["property", "og:url", `${SITE}/`],
     ["property", "og:image", `${SITE}/preview.jpg?v=${version}`],
     ["property", "og:image:type", "image/jpeg"],
     ["property", "og:image:width", String(PICTURE_SIZE.width)],
