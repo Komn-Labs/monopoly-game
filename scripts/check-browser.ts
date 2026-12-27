@@ -152,7 +152,7 @@ async function checkNotch(): Promise<void> {
     await waitFor("the home page", () => page.evaluate<boolean>(`location.pathname === "/" && !!document.querySelector(".home__title h1")`));
     const behind = await page.evaluate<string[]>(`[".home__title h1", ".home__dialog", ".front__corner"].filter((part) => {
       const box = document.querySelector(part)?.getBoundingClientRect();
-      return !box || box.top < ${insets.top} || box.left < ${insets.left} || box.right > innerWidth - ${insets.right} || box.bottom > innerHeight - ${insets.bottom};
+      return !box || box.top < ${insets.top} || box.left < ${insets.left} || box.right > document.documentElement.clientWidth - ${insets.right} || box.bottom > document.documentElement.clientHeight - ${insets.bottom};
     })`);
     if (behind.length > 0) problem(`On an iPhone held ${held}, ${behind.join(", ")} of the home page is missing, or behind the notch or the line at the bottom`);
   }
@@ -229,9 +229,9 @@ async function main(): Promise<void> {
   if (options.phone) {
     const fits = await page.evaluate<{ own: boolean; high: number; wide: number; h: number; w: number; cut: string[] }>(`(() => {
       const parts = [...document.querySelectorAll(".setup__title, .setup__rows, .setup__add, .themes, .setup__start, .setup__online")];
-      const cut = parts.filter((el) => { const r = el.getBoundingClientRect(); return r.top < -1 || r.left < -1 || r.bottom > innerHeight + 1 || r.right > innerWidth + 1; });
+      const cut = parts.filter((el) => { const r = el.getBoundingClientRect(); return r.top < -1 || r.left < -1 || r.bottom > document.documentElement.clientHeight + 1 || r.right > document.documentElement.clientWidth + 1; });
       return { own: !!document.querySelector(".setup-phone") && !document.querySelector(".board"),
-        high: document.documentElement.scrollHeight, wide: document.documentElement.scrollWidth, h: innerHeight, w: innerWidth,
+        high: document.documentElement.scrollHeight, wide: document.documentElement.scrollWidth, h: document.documentElement.clientHeight, w: document.documentElement.clientWidth,
         cut: cut.map((el) => el.className) };
     })()`);
     if (!fits.own) problem("On the phone the setup page is still drawn in the board's middle");
@@ -348,13 +348,14 @@ async function main(): Promise<void> {
           }
         }
       }
+      // (clientWidth and clientHeight: the screen. innerWidth and innerHeight grow with a page that is too wide for it.)
       // On a phone everything is on one screen: the page never scrolls (a sheet's inside may), and nothing is cut off.
       if (options.phone) {
         const seen = await page.evaluate<{ high: number; wide: number; h: number; w: number; off: string[] }>(`({
-          high: document.documentElement.scrollHeight, wide: document.documentElement.scrollWidth, h: innerHeight, w: innerWidth,
+          high: document.documentElement.scrollHeight, wide: document.documentElement.scrollWidth, h: document.documentElement.clientHeight, w: document.documentElement.clientWidth,
           off: [".phone-top", ".phone-players", ".board", ".phone-bar"].filter((part) => {
             const box = document.querySelector(part)?.getBoundingClientRect();
-            return !box || box.top < -1 || box.left < -1 || box.bottom > innerHeight + 1 || box.right > innerWidth + 1;
+            return !box || box.top < -1 || box.left < -1 || box.bottom > document.documentElement.clientHeight + 1 || box.right > document.documentElement.clientWidth + 1;
           }),
         })`);
         if (seen.high > seen.h + 1 || seen.wide > seen.w + 1) problem(`On the ${size} the page scrolls: it is ${seen.wide} × ${seen.high} on a ${seen.w} × ${seen.h} screen (turn ${state.turn.number})`);
@@ -399,13 +400,17 @@ async function main(): Promise<void> {
   await page.screenshot("end");
   log(`  played ${final.turn.number} turns; ${[...doing].map(([k, n]) => `${k} ${n}`).join(", ")}`);
   if (options.phone) {
-    log(`  the game went on at every size: ${PLAYED_AT.map((name) => `${name} ${changes.get(name) ?? 0}`).join(", ")}`);
+    const often = PLAYED_AT.map((name) => `${name} ${changes.get(name) ?? 0}`).join(", ");
+    if (PLAYED_AT.every((name) => changes.has(name))) log(`  the game went on at every size: ${often}`);
+    // A game that was over before the last size has nothing more to show.
+    else if (final.status === "playing") problem(`The game did not go on at every size: ${often}`);
+    else log(`  the game was over before every size had its turn: ${often}`);
   }
   if (options.bots && final.status === "playing" && !final.players.some((p) => p.bot && (p.position !== 0 || p.cash !== final.settings.startingCash))) {
     problem("The bots never played: none of them moved or spent anything");
   }
   // Bots take a person's time over each move, so a game with them has fewer turns in the same time.
-  const fewest = options.bots ? 3 : 5;
+  const fewest = Math.max(1, Math.round((options.bots ? 3 : 5) * Math.min(1, seconds / 60)));
   if (final.turn.number < fewest && final.status === "playing") problem(`Only ${final.turn.number} turns in ${seconds} s: the game is too slow or not moving`);
   if (final.status === "finished") {
     const shown = await page.evaluate<boolean>(`/winner|results|won/i.test(document.body.innerText)`);

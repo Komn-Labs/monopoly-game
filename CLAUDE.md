@@ -132,8 +132,8 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
 
 One command runs everything a pull request must pass and prints a table of
 what passed: project rules, typecheck, tests, build, the game check, 100 full
-games to a winner, the bot tournament, and the browser check on a computer, a tablet and a phone, with and without bots, and the online check (about 20 minutes; `--quick` is about
-1 and is for working, not for merging). CI runs the same checks as separate
+games to a winner, the bot tournament, and the browser check on a computer, a tablet and a phone, with and without bots, and the online check (about 20 minutes; `--quick` is
+shorter and is for working, not for merging). CI runs the same checks as separate
 jobs ("Typecheck, test and build", "Project rules", "Full games to a winner",
 "Browser check", "Online check"); all of them must pass before a PR is merged (GitHub enforces
 this only while `main` is protected, see "Git and pull requests").

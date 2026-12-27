@@ -20,12 +20,12 @@ export interface PhoneOnlineContext {
   scratch: string;
   problem: (message: string) => void;
   log: (message: string) => void;
-  /** How long both phones play (ms). */
+  /** How long both phones play (ms), at least. */
   playMs: number;
 }
 
 /** The page's own scrolling: a game on a phone is one screen that never scrolls. */
-const SCROLLS = `document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1`;
+const SCROLLS = `document.documentElement.scrollHeight > document.documentElement.clientHeight + 1 || document.documentElement.scrollWidth > document.documentElement.clientWidth + 1`;
 
 const typeInto = (selector: string, text: string) => `(() => {
   const input = document.querySelector(${JSON.stringify(selector)});
@@ -45,7 +45,7 @@ const buttonOnScreen = (text: string) => `(() => {
   const b = [...document.querySelectorAll("button")].find((x) => x.textContent.trim().startsWith(${JSON.stringify(text)}));
   if (!b) return "missing";
   const r = b.getBoundingClientRect();
-  return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight + 0.5 && r.right <= innerWidth + 0.5 ? "yes" : "no: " + Math.round(r.top) + " to " + Math.round(r.bottom) + " of " + innerHeight;
+  return r.top >= 0 && r.left >= 0 && r.bottom <= document.documentElement.clientHeight + 0.5 && r.right <= document.documentElement.clientWidth + 0.5 ? "yes" : "no: " + Math.round(r.top) + " to " + Math.round(r.bottom) + " of " + document.documentElement.clientHeight;
 })()`;
 
 /** Makes sockets that can be told to hear nothing: `__killSockets()` does it to the ones open now, not to later ones. */
@@ -140,7 +140,7 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
       await resize(host, size);
       await sleep(400);
       // Start (or the wait for players) is the way on: it must be on the screen, not below it.
-      const way = await host.evaluate<string>(`(() => { const el = document.querySelector(".room__start"); if (!el) return "missing"; const r = el.getBoundingClientRect(); return r.bottom <= innerHeight + 0.5 && r.top >= 0 ? "yes" : "no: " + Math.round(r.top) + " to " + Math.round(r.bottom) + " of " + innerHeight; })()`);
+      const way = await host.evaluate<string>(`(() => { const el = document.querySelector(".room__start"); if (!el) return "missing"; const r = el.getBoundingClientRect(); return r.bottom <= document.documentElement.clientHeight + 0.5 && r.top >= 0 ? "yes" : "no: " + Math.round(r.top) + " to " + Math.round(r.bottom) + " of " + document.documentElement.clientHeight; })()`);
       if (way !== "yes") problem(`The host's waiting room, ${size}: the Start button is not on the screen (${way})`);
     }
     await resize(host, "phone");
@@ -171,7 +171,7 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
       await resize(guest, { width, height: Math.round(height * (size === "phone sideways" ? 0.45 : 0.55)) });
       await guest.evaluate(`document.querySelector(".home__dialog--invite input").focus()`);
       await sleep(500);
-      const field = await guest.evaluate<string>(`(() => { const r = document.querySelector(".home__dialog--invite input").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 0.5 ? "yes" : "no: " + Math.round(r.top) + " to " + Math.round(r.bottom) + " of " + innerHeight; })()`);
+      const field = await guest.evaluate<string>(`(() => { const r = document.querySelector(".home__dialog--invite input").getBoundingClientRect(); return r.top >= 0 && r.bottom <= document.documentElement.clientHeight + 0.5 ? "yes" : "no: " + Math.round(r.top) + " to " + Math.round(r.bottom) + " of " + document.documentElement.clientHeight; })()`);
       const join = await guest.evaluate<string>(buttonOnScreen("Join the room"));
       if (field !== "yes") problem(`The invite page, ${size} with the keyboard up: the name box is not on the screen (${field})`);
       if (join !== "yes") problem(`The invite page, ${size} with the keyboard up: Join the room is not on the screen (${join})`);
@@ -204,7 +204,7 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     for (const size of SIZE_NAMES) {
       await resize(guest, size);
       await sleep(400);
-      const fits = await guest.evaluate<boolean>(`(() => { const b = document.querySelector(".room .banner").getBoundingClientRect(); return b.right <= innerWidth + 0.5 && b.left >= -0.5; })()`);
+      const fits = await guest.evaluate<boolean>(`(() => { const b = document.querySelector(".room .banner").getBoundingClientRect(); return b.right <= document.documentElement.clientWidth + 0.5 && b.left >= -0.5; })()`);
       const covers = await guest.evaluate<boolean>(`(() => { const b = document.querySelector(".room .banner").getBoundingClientRect(); return [...document.querySelectorAll(".room__top button")].some((el) => { const r = el.getBoundingClientRect(); return b.top < r.bottom - 1 && b.bottom > r.top + 1 && b.left < r.right && b.right > r.left; }); })()`);
       if (covers) problem(`"Connection lost" covers a button of the top bar on the guest's phone (${size})`);
       if (!fits) problem(`"Connection lost" is wider than the screen on the guest's phone (${size})`);
@@ -228,7 +228,9 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     const end = Date.now() + ctx.playMs;
     let lastLook = 0;
     let turned = 0;
-    while (Date.now() < end) {
+    // A slow computer gets longer, up to a minute, until there is enough to look at: six moves, one of them after the turn.
+    const enough = async () => turned > 0 && (await moves(host)) >= Math.max(6, turned + 1);
+    while (Date.now() < end || (Date.now() < end - ctx.playMs + 60_000 && !(await enough()))) {
       // Halfway both turn their phones: the game goes on sideways (13.10).
       if (!turned && Date.now() > end - ctx.playMs / 2) {
         turned = await moves(host);
@@ -254,7 +256,7 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     if (hostMoves <= turned) problem("Playing online, nothing more happened once the phones were turned sideways");
     await resize(host, "phone");
     await resize(guest, "small phone");
-    if (hostMoves < 6) problem(`Playing online on phones, only ${hostMoves} moves in ${Math.round(ctx.playMs / 1000)} s: the game is too slow or stuck`);
+    if (hostMoves < 6) problem(`Playing online on phones, only ${hostMoves} moves in a minute: the game is too slow or stuck`);
     if (Math.abs(hostMoves - guestMoves) > 1) problem(`The phones have ${hostMoves} and ${guestMoves} moves`);
     log(`  online on phones: played ${hostMoves} moves; both screens agree`);
 

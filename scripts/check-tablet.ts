@@ -32,7 +32,7 @@ export const TABLET_LAYOUT = `(() => {
   for (const part of [".board", ".side", ".game-menu", ".side__frame", ...(document.querySelector(".game--chat") ? [".chat-column", ".chat__input"] : [])]) {
     const box = document.querySelector(part)?.getBoundingClientRect();
     if (!box || box.width < 40 || box.height < 30) wrong.push(part + " is missing");
-    else if (box.top < -1 || box.left < -1 || box.bottom > innerHeight + 1 || box.right > innerWidth + 1) wrong.push(part + " is not wholly on the screen");
+    else if (box.top < -1 || box.left < -1 || box.bottom > document.documentElement.clientHeight + 1 || box.right > document.documentElement.clientWidth + 1) wrong.push(part + " is not wholly on the screen");
   }
   // What is in the frame stays in it: the trades' row was once cut in half.
   const frame = document.querySelector(".side__frame")?.getBoundingClientRect();
@@ -44,7 +44,7 @@ export const TABLET_LAYOUT = `(() => {
     const box = document.querySelector(".board__center > " + part)?.getBoundingClientRect();
     if (middle && box && box.height > 0 && (box.top < middle.top - 1 || box.bottom > middle.bottom + 1 || box.left < middle.left - 1 || box.right > middle.right + 1)) wrong.push(part + " runs over the board's tiles");
   }
-  if (document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1) wrong.push("the page scrolls (" + document.documentElement.scrollWidth + " × " + document.documentElement.scrollHeight + ")");
+  if (document.documentElement.scrollHeight > document.documentElement.clientHeight + 1 || document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) wrong.push("the page scrolls (" + document.documentElement.scrollWidth + " × " + document.documentElement.scrollHeight + ")");
   return wrong;
 })()`;
 
@@ -171,7 +171,7 @@ export async function tablets(ctx: TabletContext): Promise<void> {
       await tap(page, ".player__trade:disabled");
       const why = await page.evaluate<string>(`document.querySelector(".tap-tip")?.textContent ?? ""`);
       if (!/before you roll/.test(why)) problem(`A tap on a Trade button that can't be used doesn't say why (tip: "${why}")`);
-      const box = await page.evaluate<boolean>(`(() => { const r = document.querySelector(".tap-tip")?.getBoundingClientRect(); return !!r && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()`);
+      const box = await page.evaluate<boolean>(`(() => { const r = document.querySelector(".tap-tip")?.getBoundingClientRect(); return !!r && r.left >= 0 && r.top >= 0 && r.right <= document.documentElement.clientWidth && r.bottom <= document.documentElement.clientHeight; })()`);
       if (!box) problem("The tip is not wholly on the screen");
       await sleep(3000);
       if (await there(page, ".tap-tip")) problem("The tip never goes away");
