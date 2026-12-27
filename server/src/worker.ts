@@ -19,6 +19,7 @@ import { discordReports } from "./reports.js";
 import { RoomStore } from "./rooms.js";
 import { SavedRooms, type Storage } from "./saving.js";
 import { keyProblem, signerFor } from "./signing.js";
+import { HISTORY_PATHS, history } from "./stats/history.js";
 import { Stats, type StatsDatabase } from "./stats/stats.js";
 
 declare const WebSocketPair: typeof WebSocketPairType;
@@ -89,6 +90,10 @@ async function admin(request: Request, url: URL, env: Env): Promise<Response> {
   if (problem) console.warn(problem);
   const refusal = adminRefusal(env.ADMIN_KEY, request.method, url.pathname, request.headers.get("Authorization"));
   if (refusal) return new Response(refusal.text, { status: refusal.status, headers });
+  if (HISTORY_PATHS.includes(url.pathname)) {
+    const { status, body } = await history(env.STATS && statsDatabase(env.STATS), url.pathname, url.searchParams, Date.now());
+    return Response.json(body, { status, headers });
+  }
   // A new request: the key goes no further.
   const { status, body } = (await gameServer(env).fetch(url.href)) as unknown as Response;
   return new Response(body, { status, headers: { ...headers, "Content-Type": "application/json" } });
@@ -177,8 +182,16 @@ export class GameServerObject {
     const [page, line] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     // Not `acceptWebSocket`: that lets the object sleep between messages, which would clear its rooms.
     line.accept();
-    const from = { address: request.headers.get(ADDRESS_HEADER), country: request.headers.get(COUNTRY_HEADER) };
-    const socket = this.hub.open(line, new URL(request.url).searchParams.get("version"), from);
+    const { headers } = request;
+    const asked = new URL(request.url).searchParams;
+    const socket = this.hub.open(line, asked.get("version"), {
+      address: headers.get(ADDRESS_HEADER),
+      country: headers.get(COUNTRY_HEADER),
+      agent: headers.get("User-Agent"),
+      origin: headers.get("Origin"),
+      device: asked.get("device"),
+      page: asked.get("page"),
+    });
     line.addEventListener("message", ({ data }) => socket.receive(data));
     line.addEventListener("close", () => socket.ended());
     line.addEventListener("error", () => socket.ended());

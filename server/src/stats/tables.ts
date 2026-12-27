@@ -15,4 +15,20 @@ export const TABLES: ReadonlyArray<readonly string[]> = [
       PRIMARY KEY (day, what, which)
     ) WITHOUT ROWID`,
   ],
+  [
+    // One row for each visitor of the running day (UTC), then added up in day_counts and deleted (visits.ts).
+    `CREATE TABLE visits_today (
+      day TEXT NOT NULL,
+      visitor TEXT NOT NULL,
+      country TEXT NOT NULL,
+      device TEXT NOT NULL,
+      page TEXT NOT NULL,
+      via TEXT NOT NULL,
+      hour TEXT NOT NULL,
+      step INTEGER NOT NULL,
+      PRIMARY KEY (day, visitor)
+    ) WITHOUT ROWID`,
+    // What makes a visitor's mark one of its day only. Deleted with the marks.
+    `CREATE TABLE salts (day TEXT PRIMARY KEY, salt TEXT NOT NULL) WITHOUT ROWID`,
+  ],
 ];

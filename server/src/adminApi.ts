@@ -6,7 +6,9 @@
 import type { PlayerId, RemovalReason, RoomVisibility } from "@game/shared";
 
 /** Every answer's address begins with this; the Worker asks for the key there (admin.ts). */
-export type AdminPath = "/admin/api/live";
+export type AdminPath = "/admin/api/live" | HistoryPath;
+/** Answered by the Worker from the stats database, for `?days=` and as many days before (stats/history.ts). */
+export type HistoryPath = "/admin/api/visits";
 
 /** `GET /admin/api/live`: every open room, as it is now. */
 export interface LiveAnswer {
@@ -26,6 +28,34 @@ export interface LiveAnswer {
  * day's allowance is used up.
  */
 export type StatsState = "none" | "unknown" | "working" | "failing" | "full";
+
+/** How many of each kind. */
+export type Counts = Record<string, number>;
+
+/** `GET /admin/api/visits?days=30`. A visitor is counted once a day, so a sum over days is of daily visits, not of people. */
+export interface VisitsAnswer {
+  /** The server's day (UTC). */
+  today: string;
+  /** The first day visitors were counted; null: none yet. */
+  since: string | null;
+  /** Of both periods, oldest first; a day with no visitor is left out. */
+  days: Array<{ day: string; visits: number }>;
+  now: VisitSums;
+  before: VisitSums;
+}
+
+export interface VisitSums {
+  /** By two letters, or `??`. */
+  country: Counts;
+  /** The first page of the day: `home`, `invite` or `unknown`. */
+  page: Counts;
+  /** `website`, `android` or `iphone`. */
+  via: Counts;
+  /** The hour of the day's first visit (UTC): `00` to `23`. */
+  hour: Counts;
+  /** Device and how far they came: `phone/2`; the steps are `STEPS` (stats/visits.ts). */
+  way: Counts;
+}
 
 export interface LiveRoom {
   code: string;

@@ -12,10 +12,12 @@ import { totalValue, type Room } from "@game/shared";
 import type { AdminPath, LiveAnswer, LivePlayer, LiveRoom, StatsState } from "./adminApi.js";
 import type { Countries } from "./countries.js";
 import type { RoomStore } from "./rooms.js";
+import { HISTORY_PATHS } from "./stats/history.js";
 
 /** The addresses that need the key (also in wrangler.jsonc, `run_worker_first`). */
 export const ADMIN_API = "/admin/api/";
-const PATHS: readonly string[] = ["/admin/api/live"] satisfies AdminPath[];
+const LIVE: AdminPath = "/admin/api/live";
+const PATHS: readonly string[] = [LIVE, ...HISTORY_PATHS];
 
 export const SHORTEST_ADMIN_KEY = 24;
 

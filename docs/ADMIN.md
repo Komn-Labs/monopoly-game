@@ -126,17 +126,19 @@ are **not** stored: names and codes are in memory for the live page only.
 | `device` | `phone`, `tablet` or `computer`, as the page's layout decides it |
 | `page` | the first page of the day: home or invite link |
 | `via` | `website`, `android` or `iphone`: the apps' pages come from addresses of their own (`APP_ORIGINS` in `worker.ts`) |
-| `step` | how far they came that day: `opened` the page, `joined` a room, `played` a game, `finished` one, played `another` |
-| `link` | the code of the post's link they came by first that day (`?ref=`), or empty |
+| `hour` | the hour (UTC) of the first visit, so that today can be compared with yesterday up to the same hour |
+| `step` | how far they came that day, 0 to 4: opened the page, took a seat in a room, played a game, played one to its end (or to their own bankruptcy), began another after that |
+| `link` | from step 14.11: the code of the post's link they came by first that day (`?ref=`), or empty |
 
 **`day_counts`**: `day`, `what`, `which` and `count`: for example `country`, `LK`, 12. Once a
 day is over its visitors are added up into this table, **each thing on its own**, and its rows in
 `visits_today` and its salt are deleted. So it can't be read from it that the visitor from one
-country was the one on a tablet. Two things are kept together with the step, as the dashboard compares them: the device, and the link. The first visit of a new day does the adding up, or
-the dashboard when it is opened. The same table counts, as they happen: rooms opened, reports by
+country was the one on a tablet. Two things are kept together with the step, as the dashboard compares them: the device, and the link. The first visit from 03:00 UTC on does the adding up, or
+the dashboard when it is opened: three hours late, so that a game over midnight can still end in the day it began. A
+visit counts for the day the page was opened. At most 5,000 visitors a day are counted, 100 of them from one address. The same table counts, as they happen: rooms opened, reports by
 reason (never who or what), rooms closed without a game and why, people refused at the door and
-why, how soon lost players were back, how fast the server answers (in five steps, from the `ping` it
-already sends), problems by kind, the most people and rooms at once, and the rows saved that day.
+why, the most people and rooms at once. Step 14.8 adds how soon lost players were back, how fast the server answers (in five steps, from the `ping` it
+already sends), problems by kind, and the rows saved that day.
 
 **The visitor's mark** is a hash of the internet address, the browser's name
 (User-Agent) and a random **salt** made anew each day. The salt is kept in the
