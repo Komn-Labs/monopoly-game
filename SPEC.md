@@ -263,6 +263,7 @@ the room closes:
 - room code, player nicknames, seats and their secret tokens,
 - the house rules, and how the game began,
 - the list of moves with their random values,
+- when the room was opened and its game began,
 - the last 50 chat messages. Voice recordings are in memory only.
 
 A room whose players all disappear closes after 10 minutes. If the server has
@@ -523,6 +524,7 @@ players can write to each other. Links stand at the foot of the home and invite 
   | Names, seats, moves, the last 50 written messages | Until the room closes: its last player leaves, or 10 minutes with nobody connected | C, "What the server keeps" |
   | The same, after the room closed | Up to 30 days in Cloudflare's own restore history of a Durable Object, which can't be turned off | Cloudflare's documentation |
   | The last 10 voice messages | In memory only | C |
+  | Open rooms, seen by the people who run the game: codes, names, who is connected, money. No messages | Not kept: only shown while the room is open | The admin page, step 14.1 (`server/src/admin.ts`) |
   | The live chat | Never; a private room can connect browsers directly | C3 |
   | Internet address, scrambled, for the limits per address | In the game server's memory only, until it restarts at the latest: never saved, logged or sent (`server/src/addresses.ts`) | C2, D |
   | Internet address, browser type | Cloudflare's logs for the Worker, 7 days at most | `observability` in `wrangler.jsonc` |
@@ -542,6 +544,7 @@ address (https://spinit.komnlabs.com):
 | --- | --- |
 | `/socket` | The Worker passes the live connection (a WebSocket) to the game server, one Durable Object |
 | `/health` | The Worker: `{ ok, version }` |
+| `/admin/api/…` | The Worker, only with the secret `ADMIN_KEY`; then the game server says which rooms are open ([docs/ADMIN.md](docs/ADMIN.md)) |
 | anything else | The page's files, without running the Worker. An address that isn't a file (`/room/CODE`, `/privacy`) gets the page from the Worker, but a missing `/assets/` file is a 404 |
 
 A **Durable Object** is a small server with memory of its own. There is one for

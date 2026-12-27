@@ -74,6 +74,8 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   Merging never releases the app: the workflow **Android release** does, run by hand.
 - The privacy policy and terms (`client/src/screens/LegalText.tsx`) say what the game
   keeps and sends. A change to that changes them too (SPEC.md Part 2, C5).
+- **The admin page** (`/admin`, Phase 14, [docs/ADMIN.md](docs/ADMIN.md)): `client/src/admin/`, loaded only there, and
+  `server/src/admin.ts`, behind the secret `ADMIN_KEY`. It only looks: it never changes a room or a game.
 - `shared/` has no build step: the other packages import its TypeScript source,
   and relative imports end in `.js`.
 
@@ -134,7 +136,7 @@ this only while `main` is protected, see "Git and pull requests").
 
 `npm run check:online` plays a real online game in three browser tabs against the real
 server: two people and three bots in a room, the two hear each other in the live chat, the host's tab closes mid-game, and the check
-fails unless the other browser's bots play on and a watching tab shows the same game. Then
+fails unless the other browser's bots play on and a watching tab shows the same game, as the admin page does (money for money). Then
 the server restarts, and the page must come back to the game.
 
 `npm run check:worker` (about 25 s) runs the built game in Cloudflare's own runtime and talks

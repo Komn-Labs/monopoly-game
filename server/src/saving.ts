@@ -27,8 +27,14 @@ export interface Storage {
   all(): Iterable<readonly [key: string, value: string]>;
 }
 
-/** What is saved of a room besides its moves and chat. */
-export interface SavedRoom {
+/** When a room was opened and when its game began (ms); null when not known, as in a game that a browser brought back. */
+export interface RoomTimes {
+  openedAt: number | null;
+  beganAt: number | null;
+}
+
+/** What is saved of a room besides its moves and chat. A room saved before 14.1 has no times. */
+export interface SavedRoom extends Partial<RoomTimes> {
   /** Without who is away and the bot runner: after a restart nobody is connected yet. */
   room: Omit<Room, "away" | "botRunner">;
   tokens: Array<[PlayerId, string]>;

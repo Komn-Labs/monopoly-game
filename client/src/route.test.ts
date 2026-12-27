@@ -26,6 +26,11 @@ describe("parseRoute", () => {
     expect(parseRoute("/privacy/x", "")).toEqual({ page: "home" });
   });
 
+  it("reads /admin as the admin page", () => {
+    for (const path of ["/admin", "/admin/"]) expect(parseRoute(path, "")).toEqual({ page: "admin" });
+    expect(parseRoute("/admin/live", "")).toEqual({ page: "home" });
+  });
+
   it("treats anything that can't be a room link as the home page", () => {
     for (const path of ["/room", "/room/", "/room/ab", "/room/ABCD1", "/room/A B C D", "/room/ABCD/extra", "/rooms/ABCD", "/other", "/locally"]) {
       expect(parseRoute(path, "")).toEqual({ page: "home" });

@@ -351,7 +351,7 @@ they wait), the tiles wear the theme's icons, and every card is a `PictureCard`.
 
 `client/src/route.ts` reads the address (no router library): `/` is the home
 page, `/local` the one-screen game (`/?seed=…` still opens it), `/room/CODE`
-a room's invite link, `/privacy` and `/terms` only something to read (SPEC.md Part 2, C5). `App.tsx` opens the one-screen game for `/local` and online play
+a room's invite link, `/privacy` and `/terms` only something to read (SPEC.md Part 2, C5), `/admin` the page of the people who run the game (below, "The admin page"). `App.tsx` opens the one-screen game for `/local` and online play
 for the others; a room link without a seat there opens `screens/InviteScreen.tsx`
 (a nickname, then Join, or watch once the game has started). Online, `screens/HomeScreen.tsx` is the home page (name, quick
 play, "New room" or "I have a code", the public room list from
@@ -524,7 +524,7 @@ almost nothing. A copy of a game refused as too fast is sent again a little late
 **Rooms are saved** (9.7). `RoomStore` works from memory; each method that changes a
 room saves it through `SavedRooms` (`server/src/saving.ts`) before it returns, so
 before anyone hears of it. Storage holds named texts: `room/CODE` (the room, its
-tokens, how its game began, since when it is empty), `chat/CODE`, and
+tokens, how its game began, when it was opened and began, since when it is empty), `chat/CODE`, and
 `moves/CODE/000000` and on, 100 moves each. Only what changed is written: a move is
 one row. It is read once, when the server starts (`loadSaved`): what can't be used is
 deleted, everyone is away, and `connections.ts` gives up the seats and rooms nobody
@@ -537,6 +537,15 @@ copy (`room:restore`), and again every ten seconds while the server is too busy 
 `room:rejoin` also names the seat: its token proves it even to a server that lost the room
 (`provesSeat`), so coming back never counts as a wrong room code. `Storage` is the object's own when live (`worker.ts`), memory in
 the tests (`testing/storage.ts`).
+
+**The admin page** (`/admin`, [ADMIN.md](ADMIN.md)) shows the open rooms to whoever has the secret
+`ADMIN_KEY`. The Worker checks the key (`adminRefusal`, `server/src/admin.ts`) before anything reaches the
+game server, which then answers from its memory (`liveAnswer`); it only looks, and players are sent none of
+it. The page is `client/src/admin/`, a file of its own that only `/admin` fetches (`React.lazy` in
+`App.tsx`), without a game connection or the game's pictures; what the two say to each other is in types,
+`server/src/adminApi.ts`, not in `shared/`, whose every change asks open pages to reload. It asks every 5 s,
+and not while it is hidden. In development the key is `only-for-running-it-on-this-computer`
+(`server/package.json`).
 
 A tab keeps its seat in `sessionStorage` (each tab is its own player), which a closed
 tab loses. So each seat is also kept in `localStorage` for 10 minutes

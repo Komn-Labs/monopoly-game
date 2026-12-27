@@ -57,7 +57,7 @@ function seen(store: RoomStore, code: string, tokens: readonly string[]) {
       for (const id of wasAway) store.disconnect(code, id);
     }
   });
-  return structuredClone({ rest, seats, game: store.game(code), state: store.followed(code)?.state, chat: store.chatHistory(code) });
+  return structuredClone({ rest, seats, game: store.game(code), followed: store.followed(code), times: store.timesOf(code), chat: store.chatHistory(code) });
 }
 
 /** A room of three with a game of `moves` moves. */
@@ -95,6 +95,7 @@ describe("a restart of the server", () => {
       chatAgain: () => store.chat(code, ben.seat.id, "bye"),
     };
     for (const [step, run] of Object.entries(steps)) {
+      vi.advanceTimersByTime(1000); // so that a time that isn't kept shows
       run();
       // From a copy of what is saved right now: looking at a store (`seen`) makes it save.
       const stopped = new MemoryStorage();
@@ -281,6 +282,7 @@ describe("when saving isn't possible", () => {
       throw new RoomError("server-busy", "too many rooms from here");
     };
     expect(again.restore({ room: { ...ben.room, started: true }, seatId: ben.seat.id, token: ben.token, game }, mayNot).rejoined.game).toEqual(game);
+    expect(again.timesOf(code)).toEqual({ openedAt: Date.now(), beganAt: null });
     expect(start().game(code)).toEqual(game);
   });
 });

@@ -21,6 +21,8 @@
  *     third tab watching the room, on a phone, shows the same game as Ben's
  *     (the same money for each player, the robot on each bot, and a page that
  *     doesn't scroll).
+ *   - The admin page (docs/ADMIN.md), opened with its key, must show this game
+ *     with the same money, on a computer and a phone, and Ann as out of it.
  *   - Ben's device loses its network for a moment. His page must say so at once,
  *     not when the silence is noticed, and be back as soon as it returns.
  *   - At the end the server is stopped and started again, which clears its
@@ -56,6 +58,7 @@ const PAGE_PORT = 5176;
 const DEBUG_PORT = 9334;
 const SESSION_KEY = "boardgame.online";
 const BOTS = 3;
+const ADMIN_KEY = "only-for-the-checks-on-this-computer-admin";
 /** The lines a bot can say, as patterns (a slot matches anything). */
 const BOT_LINES = Object.values(LINES)
   .flat()
@@ -180,12 +183,50 @@ async function sameScreens(a: Tab, b: Tab): Promise<{ same: boolean; a: Card[]; 
   return { same: money(again[0]!.cards) === money(again[1]!.cards), a: again[0]!.cards, b: again[1]!.cards };
 }
 
+/** Opens the admin page as its owner does: it must show this game as Ben's screen does. */
+async function checkAdmin(site: string, code: string, ben: Tab, annOut: boolean): Promise<void> {
+  const admin = await openTab("Admin");
+  await admin.page.send("Page.navigate", { url: `${site}/admin` });
+  await waitFor("the admin page to ask for its key", () => admin.page.evaluate<boolean>(`!!document.querySelector(".admin__login input")`));
+  if (await admin.page.evaluate<boolean>(`document.body.innerText.includes(${JSON.stringify(code)})`)) problem("The admin page shows a room before the key is given");
+  await admin.page.evaluate(typeInto(".admin__login input", ADMIN_KEY));
+  await waitFor("the button", () => admin.page.evaluate<boolean>(pressButton("Open the dashboard")));
+  const room = `.admin__room[aria-label="Room ${code}"]`;
+  const rows = () =>
+    admin.page.evaluate<Array<{ name: string; words: string; money: string }>>(
+      `[...document.querySelectorAll(${JSON.stringify(`${room} tbody tr`)})].map((row) => ({ name: row.querySelector("strong").textContent, words: row.querySelector("small").textContent, money: row.cells[1]?.textContent ?? "" }))`,
+    );
+  await waitFor("the admin page to show the game", async () => (await rows()).length === 2 + BOTS);
+  let seen: unknown;
+  // Its numbers are up to 5 s old, and the bots go on playing meanwhile.
+  const same = async () => {
+    const [shown, { cards }] = [await rows(), await cardsOf(ben)];
+    seen = { shown, cards };
+    return shown.every(({ name, money }) => money === "" || cards.some((card) => card.name.startsWith(name) && card.cash === money));
+  };
+  await waitFor("the admin page to show the money Ben sees", same, 40_000).catch((error: Error) => problem(`${error.message}: ${JSON.stringify(seen)}`));
+  const words = (await rows()).map((row) => row.words);
+  if (words.filter((one) => one.startsWith("Bot")).length !== BOTS) problem(`The admin page doesn't mark the ${BOTS} bots: ${words}`);
+  if (annOut && !/lost the connection/.test(words[0]!)) problem(`The admin page doesn't say why Ann is out: ${words[0]}`);
+  for (const [name, width] of [["computer", 1280], ["phone", 360]] as const) {
+    await admin.page.send("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: width < 500 });
+    await sleep(200);
+    const wide = await admin.page.evaluate<number>("document.documentElement.scrollWidth");
+    if (wide > width) problem(`The admin page is ${wide} px wide on a ${name} of ${width}`);
+    await admin.page.screenshot(`admin-${name}`);
+  }
+  await admin.page.evaluate(`document.querySelector("[aria-label='Log out']").click()`);
+  await waitFor("the admin page to forget the key", () => admin.page.evaluate<boolean>(`!!document.querySelector(".admin__login input") && !Object.values(sessionStorage).includes(${JSON.stringify(ADMIN_KEY)})`), 3000).catch((error: Error) => problem(error.message));
+  await closeTab(admin);
+  log("  the admin page shows the same game");
+}
+
 async function main(): Promise<void> {
   log("Building the game…");
   await buildGame(root, scratch);
 
   log("Starting the game and Chrome…");
-  const game = await startGame(root, scratch, PAGE_PORT);
+  const game = await startGame(root, scratch, PAGE_PORT, { ADMIN_KEY });
   const voice = join(scratch, "voice.wav");
   writeFileSync(voice, pretendVoice());
   start(findChrome(), [
@@ -399,6 +440,8 @@ async function main(): Promise<void> {
     const own = seenLines.filter((l) => l.name === name);
     for (let i = 1; i < own.length; i++) if (own[i]!.at - own[i - 1]!.at < BOT_GAP_SEEN_MS) problem(`${name} spoke twice within ${Math.round((own[i]!.at - own[i - 1]!.at) / 1000)} s`);
   }
+  await checkAdmin(site, code, ben, annOut);
+
   await ben.page.screenshot("end-ben");
   await watcher.page.screenshot("end-watcher");
   await closeTab(watcher);
@@ -425,7 +468,7 @@ async function main(): Promise<void> {
   cutOff = true;
   stop(game);
   await waitFor("Ben's page to say the connection is lost", lostBanner);
-  await startGame(root, scratch, PAGE_PORT);
+  await startGame(root, scratch, PAGE_PORT, { ADMIN_KEY });
   await waitFor("Ben's page to be back in the game", async () => !(await lostBanner()));
   cutOff = false;
   await waitFor("Ben to be back in the live chat after the server restarted", inCall, 10_000).catch((error: Error) => problem(error.message));

@@ -3,12 +3,14 @@
  *
  * One Worker answers the game's address. The page's files are sent without
  * running it (wrangler.jsonc); it gives the page for an address that isn't a
- * file (a room link), answers `/health`, and passes `/socket`, the
+ * file (a room link), answers `/health`, asks for the admin key on
+ * `/admin/api/` (admin.ts), and passes `/socket`, the
  * live connections, to one Durable Object: a single small server that holds
  * every room in memory, as a Node server would.
  */
 import type { DurableObjectNamespace, DurableObjectState, Fetcher, SqlStorage, WebSocket, WebSocketPair as WebSocketPairType } from "@cloudflare/workers-types";
 import { DEV_VERSION, SOCKET_PATH } from "@game/shared";
+import { ADMIN_API, adminKeyProblem, adminRefusal, liveAnswer } from "./admin.js";
 import { handleConnections } from "./connections.js";
 import { Hub } from "./hub.js";
 import { cloudflareRelay } from "./relay.js";
@@ -25,6 +27,8 @@ interface Env {
   GAME_SERVER: DurableObjectNamespace;
   /** Signs moves and seat tokens (signing.ts): a secret, the same for good. Only `npm run dev` runs without it; a deploy without it fails (wrangler.jsonc). */
   MOVE_KEY?: string;
+  /** Opens the admin page (admin.ts, docs/ADMIN.md): a secret. Without it there is no admin page, and the game runs as always. */
+  ADMIN_KEY?: string;
   /** The relay for live chat (relay.ts), a TURN key of Cloudflare Realtime: its ID, and its secret. Without them live chat works only in private rooms, for browsers that can connect directly. */
   TURN_KEY_ID?: string;
   TURN_KEY_SECRET?: string;
@@ -57,17 +61,31 @@ export default {
       if (problem) console.error(problem);
       return Response.json({ ok: !problem, version }, { status: problem ? 503 : 200, headers: HEADERS });
     }
+    if (url.pathname.startsWith(ADMIN_API)) return admin(request, url, env);
     if (url.pathname !== SOCKET_PATH) return notAFile(request, url, env);
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket", { status: 426, headers: HEADERS });
     if (!fromThisSite(request, url)) return new Response("Another site's page can't connect", { status: 403, headers: HEADERS });
-    // Everyone reaches the same object. It is made in or near Western Europe, as the Render server was, and stays there.
-    const server = env.GAME_SERVER.get(env.GAME_SERVER.idFromName("games"), { locationHint: "weur" });
     // Cloudflare writes CF-Connecting-IP, and refuses a visitor who sends one; `set` replaces what they wrote here.
     const onward = new Request(request);
     onward.headers.set(ADDRESS_HEADER, request.headers.get("CF-Connecting-IP") ?? "");
-    return (await server.fetch(onward as never)) as unknown as Response;
+    return (await gameServer(env).fetch(onward as never)) as unknown as Response;
   },
 };
+
+/** Everyone reaches the same object. It is made in or near Western Europe, as the Render server was, and stays there. */
+const gameServer = (env: Env) => env.GAME_SERVER.get(env.GAME_SERVER.idFromName("games"), { locationHint: "weur" });
+
+/** What the admin page asks for. A wrong key stops here, so guessing one never reaches the games. */
+async function admin(request: Request, url: URL, env: Env): Promise<Response> {
+  const headers = { ...HEADERS, "Cache-Control": "no-store" };
+  const problem = adminKeyProblem(env.ADMIN_KEY);
+  if (problem) console.warn(problem);
+  const refusal = adminRefusal(env.ADMIN_KEY, request.method, url.pathname, request.headers.get("Authorization"));
+  if (refusal) return new Response(refusal.text, { status: refusal.status, headers });
+  // A new request: the key goes no further.
+  const { status, body } = (await gameServer(env).fetch(url.href)) as unknown as Response;
+  return new Response(body, { status, headers: { ...headers, "Content-Type": "application/json" } });
+}
 
 /**
  * An address no file has. A room link gets the page. A missing built file (an
@@ -120,6 +138,7 @@ function sqlStorage(sql: SqlStorage): Storage {
  */
 export class GameServerObject {
   private readonly hub = new Hub();
+  private readonly store: RoomStore;
 
   constructor(state: DurableObjectState, env: Env) {
     const signer = signerFor(env.MOVE_KEY, version);
@@ -127,10 +146,13 @@ export class GameServerObject {
     const relay = env.TURN_KEY_ID && env.TURN_KEY_SECRET ? cloudflareRelay(env.TURN_KEY_ID, env.TURN_KEY_SECRET) : undefined;
     const sendReport = env.REPORT_WEBHOOK_URL ? discordReports(env.REPORT_WEBHOOK_URL) : undefined;
     if (!sendReport) console.warn("REPORT_WEBHOOK_URL is not set: players' reports can't be sent. Set it in production.");
-    handleConnections(this.hub, new RoomStore({ signer, saved: new SavedRooms(sqlStorage(state.storage.sql)) }), { version, relay, sendReport });
+    this.store = new RoomStore({ signer, saved: new SavedRooms(sqlStorage(state.storage.sql)) });
+    handleConnections(this.hub, this.store, { version, relay, sendReport });
   }
 
   async fetch(request: Request): Promise<Response> {
+    // Only the Worker can ask this, and it has checked the key.
+    if (new URL(request.url).pathname.startsWith(ADMIN_API)) return Response.json(liveAnswer(this.store, this.hub.size));
     const [page, line] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     // Not `acceptWebSocket`: that lets the object sleep between messages, which would clear its rooms.
     line.accept();

@@ -41,11 +41,13 @@ describe("a line that goes dead without a word", () => {
   const heartbeat = { pingEveryMs: 20, silentMs: 60 };
 
   it("is noticed by the server, which takes the player as gone", async () => {
-    const { server, lost, sockets } = serve(heartbeat);
+    const { hub, server, lost, sockets } = serve(heartbeat);
     const ana = page(server.address);
     await until(() => ana.connected);
+    expect(hub.size).toBe(1);
     killLine(ana);
     await until(() => lost.length === 1);
+    expect(hub.size).toBe(0);
     expect(lost[0]).toBe(sockets[0]);
   });
 

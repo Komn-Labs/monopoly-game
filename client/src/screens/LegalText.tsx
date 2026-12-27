@@ -13,7 +13,7 @@ import { GAME_NAME } from "../name.js";
 export type LegalTextName = "privacy" | "terms";
 
 /** The day each was last changed, as it is shown. */
-const CHANGED = "26 December 2026";
+const CHANGED = "27 December 2026";
 export const WHO = "Komn Labs";
 const COUNTRY = "Sri Lanka";
 const SITE = "spinit.komnlabs.com";
@@ -42,7 +42,7 @@ function Privacy() {
       <Rows
         rows={[
           ["Your player name", "To show the others who you are. Any name will do: please don’t use your real one.", "Until the room closes."],
-          ["Your game", "The room, its rules, each move, and a secret key that gives you your seat back.", "Until the room closes."],
+          ["Your game", "The room, its rules, each move, when it was opened and began, and a secret key that gives you your seat back.", "Until the room closes."],
           [`Written messages`, "To show them to everyone in the room, including people who only watch.", `The room’s latest ${CHAT_HISTORY}, until the room closes.`],
           ["Voice messages", "To play them to everyone in the room.", `The room’s latest ${VOICE_HISTORY}, in the server’s memory only, until the room closes or the server restarts.`],
           ["Your voice in the live chat", "To talk with the others who joined it. We don’t record or save it, and it doesn’t pass through our game server.", "Not kept."],
@@ -82,6 +82,10 @@ function Privacy() {
         <li>
           <strong>The people in your room:</strong> your name, moves, messages and voice. They could copy or record them, so share nothing private.
           Anyone can find and watch a public room; anyone with its code can watch a private one.
+        </li>
+        <li>
+          <strong>Our team:</strong> the few people who run {GAME_NAME} can see the rooms that are open now, also private ones, to know that the game works:
+          the room’s code, the player names, who is connected, and how much money each has in the game. They don’t see your messages there.
         </li>
         <li>
           <strong>Cloudflare</strong> runs our website, game server and voice relay for us. The game server is set up to run in Western Europe, and

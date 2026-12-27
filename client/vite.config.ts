@@ -13,6 +13,7 @@ export default defineConfig(({ command }) => ({
     proxy: {
       // The live connection goes to the game server (`npm run dev` in server/).
       "/socket": { target: "http://localhost:3001", ws: true },
+      "/admin/api": "http://localhost:3001",
     },
   },
 }));

@@ -195,6 +195,11 @@ export class Hub {
 
   constructor(private readonly heartbeat: Heartbeat = { pingEveryMs: PING_EVERY_MS, silentMs: SILENT_MS }) {}
 
+  /** How many pages are connected. */
+  get size(): number {
+    return this.sockets.size;
+  }
+
   /** Which pages may connect, by their game version. */
   admit(admits: (version: unknown) => boolean): void {
     this.admits = admits;
