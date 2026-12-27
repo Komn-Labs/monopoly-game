@@ -202,8 +202,8 @@ For the two developers and anyone who joins later. Written 8 December 2026.
 
 - The browser runs the rules and saves the game in its own storage
   (`localStorage`). No database and no accounts. *Planned (Phase 14,
-  [docs/ADMIN.md](docs/ADMIN.md)):* a Postgres database (Neon, free) for the
-  owner's stats only: visits by country and anonymous game records. Still no
+  [docs/ADMIN.md](docs/ADMIN.md)):* a database (Cloudflare's D1, free) for the
+  owner's stats only: visits by country and game records without names. Still no
   accounts, and games never depend on it.
 - The server answers `/health` and a `ping`. One-screen play works without it.
 - Locally: `npm run dev` starts the page (port 5173) and server (port 3001).
@@ -529,7 +529,8 @@ players can write to each other. Links stand at the foot of the home and invite 
   | Reports | In Discord, 30 days at most: the team deletes them by hand | C4 |
   | Player name, sound, vibration, saved game, seat, blocked players, terms, best score | In the browser | `localStorage`, `sessionStorage` |
 
-  The admin dashboard (Phase 14) counts visits and countries: it changes the policy.
+  The admin dashboard (Phase 14) counts visits and countries: each of its steps changes
+  the policy with what it adds (docs/ADMIN.md, section 11).
 - **Not done:** someone with legal knowledge has not read them yet.
 
 ## D. Hosting (decided 24 December 2026; before that Cloudflare Pages and Render, issue #63)
