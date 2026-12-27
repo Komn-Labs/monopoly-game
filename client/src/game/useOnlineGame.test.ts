@@ -253,7 +253,8 @@ it("a player is counted once they are in a game, and not in the room before it",
   await until(() => page.inGame === 1, "the player to be counted");
   playing().leaveGame();
   await until(() => game.status === "lobby", "the lobby");
-  expect(store.get(code)).toBeUndefined();
+  // Answered after the leaving is, so that nothing is still on its way when the test ends.
+  expect(await socket.emitWithAck("room:watch", { code })).toMatchObject({ ok: false, error: { code: "not-found" } });
   expect(page.inGame).toBe(1);
 });
 
