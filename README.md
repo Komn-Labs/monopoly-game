@@ -119,7 +119,7 @@ admin page and the game runs as always.
    `spinit-stats`. As its data location choose the **jurisdiction European Union**: it can't be
    changed afterwards. (By hand instead: `npx wrangler whoami` must show that account, then
    `npx wrangler d1 create spinit-stats --jurisdiction eu`.)
-2. Put its id in `wrangler.jsonc` (`d1_databases`, `"database_id": "…"`). The id is no secret.
+2. Put its id in `wrangler.jsonc` (`d1_databases`, `"database_id"`; done on 27 December 2026). The id is no secret.
 
 The server makes the tables itself. The foot of the admin page says whether the database works.
 Without one, or when it is down, the game runs as always and nothing is counted.
