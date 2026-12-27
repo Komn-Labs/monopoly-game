@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { Wanted } from "./socket.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CrashNotice, Wanted } from "./socket.js";
 
 /** A connection that only counts what it is asked. */
 function counting() {
@@ -79,5 +79,46 @@ describe("which pages want the server", () => {
     expect(outer).toContain("useServerConnection(");
     expect(outer.indexOf("useServerConnection(")).toBeLessThan(outer.indexOf("<CrashGuard>"));
     expect(app.match(/useServerConnection\(/g)).toHaveLength(1);
+  });
+});
+
+describe("the notice of a crash", () => {
+  const opened: Array<{ closed: boolean; arrive: () => void }> = [];
+  const open = () => {
+    const line = { closed: false, arrive: () => {} };
+    opened.push(line);
+    return { close: () => void (line.closed = true), addEventListener: (what: string, listen: unknown) => void (what === "message" && (line.arrive = listen as () => void)) } as unknown as WebSocket;
+  };
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    opened.length = 0;
+  });
+
+  it("goes to the server once, and its connection ends when the server has it", () => {
+    const { tell } = new CrashNotice({ online: () => true, open });
+    tell();
+    tell();
+    vi.runAllTimers();
+    tell();
+    vi.runAllTimers();
+    expect(opened).toHaveLength(1);
+    expect(opened[0]!.closed).toBe(false);
+    opened[0]!.arrive();
+    expect(opened[0]!.closed).toBe(true);
+  });
+
+  it("isn't sent from a page that isn't online: a game on one screen, the pages to read", () => {
+    new CrashNotice({ online: () => false, open }).tell();
+    vi.runAllTimers();
+    expect(opened).toHaveLength(0);
+  });
+
+  it("is sent too when the page crashed as it opened, before it asked for the connection", () => {
+    let online = false;
+    new CrashNotice({ online: () => online, open }).tell();
+    online = true;
+    vi.runAllTimers();
+    expect(opened).toHaveLength(1);
   });
 });

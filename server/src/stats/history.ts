@@ -6,6 +6,7 @@
  */
 import type { CountriesAnswer, Counts, HistoryPath, VisitsAnswer } from "../adminApi.js";
 import { gamesHistory } from "./gamesHistory.js";
+import { serverHistory } from "./serverHistory.js";
 import type { StatsDatabase, Value } from "./stats.js";
 import { VISIT_COUNTS } from "./visits.js";
 
@@ -97,6 +98,7 @@ const ANSWERS: Record<HistoryPath, (database: StatsDatabase, period: Period, ask
   "/admin/api/visits": visitsHistory,
   "/admin/api/games": gamesHistory,
   "/admin/api/countries": countriesHistory,
+  "/admin/api/server": serverHistory,
 };
 export const HISTORY_PATHS = Object.keys(ANSWERS);
 

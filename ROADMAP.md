@@ -294,7 +294,7 @@ How we get from today's board demo to a finished online multiplayer game.
   has 12 steps since the owner's list of that day). Its
   data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **14.1** (admin
-  login and live games), **14.2** (the database), **14.3** (countries), **14.4** (visits), **14.5** (game records), **14.6** (overview, visitors and countries) and **14.7** (games and fair play) are built, of the 12. **Next: 14.8 (server page and live check).**
+  login and live games), **14.2** (the database), **14.3** (countries), **14.4** (visits), **14.5** (game records), **14.6** (overview, visitors and countries), **14.7** (games and fair play) and **14.8** (server page and its browser check) are built, of the 12; the owner still signs off 14.8 on the live site. **Next: 14.9 (one game, opened up).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -2821,7 +2821,7 @@ puts it live.
     says so. What stands out comes from fixed rules, each with the fewest games it needs.
   - Achieve: screen tests for the sums, the fair shares (games of different sizes), too few
     games and each finding; checked in a browser with test data.
-- [ ] **14.8 Server page and live check** · M
+- [x] **14.8 Server page and live check** · M
   - Build: the page **Server** (most people and rooms at once, lost connections and how soon players
     were back, how fast the server answers, problems, before and after each version, reports by
     reason, today's limits), and on the overview's **Needs attention** new reports and limits past 80%. `check:browser --admin` plays a game and opens `/admin` in a second

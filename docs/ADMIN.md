@@ -137,8 +137,17 @@ country was the one on a tablet. Two things are kept together with the step, as 
 the dashboard when it is opened: three hours late, so that a game over midnight can still end in the day it began. A
 visit counts for the day the page was opened. At most 5,000 visitors a day are counted, 100 of them from one address. The same table counts, as they happen: rooms opened, reports by
 reason (never who or what), rooms closed without a game and why, people refused at the door and
-why, the most people and rooms at once. Step 14.8 adds how soon lost players were back, how fast the server answers (in five steps, from the `ping` it
-already sends), problems by kind, and the rows saved that day.
+why, the most people and rooms at once, and since 14.8:
+
+| `what` | `which` | From |
+| --- | --- | --- |
+| `back` | how soon a player who lost the connection in a game was back: under 5 s, 5 to 15, 15 to 30, 30 s or more (`BACK_AFTER`: `0` to `3`), or `gone` | `connections.ts`. Only while the game goes on for them. A reloaded page counts too |
+| `answers` | how long a page took to answer the server's `ping`, there and back: under 50 ms, 50 to 100, 100 to 200, 200 to 400, more (`ANSWERED_IN`: `0` to `4`) | `hub.ts`, which asks each page every 25 s anyway. Written every 10 minutes, as it changes all the time |
+| `problems` | the kind and the game version, `crashed/c76edb41d20e`: `stopped` (the server's own move failed, once a room), `failed` (a player's request hit an error), `crashed` (a page showed "Something went wrong"), `unsaved` (a restart would lose something of a room, or lost it, once a room), `numbers` (these statistics have a gap, once a day) | `Stats.problem` |
+| `most` | also `saved`: the rows written that day to save the rooms | `SavedRooms.used` |
+
+A page that crashes while it is online opens one more connection with `crashed=1` and closes it (`CrashNotice`,
+`client/src/socket.ts`): only that it happened. A game on one screen says nothing. Anyone can pretend a crash, as anyone can pretend a visit.
 
 **The visitor's mark** is a hash of the internet address, the browser's name
 (User-Agent) and a random **salt** made anew each day. The salt is kept in the
@@ -232,13 +241,15 @@ and Board. Today is compared with yesterday up to the same hour.
 The [design](https://claude.ai/artifact/BKLnHTiHZtih6QSyWaoVQj) shows every page. Its numbers are made up, except on
 Board: those are counted from 180 whole games our bots played on the real engine.
 
-Built so far: 1 to 4 (14.6), 5 and 7 (14.7). A page has an address of its own (`/admin/visitors`; `client/src/admin/pages.ts`
+Built so far: 1 to 4 (14.6), 5 and 7 (14.7), 10 (14.8). A page has an address of its own (`/admin/visitors`; `client/src/admin/pages.ts`
 lists them). Today isn't over, so its visits are compared until the last full hour, its place in a chart is
 drawn with dots, and Countries shows no change for it. A change is only shown when the whole period before
 was counted. The open rooms are asked for every 5 s on Live, every 15 s on Overview and once a minute elsewhere.
 What stands out are the fixed rules of `findings.ts`, each with the fewest visits or games it needs; a win is
 called unfair only when it is over a quarter from a fair share and further than chance goes about once in twenty times.
-Of what needs attention, a game that has stopped comes with 14.9, reports and the other limits with 14.8.
+Of what needs attention, a game that has stopped comes with 14.9. Reports are those since yesterday 00:00 UTC, so that whoever looks in the
+morning sees last night's. The Server page's numbers of a day are compared with all of yesterday: they aren't counted by the hour.
+"Before and after each new version" goes by the game version, a hash of `shared/src`: a change to the page or the server alone makes no new one.
 
 Every page says how many games or visits it rests on, and in whose time its hours are. A zero that was
 counted is `0`; a day before the counting began, or a day it stopped, is left empty and said so.
@@ -304,7 +315,7 @@ All need the key, all JSON. All `GET`, except making and removing a link.
 
 | Path | Answers | From |
 | --- | --- | --- |
-| `/admin/api/live` | connections, rooms, seats and a summary of each game | the game server's memory |
+| `/admin/api/live` | connections, rooms, seats and a summary of each game; today's limits and how much of them is used | the game server's memory |
 | `/admin/api/live/<code>` | one game: its state, what it waits for and its last events | the game server's memory |
 | `/admin/api/visits?days=30` | per day: visitors, by device, first page, website or app, and step | D1 |
 | `/admin/api/board?players=4` | sums for each tile, the dice, money by round | D1 |
@@ -312,7 +323,7 @@ All need the key, all JSON. All `GET`, except making and removing a link.
 | `/admin/api/links?days=30` | per link: visits by step. `POST` makes a link, `DELETE` removes one | D1 |
 | `/admin/api/countries?days=30` | per country: daily visits, players, games | D1 |
 | `/admin/api/games?days=30` | per day and hour: started, finished; totals for everything on Games and Fair play, narrowed by room, table and bots; the latest 10 games | D1 |
-| `/admin/api/server?days=30` | per day: most people and rooms at once, saved rows, reports by reason; today's limits | memory and D1 |
+| `/admin/api/server?days=30` | per day: most people and rooms at once; sums: lost connections, answers, reports by reason, problems by kind, game versions | D1 |
 
 Each history answer also holds the same number of days before, for the changes and the line.
 The history answers are sums; no single visitor's row leaves the server. The latest games do, as
@@ -344,6 +355,9 @@ the database is first used), so deploying stays as it is.
   `??` country).
 - **`npm run check:online`** opens `/admin/live` in a tab beside its real game: the page must list that
   game with the right players and the money the players see, on a computer and a phone.
+- **`npm run check:browser -- --admin`** (14.8, about 40 s) plays a game with two bots and opens the admin page in a second tab: Live
+  must show the same players and money, every page of the menu must open at four sizes with no error, too wide a part or button too small to tap,
+  the Server page must show the server's own limits, and count the game's page, which is made to crash at the end.
 - **By hand on the live site**, once: the real country arrives, and the database
   holds no address.
 

@@ -33,6 +33,7 @@ import {
   type ReplyTo,
 } from "@game/shared";
 import { Addresses } from "./addresses.js";
+import { ANSWERED_IN, BACK_AFTER } from "./adminApi.js";
 import { Calls, checkSignal } from "./calls.js";
 import { TurnClock, type ClockTimes } from "./clock.js";
 import { Countries } from "./countries.js";
@@ -42,7 +43,7 @@ import { LONG, RateLimiter, measure, type Verdict } from "./limits.js";
 import type { Relay } from "./relay.js";
 import { SentReports, type SendReport } from "./reports.js";
 import { GameRecords } from "./stats/games.js";
-import type { Refused, Stats } from "./stats/stats.js";
+import { groupIn, type Refused, type Stats } from "./stats/stats.js";
 import { WaitingRooms } from "./stats/unstarted.js";
 import { checkVoice } from "./voice.js";
 
@@ -95,10 +96,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /** Tells a browser its own address, so that two can connect directly; free, and needs no key. */
 const FINDS_ADDRESS: IceServer = { urls: ["stun:stun.cloudflare.com:3478"] };
 
-/** The answer to a request that failed: the room's refusal, or that something is wrong here. */
-function refusal(error: unknown): Extract<Reply, { ok: false }> {
+/** The answer to a request that failed: the room's refusal, or that something is wrong here, which `failed` hears. */
+function refusalOf(error: unknown, failed: () => void): Extract<Reply, { ok: false }> {
   if (error instanceof RoomError) return { ok: false, error: { code: error.reason, message: error.message } };
   console.error(error);
+  failed();
   return { ok: false, error: { code: "server-error", message: "Something went wrong on the server; please try again" } };
 }
 
@@ -107,12 +109,12 @@ function refusal(error: unknown): Extract<Reply, { ok: false }> {
  * A sender that left out the reply callback gets no answer, and can't crash
  * the server.
  */
-function answer<T extends object>(reply: unknown, run: () => T): void {
+function answerWith<T extends object>(reply: unknown, run: () => T, failed: () => void): void {
   let result: Reply<T>;
   try {
     result = { ok: true, ...run() };
   } catch (error) {
-    result = refusal(error);
+    result = refusalOf(error, failed);
   }
   if (typeof reply === "function") (reply as ReplyTo<T>)(result);
 }
@@ -146,8 +148,16 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
   const calls = new Calls();
   const waitingRooms = new WaitingRooms();
   const records = options.stats && new GameRecords(options.stats, store, countries, version);
-  /** Players who lost their connection in a game, not yet back, and their room. */
-  const lostPlayers = new Map<PlayerId, string>();
+  /** Players who lost their connection while their game went on for them, not yet back: their room, and since when. */
+  const lostPlayers = new Map<PlayerId, { code: string; at: number }>();
+  const neverBack = (id: PlayerId) => {
+    if (lostPlayers.delete(id)) options.stats?.count("back", "gone");
+  };
+  /** The rooms whose clock couldn't make its move. */
+  const stopped = new Set<string>();
+  const requestFailed = () => options.stats?.problem("failed");
+  const refusal = (error: unknown) => refusalOf(error, requestFailed);
+  const answer = <T extends object>(reply: unknown, run: () => T) => answerWith(reply, run, requestFailed);
   /** The most people in rooms, and rooms, there were at once on the day. */
   const busiest = () => {
     options.stats?.highest("people", holders.size);
@@ -221,6 +231,8 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     } catch (error) {
       // The clock and the rules should always agree. If they don't, not again at once, and again, for ever.
       console.error(`The server's own move in room ${code} failed:`, error);
+      if (!stopped.has(code)) options.stats?.problem("stopped");
+      stopped.add(code);
       const held = clocks.get(code);
       if (held) held.timer = setTimeout(() => clockRanOut(code), options.clockRetryMs ?? CLOCK_RETRY_MS);
     }
@@ -280,7 +292,8 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     addresses.closed(code);
     countries.closed(code);
     records?.closed(code);
-    for (const [id, room] of lostPlayers) if (room === code) lostPlayers.delete(id);
+    stopped.delete(code);
+    for (const [id, lost] of lostPlayers) if (lost.code === code) neverBack(id);
     const unstarted = waitingRooms.closed(code);
     if (unstarted) options.stats?.count("unstarted", unstarted);
   };
@@ -289,7 +302,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
   const freeSeat = (code: string, id: PlayerId) => {
     stopTimer(seatTimers, id);
     holders.delete(id);
-    lostPlayers.delete(id);
+    neverBack(id);
     hangUp(code, id);
     // Should it be the last one, the room closes with its game.
     if (store.get(code)?.seats.every((seat) => seat.bot || seat.id === id)) records?.over(code);
@@ -328,14 +341,28 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     roomTimers.set(code, timer);
   };
 
+  /** Whether the game goes on, and this player is still in it. */
+  const inPlay = (code: string, id: PlayerId): boolean => {
+    const state = store.followed(code)?.state;
+    return state?.status === "playing" && state.players.some((player) => player.id === id && !player.bankrupt);
+  };
+
   /** A player is back in a started game: the clock gives them their time to move, and they hear it. */
   const cameBack = (code: string, id: PlayerId) => {
     const game = store.followed(code);
     if (!game) return;
-    if (lostPlayers.delete(id) && game.state.status === "playing" && game.state.players.some((player) => player.id === id && !player.bankrupt)) records?.note(code, "back");
+    const lost = lostPlayers.get(id);
+    if (lost && inPlay(code, id)) {
+      lostPlayers.delete(id);
+      records?.note(code, "back");
+      options.stats?.count("back", groupIn(BACK_AFTER, Date.now() - lost.at));
+    } else neverBack(id);
     clockOf(code).back(id, Date.now());
     clockChanged(code);
   };
+
+  if (options.stats) options.stats.savedRows = () => store.savedToday?.now ?? 0;
+  store.whenUnsaved(() => options.stats?.problem("unsaved"));
 
   // After a restart: the saved rooms wait for their players, whose return starts the turn clocks.
   const leftLongAgo = (code: string) => records?.over(code, store.emptySinceOf(code) ?? undefined);
@@ -352,8 +379,11 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
 
   hub.admit((page) => versionsMatch(page, version));
   hub.running = (socket, run) => store.countingFor(socket.source, run);
+  hub.failed = requestFailed;
+  hub.answered = (ms) => options.stats?.count("answers", groupIn(ANSWERED_IN, ms));
 
   hub.onConnection((socket, from) => {
+    if (options.stats && from.crashed === "1") options.stats.problem("crashed");
     socket.data.visit = options.stats?.visit(socket.source, socket.country, from);
     const guesses = new GuessLimit();
     const limiter = new RateLimiter();
@@ -460,7 +490,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
       if (!room) return;
       roomUpdated(held.code);
       if (room.started) {
-        lostPlayers.set(held.id, held.code);
+        if (inPlay(held.code, held.id)) lostPlayers.set(held.id, { code: held.code, at: Date.now() });
         clockOf(held.code).lost(held.id, Date.now());
         clockChanged(held.code);
       }

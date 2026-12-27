@@ -29,7 +29,7 @@ describe("the pages to read", () => {
   });
 
   it("the policy says what is counted", () => {
-    expect(page("privacy")).toMatch(/How many rooms are opened each day/);
+    expect(page("privacy")).toMatch(/how many rooms are opened each day.*If a page that is online breaks, it tells our server that it did/);
   });
 
   it("the terms name the report for a child in danger as the chat does", () => {

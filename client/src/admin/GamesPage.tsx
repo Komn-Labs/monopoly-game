@@ -56,7 +56,7 @@ export function Narrow({ narrowed, onNarrow, games }: { narrowed: Narrowed; onNa
 }
 
 /** Each kind in words, in this order; one the page doesn't know comes last, so that no number is lost. */
-const named = (counts: Counts, names: Record<string, string>): Bar[] => {
+export const named = (counts: Counts, names: Record<string, string>): Bar[] => {
   const others = total(counts) - Object.keys(names).reduce((sum, kind) => sum + (counts[kind] ?? 0), 0);
   return [...Object.entries(names).map(([kind, name]) => ({ name, value: counts[kind] ?? 0 })), ...(others > 0 ? [{ name: "Not known", value: others }] : [])];
 };

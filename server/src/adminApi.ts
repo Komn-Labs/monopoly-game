@@ -8,7 +8,7 @@ import type { PlayerId, RemovalReason, RoomVisibility } from "@game/shared";
 /** Every answer's address begins with this; the Worker asks for the key there (admin.ts). */
 export type AdminPath = "/admin/api/live" | HistoryPath;
 /** Answered by the Worker from the stats database, for `?days=` and as many days before (stats/history.ts). */
-export type HistoryPath = "/admin/api/visits" | "/admin/api/games" | "/admin/api/countries";
+export type HistoryPath = "/admin/api/visits" | "/admin/api/games" | "/admin/api/countries" | "/admin/api/server";
 
 /** `GET /admin/api/live`: every open room, as it is now. */
 export interface LiveAnswer {
@@ -18,8 +18,17 @@ export interface LiveAnswer {
   connections: number;
   maxRooms: number;
   stats: StatsState;
+  /** Rows written today (UTC) and the most in a day: to save the rooms, and for these numbers. */
+  saved: Used;
+  counted: Used;
   /** Games being played first, then finished ones, then rooms that wait; oldest first in each. */
   rooms: LiveRoom[];
+}
+
+/** How much of a limit is used up. */
+export interface Used {
+  now: number;
+  most: number;
 }
 
 /**
@@ -148,6 +157,64 @@ export interface LatestGame {
   rounds: number | null;
   ending: string | null;
   botWon: boolean;
+}
+
+/**
+ * What goes wrong by itself. `stopped`: the server's own move failed, so the
+ * game can't go on; `failed`: what a player asked for hit an error; `crashed`:
+ * a page showed "Something went wrong"; `unsaved`: a restart would lose
+ * something of a room, or lost it; `numbers`: these statistics have a gap
+ * (once a day at most).
+ */
+export type ProblemKind = "stopped" | "failed" | "crashed" | "unsaved" | "numbers";
+
+/** Where each group begins (ms): how long a player who lost the connection was away, and an answer took there and back. The last one has no end. */
+export const BACK_AFTER = [0, 5_000, 15_000, 30_000] as const;
+export const ANSWERED_IN = [0, 50, 100, 200, 400] as const;
+
+/** `GET /admin/api/server?days=30`. Today's limits are in the live answer. */
+export interface ServerAnswer {
+  today: string;
+  /** The first day counted; null: none yet. */
+  since: string | null;
+  /** Of both periods, oldest first: the most at once. A day when nobody came is left out. */
+  days: Array<{ day: string; people: number; rooms: number }>;
+  now: ServerSums;
+  before: ServerSums;
+  /** How often in the period, and the last day; what didn't happen is left out. */
+  problems: Partial<Record<ProblemKind, { count: number; last: string }>>;
+  /** The game versions with a game or a problem in the period, the newest first. */
+  versions: VersionSums[];
+}
+
+export interface ServerSums {
+  /** The most at once, and the most rows written in a day to save the rooms. */
+  people: number;
+  rooms: number;
+  saved: number;
+  /** Players who lost the connection in a game: how soon they were back (`BACK_AFTER`: "0" to "3"), or `gone`. */
+  back: Counts;
+  /** Answers by how long they took: `ANSWERED_IN`, "0" to "4". */
+  answers: Counts;
+  /** By reason. */
+  reports: Counts;
+  /** People in the games that are over, and how many of them were taken out for a lost connection. */
+  played: number;
+  disconnected: number;
+}
+
+export interface VersionSums {
+  version: string;
+  /** The day of its first game in the period; null: none. */
+  first: string | null;
+  games: number;
+  /** Games over, and those with a winner. */
+  over: number;
+  won: number;
+  /** As in `ServerSums`. */
+  played: number;
+  disconnected: number;
+  problems: number;
 }
 
 export interface LiveRoom {

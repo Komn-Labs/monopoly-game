@@ -13,11 +13,12 @@ declare const __GAME_VERSION__: string | undefined;
 export const GAME_VERSION = typeof __GAME_VERSION__ === "string" ? __GAME_VERSION__ : DEV_VERSION;
 
 /** The server is at the page's own address (SPEC.md Part 2, D), or in the app the one built into it; in development Vite passes the connection on to it. */
-function openSocket(): WebSocket {
+function openSocket(crashed = false): WebSocket {
   const url = new URL(SOCKET_PATH, APP_SERVER ?? window.location.href);
   url.searchParams.set("version", GAME_VERSION);
   url.searchParams.set("device", deviceName({ phone: phoneNow(), touch: touchNow() }));
   url.searchParams.set("page", firstPage(parseRoute(window.location.pathname, window.location.search)));
+  if (crashed) url.searchParams.set("crashed", "1");
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   return new WebSocket(url);
 }
@@ -27,7 +28,7 @@ function openSocket(): WebSocket {
  * wants it (`useServerConnection`): a game on one screen needs no server, so it opens no connection,
  * makes no tries when offline and prints no errors.
  */
-export const socket = new Connection({ open: openSocket });
+export const socket = new Connection({ open: () => openSocket() });
 
 /**
  * Who wants the connection now. The first to want it opens it, and when the last stops wanting it,
@@ -55,6 +56,34 @@ export class Wanted {
 }
 
 export const wanted = new Wanted(socket);
+
+export interface CrashTeller {
+  /** Whether this page plays online. */
+  online: () => boolean;
+  open: () => Pick<WebSocket, "close" | "addEventListener">;
+}
+
+/**
+ * Tells the server once that this page crashed, so that the admin page can count it: only that it did, and only from
+ * a page that is online anyway. Over a connection of its own that ends at once, as the shared one may be what is broken.
+ */
+export class CrashNotice {
+  private told = false;
+  constructor(private readonly teller: CrashTeller) {}
+
+  /** Said in a moment: a page that crashes as it opens hasn't yet asked for the connection. */
+  readonly tell = (): void => {
+    setTimeout(() => {
+      if (this.told || !this.teller.online()) return;
+      this.told = true;
+      const line = this.teller.open();
+      // The welcome: the server has counted it.
+      line.addEventListener("message", () => line.close());
+    });
+  };
+}
+
+export const crashNotice = new CrashNotice({ online: () => wanted.any, open: () => openSocket(true) });
 
 // Tests load this file without a page to connect from.
 if (typeof window !== "undefined" && import.meta.env.MODE !== "test") {

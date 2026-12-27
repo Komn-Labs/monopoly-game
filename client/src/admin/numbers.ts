@@ -53,8 +53,9 @@ const togetherOf = (days: number): number => (days > 200 ? 30 : days > 45 ? 7 : 
  * The period day by day, or in weeks or months when it is long. `read` gives a
  * day's values. The last group ends today; days left over at the beginning
  * are a group of their own, or join the first one when they are few.
+ * `join` makes one number of the days of a group: their sum, or `Math.max`.
  */
-export function spansOf<Day extends { day: string }>(days: Day[], period: number, today: string, since: string | null, series: ReadonlyArray<(day: Day) => number>): Span[] {
+export function spansOf<Day extends { day: string }>(days: Day[], period: number, today: string, since: string | null, series: ReadonlyArray<(day: Day) => number>, join = (a: number, b: number): number => a + b): Span[] {
   const byDay = new Map(days.map((one) => [one.day, one]));
   const sum = (from: number, to: number, read: (day: Day) => number): number | null => {
     let counted = 0;
@@ -64,7 +65,7 @@ export function spansOf<Day extends { day: string }>(days: Day[], period: number
       if (since === null || day < since) continue;
       known = true;
       const one = byDay.get(day);
-      if (one) counted += read(one);
+      if (one) counted = join(counted, read(one));
     }
     return known ? counted : null;
   };

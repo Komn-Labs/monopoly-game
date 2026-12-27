@@ -58,7 +58,11 @@ function Privacy() {
             "To see how games go and whether the rules are fair: when it began and ended, how it ended, how many people and bots played and from which countries, the characters and house rules, what happened on the board, why players left, and whether messages or the live chat were used. No names, no room code, and nothing you wrote or said. The countries are listed without saying who was from where.",
             "For good.",
           ],
-          ["Counts of what happens", "How many rooms are opened each day, public and private, why some close without a game, why people couldn’t get into a room, how many reports there were for each reason, and the most people and rooms at once. They hold nothing about you.", "For good."],
+          [
+            "Counts of what happens",
+            "To see what works and what doesn’t: how many rooms are opened each day, public and private, why some close without a game, why people couldn’t get into a room, how many reports there were for each reason, the most people and rooms at once, how soon players are back after a lost connection, how long answers take on the way, and how often something breaks. If a page that is online breaks, it tells our server that it did, and nothing more. They hold nothing about you.",
+            "For good.",
+          ],
           [
             "A report about a player",
             `The reason, the room’s code, both player names and the reported player’s last ${REPORT_MESSAGES} written messages, so that our team can judge it.`,

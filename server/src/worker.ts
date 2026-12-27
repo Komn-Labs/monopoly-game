@@ -172,13 +172,13 @@ export class GameServerObject {
     const sendReport = env.REPORT_WEBHOOK_URL ? discordReports(env.REPORT_WEBHOOK_URL) : undefined;
     if (!sendReport) console.warn("REPORT_WEBHOOK_URL is not set: players' reports can't be sent. Set it in production.");
     this.store = new RoomStore({ signer, saved: new SavedRooms(sqlStorage(state.storage.sql)) });
-    this.stats = env.STATS && new Stats(statsDatabase(env.STATS));
+    this.stats = env.STATS && new Stats(statsDatabase(env.STATS), version);
     handleConnections(this.hub, this.store, { version, relay, sendReport, stats: this.stats, countries: this.countries });
   }
 
   async fetch(request: Request): Promise<Response> {
     // Only the Worker can ask this, and it has checked the key.
-    if (new URL(request.url).pathname.startsWith(ADMIN_API)) return Response.json(liveAnswer(this.store, this.countries, this.hub.size, this.stats?.check() ?? "none"));
+    if (new URL(request.url).pathname.startsWith(ADMIN_API)) return Response.json(liveAnswer(this.store, this.countries, this.hub.size, this.stats));
     const [page, line] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     // Not `acceptWebSocket`: that lets the object sleep between messages, which would clear its rooms.
     line.accept();
@@ -191,6 +191,7 @@ export class GameServerObject {
       origin: headers.get("Origin"),
       device: asked.get("device"),
       page: asked.get("page"),
+      crashed: asked.get("crashed"),
     });
     line.addEventListener("message", ({ data }) => socket.receive(data));
     line.addEventListener("close", () => socket.ended());
