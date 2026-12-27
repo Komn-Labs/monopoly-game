@@ -100,6 +100,9 @@ function loadSavedGame(): SavedGame | null {
 /** The colours of the saved game's players, if there is one: their pictures are fetched before it goes on (App.tsx). */
 export const savedColors = (): string[] => loadSavedGame()?.state.players.map((player) => player.color) ?? [];
 
+/** Whether someone plays on one screen on this device. */
+export const hasSavedGame = (): boolean => loadSavedGame() !== null;
+
 /** The saved log for the saved game, or an empty log. */
 function loadSavedLog(): LogEntry[] {
   try {

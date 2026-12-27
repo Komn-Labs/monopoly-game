@@ -2,6 +2,8 @@
 export interface Connection {
   saveData?: boolean;
   effectiveType?: string;
+  /** Chrome on Android only: "wifi", "cellular", … */
+  type?: string;
 }
 
 export const connection = (): Connection | undefined => (typeof navigator === "undefined" ? undefined : (navigator as { connection?: Connection }).connection);

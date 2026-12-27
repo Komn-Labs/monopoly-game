@@ -429,6 +429,12 @@
   }
 }
 
+/* With the data saver (NightStreet.tsx). */
+.front--night:has(.night--still) .home__failing,
+.night--still .night__scene {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home__failing,
   .night :is(.night__scene, .night__lights, .night__eyes, .night__fog) {

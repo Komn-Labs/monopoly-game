@@ -95,4 +95,9 @@ describe("the buttons over the players", () => {
     expect(html(game, null)).toContain("New game");
     expect(html(game, null)).not.toContain("bankrupt-link--blocked");
   });
+
+  it("on one screen leads to the home page: an iPhone's installed game has no Back", () => {
+    expect(html(game, null)).toContain("Home page");
+    expect(html(game, "a")).not.toContain("Home page");
+  });
 });

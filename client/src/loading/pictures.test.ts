@@ -5,7 +5,8 @@ import { PLAYER_COLORS } from "@game/shared";
 import { TOKENS, tokenNameFor } from "../board/PlayerToken.js";
 import { motionPictures } from "../themes/look.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
-import { AT_ONCE, LONGEST_WAIT_MS, TRIES, fetchAll, picturesOf, picturesWait } from "./pictures.js";
+import { TRIES } from "./heldPictures.js";
+import { AT_ONCE, LONGEST_WAIT_MS, fetchAll, picturesOf, picturesWait } from "./pictures.js";
 
 const urls = Array.from({ length: 20 }, (_, i) => `picture-${i}`);
 

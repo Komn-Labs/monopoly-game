@@ -534,6 +534,7 @@ players can write to each other. Links stand at the foot of the home and invite 
   | Internet address, scrambled, for the limits per address | In the game server's memory only, until it restarts at the latest: never saved, logged or sent (`server/src/addresses.ts`) | C2, D |
   | Internet address, browser type | Cloudflare's logs for the Worker, 7 days at most | `observability` in `wrangler.jsonc` |
   | Reports | In Discord, 30 days at most: the team deletes them by hand | C4 |
+  | The game's own pages and pictures (13.8) | In the browser, until the next version | `CacheStorage` (`client/src/app/kept.ts`) |
   | Player name, sound, vibration, saved game, seat, blocked players, terms, the answer to being counted and (after a yes, 13 months) its random number, best score | In the browser | `localStorage`, `sessionStorage` |
 
   The admin dashboard (Phase 14) counts visits and countries: each of its steps changes

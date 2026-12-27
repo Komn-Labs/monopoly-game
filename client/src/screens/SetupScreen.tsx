@@ -7,6 +7,7 @@ import { ThemePicker } from "./ThemePicker.js";
 import { ColorPicker, pieceName } from "./ColorPicker.js";
 import type { LocalGameSetup } from "../game/useLocalGame.js";
 import { playerPicture } from "./lobbyArt.js";
+import { usePicturesHere } from "../loading/heldPictures.js";
 import { pictures, picturesOf } from "../loading/pictures.js";
 import { useSheets } from "../loading/sheets.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
@@ -19,6 +20,12 @@ interface SetupScreenProps {
   setup: LocalGameSetup;
   theme: ThemeId;
   onPickTheme: (theme: ThemeId) => void;
+}
+
+/** A player's figure in the row on a phone; nothing until its picture is here. */
+function LineupFigure({ color }: { color: string }) {
+  const picture = playerPicture(tokenNameFor(color));
+  return usePicturesHere(picture) && <img className="setup__figure" src={picture} alt="" draggable={false} />;
 }
 
 /** Choose 2–6 players, each with a name and a colour, and a theme, then start a local game. */
@@ -82,7 +89,8 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
       <h2 className="setup__heading">New game</h2>
 
       {/* Two groups, laid out only on a phone on its side (side by side); elsewhere their parts stand in one column. */}
-      <div className="setup__players">
+      {/* Once Start is pressed they are settled: a name changed while the pictures come would be lost. */}
+      <div className="setup__players" inert={starting}>
         <ol className="setup__rows" ref={rowsBox}>
           {rows.map((row, i) => {
             const piece = pieceName(row.color);
@@ -163,7 +171,7 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
           // The players' figures on their stands, in the room the screen has left (none when it has none).
           <div className="setup__lineup" aria-hidden>
             {rows.map((row) => (
-              <img key={row.key} className="setup__figure" src={playerPicture(tokenNameFor(row.color))} alt="" draggable={false} />
+              <LineupFigure key={row.key} color={row.color} />
             ))}
           </div>
         )}

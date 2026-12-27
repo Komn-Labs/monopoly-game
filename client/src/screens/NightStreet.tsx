@@ -1,4 +1,6 @@
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { savesData } from "../loading/connection.js";
+import { openImage, tryHard } from "../loading/heldPictures.js";
 import { CHIP_PICTURE, DIE_PICTURE, NIGHT_EYES, NIGHT_LIGHTS, NIGHT_STREET } from "./lobbyArt.js";
 
 /** What falls past the street, each with its own place and pace in night.css. */
@@ -10,14 +12,33 @@ const FALLING = [CHIP_PICTURE, DIE_PICTURE, CHIP_PICTURE, CHIP_PICTURE, DIE_PICT
  */
 const NARROW_STREET = "(max-width: 480px), (max-width: 700px) and (max-aspect-ratio: 3/4)";
 
-/** One layer of the street: on a page as narrow as a phone, its middle (it fills the page's height, and the sides are cut off). */
+const watchNarrow = (changed: () => void): (() => void) => {
+  const query = window.matchMedia(NARROW_STREET);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
+const narrowNow = (): boolean => typeof window !== "undefined" && (window.matchMedia?.(NARROW_STREET).matches ?? false);
+
+/**
+ * One layer of the street: on a page as narrow as a phone, its middle (it fills the page's height, and the sides are cut off).
+ * When the page is turned, the picture it had stays until the other one is here: a phone with no internet can't get it. (Not
+ * <source>, which leaves a broken picture then, and Chrome doesn't even say so.) One that never came leaves the dark sky.
+ */
 function Layer({ of, className }: { of: { wide: string; phone: string }; className?: string }) {
-  return (
-    <picture>
-      <source media={NARROW_STREET} srcSet={of.phone} />
-      <img className={className} src={of.wide} alt="" />
-    </picture>
-  );
+  const wanted = useSyncExternalStore(watchNarrow, narrowNow, () => false) ? of.phone : of.wide;
+  const [shown, setShown] = useState<string | null>(wanted);
+  useEffect(() => {
+    if (shown === wanted) return;
+    let over = false;
+    const ask = () => void tryHard(() => openImage(wanted)).then((came) => came && !over && setShown(wanted));
+    ask();
+    window.addEventListener("online", ask);
+    return () => {
+      over = true;
+      window.removeEventListener("online", ask);
+    };
+  }, [shown, wanted]);
+  return shown && <img className={className} src={shown} alt="" onError={() => setShown(null)} />;
 }
 
 /**
@@ -29,7 +50,7 @@ export function NightStreet() {
   // With the data saver the street stands still: what only moves over it isn't fetched.
   const still = savesData();
   return (
-    <div className="night" aria-hidden="true">
+    <div className={still ? "night night--still" : "night"} aria-hidden="true">
       <div className="night__moon" />
       <div className="night__scene">
         <Layer of={NIGHT_STREET} />

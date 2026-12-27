@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { PLAYER_COLORS } from "@game/shared";
+import { usePicturesHere } from "../loading/heldPictures.js";
 import { isHeavy, type Look } from "../themes/look.js";
 import { useLook } from "../themes/ThemeRoot.js";
 
@@ -41,11 +42,13 @@ export function tokenNameFor(color: string): TokenName {
   return tokenFor(color).name;
 }
 
-/** A player's character in a gold ring, over their colour: the players' rows. */
+/** A player's character in a gold ring, over their colour: the players' rows. Their coin until the character's picture is here. */
 export function PlayerPortrait({ look, color }: { look: Look; color: string }) {
+  const coin = look.coin(tokenNameFor(color));
+  const here = usePicturesHere(coin.jumping);
   return (
     <span className="portrait" style={{ "--player-color": color } as CSSProperties} aria-hidden>
-      <img src={look.coin(tokenNameFor(color)).jumping} alt="" draggable={false} />
+      <img src={here ? coin.jumping : coin.whole} alt="" draggable={false} />
     </span>
   );
 }
@@ -56,7 +59,7 @@ interface PlayerTokenProps {
   /** Names the token for screen readers and the hover text; leave out when the name is written next to it. */
   name?: string;
   className?: string;
-  /** It is this player's turn, or the colour just picked: the character jumps out of it. */
+  /** It is this player's turn, or the colour just picked: the character jumps out of it, once its pictures are here. */
   up?: boolean;
 }
 
@@ -67,16 +70,17 @@ export function PlayerToken({ color, name, className = "ptoken", up = false }: P
   const token = tokenFor(color);
   const look = useLook();
   const coin = look.coin(token.name);
+  const out = usePicturesHere(...(up ? [coin.empty, coin.jumping] : [])) && up;
   return (
     <span
-      className={`${className} coin ${up ? "coin--up" : ""}`}
-      style={{ "--coin": `url("${up ? coin.empty : coin.whole}")`, "--player-color": color } as CSSProperties}
+      className={`${className} coin ${out ? "coin--up" : ""}`}
+      style={{ "--coin": `url("${out ? coin.empty : coin.whole}")`, "--player-color": color } as CSSProperties}
       role={name ? "img" : undefined}
       aria-label={name ? `${name}, ${pieceName(token.name)}` : undefined}
       title={name}
       aria-hidden={name ? undefined : true}
     >
-      {up && <img className={`coin__character ${isHeavy(look.motions(token.name)) ? "coin__character--heavy" : ""}`} src={coin.jumping} alt="" draggable={false} />}
+      {out && <img className={`coin__character ${isHeavy(look.motions(token.name)) ? "coin__character--heavy" : ""}`} src={coin.jumping} alt="" draggable={false} />}
     </span>
   );
 }

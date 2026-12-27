@@ -628,6 +628,10 @@ progress, and stays an empty dark page for the first 0.3 s so a second visit doe
   waiting room show, so a room opens sooner; not with the data saver.
 - **A room and a game** wait for theirs (`WithPictures` in `App.tsx`). The list is settled
   as the page opens: a piece picked later doesn't close the room again.
+- **A piece whose own pictures didn't come is its coin** (`usePicturesHere`,
+  `loading/heldPictures.ts`), on the board too: a phone that opened the home page and then
+  lost the internet has every coin, and no piece's own pictures. They are asked for again
+  when the internet is back.
 - **A game on one screen** starts only once its pictures are here, so bots don't play on
   unseen: a saved one before it is loaded, a new one when Start is pressed (`SetupScreen`).
 
@@ -681,6 +685,30 @@ If the host picks a theme the first page didn't fetch, that theme's `pictures` c
   rejoining (6.5), a dropped connection gives up its seat.
 - `server/src/connections.test.ts` plays 400 random moves with three browsers
   and checks they agree after every move.
+
+### The game kept on the phone (13.8)
+
+The built website is an app a phone can put on its home screen (`client/appFiles.ts` writes the manifest and the service
+worker `/sw.js` as the page is built; not in development, and not in our Android and iPhone apps, whose files are on the phone).
+The code is in `client/src/app/`:
+
+- **`kept.ts`** (run by `worker.ts`) keeps each build in a store of its own. The page always opens from there, with or without
+  internet, so an old page stays an old page until its new version is taken. A build is installed whole or not at all; the
+  one before stays one more round, for a tab that still has it open. It never answers for `/socket`, `/health` or `/app/`.
+- **`updates.ts`** is the page's side. A new version waits: `UpdateBar` says "New version" on every page but a game, and Update
+  opens it. When the server runs other rules (`outdated`), the page can't play online, so `NewVersionScreen` changes to
+  the new version by itself, once in each tab. If no new version comes, the kept page is forgotten and the next one comes from
+  the server: only reloading would open the old one again, for ever.
+- **`whatToKeep.ts`** decides who gets all the pictures of a game before they need them.
+- **`install.ts`** holds on to Chrome's offer to install until the player presses "Install the app" (home page, a phone's menu).
+  An iPhone makes no offer: there the button opens a sheet that shows how.
+
+The service worker opens every address with the game's page. That is right for `/admin` too, which is a part of it (its own file is
+fetched only there, and `/admin/api/` always asks the server). An address the server answers with a page of its own would never
+be seen: a new one must be added to `SERVER_ONLY` in `kept.ts`.
+
+The kept page also keeps the security rules it came with (`client/public/_headers`), so they are part of the build's name: a
+change of only these is a new version as well.
 
 ### Coming back after switching apps (13.4)
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { InstallButton } from "../app/InstallButton.js";
 import { findOffer, getCurrentPlayer, wordsOf, type GameAction, type GameState, type PlayerId, type TurnActionType } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { AuctionDialog } from "../dialogs/AuctionDialog.js";
@@ -551,6 +552,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
                   Full screen
                 </button>
               )}
+              <InstallButton className="sheet__switch" />
             </div>
           </Sheet>
         )}

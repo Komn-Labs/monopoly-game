@@ -241,7 +241,8 @@ purpose. **It replaces 8.6 Speed** (#62, closed): check the computer too.
 | Frames a second while the dice roll and a piece moves | 47 | 47 |
 
 What a home page visit leaves out of its 391 KB comes behind it, without holding it up. The budgets are in
-`scripts/check-size.ts`, a little over these numbers.
+`scripts/check-size.ts`, a little over these numbers. It measures an upright phone only: one held sideways, a tablet and a
+computer get the whole night street, not its middle.
 
 - **Not split:** all the game's own screens, with the results page and the confetti, are 26 KB of the 189 KB of code. Fetched
   apart, they would be missing for a player whose internet goes before they have come, in the one game that works
@@ -264,6 +265,17 @@ The app's name comes from one place: `GAME_NAME` in
 (manifest, icons), `client/vite.config.ts`, a new `client/src/app/`
 (service worker, install, update). Check: Chrome's installability check passes
 in the browser check; with the network off, a game on one phone loads and plays.
+
+*Built 26 December 2026.* How it works: docs/ARCHITECTURE.md, "The game kept on the phone". `npm run check:app` checks it.
+
+- **What is kept.** For everyone the page, and the pictures it has fetched itself: 67 KB more than without. All the pieces of a
+  game (another 1.7 MB) only for who opens "Play on one screen", has the game on their home screen, or is known to be on
+  Wi-Fi; never with the data saver.
+- **Back.** Every page has its own way to the home page. A game on one screen had none that kept the game: its menu has
+  "Home page" now. Online the way out is the game's own, as before.
+- **The icon** is the die of the browser's tab, as in the Android app (`client/public/icons/`): the owner may give another.
+- **Still to do by hand:** install it on a real Android phone and a real iPhone. The iPhone's part was only seen in Chrome that
+  says it is an iPhone.
 
 **13.9 Notifications.** (#179) With the player's permission, a notification when
 **it is your turn**, **someone offers you a trade**, **the host starts the

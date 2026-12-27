@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { InstallButton } from "../app/InstallButton.js";
 import { HOME, PRIVACY, TERMS, followLink } from "../route.js";
 import { LEGAL_TITLES, LegalText, type LegalTextName } from "./LegalText.js";
 
@@ -22,8 +23,8 @@ export function LegalPage({ name }: { name: LegalTextName }) {
   );
 }
 
-/** The way to both pages, at the foot of the home and invite pages. */
-export function LegalLinks() {
+/** The way to both pages, at the foot of the home and invite pages; on the home page also to the home screen (13.8). */
+export function LegalLinks({ install = false }: { install?: boolean }) {
   return (
     <nav className="legal-links" aria-label="Privacy and terms">
       <a href={PRIVACY} onClick={(event) => followLink(event, PRIVACY)}>
@@ -32,6 +33,7 @@ export function LegalLinks() {
       <a href={TERMS} onClick={(event) => followLink(event, TERMS)}>
         Terms of use
       </a>
+      {install && <InstallButton className="text-button legal-links__install" />}
     </nav>
   );
 }
