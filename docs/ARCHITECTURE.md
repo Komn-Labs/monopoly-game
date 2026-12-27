@@ -68,7 +68,8 @@ Entry points (all exported from `@game/shared`):
 | `unmortgageCost(tile)` | What paying off a mortgage costs: 55% of the price, rounded up |
 | `HOTEL` | The building count for a hotel (5); 0–4 are houses |
 | `buildingSaleValue(tile)` | What selling a house or hotel pays: half the house cost |
-| `BOARD`, `CARDS`, `DECK_NAMES`, `STATION_RENT`, `UTILITY_MULTIPLIER`, `JAIL_FINE`, `PASS_START_BONUS` | Static game data |
+| `tileName(state, tileIndex)`, `deckName`, `cardText`, `wordsOf(state)` | What this game calls things: its theme's names and words (`words.ts`). A tile in `BOARD` and a card in `CARDS` have no name or text |
+| `BOARD`, `CARDS`, `STATION_RENT`, `UTILITY_MULTIPLIER`, `JAIL_FINE`, `PASS_START_BONUS` | Static game data |
 | `isGameAction(value)` | Check untrusted input from the network, including that a tile action names a tile on the board |
 
 ## The game state
@@ -254,8 +255,9 @@ their explanations and the rules always agree.
 | `stage.ts` | What the turn waits for after a move |
 | `turn.ts` | Ending the turn, skipping players on holiday |
 
-Static data: `board.ts` (40 tiles), `cards.ts` (16 Surprise and 16 Treasure
-cards), `config.ts` (settings and constants).
+Static data: `board.ts` (40 tiles), `cards.ts` (what the 16 Surprise and 16
+Treasure cards do), `config.ts` (settings and constants), `themes/` (what each
+theme calls the tiles, cards, buildings and jail; no rule reads them).
 
 `shared/src/bots/` (Phase 12, docs/BOTS.md) is a player, not a rule:
 `chooseBotMove(state, botId, personality, random)` in `brain.ts` picks the
@@ -337,7 +339,9 @@ simulation test checks this after every action.
 
 **Themes.** `settings.themeId` says how a game looks (`THEMES` in
 `shared/src/themes.ts`). It travels with the other settings, so every browser in a
-room shows the same one; no rule reads it. `themes/ThemeRoot.tsx` puts it on the
+room shows the same one; no rule reads it. Its words come from `wordsOf(state)` in
+`shared/`: never write a tile's name, "house", "hotel" or "jail" into a sentence of the
+game (`game/words.test.tsx` plays games in a made-up theme and finds it). `themes/ThemeRoot.tsx` puts it on the
 page: `data-theme` on the root element, for the theme's style sheet, and
 `useLook()` for its pictures. Model city is the only theme (General, the
 first look, was removed on 22 December 2026). The

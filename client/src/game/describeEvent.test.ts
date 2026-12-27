@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARDS, createGame, tileNamed, type GameEvent } from "@game/shared";
+import { WORDS, createGame, tileNamed, type GameEvent } from "@game/shared";
 import { describeEvent } from "./describeEvent.js";
 
 const state = createGame({
@@ -62,7 +62,7 @@ describe("describeEvent", () => {
     ],
     [
       { type: "drewCard", playerId: "r", deck: "chance", cardId: 0 },
-      `Red drew a Surprise card: "${CARDS.chance[0]?.text}"`,
+      `Red drew a Surprise card: "${WORDS.city.decks.chance.cards[0]}"`,
     ],
     [
       { type: "wentToJail", playerId: "r", reason: "threeDoubles" },

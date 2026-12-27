@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 26 December 2026.* **96 of 126 steps done.**
+*Updated 27 December 2026.* **97 of 126 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -228,7 +228,8 @@ How we get from today's board demo to a finished online multiplayer game.
   in the background, this game's characters first.
   **8.10** done (25 December 2026): a player can block another (for themselves only) and
   report a message or a player, which reaches the team's Discord channel.
-- 🎸 **Phase 10, Theme boards**: started, 0 of 8. A game has a theme now: the
+- 🎸 **Phase 10, Theme boards**: started, 1 of 8. **10.2** done: every tile name, card
+  text and word for a building or jail comes from the game's theme. A game has a theme now: the
   host picks it in the waiting room (or the players on the setup screen), and
   the board, pieces, houses and cards change for everyone. There is one now,
   **Model city** (Phase 11): **General**, the look the game always had, was removed on
@@ -2202,13 +2203,16 @@ does what). It doesn't wait for Phase 9.
   - Build: a mock-up page of the whole board, a tile card, a drawn card, the
     dice and the pieces, from sections 4 to 6.
   - Achieve: the team agrees on the look and the names.
-- [ ] **10.2 Themes in the engine** (Gaya; #111)
+- [x] **10.2 Themes in the engine** (Gaya; #111)
   - Build: a game knows its theme; tile names and card texts come from it.
   - How: `themeId` in the settings, `shared/src/themes/`, a `tileName` helper
     for the engine's messages. The saved-game version goes up.
-  - So far: `themeId`, checked by the engine and the server. Left: the words.
-  - Achieve: tests show every theme has all 40 names and 32 cards; a General
-    game reads as it does today.
+  - As built (27 December 2026): each theme's words are one file in `shared/src/themes/`, and `words.ts`
+    looks them up. A tile and a card in the engine have no name or text of their own, so code that shows one
+    without asking the theme doesn't typecheck. `themeId` was built with Model city, and the saved game didn't
+    change again, so its version stays. The words "station" and "utility" and the pages before a game are the same in every theme.
+  - Achieve: ✓ tests show every theme has all 40 names and 32 cards, and that each card says what it does; a
+    Model city game reads as it did; whole games in a made-up theme never say one of Model city's words.
 - [ ] **10.3 Themes on the screen** (Gaya, after 10.2; #112)
   - Build: colours, icons, dice, pieces and the centre come from the theme.
   - How: turn the fixed colours in `client/src/styles.css` into CSS variables.

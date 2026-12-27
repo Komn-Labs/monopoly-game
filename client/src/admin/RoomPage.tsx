@@ -1,5 +1,5 @@
 /** One game, opened from Live: its board, what it waits for, and what happened last. It only shows: nothing here can change a game. */
-import { BOARD, HOTEL, isOwnable, type PlayerId } from "@game/shared";
+import { BOARD, HOTEL, counted, isOwnable, tileName, wordsOf, type PlayerId } from "@game/shared";
 import type { OneRoomAnswer, SeenGame } from "../../../server/src/adminApi.js";
 import { owedText } from "../game/debtText.js";
 import { sideText } from "../game/describeEvent.js";
@@ -11,7 +11,6 @@ import { RoomCard, lasted } from "./LivePage.js";
 import { Card, Table } from "./parts.js";
 import { Square } from "./Square.js";
 
-const tileName = (index: number): string => BOARD[index]!.name;
 const nameIn = (game: SeenGame) => (id: PlayerId | null) => game.players.find((player) => player.id === id)?.name ?? "Someone";
 const current = (game: SeenGame) => game.players[game.currentPlayerIndex]!;
 /** "12 s ago", "3 min ago". */
@@ -71,7 +70,7 @@ export function waitsFor(game: SeenGame): string {
   if (game.status === "finished") return "Nothing: the game is over";
   const { id, name, inJail } = current(game);
   const { stage } = game.turn;
-  if (stage.type === "auction") return `Bids for ${tileName(stage.tileIndex)}, until the time is up`;
+  if (stage.type === "auction") return `Bids for ${tileName(game, stage.tileIndex)}, until the time is up`;
   const owed = owedText(game, id);
   if (owed) return `${name} to find ${owed}`;
   switch (stage.type) {
@@ -79,10 +78,10 @@ export function waitsFor(game: SeenGame): string {
       return inJail ? `${name} to roll for doubles, pay the fine or use a card` : `${name} to roll the dice`;
     case "awaitingBuyDecision": {
       const tile = BOARD[stage.tileIndex]!;
-      return `${name} to buy ${tile.name}${isOwnable(tile) ? ` for ${formatMoney(tile.price)}` : ""}, or not`;
+      return `${name} to buy ${tileName(game, tile.index)}${isOwnable(tile) ? ` for ${formatMoney(tile.price)}` : ""}, or not`;
     }
     case "awaitingTaxChoice":
-      return `${name} to choose how to pay ${tileName(stage.tileIndex)}`;
+      return `${name} to choose how to pay ${tileName(game, stage.tileIndex)}`;
     case "awaitingEndTurn":
       return `${name} to end the turn`;
   }
@@ -105,20 +104,20 @@ export function nowOf({ now, room, game }: Pick<OneRoomAnswer, "now"> & { room: 
   facts.push({ what: "Last move", is: movedAt === null ? "Not known: the server has started again since" : `${since(now - movedAt)}${stopped ? ": the game has stopped" : ""}`, bad: stopped });
   if (stage.type === "auction") {
     const tile = BOARD[stage.tileIndex]!;
-    facts.push({ what: "For sale", is: `${tile.name}${isOwnable(tile) ? `, normal price ${formatMoney(tile.price)}` : ""}` });
+    facts.push({ what: "For sale", is: `${tileName(game, tile.index)}${isOwnable(tile) ? `, normal price ${formatMoney(tile.price)}` : ""}` });
     facts.push({ what: "Highest bid", is: stage.highBidderId === null ? "None yet" : `${formatMoney(stage.highBid)} by ${name(stage.highBidderId)}` });
   }
   for (const [i, { from, to, give, get }] of game.offers.entries()) {
-    facts.push({ what: game.offers.length > 1 ? `Trade waiting (${i + 1})` : "Trade waiting", is: `${name(from)} offers ${name(to)} ${sideText(give, tileName)} for ${sideText(get, tileName)}` });
+    facts.push({ what: game.offers.length > 1 ? `Trade waiting (${i + 1})` : "Trade waiting", is: `${name(from)} offers ${name(to)} ${sideText(give, game)} for ${sideText(get, game)}` });
   }
   if (game.kick) facts.push({ what: "Vote to kick", is: `${name(game.kick.playerId)}, agreed by ${game.kick.votes.length}` });
   if (game.settings.holidayPot) facts.push({ what: "Holiday pot", is: formatMoney(game.holidayPot) });
   return facts;
 }
 
-const buildingsWords = (buildings: number): string => (buildings === HOTEL ? "a hotel" : `${buildings} ${buildings === 1 ? "house" : "houses"}`);
+const buildingsWords = (game: SeenGame, buildings: number): string => (buildings === HOTEL ? wordsOf(game).hotel.a : counted(buildings, wordsOf(game).house));
 /** "3 houses", "mortgaged"; empty: nothing on it. */
-const onIt = ({ buildings, mortgaged }: SeenGame["properties"][number]): string => (mortgaged ? "mortgaged" : buildings > 0 ? buildingsWords(buildings) : "");
+const onIt = (game: SeenGame, { buildings, mortgaged }: SeenGame["properties"][number]): string => (mortgaged ? "mortgaged" : buildings > 0 ? buildingsWords(game, buildings) : "");
 const list = (names: string[]): string => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
 /** The board: who owns what, what stands on it, and who is where. */
@@ -128,11 +127,12 @@ export function BoardNow({ game, round }: { game: SeenGame; round: number }) {
   const here = (index: number) => game.players.filter((player) => player.position === index && !player.bankrupt);
   const owned = BOARD.flatMap(({ index }) => {
     const property = game.properties[index];
-    return property?.owner ? [{ index, owner: property.owner, on: onIt(property) }] : [];
+    return property?.owner ? [{ index, owner: property.owner, on: onIt(game, property) }] : [];
   });
   return (
     <Card size={6} title="The board" says="A strip in a player’s colour: they own it. 1 to 4 are houses, H is a hotel, M is mortgaged.">
       <Square
+        name={(index) => tileName(game, index)}
         says={`The board in round ${round}: ${owned.length} tiles are owned. Who owns what is in the table.`}
         cell={(index) => {
           const property = game.properties[index];
@@ -140,7 +140,7 @@ export function BoardNow({ game, round }: { game: SeenGame; round: number }) {
           return {
             strip: property?.owner ? color(property.owner) : undefined,
             says: [
-              ...(property ? [property.owner ? [`${name(property.owner)} owns it`, onIt(property)].filter(Boolean).join(", ") : "Nobody owns it"] : []),
+              ...(property ? [property.owner ? [`${name(property.owner)} owns it`, onIt(game, property)].filter(Boolean).join(", ") : "Nobody owns it"] : []),
               ...(pieces.length > 0 ? [`${list(pieces.map((player) => player.name))} ${pieces.length === 1 ? "is" : "are"} here`] : []),
             ],
             inside: (
@@ -163,8 +163,8 @@ export function BoardNow({ game, round }: { game: SeenGame; round: number }) {
       </Square>
       <Numbers>
         {owned.length === 0 && <p>Nobody owns a tile yet.</p>}
-        <Table heads={["Tile", "Owner", "On it"]} rows={owned.map(({ index, owner, on }) => ({ key: String(index), cells: [tileName(index), name(owner), on || "–"] }))} />
-        <p>{`Pieces: ${game.players.filter((player) => !player.bankrupt).map((player) => `${player.name} on ${tileName(player.position)}`).join(", ")}.`}</p>
+        <Table heads={["Tile", "Owner", "On it"]} rows={owned.map(({ index, owner, on }) => ({ key: String(index), cells: [tileName(game, index), name(owner), on || "–"] }))} />
+        <p>{`Pieces: ${game.players.filter((player) => !player.bankrupt).map((player) => `${player.name} on ${tileName(game, player.position)}`).join(", ")}.`}</p>
       </Numbers>
     </Card>
   );

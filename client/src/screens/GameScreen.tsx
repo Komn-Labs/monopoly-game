@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
-import { findOffer, getCurrentPlayer, type GameAction, type GameState, type PlayerId, type TurnActionType } from "@game/shared";
+import { findOffer, getCurrentPlayer, wordsOf, type GameAction, type GameState, type PlayerId, type TurnActionType } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { AuctionDialog } from "../dialogs/AuctionDialog.js";
 import { BuyDialog, WatchedSale } from "../dialogs/BuyDialog.js";
@@ -227,6 +227,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const colorOf = (id: PlayerId) => view.players.find((p) => p.id === id)?.color;
   const board = (
     <Board
+      words={wordsOf(view)}
       players={view.players}
       currentPlayerId={current?.id}
       properties={view.properties}

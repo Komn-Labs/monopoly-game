@@ -152,7 +152,17 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 | `client/src/themes/ThemeRoot.tsx` | puts a theme on the page; `LOOKS` lists each theme's pictures | yes |
 | `client/src/screens/RoomTheme.tsx` | the picker in the waiting room; its pictures are `THEME_PICTURES` in `lobbyArt.ts` | yes |
 | `client/src/screens/ThemePicker.tsx` | the picker on the one-screen setup page, with a small preview of each theme | yes |
-| `shared/src/themes/` | each theme's words: tile names, deck names, card texts, the words for buildings and jail | no (10.2) |
+| `shared/src/themes/<id>.ts` | each theme's words: tile names, deck names, card texts, the words for buildings and jail (`ThemeWords` in `words.ts` there says which) | Model city |
+| `shared/src/words.ts` | `WORDS` lists each theme's words; `wordsOf(game)`, `tileName(game, tile)`, `deckName` and `cardText` look them up | yes |
+
+**To add a theme's words** (10.5 for Last Encore):
+
+1. Copy `shared/src/themes/city.ts` to `shared/src/themes/<id>.ts` and write the
+   theme's own words in it: 40 tile names from Start, and 16 cards for each deck in the
+   same order, because the card at a place keeps its effect (`shared/src/cards.ts`).
+2. Add it to `WORDS`. The theme's id must be in `THEMES`; it doesn't typecheck until both are done.
+3. `npm test` says what is wrong: a missing name, one name for two tiles, or a card that
+   doesn't say the tile it goes to, the money it moves, or the theme's words for a house and a hotel.
 
 **To add a look:**
 
@@ -167,7 +177,11 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
    plays a game in it.
 
 - The words are in `shared/` because the engine's own messages name tiles ("To
-  build on …"). No rule reads a name.
+  build on …"). No rule reads a name: a tile in `BOARD` and a card in `CARDS` have none.
+- A game's words are its own theme's, also on a phone, where the look is always Model
+  city's: everyone in a room must be able to talk about the same tiles.
+- The same in every theme for now: "station", "utility" and "Just visiting", and the pages before a
+  game starts (its house rules say "jail" and "Holiday").
 - Every theme has a `Look`; `useLook()` gives Model city's outside any theme.
 - A game saved in a theme that no longer exists (General) goes on in the default
   one (`knownTheme`).
@@ -181,8 +195,8 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
   A new look need not draw a phone screen.
 - Colours in `styles.css` become CSS variables in 10.3, so a theme only sets their
   values. Until then a theme's style sheet overrides the rules it changes.
-- Cards find their target tile by the game's own name today (`tileNamed`); a
-  theme's names only change what the screen shows.
+- Our own code and tests name a tile by its name in Model city (`tileNamed("North
+  Station")`), in every theme. The admin page's sums over many games do too (`plainTileName`).
 
 ## 8. Steps and who does them
 
@@ -195,10 +209,10 @@ full task list, under [#109](https://github.com/Komn-Labs/monopoly-game/issues/1
 | Step | Issue | Who | Size | Starts after |
 | --- | --- | --- | --- | --- |
 | 10.1 Design sheet | #110 | Prabashana | S | now |
-| 10.2 Themes in the engine | #111 | Gaya | M | now; the setting is built, the words aren't |
+| 10.2 Themes in the engine | #111 | Gaya | M | built 27 December 2026 |
 | 10.3 Themes on the screen | #112 | Gaya | M | 10.2; pieces, houses, cards and the centre already come from the theme |
 | 10.4 Choosing a theme | #113 | Gaya | S | the picker is built; left: the theme in the list of public rooms |
-| 10.5 Last Encore: words | #114 | Prabashana | S | 10.1 and 10.2 |
+| 10.5 Last Encore: words | #114 | Prabashana | S | 10.1 (10.2 is built) |
 | 10.6 Last Encore: board | #115 | Prabashana | M | 10.1 and 10.3 |
 | 10.7 Last Encore: dice, pieces, icons | #116 | Prabashana | M | drawing after 10.1; adding to the game after 10.3 |
 | 10.8 Playtest | #117 | everyone | S | 10.4 to 10.7 |
