@@ -96,7 +96,12 @@ the games stop for some seconds (SPEC.md Part 2, E). Cloudflare does it (Workers
    Webhook URL, and add it to the Worker as a **Secret**, `REPORT_WEBHOOK_URL`. Keep it
    private: anyone who has it can write in the channel. If it leaks, delete the webhook
    and make a new one. Without it players are told that their report couldn't be sent.
-7. Open https://spinit.komnlabs.com/health, then play a game in two browsers.
+7. For notifications (13.9): `npm run push:keys` prints a key pair. Put both into the Worker as
+   **Secrets**, `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (`npx wrangler secret put …`), and
+   keep the private one nowhere else: who has it can send notifications in the game's name.
+   Once is enough; if it leaks, make a new pair, and players' browsers change to it the next
+   time they are in a room. Without them the page doesn't offer notifications.
+8. Open https://spinit.komnlabs.com/health, then play a game in two browsers.
 
 If Cloudflare refuses the repository because another account uses it (the old
 Pages project is still linked to it): deploy by hand as below, try the game there,

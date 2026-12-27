@@ -279,7 +279,9 @@ time. **Built in 9.7:** it opens the saved rooms again, with everyone away, and
 the pages come back to their seats by themselves:
 
 - A room not yet started keeps a seat for 3 minutes (30 s after an ordinary lost
-  connection), as a new version of the game asks players to reload first.
+  connection, or 3 minutes too for a player who turned notifications on, 13.9, but
+  not the host, for whom the others wait), as
+  a new version of the game asks players to reload first.
 - The turn clock of a game starts when the first player is back.
 - Older voice messages have lost their sound.
 - Coming back needs the page: its tab keeps the seat's token, also over a reload.
@@ -534,8 +536,10 @@ players can write to each other. Links stand at the foot of the home and invite 
   | Internet address, scrambled, for the limits per address | In the game server's memory only, until it restarts at the latest: never saved, logged or sent (`server/src/addresses.ts`) | C2, D |
   | Internet address, browser type | Cloudflare's logs for the Worker, 7 days at most | `observability` in `wrangler.jsonc` |
   | Reports | In Discord, 30 days at most: the team deletes them by hand | C4 |
+  | The address for notifications (13.9), only if the player turned them on | In memory only, with the seat: until it is given up, or the server restarts | `server/src/notices.ts` |
+  | A notification: the room's code, and for an offer the name of who made it | Encrypted for the player's browser; its push service (Google, Apple, Mozilla or Microsoft) holds it for 90 s at most | `server/src/push.ts` |
   | The game's own pages and pictures (13.8) | In the browser, until the next version | `CacheStorage` (`client/src/app/kept.ts`) |
-  | Player name, sound, vibration, saved game, seat, blocked players, terms, the answer to being counted and (after a yes, 13 months) its random number, best score | In the browser | `localStorage`, `sessionStorage` |
+  | Player name, sound, vibration, notifications on or off, saved game, seat, blocked players, terms, the answer to being counted and (after a yes, 13 months) its random number, best score | In the browser | `localStorage`, `sessionStorage` |
 
   The admin dashboard (Phase 14) counts visits and countries: each of its steps changes
   the policy with what it adds (docs/ADMIN.md, section 11).

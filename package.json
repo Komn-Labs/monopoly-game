@@ -23,6 +23,8 @@
     "check:worker": "tsx scripts/check-worker.ts",
     "check:size": "tsx scripts/check-size.ts",
     "check:app": "tsx scripts/check-app.ts",
+    "push:keys": "tsx scripts/push-keys.ts",
+    "check:notify": "tsx scripts/check-notify.ts",
     "check:pr": "tsx scripts/check-pr.ts",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"
   },

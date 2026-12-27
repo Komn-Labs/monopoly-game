@@ -176,6 +176,8 @@ jobs:
       - run: npm run check:online
       # The built server in Cloudflare's own runtime: addresses, versions, voice, a restart (9.6).
       - run: npm run check:worker
+      # Real notifications to a hidden and a closed page, through Google's push service (13.9).
+      - run: npm run check:notify
       - name: Screenshots, if it failed
         if: failure()
         run: echo "Run npm run check:online -- --keep on your computer to keep the screenshots."

@@ -8,7 +8,9 @@
  *
  * A lost connection keeps its seat, marked away, for the player to come back
  * to with the seat's token (`room:rejoin`). Before the game starts, a seat
- * away for `seatGraceMs` is given up; during the game the turn clock decides
+ * away for `seatGraceMs` is given up, or for `calledGraceMs` if its player asked
+ * to be called back (13.9: a phone soon cuts off a page behind another app, and
+ * they wait there to hear that the game starts); during the game the turn clock decides
  * (clock.ts), and a room with nobody connected for `emptyRoomMs` closes. After
  * a restart the saved rooms are open again with everyone away: a waiting seat
  * is then kept for `restartGraceMs`.
@@ -16,7 +18,8 @@
  * The server follows each game (the store applies every move to its own copy),
  * which also runs the turn clock: when a player's time runs out, or an auction's,
  * the server sends its own move (`removePlayer`, `closeAuction`, `openKick`)
- * like any other, so every browser applies it at the same point.
+ * like any other, so every browser applies it at the same point. It is also how
+ * a player whose page is hidden can be called back (notices.ts).
  */
 import {
   DEV_VERSION,
@@ -40,6 +43,8 @@ import { Countries } from "./countries.js";
 import type { GameSocket, Hub, Refusal } from "./hub.js";
 import { GuessLimit, RoomError, type RoomStore } from "./rooms.js";
 import { LONG, RateLimiter, measure, type Verdict } from "./limits.js";
+import { NEARLY_OUT_MS, Notices } from "./notices.js";
+import { checkAddress, type Pusher } from "./push.js";
 import type { Relay } from "./relay.js";
 import { SentReports, type SendReport } from "./reports.js";
 import { GameRecords } from "./stats/games.js";
@@ -56,6 +61,7 @@ export interface ConnectionOptions {
   seatGraceMs?: number;
   /** The same after a restart: longer, as a new version of the game asks players to reload the page first. */
   restartGraceMs?: number;
+  calledGraceMs?: number;
   /** A started room with no player connected closes after this long. */
   emptyRoomMs?: number;
   /** The turn clock's times (tests shorten them). */
@@ -76,6 +82,10 @@ export interface ConnectionOptions {
   relay?: Relay;
   /** Passes a player's report on to the people who run the game; none: players are told that reports can't be sent. */
   sendReport?: SendReport;
+  /** Sends notifications to players whose page is hidden; none: pages don't offer them. */
+  push?: Pusher;
+  /** How much of the turn clock is left when its player is warned (tests shorten it). */
+  nearlyOutMs?: number;
   /** Limit how fast, and how big, each connection's messages may be (limits.ts); on unless a test turns it off. */
   rateLimits?: boolean;
 }
@@ -86,6 +96,7 @@ export const FILL_GAP_MS: readonly [number, number] = [5_000, 25_000];
 
 export const SEAT_GRACE_MS = 30_000;
 export const RESTART_GRACE_MS = 3 * 60_000;
+export const CALLED_GRACE_MS = 3 * 60_000;
 export const EMPTY_ROOM_MS = 10 * 60_000;
 /** The server's own move, if it ever fails, is tried again after this long. */
 export const CLOCK_RETRY_MS = 5_000;
@@ -129,7 +140,9 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     version = DEV_VERSION,
     seatGraceMs = SEAT_GRACE_MS,
     restartGraceMs = RESTART_GRACE_MS,
+    calledGraceMs = CALLED_GRACE_MS,
     emptyRoomMs = EMPTY_ROOM_MS,
+    nearlyOutMs = NEARLY_OUT_MS,
     countries = new Countries(),
   } = options;
   /** The connection holding each seat now. */
@@ -139,8 +152,9 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
   const roomTimers = new Map<string, Timer>();
   /** Each public room's timer for its next bot. */
   const fillTimers = new Map<string, Timer>();
-  /** Each started game's turn clock, and the timer for its next move. */
-  const clocks = new Map<string, { clock: TurnClock; timer?: Timer }>();
+  /** Each started game's turn clock, the timer for its next move, and the one for warning its player. */
+  const clocks = new Map<string, { clock: TurnClock; timer?: Timer; warning?: Timer }>();
+  const notices = new Notices(options.push?.send);
 
   /** The limits a new connection doesn't reset. */
   const addresses = new Addresses();
@@ -189,6 +203,17 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     clearTimeout(held.timer);
     const due = held.clock.next();
     if (due) held.timer = setTimeout(() => clockRanOut(code), Math.max(0, due.at - Date.now()));
+    warnInTime(code);
+  };
+
+  /** The player the game waits for hears that their time is nearly out, if they aren't looking. */
+  const warnInTime = (code: string) => {
+    const held = clocks.get(code);
+    clearTimeout(held?.warning);
+    const view = held?.clock.view(Date.now());
+    if (!held || !view) return;
+    const wait = notices.clock(code, view.playerId, view.removeInMs, nearlyOutMs);
+    if (wait !== null) held.warning = setTimeout(() => warnInTime(code), wait);
   };
 
   /** The game changed: the clock follows it. `mover` is the player who made the move; null for the server. */
@@ -202,6 +227,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     // A host taken out of the game hands the role on.
     if (store.rehost(code)) roomUpdated(code);
     held.clock.follow(followed.state, Date.now(), mover, room.away);
+    notices.follow(code, followed.state);
     clockChanged(code);
   };
 
@@ -264,6 +290,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
 
   const stopClock = (code: string) => {
     clearTimeout(clocks.get(code)?.timer);
+    clearTimeout(clocks.get(code)?.warning);
     clocks.delete(code);
   };
 
@@ -288,6 +315,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     stopTimer(roomTimers, code);
     stopTimer(fillTimers, code);
     stopClock(code);
+    notices.closed(code);
     calls.close(code);
     addresses.closed(code);
     countries.closed(code);
@@ -302,6 +330,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
   const freeSeat = (code: string, id: PlayerId) => {
     stopTimer(seatTimers, id);
     holders.delete(id);
+    notices.gone(id);
     neverBack(id);
     hangUp(code, id);
     // Should it be the last one, the room closes with its game.
@@ -426,9 +455,12 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         before.data.seat = undefined;
         before.leave(code);
         before.emit("seat:replaced");
+        // The page that has the seat now says for itself whether it wants to be called.
+        notices.callAt(id);
         hangUp(code, id);
       }
       holders.set(id, socket);
+      notices.seated(code, id);
       stopTimer(seatTimers, id);
       stopTimer(roomTimers, code);
       socket.data.seat = { code, id };
@@ -485,6 +517,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
       if (!held) return;
       socket.data.seat = undefined;
       holders.delete(held.id);
+      notices.looking(held.id, false);
       hangUp(held.code, held.id);
       const room = store.disconnect(held.code, held.id);
       if (!room) return;
@@ -494,7 +527,8 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         clockOf(held.code).lost(held.id, Date.now());
         clockChanged(held.code);
       }
-      if (!room.started) giveUpSeatIn(seatGraceMs, held.code, held.id);
+      // Longer for who waits to be called. The host isn't: the others wait for them, and nobody else can start the game.
+      if (!room.started) giveUpSeatIn(notices.canCall(held.id) && room.hostId !== held.id ? calledGraceMs : seatGraceMs, held.code, held.id);
       else if (store.allAway(held.code)) closeIfEmpty(held.code);
     };
 
@@ -805,6 +839,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         for (const { id: player } of start.seats) holders.get(player)?.data.visit?.began();
         roomUpdated(code);
         hub.to(code).emit("game:started", start);
+        notices.started(code, store.followed(code)!.state, id);
         clockOf(code);
         return {};
       });
@@ -837,6 +872,33 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         return; // not the runner, or not a bot: nothing is passed on
       }
       socket.to(held.code).emit("offer:looking", { playerId, offerId });
+    });
+
+    socket.on("push:key", (reply) => {
+      answer(reply, () => ({ key: options.push?.key ?? null }));
+    });
+
+    socket.on("push:on", (request: unknown, reply) => {
+      answer(reply, () => {
+        const { id } = seat();
+        if (!options.push) throw new RoomError("not-allowed", "Notifications can't be sent right now");
+        const address = checkAddress(request);
+        if (!address) throw badMessage("This browser's address for notifications isn't one we can send to");
+        notices.callAt(id, address);
+        return {};
+      });
+    });
+
+    socket.on("push:off", (reply) => {
+      answer(reply, () => {
+        notices.callAt(seat().id);
+        return {};
+      });
+    });
+
+    socket.on("page:looking", (request: unknown) => {
+      const held = socket.data.seat;
+      if (held && isRecord(request) && typeof request.looking === "boolean") notices.looking(held.id, request.looking);
     });
 
     socket.onLost(lost);

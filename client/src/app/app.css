@@ -1,4 +1,4 @@
-/* The game as an app (13.8): the bar for a new version, and the sheet that shows how to put it on the home screen. */
+/* The game as an app (13.8): the bar for a new version, the sheet that shows how to put it on the home screen, and notifications (13.9). */
 
 .update-bar {
   position: fixed;
@@ -120,4 +120,99 @@ body:has(.game, .new-version) .update-bar {
   height: 1.35em;
   margin: 0 2px;
   vertical-align: -0.3em;
+}
+
+/* ---------- Notifications (13.9): the bell's sheet, the menu's switch, and the line under "While you were away" ---------- */
+
+.notify__bell {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.notify-about {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 4px 8px;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+
+.notify-about :is(p, ul) {
+  margin: 0;
+}
+
+.notify-about ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 6px 20px;
+  padding-left: 1.2em;
+}
+
+.notify-about__small {
+  font-size: 0.9375rem;
+  opacity: 0.85;
+}
+
+.notify-about__status {
+  font-weight: 700;
+}
+
+.notify-about__status:empty {
+  display: none;
+}
+
+.notify-about__go {
+  min-height: 52px;
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #2a1d06;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #f8dc95, #e2b65d);
+  cursor: pointer;
+}
+
+.notify-about__go--quiet {
+  color: inherit;
+  border: 1.5px solid #c99a45;
+  background: none;
+}
+
+.notify-about__go:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.notify-why,
+.notify-hint {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+.notify-hint {
+  text-align: center;
+}
+
+.notify-hint__go {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-weight: 700;
+  color: #f0cf86;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.notify-about__go:focus-visible,
+.notify-hint__go:focus-visible {
+  outline: 3px solid #d8a548;
+  outline-offset: 2px;
 }

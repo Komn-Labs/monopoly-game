@@ -48,6 +48,7 @@ import {
 import { HOME, goTo, parseRoute, roomPath } from "../route.js";
 import { countedTeller, retryNow, socket } from "../socket.js";
 import { IN_APP } from "../nativeApp/inApp.js";
+import { notifications } from "../app/useApp.js";
 import { seatStorage } from "../nativeApp/seatStorage.js";
 import { busyNow, clearSession, loadSession, missedMoves, replay, restoreAfter, saveSession, sendCopy, type Session, type SessionStorage } from "./onlineSession.js";
 import { awaySummary, type AwaySummary, type MissedMove } from "./awaySummary.js";
@@ -258,6 +259,16 @@ export function useOnlineGame(): OnlineGame {
     if (summary.lines.length > 0 || summary.offers.length > 0 || summary.turn.mine || truth.state.status === "finished") setAway(summary);
   }, []);
 
+  // The server calls only a player who isn't looking (13.9). What called them is done with once they are back.
+  useEffect(() => {
+    const seen = () => {
+      if (meRef.current !== null && socket.connected) socket.emit("page:looking", { looking: !document.hidden });
+      if (!document.hidden) void notifications.clear();
+    };
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, []);
+
   // In a game: whoever agreed to it is counted (counted.ts). Also after a reload, as the day may be another.
   // Only once the server has given the seat: before that it wouldn't know who is in a game.
   const inGame = me !== null && truth !== null;
@@ -320,6 +331,7 @@ export function useOnlineGame(): OnlineGame {
       const later = kept();
       if (had && forget && later) forgetSeat(later, had.room.code, had.seatId);
       seatLocks.current.release();
+      void notifications.left();
       truthRef.current = null;
       sessionRef.current = null;
       stopComingBack();
@@ -407,6 +419,9 @@ export function useOnlineGame(): OnlineGame {
       setMe(seated.seatId);
       setSeatings((n) => n + 1);
       liveCall.seated(seated.seatId);
+      void notifications.seated(seated.room.code, !document.hidden);
+      // Back in the seat behind another app: the server takes a page that has just sat down as looked at.
+      if (document.hidden) socket.emit("page:looking", { looking: false });
       setComingBack(false);
       setError(null);
       setProblem(null);

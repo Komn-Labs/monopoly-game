@@ -1,4 +1,5 @@
 import type { AwaySummary } from "../game/awaySummary.js";
+import { NotifyHint } from "../app/Notify.js";
 import { Sheet } from "./PhoneParts.js";
 
 /**
@@ -35,6 +36,7 @@ export function AwaySheet({ summary, onClose }: { summary: AwaySummary; onClose:
         <button type="button" className="roll-button away__go" onClick={onClose}>
           Back to the game
         </button>
+        <NotifyHint />
       </div>
     </Sheet>
   );

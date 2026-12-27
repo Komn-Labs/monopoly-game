@@ -71,6 +71,11 @@
   font-size: 1.375rem;
 }
 
+/* A sheet's title stands in the middle, as in the game. */
+.room .sheet__title {
+  display: block;
+}
+
 .room h2 > .room-icon {
   width: 22px;
   height: 22px;
@@ -159,6 +164,7 @@
 
 .invite__copy,
 .room__chat-open,
+.room__bell,
 .room__leave {
   height: 48px;
   display: inline-flex;
@@ -190,8 +196,17 @@
   color: var(--room-gold);
 }
 
+.room__bell {
+  flex: none;
+}
+
+.room__bell .notify__bell {
+  color: var(--room-gold);
+}
+
 .invite__copy:hover,
 .room__chat-open:hover,
+.room__bell:hover,
 .room__leave:hover {
   background: rgb(236 198 112 / 0.14);
 }
@@ -1191,7 +1206,7 @@ span.room-theme__choice {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   grid-template-areas:
-    "title title leave"
+    "title bell leave"
     "meta invite invite";
   gap: 8px 10px;
   margin: 0;
@@ -1214,8 +1229,19 @@ span.room-theme__choice {
   grid-area: invite;
 }
 
+.room--phone .room__bell {
+  grid-area: bell;
+}
+
+.room--phone .room__bell .notify__words {
+  display: none;
+}
+
 .room--phone .room__leave {
   grid-area: leave;
+}
+
+.room--phone :is(.room__bell, .room__leave) {
   width: 44px;
   height: 44px;
   justify-content: center;
@@ -1523,7 +1549,7 @@ button.room__row > .room-icon {
 }
 
 /* A pressed look at once, as a hover can't be seen on a finger. */
-.room--phone :is(.invite__copy, .room__leave, .stage__add-bot, .stage__remove, .room__row, .room__start:enabled):active {
+.room--phone :is(.invite__copy, .room__bell, .room__leave, .stage__add-bot, .stage__remove, .room__row, .room__start:enabled):active {
   transform: scale(0.97);
   filter: brightness(1.15);
 }
@@ -1568,8 +1594,8 @@ button.room__row > .room-icon {
 
   .room--phone .room__top {
     grid-area: top;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-areas: "title meta invite leave";
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "title meta invite bell leave";
   }
 
   .room--phone {

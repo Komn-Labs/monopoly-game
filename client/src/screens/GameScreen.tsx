@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { InstallButton } from "../app/InstallButton.js";
+import { NotifySwitch } from "../app/Notify.js";
 import { findOffer, getCurrentPlayer, wordsOf, type GameAction, type GameState, type PlayerId, type TurnActionType } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { AuctionDialog } from "../dialogs/AuctionDialog.js";
@@ -392,6 +393,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
       onAsk={setAsked}
       onBlocked={onBlocked}
       onLeave={leaveGame}
+      notify={me !== null && !game.watching ? <NotifySwitch className="link-button" /> : undefined}
     />
   );
   const players = (
