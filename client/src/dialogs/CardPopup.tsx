@@ -1,4 +1,4 @@
-import { BOARD, CARDS, DECK_NAMES, getPlayer, type GameState, type Tile } from "@game/shared";
+import { BOARD, cardText, deckName, getPlayer, tileName, type GameState, type Tile } from "@game/shared";
 import type { Message } from "../game/playMove.js";
 import { PlayerToken } from "../board/PlayerToken.js";
 import { PictureCard } from "./PictureCard.js";
@@ -15,12 +15,12 @@ interface CardPopupProps {
 function wording(card: Message, view: GameState): { does: string; name: string; text: string; tile: Tile } {
   if (card.kind === "tax") {
     const tile = BOARD[card.tileIndex]!;
-    return { does: "has to pay", name: tile.name, text: tileExplanation(tile, view), tile };
+    return { does: "has to pay", name: tileName(view, card.tileIndex), text: tileExplanation(tile, view), tile };
   }
   return {
     does: "drew a card",
-    name: DECK_NAMES[card.deck],
-    text: CARDS[card.deck][card.cardId]?.text ?? "",
+    name: deckName(view, card.deck),
+    text: cardText(view, card.deck, card.cardId),
     // Every deck has its tiles on the board.
     tile: BOARD.find((tile) => tile.type === card.deck)!,
   };

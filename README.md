@@ -117,6 +117,18 @@ https://spinit.komnlabs.com/admin and give the key. Whoever has it sees every op
 room; if it leaks, change the secret, which locks everyone out. Without it there is no
 admin page and the game runs as always.
 
+**The stats database** holds the admin page's numbers, in Cloudflare's own database, D1. Once,
+**before** the first deploy that has it, in **the same Cloudflare account as the Worker**:
+
+1. In that account's dashboard: Storage & databases → D1 → Create database. Name:
+   `spinit-stats`. As its data location choose the **jurisdiction European Union**: it can't be
+   changed afterwards. (By hand instead: `npx wrangler whoami` must show that account, then
+   `npx wrangler d1 create spinit-stats --jurisdiction eu`.)
+2. Put its id in `wrangler.jsonc` (`d1_databases`, `"database_id"`; done on 27 December 2026). The id is no secret.
+
+The server makes the tables itself. The foot of the admin page says whether the database works.
+Without one, or when it is down, the game runs as always and nothing is counted.
+
 **The old hosting:** the server on Render is deleted. The old Pages project
 (https://monopoly-game-9ht.pages.dev, a page with no server) can be deleted, and
 so can the repository's `KEEP_AWAKE_…`, `VITE_GAME_SERVER_URL` and `CLOUDFLARE_…`

@@ -51,7 +51,7 @@ describe("starting an auction", () => {
   it("works for stations too", () => {
     const { state } = play(withRolls(newGame(3), [2, 3]), "roll", "decline");
 
-    expect(pendingAuction(state)?.tile.name).toBe("North Station");
+    expect(pendingAuction(state)?.tile.index).toBe(NORTH_STATION);
     expect(state.turn.stage).toMatchObject({ type: "auction", tileIndex: NORTH_STATION });
   });
 

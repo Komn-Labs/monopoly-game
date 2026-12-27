@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOARD, createGame, type GameEvent, type GameState } from "@game/shared";
+import { createGame, tileNamed, type GameEvent, type GameState } from "@game/shared";
 import { awaySummary, type MissedMove } from "./awaySummary.js";
 
 const game = createGame({
@@ -11,7 +11,7 @@ const game = createGame({
 });
 const ann = game.players[0]!;
 const ben = game.players[1]!;
-const tile = (name: string) => BOARD.findIndex((t) => t.name === name);
+const tile = tileNamed;
 const move = (events: GameEvent[], after: GameState = game): MissedMove => ({ events, after });
 
 describe("awaySummary", () => {

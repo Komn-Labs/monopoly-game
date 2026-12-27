@@ -35,7 +35,7 @@ import {
   type ExtraCheck,
   type GameRun,
 } from "../shared/src/testing/gameCheck.js";
-import { BOARD } from "../shared/src/index.js";
+import { plainTileName } from "../shared/src/index.js";
 import { fullBotGamePlans, playBotGame, type BotGameResult } from "../shared/src/testing/botGames.js";
 
 const { values: options } = parseArgs({
@@ -169,7 +169,7 @@ for (const run of failedRuns) {
   for (const problem of run.problems) {
     const step = problem.step;
     const what = step
-      ? `${step.playerId} ${step.action.type}${"tileIndex" in step.action ? ` ${BOARD[step.action.tileIndex]?.name}` : ""}`
+      ? `${step.playerId} ${step.action.type}${"tileIndex" in step.action ? ` ${plainTileName(step.action.tileIndex)}` : ""}`
       : "before acting";
     problems.push(
       `${run.plan.name}, action ${problem.actionNumber} (turn ${problem.turn}, ${what}):\n      ${problem.message}\n` +

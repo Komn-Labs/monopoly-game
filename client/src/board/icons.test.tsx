@@ -4,7 +4,7 @@
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BOARD, PLAYER_COLORS } from "@game/shared";
+import { BOARD, PLAYER_COLORS, plainTileName } from "@game/shared";
 import { TOKENS, PlayerToken, tokenNameFor } from "./PlayerToken.js";
 import { TileGlyph } from "./TileIcons.js";
 
@@ -34,7 +34,7 @@ describe("PlayerToken", () => {
 
 describe("TileGlyph", () => {
   it("draws the theme's icon for every tile, the places too", () => {
-    for (const tile of BOARD) expect(renderToStaticMarkup(<TileGlyph tile={tile} />), tile.name).toContain("<svg");
+    for (const tile of BOARD) expect(renderToStaticMarkup(<TileGlyph tile={tile} />), plainTileName(tile.index)).toContain("<svg");
   });
 
   it("tells the two taxes apart", () => {
