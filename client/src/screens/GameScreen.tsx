@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { InstallButton } from "../app/InstallButton.js";
 import { NotifySwitch } from "../app/Notify.js";
 import { findOffer, getCurrentPlayer, type GameAction, type GameState, type PlayerId, type TurnActionType } from "@game/shared";
@@ -38,7 +38,7 @@ import { GameMenu } from "../panels/GameMenu.js";
 import { turnHeading, waitingLine } from "../game/turnText.js";
 import { ConnectionBanner, RemovedNotice } from "./ErrorScreens.js";
 import { removalToShow } from "../game/problems.js";
-import { usePhoneLayout, useTouchScreen } from "../game/usePhoneLayout.js";
+import { useFoldedChat, usePhoneLayout, useTouchScreen } from "../game/usePhoneLayout.js";
 import { TapTips } from "../panels/TapTips.js";
 import { useBoardZoom } from "../game/useBoardZoom.js";
 import { KickWords, NewsLine, PhoneIcon, PlayerRow, Sheet } from "../panels/PhoneParts.js";
@@ -63,6 +63,9 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const look = useLook();
   // A phone (upright, or on its side): the players over the board, the rest in sheets (8.4).
   const phone = usePhoneLayout();
+  // Online: the chat opens as a sheet, on a phone and where there is no room for it beside the board (13.6).
+  const folded = useFoldedChat();
+  const chatFolded = phone || folded;
   const touch = useTouchScreen();
   const [sheet, setSheet] = useState<PhoneSheet | null>(null);
   const { state, view, dice, rolling, tumble, busy, error, seed, card, van, effects, news, dismissNews } = game;
@@ -165,7 +168,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const tradeNews = [...view.offers.map((offer) => offer.id), ...news].join("|");
   const [seenChat, setSeenChat] = useState(chatCount);
   const [seenTrades, setSeenTrades] = useState(tradeNews);
-  if (sheet?.kind === "chat" && seenChat !== chatCount) setSeenChat(chatCount);
+  if ((sheet?.kind === "chat" || !chatFolded) && seenChat !== chatCount) setSeenChat(chatCount);
   if (sheet?.kind === "trade" && seenTrades !== tradeNews) setSeenTrades(tradeNews);
   // Online, the phone buzzes when the game waits for this player; and the screen stays on while it plays.
   const [vibration, setVibration] = useState(vibrationOn);
@@ -407,7 +410,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
       busy={busy}
       watching={game.watching}
       // Online the name stands over the chat.
-      title={!game.chat && !phone ? GAME_NAME : undefined}
+      title={(!game.chat || folded) && !phone ? GAME_NAME : undefined}
       seed={seed}
       sound={sound}
       onSound={() => {
@@ -417,6 +420,15 @@ export function GameScreen({ game }: { game: GamePlaying }) {
       onAsk={setAsked}
       onBlocked={onBlocked}
       onLeave={leaveGame}
+      chat={
+        game.chat && folded && !phone ? (
+          <button type="button" className="link-button game-menu__chat" onClick={() => setSheet({ kind: "chat" })}>
+            Chat
+            {chatCount !== seenChat && <span className="phone-dot" role="img" aria-label="New messages" />}
+            <CallMark call={game.chat.call} />
+          </button>
+        ) : undefined
+      }
       notify={me !== null && !game.watching ? <NotifySwitch className="link-button" /> : undefined}
     />
   );
@@ -437,6 +449,14 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   // What the player missed while away (13.4), said once, over whichever layout is shown.
   const awaySheet = game.away && game.dismissAway ? <AwaySheet summary={game.away} onClose={game.dismissAway} /> : null;
   const tapTips = touch && <TapTips />;
+  const chatSheet = (foot?: ReactNode) =>
+    sheet?.kind === "chat" &&
+    game.chat &&
+    chatFolded && (
+      <Sheet title="Chat" onClose={() => setSheet(null)} foot={foot}>
+        <ChatPanel chat={game.chat} colorOf={colorOf} drawn />
+      </Sheet>
+    );
 
   if (phone) {
     // On one screen "mine" is whoever's turn it is; online, this screen's own player.
@@ -562,11 +582,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
             <GameLog log={game.log} />
           </Sheet>
         )}
-        {sheet?.kind === "chat" && game.chat && (
-          <Sheet title="Chat" onClose={close} foot={foot}>
-            <ChatPanel chat={game.chat} colorOf={colorOf} drawn />
-          </Sheet>
-        )}
+        {chatSheet(foot)}
         {sheet?.kind === "menu" && (
           <Sheet title="Menu" onClose={close} foot={foot}>
             {menu}
@@ -600,9 +616,9 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   }
 
   return (
-    <main className={`app game ${game.chat ? "game--chat" : ""}`}>
-      {/* Online: the chat stands to the left of the board, not on it. */}
-      {game.chat && (
+    <main className={`app game ${game.chat && !folded ? "game--chat" : ""}`}>
+      {/* Online: the chat stands to the left of the board, not on it, or opens from the menu. */}
+      {game.chat && !folded && (
         <aside className="chat-column">
           <h1 className="game-menu__title">{GAME_NAME}</h1>
           <ChatPanel chat={game.chat} colorOf={colorOf} drawn title="Chat" />
@@ -617,6 +633,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           {offersPanel}
         </div>
       </aside>
+      {chatSheet()}
       {awaySheet}
       {tapTips}
     </main>

@@ -229,6 +229,11 @@ and the dice can be tapped as on a phone. Both themes work. Files:
 `game/usePhoneLayout.ts`, `themes/city/tablet.css`, `panels/TapTips.tsx`. Check:
 `check:browser --tablet` in both orientations. *Built 26 December 2026;
 not tried on a real tablet yet.*
+Found in review (27 December 2026): online, on a page up to 1260 px wide with the panels beside the board
+(`CHAT_FOLDED`: an iPad sideways, a small laptop), the chat took the width the board needed. There it is a
+button in the menu now, which opens it as a sheet. In a trade the cash box and its steps stay whole and
+44 px high for a finger; on a short upright page (two thirds of an iPad, the keyboard up) the board is too small
+for that window, so it is as wide as the page there. The tablet check plays online at every size, and trades there.
 
 **13.7 Lighter on data and battery.** (#177) **Measure first**, on a mid-range
 Android phone (or Chrome's phone emulation with slow 4G and a slower

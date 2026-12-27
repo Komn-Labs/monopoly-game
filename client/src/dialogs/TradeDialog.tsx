@@ -236,11 +236,13 @@ function BuilderHalf({ look, panel, title, state, owner, receiver, side, groups,
             </button>
           )}
         </div>
-        {CASH_STEPS.map((step) => (
-          <button key={step} type="button" className="deal__step" onClick={() => onChange(withCash(side, side.cash + step))}>
-            +{step}
-          </button>
-        ))}
+        <span className="deal__steps">
+          {CASH_STEPS.map((step) => (
+            <button key={step} type="button" className="deal__step" onClick={() => onChange(withCash(side, side.cash + step))}>
+              +{step}
+            </button>
+          ))}
+        </span>
       </div>
 
       {cards > 0 && (

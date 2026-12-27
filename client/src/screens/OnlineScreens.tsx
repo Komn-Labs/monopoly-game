@@ -6,7 +6,7 @@ import { UpdateScreen } from "../nativeApp/UpdateScreen.js";
 import { CallMark } from "../panels/CallBar.js";
 import { ChatPanel } from "../panels/ChatPanel.js";
 import { Sheet } from "../panels/PhoneParts.js";
-import { useTouchScreen, useUprightRoom } from "../game/usePhoneLayout.js";
+import { CHAT_FOLDED, useTouchScreen, useUprightRoom } from "../game/usePhoneLayout.js";
 import { useScreenAwake } from "../game/phoneFeatures.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
 import { ColorPicker } from "./ColorPicker.js";
@@ -35,7 +35,7 @@ export function OutdatedScreen({ inApp = IN_APP }: { inApp?: boolean }) {
  * as a sheet from a button in the top bar instead. room.css changes the layout
  * at the same width.
  */
-export const ROOM_NARROW = "(max-width: 1260px)";
+export const ROOM_NARROW = CHAT_FOLDED;
 
 function watchNarrow(changed: () => void): () => void {
   const query = typeof window === "undefined" ? undefined : window.matchMedia?.(ROOM_NARROW);
