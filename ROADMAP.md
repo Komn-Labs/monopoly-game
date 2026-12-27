@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 26 December 2026.* **96 of 126 steps done.**
+*Updated 26 December 2026.* **97 of 127 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -295,6 +295,8 @@ How we get from today's board demo to a finished online multiplayer game.
   data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **14.1** (admin
   login and live games) is built, the first of the 12. **Next: 14.2 (the database).**
+- 📣 **Phase 15, Growth**: started 27 December 2026. **15.1** (what a shared link shows) is built;
+  seeing it in WhatsApp and Discord waits until it is live.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -371,6 +373,7 @@ with Play again, Change players and Look at the board.
 | 12 | Computer players (bots) | L | 8 / 9 | Bots fill rooms and play like people |
 | 13 | Mobile | L | 7 / 11 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
+| 15 | Growth | – | 1 / 1 | People hear of the game, and links to it look good |
 
 Phase 11 comes before 8.5 and 10.3: they work on the pages it rebuilds.
 Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds working on a phone.
@@ -2878,6 +2881,25 @@ puts it live.
 - [ ] The owner sees which posts bring players, how many of those who agreed come back, and which tiles earn too much or too little.
 - [ ] The dashboard's data holds no internet address, and games play the
   same with the database down.
+
+## Phase 15: Growth
+
+**Goal:** people hear of the game and come to play. Invite links are how it spreads, so they come
+first. More steps are added as they are decided.
+
+- [x] **15.1 What a shared link shows** · S
+  - Build: a link to the game in WhatsApp, Discord or Facebook shows a title, one line and a picture;
+    a room link shows an invitation.
+  - How: `client/src/linkPreview/` (docs/ARCHITECTURE.md, "What a shared link shows"). The tags are
+    written into the page when it is built, with the name from `name.ts`. The picture is drawn by
+    `npm run make:preview`.
+  - Achieve: `check:worker` reads the home page, a room link and the picture as those sites do; a test
+    fails when the game's name changes and the picture still has the old one. After it is live: the
+    preview shows in WhatsApp and Discord, for the home page and a room link.
+  - Built 27 December 2026.
+
+**Phase done when:**
+- [ ] The preview shows in WhatsApp and Discord for the live home page and a room link.
 
 ## Later ideas
 

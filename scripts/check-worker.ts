@@ -5,7 +5,7 @@
  * runtime on this computer, and talks to it over real WebSockets with the
  * page's own connection. The tests in server/ cover the game server itself, in
  * memory; this covers what only the real thing shows: which addresses give the
- * page and which the server, the game version in both, old pages and other
+ * page and which the server, what a shared link shows, the game version in both, old pages and other
  * websites refused, the admin page only with its key, a voice message whole at the other end, a report passed on, and rooms and a
  * game still there after the server restarts, or brought back by a browser when
  * they weren't saved.
@@ -16,6 +16,8 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Connection } from "../client/src/connection.js";
+import { readJpeg } from "../client/src/linkPreview/jpeg.js";
+import { PICTURE_SIZE, SITE, WORDS, type Kind } from "../client/src/linkPreview/linkPreview.js";
 import { WRONG_CODES } from "../server/src/addresses.js";
 import type { LiveAnswer } from "../server/src/adminApi.js";
 import { MAX_VOICE_BYTES, OLD_VERSION, SOCKET_PATH, WELCOME, type ChatMessage, type GameStart, type Move } from "../shared/src/index.js";
@@ -94,9 +96,24 @@ async function main(): Promise<void> {
   const scripts = readdirSync(join(scratch, "page", "assets")).filter((file) => file.endsWith(".js"));
   check("the page has the same version", scripts.some((file) => readFileSync(join(scratch, "page", "assets", file), "utf8").includes(version)));
   const index = readFileSync(join(scratch, "page", "index.html"), "utf8");
-  for (const path of ["/", "/room/KXBWQZ", "/admin"]) {
+  const invitation = readFileSync(join(scratch, "page", "room.html"), "utf8");
+  for (const [path, page] of [["/", index], ["/room/KXBWQZ", invitation], ["/room/kxbw/", invitation], ["/admin", index]] as const) {
     const answer = await fetch(`${site}${path}`, { headers: AS_A_BROWSER });
-    check(`${path} gives the page`, answer.status === 200 && (await answer.text()) === index, answer.status);
+    check(`${path} gives the page`, answer.status === 200 && (await answer.text()) === page, answer.status);
+  }
+  const besidesTags = (page: string): string => page.replace(/^\s*<meta (name|property)=.*\n/gm, "");
+  check("a room link's page is the home page but for its preview", besidesTags(invitation) === besidesTags(index) && besidesTags(index).includes("<script"));
+  for (const [kind, path] of [["home", "/"], ["room", "/room/KXBWQZ"]] as Array<[Kind, string]>) {
+    // As WhatsApp and Facebook read a link: the page as it is sent, no scripts run, and only its beginning asked for.
+    const answer = await fetch(`${site}${path}`, { headers: { "User-Agent": "facebookexternalhit/1.1", Accept: "*/*", Range: "bytes=0-524287" } });
+    const page = await answer.text();
+    const tag = (what: string): string | undefined => new RegExp(`<meta (?:name|property)="${what}" content="([^"]*)"`).exec(page)?.[1];
+    const shown = { title: tag("og:title"), description: tag("og:description") };
+    check(`a link to ${path} shows a title and a line`, answer.ok && JSON.stringify(shown) === JSON.stringify(WORDS[kind]) && tag("description") === shown.description && tag("twitter:card") === "summary_large_image", [answer.status, shown]);
+    const address = tag("og:image") ?? "";
+    const picture = await fetch(address.replace(SITE, site));
+    const size = address.startsWith(`${SITE}/`) && picture.headers.get("Content-Type") === "image/jpeg" ? readJpeg(new Uint8Array(await picture.arrayBuffer())) : undefined;
+    check("and a picture", size?.width === PICTURE_SIZE.width && size.height === PICTURE_SIZE.height, [address, picture.status, size]);
   }
   // What players download is what the page names, and what those files import: the admin page is in neither.
   const withAdmin = scripts.filter((file) => readFileSync(join(scratch, "page", "assets", file), "utf8").includes("/admin/api/"));
