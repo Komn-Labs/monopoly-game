@@ -19,6 +19,7 @@ import { DEV_VERSION, type ReportReason, type RoomVisibility } from "@game/share
 import type { ProblemKind, StatsState, Used } from "../adminApi.js";
 import type { From } from "../hub.js";
 import { giveUpLost } from "./games.js";
+import { Players, forgetOldPlayers } from "./players.js";
 import { TABLES } from "./tables.js";
 import type { WhyUnstarted } from "./unstarted.js";
 import { ADDED_UP_AFTER_MS, Visit, Visitors, addUpBefore } from "./visits.js";
@@ -65,6 +66,8 @@ export const SELDOM_MS = 10 * 60_000;
 const SELDOM: ReadonlySet<string> = new Set<keyof Counted>(["answers"]);
 /** With nobody connected the server may stop after a minute or two: then this often. */
 export const HURRY_MS = 15_000;
+/** Players who changed their mind and are deleted this soon, in a day. More wait for the next write: a program can ask for any number, and each is a question to the database. */
+export const MAX_HURRIED_A_DAY = 100;
 /** Kept statements in one batch, and the most that wait: more are lost. */
 const KEPT_AT_ONCE = 50;
 const MOST_KEPT = 500;
@@ -96,6 +99,7 @@ export class Stats {
   /** Rows written today to save the rooms (saving.ts). */
   savedRows: () => number = () => 0;
   private readonly visitors = new Visitors(() => this.schedule());
+  private readonly players = new Players();
   /** Today's, which makes a visitor's mark (visits.ts). */
   private salt = "";
   /** Every day before this one is added up. */
@@ -108,6 +112,8 @@ export class Stats {
   private lastWrite = -Infinity;
   private seldomAt = -Infinity;
   private hurrying = false;
+  /** Writes hurried today for players who changed their mind. */
+  private hurried = { day: "", count: 0 };
   private ready = false;
   private today = "";
   /** Rows written today, and those of the last batch that its own count didn't foresee. */
@@ -179,6 +185,24 @@ export class Stats {
     return visit;
   }
 
+  /** A player who said that we may count them is in a game (players.ts). */
+  player(source: string, number: unknown, visit?: Visit): void {
+    this.players.counted(day(Date.now()), source, number, visit);
+    this.schedule();
+  }
+
+  /** They changed their mind. Done once the database has nothing of them. */
+  forgetPlayer(number: unknown): Promise<void> {
+    const done = this.players.forget(number);
+    const today = day(Date.now());
+    if (this.hurried.day !== today) this.hurried = { day: today, count: 0 };
+    if (this.players.waiting && this.hurried.count < MAX_HURRIED_A_DAY) {
+      this.hurried.count++;
+      this.hurry();
+    } else this.schedule();
+    return done;
+  }
+
   /** How the database is; if it wasn't used since the start, or a day has to be added up, it is asked now, for the next time. */
   check(): StatsState {
     if (this.state === "unknown" || (this.addedUp !== lastOpenDay() && Date.now() >= this.lastWrite + WRITE_EVERY_MS)) void this.flush();
@@ -212,7 +236,7 @@ export class Stats {
   }
 
   private nothingWaits(): boolean {
-    return this.waiting.size === 0 && this.kept.length === 0 && !this.visitors.waiting && [...this.most.values()].every(({ written }) => written);
+    return this.waiting.size === 0 && this.kept.length === 0 && !this.visitors.waiting && !this.players.waiting && [...this.most.values()].every(({ written }) => written);
   }
 
   private async write(): Promise<void> {
@@ -233,18 +257,21 @@ export class Stats {
       await this.prepare();
       const openDay = lastOpenDay();
       if (this.addedUp !== openDay) {
-        const rows = await soon(this.database.write([...addUpBefore(openDay), giveUpLost(Date.now(), this.openGames())]));
+        const rows = await soon(this.database.write([...addUpBefore(openDay), forgetOldPlayers(this.today), giveUpLost(Date.now(), this.openGames())]));
         this.rows += rows;
         this.unforeseen += rows;
         this.addedUp = openDay;
       }
       const visits = this.visitors.take(openDay);
+      const players = this.players.take();
+      const forgetting = this.players.forgetting();
       const most = [...this.most].filter(([, { written }]) => !written);
       const isWritten = (written: boolean) => most.forEach(([, held]) => (held.written = written));
       isWritten(true);
       const kept = this.kept.splice(0, KEPT_AT_ONCE);
       failed = () => {
         visits.failed();
+        players.failed();
         isWritten(false);
         this.kept.unshift(...kept);
       };
@@ -253,14 +280,24 @@ export class Stats {
         ...most.map(([which, { day: on, count }]): Statement => [AT_LEAST, on, which, count]),
         ...kept,
         ...visits.statements,
+        ...players.statements,
+        ...forgetting.statements,
       ];
       if (statements.length === 0) return this.is("working");
       // As many as the statements, and the row that says how many.
       const foreseen = statements.length + 1;
-      if (this.rows + foreseen > MAX_STATS_ROWS_A_DAY) return failed(), this.is("full");
+      if (this.rows + foreseen > MAX_STATS_ROWS_A_DAY) {
+        failed();
+        failed = () => {};
+        // Whoever changed their mind is deleted on such a day too.
+        if (forgetting.statements.length > 0) this.rows += await soon(this.database.write(forgetting.statements));
+        forgetting.written();
+        return this.is("full");
+      }
       const written = await soon(this.database.write([...statements, [ADD, this.today, ...OWN_ROWS, foreseen + this.unforeseen]]));
       this.rows += written;
       this.unforeseen = written - foreseen;
+      forgetting.written();
       this.is("working");
     } catch (error) {
       // Counts are not tried again: a batch that was only slow may be there, and would count twice. The others are: written twice, a visitor is still one.

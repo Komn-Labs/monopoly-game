@@ -19,7 +19,7 @@ import { DatabaseSync } from "node:sqlite";
 import { gzipSync } from "node:zlib";
 import { Connection } from "../client/src/connection.js";
 import { WRONG_CODES } from "../server/src/addresses.js";
-import type { CountriesAnswer, GamesAnswer, LinksAnswer, LiveAnswer, OneRoomAnswer, BoardAnswer, PostLink, ServerAnswer, VisitsAnswer } from "../server/src/adminApi.js";
+import type { CountriesAnswer, GamesAnswer, LinksAnswer, LiveAnswer, OneRoomAnswer, BoardAnswer, PostLink, ReturningAnswer, ServerAnswer, VisitsAnswer } from "../server/src/adminApi.js";
 import { MAX_VOICE_BYTES, OLD_VERSION, SOCKET_PATH, WELCOME, type ChatMessage, type GameStart, type Move } from "../shared/src/index.js";
 import { buildGame, forgetSaved, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { gameVersion } from "./gameVersion.js";
@@ -251,6 +251,11 @@ async function main(): Promise<void> {
   const back = await ana.emitWithAck("room:restore", { ...backup, seatId: created.seatId, token: created.token });
   check("and the other player is back in it", back.ok && back.room.away.length === 0, back);
 
+  // Two who agreed that we count them when they come back; Ben changes his mind.
+  const [anasNumber, bensNumber] = ["a1".repeat(16), "b2".repeat(16)];
+  ana.emit("player:counted", anasNumber);
+  ben.emit("player:counted", bensNumber);
+  const players = () => statsInside().players ?? [];
   accepted(await ben.emitWithAck("room:leave"));
   accepted(await cy.emitWithAck("room:create", { name: "Cy", maxPlayers: 4, visibility: "public" }));
   await waitFor("the stats database to be tried", async () => ((await (await askLive(ADMIN_KEY)).json()) as LiveAnswer).stats !== "unknown");
@@ -265,6 +270,10 @@ async function main(): Promise<void> {
   const byPost = open(version, `&ref=${link.code}`);
   await waitFor("the visit by the link", async () => byPost.connected);
   for (const connection of connections) connection.disconnect();
+  const forgetful = open(version);
+  const forgotten = await Promise.race([forgetful.emitWithAck("player:forget", bensNumber), new Promise((done) => setTimeout(done, 25_000, "no answer"))]);
+  check("one who no longer wants to be counted is forgotten, and hears so", JSON.stringify(forgotten) === JSON.stringify({ ok: true }) && players().length === 1, [forgotten, players()]);
+  forgetful.disconnect();
   check("the visitors are not shown without the key", (await ask("visits?days=7")).status === 401);
   const opened = () => (statsInside().day_counts ?? []).filter((row) => (row as { what: string }).what === "rooms");
   const ended = () => (statsInside().games ?? []).some((row) => (row as { ending: string | null }).ending !== null);
@@ -278,6 +287,8 @@ async function main(): Promise<void> {
   const removed = await change(`links?code=${other.code}`, "DELETE");
   const byLink = (await (await ask("links?days=7", ADMIN_KEY)).json()) as LinksAnswer;
   check("that visitor counts for the link they came by last, with the game they finished, and a removed link is gone", removed.status === 200 && JSON.stringify(byLink.links.map(({ code: one, steps }) => [one, steps])) === JSON.stringify([["fb-a-01", [0, 0, 0, 1, 0]]]), byLink);
+  const returned = (await (await ask("returning?days=7", ADMIN_KEY)).json()) as ReturningAnswer;
+  check("the one who agreed is counted as new, by a hash of the number", returned.active === 1 && returned.all.players === 1 && returned.weeks.length === 1 && returned.played === 1 && !JSON.stringify(inside).includes(anasNumber), [returned, players()]);
   const games = await ask("games?days=7&offset=330", ADMIN_KEY);
   const recorded = (await games.json()) as GamesAnswer;
   check("the game that Ben left has one record, with its winner", games.status === 200 && JSON.stringify([recorded.now.games, recorded.now.running, recorded.now.won, recorded.now.people, recorded.latest.length]) === "[1,0,1,2,1]", recorded);

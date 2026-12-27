@@ -8,7 +8,7 @@ import type { GameEvent, GameState, PlayerId, RemovalReason, RoomVisibility } fr
 /** Every answer's address begins with this; the Worker asks for the key there (admin.ts). */
 export type AdminPath = "/admin/api/live" | HistoryPath;
 /** Answered by the Worker from the stats database, for `?days=` and as many days before (stats/history.ts). */
-export type HistoryPath = "/admin/api/visits" | "/admin/api/games" | "/admin/api/board" | "/admin/api/countries" | "/admin/api/links" | "/admin/api/server";
+export type HistoryPath = "/admin/api/visits" | "/admin/api/games" | "/admin/api/board" | "/admin/api/countries" | "/admin/api/links" | "/admin/api/returning" | "/admin/api/server";
 
 /** `GET /admin/api/live`: every open room, as it is now. */
 export interface LiveAnswer {
@@ -131,6 +131,36 @@ export interface PostLink {
 export interface LinksAnswer {
   today: string;
   links: Array<PostLink & { steps: number[] }>;
+}
+
+/**
+ * `GET /admin/api/returning?days=30`: only the players who said that we may
+ * count them (stats/players.ts). `days` and `active` are of the period; the
+ * others of everyone who is kept, 13 months at most.
+ */
+export interface ReturningAnswer {
+  today: string;
+  /** The day the first one was counted; null: none yet. */
+  since: string | null;
+  /** Of both periods, oldest first: players who are new, and who were here before. A day with none is left out. */
+  days: Array<{ day: string; fresh: number; back: number }>;
+  /** How many different ones played in the period. */
+  active: number;
+  /** Visitors who played in the period since the counting began, whatever they said: each once a day, as in `days`. */
+  played: number;
+  all: Again;
+  /** By the week of their first game, from Monday, the newest first; at most 12. */
+  weeks: Array<Again & { week: string }>;
+  /** By the post they came by on their first day (null: none), the most players first; posts whose link was removed are left out. */
+  links: Array<Again & { link: Omit<PostLink, "madeAt"> | null }>;
+}
+
+/** Players, and how many of them played again exactly 1, 7 and 30 days after their first. `due`: for how many that day is over. */
+export interface Again {
+  players: number;
+  day1: { due: number; back: number };
+  day7: { due: number; back: number };
+  day30: { due: number; back: number };
 }
 
 /** `GET /admin/api/countries?days=30`. A player is counted once for each game they play. */

@@ -272,8 +272,8 @@ describe("what the server counts", () => {
     server = new TestServer(hub);
   };
   /** Someone at an address of their own. */
-  const open = async (n: number) => {
-    const connection = connect(server.address, "dev", {}, { address: `203.0.113.${n}`, country: "LK", device: "phone", page: "home" });
+  const open = async (n: number, link?: string) => {
+    const connection = connect(server.address, "dev", {}, { address: `203.0.113.${n}`, country: "LK", device: "phone", page: "home", link });
     opened.push(connection);
     await new Promise<void>((done) => connection.once("connect", done));
     return connection;
@@ -495,6 +495,40 @@ describe("what the server counts", () => {
     serve({}, { saved: new SavedRooms(storage) });
     await open(1);
     expect(problems(await written({ "problems/unsaved/dev": 2 }))).toEqual({ "problems/unsaved/dev": 2 });
+  });
+
+  it("players who agreed to it, only while they are in a game, until they change their mind", async () => {
+    serve();
+    await stats.flush();
+    database.sqlite.exec("INSERT INTO links (code, place, name, post, made_at) VALUES ('fb-a-01', 'facebook', 'A', 1, 0)");
+    const [ana, ben, cy] = [await open(1, "fb-a-01"), await open(2), await open(3)];
+    const numbers = ["a", "b", "c"].map((letter) => letter.repeat(32));
+    const say = () => [ana, ben, cy].forEach((one, i) => one.emit("player:counted", numbers[i]!));
+    const rows = async () => (await stats.flush(), database.sqlite.prepare("SELECT count(*) AS n FROM players").get()!.n);
+    say();
+    const { code } = await create(ana, "public");
+    await join(ben, code, "Ben");
+    say();
+    await ana.emitWithAck("game:start");
+    expect(await rows()).toBe(0);
+    // Cy only watches.
+    expect((await cy.emitWithAck("room:watch", { code })).ok).toBe(true);
+    say();
+    await ana.emitWithAck("rooms:list");
+    expect(await rows()).toBe(2);
+    expect(database.sqlite.prepare("SELECT link FROM players ORDER BY link").all().map(({ link }) => link)).toEqual(["", "fb-a-01"]);
+    const gone = ben.emitWithAck("player:forget", numbers[1]!);
+    await new Promise((later) => setTimeout(later, 20));
+    expect(await rows()).toBe(1);
+    expect(await gone).toEqual({ ok: true });
+    await written({ "players/new": 2 });
+  });
+
+  it("a server without a database has nothing to forget, and says so", async () => {
+    hub = new Hub();
+    handleConnections(hub, new RoomStore(), { botFill: false });
+    server = new TestServer(hub);
+    expect(await (await open(1)).emitWithAck("player:forget", "a".repeat(32))).toEqual({ ok: true });
   });
 
   it("how far each visitor came: a look, a room, a game, its end, another game", async () => {

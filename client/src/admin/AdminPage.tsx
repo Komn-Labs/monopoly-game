@@ -21,6 +21,7 @@ import { ADMIN_KEY_KEPT, LIVE_REFRESH_MS, askLive, useLive, useOneRoom, type Ask
 import { PERIODS } from "./numbers.js";
 import { OverviewPage } from "./OverviewPage.js";
 import { PAGES, PAGE_NAMES, pageOf, pathOf, type PageName } from "./pages.js";
+import { ReturningPage } from "./ReturningPage.js";
 import { RoomPage } from "./RoomPage.js";
 import { ServerPage } from "./ServerPage.js";
 import { VisitorsPage } from "./VisitorsPage.js";
@@ -156,6 +157,7 @@ function Dashboard({ adminKey, page, room, look, onClose }: { adminKey: string; 
       {page === "board" && <BoardPage asker={asker} narrowed={narrowed} onNarrow={setNarrowed} />}
       {page === "fair" && <FairPage asker={asker} days={days} narrowed={narrowed} onNarrow={setNarrowed} />}
       {page === "links" && <LinksPage asker={asker} days={days} />}
+      {page === "returning" && <ReturningPage asker={asker} days={days} />}
       {page === "server" && <ServerPage asker={asker} days={days} live={live.answer} />}
     </Shell>
   );

@@ -498,6 +498,18 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
       else if (store.allAway(held.code)) closeIfEmpty(held.code);
     };
 
+    // Only from players who agreed to it, and joined to nothing else we know of them (stats/players.ts).
+    socket.on("player:counted", (number: unknown) => {
+      if (socket.data.seat && store.followed(socket.data.seat.code)) options.stats?.player(socket.source, number, socket.data.visit);
+    });
+
+    socket.on("player:forget", (number: unknown, reply: unknown) => {
+      const forgotten = options.stats?.forgetPlayer(number) ?? Promise.resolve();
+      void forgotten.then(() => {
+        if (typeof reply === "function") (reply as (answer: { ok: true }) => void)({ ok: true });
+      });
+    });
+
     socket.on("ping", () => {
       socket.emit("pong", Date.now());
     });

@@ -66,6 +66,11 @@ export class Visit {
     this.early = undefined;
   }
 
+  /** Which row of `visits_today` is theirs, if they are counted. */
+  get row(): { day: string; mark: string } | undefined {
+    return this.visitor;
+  }
+
   /** Took a seat in a room. */
   joined(): void {
     this.happened((visitor) => this.reached(visitor, JOINED));
