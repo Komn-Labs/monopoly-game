@@ -15,8 +15,8 @@
  * SQLite in the tests (testing/statsDatabase.ts).
  */
 import { randomBytes } from "node:crypto";
-import type { ReportReason, RoomVisibility } from "@game/shared";
-import type { StatsState } from "../adminApi.js";
+import { DEV_VERSION, type ReportReason, type RoomVisibility } from "@game/shared";
+import type { ProblemKind, StatsState, Used } from "../adminApi.js";
 import type { From } from "../hub.js";
 import { giveUpLost } from "./games.js";
 import { TABLES } from "./tables.js";
@@ -42,17 +42,27 @@ export interface Counted {
   refused: Refused;
   /** Reports about a player that arrived. */
   reports: ReportReason;
+  /** Players who lost the connection in a game: the group of how long they were away (`BACK_AFTER`), or never back. */
+  back: string;
+  /** Pages that answered the server's ping: the group of how long that took (`ANSWERED_IN`). */
+  answers: string;
 }
 export type Refused = "game-started" | "full" | "not-found" | "too-many-guesses";
 
-/** What is kept as the most there were at once on a day; in the table as `most`. */
-export type Most = "people" | "rooms";
+/** What is kept as the most there were on a day; in the table as `most`. `saved`: rows written to save the rooms. */
+export type Most = "people" | "rooms" | "saved";
+
+/** Which group a value is in, as it is counted: "0", "1", … */
+export const groupIn = (from: readonly number[], value: number): string => String(Math.max(0, from.filter((start) => value >= start).length - 1));
 
 /** Rows written in a day (UTC) before counting stops: with the 80,000 of the saved games (saving.ts) still under Cloudflare's 100,000. */
 export const MAX_STATS_ROWS_A_DAY = 10_000;
 /** The first number is written this soon, and then no more often than this. */
 export const WRITE_AFTER_MS = 5_000;
 export const WRITE_EVERY_MS = 2 * 60_000;
+/** What changes all the time is written this seldom: every time costs rows of the day's allowance. */
+export const SELDOM_MS = 10 * 60_000;
+const SELDOM: ReadonlySet<string> = new Set<keyof Counted>(["answers"]);
 /** With nobody connected the server may stop after a minute or two: then this often. */
 export const HURRY_MS = 15_000;
 /** Kept statements in one batch, and the most that wait: more are lost. */
@@ -70,6 +80,8 @@ const ADD = "INSERT INTO day_counts VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SE
 /** The rows the stats wrote themselves are counted in the same table, so that a restart doesn't forget them. */
 const OWN_ROWS = ["rows", "stats"] as const;
 const AT_LEAST = "INSERT INTO day_counts VALUES (?, 'most', ?, ?) ON CONFLICT DO UPDATE SET count = excluded.count WHERE excluded.count > count";
+/** `kind/version`. Once a day is enough to know that there is a gap; written twice, it is still one. */
+const GAP = "INSERT INTO day_counts VALUES (?, 'problems', ?, 1) ON CONFLICT DO NOTHING";
 const KEEP_SALT = "INSERT INTO salts VALUES (?, ?) ON CONFLICT DO NOTHING";
 
 export class Stats {
@@ -81,6 +93,8 @@ export class Stats {
   private kept: Statement[] = [];
   /** The records of the games whose rooms are open now (games.ts). */
   openGames: () => string[] = () => [];
+  /** Rows written today to save the rooms (saving.ts). */
+  savedRows: () => number = () => 0;
   private readonly visitors = new Visitors(() => this.schedule());
   /** Today's, which makes a visitor's mark (visits.ts). */
   private salt = "";
@@ -92,6 +106,7 @@ export class Stats {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private writing: Promise<void> | undefined;
   private lastWrite = -Infinity;
+  private seldomAt = -Infinity;
   private hurrying = false;
   private ready = false;
   private today = "";
@@ -100,10 +115,23 @@ export class Stats {
   private unforeseen = 0;
   private state: StatsState = "unknown";
 
-  constructor(private readonly database: StatsDatabase) {}
+  constructor(
+    private readonly database: StatsDatabase,
+    /** The game version that runs: a problem is counted for it. */
+    private readonly version: string = DEV_VERSION,
+  ) {}
 
   /** Something happened, today. */
   count<What extends keyof Counted>(what: What, which: Counted[What]): void {
+    this.add(what, which);
+  }
+
+  /** Something went wrong by itself. Nothing says for whom. */
+  problem(kind: Exclude<ProblemKind, "numbers">): void {
+    this.add("problems", `${kind}/${this.version}`);
+  }
+
+  private add(what: string, which: string): void {
     const today = day(Date.now());
     const key = `${today}/${what}/${which}`;
     const held = this.waiting.get(key);
@@ -114,17 +142,26 @@ export class Stats {
 
   /** There are this many now. */
   highest(which: Most, count: number): void {
+    if (this.isMost(which, count)) this.schedule();
+  }
+
+  private isMost(which: Most, count: number): boolean {
     const today = day(Date.now());
     const held = this.most.get(which);
-    if (count === 0 || (held?.day === today && held.count >= count)) return;
+    if (count === 0 || (held?.day === today && held.count >= count)) return false;
     this.most.set(which, { day: today, count, written: false });
-    this.schedule();
+    return true;
   }
 
   /** Runs this with the next write. It must be one that can run twice. */
   keep(statement: Statement): void {
     if (this.kept.length < MOST_KEPT) this.kept.push(statement);
     this.schedule();
+  }
+
+  /** Rows of these numbers written today, as far as is known. */
+  get used(): Used {
+    return { now: this.today === day(Date.now()) ? this.rows : 0, most: MAX_STATS_ROWS_A_DAY };
   }
 
   /** Someone opened a page. `source`: where from, scrambled (addresses.ts). Their address goes no further than this moment, or the first answer of the database. */
@@ -179,10 +216,18 @@ export class Stats {
   }
 
   private async write(): Promise<void> {
-    const counts = [...this.waiting.values()];
-    this.waiting = new Map();
+    const now = Date.now();
+    const seldom = this.hurrying || now >= this.seldomAt + SELDOM_MS;
+    if (seldom) {
+      this.seldomAt = now;
+      this.isMost("saved", this.savedRows());
+    }
+    const all = [...this.waiting];
+    const later = all.filter(([, [, what]]) => !seldom && SELDOM.has(what));
+    this.waiting = new Map(later);
+    const counts = all.filter((one) => !later.includes(one)).map(([, count]) => count);
     this.hurrying = false;
-    this.lastWrite = Date.now();
+    this.lastWrite = now;
     let failed = () => {};
     try {
       await this.prepare();
@@ -259,6 +304,7 @@ export class Stats {
   private is(state: StatsState, error?: unknown): void {
     if (state === this.state) return;
     this.state = state;
+    if (state === "failing" || state === "full") this.keep([GAP, day(Date.now()), `numbers/${this.version}`]);
     if (state === "failing") console.warn("The stats database doesn't work: numbers are lost, games are not touched:", error);
     if (state === "full") console.warn(`${this.rows} rows of stats written today: nothing is counted until tomorrow (UTC)`);
   }

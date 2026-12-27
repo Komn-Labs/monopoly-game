@@ -2,12 +2,12 @@
 import { ADMIN } from "../route.js";
 import type { IconName } from "./Icon.js";
 
-export type PageName = "overview" | "live" | "visitors" | "countries" | "games" | "fair";
+export type PageName = "overview" | "live" | "visitors" | "countries" | "games" | "fair" | "server";
 
 export interface PageInfo {
   title: string;
   says: string;
-  group: "Now" | "Analysis";
+  group: "Now" | "Analysis" | "System";
   icon: IconName;
   /** Its numbers are of a period, which can be picked. */
   period: boolean;
@@ -22,6 +22,7 @@ export const PAGES: Record<PageName, PageInfo> = {
   countries: { title: "Countries", says: "Where visitors and players come from", group: "Analysis", icon: "countries", period: true, phone: false },
   games: { title: "Games", says: "How online games go", group: "Analysis", icon: "games", period: true, phone: true },
   fair: { title: "Fair play", says: "Whether the rules and the bots are fair", group: "Analysis", icon: "fair", period: true, phone: false },
+  server: { title: "Server", says: "Whether it holds up: how full it is, lost connections, and problems", group: "System", icon: "server", period: true, phone: false },
 };
 export const PAGE_NAMES = Object.keys(PAGES) as PageName[];
 

@@ -83,7 +83,7 @@ const person = (name: string, more: Partial<LivePlayer> = {}): LivePlayer => ({ 
 const inGame = (more: Partial<NonNullable<LivePlayer["playing"]>> = {}) => ({ money: 1500, worth: 1500, out: null, inJail: false, turn: false, won: false, ...more });
 const NOW = Date.UTC(2027, 2, 2, 12);
 const room = (more: Partial<LiveRoom>): LiveRoom => ({ code: "ABCD", visibility: "public", maxPlayers: 4, openedAt: NOW - 60_000, game: null, players: [person("Ana", { host: true }), person("Ben")], ...more });
-const live = (rooms: LiveRoom[], more: Partial<LiveAnswer> = {}): LiveAnswer => ({ now: NOW, connections: 3, maxRooms: 100, stats: "working", rooms, ...more });
+const live = (rooms: LiveRoom[], more: Partial<LiveAnswer> = {}): LiveAnswer => ({ now: NOW, connections: 3, maxRooms: 100, stats: "working", saved: { now: 0, most: 80_000 }, counted: { now: 0, most: 10_000 }, rooms, ...more });
 const game = { beganAt: NOW, round: 3, finished: false };
 
 describe("Needs attention", () => {
@@ -92,7 +92,7 @@ describe("Needs attention", () => {
   it("has nothing to say when all is well", () => {
     const well = live([room({}), room({ game, players: [person("Ana", { playing: inGame({ turn: true }) }), person("Ben", { here: false, playing: inGame() })] })]);
     expect(whats(well)).toEqual([]);
-    expect(text(renderToStaticMarkup(<Attention live={well} />))).toContain("All is fine Looked at: rooms that wait long, players away on their turn, the stats database, and the number of rooms (2 are open, there is room for 100).");
+    expect(text(renderToStaticMarkup(<Attention live={well} />))).toContain("All is fine Looked at: rooms that wait long, players away on their turn, players’ reports, the stats database, and the limits (2 rooms are open, there is room for 100).");
   });
 
   it("names a room that could have started 10 minutes ago", () => {
@@ -119,6 +119,24 @@ describe("Needs attention", () => {
     expect(whats(live([room({}), room({}), room({}), room({})], { maxRooms: 5 }))).toEqual(["4 of 5 rooms are open"]);
     expect(whats(live([room({}), room({}), room({})], { maxRooms: 5 }))).toEqual([]);
     expect(text(renderToStaticMarkup(<Attention live={live([], { stats: "full" })} />))).toContain("The rest is fine");
+  });
+
+  it("warns from 80% of what the server may write in a day", () => {
+    const used = (saved: number, counted: number, stats: LiveAnswer["stats"] = "working") => whats(live([], { saved: { now: saved, most: 80_000 }, counted: { now: counted, most: 10_000 }, stats }));
+    expect(used(63_999, 7_999)).toEqual([]);
+    expect(used(64_000, 0)).toEqual(["64,000 of 80,000 saved changes are used today"]);
+    expect(used(0, 8_000)).toEqual(["8,000 of 10,000 rows for statistics are used today"]);
+    expect(used(0, 9_998, "full")).toEqual(["Numbers are being lost"]);
+  });
+
+  it("names players' reports, and leads to the Server page", () => {
+    const well = live([]);
+    expect(needsOf(well, {})).toEqual([]);
+    expect(needsOf(well, null)).toEqual([]);
+    expect(needsOf(well, { spam: 1 })[0]!.what).toBe("1 report about players since yesterday");
+    const html = renderToStaticMarkup(<Attention live={well} reports={{ spam: 1, hate: 2 }} />);
+    expect(text(html)).toContain("3 reports about players since yesterday Read them in Discord");
+    expect(html).toContain('href="/admin/server" aria-label="Look at Server: 3 reports');
   });
 });
 

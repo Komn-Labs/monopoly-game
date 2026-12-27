@@ -46,6 +46,8 @@ export interface From {
   /** What the page says: on what it is shown, and which page it is (client/src/visit.ts). Anything can stand here. */
   device?: string | null;
   page?: string | null;
+  /** `1`: this page just crashed (client/src/socket.ts, `CrashNotice`), and connects only to say so. */
+  crashed?: string | null;
 }
 
 /** What the server remembers about a connection: the seat it holds, or the room it watches. */
@@ -93,6 +95,7 @@ export class GameSocket implements Outlet {
   /** When anything last came from this connection, and when it was last asked for a sign. */
   heardAt = Date.now();
   pingedAt = Date.now();
+  private answered = true;
   private gone = false;
   private readonly handlers = new Map<string, (...args: never[]) => void>();
   private screened: Screen = { unread: () => null, read: () => null };
@@ -152,7 +155,12 @@ export class GameSocket implements Outlet {
   receive(data: unknown): void {
     if (this.gone) return;
     this.heardAt = Date.now();
-    if (data === PONG) return;
+    if (data === PONG) {
+      // One for each question: a page can send more.
+      if (!this.answered) this.hub.answered(this.heardAt - this.pingedAt);
+      this.answered = true;
+      return;
+    }
     if (typeof data !== "string") return this.disconnect(1003, "not text");
     // Reading a text can take a hundred times as long as this, and all games wait meanwhile.
     const event = eventIn(data) ?? UNREADABLE;
@@ -176,7 +184,15 @@ export class GameSocket implements Outlet {
       this.hub.running(this, () => this.handlers.get(event)?.(...(args as never[])));
     } catch (error) {
       console.error(error); // one connection's message must not stop the others' games
+      this.hub.failed();
     }
+  }
+
+  /** Asks for a sign of life. */
+  ping(now: number): void {
+    this.pingedAt = now;
+    this.answered = false;
+    this.write(PING);
   }
 
   private refused(refusal: Refusal | null, id: number | undefined): boolean {
@@ -227,6 +243,11 @@ export class Hub {
 
   /** How to run what a connection asked for, or what its end brings about. */
   running: (socket: GameSocket, run: () => void) => void = (_socket, run) => run();
+
+  /** A page answered a sign-of-life question, after so many ms there and back. */
+  answered: (ms: number) => void = () => {};
+  /** A message hit an error in its handler. */
+  failed: () => void = () => {};
 
   /** `from` is only for that moment: keep nothing of it (SPEC.md Part 2, C5). */
   onConnection(connected: (socket: GameSocket, from: From) => void): void {
@@ -290,8 +311,7 @@ export class Hub {
     for (const socket of [...this.sockets]) {
       if (now - socket.heardAt >= this.heartbeat.silentMs) socket.disconnect(CLOSED_BY_SERVER, "silent");
       else if (now - socket.pingedAt >= this.heartbeat.pingEveryMs) {
-        socket.pingedAt = now;
-        socket.write(PING);
+        socket.ping(now);
       }
     }
   }

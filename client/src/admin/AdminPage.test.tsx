@@ -18,6 +18,8 @@ const LIVE: LiveAnswer = {
   connections: 9,
   maxRooms: 100,
   stats: "working",
+  saved: { now: 1200, most: 80_000 },
+  counted: { now: 90, most: 10_000 },
   rooms: [
     {
       code: "ABCD", visibility: "public", maxPlayers: 4, openedAt: NOW - 70 * MINUTE,

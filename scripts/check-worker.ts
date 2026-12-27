@@ -19,7 +19,7 @@ import { DatabaseSync } from "node:sqlite";
 import { gzipSync } from "node:zlib";
 import { Connection } from "../client/src/connection.js";
 import { WRONG_CODES } from "../server/src/addresses.js";
-import type { CountriesAnswer, GamesAnswer, LiveAnswer, VisitsAnswer } from "../server/src/adminApi.js";
+import type { CountriesAnswer, GamesAnswer, LiveAnswer, ServerAnswer, VisitsAnswer } from "../server/src/adminApi.js";
 import { MAX_VOICE_BYTES, OLD_VERSION, SOCKET_PATH, WELCOME, type ChatMessage, type GameStart, type Move } from "../shared/src/index.js";
 import { buildGame, forgetSaved, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { gameVersion } from "./gameVersion.js";
@@ -268,6 +268,10 @@ async function main(): Promise<void> {
   check("which is not shown without the key", (await ask("games?days=7")).status === 401 && (await ask("countries?days=7")).status === 401);
   const played = (await (await ask("countries?days=7", ADMIN_KEY)).json()) as CountriesAnswer;
   check("with its players' country", JSON.stringify(played.now) === JSON.stringify({ players: { LK: 2 }, games: { LK: 1 } }), played);
+  const held = (await (await ask("server?days=7", ADMIN_KEY)).json()) as ServerAnswer;
+  check("the server's day: two people at once, and the game of this version", held.now.people === 2 && held.now.saved > 0 && JSON.stringify(held.versions.map((one) => [one.version, one.games, one.won])) === JSON.stringify([[version, 1, 1]]), held);
+  const { saved, counted, maxRooms } = (await (await askLive(ADMIN_KEY)).json()) as LiveAnswer;
+  check("and its limits, with what is used of them today", saved.most === 80_000 && saved.now > 0 && counted.most === 10_000 && counted.now > 0 && maxRooms === 100, { saved, counted, maxRooms });
   check("a period that is none is refused", (await ask("visits?days=0", ADMIN_KEY)).status === 400);
   check("and nothing about players is in the database: no name, code or address", !/Ana|Ben|"Cy|127\.0\.0\.1|::1/.test(JSON.stringify(inside)) && !JSON.stringify(inside).includes(code), inside);
 

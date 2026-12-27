@@ -19,6 +19,7 @@ import { ADMIN_KEY_KEPT, LIVE_REFRESH_MS, askLive, useLive, type Asker, type Liv
 import { PERIODS } from "./numbers.js";
 import { OverviewPage } from "./OverviewPage.js";
 import { PAGES, PAGE_NAMES, pageOf, pathOf, type PageName } from "./pages.js";
+import { ServerPage } from "./ServerPage.js";
 import { VisitorsPage } from "./VisitorsPage.js";
 import "./admin.css";
 
@@ -149,6 +150,7 @@ function Dashboard({ adminKey, page, look, onClose }: { adminKey: string; page: 
       {page === "countries" && <CountriesPage asker={asker} days={days} />}
       {page === "games" && <GamesPage asker={asker} days={days} narrowed={narrowed} onNarrow={setNarrowed} />}
       {page === "fair" && <FairPage asker={asker} days={days} narrowed={narrowed} onNarrow={setNarrowed} />}
+      {page === "server" && <ServerPage asker={asker} days={days} live={live.live} />}
     </Shell>
   );
 }

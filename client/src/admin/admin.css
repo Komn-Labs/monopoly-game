@@ -417,6 +417,10 @@
   background: var(--admin-good-back);
   color: var(--admin-good);
 }
+.admin__tag--bad {
+  background: var(--admin-bad-back);
+  color: var(--admin-bad);
+}
 .admin__room > p {
   margin-top: 8px;
   font-size: 13.5px;
@@ -554,16 +558,22 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-/* The bar lies on its track, which is the row's own line. */
+/* The bar lies on its track, under the name, however many lines that takes. */
+.admin__bars li::before {
+  content: "";
+  grid-area: 2 / 1 / 3 / -1;
+  height: 6px;
+  background: var(--admin-map0);
+}
 .admin__bars i {
-  grid-column: 1 / -1;
+  grid-area: 2 / 1 / 3 / -1;
   height: 6px;
   border-radius: 0 3px 3px 0;
   background: var(--admin-one);
   box-shadow: none;
 }
-.admin__bars li {
-  background: linear-gradient(var(--admin-map0) 0 0) 0 28px / 100% 6px no-repeat;
+.admin__bars .admin__bad > i {
+  background: var(--admin-bad);
 }
 .admin__bars small {
   grid-column: 1 / -1;
@@ -581,14 +591,14 @@
   vertical-align: -1px;
 }
 /* A fair share is the line in the middle. */
-.admin__fair li {
-  background:
-    linear-gradient(var(--admin-ink) 0 0) 50% 24px / 2px 14px no-repeat,
-    linear-gradient(var(--admin-map0) 0 0) 0 28px / 100% 6px no-repeat;
-}
-.admin__fair i {
-  background: linear-gradient(var(--admin-one) 0 0);
-  opacity: 0.85;
+.admin__fair li::after {
+  content: "";
+  grid-area: 2 / 1 / 3 / -1;
+  justify-self: center;
+  width: 2px;
+  height: 14px;
+  margin-block: -4px;
+  background: var(--admin-ink);
 }
 .admin__view > .admin__card > .admin__fair + p {
   margin-top: 14px;

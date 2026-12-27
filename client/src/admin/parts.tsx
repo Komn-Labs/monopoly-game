@@ -52,14 +52,16 @@ export interface Bar {
   under?: string;
   /** What it is known by in the game: a dot in it. */
   color?: string;
+  /** Too much: the bar is red. */
+  bad?: boolean;
 }
 
 /** Amounts as bars, the longest full; or of `most`. */
 export function Bars({ bars, most = Math.max(...bars.map(({ value }) => value), 1) }: { bars: Bar[]; most?: number }) {
   return (
     <ul className="admin__bars">
-      {bars.map(({ name, value, says, under, color }) => (
-        <li key={name}>
+      {bars.map(({ name, value, says, under, color, bad }) => (
+        <li key={name} className={bad ? "admin__bad" : undefined}>
           <span>
             {color && <em style={{ background: color }} />}
             {name}

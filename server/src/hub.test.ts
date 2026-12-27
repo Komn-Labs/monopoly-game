@@ -62,6 +62,24 @@ describe("a line that goes dead without a word", () => {
     await until(() => ana.connected && sockets.length === 2);
   });
 
+  it("says how long a page took to answer, once for each question, whatever a page sends", async () => {
+    const { hub, server, sockets } = serve({ pingEveryMs: 50, silentMs: 5000 });
+    const took: number[] = [];
+    hub.answered = (ms) => took.push(ms);
+    const ana = page(server.address);
+    await until(() => ana.connected);
+    for (let i = 0; i < 20; i++) sockets[0]!.receive("pong");
+    expect(took).toEqual([]);
+    await until(() => took.length === 2);
+    for (const ms of took) expect(ms).toBeLessThan(40);
+    const asked = sockets[0]!.pingedAt;
+    sockets[0]!.ping(asked - 300);
+    sockets[0]!.receive("pong");
+    sockets[0]!.receive("pong");
+    expect(took).toHaveLength(3);
+    expect(took[2]).toBeGreaterThanOrEqual(300);
+  });
+
   it("isn't mistaken for a quiet one: the page answers the server's pings", async () => {
     const { server, lost } = serve(heartbeat);
     const ana = page(server.address, "dev", { silentMs: 60 });
@@ -194,7 +212,7 @@ describe("what arrives from anyone", () => {
     const got: string[] = [];
     const closed: number[] = [];
     const socket = hub.open({ send: (text) => got.push(text), close: (code) => closed.push(code) }, null);
-    return { socket, got, closed, lost };
+    return { hub, socket, got, closed, lost };
   }
 
   it("a frame that isn't a message goes to the screen to be counted, and no further, unread", () => {
@@ -250,10 +268,12 @@ describe("what arrives from anyone", () => {
   });
 
   it("a handler that fails is reported, and the connection goes on", () => {
-    const { socket, got } = raw();
+    const { hub, socket, got } = raw();
     const report = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failed = vi.spyOn(hub, "failed");
     socket.receive('["room:watch",[]]'); // the handler above expects a code
     expect(report).toHaveBeenCalledOnce();
+    expect(failed).toHaveBeenCalledOnce();
     socket.receive('["rooms:list",[],1]');
     expect(got.at(-1)).toBe('[1,{"ok":true,"rooms":[]}]');
   });

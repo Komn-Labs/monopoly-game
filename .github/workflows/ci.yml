@@ -71,7 +71,7 @@ jobs:
   browser:
     name: Browser check
     runs-on: ubuntu-latest
-    timeout-minutes: 20 # five games in a row, about 12 minutes since the tablet's
+    timeout-minutes: 20 # six games in a row, about 13 minutes
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -88,6 +88,8 @@ jobs:
       # One person against bots (12.5): no buttons on a bot's turn, the robot marks, bots carrying on after a reload.
       - run: npm run check:browser -- --bots --seconds 75
       - run: npm run check:browser -- --bots --phone --seconds 60
+      # The admin page beside a real online game: the same players and money, every page at four sizes (14.8).
+      - run: npm run check:browser -- --admin --seconds 20
       - name: Screenshots, if it failed
         if: failure()
         run: echo "Run npm run check:browser -- --keep on your computer to keep the screenshots."

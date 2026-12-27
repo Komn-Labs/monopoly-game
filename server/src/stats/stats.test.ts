@@ -8,7 +8,7 @@ import { SavedRooms } from "../saving.js";
 import { TestServer, connect } from "../testing/lines.js";
 import { MemoryStorage } from "../testing/storage.js";
 import { NodeStatsDatabase, SILENT_DATABASE } from "../testing/statsDatabase.js";
-import { HURRY_MS, LONGEST_ANSWER_MS, MAX_STATS_ROWS_A_DAY, Stats, WRITE_AFTER_MS, WRITE_EVERY_MS } from "./stats.js";
+import { HURRY_MS, LONGEST_ANSWER_MS, MAX_STATS_ROWS_A_DAY, SELDOM_MS, Stats, WRITE_AFTER_MS, WRITE_EVERY_MS, groupIn } from "./stats.js";
 import { TABLES } from "./tables.js";
 
 const DAY = "2026-12-28";
@@ -124,6 +124,36 @@ describe("the stats store", () => {
   });
 });
 
+describe("what changes all the time", () => {
+  it("is written seldom, the rest as always, and nothing of it is lost", async () => {
+    const stats = new Stats(database);
+    let saved = 10;
+    stats.savedRows = () => saved;
+    const answers = () => database.counts(DAY)["answers/0"];
+    for (let half = 0; half < 40; half++) {
+      stats.count("answers", "0");
+      stats.count("rooms", "public");
+      saved++;
+      await vi.advanceTimersByTimeAsync(WRITE_EVERY_MS / 4);
+    }
+    // Twenty minutes: written at the start and ten minutes later, or a little more.
+    expect(SELDOM_MS).toBe(10 * 60_000);
+    expect(answers()).toBeGreaterThan(18);
+    expect(answers()).toBeLessThan(28);
+    expect(database.counts(DAY)["rooms/public"]).toBeGreaterThan(34);
+    // The last player left: all of it at once.
+    stats.hurry();
+    await vi.advanceTimersByTimeAsync(HURRY_MS);
+    expect(database.counts(DAY)).toMatchObject({ "answers/0": 40, "rooms/public": 40, "most/saved": 50 });
+  });
+
+  it("is counted in groups: the last one that begins at or before the value", () => {
+    expect([0, 49.9, 50, 399, 400, 99_999].map((ms) => groupIn([0, 50, 100, 200, 400], ms))).toEqual(["0", "0", "1", "3", "4", "4"]);
+    // A clock that was set back.
+    expect(groupIn([0, 50], -5)).toBe("0");
+  });
+});
+
 describe("the day's allowance of rows", () => {
   const counted = () => database.counts(DAY)["rows/stats"];
 
@@ -144,10 +174,12 @@ describe("the day's allowance of rows", () => {
   it("stops at the limit, also after a restart, says so once, and is new the next day", async () => {
     await new Stats(database).flush();
     database.sqlite.prepare("INSERT INTO day_counts VALUES (?, 'rows', 'stats', ?)").run(DAY, MAX_STATS_ROWS_A_DAY - 3);
-    const stats = new Stats(database);
+    const stats = new Stats(database, "v1");
+    expect(stats.used.now).toBe(0); // not asked yet
     stats.count("rooms", "public");
     await stats.flush();
     expect(stats.check()).toBe("working");
+    expect(stats.used).toEqual({ now: counted(), most: MAX_STATS_ROWS_A_DAY });
     for (let i = 0; i < 3; i++) {
       stats.count("rooms", "public");
       await stats.flush();
@@ -156,11 +188,14 @@ describe("the day's allowance of rows", () => {
     expect(database.counts(DAY)["rooms/public"]).toBe(1);
     expect(counted()).toBeLessThanOrEqual(MAX_STATS_ROWS_A_DAY);
     expect(warnings).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(24 * HOUR);
+    await vi.advanceTimersByTimeAsync(24 * HOUR);
     stats.count("rooms", "public");
     await stats.flush();
     expect(stats.check()).toBe("working");
     expect(database.counts("2026-12-29")["rooms/public"]).toBe(1);
+    // The day itself had no room to say that it has a gap.
+    expect(database.counts(DAY)["problems/numbers/v1"]).toBe(1);
+    expect(database.counts("2026-12-29")["problems/numbers/v1"]).toBeUndefined();
   });
 });
 
@@ -178,7 +213,14 @@ describe("a database that doesn't work", () => {
     stats.count("rooms", "public");
     await stats.flush();
     expect(stats.check()).toBe("working");
-    expect(database.counts(DAY)["rooms/public"]).toBe(1);
+    // The gap is a problem of the day, and one however often it happens.
+    expect(database.counts(DAY)).toMatchObject({ "rooms/public": 1, "problems/numbers/dev": 1 });
+    vi.spyOn(database, "write").mockRejectedValueOnce(new Error("down again"));
+    stats.count("rooms", "public");
+    await stats.flush();
+    expect(stats.check()).toBe("failing");
+    await stats.flush();
+    expect(database.counts(DAY)["problems/numbers/dev"]).toBe(1);
   });
 
   it("writes all of a batch or nothing", async () => {
@@ -337,6 +379,122 @@ describe("what the server counts", () => {
     await report();
     await report();
     expect(await written({ "rooms/private": 1 })).toMatchObject({ "reports/spam": 1 });
+  });
+
+  const problems = (counts: Record<string, number>) => Object.fromEntries(Object.entries(counts).filter(([what]) => what.startsWith("problems/")));
+
+  it("players who lost the connection in a game: how soon they were back, or that they never were", async () => {
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    serve({}, {});
+    const lines = [await open(1), await open(2), await open(3)];
+    const { code, token: first } = await create(lines[0]!);
+    const tokens = [first];
+    for (const [i, name] of [[1, "Ben"], [2, "Cy"]] as const) {
+      const reply = await join(lines[i]!, code, name);
+      if (!reply.ok) throw new Error(reply.error.message);
+      tokens.push(reply.token);
+    }
+    const away = (i: number) => vi.waitFor(() => expect(store.get(code)!.away).toEqual([store.get(code)!.seats[i]!.id]));
+    /** Away for so many seconds. */
+    const goAndCome = async (i: number, seconds: number) => {
+      lines[i]!.disconnect();
+      await away(i);
+      now += seconds * 1000;
+      lines[i] = await open(i + 1);
+      expect((await lines[i]!.emitWithAck("room:rejoin", { code, token: tokens[i]!, moves: 0 })).ok).toBe(true);
+    };
+    // Before the game begins nobody waits for them.
+    await goAndCome(1, 1);
+    await lines[0]!.emitWithAck("game:start");
+    for (const seconds of [1, 4.9, 5, 14, 15, 29]) await goAndCome(1, seconds);
+    // It isn't their turn, so their seat is still there.
+    await goAndCome(2, 300);
+    // Cy goes for good, and is taken out for it.
+    const cy = store.get(code)!.seats[2]!.id;
+    lines[2]!.disconnect();
+    await away(2);
+    store.serverMove(code, { type: "removePlayer", playerId: cy, reason: "disconnected" });
+    lines[2] = await open(3);
+    await lines[2].emitWithAck("room:rejoin", { code, token: tokens[2]!, moves: 0 });
+    // Ben leaves on purpose: he lost nothing, and Ana has won. Who goes after that lost nothing either.
+    await lines[1]!.emitWithAck("room:leave");
+    lines[0]!.disconnect();
+    const counts = await written({ "back/gone": 1 });
+    expect(Object.fromEntries(Object.entries(counts).filter(([what]) => what.startsWith("back/")))).toEqual({ "back/0": 2, "back/1": 2, "back/2": 2, "back/3": 1, "back/gone": 1 });
+  });
+
+  it("nobody back in a room that closed: they are gone, each once", async () => {
+    serve({ emptyRoomMs: 20 });
+    const [ana, ben] = [await open(1), await open(2)];
+    const { code } = await create(ana);
+    await join(ben, code, "Ben");
+    await ana.emitWithAck("game:start");
+    for (const one of [ana, ben]) one.disconnect();
+    await vi.waitFor(() => expect(store.get(code)).toBeUndefined());
+    await stats.flush();
+    expect(database.counts(today())["back/gone"]).toBe(2);
+    // After the end there is nothing to come back to.
+    const [cy, dee] = [await open(3), await open(4)];
+    const over = await create(cy);
+    await join(dee, over.code, "Dee");
+    await cy.emitWithAck("game:start");
+    await dee.emitWithAck("room:leave");
+    cy.disconnect();
+    await vi.waitFor(() => expect(store.get(over.code)).toBeUndefined());
+    await stats.flush();
+    expect(database.counts(today())["back/gone"]).toBe(2);
+  });
+
+  it("how fast pages answer, in groups", async () => {
+    serve();
+    await open(1);
+    for (const ms of [0, 49, 50, 150, 399, 400, 60_000]) hub.answered(ms);
+    expect(await written({ "answers/0": 2 })).toMatchObject({ "answers/0": 2, "answers/1": 1, "answers/2": 1, "answers/3": 1, "answers/4": 2 });
+  });
+
+  it("a page that crashed, for the version that runs", async () => {
+    serve({ stats: (stats = new Stats(database, "v7")) });
+    for (const crashed of ["1", "yes", null, undefined]) {
+      const line = connect(server.address, "dev", {}, { address: "203.0.113.9", crashed });
+      opened.push(line);
+      await new Promise<void>((done) => line.once("connect", done));
+    }
+    expect(problems(await written({ "problems/crashed/v7": 1 }))).toEqual({ "problems/crashed/v7": 1 });
+  });
+
+  it("errors on the server: a request that failed, but no refusal; a game that can't go on, once; a room that isn't saved, once", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const storage = new MemoryStorage();
+    serve({ clockTimes: { idleMs: 20 }, clockRetryMs: 5 }, { saved: new SavedRooms(storage) });
+    const [ana, ben] = [await open(1), await open(2)];
+    const { code } = await create(ana);
+    await join(ben, code, "Ben");
+    expect((await ana.emitWithAck("room:join", { code: "ZZZZZZ", name: "Ana" })).ok).toBe(false);
+    vi.spyOn(store, "list").mockImplementation(() => {
+      throw new Error("a bug");
+    });
+    expect((await ana.emitWithAck("rooms:list")).ok).toBe(false);
+    expect((await ana.emitWithAck("rooms:list")).ok).toBe(false);
+    storage.broken = true;
+    const tried = vi.spyOn(store, "serverMove").mockImplementation(() => {
+      throw new Error("a bug in the engine");
+    });
+    await ana.emitWithAck("game:start");
+    await ana.emitWithAck("chat:send", { text: "hello" });
+    await vi.waitFor(() => expect(tried.mock.calls.length).toBeGreaterThan(3));
+    tried.mockRestore();
+    expect(problems(await written({ "problems/stopped/dev": 1 }))).toEqual({ "problems/failed/dev": 2, "problems/stopped/dev": 1, "problems/unsaved/dev": 1 });
+  });
+
+  it("a saved room that couldn't be opened again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const storage = new MemoryStorage();
+    storage.texts.set("room/ABCDEF", "{");
+    storage.texts.set("room/GHJKLM", '{"room":{}}');
+    serve({}, { saved: new SavedRooms(storage) });
+    await open(1);
+    expect(problems(await written({ "problems/unsaved/dev": 2 }))).toEqual({ "problems/unsaved/dev": 2 });
   });
 
   it("how far each visitor came: a look, a room, a game, its end, another game", async () => {

@@ -19,6 +19,7 @@
  * handlers call it.
  */
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import type { Used } from "./adminApi.js";
 import type { Found, RoomTimes, SavedRooms } from "./saving.js";
 import type { Signer } from "./signing.js";
 import { cleanChat, cleanName } from "./text.js";
@@ -208,6 +209,7 @@ export class RoomStore {
   /** The rooms opened from storage since the start: what was saved of them may be old. */
   private readonly reopened = new Set<string>();
   private readonly saved: SavedRooms | undefined;
+  private unsaved: () => void = () => {};
   /** Rooms with messages that storage doesn't have yet. */
   private readonly unsavedChats = new Set<string>();
   private readonly makeCode: (length: number) => string;
@@ -254,10 +256,22 @@ export class RoomStore {
         } else opened.push(this.openSaved(found));
       } catch (error) {
         console.error(`The saved room ${code} can't be opened, so it is deleted:`, error);
+        this.unsaved();
         this.close(code);
       }
     }
     return opened;
+  }
+
+  /** Rows written today to save the rooms; null: they aren't saved. */
+  get savedToday(): Used | null {
+    return this.saved?.used ?? null;
+  }
+
+  /** `tell` hears, once for each room, that a restart would lose something of it, or lost it. */
+  whenUnsaved(tell: () => void): void {
+    this.unsaved = tell;
+    if (this.saved) this.saved.unsaved = tell;
   }
 
   private openSaved({ code, saved, chat, moves }: Found): Room {

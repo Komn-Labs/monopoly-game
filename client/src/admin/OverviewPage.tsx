@@ -1,5 +1,5 @@
 /** The admin page's first page: what needs attention, how the period went, and what is open now. */
-import type { GamesAnswer, LiveAnswer, LiveRoom, VisitsAnswer } from "../../../server/src/adminApi.js";
+import type { Counts, GamesAnswer, LiveAnswer, LiveRoom, ServerAnswer, VisitsAnswer } from "../../../server/src/adminApi.js";
 import { followLink } from "../route.js";
 import { FINE, needsOf } from "./attention.js";
 import { TimeChart, WorldMap } from "./Charts.js";
@@ -10,7 +10,7 @@ import { lasted } from "./LivePage.js";
 import { useHistory, type Asker } from "./live.js";
 import { STEP_NAMES, countriesOf, lengthWords, many, percent, spansOf, stepsOf, words } from "./numbers.js";
 import { ALL_GAMES, askedFor, offsetHere } from "./narrowed.js";
-import { pathOf } from "./pages.js";
+import { PAGES, pathOf } from "./pages.js";
 import { Bars, Card, Change, Figure, Steps, Table } from "./parts.js";
 import { NO_GAMES, NO_VISITS, Shown, againstOf, sinceWords, visitNumbers } from "./Period.js";
 import { Devices } from "./VisitorsPage.js";
@@ -18,9 +18,11 @@ import { Devices } from "./VisitorsPage.js";
 export function OverviewPage({ asker, days, live }: { asker: Asker; days: number; live: LiveAnswer | null }) {
   const visits = useHistory<VisitsAnswer>(asker, "/admin/api/visits", days);
   const games = useHistory<GamesAnswer>(asker, "/admin/api/games", days, askedFor(ALL_GAMES, offsetHere()));
+  // Today's reports, and yesterday's: whoever looks in the morning still sees last night's.
+  const server = useHistory<ServerAnswer>(asker, "/admin/api/server", 1).answer;
   return (
     <div className="admin__view">
-      {live && <Attention live={live} />}
+      {live && <Attention live={live} reports={server && added(server.now.reports, server.before.reports)} />}
       <Figures visits={visits.answer} games={games.answer} days={days} hour={new Date().getUTCHours()} />
       <Shown history={visits} nothing={NO_VISITS}>
         {(answer) => <VisitsPart answer={answer} days={days} hour={new Date().getUTCHours()} />}
@@ -34,13 +36,14 @@ export function OverviewPage({ asker, days, live }: { asker: Asker; days: number
   );
 }
 
-export function Attention({ live }: { live: LiveAnswer }) {
-  const needs = needsOf(live);
-  const toLive = pathOf("live");
+const added = (a: Counts, b: Counts): Counts => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((kind) => [kind, (a[kind] ?? 0) + (b[kind] ?? 0)]));
+
+export function Attention({ live, reports = null }: { live: LiveAnswer; reports?: Counts | null }) {
+  const needs = needsOf(live, reports);
   return (
     <Card title="Needs attention">
       <ul className="admin__needs">
-        {needs.map(({ icon, what, why, live: there }) => (
+        {needs.map(({ icon, what, why, look }) => (
           <li key={what}>
             <span className="admin__disc admin__disc--bad">
               <Icon name={icon} />
@@ -49,8 +52,8 @@ export function Attention({ live }: { live: LiveAnswer }) {
               <strong>{what}</strong>
               <small>{why}</small>
             </div>
-            {there && (
-              <a href={toLive} aria-label={`Look at Live: ${what}`} onClick={(event) => followLink(event, toLive)}>
+            {look && (
+              <a href={pathOf(look)} aria-label={`Look at ${PAGES[look].title}: ${what}`} onClick={(event) => followLink(event, pathOf(look))}>
                 Look
               </a>
             )}

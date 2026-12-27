@@ -30,6 +30,7 @@
  *   --bots          one person against bots: seats after the people are computer players. Also fails if
  *                   a bot's turn shows buttons, a bot has no robot mark, the bots don't play, or
  *                   they don't carry on after a reload (12.5)
+ *   --admin         instead of all that: an online game, and beside it the admin page, every page of it (14.8: check-admin.ts)
  *   --keep          leave the screenshots and files in the scratch folder
  */
 import { mkdtempSync, rmSync } from "node:fs";
@@ -39,6 +40,7 @@ import { parseArgs } from "node:util";
 import { DEFAULT_THEME, THEMES, amountOwed, isThemeId, type GameState } from "../shared/src/index.js";
 import { checkState } from "../shared/src/testing/gameCheck.js";
 import { phoneOnline } from "./check-phone-online.js";
+import { ADMIN_KEY, adminPages } from "./check-admin.js";
 import { gameEnd } from "./check-game-end.js";
 import { TABLET_LAYOUT, tablets } from "./check-tablet.js";
 import { phoneGestures } from "./check-phone-gestures.js";
@@ -56,6 +58,7 @@ const { values: options } = parseArgs({
     tablet: { type: "boolean", default: false },
     bots: { type: "boolean", default: false },
     people: { type: "string", default: "1" },
+    admin: { type: "boolean", default: false },
     keep: { type: "boolean", default: false },
   },
 });
@@ -162,7 +165,7 @@ async function main(): Promise<void> {
   await buildGame(root, scratch);
 
   log("Starting the game…");
-  await startGame(root, scratch, PAGE_PORT);
+  await startGame(root, scratch, PAGE_PORT, options.admin ? { ADMIN_KEY } : {});
 
   log(`Starting Chrome (${findChrome()})…`);
   start(findChrome(), [
@@ -170,6 +173,7 @@ async function main(): Promise<void> {
     `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${join(scratch, "profile")}`, "about:blank",
   ], root);
   await waitFor("Chrome", reachable(`http://127.0.0.1:${DEBUG_PORT}/json/version`));
+  if (options.admin) return adminPages({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, problem, log, playMs: seconds * 1000 });
   const targets = (await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json()) as Array<{ type: string; webSocketDebuggerUrl: string }>;
   const page = await Devtools.connect(targets.find((t) => t.type === "page")!.webSocketDebuggerUrl, scratch);
 
