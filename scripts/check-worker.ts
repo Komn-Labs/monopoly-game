@@ -19,7 +19,7 @@ import { DatabaseSync } from "node:sqlite";
 import { gzipSync } from "node:zlib";
 import { Connection } from "../client/src/connection.js";
 import { WRONG_CODES } from "../server/src/addresses.js";
-import type { CountriesAnswer, GamesAnswer, LiveAnswer, OneRoomAnswer, BoardAnswer, ServerAnswer, VisitsAnswer } from "../server/src/adminApi.js";
+import type { CountriesAnswer, GamesAnswer, LinksAnswer, LiveAnswer, OneRoomAnswer, BoardAnswer, PostLink, ServerAnswer, VisitsAnswer } from "../server/src/adminApi.js";
 import { MAX_VOICE_BYTES, OLD_VERSION, SOCKET_PATH, WELCOME, type ChatMessage, type GameStart, type Move } from "../shared/src/index.js";
 import { buildGame, forgetSaved, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { gameVersion } from "./gameVersion.js";
@@ -48,10 +48,11 @@ function check(what: string, ok: boolean, found?: unknown): void {
   if (!ok) problems.push(found === undefined ? what : `${what}: ${JSON.stringify(found)}`);
 }
 
-function open(version: string): Connection {
+/** `more`: said besides, as `&ref=fb-a-01`. */
+function open(version: string, more = ""): Connection {
   const connection = new Connection({
     // Stands in for Cloudflare, which writes the first on every request, over a visitor's own. The second is a lie.
-    open: () => new WebSocket(`ws://127.0.0.1:${PORT}${SOCKET_PATH}?version=${version}&device=phone&page=home`, { headers: { "CF-IPCountry": "LK", "X-Player-Country": "QZ" } } as never),
+    open: () => new WebSocket(`ws://127.0.0.1:${PORT}${SOCKET_PATH}?version=${version}&device=phone&page=home${more}`, { headers: { "CF-IPCountry": "LK", "X-Player-Country": "QZ" } } as never),
     retryMs: 200,
     longestRetryMs: 500,
   });
@@ -195,7 +196,7 @@ async function main(): Promise<void> {
   const countries = shown?.players.map((player) => player.country);
   check("with each player's country as Cloudflare says it, whatever a visitor writes", countries?.join() === "LK,LK", countries);
   check("and no browser keeps the answer", admin.headers.get("Cache-Control") === "no-store" && /json/.test(admin.headers.get("Content-Type") ?? ""), [...admin.headers]);
-  check("the admin key changes nothing: it can only look", (await askLive(ADMIN_KEY, "POST")).status === 405);
+  check("the admin key changes no room and no game: it can only look at them", (await askLive(ADMIN_KEY, "POST")).status === 405);
 
   const cy = open(version);
   const waiting = accepted(await cy.emitWithAck("room:create", { name: "Cy", maxPlayers: 4, visibility: "public" }));
@@ -255,6 +256,14 @@ async function main(): Promise<void> {
   await waitFor("the stats database to be tried", async () => ((await (await askLive(ADMIN_KEY)).json()) as LiveAnswer).stats !== "unknown");
   const { stats } = (await (await askLive(ADMIN_KEY)).json()) as LiveAnswer;
   check("the stats database works", stats === "working", stats);
+  const change = (what: string, method: string, sent?: object, key: string | undefined = ADMIN_KEY) =>
+    fetch(`${site}/admin/api/${what}`, { method, headers: { ...AS_A_BROWSER, Authorization: `Bearer ${key}` }, ...(sent && { body: JSON.stringify(sent) }) });
+  const made = await change("links", "POST", { place: "facebook", name: "Group A" });
+  const link = (await made.json()) as PostLink;
+  check("a link for a post can be made with the key only", made.status === 200 && link.code === "fb-a-01" && (await change("links", "POST", { place: "facebook", name: "Group A" }, "x")).status === 401, link);
+  const other = (await (await change("links", "POST", { place: "reddit", name: "Group A" })).json()) as PostLink;
+  const byPost = open(version, `&ref=${link.code}`);
+  await waitFor("the visit by the link", async () => byPost.connected);
   for (const connection of connections) connection.disconnect();
   check("the visitors are not shown without the key", (await ask("visits?days=7")).status === 401);
   const opened = () => (statsInside().day_counts ?? []).filter((row) => (row as { what: string }).what === "rooms");
@@ -266,6 +275,9 @@ async function main(): Promise<void> {
   const visits = await ask("visits?days=7", ADMIN_KEY);
   const seen = (await visits.json()) as VisitsAnswer;
   check("one visitor, however often they came back, and that they finished a game", visits.status === 200 && JSON.stringify([seen.days.map((day) => day.visits), seen.now.country, seen.now.via, seen.now.way]) === JSON.stringify([[1], { LK: 1 }, { website: 1 }, { "phone/3": 1 }]), seen);
+  const removed = await change(`links?code=${other.code}`, "DELETE");
+  const byLink = (await (await ask("links?days=7", ADMIN_KEY)).json()) as LinksAnswer;
+  check("that visitor counts for the link they came by last, with the game they finished, and a removed link is gone", removed.status === 200 && JSON.stringify(byLink.links.map(({ code: one, steps }) => [one, steps])) === JSON.stringify([["fb-a-01", [0, 0, 0, 1, 0]]]), byLink);
   const games = await ask("games?days=7&offset=330", ADMIN_KEY);
   const recorded = (await games.json()) as GamesAnswer;
   check("the game that Ben left has one record, with its winner", games.status === 200 && JSON.stringify([recorded.now.games, recorded.now.running, recorded.now.won, recorded.now.people, recorded.latest.length]) === "[1,0,1,2,1]", recorded);

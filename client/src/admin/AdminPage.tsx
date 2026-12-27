@@ -13,6 +13,7 @@ import { CountriesPage } from "./CountriesPage.js";
 import { Icon } from "./Icon.js";
 import { FairPage } from "./FairPage.js";
 import { GamesPage } from "./GamesPage.js";
+import { LinksPage } from "./LinksPage.js";
 import { LivePage, countsOf } from "./LivePage.js";
 import { ALL_GAMES } from "./narrowed.js";
 import { ADMIN_KEY_KEPT, LIVE_REFRESH_MS, askLive, useLive, useOneRoom, type Asker, type Now, type Refusal } from "./live.js";
@@ -148,6 +149,7 @@ function Dashboard({ adminKey, page, room, look, onClose }: { adminKey: string; 
       {page === "games" && <GamesPage asker={asker} days={days} narrowed={narrowed} onNarrow={setNarrowed} />}
       {page === "board" && <BoardPage asker={asker} narrowed={narrowed} onNarrow={setNarrowed} />}
       {page === "fair" && <FairPage asker={asker} days={days} narrowed={narrowed} onNarrow={setNarrowed} />}
+      {page === "links" && <LinksPage asker={asker} days={days} />}
       {page === "server" && <ServerPage asker={asker} days={days} live={live.answer} />}
     </Shell>
   );

@@ -10,10 +10,10 @@ const WHY: Partial<Record<Refusal, string>> = {
   unreachable: "The server can’t be reached. This page tries again by itself in a few minutes.",
 };
 
-/** The numbers once they are here; until then, or if they can't come, what is going on. */
-export function Shown<Answer extends { since: string | null }>({ history: { answer, problem }, nothing, children }: { history: History<Answer>; nothing: string; children: (answer: Answer) => ReactNode }) {
+/** The numbers once they are here (`since` null: there are none yet); until then, or if they can't come, what is going on. */
+export function Shown<Answer extends object>({ history: { answer, problem }, nothing, children }: { history: History<Answer>; nothing?: string; children: (answer: Answer) => ReactNode }) {
   if (!answer) return <p className={problem ? "admin__card admin__none admin__problem" : "admin__card admin__none"} role="status">{problem ? WHY[problem] : "Adding up the numbers…"}</p>;
-  if (answer.since === null) return <p className="admin__card admin__none">{nothing}</p>;
+  if ("since" in answer && answer.since === null) return <p className="admin__card admin__none">{nothing}</p>;
   return (
     <>
       {problem && <p className="admin__card admin__none admin__problem">{`${WHY[problem]} These are the numbers from before that.`}</p>}

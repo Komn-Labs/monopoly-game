@@ -102,6 +102,20 @@ export const useLive = (key: string, everyMs: number, onRefused: (why: Refusal) 
 /** One room and its game; `code` null: none is opened. */
 export const useOneRoom = (key: string, code: string | null, onRefused: (why: Refusal) => void) => useNow<OneRoomAnswer>(key, code && `${LIVE}/${code}`, LIVE_REFRESH_MS, onRefused);
 
+/** Changes something: the owner's links, and nothing else (server/src/stats/links.ts). `problem`: why not, in words. */
+export async function change<Answer>({ key, onRefused }: Pick<Asker, "key" | "onRefused">, method: "POST" | "DELETE", path: string, sent?: object, get: typeof fetch = fetch): Promise<{ answer: Answer } | { problem: string }> {
+  try {
+    const response = await get(path, { method, headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(LONGEST_WAIT_MS), ...(sent && { body: JSON.stringify(sent) }) });
+    if (response.status === 401) onRefused("wrong-key");
+    const answer = (await response.json()) as Answer & { problem?: unknown };
+    if (response.ok) return { answer };
+    if (typeof answer.problem === "string") return { problem: answer.problem };
+  } catch {
+    // No connection, or an answer that isn't one.
+  }
+  return { problem: "The server can’t be reached, so this page doesn’t know whether that worked. Look at the list." };
+}
+
 /** Who asks: the key, what to do when it isn't taken any more, and the answers so far, so that going back to a page shows it at once. */
 export interface Asker {
   key: string;
@@ -116,8 +130,8 @@ export interface History<Answer> {
   problem: Refusal | null;
 }
 
-/** The sums of a period (`/admin/api/visits?days=30`), asked for now and every few minutes while the page is on the screen. */
-export function useHistory<Answer>({ key, onRefused, kept }: Asker, path: HistoryPath, days: number, more = ""): History<Answer> {
+/** The sums of a period (`/admin/api/visits?days=30`), asked for now and every few minutes while the page is on the screen. `again`: another number asks at once. */
+export function useHistory<Answer>({ key, onRefused, kept }: Asker, path: HistoryPath, days: number, more = "", again = 0): History<Answer> {
   const address = `${path}?days=${days}${more}`;
   const [failed, setFailed] = useState<{ address: string; why: Refusal | null }>({ address, why: null });
   const [, setCame] = useState(0);
@@ -135,6 +149,6 @@ export function useHistory<Answer>({ key, onRefused, kept }: Asker, path: Histor
       current = false;
       stop();
     };
-  }, [key, address, onRefused, kept]);
+  }, [key, address, onRefused, kept, again]);
   return { answer: (kept.get(address) as Answer | undefined) ?? null, problem: failed.address === address ? failed.why : null };
 }

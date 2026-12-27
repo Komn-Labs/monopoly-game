@@ -124,7 +124,7 @@ are **not** stored: names and codes are in memory for the live page only.
 | `visitor` | a scrambled mark, the same for the same visitor on that day only (below) |
 | `country` | two letters, or `??` |
 | `device` | `phone`, `tablet` or `computer`, as the page's layout decides it |
-| `page` | the first page of the day: home or invite link |
+| `page` | the first page of the day: home or invite link. Added up as `post` for everyone with a `link` |
 | `via` | `website`, `android` or `iphone`: the apps' pages come from addresses of their own (`APP_ORIGINS` in `worker.ts`) |
 | `hour` | the hour (UTC) of the first visit, so that today can be compared with yesterday up to the same hour |
 | `step` | how far they came that day, 0 to 4: opened the page, took a seat in a room, played a game, played one to its end (or to their own bankruptcy), began another after that |
@@ -162,7 +162,9 @@ nobody can be followed from one day to the next. What this means for the numbers
 
 **`links`**: the owner's links for posts: `code`, `place` (Facebook, Reddit, …), `name` of the group,
 `post` number and `made_at`. **Only a code in this table is counted**; any other is treated as no
-code, so a stranger can't fill the database with made-up ones. At most 500 links.
+code, so a stranger can't fill the database with made-up ones (the row is written with a look into this table).
+The code is where, the group in up to 12 plain letters, and which post: `fb-a-01`. At most 500 links. A removed one keeps its row, marked
+`removed`: it is shown and counted no more, and its code, which is still in old posts, is never given again.
 
 **`games`**: one row per online game, written when it starts and updated when
 it ends.
@@ -241,7 +243,7 @@ and Board. Today is compared with yesterday up to the same hour.
 The [design](https://claude.ai/artifact/BKLnHTiHZtih6QSyWaoVQj) shows every page. Its numbers are made up, except on
 Board: those are counted from 180 whole games our bots played on the real engine.
 
-Built so far: 1 to 4 (14.6), 5 and 7 (14.7), 6 (14.10), 10 (14.8), and one game opened from Live (14.9). A page has an address of its own (`/admin/visitors`; `client/src/admin/pages.ts`
+Built so far: 1 to 4 (14.6), 5 and 7 (14.7), 6 (14.10), 8 (14.11), 10 (14.8), and one game opened from Live (14.9). A page has an address of its own (`/admin/visitors`; `client/src/admin/pages.ts`
 lists them). Today isn't over, so its visits are compared until the last full hour, its place in a chart is
 drawn with dots, and Countries shows no change for it. A change is only shown when the whole period before
 was counted. The open rooms are asked for every 5 s on Live, every 15 s on Overview and once a minute elsewhere.
@@ -322,7 +324,7 @@ All need the key, all JSON. All `GET`, except making and removing a link.
 | `/admin/api/visits?days=30` | per day: visitors, by device, first page, website or app, and step | D1 |
 | `/admin/api/board?days=366` | sums for each tile, the dice, money by round, of the latest 1,000 games of those days that were counted; narrowed as the games are | D1 |
 | `/admin/api/returning?days=30` | per day: new and returning; per week and per link: day 1, 7 and 30; the share who said yes | D1 |
-| `/admin/api/links?days=30` | per link: visits by step. `POST` makes a link, `DELETE` removes one | D1 |
+| `/admin/api/links?days=30` | per link: visits by step. `POST` with `{ place, name }` makes the link for the next post there, `DELETE` with `?code=` removes one (`stats/links.ts`). Nothing else can be changed | D1 |
 | `/admin/api/countries?days=30` | per country: daily visits, players, games | D1 |
 | `/admin/api/games?days=30` | per day and hour: started, finished; totals for everything on Games and Fair play, narrowed by room, table and bots; the latest 10 games | D1 |
 | `/admin/api/server?days=30` | per day: most people and rooms at once; sums: lost connections, answers, reports by reason, problems by kind, game versions | D1 |
@@ -359,7 +361,7 @@ the database is first used), so deploying stays as it is.
   game with the right players and the money the players see, on a computer and a phone.
 - **`npm run check:browser -- --admin`** (14.8, about 40 s) plays a game with two bots and opens the admin page in a second tab: Live
   must show the same players and money, and the game opened from there the same owners; every page of the menu must open at four sizes with no error, too wide a part or button too small to tap,
-  the Server page must show the server's own limits, and count the game's page, which is made to crash at the end.
+  a link must be made on the Links page and a visit through it counted, the Server page must show the server's own limits, and count the game's page, which is made to crash at the end.
 - **By hand on the live site**, once: the real country arrives, and the database
   holds no address.
 
@@ -369,11 +371,11 @@ the database is first used), so deploying stays as it is.
   the same pull request** (`client/src/screens/LegalText.tsx`, and the table in SPEC.md
   Part 2, C5), because merging puts it live. 14.1: the few people who run the
   game can see the open rooms, with names and money. 14.3: the country. 14.4:
-  visits. 14.5: game records. 14.12: the
+  visits. 14.5: game records. 14.11: which of our posts a visitor came from. 14.12: the
   random number, what it is for, how long it is kept, and how to turn it off; Google Play's form about
   data changes too.
 - Data kept: daily counts of visits (country, device, first page, website or app, how far they
-  came), of rooms and of reports by reason, and game records with no names. No addresses, emails or chat. (A player's report goes to the
+  came, by which of our posts), of rooms and of reports by reason, and game records with no names. No addresses, emails or chat. (A player's report goes to the
   team's Discord channel with names and chat, and is not kept here: SPEC.md Part 2, C4.)
 - **Never write "we don't keep internet addresses":** Cloudflare's technical logs
   have them for up to 7 days, as the policy says. What is true: "Our visit

@@ -46,6 +46,8 @@ export interface From {
   /** What the page says: on what it is shown, and which page it is (client/src/visit.ts). Anything can stand here. */
   device?: string | null;
   page?: string | null;
+  /** The code in the home page's address, if it was opened by a link for a post (stats/links.ts). */
+  link?: string | null;
   /** `1`: this page just crashed (client/src/socket.ts, `CrashNotice`), and connects only to say so. */
   crashed?: string | null;
 }

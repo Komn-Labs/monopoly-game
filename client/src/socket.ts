@@ -4,7 +4,7 @@ import { APP_SERVER } from "./nativeApp/inApp.js";
 import { Connection } from "./connection.js";
 import { phoneNow, touchNow } from "./game/usePhoneLayout.js";
 import { parseRoute } from "./route.js";
-import { deviceName, firstPage } from "./visit.js";
+import { deviceName, firstPage, postCode } from "./visit.js";
 
 // Set by `vite build` (vite.config.ts); the dev server has none.
 declare const __GAME_VERSION__: string | undefined;
@@ -17,7 +17,10 @@ function openSocket(crashed = false): WebSocket {
   const url = new URL(SOCKET_PATH, APP_SERVER ?? window.location.href);
   url.searchParams.set("version", GAME_VERSION);
   url.searchParams.set("device", deviceName({ phone: phoneNow(), touch: touchNow() }));
-  url.searchParams.set("page", firstPage(parseRoute(window.location.pathname, window.location.search)));
+  const route = parseRoute(window.location.pathname, window.location.search);
+  url.searchParams.set("page", firstPage(route));
+  const post = postCode(route, window.location.search);
+  if (post) url.searchParams.set("ref", post);
   if (crashed) url.searchParams.set("crashed", "1");
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   return new WebSocket(url);

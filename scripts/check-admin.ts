@@ -6,6 +6,7 @@
  *   - every page of the menu opens, and that game, on a computer, a tablet and two phones: nothing
  *     wider than the screen, nothing too small to tap, no number that isn't one, and no error in the console;
  *   - the Server page's limits are the server's own (rooms.ts, saving.ts, stats/stats.ts);
+ *   - a link for a post is made on the Links page, and a visit through it is counted there;
  *   - a page that crashes in the middle of its game says so, and the Server page counts it.
  */
 import { Devtools, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
@@ -143,7 +144,7 @@ export async function adminPages({ debugPort, site, scratch, problem, log, playM
   // ---- Every page of the menu, and that game, at each size ----
   const goTo = (path: string) => admin.evaluate(`(() => { history.pushState(null, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate")); })()`);
   const pages = await admin.evaluate<Array<{ name: string; path: string }>>(`[...document.querySelectorAll(".admin__menu a")].map((a) => ({ name: a.querySelector("span").textContent, path: new URL(a.href).pathname }))`);
-  if (pages.length < 8) problem(`The admin page's menu has only ${pages.map(({ name }) => name).join(", ")}`);
+  if (pages.length < 9) problem(`The admin page's menu has only ${pages.map(({ name }) => name).join(", ")}`);
   for (const { name, path } of [...pages, { name: `Room ${code}`, path: `/admin/live/${code}` }]) {
     const wrong = (what: string) => problem(`The admin page's ${name} ${what}`);
     await admin.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -172,6 +173,21 @@ export async function adminPages({ debugPort, site, scratch, problem, log, playM
   }
   log(`  ${pages.length} pages and the game, each at ${1 + SIZES_LOOKED_AT.length} sizes`);
 
+  // ---- A link for a post, made as the owner does, and a visit through it: with this browser and address that is Ann again, who has played ----
+  await admin.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await goTo("/admin/links");
+  await waitFor("the form for a link", () => there(admin, ".admin__form input"));
+  await admin.evaluate(typeInto(".admin__form input", "Group A"));
+  await waitFor("Make the link", () => admin.evaluate<boolean>(press("Make the link")));
+  await waitFor("the link", () => there(admin, ".admin__made code"));
+  const link = await admin.evaluate<string>(`document.querySelector(".admin__made code").textContent`);
+  if (link !== `${site}/?ref=fb-a-01`) problem(`The link that was made is ${link}`);
+  await waitFor("the link in the list", () => admin.evaluate<boolean>(`document.querySelector(".admin__scroll tbody")?.innerText.includes("Group A") ?? false`)).catch(() => problem("The list doesn't show the link that was made"));
+  const { page: reader, close: closeReader } = await openTab("The post's reader", { errors: false });
+  await reader.send("Page.navigate", { url: link });
+  await waitFor("the home page by the link", () => reader.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`));
+  await closeReader();
+
   // ---- The game's page crashes: the next time it draws a list, that fails ----
   annsErrors.errors = true;
   await ann.evaluate(`void (Array.prototype.map = () => { throw new Error("broken on purpose by the check"); })`);
@@ -182,8 +198,8 @@ export async function adminPages({ debugPort, site, scratch, problem, log, playM
   // ---- The Server page: the server's own limits, and the crash, once the server has written it ----
   await admin.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   let said = "";
-  const says = (what: RegExp) => async () => {
-    await admin.send("Page.navigate", { url: `${site}/admin/server` });
+  const says = (what: RegExp, page = "server") => async () => {
+    await admin.send("Page.navigate", { url: `${site}/admin/${page}` });
     await sleep(1500);
     said = await admin.evaluate<string>(`(document.querySelector("main")?.innerText ?? "").replace(/\\s+/g, " ")`);
     return what.test(said);
@@ -200,6 +216,8 @@ export async function adminPages({ debugPort, site, scratch, problem, log, playM
   await waitFor("the crash", says(expected[0]![1]), 40_000).catch(() => undefined);
   for (const [what, words] of expected) if (!words.test(said)) problem(`The Server page doesn't show ${what}. It says: "${said}"`);
   await admin.screenshot("admin-server-after");
+  await waitFor("the visit by the link", says(/Group A Facebook, \d+ \w+ 1 1 100% 1 0 1 1 /, "links"), 20_000).catch(() => problem(`The Links page doesn't show the visit through the link. It says: "${said}"`));
+  await admin.screenshot("admin-links-after");
   await closeAdmin();
-  log("  the Server page shows the server's own limits, and the page that crashed");
+  log("  the Server page shows the server's own limits, and the page that crashed; the Links page a player who came by a link");
 }

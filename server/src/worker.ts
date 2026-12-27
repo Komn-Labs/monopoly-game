@@ -20,6 +20,7 @@ import { RoomStore } from "./rooms.js";
 import { SavedRooms, type Storage } from "./saving.js";
 import { keyProblem, signerFor } from "./signing.js";
 import { HISTORY_PATHS, history } from "./stats/history.js";
+import { changeLinks } from "./stats/links.js";
 import { Stats, type StatsDatabase } from "./stats/stats.js";
 
 declare const WebSocketPair: typeof WebSocketPairType;
@@ -91,7 +92,11 @@ async function admin(request: Request, url: URL, env: Env): Promise<Response> {
   const refusal = adminRefusal(env.ADMIN_KEY, request.method, url.pathname, request.headers.get("Authorization"));
   if (refusal) return new Response(refusal.text, { status: refusal.status, headers });
   if (HISTORY_PATHS.includes(url.pathname)) {
-    const { status, body } = await history(env.STATS && statsDatabase(env.STATS), url.pathname, url.searchParams, Date.now());
+    const database = env.STATS && statsDatabase(env.STATS);
+    const { status, body } =
+      request.method === "GET"
+        ? await history(database, url.pathname, url.searchParams, Date.now())
+        : await changeLinks(database, request.method, url.searchParams.get("code"), () => request.text(), Date.now());
     return Response.json(body, { status, headers });
   }
   // A new request: the key goes no further.
@@ -192,6 +197,7 @@ export class GameServerObject {
       origin: headers.get("Origin"),
       device: asked.get("device"),
       page: asked.get("page"),
+      link: asked.get("ref"),
       crashed: asked.get("crashed"),
     });
     line.addEventListener("message", ({ data }) => socket.receive(data));

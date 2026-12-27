@@ -32,8 +32,9 @@ describe("Visitors", () => {
     expect(shown).toContain("Played a game 6 (60%) 4 went no further (67%)");
     expect(shown).toContain("Phone 6 33% 33% Computer 4 100% 100% Tablet 0 0% 0%");
     expect(shown).toContain("Home page 7 (70%) Invite link 3 (30%)");
-    // The unknown is shown only when there is any.
-    expect(shown).not.toContain("Not known");
+    // The unknown and our own posts are shown only when there are any.
+    expect(shown).not.toMatch(/Not known|your posts/);
+    expect(page({ ...VISITS, now: { ...VISITS.now, page: { home: 6, invite: 3, post: 1 } } })).toContain("Invite link 3 (30%) One of your posts 1 (10%)");
     expect(shown).not.toContain("Counted since");
   });
 

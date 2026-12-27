@@ -6,6 +6,7 @@ import { SHORTEST_ADMIN_KEY, adminAnswer, adminKeyProblem, adminRefusal, liveAns
 import { Countries } from "./countries.js";
 import { KEPT_EVENTS, RoomStore } from "./rooms.js";
 import { MAX_ROWS_A_DAY, SavedRooms } from "./saving.js";
+import { HISTORY_PATHS } from "./stats/history.js";
 import { playMoves } from "./testing/moves.js";
 import { MemoryStorage } from "./testing/storage.js";
 
@@ -46,6 +47,13 @@ describe("the admin key", () => {
     for (const path of [`${LIVE}/`, `${LIVE}/abcd`, `${LIVE}/ABCD/x`, `${LIVE}/ABCDEFGHI`, `${LIVE}/..`]) expect(ask(`Bearer ${KEY}`, { path }), path).toBe(404);
     expect(ask(null, { method: "POST" })).toBe(401);
     expect(ask(`Bearer ${KEY}`, { method: "POST" })).toBe(405);
+  });
+
+  it("changes nothing but the owner's own links for posts", () => {
+    const allowed = [LIVE, `${LIVE}/ABCD`, ...HISTORY_PATHS].flatMap((path) => ["GET", "POST", "PUT", "PATCH", "DELETE"].filter((method) => ask(`Bearer ${KEY}`, { path, method }) === 200).map((method) => `${method} ${path}`));
+    expect(allowed.filter((one) => !one.startsWith("GET "))).toEqual(["POST /admin/api/links", "DELETE /admin/api/links"]);
+    expect(allowed).toHaveLength(HISTORY_PATHS.length + 4);
+    for (const method of ["POST", "DELETE"]) expect(ask(null, { path: "/admin/api/links", method })).toBe(401);
   });
 });
 

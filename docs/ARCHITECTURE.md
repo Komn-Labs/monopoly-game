@@ -564,7 +564,7 @@ and its rows and salt deleted, in one batch, so it can't count twice. `stats/his
 the Worker, not in the game server. Games (14.5): `GameRecords` (`stats/games.ts`) writes a row when a game starts and
 fills it when it is over, or when its room closes. What happened is counted then, by playing the moves again (`stats/retell.ts`), 500 at a
 time so that other games go on. `Stats.keep` holds such statements until a write works, so they must be ones that can run twice.
-A game whose end nobody saw is closed as `lost` after a day. `stats/gamesHistory.ts` adds the rows up for the admin page. What the page says of itself when it connects is `client/src/visit.ts`. Problems (14.8) are counted by kind and game version (`Stats.problem`): the hub, the rooms and the storage each have a plain callback for them, and know nothing of the stats.
+A game whose end nobody saw is closed as `lost` after a day. `stats/gamesHistory.ts` adds the rows up for the admin page. What the page says of itself when it connects is `client/src/visit.ts`, also the code of the post whose link opened it (14.11). The owner's links are the only thing the admin page changes, and the Worker does it (`stats/links.ts`). Problems (14.8) are counted by kind and game version (`Stats.problem`): the hub, the rooms and the storage each have a plain callback for them, and know nothing of the stats.
 
 A tab keeps its seat in `sessionStorage` (each tab is its own player), which a closed
 tab loses. So each seat is also kept in `localStorage` for 10 minutes
