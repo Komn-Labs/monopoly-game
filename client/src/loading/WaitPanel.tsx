@@ -14,6 +14,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import type { ThemeId } from "@game/shared";
 import type { PanelWait } from "../game/problems.js";
+import { whileSeen } from "../game/whileSeen.js";
 import { LapTheBlock } from "./LapTheBlock.js";
 import { LOADING_TIPS, tipAt } from "./loadingTips.js";
 import { currentStep, waitProgress, waitSteps, waitTimeNote, type WaitKind } from "./waitProgress.js";
@@ -25,10 +26,7 @@ function useElapsed(since?: number): number {
   const [shown] = useState(() => Date.now());
   const started = since ?? shown;
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(timer);
-  }, []);
+  useEffect(() => whileSeen(250, () => setNow(Date.now())), []);
   return now - started;
 }
 

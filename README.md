@@ -20,7 +20,7 @@ client/   @game/client  React + Vite UI: lobby, room, board
 
 Today a game is played on one shared screen and runs in the browser. The plan
 for online play is that every player's browser runs the shared engine, while the
-server passes the moves around and never runs the rules (see
+server puts the moves in order and passes on those the same engine allows (see
 [SPEC.md](SPEC.md), Part 2).
 
 ## Commands
@@ -51,6 +51,7 @@ npm start
 
 Open http://localhost:3001. http://localhost:3001/health answers
 `{ "ok": true, "version": "…" }`. `npm run check:worker` checks all this by itself.
+With `npm run dev` the admin page (`/admin`) opens with the key `only-for-running-it-on-this-computer`.
 
 ## Deploying
 
@@ -77,7 +78,8 @@ the games stop for some seconds (SPEC.md Part 2, E). Cloudflare does it (Workers
    restart. A deploy without it fails and leaves the version before live
    (`secrets` in `wrangler.jsonc`), and a server without it refuses to run: `/health`
    answers 503. So the very first deploy is by hand, with the key in a file you then
-   delete: `npx wrangler deploy --secrets-file key.env` (one line, `MOVE_KEY=…`). Later:
+   delete: `npx wrangler deploy --secrets-file .env.key` (one line, `MOVE_KEY=…`; git ignores
+   this name, so it can't be committed by mistake). Later:
    the Worker → Settings → Variables and Secrets. (A plain variable would be removed
    by the next deploy.)
 3. The Worker → Settings → Domains & Routes → add the custom domain
@@ -102,6 +104,13 @@ then delete the old Pages project and connect the repository.
 
 To deploy by hand from your computer: `npx wrangler login`, `npm run build`,
 `npx wrangler deploy`.
+
+**The admin page** shows the rooms and games that are open now ([docs/ADMIN.md](docs/ADMIN.md)). Once: make a
+key with `openssl rand -hex 32`, keep it in a password manager, and add it to the Worker
+as a **Secret**, `ADMIN_KEY` (Settings → Variables and Secrets; at least 24 characters). Then open
+https://spinit.komnlabs.com/admin and give the key. Whoever has it sees every open
+room; if it leaks, change the secret, which locks everyone out. Without it there is no
+admin page and the game runs as always.
 
 **The old hosting:** the server on Render is deleted. The old Pages project
 (https://monopoly-game-9ht.pages.dev, a page with no server) can be deleted, and

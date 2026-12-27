@@ -10,7 +10,7 @@
  *   - Ben closes his tab and opens the site again: the home page offers his seat
  *     (and not Ann's open tab), he takes it back, and it is the same seat.
  *   - Both join the live chat before the start (Chrome's pretend microphone
- *     beeps), and each must hear the other, straight from browser to browser.
+ *     plays `pretendVoice.ts`), and each must hear the other, straight from browser to browser.
  *     Ben must be alone in it once Ann's tab closes, and still be in it after
  *     his network was away and after the server restarted.
  *   - Both press the buttons a player would, on their own turns. While they
@@ -21,6 +21,8 @@
  *     third tab watching the room, on a phone, shows the same game as Ben's
  *     (the same money for each player, the robot on each bot, and a page that
  *     doesn't scroll).
+ *   - The admin page (docs/ADMIN.md), opened with its key, must show this game
+ *     with the same money, on a computer and a phone, and Ann as out of it.
  *   - Ben's device loses its network for a moment. His page must say so at once,
  *     not when the silence is noticed, and be back as soon as it returns.
  *   - At the end the server is stopped and started again, which clears its
@@ -33,12 +35,13 @@
  *                   the check then plays on for as long again
  *   --keep          leave the screenshots in the scratch folder
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { LINES } from "../shared/src/bots/chat.js";
 import { Devtools, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stop, stopAll, waitFor } from "./browserTools.js";
+import { pretendVoice } from "./pretendVoice.js";
 
 const { values: options } = parseArgs({
   options: { seconds: { type: "string", default: "50" }, keep: { type: "boolean", default: false } },
@@ -55,6 +58,7 @@ const PAGE_PORT = 5176;
 const DEBUG_PORT = 9334;
 const SESSION_KEY = "boardgame.online";
 const BOTS = 3;
+const ADMIN_KEY = "only-for-the-checks-on-this-computer-admin";
 /** The lines a bot can say, as patterns (a slot matches anything). */
 const BOT_LINES = Object.values(LINES)
   .flat()
@@ -179,15 +183,55 @@ async function sameScreens(a: Tab, b: Tab): Promise<{ same: boolean; a: Card[]; 
   return { same: money(again[0]!.cards) === money(again[1]!.cards), a: again[0]!.cards, b: again[1]!.cards };
 }
 
+/** Opens the admin page as its owner does: it must show this game as Ben's screen does. */
+async function checkAdmin(site: string, code: string, ben: Tab, annOut: boolean): Promise<void> {
+  const admin = await openTab("Admin");
+  await admin.page.send("Page.navigate", { url: `${site}/admin` });
+  await waitFor("the admin page to ask for its key", () => admin.page.evaluate<boolean>(`!!document.querySelector(".admin__login input")`));
+  if (await admin.page.evaluate<boolean>(`document.body.innerText.includes(${JSON.stringify(code)})`)) problem("The admin page shows a room before the key is given");
+  await admin.page.evaluate(typeInto(".admin__login input", ADMIN_KEY));
+  await waitFor("the button", () => admin.page.evaluate<boolean>(pressButton("Open the dashboard")));
+  const room = `.admin__room[aria-label="Room ${code}"]`;
+  const rows = () =>
+    admin.page.evaluate<Array<{ name: string; words: string; money: string }>>(
+      `[...document.querySelectorAll(${JSON.stringify(`${room} tbody tr`)})].map((row) => ({ name: row.querySelector("strong").textContent, words: row.querySelector("small").textContent, money: row.cells[1]?.textContent ?? "" }))`,
+    );
+  await waitFor("the admin page to show the game", async () => (await rows()).length === 2 + BOTS);
+  let seen: unknown;
+  // Its numbers are up to 5 s old, and the bots go on playing meanwhile.
+  const same = async () => {
+    const [shown, { cards }] = [await rows(), await cardsOf(ben)];
+    seen = { shown, cards };
+    return shown.every(({ name, money }) => money === "" || cards.some((card) => card.name.startsWith(name) && card.cash === money));
+  };
+  await waitFor("the admin page to show the money Ben sees", same, 40_000).catch((error: Error) => problem(`${error.message}: ${JSON.stringify(seen)}`));
+  const words = (await rows()).map((row) => row.words);
+  if (words.filter((one) => one.startsWith("Bot")).length !== BOTS) problem(`The admin page doesn't mark the ${BOTS} bots: ${words}`);
+  if (annOut && !/lost the connection/.test(words[0]!)) problem(`The admin page doesn't say why Ann is out: ${words[0]}`);
+  for (const [name, width] of [["computer", 1280], ["phone", 360]] as const) {
+    await admin.page.send("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: width < 500 });
+    await sleep(200);
+    const wide = await admin.page.evaluate<number>("document.documentElement.scrollWidth");
+    if (wide > width) problem(`The admin page is ${wide} px wide on a ${name} of ${width}`);
+    await admin.page.screenshot(`admin-${name}`);
+  }
+  await admin.page.evaluate(`document.querySelector("[aria-label='Log out']").click()`);
+  await waitFor("the admin page to forget the key", () => admin.page.evaluate<boolean>(`!!document.querySelector(".admin__login input") && !Object.values(sessionStorage).includes(${JSON.stringify(ADMIN_KEY)})`), 3000).catch((error: Error) => problem(error.message));
+  await closeTab(admin);
+  log("  the admin page shows the same game");
+}
+
 async function main(): Promise<void> {
   log("Building the game…");
   await buildGame(root, scratch);
 
   log("Starting the game and Chrome…");
-  const game = await startGame(root, scratch, PAGE_PORT);
+  const game = await startGame(root, scratch, PAGE_PORT, { ADMIN_KEY });
+  const voice = join(scratch, "voice.wav");
+  writeFileSync(voice, pretendVoice());
   start(findChrome(), [
     "--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--window-size=1280,900",
-    "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+    "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${voice}`,
     `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${join(scratch, "profile")}`, "about:blank",
   ], root);
   await waitFor("Chrome", reachable(`http://127.0.0.1:${DEBUG_PORT}/json/version`));
@@ -258,8 +302,16 @@ async function main(): Promise<void> {
   );
   const hears = (tab: Tab, name: string) => tab.page.evaluate<boolean>(`!!document.querySelector('.call__person[data-speaking][data-link="ok"][title^="${name}:"]')`);
   for (const tab of [ann, ben]) if (!(await tab.page.evaluate<boolean>(pressButton("Join live chat")))) problem(`${tab.name} is offered no live chat`);
-  await waitFor("Ann and Ben to hear each other in the live chat", async () => (await hears(ann, "Ben B")) && (await hears(ben, "Ann")), 15_000).catch((error: Error) => problem(error.message));
-  log("  Ann and Ben hear each other in the live chat");
+  // Each on its own: they needn't speak at the same moment.
+  const heard = await Promise.all(
+    ([[ann, "Ben B"], [ben, "Ann"]] as const).map(([tab, name]) =>
+      waitFor(`${tab.name} to hear ${name} in the live chat`, () => hears(tab, name), 15_000).then(
+        () => true,
+        (error: Error) => (problem(error.message), false),
+      ),
+    ),
+  );
+  if (heard.every(Boolean)) log("  Ann and Ben hear each other in the live chat");
 
   // ---- Ann starts the game ----
   await waitFor("Ann's Start button", () => ann.page.evaluate<boolean>(`!!document.querySelector(".room__start:not([disabled])")`));
@@ -331,8 +383,9 @@ async function main(): Promise<void> {
   const watcher = await openTab("Watcher", true);
   await watcher.page.send("Page.navigate", { url: `${site}/room/${code}` });
   // (This browser has Ann's seat, whose tab just closed: the invitation to her own room offers it too, beside "watch it".)
-  await waitFor("the invitation for the watcher", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite .front__note .text-button")`));
-  if (!(await offerOf(watcher))?.includes("Ann")) problem("The invitation to Ann's room, opened in the browser her tab closed in, doesn't offer her seat");
+  await waitFor("the invitation for the watcher", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite .front__note .text-button:not(:disabled)")`));
+  // The page is there before the server has said that the seat is free.
+  await waitFor("the offer of Ann's seat", async () => (await offerOf(watcher))?.includes("Ann") === true, 15_000).catch(() => problem("The invitation to Ann's room, opened in the browser her tab closed in, doesn't offer her seat"));
   await watcher.page.evaluate(`document.querySelector(".home__dialog--invite .front__note .text-button").click()`);
   await waitFor("the watcher to see the game", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".players .player, .phone-player")`));
 
@@ -388,6 +441,8 @@ async function main(): Promise<void> {
     const own = seenLines.filter((l) => l.name === name);
     for (let i = 1; i < own.length; i++) if (own[i]!.at - own[i - 1]!.at < BOT_GAP_SEEN_MS) problem(`${name} spoke twice within ${Math.round((own[i]!.at - own[i - 1]!.at) / 1000)} s`);
   }
+  await checkAdmin(site, code, ben, annOut);
+
   await ben.page.screenshot("end-ben");
   await watcher.page.screenshot("end-watcher");
   await closeTab(watcher);
@@ -414,7 +469,7 @@ async function main(): Promise<void> {
   cutOff = true;
   stop(game);
   await waitFor("Ben's page to say the connection is lost", lostBanner);
-  await startGame(root, scratch, PAGE_PORT);
+  await startGame(root, scratch, PAGE_PORT, { ADMIN_KEY });
   await waitFor("Ben's page to be back in the game", async () => !(await lostBanner()));
   cutOff = false;
   await waitFor("Ben to be back in the live chat after the server restarted", inCall, 10_000).catch((error: Error) => problem(error.message));

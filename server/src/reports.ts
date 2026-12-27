@@ -28,6 +28,8 @@ const GIVE_UP_MS = 5_000;
 const LONGEST_WAIT_MS = 3_000;
 /** Of the whole game in a minute, so that a program can't fill the channel; Discord takes about 30. */
 export const REPORTS_PER_MINUTE = 20;
+/** Of those, the most from people watching: anyone with a room's code can watch, so the rest is kept for players. */
+export const WATCHERS_REPORTS_PER_MINUTE = 10;
 /** Discord takes 4,096 characters: ten messages of this length with their times. */
 const MAX_LINE = 370;
 
@@ -64,6 +66,40 @@ export function discordMessage({ reason, name, by, room, messages, about }: Repo
   };
 }
 
+/** For this long the same report again says nothing new. Not longer: what is said in the live chat leaves no trace here, so it can be about something else. */
+export const SAME_REPORT_MS = 10 * 60_000;
+
+/**
+ * Reports that say nothing new are sent once: the team has just had the first.
+ * Remembers which were sent (never what they said). One that didn't arrive is
+ * forgotten, so it can be tried again.
+ */
+export class SentReports {
+  /** In the order they were sent. */
+  private readonly sent = new Map<string, { at: number; arrives: Promise<boolean> }>();
+
+  constructor(private readonly now: () => number = Date.now) {}
+
+  /** Whether the report has arrived, now or a moment ago. `key` is what makes it this report and no other. */
+  once(key: string, send: () => Promise<boolean>): Promise<boolean> {
+    for (const [old, { at }] of this.sent) {
+      if (this.now() - at < SAME_REPORT_MS) break;
+      this.sent.delete(old);
+    }
+    const before = this.sent.get(key);
+    if (before) return before.arrives;
+    const arrives = send();
+    this.sent.set(key, { at: this.now(), arrives });
+    const forget = () => void this.sent.delete(key);
+    arrives.then((arrived) => arrived || forget(), forget);
+    return arrives;
+  }
+
+  get size(): number {
+    return this.sent.size;
+  }
+}
+
 export function discordReports(address: string, ask: typeof fetch = (...request) => fetch(...request)): SendReport | undefined {
   if (!URL.canParse(address)) {
     console.error("REPORT_WEBHOOK_URL is not a web address: players' reports can't be sent");
@@ -72,7 +108,8 @@ export function discordReports(address: string, ask: typeof fetch = (...request)
   const url = new URL(address);
   // Discord then answers only once the message is really there.
   url.searchParams.set("wait", "true");
-  let sent: number[] = [];
+  let sent: Array<{ at: number; watching: boolean }> = [];
+  let warnedAt = -Infinity;
 
   /** How long to wait before trying again, null when it has arrived, or an error when trying again is no use. */
   const post = async (body: string): Promise<number | null> => {
@@ -87,9 +124,17 @@ export function discordReports(address: string, ask: typeof fetch = (...request)
 
   return async (report) => {
     const now = Date.now();
-    sent = sent.filter((at) => now - at < 60_000);
-    if (sent.length >= REPORTS_PER_MINUTE) return false;
-    sent.push(now);
+    const watching = report.by === null;
+    sent = sent.filter(({ at }) => now - at < 60_000);
+    if (sent.length >= REPORTS_PER_MINUTE || (watching && sent.filter((one) => one.watching).length >= WATCHERS_REPORTS_PER_MINUTE)) {
+      // The team should know that reports are lost, also real ones.
+      if (now - warnedAt >= 60_000) {
+        warnedAt = now;
+        console.error(`Players' reports are refused: ${sent.length} were sent in the last minute`);
+      }
+      return false;
+    }
+    sent.push({ at: now, watching });
     try {
       const body = JSON.stringify(discordMessage(report));
       const wait = await post(body);

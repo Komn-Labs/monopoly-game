@@ -228,6 +228,26 @@ grows past it. Files: `client/vite.config.ts`, `client/src/assets/`,
 are in this file; the size check fails when a large picture is added on
 purpose. **It replaces 8.6 Speed** (#62, closed): check the computer too.
 
+*Built 26 December 2026.* Measured with `npm run check:size -- --time`: Chrome's phone emulation (390 × 844), slow 4G
+(1.44 Mbps, 563 ms), a processor four times slower, a phone that was never here. Not on a real phone yet.
+
+| | Before | After |
+| --- | --- | --- |
+| Home page: what must come first | 1977 KB | 391 KB |
+| Home page can be used after | 12.9 s | 3.5 s |
+| A game of three: what must come before the dice | 2028 KB | 1159 KB |
+| A game can be played after | 13.0 s | 9.7 s |
+| A game, with the walking pieces and all that comes behind | 7845 KB | 3908 KB |
+| Frames a second while the dice roll and a piece moves | 47 | 47 |
+
+What a home page visit leaves out of its 391 KB comes behind it, without holding it up. The budgets are in
+`scripts/check-size.ts`, a little over these numbers.
+
+- **Not split:** all the game's own screens, with the results page and the confetti, are 26 KB of the 189 KB of code. Fetched
+  apart, they would be missing for a player whose internet goes before they have come, in the one game that works
+  without it.
+- **Fonts** hold the Latin letters only already, and players type names in them.
+
 ### Part B: the installable app
 
 **13.8 Install to the home screen.** (#178) A web app manifest (name, short name,

@@ -31,6 +31,7 @@ server/  @game/server  Cloudflare Worker (port 3001 in development); rooms, and 
 · `npm run check:rules` · `npm run check:games` (the game checker, below)
 · `npm run check:full` (100 games to a winner, about 3½ minutes)
 · `npm run check:bots` (the bot tournament, under a minute; docs/BOTS.md, section 10)
+· `npm run check:size` (what a phone downloads, against its budget; `--time` measures a slow phone)
 · `npm run check:browser` (a real game on the real page) · `npm run check:pr` (all of it, see below)
 
 Node 24. There is no linter; `npm run typecheck` is the static check.
@@ -76,6 +77,8 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   workflow **iPhone test build** plays it on a simulator (`client/ios/App/AppUITests/`) and builds it for a phone.
 - The privacy policy and terms (`client/src/screens/LegalText.tsx`) say what the game
   keeps and sends. A change to that changes them too (SPEC.md Part 2, C5).
+- **The admin page** (`/admin`, Phase 14, [docs/ADMIN.md](docs/ADMIN.md)): `client/src/admin/`, loaded only there, and
+  `server/src/admin.ts`, behind the secret `ADMIN_KEY`. It only looks: it never changes a room or a game.
 - `shared/` has no build step: the other packages import its TypeScript source,
   and relative imports end in `.js`.
 
@@ -91,13 +94,14 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
    `player.cash +=` anywhere else.
 4. **All randomness comes from the game's own generator** (`state.rng`, via
    `rollGameDice`, `nextRandom`). Never use `Math.random()` in rules.
-5. **Online, every browser runs the game; the server never decides rules**
+5. **Online, every browser runs the game; the server has no rules of its own**
    (SPEC.md Part 2). The server orders moves, says who sent each one and
    supplies random values; browsers apply them with `applyMove`, which seeds
    the dice and cards from the move's random value, so the state has no
    secrets. The server follows each game (it applies every move to its own
-   copy) only to run the turn clock (`server/src/clock.ts`): it never refuses
-   or changes a move because of it. When time runs out it sends its own move
+   copy, with the same engine) to run the turn clock (`server/src/clock.ts`) and to
+   refuse a move the engine refuses: that one is answered to its sender, and not kept,
+   sent or saved (`addMove` in `rooms.ts`). It never changes a move. When time runs out it sends its own move
    as `SERVER_ID` (`removePlayer`, `closeAuction`), which no player can send.
 6. Keep `shared/` free of browser and Node APIs (its tsconfig has no DOM or
    Node types; e.g. use `clonePlain`, not `structuredClone`).
@@ -135,7 +139,7 @@ this only while `main` is protected, see "Git and pull requests").
 
 `npm run check:online` plays a real online game in three browser tabs against the real
 server: two people and three bots in a room, the two hear each other in the live chat, the host's tab closes mid-game, and the check
-fails unless the other browser's bots play on and a watching tab shows the same game. Then
+fails unless the other browser's bots play on and a watching tab shows the same game, as the admin page does (money for money). Then
 the server restarts, and the page must come back to the game.
 
 `npm run check:worker` (about 25 s) runs the built game in Cloudflare's own runtime and talks

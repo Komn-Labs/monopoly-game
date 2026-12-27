@@ -10,7 +10,7 @@ page work). Update this file when the design changes.
 | --- | --- | --- | --- |
 | `@game/shared` | `shared/` | The game engine: every rule, plus types shared by client and server | In use; grows with each step |
 | `@game/client` | `client/` | The screen (React + Vite) | Local hot-seat game on the real engine |
-| `@game/server` | `server/` | Online play (Cloudflare Worker, WebSockets) | Rooms and games: orders the moves and adds random values; follows each game only for the turn clock, and sends its own moves (`removePlayer`, `closeAuction`, `openKick`) when time runs out; relays room chat (`chat:send`, not a move); limits the size and rate of every message, and with `MOVE_KEY` signs moves so a restored game can be trusted; decides no rules |
+| `@game/server` | `server/` | Online play (Cloudflare Worker, WebSockets) | Rooms and games: orders the moves and adds random values; follows each game with the same engine, for the turn clock and to refuse moves the rules refuse, and sends its own moves (`removePlayer`, `closeAuction`, `openKick`) when time runs out; relays room chat (`chat:send`, not a move); limits the size and rate of every message, and with `MOVE_KEY` signs moves so a restored game can be trusted; has no rules of its own |
 
 Rules are written once, in `shared/`, and run in the browser. Online (no screen yet,
 [SPEC.md](../SPEC.md) Part 2), every player's browser applies the same moves in
@@ -351,7 +351,7 @@ they wait), the tiles wear the theme's icons, and every card is a `PictureCard`.
 
 `client/src/route.ts` reads the address (no router library): `/` is the home
 page, `/local` the one-screen game (`/?seed=…` still opens it), `/room/CODE`
-a room's invite link, `/privacy` and `/terms` only something to read (SPEC.md Part 2, C5). `App.tsx` opens the one-screen game for `/local` and online play
+a room's invite link, `/privacy` and `/terms` only something to read (SPEC.md Part 2, C5), `/admin` the page of the people who run the game (below, "The admin page"). `App.tsx` opens the one-screen game for `/local` and online play
 for the others; a room link without a seat there opens `screens/InviteScreen.tsx`
 (a nickname, then Join, or watch once the game has started). Online, `screens/HomeScreen.tsx` is the home page (name, quick
 play, "New room" or "I have a code", the public room list from
@@ -515,10 +515,16 @@ gets a `Line` for each connection and doesn't know what carries it: Cloudflare's
 WebSockets when live (`server/src/worker.ts`), memory in the tests
 (`server/src/testing/lines.ts`).
 
+**Limits** count two ways. Each connection has its own (`server/src/limits.ts`), which reconnecting renews;
+wrong room codes, open rooms, reports and long messages count for an internet address over all its
+connections (`server/src/addresses.ts`), which it doesn't. A message's name and length are checked
+before it is read (`GameSocket.receive`), as reading a long one holds up every game: a refused one costs
+almost nothing. A copy of a game refused as too fast is sent again a little later (`sendCopy`).
+
 **Rooms are saved** (9.7). `RoomStore` works from memory; each method that changes a
 room saves it through `SavedRooms` (`server/src/saving.ts`) before it returns, so
 before anyone hears of it. Storage holds named texts: `room/CODE` (the room, its
-tokens, how its game began, since when it is empty), `chat/CODE`, and
+tokens, how its game began, when it was opened and began, since when it is empty), `chat/CODE`, and
 `moves/CODE/000000` and on, 100 moves each. Only what changed is written: a move is
 one row. It is read once, when the server starts (`loadSaved`): what can't be used is
 deleted, everyone is away, and `connections.ts` gives up the seats and rooms nobody
@@ -527,8 +533,19 @@ stops at the day's limit or the limit of space, never stops a game. A move is ke
 only the fields its type has (`plainAction`), so nobody can fill that space with others.
 Then the server may have fewer moves than a browser after a restart: `room:rejoin`
 says how many the browser has, and is refused, so that the browser sends its longer
-copy (`room:restore`). `Storage` is the object's own when live (`worker.ts`), memory in
+copy (`room:restore`), and again every ten seconds while the server is too busy for it (`sendCopy`).
+`room:rejoin` also names the seat: its token proves it even to a server that lost the room
+(`provesSeat`), so coming back never counts as a wrong room code. `Storage` is the object's own when live (`worker.ts`), memory in
 the tests (`testing/storage.ts`).
+
+**The admin page** (`/admin`, [ADMIN.md](ADMIN.md)) shows the open rooms to whoever has the secret
+`ADMIN_KEY`. The Worker checks the key (`adminRefusal`, `server/src/admin.ts`) before anything reaches the
+game server, which then answers from its memory (`liveAnswer`); it only looks, and players are sent none of
+it. The page is `client/src/admin/`, a file of its own that only `/admin` fetches (`React.lazy` in
+`App.tsx`), without a game connection or the game's pictures; what the two say to each other is in types,
+`server/src/adminApi.ts`, not in `shared/`, whose every change asks open pages to reload. It asks every 5 s,
+and not while it is hidden. In development the key is `only-for-running-it-on-this-computer`
+(`server/package.json`).
 
 A tab keeps its seat in `sessionStorage` (each tab is its own player), which a closed
 tab loses. So each seat is also kept in `localStorage` for 10 minutes
@@ -571,29 +588,40 @@ reload gets the whole page (`LoadingScreen.tsx`). Before a page knows its
 theme, it waits in the theme of the last game seen in this browser
 (`lastLook.ts`, written by `ThemeRoot`).
 
-**Pictures before the game** (8.8). No page opens before the pictures a game
-shows are here, so no card or coin appears without its picture. A theme lists
-them (`Look.pictures`: everything but the walking pieces' big sheets);
-`loading/pictures.ts` fetches them once per visit, six at a time, tries a failed
-one three times, holds on to them, and lets people in after 10 seconds whatever
-has come. `PicturesPage.tsx` shows the progress, and stays an empty dark page for
-the first 0.3 s so a second visit doesn't flash. Online play connects to the
-server meanwhile; a game on one screen starts only afterwards, so bots don't
-play on unseen. The browser keeps every file in `/assets/` for a year without
-asking again (`client/public/_headers`, read by Cloudflare): a changed file has a
-new name. A file in `/assets/` that isn't there is a 404 that isn't kept
-(`server/src/worker.ts`): answered with the page, as a room link is, the browser
-would keep that as the picture.
+**Pictures before the game** (8.8, 13.7). No page with a board or coins on it opens
+before its pictures are here, so no card or coin appears without its picture. A theme
+lists them in three parts: `Look.pictures`, what every game shows (the frame, the cards,
+each piece's coin); `piecePictures(piece)`, what only a page with that piece shows; and
+`laterPictures`, what no game shows in its first moments (the police van).
+`picturesOf` (`loading/pictures.ts`) is the first part and the pieces on the page. They
+are fetched six at a time, a failed one is tried three times, they are held on to, and
+after 10 seconds people are let in whatever has come. `PicturesPage.tsx` shows the
+progress, and stays an empty dark page for the first 0.3 s so a second visit doesn't flash.
 
-**The walking pieces' sheets** (`Look.motions`, 5.8 MB) come behind the setup
-page, the waiting room and the game (`loading/sheets.ts`; each calls `useSheets` with
-its players' colours). Those of this game's characters come first, two at a time;
-then the other characters' go into the browser's store, one at a time and at low
-priority, but not with the data saver, on 2G, or if the pictures so far came slower
-than 1.5 Mbps. Nothing new starts while the page is hidden or offline, and a file that
-never answers is given up after 90 s. Until its sheets are here (`useSheetsHere`) a
-piece shows its still figure, and on the board it changes only between two trips. How
-long a move takes never depends on it, so online every screen stays in step.
+- **The home page and the invite page need none of them and open at once.** Behind them,
+  once they have all of their own, `usePicturesBehind` fetches what every game and the
+  waiting room show, so a room opens sooner; not with the data saver.
+- **A room and a game** wait for theirs (`WithPictures` in `App.tsx`). The list is settled
+  as the page opens: a piece picked later doesn't close the room again.
+- **A game on one screen** starts only once its pictures are here, so bots don't play on
+  unseen: a saved one before it is loaded, a new one when Start is pressed (`SetupScreen`).
+
+The browser keeps every file in `/assets/` for a year without asking again
+(`client/public/_headers`, read by Cloudflare): a changed file has a new name. A file in
+`/assets/` that isn't there is a 404 that isn't kept (`server/src/worker.ts`): answered
+with the page, as a room link is, the browser would keep that as the picture.
+
+**The walking pieces' sheets** (`Look.motions`, 5.8 MB) come behind the setup page, the
+waiting room and the game (`loading/sheets.ts`; each calls `useSheets` with its players'
+colours). Those of this game's characters come first, two at a time; then the other
+characters' pictures go into the browser's store, one at a time and at low priority, but not
+with the data saver, on 2G, or if the pictures so far came slower than 1.5 Mbps. **On a phone
+or a tablet only the others' still pictures**: the walk of a piece nobody picked is never
+fetched. **With the data saver no piece walks**: each keeps its still figure. Nothing new
+starts while the page is hidden or offline, and a file that never answers is given up after
+90 s. Until its sheets are here (`useSheetsHere`) a piece shows its still figure, and on the
+board it changes only between two trips. How long a move takes never depends on it, so
+online every screen stays in step.
 If the host picks a theme the first page didn't fetch, that theme's `pictures` come first.
 
 | From | Message | Carries |
@@ -602,7 +630,7 @@ If the host picks a theme the first page didn't fetch, that theme's `pictures` c
 | Browser | `seat:color` | `{ color }`: this seat's colour, before the start; everyone then gets `room:updated` |
 | Browser | `room:settings` (host) | `{ settings }`: a change to the room's house rules or size, before the start; checked by `onlineSettingsProblem`; everyone then gets `room:updated` |
 | Browser | `game:start` (host) | nothing: the game starts with the room's settings (`Room.settings`, `Room.maxPlayers`) |
-| Browser | `game:move` | a `GameAction`; the reply's `seq` says it was put in order, not that the rules allow it |
+| Browser | `game:move` | a `GameAction`; the reply's `seq` says the rules allow it and it was put in order; `against-rules` says why not, and then nobody else hears of it |
 | Server | `room:updated` | the `Room`: seats (`id`, `name`, `color`), host, player limit, house rules (`settings`), whether the game started |
 | Server | `game:started` | `GameStart`: seats in turn order, settings and seed, enough for `createGame` |
 | Server | `game:move` | `Move`: `seq`, `playerId` (from the connection), `action`, `random` |
@@ -619,9 +647,11 @@ If the host picks a theme the first page didn't fetch, that theme's `pictures` c
 - A browser starts the game with `startOnlineGame(start)` and applies each
   move with `applyMove(state, move)` (`shared/src/online.ts`): it seeds the
   generator from the move's `random`, then runs `applyAction` for the move's
-  sender. A move the rules refuse is refused in every browser and changes
-  nothing. The server checks a start with `gameStartProblem` and a move's
-  shape with `isGameAction`, nothing more.
+  sender. The server does the same on its own copy first (`addMove` in
+  `rooms.ts`): a move the rules refuse, or that the engine fails on, isn't put in the
+  list. A game begun before issue #243 has refused moves in its list; they change
+  nothing in any copy. The server checks a start with `gameStartProblem` and a move's
+  shape with `isGameAction`.
 - The seat is the connection's: a `playerId` in a message is ignored. Until
   rejoining (6.5), a dropped connection gives up its seat.
 - `server/src/connections.test.ts` plays 400 random moves with three browsers
@@ -657,7 +687,8 @@ Part 2, C4). `useOnlineGame` leaves a blocked player's messages out of the chat 
 gives the screens, so lists, counts and dots need to know nothing of it, and tells
 `LiveCall.setBlocked`, which stops playing that voice but keeps the connection. A
 report (`chat:report`) is answered only after `server/src/reports.ts` has passed it
-on; only `worker.ts` knows the address it goes to.
+on; only `worker.ts` knows the address it goes to. The same report again isn't sent
+(`SentReports`).
 
 ## Tests
 

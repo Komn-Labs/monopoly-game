@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { CHAT_HISTORY, REPORT_REASONS } from "@game/shared";
 import { MIN_AGE } from "../game/terms.js";
 import { LegalPage } from "./LegalPage.js";
-import { CONTACT, WHO } from "./LegalText.js";
+import { CONTACT } from "../contact.js";
+import { WHO } from "./LegalText.js";
 import { TermsDialog } from "./TermsDialog.js";
 
 const page = (name: "privacy" | "terms") => renderToStaticMarkup(<LegalPage name={name} />);
@@ -21,6 +22,10 @@ describe("the pages to read", () => {
   it("the policy gives the numbers the game really uses", () => {
     expect(page("privacy")).toContain(`latest ${CHAT_HISTORY},`);
     expect(page("privacy")).toContain(`under ${MIN_AGE}`);
+  });
+
+  it("the policy says what the people who run the game can see (the admin page)", () => {
+    expect(page("privacy")).toMatch(/can see the rooms that are open now, also private ones/);
   });
 
   it("the terms name the report for a child in danger as the chat does", () => {

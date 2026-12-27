@@ -18,7 +18,7 @@
     // Not "single-page-application": that gives the page for a missing picture too, and
     // client/public/_headers would have the browser keep it as that picture for a year.
     "binding": "ASSETS",
-    "run_worker_first": ["/socket", "/health"]
+    "run_worker_first": ["/socket", "/health", "/admin/api/*"]
   },
   "durable_objects": {
     "bindings": [{ "name": "GAME_SERVER", "class_name": "GameServerObject" }]

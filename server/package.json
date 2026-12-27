@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "mkdir -p ../client/dist && wrangler dev src/worker.ts --config ../wrangler.jsonc --port 3001",
+    "dev": "mkdir -p ../client/dist && wrangler dev src/worker.ts --config ../wrangler.jsonc --port 3001 --var ADMIN_KEY:only-for-running-it-on-this-computer",
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

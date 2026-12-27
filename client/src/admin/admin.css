@@ -1,0 +1,463 @@
+/*
+ * The admin page (docs/ADMIN.md, section 7): slate and blue, dark and light.
+ * It has its own colours and shares none with the game. `data-admin` on the
+ * page says which look was chosen; empty: as the device is.
+ */
+:root[data-admin] {
+  color-scheme: light dark;
+  --admin-page: light-dark(#f4f6fa, #19212b);
+  --admin-card: light-dark(#fff, #222d3a);
+  --admin-well: light-dark(#f1f4f9, #2b3847);
+  --admin-line: light-dark(#e6eaf0, #334152);
+  --admin-edge: light-dark(#8a95a3, #6d7b8c);
+  --admin-ink: light-dark(#1d2530, #f3f5f8);
+  --admin-soft: light-dark(#5f6a78, #a3adba);
+  --admin-head: light-dark(#566170, #d3d9e0);
+  --admin-accent: #2a6fdb;
+  --admin-focus: light-dark(#2a6fdb, #7fb0ff);
+  --admin-tint: light-dark(#e3edfc, #2c3d55);
+  --admin-tint-ink: light-dark(#2563c4, #8ab6fb);
+  --admin-good: light-dark(#0f6e4f, #6fcfae);
+  --admin-good-back: light-dark(#dcf1e9, #21443f);
+  --admin-bad: light-dark(#b02339, #ff9bab);
+  --admin-shadow: 0 0 16px light-dark(#1d25300d, #0a0f1530);
+  background: var(--admin-page);
+}
+:root[data-admin="light"] {
+  color-scheme: light;
+}
+:root[data-admin="dark"] {
+  color-scheme: dark;
+}
+
+.admin {
+  min-height: 100vh;
+  background: var(--admin-page);
+  color: var(--admin-ink);
+  font: 14.5px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  overflow-wrap: anywhere;
+}
+.admin :is(h1, h2, p) {
+  margin: 0;
+}
+.admin h1 {
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+.admin h1 span {
+  font-weight: 400;
+}
+.admin p {
+  color: var(--admin-soft);
+}
+.admin :is(button, input) {
+  font: inherit;
+  color: inherit;
+}
+.admin button {
+  cursor: pointer;
+}
+.admin :focus-visible {
+  outline: 2px solid var(--admin-focus);
+  outline-offset: 2px;
+}
+.admin__card {
+  background: var(--admin-card);
+  border-radius: 6px;
+  box-shadow: var(--admin-shadow);
+  padding: 20px;
+}
+
+/* ---------- The key ---------- */
+
+.admin__login {
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.admin__login form {
+  width: min(420px, 100%);
+  display: grid;
+  gap: 16px;
+  padding: 34px;
+}
+.admin__login label {
+  font-weight: 500;
+}
+.admin__login input {
+  display: block;
+  width: 100%;
+  height: 48px;
+  margin-top: 7px;
+  padding: 0 14px;
+  border: 1px solid var(--admin-edge);
+  border-radius: 6px;
+  background: var(--admin-page);
+  font-size: 16px;
+}
+.admin__login .admin__problem {
+  color: var(--admin-bad);
+}
+.admin .admin__button {
+  height: 48px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--admin-accent);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+}
+.admin .admin__button:disabled {
+  background: var(--admin-well);
+  color: var(--admin-soft);
+  cursor: default;
+}
+
+/* ---------- The menu and the bar ---------- */
+
+.admin__app {
+  display: grid;
+  grid-template-columns: 252px minmax(0, 1fr);
+}
+.admin__app--folded {
+  grid-template-columns: 72px minmax(0, 1fr);
+}
+/* Dark in both looks. */
+.admin__menu {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  padding: 24px 0 20px;
+  background: #202b38;
+  color: #fff;
+}
+.admin__brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 22px 14px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.admin__brand small,
+.admin__menu b {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--admin-accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.admin__menu h2 {
+  margin: 18px 22px 7px;
+  color: #dfe4ea;
+  font-size: 13px;
+  font-weight: 500;
+}
+.admin__menu a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  padding: 0 20px 0 21px;
+  border-left: 3px solid transparent;
+  color: #b9c2cd;
+  text-decoration: none;
+}
+.admin__menu a[aria-current] {
+  border-left-color: #4a8df5;
+  background: linear-gradient(90deg, #2a6fdb38, #2a6fdb12 65%, transparent);
+  color: #fff;
+}
+.admin__menu a:focus-visible {
+  outline-color: #7fb0ff;
+  outline-offset: -2px;
+}
+.admin__menu svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.admin__menu b {
+  margin-left: auto;
+}
+.admin__app--folded .admin__menu :is(h2, span, small) {
+  display: none;
+}
+.admin__app--folded .admin__brand {
+  justify-content: center;
+  padding: 0 0 14px;
+}
+.admin__app--folded .admin__menu a {
+  justify-content: center;
+  padding: 0;
+}
+.admin__app--folded .admin__menu b {
+  position: absolute;
+  top: 3px;
+  right: 8px;
+  padding: 0 5px;
+}
+
+.admin__bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 64px;
+  padding: 0 24px;
+  background: var(--admin-card);
+  box-shadow: var(--admin-shadow);
+}
+.admin__bar button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--admin-soft);
+}
+.admin__bar button:hover {
+  background: var(--admin-well);
+  color: var(--admin-ink);
+}
+.admin__bar svg {
+  width: 21px;
+  height: 21px;
+}
+.admin__bar .admin__state {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 8px 16px;
+  border-radius: 99px;
+  background: var(--admin-well);
+  font-size: 14px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.admin__state i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #1f9d74;
+  box-shadow: 0 0 0 4px #1f9d7430;
+}
+.admin .admin__state--lost {
+  color: var(--admin-bad);
+}
+.admin__state--lost i {
+  background: currentColor;
+  box-shadow: none;
+}
+
+/* ---------- Live ---------- */
+
+.admin__app main {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 38px 40px 32px;
+}
+.admin__app header {
+  margin-bottom: 22px;
+}
+.admin__numbers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin-bottom: 24px;
+}
+.admin__number {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 156px;
+}
+.admin__number h2 {
+  padding-right: 50px;
+  color: var(--admin-head);
+  font-size: 15px;
+  font-weight: 600;
+}
+.admin__number strong {
+  font-size: 29px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.admin__number p {
+  font-size: 13.5px;
+}
+.admin__disc {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--admin-tint);
+  color: var(--admin-tint-ink);
+}
+.admin__disc svg {
+  width: 20px;
+  height: 20px;
+}
+.admin__rooms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.admin__room h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.admin__tag {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--admin-well);
+  color: var(--admin-soft);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.admin__tag--on {
+  background: var(--admin-good-back);
+  color: var(--admin-good);
+}
+.admin__room > p {
+  margin-top: 8px;
+  font-size: 13.5px;
+}
+.admin__room table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+.admin__room th {
+  padding: 0 0 6px;
+  color: var(--admin-soft);
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+}
+.admin__room td {
+  padding: 10px 0;
+  border-top: 1px solid var(--admin-line);
+}
+.admin__room :is(th, td) + :is(th, td) {
+  width: 84px;
+  padding-left: 10px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.admin__worth,
+.admin__player strong {
+  font-weight: 600;
+}
+.admin__player {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.admin__player i {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--admin-line);
+  color: #fff;
+  font-style: normal;
+  font-weight: 600;
+  text-shadow: 0 0 3px #0009;
+}
+.admin__player small {
+  display: block;
+  color: var(--admin-soft);
+  font-size: 13px;
+}
+.admin__out i {
+  opacity: 0.45;
+}
+.admin__out strong {
+  color: var(--admin-soft);
+  font-weight: 500;
+}
+
+@media (max-width: 1240px) {
+  .admin__app main {
+    padding: 28px 24px;
+  }
+  .admin__numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 980px) {
+  .admin__rooms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* A phone, or a narrow window: no side menu. With one page there is nothing to choose; the second brings a menu at the bottom. */
+@media (max-width: 760px) {
+  .admin__app,
+  .admin__app--folded {
+    display: block;
+  }
+  .admin__menu,
+  .admin__bar .admin__fold {
+    display: none;
+  }
+  .admin__bar {
+    padding: 0 10px 0 14px;
+  }
+  .admin__app main {
+    padding: 20px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  .admin__numbers,
+  .admin__rooms {
+    gap: 14px;
+  }
+  .admin__numbers {
+    margin-bottom: 14px;
+  }
+  .admin__card {
+    padding: 16px;
+  }
+  .admin__number {
+    min-height: 140px;
+  }
+  .admin__number h2 {
+    padding-right: 36px;
+  }
+  .admin__disc {
+    top: 12px;
+    right: 12px;
+    width: 36px;
+    height: 36px;
+  }
+  .admin__room :is(th, td) + :is(th, td) {
+    width: 68px;
+  }
+}

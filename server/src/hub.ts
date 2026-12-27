@@ -18,10 +18,12 @@ import {
   encodeAnswer,
   encodeMessage,
   eventIn,
+  idIn,
   type ClientToServerEvents,
   type PlayerId,
   type ServerToClientEvents,
 } from "@game/shared";
+import { sourceOf } from "./addresses.js";
 import { maxFrame } from "./limits.js";
 
 /** One connection as the hub writes to it. */
@@ -45,8 +47,19 @@ export interface Outlet {
   emit<E extends Sent>(event: E, ...args: Parameters<ServerToClientEvents[E]>): void;
 }
 
-/** Sees each message before its handler; false: it goes no further. The last argument is the answer's function, if one is wanted. */
-export type Screen = (event: string, args: unknown[]) => boolean;
+/** Why a message goes no further: the answer to its sender, and whether the connection ends with it. */
+export interface Refusal {
+  answer: object;
+  end: boolean;
+}
+
+/** Looks at each message before its handler; null lets it through. */
+export interface Screen {
+  /** By its name and length alone, before it is read. `tooLong`: longer than any message of this name. */
+  unread(event: string, length: number, tooLong: boolean): Refusal | null;
+  /** By what is in it. */
+  read(event: string, args: readonly unknown[]): Refusal | null;
+}
 
 /** How the hub hears that nothing is wrong with a line (tests shorten it). */
 export interface Heartbeat {
@@ -54,7 +67,7 @@ export interface Heartbeat {
   silentMs: number;
 }
 
-/** What a frame that isn't a message, or is far too long for one, is called, for the screen to count; no handler has this name. */
+/** What a text that doesn't begin as a message does is called, for the screen to count; no handler has this name. */
 const UNREADABLE = "";
 
 export class GameSocket implements Outlet {
@@ -64,12 +77,14 @@ export class GameSocket implements Outlet {
   pingedAt = Date.now();
   private gone = false;
   private readonly handlers = new Map<string, (...args: never[]) => void>();
-  private screened: Screen = () => true;
+  private screened: Screen = { unread: () => null, read: () => null };
   private lost: () => void = () => {};
 
   constructor(
     private readonly hub: Hub,
     private readonly line: Line,
+    /** Where it comes from (addresses.ts): the same for every connection from one internet address. */
+    readonly source: string,
   ) {}
 
   /** The message types are what a page should send: check them, as anything can arrive. */
@@ -119,11 +134,16 @@ export class GameSocket implements Outlet {
     this.heardAt = Date.now();
     if (data === PONG) return;
     if (typeof data !== "string") return this.disconnect(1003, "not text");
-    // Too long for what it says it is: not even read.
-    const frame = data.length > maxFrame(eventIn(data)) ? null : decodeFrame(data);
-    const message = frame && "event" in frame ? frame : { event: UNREADABLE, args: [data], id: undefined };
-    const { event, id } = message;
-    const args = [...message.args];
+    // Reading a text can take a hundred times as long as this, and all games wait meanwhile.
+    const event = eventIn(data) ?? UNREADABLE;
+    const tooLong = data.length > maxFrame(event);
+    if (this.refused(this.screened.unread(event, data.length, tooLong), idIn(data))) return;
+    if (tooLong || event === UNREADABLE) return;
+    const frame = decodeFrame(data);
+    if (!frame || !("event" in frame)) return;
+    const { id } = frame;
+    if (this.refused(this.screened.read(event, frame.args), id)) return;
+    const args = [...frame.args];
     if (id !== undefined) {
       let answered = false;
       args.push((reply: unknown) => {
@@ -132,12 +152,18 @@ export class GameSocket implements Outlet {
         this.write(encodeAnswer(id, reply));
       });
     }
-    if (!this.screened(event, args)) return;
     try {
-      this.handlers.get(event)?.(...(args as never[]));
+      this.hub.running(this, () => this.handlers.get(event)?.(...(args as never[])));
     } catch (error) {
       console.error(error); // one connection's message must not stop the others' games
     }
+  }
+
+  private refused(refusal: Refusal | null, id: number | undefined): boolean {
+    if (!refusal) return false;
+    if (id !== undefined) this.write(encodeAnswer(id, refusal.answer));
+    if (refusal.end) this.disconnect();
+    return true;
   }
 
   /** The server ends the connection. */
@@ -156,7 +182,7 @@ export class GameSocket implements Outlet {
     if (this.gone) return;
     this.gone = true;
     this.hub.forget(this);
-    this.lost();
+    this.hub.running(this, () => this.lost());
   }
 }
 
@@ -169,18 +195,26 @@ export class Hub {
 
   constructor(private readonly heartbeat: Heartbeat = { pingEveryMs: PING_EVERY_MS, silentMs: SILENT_MS }) {}
 
+  /** How many pages are connected. */
+  get size(): number {
+    return this.sockets.size;
+  }
+
   /** Which pages may connect, by their game version. */
   admit(admits: (version: unknown) => boolean): void {
     this.admits = admits;
   }
 
+  /** How to run what a connection asked for, or what its end brings about. */
+  running: (socket: GameSocket, run: () => void) => void = (_socket, run) => run();
+
   onConnection(connected: (socket: GameSocket) => void): void {
     this.connected = connected;
   }
 
-  /** A new connection from a page of this version; the caller passes on what arrives (`receive`) and its end (`ended`). */
-  open(line: Line, version: unknown): GameSocket {
-    const socket = new GameSocket(this, line);
+  /** A new connection from a page of this version, at this internet address; the caller passes on what arrives (`receive`) and its end (`ended`). */
+  open(line: Line, version: unknown, address?: string | null): GameSocket {
+    const socket = new GameSocket(this, line, sourceOf(address));
     if (!this.admits(version)) {
       // A browser can't read why a connection was refused, so it is opened and closed with the reason.
       socket.disconnect(CLOSED_OLD_VERSION, OLD_VERSION);

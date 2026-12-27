@@ -15,7 +15,7 @@ export interface Truth {
 export type Received =
   /** The rules allowed it: the new game, and the events to play. */
   | { kind: "applied"; truth: Truth; events: GameEvent[] }
-  /** The rules refused it, here and in every other browser: the game is unchanged. */
+  /** The rules refused it, here and in every other browser: the game is unchanged. The server no longer sends such moves, but a game begun before that has them. */
   | { kind: "refused"; truth: Truth; reason: string; mine: boolean }
   /** A move is missing or came twice: this browser can no longer follow the game. */
   | { kind: "outOfStep"; message: string };

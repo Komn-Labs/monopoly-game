@@ -16,6 +16,7 @@
  * Plain code: `Storage` is Cloudflare's when live (worker.ts), memory in the
  * tests (testing/storage.ts).
  */
+import { countedFor } from "./addresses.js";
 import type { ChatMessage, GameStart, Move, PlayerId, Room } from "@game/shared";
 
 /** Named texts that outlive the server. Writing and deleting say how many rows that cost. */
@@ -26,8 +27,14 @@ export interface Storage {
   all(): Iterable<readonly [key: string, value: string]>;
 }
 
-/** What is saved of a room besides its moves and chat. */
-export interface SavedRoom {
+/** When a room was opened and when its game began (ms); null when not known, as in a game that a browser brought back. */
+export interface RoomTimes {
+  openedAt: number | null;
+  beganAt: number | null;
+}
+
+/** What is saved of a room besides its moves and chat. A room saved before 14.1 has no times. */
+export interface SavedRoom extends Partial<RoomTimes> {
   /** Without who is away and the bot runner: after a restart nobody is connected yet. */
   room: Omit<Room, "away" | "botRunner">;
   tokens: Array<[PlayerId, string]>;
@@ -52,6 +59,14 @@ export interface Found {
 
 /** Rows written in a day (UTC) before saving stops. Cloudflare's free limit is 100,000; the rest is for deleting closed rooms. */
 export const MAX_ROWS_A_DAY = 80_000;
+/**
+ * Of those, the most for one room, and for what the players of one internet
+ * address do, in all rooms: without them one player who writes or offers trades
+ * all the time stops the saving for everyone (issue #243). A long game takes
+ * about 1,000. The room alone isn't enough, as there are always others.
+ */
+export const MAX_ROWS_A_ROOM = 5_000;
+export const MAX_ROWS_AN_ADDRESS = 20_000;
 /** The count itself is saved this often: a restart forgets at most this many rows. */
 export const COUNT_EVERY = 100;
 /**
@@ -72,18 +87,23 @@ const sum = (sizes: ReadonlyMap<string, number>): number => [...sizes.values()].
 
 export class SavedRooms {
   /** What storage holds of each room, so nothing is written twice: its texts, how many moves, in how many rows, and how long each text is. */
-  private readonly held = new Map<string, { room?: string; chat?: string; moves: number; parts: number; sizes: Map<string, number> }>();
+  private readonly held = new Map<string, { room?: string; chat?: string; began?: boolean; moves: number; parts: number; sizes: Map<string, number> }>();
   /** How long all texts are together. */
   private size = 0;
   private today = "";
   private rows = 0;
   private counted = 0;
   private failing = false;
+  /** Where the player is whose doing is being saved (addresses.ts); undefined: nobody's, as when a timer runs out. */
+  private source: string | undefined;
+  /** The rows written today for each room and for each address; a restart forgets them. */
+  private readonly shares = new Map<string, number>();
 
   constructor(
     private readonly storage: Storage,
     private readonly maxRows = MAX_ROWS_A_DAY,
     private readonly maxSize = MAX_SAVED,
+    private readonly maxShares = { room: MAX_ROWS_A_ROOM, address: MAX_ROWS_AN_ADDRESS },
   ) {}
 
   /**
@@ -130,19 +150,31 @@ export class SavedRooms {
     return found;
   }
 
+  /** What `run` saves counts for this address too. */
+  countingFor(source: string, run: () => void): void {
+    const before = this.source;
+    this.source = source;
+    try {
+      run();
+    } finally {
+      this.source = before;
+    }
+  }
+
   room(code: string, saved: SavedRoom): void {
-    this.write(code, "room", JSON.stringify(saved));
+    if (this.write(code, "room", JSON.stringify(saved)) && saved.start) this.of(code).began = true;
   }
 
   /** The recordings are too big to save: after a restart the messages are there, without their sound. */
-  chat(code: string, { messages, count }: SavedChat): void {
+  chat(code: string, { messages, count }: SavedChat): boolean {
     const silent = messages.map((message) => (message.voice ? { ...message, voice: { ...message.voice, audio: null } } : message));
-    this.write(code, "chat", JSON.stringify({ messages: silent, count }));
+    return this.write(code, "chat", JSON.stringify({ messages: silent, count }));
   }
 
-  /** Saves the moves that aren't yet. */
+  /** Saves the moves that aren't yet, once the room's own row says how the game began: they are no use without. */
   moves(code: string, moves: readonly Move[]): void {
     const held = this.of(code);
+    if (!held.began) return;
     while (held.moves < moves.length) {
       const part = Math.floor(held.moves / MOVES_A_ROW);
       const upTo = Math.min(moves.length, (part + 1) * MOVES_A_ROW);
@@ -160,9 +192,9 @@ export class SavedRooms {
     this.size -= sum(held.sizes);
     this.trying(`delete the saved room ${code}`, () => {
       // The room's own row last: without it, what a failure leaves behind is deleted at the next start.
-      for (let part = 0; part < held.parts; part++) this.count(this.storage.delete(movesKey(code, part)));
-      if (held.chat !== undefined) this.count(this.storage.delete(`chat/${code}`));
-      if (held.room !== undefined) this.count(this.storage.delete(`room/${code}`));
+      for (let part = 0; part < held.parts; part++) this.count(this.storage.delete(movesKey(code, part)), code);
+      if (held.chat !== undefined) this.count(this.storage.delete(`chat/${code}`), code);
+      if (held.room !== undefined) this.count(this.storage.delete(`room/${code}`), code);
     });
   }
 
@@ -172,15 +204,24 @@ export class SavedRooms {
     return held;
   }
 
-  private write(code: string, kind: "room" | "chat", text: string): void {
+  /** Whether storage has it now. */
+  private write(code: string, kind: "room" | "chat", text: string): boolean {
     const held = this.of(code);
     if (held[kind] !== text && this.put(code, `${kind}/${code}`, text)) held[kind] = text;
+    return held[kind] === text;
   }
 
-  /** Whether it was written: not when the day's allowance is used up, there is no space for it, or storage fails. */
+  /** The shares that rows written now count for, with the most each may have. */
+  private sharesOf(code: string): Array<[name: string, most: number]> {
+    const theirs = this.source === undefined ? [] : countedFor(this.source).map(({ name, times }): [string, number] => [`address ${name}`, this.maxShares.address * times]);
+    return [[`room ${code}`, this.maxShares.room], ...theirs];
+  }
+
+  /** Whether it was written: not when the day's allowance or a share of it is used up, there is no space for it, or storage fails. */
   private put(code: string, key: string, value: string): boolean {
     this.newDay();
     if (this.rows >= this.maxRows) return false;
+    if (this.sharesOf(code).some(([name, most]) => (this.shares.get(name) ?? 0) >= most)) return false;
     const { sizes } = this.of(code);
     const more = value.length - (sizes.get(key) ?? 0);
     if (this.size + more > this.maxSize || sum(sizes) + more > MAX_SAVED_ROOM) return false;
@@ -188,7 +229,7 @@ export class SavedRooms {
       const rows = this.storage.put(key, value);
       sizes.set(key, value.length);
       this.size += more;
-      this.count(rows);
+      this.count(rows, code);
     });
     if (done && this.rows >= this.maxRows) console.warn(`${this.rows} rows written today: rooms aren't saved until tomorrow (UTC)`);
     return done;
@@ -213,11 +254,18 @@ export class SavedRooms {
     this.today = today;
     this.rows = 0;
     this.counted = 0;
+    this.shares.clear();
   }
 
-  private count(rows: number): void {
+  private count(rows: number, code: string): void {
     this.newDay();
     this.rows += rows;
+    for (const [name, most] of this.sharesOf(code)) {
+      const before = this.shares.get(name) ?? 0;
+      this.shares.set(name, before + rows);
+      // Which room or address isn't said: logs hold nothing about players.
+      if (before < most && before + rows >= most) console.warn(`One ${name.split(" ")[0]} used its share of the day's rows (${most}): what it changes isn't saved until tomorrow (UTC)`);
+    }
     if (this.rows - this.counted < COUNT_EVERY) return;
     this.counted = this.rows;
     this.rows += this.storage.put(COUNT_KEY, JSON.stringify({ day: this.today, rows: this.rows }));

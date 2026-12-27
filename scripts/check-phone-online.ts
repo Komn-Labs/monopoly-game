@@ -188,7 +188,8 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     // ---- Watching, and a player's connection lost, as the phones show them (before the game starts) ----
     const watcher = await openPhone("Phone watcher", "phone");
     await watcher.send("Page.navigate", { url: `${site}/room/${code}` });
-    await waitFor("the invite page for the watcher", () => watcher.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite .front__note .text-button")`));
+    // The button can be pressed once the page has connected.
+    await waitFor("the invite page for the watcher", () => watcher.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite .front__note .text-button:not(:disabled)")`));
     await watcher.evaluate(`document.querySelector(".home__dialog--invite .front__note .text-button").click()`);
     await waitFor("the watcher in the room", () => watcher.evaluate<boolean>(`!!document.querySelector(".room__waiting, .room__watching")`));
     await sleep(600);

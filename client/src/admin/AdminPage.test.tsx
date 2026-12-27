@@ -1,0 +1,89 @@
+/** The admin page's words and numbers. */
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { LiveAnswer, LivePlayer } from "../../../server/src/adminApi.js";
+import { Login, Shell } from "./AdminPage.js";
+import { LivePage, countsOf, lasted, playerWords } from "./LivePage.js";
+
+const NOW = Date.UTC(2026, 11, 27, 12);
+const MINUTE = 60_000;
+const person = (name: string, more: Partial<LivePlayer> = {}): LivePlayer => ({ id: name, name, color: "#ef4444", bot: false, host: false, here: true, playing: null, ...more });
+const playing = (more: Partial<NonNullable<LivePlayer["playing"]>> = {}) => ({ money: 1500, worth: 1740, out: null, inJail: false, turn: false, won: false, ...more });
+
+const LIVE: LiveAnswer = {
+  now: NOW,
+  connections: 9,
+  maxRooms: 100,
+  rooms: [
+    {
+      code: "ABCD", visibility: "public", maxPlayers: 4, openedAt: NOW - 70 * MINUTE,
+      game: { beganAt: NOW - 65 * MINUTE, round: 12, finished: false },
+      players: [person("Ana", { host: true, playing: playing({ turn: true }) }), person("Ben", { here: false, playing: playing({ out: "left", money: 77 }) }), person("Robo", { bot: true, here: false, playing: playing() })],
+    },
+    { code: "EFGH", visibility: "public", maxPlayers: 2, openedAt: null, game: { beganAt: null, round: 30, finished: true }, players: [person("Dee", { playing: playing({ won: true }) })] },
+    { code: "KXBWQZ", visibility: "private", maxPlayers: 6, openedAt: NOW - 3 * MINUTE, game: null, players: [person("Wim", { host: true }), person("Xia", { here: false })] },
+  ],
+};
+
+/** What a reader sees, without the tags. */
+const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+
+describe("Live", () => {
+  it("counts games being played, rooms that wait, and people whose page is connected", () => {
+    expect(countsOf(LIVE)).toEqual({ games: 1, waiting: 1, people: 3 });
+    const shown = text(renderToStaticMarkup(<LivePage live={LIVE} />));
+    expect(shown).toContain("Games now 1 ");
+    expect(shown).toContain("People in rooms 3 9 pages connected in all");
+    expect(shown).toContain("Rooms waiting 1 ");
+    expect(shown).toContain("Open rooms 3 Room for 100");
+  });
+
+  it("shows each room: its code, kind, stage, how long, and its players", () => {
+    const shown = text(renderToStaticMarkup(<LivePage live={LIVE} />));
+    expect(shown).toContain("ABCD Playing, round 12 Public Began 1 h 5 min ago Player Money Worth A Ana Host, connected, their turn $1,500 $1,740");
+    expect(shown).toContain("EFGH Finished, round 30 Public Start not known");
+    expect(shown).toContain("KXBWQZ Waiting Private Opened 3 min ago 2 of 6 seats taken");
+  });
+
+  it("shows no money for a player who is out", () => {
+    expect(renderToStaticMarkup(<LivePage live={LIVE} />)).not.toContain("$77");
+  });
+
+  it("says so when no room is open", () => {
+    expect(text(renderToStaticMarkup(<LivePage live={{ ...LIVE, rooms: [] }} />))).toContain("No rooms are open right now");
+  });
+
+  it("says what each player is and does", () => {
+    expect(playerWords(person("a", { host: true }))).toBe("Host, connected");
+    expect(playerWords(person("a", { here: false }))).toBe("Player, away");
+    expect(playerWords(person("a", { bot: true, here: false }))).toBe("Bot");
+    expect(playerWords(person("a", { here: false, playing: playing({ inJail: true, turn: true }) }))).toBe("Player, away, their turn, in jail");
+    expect(playerWords(person("a", { playing: playing({ out: "bankrupt" }) }))).toBe("Player, went bankrupt, still watching");
+    expect(playerWords(person("a", { here: false, playing: playing({ out: "kicked" }) }))).toBe("Player, voted out");
+    expect(playerWords(person("a", { playing: playing({ won: true }) }))).toBe("Player, connected, won the game");
+  });
+
+  it("says how long in minutes and hours", () => {
+    expect([0, MINUTE - 1, MINUTE, 59 * MINUTE, 60 * MINUTE, 125 * MINUTE].map(lasted)).toEqual(["just now", "just now", "1 min", "59 min", "1 h 0 min", "2 h 5 min"]);
+  });
+});
+
+describe("the page round it", () => {
+  const look = { dark: false, change: () => {} };
+  const shell = (live: Parameters<typeof Shell>[0]["live"]) => text(renderToStaticMarkup(<Shell live={live} look={look} onLogOut={() => {}} />));
+
+  it("keeps the last numbers when the server is out of reach, and says how old they are", () => {
+    expect(shell({ live: null, at: 0, lost: false })).toContain("Asking the server");
+    expect(shell({ live: null, at: 0, lost: true })).toContain("Can’t reach the server, trying again");
+    expect(shell({ live: LIVE, at: Date.now(), lost: false })).toContain("Updated 0 s ago");
+    const lost = shell({ live: LIVE, at: Date.now() - 2 * MINUTE, lost: true });
+    expect(lost).toContain("Can’t reach the server: numbers from 2 min ago");
+    expect(lost).toContain("ABCD");
+  });
+
+  it("asks for the key, and says why one was refused", () => {
+    expect(text(renderToStaticMarkup(<Login refused={null} onOpen={() => {}} />))).toContain("Admin key");
+    expect(text(renderToStaticMarkup(<Login refused="wrong-key" onOpen={() => {}} />))).toContain("That key isn’t right");
+    expect(text(renderToStaticMarkup(<Login refused="not-set-up" onOpen={() => {}} />))).toContain("ADMIN_KEY");
+  });
+});

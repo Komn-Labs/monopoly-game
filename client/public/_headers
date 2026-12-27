@@ -1,7 +1,9 @@
 # Cloudflare reads this file (docs/ARCHITECTURE.md, "Pictures before the game").
 # What the browser may do with the page and every file (SPEC.md Part 2, D; issue #243). The Worker's own
 # answers don't get these: server/src/worker.ts has theirs. The page may load only what comes from here;
-# a new kind of source must be added, or the browser refuses it (the browser checks then fail).
+# a new kind of source must be added, or the browser refuses it. The browser checks fail when the page then
+# misses something they use; they play no voice message, so try one by hand. The rules are also written out in
+# scripts/check-worker.ts: change both.
 # - `data:` is a small picture that the build puts inside a file, `blob:` a voice message.
 # - The live connection by name too: Safari before 15.4 doesn't count it as 'self'.
 # - Styles may be written in the page (index.html has its loader's), scripts may not.

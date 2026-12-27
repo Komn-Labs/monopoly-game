@@ -41,11 +41,13 @@ describe("a line that goes dead without a word", () => {
   const heartbeat = { pingEveryMs: 20, silentMs: 60 };
 
   it("is noticed by the server, which takes the player as gone", async () => {
-    const { server, lost, sockets } = serve(heartbeat);
+    const { hub, server, lost, sockets } = serve(heartbeat);
     const ana = page(server.address);
     await until(() => ana.connected);
+    expect(hub.size).toBe(1);
     killLine(ana);
     await until(() => lost.length === 1);
+    expect(hub.size).toBe(0);
     expect(lost[0]).toBe(sockets[0]);
   });
 
@@ -195,12 +197,15 @@ describe("what arrives from anyone", () => {
     return { socket, got, closed, lost };
   }
 
-  it("a frame that isn't a message goes to the screen to be counted, and no further", () => {
+  it("a frame that isn't a message goes to the screen to be counted, and no further, unread", () => {
     const { socket, got, closed } = raw();
     const seen: unknown[] = [];
-    socket.screen((event, args) => (seen.push([event, args.length]), true));
-    for (const bad of ["{", "[]", '["x"]', '[1,{"ok":true}]']) socket.receive(bad);
-    expect(seen).toEqual(Array(4).fill(["", 1]));
+    const parse = vi.spyOn(JSON, "parse");
+    socket.screen({ unread: (event, length) => (seen.push([event, length]), null), read: () => (seen.push("read"), null) });
+    // The last one is a message, but not as a page writes it: its name can't be known without reading it, nor then limited.
+    for (const bad of ["{", "[]", '["x"]', '[1,{"ok":true}]', '["__proto__",[]]', '[ "rooms:list",[],1]']) socket.receive(bad);
+    expect(seen).toEqual([["", 1], ["", 2], ["", 5], ["", 15], ["", 16], ["", 20]]);
+    expect(parse).not.toHaveBeenCalled();
     expect(got).toEqual([WELCOME]);
     expect(closed).toEqual([]);
   });
@@ -218,15 +223,30 @@ describe("what arrives from anyone", () => {
     const { socket } = raw();
     const parse = vi.spyOn(JSON, "parse");
     const seen: string[] = [];
-    socket.screen((event) => (seen.push(event), false));
+    socket.screen({ unread: (event, _length, tooLong) => (tooLong && seen.push(`${event} too long`), null), read: (event) => (seen.push(event), { answer: {}, end: false }) });
     const filler = "{},".repeat(700_000);
-    for (const event of ["x", "game:move", "chat:voice", "room:restore", "made:up"]) socket.receive(`["${event}",[[${filler}{}]],1]`);
-    expect(seen).toEqual(Array(5).fill(""));
+    const names = ["x", "game:move", "chat:voice", "room:restore", "made:up"];
+    for (const event of names) socket.receive(`["${event}",[[${filler}{}]],1]`);
+    expect(seen).toEqual(names.map((name) => `${name} too long`));
     expect(parse).not.toHaveBeenCalled();
     // The largest that are allowed do get read.
     socket.receive(encodeMessage("chat:voice", [{ audio: new Uint8Array(MAX_VOICE_BYTES), mime: "audio/webm;codecs=opus", ms: 30_000 }], 1));
     socket.receive(encodeMessage("room:restore", ["x".repeat(1_999_000)] as never, 2));
     expect(seen.slice(5)).toEqual(["chat:voice", "room:restore"]);
+  });
+
+  it("a message refused by its name is answered without being read, and one refused for what is in it is answered too", () => {
+    const { socket, got, closed } = raw();
+    const parse = vi.spyOn(JSON, "parse");
+    const no = (why: string, end = false) => ({ answer: { ok: false, why }, end });
+    socket.screen({ unread: (event) => (event === "chat:send" ? no("fast") : null), read: (_event, args) => (args.length > 1 ? no("contents", true) : null) });
+    socket.receive('["chat:send",[{"text":"hi"}],7]');
+    socket.receive('["chat:send",[[1,5]]]'); // wants no answer
+    expect(parse).not.toHaveBeenCalled();
+    expect(got.slice(1)).toEqual(['[7,{"ok":false,"why":"fast"}]']);
+    socket.receive('["rooms:list",[1,2],8]');
+    expect(got.slice(2)).toEqual(['[8,{"ok":false,"why":"contents"}]']);
+    expect(closed).toEqual([CLOSED_BY_SERVER]);
   });
 
   it("a handler that fails is reported, and the connection goes on", () => {

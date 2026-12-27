@@ -1,0 +1,119 @@
+/** The admin page's Live: how many are here now, and every open room with its players. */
+import type { ReactNode } from "react";
+import type { LiveAnswer, LivePlayer, LiveRoom } from "../../../server/src/adminApi.js";
+import { formatMoney } from "../game/format.js";
+import { Icon, type IconName } from "./Icon.js";
+
+/** "3 min", "2 h 5 min"; under a minute "just now". */
+export function lasted(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 1) return "just now";
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+const OUT = { bankrupt: "went bankrupt", left: "left the game", disconnected: "lost the connection", idle: "didn’t play in time", kicked: "voted out" } as const;
+
+/** What a player is and does, in a few words: "Host, away, in jail". */
+export function playerWords({ bot, host, here, playing }: LivePlayer): string {
+  const role = bot ? "Bot" : host ? "Host" : "Player";
+  if (playing?.out) return `${role}, ${OUT[playing.out]}${here ? ", still watching" : ""}`;
+  return [role, !bot && (here ? "connected" : "away"), playing?.won && "won the game", playing?.turn && "their turn", playing?.inJail && "in jail"].filter(Boolean).join(", ");
+}
+
+/** What the four numbers at the top count. */
+export function countsOf({ rooms }: LiveAnswer) {
+  return {
+    games: rooms.filter(({ game }) => game && !game.finished).length,
+    waiting: rooms.filter(({ game }) => !game).length,
+    people: rooms.flatMap(({ players }) => players).filter(({ here }) => here).length,
+  };
+}
+
+const many = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
+
+export function LivePage({ live }: { live: LiveAnswer }) {
+  const { games, waiting, people } = countsOf(live);
+  const { rooms, connections, maxRooms, now } = live;
+  return (
+    <>
+      <div className="admin__numbers">
+        <Number icon="live" name="Games now" value={games} note="Being played right now" />
+        <Number icon="people" name="People in rooms" value={people} note={`${many(connections, "page")} connected in all`} />
+        <Number icon="clock" name="Rooms waiting" value={waiting} note="Not started yet" />
+        <Number icon="rooms" name="Open rooms" value={rooms.length} note={`Room for ${maxRooms}`} />
+      </div>
+      {rooms.length === 0 ? (
+        <p className="admin__card admin__none">No rooms are open right now. This page looks again every few seconds.</p>
+      ) : (
+        <div className="admin__rooms">
+          {rooms.map((room) => (
+            <RoomCard key={room.code} room={room} now={now} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Number({ icon, name, value, note }: { icon: IconName; name: string; value: number; note: string }) {
+  return (
+    <section className="admin__card admin__number">
+      <h2>{name}</h2>
+      <span className="admin__disc">
+        <Icon name={icon} />
+      </span>
+      <strong>{value}</strong>
+      <p>{note}</p>
+    </section>
+  );
+}
+
+function RoomCard({ room, now }: { room: LiveRoom; now: number }) {
+  const { code, visibility, maxPlayers, openedAt, game, players } = room;
+  const since = game ? game.beganAt : openedAt;
+  const stage = !game ? "Waiting" : game.finished ? "Finished" : "Playing";
+  return (
+    <section className="admin__card admin__room" aria-label={`Room ${code}`}>
+      <h2>
+        {code}
+        <Tag on={stage === "Playing"}>{game ? `${stage}, round ${game.round}` : stage}</Tag>
+        <Tag>{visibility === "public" ? "Public" : "Private"}</Tag>
+        {/* Not known for a game that a browser brought back after a restart, or a room from before this was saved. */}
+        <Tag>{since === null ? "Start not known" : game ? `Began ${ago(now - since)}` : `Opened ${ago(now - since)}`}</Tag>
+      </h2>
+      {!game && <p>{`${players.length} of ${maxPlayers} seats taken`}</p>}
+      <table>
+        <thead>
+          <tr>
+            <th>Player</th>
+            {game && <th>Money</th>}
+            {game && <th>Worth</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {players.map((player) => (
+            <tr key={player.id} className={player.playing?.out ? "admin__out" : undefined}>
+              <td>
+                <div className="admin__player">
+                  <i style={{ background: player.color }} aria-hidden>
+                    {[...player.name][0]}
+                  </i>
+                  <div>
+                    <strong>{player.name}</strong>
+                    <small>{playerWords(player)}</small>
+                  </div>
+                </div>
+              </td>
+              {player.playing && <td>{player.playing.out ? "" : formatMoney(player.playing.money)}</td>}
+              {player.playing && <td className="admin__worth">{player.playing.out ? "" : formatMoney(player.playing.worth)}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+const ago = (ms: number) => (lasted(ms) === "just now" ? "just now" : `${lasted(ms)} ago`);
+
+const Tag = ({ on = false, children }: { on?: boolean; children: ReactNode }) => <span className={on ? "admin__tag admin__tag--on" : "admin__tag"}>{children}</span>;
