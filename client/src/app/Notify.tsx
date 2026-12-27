@@ -63,7 +63,7 @@ export function NotifyBellView({ className = "", ...view }: NotifyView & { class
 export function NotifyAbout({ state, busy, problem, onTurnOn, onTurnOff, onInstall }: NotifyView & { onInstall: () => void }) {
   return (
     <div className="notify-about">
-      <p>In another app while you wait? Your phone can call you back:</p>
+      <p>In another app while you wait? The game can call you back:</p>
       <ul>
         <li>when the host starts the game</li>
         <li>when it’s your turn</li>
@@ -140,7 +140,7 @@ export function NotifyHintView({ state, busy, problem, onTurnOn }: NotifyView) {
   return (
     <p className="notify-hint">
       {state === "on" ? (
-        "Your phone calls you back next time."
+        "The game calls you back next time."
       ) : problem ? (
         FAILED
       ) : (
