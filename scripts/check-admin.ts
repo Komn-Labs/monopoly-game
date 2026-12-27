@@ -143,7 +143,7 @@ export async function adminPages({ debugPort, site, scratch, problem, log, playM
   // ---- Every page of the menu, and that game, at each size ----
   const goTo = (path: string) => admin.evaluate(`(() => { history.pushState(null, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate")); })()`);
   const pages = await admin.evaluate<Array<{ name: string; path: string }>>(`[...document.querySelectorAll(".admin__menu a")].map((a) => ({ name: a.querySelector("span").textContent, path: new URL(a.href).pathname }))`);
-  if (pages.length < 7) problem(`The admin page's menu has only ${pages.map(({ name }) => name).join(", ")}`);
+  if (pages.length < 8) problem(`The admin page's menu has only ${pages.map(({ name }) => name).join(", ")}`);
   for (const { name, path } of [...pages, { name: `Room ${code}`, path: `/admin/live/${code}` }]) {
     const wrong = (what: string) => problem(`The admin page's ${name} ${what}`);
     await admin.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });

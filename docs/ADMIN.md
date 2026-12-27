@@ -241,11 +241,12 @@ and Board. Today is compared with yesterday up to the same hour.
 The [design](https://claude.ai/artifact/BKLnHTiHZtih6QSyWaoVQj) shows every page. Its numbers are made up, except on
 Board: those are counted from 180 whole games our bots played on the real engine.
 
-Built so far: 1 to 4 (14.6), 5 and 7 (14.7), 10 (14.8), and one game opened from Live (14.9). A page has an address of its own (`/admin/visitors`; `client/src/admin/pages.ts`
+Built so far: 1 to 4 (14.6), 5 and 7 (14.7), 6 (14.10), 10 (14.8), and one game opened from Live (14.9). A page has an address of its own (`/admin/visitors`; `client/src/admin/pages.ts`
 lists them). Today isn't over, so its visits are compared until the last full hour, its place in a chart is
 drawn with dots, and Countries shows no change for it. A change is only shown when the whole period before
 was counted. The open rooms are asked for every 5 s on Live, every 15 s on Overview and once a minute elsewhere.
-What stands out are the fixed rules of `findings.ts`, each with the fewest visits or games it needs; a win is
+Board takes the latest 1,000 games of the past year, also those everyone left before the end; a round's money is shown while at least 10 games came so far.
+Its dice are called unfair only past what fair dice reach once in a hundred times (Pearson's test), and not judged under 180 throws. What stands out are the fixed rules of `findings.ts`, each with the fewest visits or games it needs; a win is
 called unfair only when it is over a quarter from a fair share and further than chance goes about once in twenty times.
 A game has stopped when nothing has happened in it for 2 minutes: the server takes out a player who does nothing after 90 s, so something is wrong
 with the server itself. An opened game shows the last 60 events; after a restart of the server they are there again, without their times. Reports are those since yesterday 00:00 UTC, so that whoever looks in the
@@ -319,7 +320,7 @@ All need the key, all JSON. All `GET`, except making and removing a link.
 | `/admin/api/live` | connections, rooms, seats and a summary of each game; today's limits and how much of them is used | the game server's memory |
 | `/admin/api/live/<code>` | one room: its game's state (without what its dice come from) and the last 60 events; `room: null` when it has closed | the game server's memory |
 | `/admin/api/visits?days=30` | per day: visitors, by device, first page, website or app, and step | D1 |
-| `/admin/api/board?players=4` | sums for each tile, the dice, money by round | D1 |
+| `/admin/api/board?days=366` | sums for each tile, the dice, money by round, of the latest 1,000 games of those days that were counted; narrowed as the games are | D1 |
 | `/admin/api/returning?days=30` | per day: new and returning; per week and per link: day 1, 7 and 30; the share who said yes | D1 |
 | `/admin/api/links?days=30` | per link: visits by step. `POST` makes a link, `DELETE` removes one | D1 |
 | `/admin/api/countries?days=30` | per country: daily visits, players, games | D1 |

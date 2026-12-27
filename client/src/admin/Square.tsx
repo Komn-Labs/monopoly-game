@@ -6,20 +6,25 @@ import { tilePlacement } from "../board/layout.js";
 export interface Cell {
   /** The strip on the side of the board's middle. */
   strip?: string;
+  /** The tile's own colour. */
+  back?: string;
+  /** It is the one looked at. */
+  chosen?: boolean;
   /** Said under the tile's name when it is pointed at. */
   says: string[];
   inside?: ReactNode;
 }
 
-/** `says`: what the picture is, for a reader who can't see it. What it shows must also stand in a table. */
-export const Square = ({ says, cell, children }: { says: string; cell: (index: number) => Cell; children: ReactNode }) => (
+/** `says`: what the picture is, for a reader who can't see it. What it shows must also stand in a table.
+ *  `onPick`: a tile was pressed; a tile is too small to be the only way to pick one, so the page has a list as well. */
+export const Square = ({ says, cell, onPick, children }: { says: string; cell: (index: number) => Cell; onPick?: (index: number) => void; children: ReactNode }) => (
   <div className="admin__board">
     <div role="img" aria-label={says}>
       {BOARD.map(({ index, name }) => {
         const { row, col, side } = tilePlacement(index);
-        const { strip, says, inside } = cell(index);
+        const { strip, back, chosen, says, inside } = cell(index);
         return (
-          <i key={index} className={`admin__tile admin__tile--${side}`} style={{ gridArea: `${row} / ${col}` }} data-tip={[name, ...says].join("\n")}>
+          <i key={index} className={`admin__tile admin__tile--${side}${chosen ? " admin__tile--chosen" : ""}`} style={{ gridArea: `${row} / ${col}`, background: back }} onClick={onPick && (() => onPick(index))} data-tip={[name, ...says].join("\n")}>
             {strip && <s style={{ background: strip }} />}
             {inside}
           </i>

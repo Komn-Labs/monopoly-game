@@ -870,6 +870,9 @@
   font-weight: 500;
 }
 .admin__scroll tr > :first-child {
+  position: sticky;
+  left: 0;
+  background: var(--admin-card);
   padding-left: 0;
   text-align: left;
 }
@@ -930,6 +933,18 @@
 }
 /* ---------- One game, opened ---------- */
 
+.admin__card > .admin__narrow {
+  margin: 14px 0 0;
+}
+.admin__dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--admin-line);
+  vertical-align: -1px;
+}
 .admin__board {
   position: relative;
   width: 100%;
@@ -953,6 +968,10 @@
   font-style: normal;
 }
 .admin__tile:hover {
+  outline: 2px solid var(--admin-ink);
+  z-index: 1;
+}
+.admin__tile--chosen {
   outline: 2px solid var(--admin-ink);
   z-index: 1;
 }

@@ -19,7 +19,7 @@ import { DatabaseSync } from "node:sqlite";
 import { gzipSync } from "node:zlib";
 import { Connection } from "../client/src/connection.js";
 import { WRONG_CODES } from "../server/src/addresses.js";
-import type { CountriesAnswer, GamesAnswer, LiveAnswer, OneRoomAnswer, ServerAnswer, VisitsAnswer } from "../server/src/adminApi.js";
+import type { CountriesAnswer, GamesAnswer, LiveAnswer, OneRoomAnswer, BoardAnswer, ServerAnswer, VisitsAnswer } from "../server/src/adminApi.js";
 import { MAX_VOICE_BYTES, OLD_VERSION, SOCKET_PATH, WELCOME, type ChatMessage, type GameStart, type Move } from "../shared/src/index.js";
 import { buildGame, forgetSaved, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { gameVersion } from "./gameVersion.js";
@@ -272,6 +272,9 @@ async function main(): Promise<void> {
   check("which is not shown without the key", (await ask("games?days=7")).status === 401 && (await ask("countries?days=7")).status === 401);
   const played = (await (await ask("countries?days=7", ADMIN_KEY)).json()) as CountriesAnswer;
   check("with its players' country", JSON.stringify(played.now) === JSON.stringify({ players: { LK: 2 }, games: { LK: 1 } }), played);
+  const board = await ask("board?days=366", ADMIN_KEY);
+  const sums = (await board.json()) as BoardAnswer;
+  check("the board's sums come from Cloudflare's own database", board.status === 200 && sums.tiles.length === 40 && sums.dice.length === 11 && sums.games === 1, sums);
   const held = (await (await ask("server?days=7", ADMIN_KEY)).json()) as ServerAnswer;
   check("the server's day: two people at once, and the game of this version", held.now.people === 2 && held.now.saved > 0 && JSON.stringify(held.versions.map((one) => [one.version, one.games, one.won])) === JSON.stringify([[version, 1, 1]]), held);
   const { saved, counted, maxRooms } = (await (await askLive(ADMIN_KEY)).json()) as LiveAnswer;

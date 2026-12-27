@@ -18,11 +18,8 @@ import {
   type PlayerId,
   type RemovalReason,
 } from "@game/shared";
+import { TILE_NUMBERS, type TileNumber } from "../adminApi.js";
 import { roundBegins } from "../rooms.js";
-
-/** The numbers of a tile, in this order. */
-export const TILE_NUMBERS = ["landed", "offered", "bought", "auctioned", "sold", "bids", "rent", "visits", "built", "mortgaged", "knockedOut", "spent"] as const;
-export type TileNumber = (typeof TILE_NUMBERS)[number];
 
 export interface Happened {
   rounds: number;

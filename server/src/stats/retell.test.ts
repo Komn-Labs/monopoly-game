@@ -1,8 +1,9 @@
 /** A game told again from its moves must say what the engine said while it was played. */
 import { describe, expect, it } from "vitest";
 import { BOARD, ownsWholeGroup, type GameEvent } from "@game/shared";
+import { TILE_NUMBERS, type TileNumber } from "../adminApi.js";
 import { botGame } from "../testing/botPlay.js";
-import { MOVES_AT_ONCE, ROUNDS_KEPT, TILE_NUMBERS, retell, type Happened, type TileNumber } from "./retell.js";
+import { MOVES_AT_ONCE, ROUNDS_KEPT, retell, type Happened } from "./retell.js";
 
 function told({ start, moves }: Pick<ReturnType<typeof botGame>, "start" | "moves">): { happened: Happened; pauses: number } {
   const telling = retell(start, moves);
