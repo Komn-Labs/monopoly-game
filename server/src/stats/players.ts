@@ -9,6 +9,7 @@
 import { createHash } from "node:crypto";
 import { countedFor } from "../addresses.js";
 import type { Statement } from "./stats.js";
+import type { Visit } from "./visits.js";
 
 /** The days after the first on which it is looked at whether they play again. */
 export const AGAIN_AFTER = [1, 7, 30] as const;
@@ -31,7 +32,8 @@ const COUNT = `INSERT INTO day_counts
   SELECT ?, 'players', CASE WHEN EXISTS (SELECT 1 FROM players WHERE id = ?) THEN 'back' ELSE 'new' END, 1
   WHERE NOT EXISTS (SELECT 1 FROM players WHERE id = ? AND last_day >= ?)
   ON CONFLICT DO UPDATE SET count = count + 1`;
-const WRITE = `INSERT INTO players (id, first_day, last_day, link) VALUES (?, ?, ?, coalesce((SELECT code FROM links WHERE code = ? AND removed = 0), ''))
+/** The post is the one their visit of that day is counted for (visits.ts), written before this in the same batch. Of the visit nothing else is kept. */
+const WRITE = `INSERT INTO players (id, first_day, last_day, link) VALUES (?, ?, ?, coalesce((SELECT link FROM visits_today WHERE day = ? AND visitor = ?), ''))
   ON CONFLICT DO UPDATE SET last_day = excluded.last_day,
     ${AGAIN_AFTER.map((days) => `day${days} = day${days} OR julianday(excluded.last_day) - julianday(first_day) = ${days}`).join(", ")}
   WHERE excluded.last_day > last_day`;
@@ -44,7 +46,7 @@ export class Players {
   /** Whoever is counted today already. */
   private readonly known = new Set<string>();
   private readonly from = new Map<string, number>();
-  private readonly toWrite = new Map<string, { day: string; link: string }>();
+  private readonly toWrite = new Map<string, { day: string; visit: Visit | undefined }>();
   /** Who is to be deleted, and who waits to hear that it is done. */
   private readonly toForget = new Map<string, Array<() => void>>();
 
@@ -52,8 +54,8 @@ export class Players {
     return this.toWrite.size + this.toForget.size > 0;
   }
 
-  /** This player is in a game. `source`: where from, scrambled; `link`: the code of the post they came by today, or empty. */
-  counted(day: string, source: string, number: unknown, link: string): void {
+  /** This player is in a game. `source`: where from, scrambled; `visit`: their visit today, to know the post they came by. */
+  counted(day: string, source: string, number: unknown, visit: Visit | undefined): void {
     const id = idOf(number);
     if (day !== this.day) {
       this.day = day;
@@ -65,7 +67,7 @@ export class Players {
     if (counted.some(({ name, times }) => (this.from.get(name) ?? 0) >= MAX_PLAYERS_AN_ADDRESS * times)) return;
     for (const { name } of counted) this.from.set(name, (this.from.get(name) ?? 0) + 1);
     this.known.add(id);
-    this.toWrite.set(id, { day, link });
+    this.toWrite.set(id, { day, visit });
   }
 
   /** Done once the database has nothing of this number; never, if it can't be asked. */
@@ -78,22 +80,26 @@ export class Players {
     return new Promise((done) => void this.toForget.set(id, [...(asked ?? []), done]));
   }
 
-  /** What is to be written. `written` tells those who wait, `failed` puts it back: writing it twice does no harm. */
-  take(): { statements: Statement[]; written: () => void; failed: () => void } {
-    const players = [...this.toWrite].slice(0, MAX_PLAYERS_IN_BATCH);
+  /** Who is to be deleted, after the players `take` gives. `written` tells those who wait. */
+  forgetting(): { statements: Statement[]; written: () => void } {
     const gone = [...this.toForget].slice(0, MAX_PLAYERS_IN_BATCH);
-    for (const [id] of players) this.toWrite.delete(id);
     return {
-      statements: [
-        ...players.flatMap(([id, { day, link }]): Statement[] => [[COUNT, day, id, id, day], [WRITE, id, day, day, link]]),
-        ...gone.map(([id]): Statement => ["DELETE FROM players WHERE id = ?", id]),
-      ],
+      statements: gone.map(([id]): Statement => ["DELETE FROM players WHERE id = ?", id]),
       written: () => {
         for (const [id] of gone) {
           for (const done of this.toForget.get(id) ?? []) done();
           this.toForget.delete(id);
         }
       },
+    };
+  }
+
+  /** The players to be written. `failed` puts them back: writing them twice does no harm. */
+  take(): { statements: Statement[]; failed: () => void } {
+    const players = [...this.toWrite].slice(0, MAX_PLAYERS_IN_BATCH);
+    for (const [id] of players) this.toWrite.delete(id);
+    return {
+      statements: players.flatMap(([id, { day, visit }]): Statement[] => [[COUNT, day, id, id, day], [WRITE, id, day, day, visit?.row?.day ?? "", visit?.row?.mark ?? ""]]),
       failed: () => {
         for (const [id, player] of players) if (!this.toForget.has(id)) this.toWrite.set(id, player);
       },

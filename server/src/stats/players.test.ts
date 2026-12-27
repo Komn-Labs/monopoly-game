@@ -7,7 +7,7 @@ import { history } from "./history.js";
 import { changeLinks } from "./links.js";
 import { KEPT_DAYS, MAX_PLAYERS, MAX_PLAYERS_AN_ADDRESS, MAX_PLAYERS_IN_BATCH } from "./players.js";
 import { mondayOf } from "./returningHistory.js";
-import { HURRY_MS, Stats } from "./stats.js";
+import { HURRY_MS, MAX_HURRIED_A_DAY, MAX_STATS_ROWS_A_DAY, Stats, WRITE_EVERY_MS } from "./stats.js";
 
 const at = (time: string) => vi.setSystemTime(Date.parse(time.includes("T") ? time : `${time}T12:00:00Z`));
 /** The random number a browser keeps. */
@@ -29,8 +29,10 @@ afterEach(() => {
 });
 
 let places = 0;
-const play = async (who: string, { link = "", source = sourceOf(`198.51.100.${(++places % 250) + 1}`) } = {}) => {
-  stats.player(source, who, link);
+/** Someone who opened the page at an address, by a link for a post or not. */
+const open = (address: string, link?: string) => stats.visit(sourceOf(address), "LK", { address, agent: "A browser", device: "phone", page: "home", link });
+const play = async (who: string, { link = "", address = `198.51.100.${(++places % 250) + 1}` } = {}) => {
+  stats.player(sourceOf(address), who, open(address, link));
   await stats.flush();
 };
 const rows = () => database.sqlite.prepare("SELECT first_day, last_day, link, day1, day7, day30 FROM players ORDER BY first_day, last_day").all().map((row) => ({ ...row }));
@@ -78,7 +80,7 @@ describe("a player who agreed", () => {
   it("counts for the day they played, though it is written on the next", async () => {
     await stats.flush();
     at("2026-12-01T23:59:59Z");
-    stats.player("a", ANN, "");
+    stats.player("a", ANN);
     at("2026-12-02T00:00:30Z");
     await stats.flush();
     expect(rows()).toMatchObject([{ first_day: "2026-12-01" }]);
@@ -99,10 +101,24 @@ describe("a player who agreed", () => {
     expect(rows().at(-1)).toMatchObject({ first_day: "2026-12-03", link: "" });
   });
 
+  it("came by the same post as their visit of that day: the first of the owner's, whatever the address says later, or after a restart", async () => {
+    await stats.flush();
+    for (const name of ["A", "B"]) await changeLinks(database, "POST", null, async () => JSON.stringify({ place: "facebook", name }), Date.now());
+    const [home, work] = ["203.0.113.7", "203.0.113.8"];
+    for (const address of [home, work]) open(address, "fb-a-01");
+    await stats.flush();
+    open(home, "made-up");
+    await stats.flush();
+    await play(ANN, { address: home, link: "fb-b-01" });
+    stats = new Stats(database);
+    await play(BEN, { address: work });
+    expect(rows().map(({ link }) => link)).toEqual(["fb-a-01", "fb-a-01"]);
+  });
+
   it("is in the database only by a hash of their number, and nothing that isn't such a number is", async () => {
     await play(ANN);
     expect(JSON.stringify(database.sqlite.prepare("SELECT * FROM players").all())).not.toContain(ANN);
-    for (const wrong of ["", "1", `${ANN}0`, ANN.replace("1", "g"), "A".repeat(32), null, 5, {}, "' OR 1=1"]) stats.player("a", wrong, "");
+    for (const wrong of ["", "1", `${ANN}0`, ANN.replace("1", "g"), "A".repeat(32), null, 5, {}, "' OR 1=1"]) stats.player("a", wrong);
     await stats.flush();
     expect(rows()).toHaveLength(1);
   });
@@ -129,12 +145,12 @@ describe("a player who agreed", () => {
   });
 
   it("is one of a limited number a day, and from one address", async () => {
-    for (let n = 1; n <= MAX_PLAYERS_AN_ADDRESS + 5; n++) stats.player("one", number(n), "");
-    for (let n = 1; n <= MAX_PLAYERS + 5; n++) stats.player(`other ${n}`, number(10_000 + n), "");
+    for (let n = 1; n <= MAX_PLAYERS_AN_ADDRESS + 5; n++) stats.player("one", number(n));
+    for (let n = 1; n <= MAX_PLAYERS + 5; n++) stats.player(`other ${n}`, number(10_000 + n));
     for (let batch = 0; batch <= MAX_PLAYERS / MAX_PLAYERS_IN_BATCH; batch++) await stats.flush();
     expect(rows()).toHaveLength(MAX_PLAYERS);
     at("2026-12-02");
-    for (let n = 1; n <= MAX_PLAYERS_AN_ADDRESS + 5; n++) stats.player("one", number(n), "");
+    for (let n = 1; n <= MAX_PLAYERS_AN_ADDRESS + 5; n++) stats.player("one", number(n));
     await stats.flush();
     expect(counted("2026-12-02")).toEqual({ "players/back": MAX_PLAYERS_AN_ADDRESS });
   });
@@ -154,15 +170,15 @@ describe("a player who changed their mind", () => {
 
   it("is never written if that hadn't happened yet, not even when the write before failed", async () => {
     await stats.flush();
-    stats.player("a", ANN, "");
+    stats.player("a", ANN);
     void stats.forgetPlayer(ANN);
-    stats.player("a", ANN, "");
+    stats.player("a", ANN);
     await stats.flush();
     // Also not after a restart of the server, which doesn't know whom it counted.
     stats = new Stats(database);
     await stats.flush();
     void stats.forgetPlayer(ANN);
-    stats.player("a", ANN, "");
+    stats.player("a", ANN);
     await stats.flush();
     expect([rows(), counted("2026-12-01")]).toEqual([[], {}]);
 
@@ -170,7 +186,7 @@ describe("a player who changed their mind", () => {
       void stats.forgetPlayer(BEN);
       throw new Error("down");
     });
-    stats.player("a", BEN, "");
+    stats.player("a", BEN);
     await stats.flush();
     await stats.flush();
     expect([rows(), counted("2026-12-01")]).toEqual([[], {}]);
@@ -185,6 +201,48 @@ describe("a player who changed their mind", () => {
     expect([done, rows().length]).toEqual([false, 1]);
     await stats.flush();
     await gone;
+    expect(rows()).toEqual([]);
+  });
+
+  it("is deleted on a day whose rows are used up, too, when nothing else is written", async () => {
+    await play(ANN);
+    database.sqlite.exec(`UPDATE day_counts SET count = ${MAX_STATS_ROWS_A_DAY} WHERE what = 'rows'`);
+    stats = new Stats(database);
+    stats.player("a", BEN);
+    const gone = stats.forgetPlayer(ANN);
+    await stats.flush();
+    await expect(Promise.race([gone.then(() => "gone"), Promise.resolve().then(() => vi.advanceTimersByTimeAsync(1000)).then(() => "still there")])).resolves.toBe("gone");
+    expect([rows(), stats.check()]).toEqual([[], "full"]);
+    // Ben isn't lost: he waits for the next day.
+    at("2026-12-02");
+    await stats.flush();
+    expect(rows()).toMatchObject([{ first_day: "2026-12-01" }]);
+  });
+
+  it("or a program that makes up numbers can hurry the server only so often a day", async () => {
+    await stats.flush();
+    const write = vi.spyOn(database, "write");
+    // One every ten seconds, as the limits allow, for two hours.
+    const flood = async () => {
+      for (let n = 0; n < 720; n++) {
+        void stats.forgetPlayer(number(1_000_000 + n));
+        await vi.advanceTimersByTimeAsync(10_000);
+      }
+    };
+    await flood();
+    const most = MAX_HURRIED_A_DAY + (2 * 3_600_000) / WRITE_EVERY_MS;
+    expect(write.mock.calls.length).toBeLessThanOrEqual(most);
+    // Whoever asks then is deleted with the next write.
+    await play(ANN);
+    let done = false;
+    void stats.forgetPlayer(ANN).then(() => (done = true));
+    await vi.advanceTimersByTimeAsync(WRITE_EVERY_MS + 1000);
+    expect([done, rows()]).toEqual([true, []]);
+    // The next day it is soon again.
+    at("2026-12-02");
+    await play(BEN);
+    void stats.forgetPlayer(BEN);
+    await vi.advanceTimersByTimeAsync(HURRY_MS + 1000);
     expect(rows()).toEqual([]);
   });
 

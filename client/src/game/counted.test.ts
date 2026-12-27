@@ -104,13 +104,17 @@ describe("the question", () => {
 
   it("closed without an answer keeps nothing, isn't asked again on this visit, and is on the next", async () => {
     const kept = store();
-    const { asked, shown } = question(kept);
+    const { asked, shown, counted } = question(kept);
     const going = asked.ask();
     asked.answer(null);
     await going;
     await asked.ask();
     expect(shown).toEqual([true, false]);
     expect(kept.items.size).toBe(0);
+    // Nor when the page that asked was left for a room, and is there again.
+    const again: boolean[] = [];
+    await new CountedQuestion(counted, (open) => void again.push(open)).ask();
+    expect(again).toEqual([]);
     const next = question(kept);
     void next.asked.ask();
     expect(next.shown).toEqual([true]);

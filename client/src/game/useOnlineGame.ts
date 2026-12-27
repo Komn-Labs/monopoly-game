@@ -186,6 +186,8 @@ export function useOnlineGame(): OnlineGame {
   /** The moves arrived out of order: only a reload (which replays the game from the server) puts it right. */
   const [outOfStep, setOutOfStep] = useState(false);
   const [gameNumber, setGameNumber] = useState(0);
+  /** How often the server gave this tab a seat: again after each lost connection. */
+  const [seatings, setSeatings] = useState(0);
   const [looking, setLooking] = useState<Record<PlayerId, number>>({});
   const [clock, setClock] = useState<Connections["clock"]>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -257,10 +259,11 @@ export function useOnlineGame(): OnlineGame {
   }, []);
 
   // In a game: whoever agreed to it is counted (counted.ts). Also after a reload, as the day may be another.
-  const inGame = connected && me !== null && truth !== null;
+  // Only once the server has given the seat: before that it wouldn't know who is in a game.
+  const inGame = me !== null && truth !== null;
   useEffect(() => {
     if (inGame) countedTeller.inGame();
-  }, [inGame, gameNumber]);
+  }, [inGame, gameNumber, seatings]);
 
   // The page is shown again: say what happened. (The connection is woken by socket.ts.)
   useEffect(() => {
@@ -402,6 +405,7 @@ export function useOnlineGame(): OnlineGame {
       keep((session) => session);
       setRoom(seated.room);
       setMe(seated.seatId);
+      setSeatings((n) => n + 1);
       liveCall.seated(seated.seatId);
       setComingBack(false);
       setError(null);

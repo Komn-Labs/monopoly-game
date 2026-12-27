@@ -209,7 +209,7 @@ there that long. We use it only for repairs, and the privacy policy says so.
 | --- | --- |
 | `id` | a hash of the random number in the player's browser; the number itself is not stored here |
 | `first_day`, `last_day` | the first and the latest day (UTC) they played online |
-| `link` | the code of the post they came by on the first day, or empty |
+| `link` | the code of the post their visit of the first day is counted for, or empty |
 | `day1`, `day7`, `day30` | whether they played on exactly that day after the first |
 
 It is joined to nothing: not to visits, games, names or countries. The day's new and returning
@@ -227,8 +227,9 @@ again. The words: *"May we count you when you come back?
 We keep a random number in your browser to see how many players return. It has no name in it. You can play
 just the same if you say no. If you are under 16, say no or ask a parent first. You can
 change this at any time in the privacy policy."* **No, thanks** / **Yes, count me**. The privacy
-policy has the same choice: turning it off deletes the number at once and the row within about 15 seconds, or
-at the next connection if the server can't be reached now.
+policy has the same choice: turning it off deletes the number at once and the row within about 15 seconds (2 minutes
+after 100 of them in a day), or at the next connection if the server can't be reached now. It works on a day whose rows for stats are
+used up, too.
 
 After 13 months the number and its row are deleted, and the player is asked again.
 

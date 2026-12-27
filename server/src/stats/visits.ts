@@ -66,9 +66,9 @@ export class Visit {
     this.early = undefined;
   }
 
-  /** The code of the post they came by today, as far as is known; empty: none. */
-  get link(): string {
-    return this.visitor?.link ?? "";
+  /** Which row of `visits_today` is theirs, if they are counted. */
+  get row(): { day: string; mark: string } | undefined {
+    return this.visitor;
   }
 
   /** Took a seat in a room. */

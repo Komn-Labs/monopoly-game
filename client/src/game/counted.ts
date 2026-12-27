@@ -22,6 +22,9 @@ const YES = /^([0-9a-f]{32}) (\d+)$/;
 const randomNumber = (): string => [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
 export class Counted {
+  /** Asked on this visit already, in whichever page of it. */
+  asked = false;
+
   constructor(
     private readonly store: SessionStorage | null,
     private readonly newNumber: () => string = randomNumber,
@@ -90,7 +93,6 @@ export class Counted {
 
 /** Asks at most once a visit, and never someone who has answered. `show` opens and closes the window. */
 export class CountedQuestion {
-  private asked = false;
   private waiting: Array<() => void> = [];
 
   constructor(
@@ -100,8 +102,8 @@ export class CountedQuestion {
 
   /** Done once they answered, or at once if there is nothing to ask. */
   ask = (): Promise<void> => {
-    if (!this.counted.canKeep || this.counted.answer !== null || (this.asked && this.waiting.length === 0)) return Promise.resolve();
-    this.asked = true;
+    if (!this.counted.canKeep || this.counted.answer !== null || (this.counted.asked && this.waiting.length === 0)) return Promise.resolve();
+    this.counted.asked = true;
     this.show(true);
     return new Promise((answered) => this.waiting.push(answered));
   };
