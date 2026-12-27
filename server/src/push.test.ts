@@ -68,10 +68,11 @@ describe("a browser's address", () => {
   const good = { endpoint: "https://fcm.googleapis.com/fcm/send/abc:123", p256dh: EXAMPLE.theirs[0], auth: EXAMPLE.auth };
   it("is one of a known push service", () => {
     expect(checkAddress(good)).toEqual(good);
-    for (const host of ["web.push.apple.com", "updates.push.services.mozilla.com", "wns2-am3p.notify.windows.com"]) expect(checkAddress({ ...good, endpoint: `https://${host}/x` })?.endpoint).toBe(`https://${host}/x`);
+    for (const host of ["jmt17.google.com", "web.push.apple.com", "updates.push.services.mozilla.com", "wns2-am3p.notify.windows.com"]) expect(checkAddress({ ...good, endpoint: `https://${host}/x` })?.endpoint).toBe(`https://${host}/x`);
   });
 
   it("is refused if the server would ask anything else: another site, this server's own network, or a host that only looks right", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
     for (const endpoint of [
       "https://example.com/x",
       "http://fcm.googleapis.com/x",
@@ -85,6 +86,9 @@ describe("a browser's address", () => {
       "https://user:pass@fcm.googleapis.com/x",
       "https://fcm.googleapis.com:8443/x",
       "https://notfcm.googleapis.com/x",
+      "https://google.com/x",
+      "https://mail.google.com/x",
+      "https://jmt17.google.com.example.com/x",
       "file:///etc/passwd",
       "not an address",
       `https://fcm.googleapis.com/${"x".repeat(1_000)}`,
@@ -92,6 +96,10 @@ describe("a browser's address", () => {
       undefined,
     ])
       expect(checkAddress({ ...good, endpoint }), String(endpoint)).toBeNull();
+    // Which host it was is in the log, the address itself is not.
+    expect(warned).toHaveBeenCalledWith("An address for notifications was refused: mail.google.com is no push service we know");
+    expect(warned.mock.calls.flat().join()).not.toContain("/x");
+    warned.mockRestore();
   });
 
   it("is refused without the two keys a notice is encrypted with", () => {

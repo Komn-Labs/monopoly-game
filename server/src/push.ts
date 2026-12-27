@@ -21,8 +21,11 @@ export interface Pusher {
   send: SendPush;
 }
 
-/** The push services of the browsers there are: these hosts, or anything under them. */
-const SERVICES = ["fcm.googleapis.com", "push.apple.com", "push.services.mozilla.com", "notify.windows.com"];
+/**
+ * The push services of the browsers there are: these hosts, or anything under them. Google has two: Chromium gives the second to every
+ * build that isn't stable Chrome (its push_messaging_utils.cc): Chrome Beta, and Brave.
+ */
+const SERVICES = ["fcm.googleapis.com", "jmt17.google.com", "push.apple.com", "push.services.mozilla.com", "notify.windows.com"];
 const LONGEST_ENDPOINT = 1_000;
 const GIVE_UP_MS = 5_000;
 /** How long a signature is used; a service takes one of at most a day. */
@@ -63,7 +66,11 @@ export function checkAddress(value: unknown): PushAddress | null {
   if (typeof endpoint !== "string" || endpoint.length > LONGEST_ENDPOINT || !URL.canParse(endpoint)) return null;
   const { protocol, hostname, port, username, password, href } = new URL(endpoint);
   if (protocol !== "https:" || port !== "" || username !== "" || password !== "") return null;
-  if (!SERVICES.some((service) => hostname === service || hostname.endsWith(`.${service}`))) return null;
+  if (!SERVICES.some((service) => hostname === service || hostname.endsWith(`.${service}`))) {
+    // A browser may move to a new host: the log is where that shows.
+    console.warn(`An address for notifications was refused: ${hostname.slice(0, 100)} is no push service we know`);
+    return null;
+  }
   if (!isPoint(fromBase64(p256dh, POINT_BYTES)) || !fromBase64(auth, AUTH_BYTES)) return null;
   return { endpoint: href, p256dh: p256dh as string, auth: auth as string };
 }

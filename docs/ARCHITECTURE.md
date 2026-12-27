@@ -695,8 +695,9 @@ offers them a trade, 20 seconds are left on their turn clock. By Web Push, so al
   looking) and the browser's address. In the waiting room the seat of who can be called waits 3 minutes for a lost connection
   instead of 30 s (`CALLED_GRACE_MS`): phones soon cut off a page behind another app. Nothing of it is saved: after a restart the page gives its address again when it is back.
 - **Sending:** `server/src/push.ts` encrypts the notice for that browser (RFC 8291) and signs the request with the game's key pair
-  (VAPID, RFC 8292), with Web Crypto alone. An address is what a browser *says*, so only the four known push services are ever
-  asked, over https. A failure is logged without the address, and the game never waits for it. Its test holds the example of the RFC.
+  (VAPID, RFC 8292), with Web Crypto alone. An address is what a browser *says*, so only the push services of Google
+  (two hosts: Chrome's, and the one of Brave and Chrome Beta), Apple, Mozilla and Microsoft are ever asked, over https; the log names a
+  host that was refused. A failure is logged without the address, and the game never waits for it. Its test holds the example of the RFC.
 - **The page:** `client/src/app/notifications.ts` asks the browser's own question only at the press of our button (the bell in the
   waiting room, the game's menu, or under "While you were away"), and gives the address again at every seat. An iPhone does it
   only for the game on its home screen: there the button shows how to put it there (13.8). `Notify.tsx` is what players see.
