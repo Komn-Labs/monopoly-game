@@ -3,7 +3,7 @@ import type { GameState, PlayerId } from "@game/shared";
 import { formatMoney } from "./format.js";
 
 /** "$30 to Ann", or "$30 to Ann and $50 to the bank"; null when nothing is owed. */
-export function owedText(state: GameState, playerId: PlayerId): string | null {
+export function owedText(state: Pick<GameState, "players" | "debts">, playerId: PlayerId): string | null {
   const totals = new Map<string, number>();
   for (const debt of state.debts) {
     if (debt.from === playerId) totals.set(debt.to, (totals.get(debt.to) ?? 0) + debt.amount);

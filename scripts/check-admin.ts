@@ -2,8 +2,9 @@
  * The admin page beside a real game (14.8): `npm run check:browser -- --admin`. One tab plays an online
  * game with two bots, a second opens `/admin` with its key (docs/ADMIN.md). It checks that:
  *   - Live lists that game, with the same players and the same money as the game's own screen;
- *   - every page of the menu opens, on a computer, a tablet and two phones: nothing wider than the screen, nothing
- *     too small to tap, no number that isn't one, and no error in the console;
+ *   - Open shows that game's board with the same owners, and the same money;
+ *   - every page of the menu opens, and that game, on a computer, a tablet and two phones: nothing
+ *     wider than the screen, nothing too small to tap, no number that isn't one, and no error in the console;
  *   - the Server page's limits are the server's own (rooms.ts, saving.ts, stats/stats.ts);
  *   - a page that crashes in the middle of its game says so, and the Server page counts it.
  */
@@ -123,11 +124,27 @@ export async function adminPages({ debugPort, site, scratch, problem, log, playM
   if (await waitFor("the same money", same, 60_000).then(() => true, () => false)) log("  Live lists the game with its players and their money");
   else problem(`Live doesn't show the players and the money of the game: ${JSON.stringify(seen)}`);
 
-  // ---- Every page of the menu, at each size ----
+  // ---- Opened from there: the same owners on its board as on the game's own, and still the same money ----
+  await admin.evaluate(`document.querySelector(${JSON.stringify(`a[href="/admin/live/${code}"]`)}).click()`);
+  await waitFor("the game's board on the admin page", () => there(admin, ".admin__board"));
+  const sameBoard = async () => {
+    const [board, owners, money, { quiet, cards }] = [
+      await admin.evaluate<string[]>(`[...document.querySelectorAll(".admin__tile")].flatMap((tile) => { const [name, says = ""] = tile.dataset.tip.split("\\n"); const owner = / owns it/.exec(says); return owner && !says.startsWith("Nobody ") ? [name + ": " + says.slice(0, owner.index)] : []; })`),
+      await ann.evaluate<string[]>(`[...document.querySelectorAll(".tile[data-tile]")].flatMap((tile) => { const owned = /^(.*), owned by ([^,]*)/.exec(tile.title); return owned ? [owned[1] + ": " + owned[2]] : []; })`),
+      await admin.evaluate<string[]>(`[...document.querySelectorAll(".admin__room tbody tr")].map((row) => row.cells[1]?.textContent.trim() ?? "")`),
+      await ann.evaluate<Cards>(CARDS),
+    ];
+    seen = { "the admin page": { board, money }, "the game": { owners, cards } };
+    return quiet && owners.length > 0 && board.slice().sort().join() === owners.slice().sort().join() && money.length === cards.length && money.every((one, i) => one === "" || one === cards[i]!.money);
+  };
+  if (await waitFor("the same board", sameBoard, 30_000).then(() => true, () => false)) log(`  opened, its board shows the same ${(seen as any)["the game"].owners.length} tiles with their owners`);
+  else problem(`The opened game isn't the one on its own screen: ${JSON.stringify(seen)}`);
+
+  // ---- Every page of the menu, and that game, at each size ----
   const goTo = (path: string) => admin.evaluate(`(() => { history.pushState(null, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate")); })()`);
   const pages = await admin.evaluate<Array<{ name: string; path: string }>>(`[...document.querySelectorAll(".admin__menu a")].map((a) => ({ name: a.querySelector("span").textContent, path: new URL(a.href).pathname }))`);
   if (pages.length < 7) problem(`The admin page's menu has only ${pages.map(({ name }) => name).join(", ")}`);
-  for (const { name, path } of pages) {
+  for (const { name, path } of [...pages, { name: `Room ${code}`, path: `/admin/live/${code}` }]) {
     const wrong = (what: string) => problem(`The admin page's ${name} ${what}`);
     await admin.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
     await goTo(path);
@@ -153,7 +170,7 @@ export async function adminPages({ debugPort, site, scratch, problem, log, playM
       await admin.screenshot(`admin-${name}-${size.replace(" ", "-")}`);
     }
   }
-  log(`  ${pages.length} pages, each at ${1 + SIZES_LOOKED_AT.length} sizes`);
+  log(`  ${pages.length} pages and the game, each at ${1 + SIZES_LOOKED_AT.length} sizes`);
 
   // ---- The game's page crashes: the next time it draws a list, that fails ----
   annsErrors.errors = true;

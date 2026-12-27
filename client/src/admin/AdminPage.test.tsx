@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { LiveAnswer, LivePlayer } from "../../../server/src/adminApi.js";
 import { countryFlag, countryName } from "./countries.js";
-import { Login, Shell, type ShellProps } from "./AdminPage.js";
+import { Login, Shell } from "./AdminPage.js";
 import { LivePage, countsOf, lasted, playerWords } from "./LivePage.js";
+import type { Now } from "./live.js";
 import { PAGE_NAMES, pageOf, pathOf, type PageName } from "./pages.js";
 import { parseRoute } from "../route.js";
 
@@ -23,10 +24,10 @@ const LIVE: LiveAnswer = {
   rooms: [
     {
       code: "ABCD", visibility: "public", maxPlayers: 4, openedAt: NOW - 70 * MINUTE,
-      game: { beganAt: NOW - 65 * MINUTE, round: 12, finished: false },
+      game: { beganAt: NOW - 65 * MINUTE, round: 12, finished: false, movedAt: NOW - 20_000 },
       players: [person("Ana", { country: "LK", host: true, playing: playing({ turn: true }) }), person("Ben", { here: false, playing: playing({ out: "left", money: 77 }) }), person("Robo", { bot: true, country: null, here: false, playing: playing() })],
     },
-    { code: "EFGH", visibility: "public", maxPlayers: 2, openedAt: null, game: { beganAt: null, round: 30, finished: true }, players: [person("Dee", { playing: playing({ won: true }) })] },
+    { code: "EFGH", visibility: "public", maxPlayers: 2, openedAt: null, game: { beganAt: null, round: 30, finished: true, movedAt: null }, players: [person("Dee", { playing: playing({ won: true }) })] },
     { code: "KXBWQZ", visibility: "private", maxPlayers: 6, openedAt: NOW - 3 * MINUTE, game: null, players: [person("Wim", { host: true }), person("Xia", { here: false })] },
   ],
 };
@@ -63,6 +64,11 @@ describe("Live", () => {
     expect([countryFlag("DE"), countryFlag("??")]).toEqual(["🇩🇪", ""]);
   });
 
+  it("opens a game, but not a room that waits for one", () => {
+    const html = renderToStaticMarkup(<LivePage live={LIVE} />);
+    expect([...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(([, path]) => path)).toEqual(["/admin/live/ABCD", "/admin/live/EFGH"]);
+  });
+
   it("says so when no room is open", () => {
     expect(text(renderToStaticMarkup(<LivePage live={{ ...LIVE, rooms: [] }} />))).toContain("No rooms are open right now");
   });
@@ -91,35 +97,44 @@ describe("Live", () => {
 
 describe("the page round it", () => {
   const look = { dark: false, change: () => {} };
-  const frame = (live: ShellProps["live"], page: PageName = "live") =>
+  type Shown = Now<LiveAnswer>;
+  const frame = (now: Shown, page: PageName = "live", room: string | null = null) =>
     renderToStaticMarkup(
-      <Shell page={page} live={live} look={look} days={7} onDays={() => {}} onLogOut={() => {}}>
-        {live.live && <LivePage live={live.live} />}
+      <Shell page={page} room={room} games={1} now={now} look={look} days={7} onDays={() => {}} onLogOut={() => {}}>
+        {now.answer && <LivePage live={now.answer} />}
       </Shell>,
     );
-  const shell = (live: ShellProps["live"]) => text(frame(live));
+  const shell = (now: Shown) => text(frame(now));
 
   it("keeps the last numbers when the server is out of reach, and says how old they are", () => {
-    expect(shell({ live: null, at: 0, lost: false })).toContain("Asking the server");
-    expect(shell({ live: null, at: 0, lost: true })).toContain("Can’t reach the server, trying again");
-    expect(shell({ live: LIVE, at: Date.now(), lost: false })).toContain("Updated 0 s ago");
-    const lost = shell({ live: LIVE, at: Date.now() - 2 * MINUTE, lost: true });
+    expect(shell({ answer: null, at: 0, lost: false })).toContain("Asking the server");
+    expect(shell({ answer: null, at: 0, lost: true })).toContain("Can’t reach the server, trying again");
+    expect(shell({ answer: LIVE, at: Date.now(), lost: false })).toContain("Updated 0 s ago");
+    const lost = shell({ answer: LIVE, at: Date.now() - 2 * MINUTE, lost: true });
     expect(lost).toContain("Can’t reach the server: numbers from 2 min ago");
     expect(lost).toContain("ABCD");
   });
 
   it("lists every page in the menu, marks the open one, and counts the games being played", () => {
-    const html = frame({ live: LIVE, at: 0, lost: false }, "countries");
-    expect([...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(([, path]) => path)).toEqual(PAGE_NAMES.map(pathOf));
+    const html = frame({ answer: LIVE, at: 0, lost: false }, "countries");
+    const menu = html.slice(html.indexOf("<nav"), html.indexOf("</nav>"));
+    expect([...menu.matchAll(/<a [^>]*href="([^"]+)"/g)].map(([, path]) => path)).toEqual(PAGE_NAMES.map(pathOf));
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toMatch(/href="\/admin\/countries" title="Countries" aria-current="page"/);
     expect(html).toContain('aria-label="1 being played"');
     expect(text(html)).toContain("Where visitors and players come from");
   });
 
+  it("names the room that is opened, leads back, and keeps Live marked in the menu", () => {
+    const html = frame({ answer: LIVE, at: 0, lost: false }, "live", "ABCD");
+    expect(html).toContain("<h1>Room ABCD</h1>");
+    expect(text(html)).toContain("nothing here changes it Back to all rooms");
+    expect(html).toMatch(/href="\/admin\/live" title="Live" aria-current="page"/);
+  });
+
   it("offers a period only for pages about one", () => {
-    expect(frame({ live: LIVE, at: 0, lost: false }, "visitors")).toMatch(/aria-pressed="true">7 days/);
-    expect(frame({ live: LIVE, at: 0, lost: false }, "live")).not.toContain('aria-label="Period"');
+    expect(frame({ answer: LIVE, at: 0, lost: false }, "visitors")).toMatch(/aria-pressed="true">7 days/);
+    expect(frame({ answer: LIVE, at: 0, lost: false }, "live")).not.toContain('aria-label="Period"');
   });
 
   it("opens the page of the address, and the overview for one it doesn't know", () => {

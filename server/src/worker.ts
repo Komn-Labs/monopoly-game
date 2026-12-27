@@ -10,7 +10,7 @@
  */
 import type { D1Database, DurableObjectNamespace, DurableObjectState, Fetcher, SqlStorage, WebSocket, WebSocketPair as WebSocketPairType } from "@cloudflare/workers-types";
 import { DEV_VERSION, SOCKET_PATH } from "@game/shared";
-import { ADMIN_API, adminKeyProblem, adminRefusal, liveAnswer } from "./admin.js";
+import { ADMIN_API, adminAnswer, adminKeyProblem, adminRefusal } from "./admin.js";
 import { handleConnections } from "./connections.js";
 import { Countries } from "./countries.js";
 import { Hub } from "./hub.js";
@@ -178,7 +178,8 @@ export class GameServerObject {
 
   async fetch(request: Request): Promise<Response> {
     // Only the Worker can ask this, and it has checked the key.
-    if (new URL(request.url).pathname.startsWith(ADMIN_API)) return Response.json(liveAnswer(this.store, this.countries, this.hub.size, this.stats));
+    const { pathname } = new URL(request.url);
+    if (pathname.startsWith(ADMIN_API)) return Response.json(adminAnswer(pathname, this.store, this.countries, this.hub.size, this.stats));
     const [page, line] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     // Not `acceptWebSocket`: that lets the object sleep between messages, which would clear its rooms.
     line.accept();

@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import type { LiveAnswer, LivePlayer, LiveRoom, StatsState } from "../../../server/src/adminApi.js";
 import { formatMoney } from "../game/format.js";
 import { countryFlag, countryName } from "./countries.js";
+import { followLink } from "../route.js";
 import { many } from "./numbers.js";
+import { roomPathOf } from "./pages.js";
 import { Figure } from "./parts.js";
 
 /** "3 min", "2 h 5 min"; under a minute "just now". */
@@ -65,14 +67,15 @@ export function LivePage({ live }: { live: LiveAnswer }) {
   );
 }
 
-function RoomCard({ room, now }: { room: LiveRoom; now: number }) {
+/** `opened`: on its own page, which names the room already. */
+export function RoomCard({ room, now, opened = false }: { room: LiveRoom; now: number; opened?: boolean }) {
   const { code, visibility, maxPlayers, openedAt, game, players } = room;
   const since = game ? game.beganAt : openedAt;
   const stage = !game ? "Waiting" : game.finished ? "Finished" : "Playing";
   return (
     <section className="admin__card admin__room" aria-label={`Room ${code}`}>
       <h2>
-        {code}
+        {opened ? "Players" : code}
         <Tag on={stage === "Playing"}>{game ? `${stage}, round ${game.round}` : stage}</Tag>
         <Tag>{visibility === "public" ? "Public" : "Private"}</Tag>
         {/* Not known for a game that a browser brought back after a restart, or a room from before this was saved. */}
@@ -112,10 +115,15 @@ function RoomCard({ room, now }: { room: LiveRoom; now: number }) {
           ))}
         </tbody>
       </table>
+      {game && !opened && (
+        <a className="admin__link" href={roomPathOf(code)} aria-label={`Open the game in room ${code}`} onClick={(event) => followLink(event, roomPathOf(code))}>
+          Open
+        </a>
+      )}
     </section>
   );
 }
 
-const ago = (ms: number) => (lasted(ms) === "just now" ? "just now" : `${lasted(ms)} ago`);
+export const ago = (ms: number) => (lasted(ms) === "just now" ? "just now" : `${lasted(ms)} ago`);
 
-const Tag = ({ on = false, children }: { on?: boolean; children: ReactNode }) => <span className={on ? "admin__tag admin__tag--on" : "admin__tag"}>{children}</span>;
+export const Tag = ({ on = false, children }: { on?: boolean; children: ReactNode }) => <span className={on ? "admin__tag admin__tag--on" : "admin__tag"}>{children}</span>;

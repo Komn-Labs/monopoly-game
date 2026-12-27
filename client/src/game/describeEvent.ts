@@ -26,7 +26,7 @@ export interface EventDescription {
  * "soldBuilding", a mortgage's by "mortgaged" or "unmortgaged"). `state`
  * supplies player names.
  */
-export function describeEvent(event: GameEvent, state: GameState): EventDescription | null {
+export function describeEvent(event: GameEvent, state: Pick<GameState, "players">): EventDescription | null {
   const name = (id: PlayerId) => state.players.find((p) => p.id === id)?.name ?? "Someone";
   const tile = (index: number) => BOARD[index]?.name ?? `tile ${index}`;
   const about = (playerId: PlayerId, text: string): EventDescription => ({ text, playerId });

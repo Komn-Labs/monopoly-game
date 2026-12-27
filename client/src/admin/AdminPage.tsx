@@ -15,10 +15,11 @@ import { FairPage } from "./FairPage.js";
 import { GamesPage } from "./GamesPage.js";
 import { LivePage, countsOf } from "./LivePage.js";
 import { ALL_GAMES } from "./narrowed.js";
-import { ADMIN_KEY_KEPT, LIVE_REFRESH_MS, askLive, useLive, type Asker, type Live, type Refusal } from "./live.js";
+import { ADMIN_KEY_KEPT, LIVE_REFRESH_MS, askLive, useLive, useOneRoom, type Asker, type Now, type Refusal } from "./live.js";
 import { PERIODS } from "./numbers.js";
 import { OverviewPage } from "./OverviewPage.js";
 import { PAGES, PAGE_NAMES, pageOf, pathOf, type PageName } from "./pages.js";
+import { RoomPage } from "./RoomPage.js";
 import { ServerPage } from "./ServerPage.js";
 import { VisitorsPage } from "./VisitorsPage.js";
 import "./admin.css";
@@ -30,8 +31,7 @@ const REFUSED: Record<Refusal, string> = {
   "no-stats": "The server’s stats database doesn’t answer.",
 };
 
-/** `view`: which page the address asks for (pages.ts). */
-export default function AdminPage({ view }: { view: string }) {
+export default function AdminPage({ view, room = null }: { view: string; room?: string | null }) {
   useTitle();
   const look = useLook();
   const [key, setKey] = useState(() => sessionStorage.getItem(ADMIN_KEY_KEPT));
@@ -49,7 +49,7 @@ export default function AdminPage({ view }: { view: string }) {
   if (key === null) return <Login refused={refused} onOpen={open} />;
   return (
     <AdminGuard>
-      <Dashboard adminKey={key} page={pageOf(view)} look={look} onClose={close} />
+      <Dashboard adminKey={key} page={pageOf(view)} room={room} look={look} onClose={close} />
     </AdminGuard>
   );
 }
@@ -135,29 +135,36 @@ export function Login({ refused, onOpen }: { refused: Refusal | null; onOpen: (k
 const SELDOM_MS = 60_000;
 const OVERVIEW_MS = 15_000;
 
-function Dashboard({ adminKey, page, look, onClose }: { adminKey: string; page: PageName; look: LookChoice; onClose: (why: Refusal | null) => void }) {
+function Dashboard({ adminKey, page, room, look, onClose }: { adminKey: string; page: PageName; room: string | null; look: LookChoice; onClose: (why: Refusal | null) => void }) {
   const [days, setDays] = useState(30);
   const [narrowed, setNarrowed] = useState(ALL_GAMES);
   const kept = useRef(new Map<string, unknown>()).current;
   const asker = useMemo((): Asker => ({ key: adminKey, onRefused: onClose, kept }), [adminKey, onClose, kept]);
-  const live = useLive(adminKey, page === "live" ? LIVE_REFRESH_MS : page === "overview" ? OVERVIEW_MS : SELDOM_MS, onClose);
-  useEffect(() => void scrollTo(0, 0), [page]);
+  const live = useLive(adminKey, page === "live" && !room ? LIVE_REFRESH_MS : page === "overview" ? OVERVIEW_MS : SELDOM_MS, onClose);
+  const opened = useOneRoom(adminKey, room, onClose);
+  useEffect(() => void scrollTo(0, 0), [page, room]);
   return (
-    <Shell page={page} live={live} look={look} days={days} onDays={setDays} onLogOut={() => onClose(null)}>
-      {page === "overview" && <OverviewPage asker={asker} days={days} live={live.live} />}
-      {page === "live" && live.live && <LivePage live={live.live} />}
+    <Shell page={page} room={room} games={live.answer ? countsOf(live.answer).games : 0} now={room ? opened : live} look={look} days={days} onDays={setDays} onLogOut={() => onClose(null)}>
+      {page === "overview" && <OverviewPage asker={asker} days={days} live={live.answer} />}
+      {page === "live" && !room && live.answer && <LivePage live={live.answer} />}
+      {room && opened.answer && <RoomPage code={room} answer={opened.answer} />}
       {page === "visitors" && <VisitorsPage asker={asker} days={days} />}
       {page === "countries" && <CountriesPage asker={asker} days={days} />}
       {page === "games" && <GamesPage asker={asker} days={days} narrowed={narrowed} onNarrow={setNarrowed} />}
       {page === "fair" && <FairPage asker={asker} days={days} narrowed={narrowed} onNarrow={setNarrowed} />}
-      {page === "server" && <ServerPage asker={asker} days={days} live={live.live} />}
+      {page === "server" && <ServerPage asker={asker} days={days} live={live.answer} />}
     </Shell>
   );
 }
 
 export interface ShellProps {
   page: PageName;
-  live: Live;
+  /** The one room that is opened. */
+  room?: string | null;
+  /** How many are being played, for the menu. */
+  games: number;
+  /** What the page shows of now: whether it came, and when. */
+  now: Now<unknown>;
   look: LookChoice;
   days: number;
   onDays: (days: number) => void;
@@ -166,12 +173,12 @@ export interface ShellProps {
 }
 
 /** The menu and the bar round a page. */
-export function Shell({ page, live: { live, at, lost }, look, days, onDays, onLogOut, children }: ShellProps) {
+export function Shell({ page, room = null, games, now: { answer, at, lost }, look, days, onDays, onLogOut, children }: ShellProps) {
   const [folded, setFolded] = useState(false);
   const { title, says, period } = PAGES[page];
   return (
     <div className={folded ? "admin admin__app admin__app--folded" : "admin admin__app"}>
-      <Menu page={page} games={live ? countsOf(live).games : 0} />
+      <Menu page={page} games={games} />
       <div>
         <div className="admin__bar">
           <button className="admin__fold" aria-label="Small or wide menu" aria-pressed={folded} onClick={() => setFolded(!folded)}>
@@ -179,7 +186,7 @@ export function Shell({ page, live: { live, at, lost }, look, days, onDays, onLo
           </button>
           <p className={lost ? "admin__state admin__state--lost" : "admin__state"}>
             <i />
-            <span>{!live ? (lost ? "Can’t reach the server, trying again" : "Asking the server…") : <Updated at={at} lost={lost} />}</span>
+            <span>{!answer ? (lost ? "Can’t reach the server, trying again" : "Asking the server…") : <Updated at={at} lost={lost} />}</span>
           </p>
           <button aria-label={look.dark ? "Light look" : "Dark look"} title={look.dark ? "Light look" : "Dark look"} onClick={look.change}>
             <Icon name={look.dark ? "sun" : "moon"} />
@@ -191,9 +198,14 @@ export function Shell({ page, live: { live, at, lost }, look, days, onDays, onLo
         <main>
           <header>
             <div>
-              <h1>{title}</h1>
-              <p>{says}</p>
+              <h1>{room ? `Room ${room}` : title}</h1>
+              <p>{room ? "One game, as it is now. You can only look: nothing here changes it" : says}</p>
             </div>
+            {room && (
+              <a className="admin__link" href={pathOf("live")} onClick={(event) => followLink(event, pathOf("live"))}>
+                Back to all rooms
+              </a>
+            )}
             {period && (
               <div className="admin__pick" role="group" aria-label="Period">
                 {PERIODS.map((one) => (

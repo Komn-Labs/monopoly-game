@@ -28,4 +28,6 @@ export const PAGE_NAMES = Object.keys(PAGES) as PageName[];
 
 /** The page an address asks for: `/admin/visitors`. Anything else is the overview. */
 export const pageOf = (view: string): PageName => (Object.hasOwn(PAGES, view) ? (view as PageName) : "overview");
+/** One room, opened. */
+export const roomPathOf = (code: string): string => `${pathOf("live")}/${code}`;
 export const pathOf = (page: PageName): string => (page === "overview" ? ADMIN : `${ADMIN}/${page}`);

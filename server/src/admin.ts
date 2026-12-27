@@ -9,7 +9,7 @@
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { totalValue, type Room } from "@game/shared";
-import type { AdminPath, LiveAnswer, LivePlayer, LiveRoom } from "./adminApi.js";
+import type { AdminPath, LiveAnswer, LivePlayer, LiveRoom, OneRoomAnswer } from "./adminApi.js";
 import type { Countries } from "./countries.js";
 import type { RoomStore } from "./rooms.js";
 import { MAX_ROWS_A_DAY } from "./saving.js";
@@ -20,6 +20,8 @@ import { MAX_STATS_ROWS_A_DAY, type Stats } from "./stats/stats.js";
 export const ADMIN_API = "/admin/api/";
 const LIVE: AdminPath = "/admin/api/live";
 const PATHS: readonly string[] = [LIVE, ...HISTORY_PATHS];
+/** One room: `/admin/api/live/ABCD`. */
+const ONE_ROOM = /^\/admin\/api\/live\/([A-Z]{4,8})$/;
 
 export const SHORTEST_ADMIN_KEY = 24;
 
@@ -33,7 +35,7 @@ export function adminKeyProblem(key: string | undefined): string | null {
 export function adminRefusal(key: string | undefined, method: string, path: string, given: string | null): { status: number; text: string } | null {
   if (!key || adminKeyProblem(key)) return { status: 404, text: "Not found" };
   if (!sameText(given ?? "", `Bearer ${key}`)) return { status: 401, text: "Wrong key" };
-  if (!PATHS.includes(path)) return { status: 404, text: "Not found" };
+  if (!PATHS.includes(path) && !ONE_ROOM.test(path)) return { status: 404, text: "Not found" };
   return method === "GET" ? null : { status: 405, text: "Only GET" };
 }
 
@@ -41,6 +43,23 @@ export function adminRefusal(key: string | undefined, method: string, path: stri
 function sameText(a: string, b: string): boolean {
   const hash = (text: string) => createHash("sha256").update(text).digest();
   return timingSafeEqual(hash(a), hash(b));
+}
+
+/** What the game server itself answers: one room, or all of them (the past days are the Worker's, stats/history.ts). */
+export function adminAnswer(path: string, store: RoomStore, countries: Countries, connections: number, stats?: Pick<Stats, "check" | "used">): LiveAnswer | OneRoomAnswer {
+  const code = ONE_ROOM.exec(path)?.[1];
+  return code ? oneRoomAnswer(store, countries, code) : liveAnswer(store, countries, connections, stats);
+}
+
+/** One room and its game as they are now. A room that has closed is no error: it can close while someone looks. */
+export function oneRoomAnswer(store: RoomStore, countries: Countries, code: string): OneRoomAnswer {
+  const now = Date.now();
+  const room = store.get(code);
+  const followed = store.followed(code);
+  if (!room) return { now, room: null, game: null, happened: [] };
+  if (!followed) return { now, room: liveRoom(store, countries, room), game: null, happened: [] };
+  const { rng, decks, history, ...game } = followed.state;
+  return { now, room: liveRoom(store, countries, room), game, happened: [...store.latestOf(code).happened] };
 }
 
 /** Every open room as it is now. `connections`: how many pages are connected. `stats`: none, when this server has no stats database. */
@@ -82,7 +101,7 @@ function liveRoom(store: RoomStore, countries: Countries, room: Room): LiveRoom 
     visibility,
     maxPlayers,
     openedAt,
-    game: { beganAt, round, finished },
+    game: { beganAt, round, finished, movedAt: store.latestOf(code).movedAt },
     players: state.players.map((player, i) => ({
       ...person(player),
       playing: {

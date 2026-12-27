@@ -542,7 +542,9 @@ the tests (`testing/storage.ts`).
 `ADMIN_KEY`. The Worker checks the key (`adminRefusal`, `server/src/admin.ts`) before anything reaches the
 game server, which then answers from its memory (`liveAnswer`); it only looks, and players are sent none of
 it. The page is `client/src/admin/`, a file of its own that only `/admin` fetches (`React.lazy` in
-`App.tsx`), without a game connection or the game's pictures; what the two say to each other is in types,
+`App.tsx`), without a game connection or the game's pictures. **Open** on a room (`/admin/live/ABCD`, `RoomPage.tsx`) asks for that one alone
+(`oneRoomAnswer`): the game the server follows, and its last 60 events, which `RoomStore` keeps beside it in memory (`Game.happened`; a restart makes them
+again from the moves, without their times). What the two say to each other is in types,
 `server/src/adminApi.ts`, not in `shared/`, whose every change asks open pages to reload. It asks every 5 s
 (on its other pages less often), and not while it is hidden. Its numbers of the past are asked for every 5 minutes
 (`useHistory`, `live.ts`), added up in `numbers.ts` and drawn as SVG in `Charts.tsx`, with no chart library. In development the key is `only-for-running-it-on-this-computer`

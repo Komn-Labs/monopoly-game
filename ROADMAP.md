@@ -294,7 +294,7 @@ How we get from today's board demo to a finished online multiplayer game.
   has 12 steps since the owner's list of that day). Its
   data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **14.1** (admin
-  login and live games), **14.2** (the database), **14.3** (countries), **14.4** (visits), **14.5** (game records), **14.6** (overview, visitors and countries), **14.7** (games and fair play) and **14.8** (server page and its browser check) are built, of the 12; the owner still signs off 14.8 on the live site. **Next: 14.9 (one game, opened up).**
+  login and live games), **14.2** (the database), **14.3** (countries), **14.4** (visits), **14.5** (game records), **14.6** (overview, visitors and countries), **14.7** (games and fair play), **14.8** (server page and its browser check) and **14.9** (one game, opened up) are built, of the 12; the owner still signs off 14.8 on the live site. **Next: 14.10 (the board page).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -2837,7 +2837,7 @@ puts it live.
     money on purpose; on the live site the owner opens the dashboard,
     sees a real game and real countries, and signs it off.
 
-- [ ] **14.9 One game, opened up** · M
+- [x] **14.9 One game, opened up** · M
   - Build: **Open** on a live game shows its board (owners, houses, pieces), whose turn it is, what the
     game waits for and since when, the auction or trade that is on, and what happened last. **Needs
     attention** names a game that has stopped.

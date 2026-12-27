@@ -913,9 +913,10 @@
   color: var(--admin-soft);
   font-size: 13.5px;
 }
-.admin__needs a {
+.admin .admin__link {
   display: grid;
   place-items: center;
+  width: fit-content;
   min-height: 44px;
   padding: 0 18px;
   border: 1px solid var(--admin-edge);
@@ -924,9 +925,144 @@
   font-weight: 500;
   text-decoration: none;
 }
-.admin__needs a:hover {
+.admin .admin__link:hover {
   background: var(--admin-well);
 }
+/* ---------- One game, opened ---------- */
+
+.admin__board {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+  margin: 16px auto 0;
+  container-type: inline-size;
+}
+.admin__board > [role="img"] {
+  display: grid;
+  grid-template: 1.45fr repeat(9, 1fr) 1.45fr / 1.45fr repeat(9, 1fr) 1.45fr;
+  gap: 2px;
+  aspect-ratio: 1;
+}
+.admin__tile {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--admin-map0);
+  font-style: normal;
+}
+.admin__tile:hover {
+  outline: 2px solid var(--admin-ink);
+  z-index: 1;
+}
+/* The strip is on the side of the middle, as on the game's board. */
+.admin__tile s {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 22%;
+}
+.admin__tile--top s {
+  inset: auto 0 0;
+}
+.admin__tile--left s,
+.admin__tile--right s {
+  inset: 0 0 0 auto;
+  width: 22%;
+  height: auto;
+}
+.admin__tile--right s {
+  inset: 0 auto 0 0;
+}
+.admin__tile u {
+  position: absolute;
+  left: 2px;
+  bottom: 1px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+}
+.admin__tile--top u {
+  top: 2px;
+  bottom: auto;
+}
+.admin__tile em {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 2px;
+}
+.admin__tile em b {
+  width: clamp(11px, 3.4cqw, 18px);
+  height: clamp(11px, 3.4cqw, 18px);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #0007;
+}
+.admin__middle {
+  position: absolute;
+  inset: 13%;
+  display: grid;
+  place-content: center;
+  padding: 10px;
+  text-align: center;
+  pointer-events: none;
+}
+.admin__middle h3 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 500;
+}
+.admin .admin__now {
+  margin: 12px 0 0;
+}
+.admin__now > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 18px;
+  padding: 10px 0;
+  border-top: 1px solid var(--admin-line);
+}
+.admin__now dt {
+  color: var(--admin-soft);
+}
+.admin__now dd {
+  margin: 0;
+  font-weight: 500;
+}
+.admin__told {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.admin__told li {
+  display: grid;
+  grid-template-columns: 11px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--admin-line);
+}
+.admin__told i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--admin-line);
+}
+.admin__told small {
+  color: var(--admin-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.admin__room .admin__link {
+  margin-top: 12px;
+}
+
 .admin__tip {
   position: fixed;
   z-index: 3;
@@ -1064,6 +1200,12 @@
   }
   .admin__scroll :is(th, td) {
     padding: 11px 7px;
+  }
+  .admin__told li {
+    grid-template-columns: 11px minmax(0, 1fr);
+  }
+  .admin__told small {
+    grid-column: 2;
   }
   .admin__column {
     gap: 14px;
