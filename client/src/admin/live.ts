@@ -3,7 +3,7 @@
  * for the sums of a period (server/src/stats/history.ts), with the admin key. The key is kept only as long as the tab is open.
  */
 import { useEffect, useState } from "react";
-import type { AdminPath, HistoryPath, LiveAnswer } from "../../../server/src/adminApi.js";
+import type { AdminPath, HistoryPath, LiveAnswer, OneRoomAnswer } from "../../../server/src/adminApi.js";
 
 const LIVE: AdminPath = "/admin/api/live";
 export const LIVE_REFRESH_MS = 5000;
@@ -65,34 +65,42 @@ export function repeatWhileShown(run: () => Promise<void>, everyMs: number, page
 /** Whether asking again with the same key is no use. */
 const isRefusal = (why: Refusal): boolean => why === "wrong-key" || why === "not-set-up";
 
-export interface Live {
+export interface Now<Answer> {
   /** The latest answer; null until the first. It stays while the server can't be reached. */
-  live: LiveAnswer | null;
+  answer: Answer | null;
   /** When it came, by this browser's clock. */
   at: number;
   /** Whether the last request failed. */
   lost: boolean;
 }
 
-/** The open rooms, asked for every `everyMs`. `onRefused`: the key isn't taken any more. */
-export function useLive(key: string, everyMs: number, onRefused: (why: Refusal) => void): Live {
-  const [state, setState] = useState<Live>({ live: null, at: 0, lost: false });
+/** How something is now, asked for every `everyMs`. `path`: null: nothing is asked. `onRefused`: the key isn't taken any more. */
+function useNow<Answer>(key: string, path: string | null, everyMs: number, onRefused: (why: Refusal) => void): Now<Answer> {
+  const [state, setState] = useState<Now<Answer> & { path: string | null }>({ path, ...NOTHING_YET });
   useEffect(() => {
+    if (path === null) return;
     let current = true;
     const stop = repeatWhileShown(async () => {
-      const asked = await askLive(key);
+      const asked = await ask<Answer>(key, path);
       if (!current) return;
-      if (asked.ok) setState({ live: asked.answer, at: Date.now(), lost: false });
-      else if (!isRefusal(asked.why)) setState((old) => ({ ...old, lost: true }));
+      if (asked.ok) setState({ path, answer: asked.answer, at: Date.now(), lost: false });
+      else if (!isRefusal(asked.why)) setState((old) => ({ ...(old.path === path ? old : { path, ...NOTHING_YET }), lost: true }));
       else onRefused(asked.why);
     }, everyMs);
     return () => {
       current = false;
       stop();
     };
-  }, [key, everyMs, onRefused]);
-  return state;
+  }, [key, path, everyMs, onRefused]);
+  // Of another room: not this one's.
+  return state.path === path ? state : NOTHING_YET;
 }
+const NOTHING_YET = { answer: null, at: 0, lost: false };
+
+/** The open rooms. */
+export const useLive = (key: string, everyMs: number, onRefused: (why: Refusal) => void) => useNow<LiveAnswer>(key, LIVE, everyMs, onRefused);
+/** One room and its game; `code` null: none is opened. */
+export const useOneRoom = (key: string, code: string | null, onRefused: (why: Refusal) => void) => useNow<OneRoomAnswer>(key, code && `${LIVE}/${code}`, LIVE_REFRESH_MS, onRefused);
 
 /** Who asks: the key, what to do when it isn't taken any more, and the answers so far, so that going back to a page shows it at once. */
 export interface Asker {

@@ -2,7 +2,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { CountriesAnswer, GameSums, GamesAnswer, LiveAnswer, LivePlayer, LiveRoom, VisitSums, VisitsAnswer } from "../../../server/src/adminApi.js";
-import { needsOf } from "./attention.js";
+import { CLOCK_TIMES } from "../../../server/src/clock.js";
+import { STOPPED_MS, needsOf } from "./attention.js";
 import { TimeChart, WorldMap, linesOf, runsOf, shadeOf, smooth } from "./Charts.js";
 import { Countries } from "./CountriesPage.js";
 import { Attention, Figures, GamesPart, OpenRooms, VisitsPart, leaderOf } from "./OverviewPage.js";
@@ -84,7 +85,7 @@ const inGame = (more: Partial<NonNullable<LivePlayer["playing"]>> = {}) => ({ mo
 const NOW = Date.UTC(2027, 2, 2, 12);
 const room = (more: Partial<LiveRoom>): LiveRoom => ({ code: "ABCD", visibility: "public", maxPlayers: 4, openedAt: NOW - 60_000, game: null, players: [person("Ana", { host: true }), person("Ben")], ...more });
 const live = (rooms: LiveRoom[], more: Partial<LiveAnswer> = {}): LiveAnswer => ({ now: NOW, connections: 3, maxRooms: 100, stats: "working", saved: { now: 0, most: 80_000 }, counted: { now: 0, most: 10_000 }, rooms, ...more });
-const game = { beganAt: NOW, round: 3, finished: false };
+const game = { beganAt: NOW, round: 3, finished: false, movedAt: NOW };
 
 describe("Needs attention", () => {
   const whats = (answer: LiveAnswer) => needsOf(answer).map(({ what }) => what);
@@ -92,7 +93,7 @@ describe("Needs attention", () => {
   it("has nothing to say when all is well", () => {
     const well = live([room({}), room({ game, players: [person("Ana", { playing: inGame({ turn: true }) }), person("Ben", { here: false, playing: inGame() })] })]);
     expect(whats(well)).toEqual([]);
-    expect(text(renderToStaticMarkup(<Attention live={well} />))).toContain("All is fine Looked at: rooms that wait long, players away on their turn, players’ reports, the stats database, and the limits (2 rooms are open, there is room for 100).");
+    expect(text(renderToStaticMarkup(<Attention live={well} />))).toContain("All is fine Looked at: rooms that wait long, players away on their turn, games that have stopped, players’ reports, the stats database, and the limits (2 rooms are open, there is room for 100).");
   });
 
   it("names a room that could have started 10 minutes ago", () => {
@@ -111,6 +112,18 @@ describe("Needs attention", () => {
     expect(away({ here: true })).toEqual([]);
     expect(away({}, { out: "bankrupt" })).toEqual([]);
     expect(away({}, {}, { ...game, finished: true })).toEqual([]);
+  });
+
+  it("names a game nobody has made a move in for longer than the server waits for a player, and leads to it", () => {
+    const quiet = (ms: number, more = {}) => live([room({ game: { ...game, movedAt: NOW - ms, ...more }, players: [person("Ana", { here: false, playing: inGame({ turn: true }) })] })]);
+    expect(whats(quiet(STOPPED_MS - 1))).toEqual(["Ana is away, and it is their turn"]);
+    expect(needsOf(quiet(STOPPED_MS))).toMatchObject([{ what: "The game in room ABCD has stopped", why: expect.stringContaining("Nothing has happened in it for 2 min."), room: "ABCD" }]);
+    expect(whats(quiet(STOPPED_MS, { finished: true }))).toEqual([]);
+    // Not known: before the server last started.
+    expect(whats(quiet(0, { movedAt: null }))).toEqual(["Ana is away, and it is their turn"]);
+    expect(renderToStaticMarkup(<Attention live={quiet(STOPPED_MS)} />)).toContain('href="/admin/live/ABCD" aria-label="Look at room ABCD: The game');
+    const { idleMs, returnMs, extraMs, auctionMs } = CLOCK_TIMES;
+    expect(STOPPED_MS).toBeGreaterThan(Math.max(idleMs, returnMs + extraMs, auctionMs));
   });
 
   it("warns of lost numbers, and before the rooms run out", () => {

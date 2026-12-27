@@ -101,7 +101,8 @@ function Privacy() {
         </li>
         <li>
           <strong>Our team:</strong> the few people who run {GAME_NAME} can see the rooms that are open now, also private ones, to know that the game works:
-          the room’s code, the player names, their countries, who is connected, and how much money each has in the game. They don’t see your messages there.
+          the room’s code, the player names, their countries and who is connected. They can open a game and see its board, each player’s money, and the moves
+          made last, but can’t change anything in it. They don’t see your messages there.
         </li>
         <li>
           <strong>Cloudflare</strong> runs our website, game server and voice relay for us. The game server is set up to run in Western Europe, and

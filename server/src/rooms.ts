@@ -49,6 +49,7 @@ import {
   plainAction,
   startOnlineGame,
   type GameAction,
+  type GameEvent,
   type GameSettings,
   type GameSoFar,
   type GameStart,
@@ -146,21 +147,41 @@ interface Game extends GameSoFar {
   state: GameState;
   /** How often the turn has gone round the table, from 1: only to show it (admin.ts). */
   round: number;
+  /** When its last move came, or it began (ms): only to show it; null: before this server started. */
+  movedAt: number | null;
+  /** What happened last, oldest first: only to show it. In memory only: a restart makes it again from the moves, without the times. */
+  happened: readonly Happened[];
 }
+
+/** An event of a game, the round it was in and when (null: before this server started). */
+export interface Happened {
+  event: GameEvent;
+  round: number;
+  at: number | null;
+}
+
+/** The last events kept beside each game. */
+export const KEPT_EVENTS = 60;
 
 /** Whether a round began between the two: the turn passed to a player who sits earlier, or to the same one. */
 export const roundBegins = (before: GameState, after: GameState): boolean =>
   after.turn.number > before.turn.number && after.currentPlayerIndex <= before.currentPlayerIndex;
 
-/** The game goes on from here. */
-function goOn(game: Game, state: GameState): void {
+/** The game goes on from here. `at`: when the move came; null: before this server started. */
+function goOn(game: Game, state: GameState, events: readonly GameEvent[], at: number | null): void {
+  const { round } = game;
   if (roundBegins(game.state, state)) game.round++;
   game.state = state;
+  game.movedAt = at;
+  // The turn passes at the end of a move: what came before that was still in the old round.
+  const turnPassed = events.findIndex(({ type }) => type === "turnStarted");
+  const happened = events.map((event, i) => ({ event, round: turnPassed >= 0 && i >= turnPassed ? game.round : round, at }));
+  game.happened = [...game.happened, ...happened].slice(-KEPT_EVENTS);
 }
 
 /** A game followed from its start through `moves`. */
 function follow(start: GameStart, moves: readonly Move[]): Game {
-  const game: Game = { start, moves: [], state: startOnlineGame(start), round: 1 };
+  const game: Game = { start, moves: [], state: startOnlineGame(start), round: 1, movedAt: null, happened: [] };
   for (const move of moves) followMove(game, move);
   return game;
 }
@@ -173,7 +194,7 @@ function follow(start: GameStart, moves: readonly Move[]): Game {
 function followMove(game: Game, move: Move): void {
   const result = applyMove(game.state, move);
   game.moves.push(move);
-  if (result.ok) goOn(game, result.state);
+  if (result.ok) goOn(game, result.state, result.events, null);
 }
 
 /** 24 random bytes: guessing a token is hopeless. */
@@ -832,7 +853,7 @@ export class RoomStore {
     if (problem) throw new RoomError("bad-settings", problem);
     if (this.signer) start.sig = this.signer.signStart(room.code, start);
     room.started = true;
-    this.games.set(room.code, follow(start, []));
+    this.games.set(room.code, { ...follow(start, []), movedAt: Date.now() });
     this.times.set(room.code, { ...this.timesOf(room.code), beganAt: Date.now() });
     this.save(room.code);
     return start;
@@ -890,6 +911,11 @@ export class RoomStore {
     return game && { state: game.state, round: game.round };
   }
 
+  /** What happened last in the room's game, and when its last move came: only for the people who run the game (admin.ts). */
+  latestOf(code: string): Pick<Game, "movedAt" | "happened"> {
+    return this.games.get(normalizeRoomCode(code)) ?? { movedAt: null, happened: [] };
+  }
+
   /** Since when nobody has been connected to the room (ms); null while someone is. */
   emptySinceOf(code: string): number | null {
     return this.emptySince.get(normalizeRoomCode(code)) ?? null;
@@ -909,7 +935,7 @@ export class RoomStore {
     if (!result.ok) throw new RoomError("against-rules", result.reason);
     if (this.signer) move.sig = this.signer.signMove(code, game.start.seed, move);
     game.moves.push(move);
-    goOn(game, result.state);
+    goOn(game, result.state, result.events, Date.now());
     // All of it: how the game began may not have been saved yet, and without that its moves are no use.
     this.save(code);
     return move;

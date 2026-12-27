@@ -230,7 +230,7 @@ export function Heat({ hours }: { hours: Counts }) {
 }
 
 /** The numbers of a chart, behind a button in its card's corner. */
-const Numbers = ({ children }: { children: ReactNode }) => (
+export const Numbers = ({ children }: { children: ReactNode }) => (
   <details className="admin__table">
     <summary aria-label="Show the numbers" title="Show the numbers">
       <Icon name="dots" />

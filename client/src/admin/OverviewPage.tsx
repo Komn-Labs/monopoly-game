@@ -10,7 +10,7 @@ import { lasted } from "./LivePage.js";
 import { useHistory, type Asker } from "./live.js";
 import { STEP_NAMES, countriesOf, lengthWords, many, percent, spansOf, stepsOf, words } from "./numbers.js";
 import { ALL_GAMES, askedFor, offsetHere } from "./narrowed.js";
-import { PAGES, pathOf } from "./pages.js";
+import { PAGES, pathOf, roomPathOf } from "./pages.js";
 import { Bars, Card, Change, Figure, Steps, Table } from "./parts.js";
 import { NO_GAMES, NO_VISITS, Shown, againstOf, sinceWords, visitNumbers } from "./Period.js";
 import { Devices } from "./VisitorsPage.js";
@@ -43,7 +43,7 @@ export function Attention({ live, reports = null }: { live: LiveAnswer; reports?
   return (
     <Card title="Needs attention">
       <ul className="admin__needs">
-        {needs.map(({ icon, what, why, look }) => (
+        {needs.map(({ icon, what, why, look, room }) => (
           <li key={what}>
             <span className="admin__disc admin__disc--bad">
               <Icon name={icon} />
@@ -53,7 +53,7 @@ export function Attention({ live, reports = null }: { live: LiveAnswer; reports?
               <small>{why}</small>
             </div>
             {look && (
-              <a href={pathOf(look)} aria-label={`Look at ${PAGES[look].title}: ${what}`} onClick={(event) => followLink(event, pathOf(look))}>
+              <a className="admin__link" href={room ? roomPathOf(room) : pathOf(look)} aria-label={`Look at ${room ? `room ${room}` : PAGES[look].title}: ${what}`} onClick={(event) => followLink(event, room ? roomPathOf(room) : pathOf(look))}>
                 Look
               </a>
             )}

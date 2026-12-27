@@ -3,7 +3,7 @@
  * few numbers both must agree on. The page is built from this file too. Not in shared/: that holds the game,
  * and a change there asks every open page to reload.
  */
-import type { PlayerId, RemovalReason, RoomVisibility } from "@game/shared";
+import type { GameEvent, GameState, PlayerId, RemovalReason, RoomVisibility } from "@game/shared";
 
 /** Every answer's address begins with this; the Worker asks for the key there (admin.ts). */
 export type AdminPath = "/admin/api/live" | HistoryPath;
@@ -24,6 +24,19 @@ export interface LiveAnswer {
   /** Games being played first, then finished ones, then rooms that wait; oldest first in each. */
   rooms: LiveRoom[];
 }
+
+/** `GET /admin/api/live/ABCD`: one room and its game, as they are now (admin.ts). */
+export interface OneRoomAnswer {
+  now: number;
+  /** Null: there is no such room (any more). */
+  room: LiveRoom | null;
+  /** Null: its game hasn't started. */
+  game: SeenGame | null;
+  /** The last things that happened in the game, oldest first; `at`: when, by the server's clock, or null: before the server last started. */
+  happened: Array<{ event: GameEvent; round: number; at: number | null }>;
+}
+/** A game without what only the rules need. */
+export type SeenGame = Omit<GameState, "rng" | "decks" | "history">;
 
 /** How much of a limit is used up. */
 export interface Used {
@@ -231,6 +244,8 @@ export interface LiveRoom {
 
 export interface LiveGame {
   beganAt: number | null;
+  /** When its last move came, or it began (ms); null: before the server last started. */
+  movedAt: number | null;
   /** How often the turn has gone round the table, from 1. */
   round: number;
   finished: boolean;
