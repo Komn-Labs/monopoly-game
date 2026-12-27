@@ -68,7 +68,7 @@ export async function gamesHistory(database: StatsDatabase, period: Period, aske
         `avg(CASE WHEN ${WON} THEN houses END) AS houses`, `avg(CASE WHEN ${WON} THEN auctions END) AS auctions`,
         `avg(CASE WHEN ${WON} THEN jail END) AS jail`, `avg(CASE WHEN ${WON} THEN trades END) AS trades`,
         "sum(ended_at IS NOT NULL) AS over", "sum(written) AS written", "sum(voice) AS voice", "sum(live) AS live",
-        ...RULES.flatMap((name) => [`sum(${rule(name)} = 1) AS ${name}`, ...lengthOf(name, 1), ...lengthOf(name, 0)]),
+        ...RULES.flatMap((name) => [`sum(${rule(name)} = 1) AS ${name}Games`, ...lengthOf(name, 1), ...lengthOf(name, 0)]),
         ...(["people", "bots"] as const).flatMap((side) => {
           const mixed = `${WON} AND bots > 0`;
           return [`sum(${mixed} AND winner_bot = ${side === "bots" ? 1 : 0}) AS ${side}Won`, `sum(CASE WHEN ${mixed} THEN 1.0 * ${side === "bots" ? "bots" : "players"} / ${TABLE} END) AS ${side}Fair`];
@@ -103,7 +103,7 @@ export async function gamesHistory(database: StatsDatabase, period: Period, aske
     if (row.houses != null) sum.average = { houses: Number(row.houses), auctions: Number(row.auctions), jail: Number(row.jail), trades: Number(row.trades) };
     for (const name of RULES) {
       const lengthsOf = (on: 0 | 1) => ({ games: Number(row[`${name}${on}`] ?? 0), seconds: numberOr(row[`${name}Seconds${on}`]) });
-      sum.rules[name] = { games: Number(row[name] ?? 0), on: lengthsOf(1), off: lengthsOf(0) };
+      sum.rules[name] = { games: Number(row[`${name}Games`] ?? 0), on: lengthsOf(1), off: lengthsOf(0) };
     }
     for (const side of ["people", "bots"] as const) sum.sides[side] = { won: Number(row[`${side}Won`] ?? 0), fair: Number(row[`${side}Fair`] ?? 0) };
   });
