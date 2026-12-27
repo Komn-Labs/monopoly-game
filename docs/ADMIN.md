@@ -232,10 +232,12 @@ and Board. Today is compared with yesterday up to the same hour.
 The [design](https://claude.ai/artifact/BKLnHTiHZtih6QSyWaoVQj) shows every page. Its numbers are made up, except on
 Board: those are counted from 180 whole games our bots played on the real engine.
 
-Built so far: 1 to 4 (14.6). A page has an address of its own (`/admin/visitors`; `client/src/admin/pages.ts`
+Built so far: 1 to 4 (14.6), 5 and 7 (14.7). A page has an address of its own (`/admin/visitors`; `client/src/admin/pages.ts`
 lists them). Today isn't over, so its visits are compared until the last full hour, its place in a chart is
 drawn with dots, and Countries shows no change for it. A change is only shown when the whole period before
 was counted. The open rooms are asked for every 5 s on Live, every 15 s on Overview and once a minute elsewhere.
+What stands out are the fixed rules of `findings.ts`, each with the fewest visits or games it needs; a win is
+called unfair only when it is over a quarter from a fair share and further than chance goes about once in twenty times.
 Of what needs attention, a game that has stopped comes with 14.9, reports and the other limits with 14.8.
 
 Every page says how many games or visits it rests on, and in whose time its hours are. A zero that was

@@ -140,6 +140,11 @@ describe("Overview", () => {
     );
   });
 
+  it("says when a number is the same as before", () => {
+    const shown = figures(null, { ...GAMES, before: { ...GAMES.now, games: 1000, won: 3, over: 4 } });
+    expect(shown).toContain("Games started 5 −99% against the 7 days before Had a winner 75% The same as the 7 days before Average game 40 min The same as the 7 days before");
+  });
+
   it("shows none that isn't known", () => {
     expect(figures(null, null)).toBe("Daily visits – Games started – Had a winner – Average game –");
     expect(figures({ ...VISITS, since: null }, { ...GAMES, since: null })).toBe("Daily visits – Games started – Had a winner – Average game –");

@@ -294,7 +294,7 @@ How we get from today's board demo to a finished online multiplayer game.
   has 12 steps since the owner's list of that day). Its
   data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **14.1** (admin
-  login and live games), **14.2** (the database), **14.3** (countries), **14.4** (visits), **14.5** (game records) and **14.6** (overview, visitors and countries) are built, of the 12. **Next: 14.7 (games and fair play).**
+  login and live games), **14.2** (the database), **14.3** (countries), **14.4** (visits), **14.5** (game records), **14.6** (overview, visitors and countries) and **14.7** (games and fair play) are built, of the 12. **Next: 14.8 (server page and live check).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -2818,7 +2818,7 @@ puts it live.
   - Achieve: screen tests for the sums, empty days, a first period with nothing before it, and
     unknown countries; checked in a browser with filled test data, on a phone too; the admin chunk
     stays under an agreed size.
-- [ ] **14.7 Dashboard: games and fair play** · M
+- [x] **14.7 Dashboard: games and fair play** · M
   - Build: the pages **Games** (with the busy hours, when players leave and what happens in a
     game, why rooms don't start, characters, the latest games) and **Fair play** (bots, going first, colour sets, what a house rule does to the
     length), both narrowed by room, table and bots, and **What stands out** on the overview.

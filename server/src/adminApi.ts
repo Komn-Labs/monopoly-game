@@ -1,6 +1,6 @@
 /**
- * What the admin page (client/src/admin/) gets from the server, in types only:
- * the page is built from this file too. Not in shared/: that holds the game,
+ * What the admin page (client/src/admin/) gets from the server: types, and the
+ * few numbers both must agree on. The page is built from this file too. Not in shared/: that holds the game,
  * and a change there asks every open page to reload.
  */
 import type { PlayerId, RemovalReason, RoomVisibility } from "@game/shared";
@@ -123,6 +123,11 @@ export interface GameSums {
   /** The colour set that brought the winner the most. */
   sets: Counts;
 }
+
+/** Where each group begins: waits before a start (s), lengths of a game (s), and rounds. The last one has no end. */
+export const WAITS = [0, 120, 300, 600] as const;
+export const LENGTHS = [0, 900, 1800, 2700, 3600] as const;
+export const ROUNDS = [1, 4, 9, 16] as const;
 
 export type Rule = "auctions" | "doubleRentOnFullSet" | "collectRentInJail" | "holidayPot";
 export interface Lengths {

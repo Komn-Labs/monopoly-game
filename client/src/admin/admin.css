@@ -571,6 +571,130 @@
   color: var(--admin-soft);
   font-size: 13px;
 }
+.admin__bars em {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--admin-rest);
+  vertical-align: -1px;
+}
+/* A fair share is the line in the middle. */
+.admin__fair li {
+  background:
+    linear-gradient(var(--admin-ink) 0 0) 50% 24px / 2px 14px no-repeat,
+    linear-gradient(var(--admin-map0) 0 0) 0 28px / 100% 6px no-repeat;
+}
+.admin__fair i {
+  background: linear-gradient(var(--admin-one) 0 0);
+  opacity: 0.85;
+}
+.admin__view > .admin__card > .admin__fair + p {
+  margin-top: 14px;
+}
+.admin__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 44px;
+  margin: 16px 0 0;
+  padding: 0;
+  color: var(--admin-soft);
+  font-size: 13.5px;
+  list-style: none;
+}
+.admin__facts strong {
+  display: block;
+  color: var(--admin-ink);
+  font-size: 25px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.admin .admin__part {
+  margin: 10px 0 -8px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.admin__column {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+}
+.admin__view > .admin__column {
+  grid-column: span 6;
+}
+.admin__column > .admin__card > h2 {
+  color: var(--admin-head);
+  font-size: 15px;
+  font-weight: 600;
+}
+.admin__column > .admin__card > p {
+  margin-top: 2px;
+  font-size: 13.5px;
+}
+.admin__findings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 16px 32px;
+  margin: 16px 0 0;
+}
+.admin__findings dt {
+  font-weight: 600;
+}
+.admin__findings dd {
+  margin: 0;
+  color: var(--admin-soft);
+}
+.admin__narrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin: -4px 0 22px;
+}
+.admin__narrow label {
+  display: grid;
+  gap: 4px;
+  color: var(--admin-soft);
+  font-size: 13px;
+}
+.admin__narrow select {
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--admin-edge);
+  border-radius: 6px;
+  background: var(--admin-card);
+  color: var(--admin-ink);
+  font: inherit;
+  font-size: 16px;
+}
+.admin__narrow p {
+  margin-left: auto;
+}
+.admin__heat {
+  display: grid;
+  grid-template-columns: 40px repeat(24, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 18px;
+  color: var(--admin-soft);
+  font-size: 13px;
+}
+.admin__heat b {
+  align-self: center;
+  font-weight: 400;
+}
+.admin__heat i {
+  height: 26px;
+  border-radius: 4px;
+}
+.admin__heat i:hover {
+  outline: 2px solid var(--admin-ink);
+}
+.admin__heat small {
+  font-size: 13px;
+  white-space: nowrap;
+}
 .admin__places {
   display: grid;
   grid-template-columns: 230px minmax(0, 1fr);
@@ -723,6 +847,10 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.admin__scroll td,
+.admin__one {
+  white-space: nowrap;
+}
 .admin__scroll thead th {
   white-space: nowrap;
   font-size: 14px;
@@ -828,7 +956,8 @@
   }
 }
 @media (max-width: 980px) {
-  .admin__view > * {
+  .admin__view > *,
+  .admin__view > .admin__column {
     grid-column: span 12;
   }
   .admin__rooms {
@@ -925,6 +1054,26 @@
   }
   .admin__scroll :is(th, td) {
     padding: 11px 7px;
+  }
+  .admin__column {
+    gap: 14px;
+  }
+  .admin__narrow label {
+    flex: 1 1 44%;
+  }
+  .admin__narrow p {
+    flex-basis: 100%;
+    margin: 0;
+  }
+  .admin__facts {
+    gap: 14px 28px;
+  }
+  .admin__heat {
+    grid-template-columns: 30px repeat(24, minmax(0, 1fr));
+    gap: 1px;
+  }
+  .admin__heat i {
+    border-radius: 2px;
   }
   .admin__bar {
     padding: 0 10px 0 14px;

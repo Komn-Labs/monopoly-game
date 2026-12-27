@@ -1,5 +1,6 @@
 /** What the admin page's pages are made of: cards, figures, bars and tables. */
 import type { ReactNode } from "react";
+import type { Share } from "../../../server/src/adminApi.js";
 import { Icon, type IconName } from "./Icon.js";
 import { changeOf, percent, signed, words } from "./numbers.js";
 
@@ -35,9 +36,10 @@ export function Change({ now, before, against, points = false, plain = false }: 
   if (now === null || before === null) return `None in ${now === null ? "this time" : against}`;
   const change = points ? { words: signed(now - before, Math.abs(now - before) === 1 ? " point" : " points"), up: now >= before } : changeOf(now, before);
   if (!change) return `None in ${against}`;
+  if (/^\+0\D/.test(change.words)) return `The same as ${against}`;
   return (
     <>
-      <span className={plain || now === before ? "admin__change" : change.up ? "admin__change admin__change--up" : "admin__change admin__change--down"}>{change.words}</span> against {against}
+      <span className={plain ? "admin__change" : change.up ? "admin__change admin__change--up" : "admin__change admin__change--down"}>{change.words}</span> against {against}
     </>
   );
 }
@@ -48,15 +50,20 @@ export interface Bar {
   /** Said instead of the number. */
   says?: string;
   under?: string;
+  /** What it is known by in the game: a dot in it. */
+  color?: string;
 }
 
 /** Amounts as bars, the longest full; or of `most`. */
 export function Bars({ bars, most = Math.max(...bars.map(({ value }) => value), 1) }: { bars: Bar[]; most?: number }) {
   return (
     <ul className="admin__bars">
-      {bars.map(({ name, value, says, under }) => (
+      {bars.map(({ name, value, says, under, color }) => (
         <li key={name}>
-          <span>{name}</span>
+          <span>
+            {color && <em style={{ background: color }} />}
+            {name}
+          </span>
           <b>{says ?? words(value)}</b>
           <i style={{ width: `${most > 0 ? Math.min(100, (value / most) * 100) : 0}%` }} />
           {under && <small>{under}</small>}
@@ -68,6 +75,35 @@ export function Bars({ bars, most = Math.max(...bars.map(({ value }) => value), 
 
 /** The same with each one's part of the whole: "12 (40%)". */
 export const parts = (bars: Bar[], whole: number): Bar[] => bars.map((bar) => ({ ...bar, says: `${words(bar.value)} (${percent(bar.value, whole)}%)` }));
+
+/** Numbers in a row, each with what it is under it. */
+export const Facts = ({ facts }: { facts: Array<{ what: string; value: string }> }) => (
+  <ul className="admin__facts">
+    {facts.map(({ what, value }) => (
+      <li key={what}>
+        <strong>{value}</strong>
+        {what}
+      </li>
+    ))}
+  </ul>
+);
+
+/** Wins beside a fair share of them: the line in the middle is 100%, the end twice that. */
+export const FairBars = ({ sides }: { sides: Array<{ name: string; share: Share }> }) => (
+  <>
+    <ul className="admin__bars admin__fair">
+      {sides.map(({ name, share: { won, fair } }) => (
+        <li key={name}>
+          <span>{name}</span>
+          <b>{`${percent(won, fair)}%`}</b>
+          <i style={{ width: `${fair > 0 ? Math.min(100, (won / fair) * 50) : 0}%` }} />
+          <small>{`Won ${words(won)}, a fair share is ${words(fair)}`}</small>
+        </li>
+      ))}
+    </ul>
+    <p>The line in the middle is a fair share, 100%.</p>
+  </>
+);
 
 /** The steps from a visit to a game, and with `losses` how many stop at each. */
 export function Steps({ names, reached, losses = false }: { names: readonly string[]; reached: number[]; losses?: boolean }) {

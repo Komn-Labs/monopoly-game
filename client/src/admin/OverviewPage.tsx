@@ -4,10 +4,12 @@ import { followLink } from "../route.js";
 import { FINE, needsOf } from "./attention.js";
 import { TimeChart, WorldMap } from "./Charts.js";
 import { countryName } from "./countries.js";
+import { findingsOf, type Finding } from "./findings.js";
 import { Icon } from "./Icon.js";
 import { lasted } from "./LivePage.js";
 import { useHistory, type Asker } from "./live.js";
 import { STEP_NAMES, countriesOf, lengthWords, many, percent, spansOf, stepsOf, words } from "./numbers.js";
+import { ALL_GAMES, askedFor, offsetHere } from "./narrowed.js";
 import { pathOf } from "./pages.js";
 import { Bars, Card, Change, Figure, Steps, Table } from "./parts.js";
 import { NO_GAMES, NO_VISITS, Shown, againstOf, sinceWords, visitNumbers } from "./Period.js";
@@ -15,7 +17,7 @@ import { Devices } from "./VisitorsPage.js";
 
 export function OverviewPage({ asker, days, live }: { asker: Asker; days: number; live: LiveAnswer | null }) {
   const visits = useHistory<VisitsAnswer>(asker, "/admin/api/visits", days);
-  const games = useHistory<GamesAnswer>(asker, "/admin/api/games", days, `&offset=${-new Date().getTimezoneOffset()}`);
+  const games = useHistory<GamesAnswer>(asker, "/admin/api/games", days, askedFor(ALL_GAMES, offsetHere()));
   return (
     <div className="admin__view">
       {live && <Attention live={live} />}
@@ -26,6 +28,7 @@ export function OverviewPage({ asker, days, live }: { asker: Asker; days: number
       <Shown history={games} nothing={NO_GAMES}>
         {(answer) => <GamesPart answer={answer} days={days} />}
       </Shown>
+      {visits.answer?.since && games.answer?.since && <StandsOut findings={findingsOf(visits.answer, games.answer, days)} />}
       {live && <OpenRooms live={live} />}
     </div>
   );
@@ -132,6 +135,23 @@ export function GamesPart({ answer: { now, days: byDay, since, today }, days }: 
     </Card>
   );
 }
+
+export const StandsOut = ({ findings }: { findings: Finding[] }) => (
+  <Card title="What stands out" says="Found by fixed rules in the numbers of this time">
+    {findings.length === 0 ? (
+      <p>Nothing yet: there are too few visits and games, or none differs enough to name.</p>
+    ) : (
+      <dl className="admin__findings">
+        {findings.map(({ title, says }) => (
+          <div key={title}>
+            <dt>{title}</dt>
+            <dd>{says}</dd>
+          </div>
+        ))}
+      </dl>
+    )}
+  </Card>
+);
 
 /** Whoever owns the most in a game, and their part of everything owned in it. */
 export function leaderOf({ players }: LiveRoom): { name: string; share: number } | null {
