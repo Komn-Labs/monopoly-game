@@ -10,7 +10,7 @@
 import type { GameState } from "../shared/src/index.js";
 import { Devtools, sleep, waitFor } from "./browserTools.js";
 import { SAVED_GAME_KEY, SCENARIOS, type ScenarioName } from "./phoneScenarios.js";
-import { SIZE_NAMES, auditSizes, resize, type SizeName } from "./phoneTools.js";
+import { SIZE_NAMES, WITH_KEYBOARD, auditSizes, inSight, resize, settle, type SizeName } from "./phoneTools.js";
 
 export interface PhoneWindowsContext {
   debugPort: number;
@@ -177,6 +177,64 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
       }
     }
 
+    // ---- The keyboard is up in the trade window: what is typed can be seen, and what a finger is on doesn't move ----
+    {
+      const page = await open("trade");
+      try {
+        await opens(page, "Trade", ".phone-bar button", "Trade", ".sheet");
+        await opens(page, "Ben", ".sheet button", "Ben", ".deal");
+        await needs(page, "Amber Hill to give", ".deal__line", "Amber Hill");
+        const middle = () => page.evaluate<string>(`(() => { const r = document.querySelector(".deal__step").getBoundingClientRect(); return Math.round(r.left) + "," + Math.round(r.top); })()`);
+        const before = await middle();
+        await page.evaluate(`[...document.querySelectorAll(".deal__cash-box input")].find((el) => el.getClientRects().length > 0).focus()`);
+        await settle(page);
+        if ((await middle()) !== before) problem("In the trade window the buttons move when the cash box is tapped, before any keyboard is up");
+        for (const [name, size] of [...WITH_KEYBOARD, ["on a phone sideways", { width: 844, height: 176 }]] as const) {
+          await resize(page, size);
+          await settle(page);
+          for (const [what, selector] of [["the cash box", ".deal__cash-box input"], ["the button for more cash", ".deal__step"]] as const) {
+            const where = await page.evaluate<string>(inSight(selector));
+            if (where) problem(`The keyboard up over a trade, ${name}: ${what} can't be seen (${where})`);
+          }
+          if (!(await page.evaluate<boolean>(`document.activeElement.matches(".deal__cash-box input")`))) problem(`The keyboard up over a trade, ${name}: the cash box lost the keyboard`);
+        }
+        await resize(page, "phone");
+        await settle(page);
+        const kept = await page.evaluate<string>(`document.querySelector(".deal__tab").textContent`);
+        if (!kept.includes("1")) problem("The keyboard came and went, and the trade being made was lost");
+        log("  phone windows: with the keyboard up over a trade, the cash being typed is in sight");
+      } finally {
+        await shut(page);
+      }
+    }
+
+    // ---- What a sheet opens is in front of it, also when another window is open already ----
+    {
+      const page = await open("buy");
+      try {
+        await waitFor("the Buy window", () => there(page, ".dialog--card .place-card--foot"));
+        await opens(page, "Properties", ".phone-bar button", "Properties", ".sheet");
+        await needs(page, "a property on the sheet", ".sheet button", "Amber Hill");
+        const wrong = await page.evaluate<string>(inSight(".card-close"));
+        if (wrong) problem(`With the Buy window open, the property pressed on the Properties sheet can't be seen (${wrong})`);
+        if (await there(page, ".sheet")) problem("With the Buy window open, the Properties sheet stays over the property that was pressed on it");
+        await page.evaluate(press(".dialog-backdrop .card-close, .dialog-backdrop [aria-label=Close]"));
+        await opens(page, "the menu", ".phone-top button[aria-label=Menu]", "", ".sheet");
+        await opens(page, "New game", ".sheet button", "New game", ".question");
+        const question = await page.evaluate<string>(inSight(".question .roll-button"));
+        if (question) problem(`With the Buy window open, the question about a new game can't be seen (${question})`);
+        // Escape, which our apps send for Back: only the window on top.
+        await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+        await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+        await sleep(400);
+        if (await there(page, ".question")) problem("Escape doesn't close the question about a new game");
+        if (!(await there(page, ".place-card--foot"))) problem("Escape closed the Buy window, which only an answer closes");
+        log("  phone windows: what a sheet opens is in front, also over the Buy window");
+      } finally {
+        await shut(page);
+      }
+    }
+
     // ---- Raising money when owing: sell houses and mortgage until the debt is paid ----
     {
       const page = await open("debt");
@@ -289,6 +347,12 @@ export async function phoneWindows(ctx: PhoneWindowsContext): Promise<void> {
         }, 10_000);
         await over.evaluate(`document.querySelector(".tile--clickable").click()`);
         await waitFor("the card over the offer", () => there(over, ".place-card"));
+        await over.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+        await over.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+        await sleep(500);
+        if ((await there(over, ".place-card")) || !(await there(over, ".deal"))) problem("With a card over an offer, Escape doesn't close the card alone");
+        await over.evaluate(`document.querySelector(".tile--clickable").click()`);
+        await waitFor("the card over the offer again", () => there(over, ".place-card"));
         for (const [left, gone] of [[".deal", ".place-card"], [".game--phone", ".deal"]] as const) {
           const { entries, currentIndex } = await over.send("Page.getNavigationHistory");
           await over.send("Page.navigateToHistoryEntry", { entryId: entries[currentIndex - 1].id });

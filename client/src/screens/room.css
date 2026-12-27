@@ -1264,8 +1264,19 @@ span.room-theme__choice {
   color: inherit;
 }
 
+/* Over the page, wherever its button is. */
 .room--phone .invite__status--failed {
+  position: fixed;
+  top: calc(var(--safe-top) + 64px);
+  right: 0;
+  left: 0;
   width: min(320px, 90vw);
+  margin-inline: auto;
+  transform: none;
+}
+
+.room--phone .invite__status--failed :is(.invite__link, .text-button) {
+  height: 44px;
 }
 
 .room--phone .room__middle {
@@ -1285,6 +1296,20 @@ span.room-theme__choice {
 
 .room--phone .stage__seat {
   --figure: min(23vw, 13dvh, 100px);
+}
+
+/* Five or six seats: rows of three, wide enough for their buttons. Invite is at the top of the page. */
+.room--phone .stage__seats:is([data-seats="5"], [data-seats="6"]) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 0;
+}
+
+.room--phone .stage__seats:is([data-seats="5"], [data-seats="6"]) .stage__seat {
+  --figure: min(18vw, 9dvh, 80px);
+}
+
+.room--phone .stage__seats:is([data-seats="5"], [data-seats="6"]) .invite--seat {
+  display: none;
 }
 
 .room--phone .stage__name {

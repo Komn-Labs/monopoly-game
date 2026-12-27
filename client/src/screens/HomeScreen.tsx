@@ -9,13 +9,13 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type RoomListing, type RoomVisibility } from "@game/shared";
 import { NightStreet } from "./NightStreet.js";
 import { Segments } from "./Segments.js";
-import { ConnectivityNote, ServerNote } from "./ErrorScreens.js";
+import { ConnectivityNote, FormError, ServerNote } from "./ErrorScreens.js";
 import { describeListing, hasRoomForPerson, pickRoomToJoin } from "../game/rooms.js";
 import { BotMark } from "../game/BotMark.js";
 import { useNickname } from "../game/useNickname.js";
 import { useRoomList, type RoomList as RoomListState } from "../game/useRoomList.js";
 import type { OnlineLobby } from "../game/useOnlineGame.js";
-import { LOCAL, followLink } from "../route.js";
+import { LOCAL, followLink, readRoomCode } from "../route.js";
 import { LegalLinks } from "./LegalPage.js";
 import { ResumeOffer } from "./ResumeOffer.js";
 import { GAME_NAME } from "../name.js";
@@ -125,7 +125,16 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
             <form className={`front__way ${way === "code" ? "" : "front__way--off"}`} onSubmit={(event) => void send(() => lobby.join(code, name))(event)}>
               <label className="field">
                 Room code
-                <input className="home__code" value={code} maxLength={8} autoComplete="off" onChange={(e) => setCode(e.target.value)} />
+                <input
+                  className="home__code"
+                  value={code}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="go"
+                  onChange={(e) => setCode(readRoomCode(e.target.value))}
+                />
               </label>
               <div className="front__pair">
                 <button type="submit" className="dark-button" disabled={disabled}>
@@ -138,11 +147,7 @@ export function HomeView({ lobby, list }: { lobby: OnlineLobby; list: RoomListSt
             </form>
           </div>
 
-          {lobby.error && (
-            <p className="error" role="alert">
-              {lobby.error}
-            </p>
-          )}
+          <FormError error={lobby.error} />
           <LegalLinks install />
         </div>
 

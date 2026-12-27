@@ -251,6 +251,8 @@ export async function tablets(ctx: TabletContext): Promise<void> {
       if (below > 24) problem(`${what}: the newest message is ${Math.round(below)} px below what the chat shows`);
     };
     await host.send("Page.bringToFront");
+    // This tab was behind the guest's: it may be told what it missed, and nothing under that sheet can be typed in.
+    await waitFor("what the host missed", () => host.evaluate<boolean>(press(".away__go")), 3000).catch(() => undefined);
     for (const inCall of [false, true]) {
       if (inCall) {
         await host.evaluate(press(".call__button--join", "Join live chat"));
@@ -279,7 +281,8 @@ export async function tablets(ctx: TabletContext): Promise<void> {
       await resize(host, { width, height: short });
       await sleep(300);
       const kept = await host.evaluate<string>(`document.querySelector(".chat-column .chat__input")?.value ?? "(no box)"`);
-      if (kept !== "Half a mess") problem(`With the keyboard up at ${width} × ${short} the chat being typed in is lost: ${kept}`);
+      const now = () => host.evaluate<string>(`"the focus is on " + (document.activeElement?.className || document.activeElement?.tagName) + ", the open window: " + (document.querySelector("[role=dialog]")?.textContent.slice(0, 60) ?? "none")`);
+      if (kept !== "Half a mess") problem(`With the keyboard up at ${width} × ${short} the chat being typed in is lost: ${kept} (${await now()})`);
       else {
         await layout(host, `The keyboard up at ${width} × ${short}`);
         await resize(host, { width, height });

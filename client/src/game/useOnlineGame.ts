@@ -166,6 +166,9 @@ const CHAT_KEPT = CHAT_HISTORY;
 
 const LOST = "The connection to the server was lost; getting back to your seat…";
 const BUSY = "The server is busy; getting back to your seat, which can take a minute…";
+/** A secret nobody can guess: 32 letters and digits. (Not `randomUUID`: a page without https, as on a phone in development, has none.) */
+const newTicket = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+
 const NOT_SENT = "There is no connection to the server, so your report wasn't sent. Please try again in a moment";
 
 
@@ -347,6 +350,7 @@ export function useOnlineGame(): OnlineGame {
       setComingBack(false);
       setClock(null);
       setChatMessages([]);
+      draft.current = "";
       liveCall.left();
       reset(null, []);
       setOutOfStep(false);
@@ -724,19 +728,30 @@ export function useOnlineGame(): OnlineGame {
     setError(found ? null : reply.error.message);
   }, []);
 
+  /** The connection went before the server answered. */
+  const noAnswer = useCallback(() => setError("The connection was lost before the server answered. Please try again."), []);
+
+  /** For `room:join`: the same one for the same request, so a second try gets the seat that the first may have taken. */
+  const ticket = useRef<{ for: string; id: string } | null>(null);
+
   const seatIn = useCallback(
-    async (request: Promise<Reply<Joined>>, roomCode: string | null) => {
-      const reply = await request;
+    async (request: Promise<Reply<Joined & { game?: Rejoined["game"] }>>, roomCode: string | null) => {
+      const reply = await request.catch(() => null);
+      if (!reply) return noAnswer();
       if (!reply.ok) refused(reply, roomCode);
-      else seatAt(reply);
+      else {
+        ticket.current = null;
+        seatAt(reply);
+      }
     },
-    [refused, seatAt],
+    [noAnswer, refused, seatAt],
   );
 
   /** Watches a room: its game so far is replayed at once, then every update and move comes in as for a player. */
   const watch = useCallback(
     async (code: string) => {
-      const reply: Reply<Watching> = await socket.emitWithAck("room:watch", { code });
+      const reply: Reply<Watching> | null = await socket.emitWithAck("room:watch", { code }).catch(() => null);
+      if (!reply) return noAnswer();
       if (!reply.ok) {
         refused(reply, code);
         return;
@@ -749,7 +764,7 @@ export function useOnlineGame(): OnlineGame {
       setProblem(null);
       watchAt(reply);
     },
-    [refused, watchAt],
+    [noAnswer, refused, watchAt],
   );
 
   const create = useCallback(
@@ -757,7 +772,14 @@ export function useOnlineGame(): OnlineGame {
       seatIn(socket.emitWithAck("room:create", { name, maxPlayers, visibility }), null),
     [seatIn],
   );
-  const join = useCallback((code: string, name: string) => seatIn(socket.emitWithAck("room:join", { code, name }), code), [seatIn]);
+  const join = useCallback(
+    (code: string, name: string) => {
+      const request = `${code} ${name}`;
+      if (ticket.current?.for !== request) ticket.current = { for: request, id: newTicket() };
+      return seatIn(socket.emitWithAck("room:join", { code, name, ticket: ticket.current.id }), code);
+    },
+    [seatIn],
+  );
 
   const dismissProblem = useCallback(() => {
     setProblem(null);
@@ -901,12 +923,13 @@ export function useOnlineGame(): OnlineGame {
       return NOT_SENT; // the connection was lost before the answer
     }
   }, []);
+  const draft = useRef("");
   const messages = useMemo(() => withoutBlocked(chatMessages, blocked, me), [chatMessages, blocked, me]);
   const safety: ChatSafety = { people: strangers(room?.seats ?? [], chatMessages, me), blocked, setBlocked, report };
   // A watcher reads the chat and can't write in it.
   const WATCHERS_DONT_WRITE = "Only players can write in the chat";
   const chat: ChatView | null = me
-    ? { messages, me, send: sendChat, sendVoice, call: liveCall, safety }
+    ? { messages, me, draft, send: sendChat, sendVoice, call: liveCall, safety }
     : watching
       ? { messages, me: NOBODY, readOnly: true, send: async () => WATCHERS_DONT_WRITE, sendVoice: async () => WATCHERS_DONT_WRITE, call: liveCall, safety }
       : null;

@@ -630,7 +630,7 @@ If the host picks a theme the first page didn't fetch, that theme's `pictures` c
 
 | From | Message | Carries |
 | --- | --- | --- |
-| Browser | `room:create`, `room:join`, `room:leave` | name and player limit, or code and name; the reply gives the `Room` and your `seatId` |
+| Browser | `room:create`, `room:join`, `room:leave` | name and player limit, or code and name; the reply gives the `Room` and your `seatId`. `room:join` also has a `ticket`, a secret the browser makes up: asking again with it, when the answer was lost, gives the seat the first request took |
 | Browser | `seat:color` | `{ color }`: this seat's colour, before the start; everyone then gets `room:updated` |
 | Browser | `room:settings` (host) | `{ settings }`: a change to the room's house rules or size, before the start; checked by `onlineSettingsProblem`; everyone then gets `room:updated` |
 | Browser | `game:start` (host) | nothing: the game starts with the room's settings (`Room.settings`, `Room.maxPlayers`) |

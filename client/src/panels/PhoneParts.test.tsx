@@ -9,7 +9,7 @@ import type { LogEntry } from "../game/log.js";
 import { PHONE_LAYOUT, phoneNow, useScreenTheme } from "../game/usePhoneLayout.js";
 import { LookOf } from "../themes/ThemeRoot.js";
 import { OffersPanel } from "./OffersPanel.js";
-import { NewsLine, PlayerRow, Sheet } from "./PhoneParts.js";
+import { KickWords, NewsLine, PlayerRow, Sheet } from "./PhoneParts.js";
 
 const draw = (what: ReactElement) => renderToStaticMarkup(<LookOf theme="city">{what}</LookOf>);
 const words = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -229,4 +229,26 @@ describe("a bot's pill", () => {
     expect(html).toContain("Nimal (computer player)");
     expect(draw(<PlayerRow view={game} me="ann" onOpen={() => {}} />)).not.toContain("Computer player");
   });
+});
+
+describe("a player who doesn't play", () => {
+  const kick = { playerId: "ann", votes: 1, needed: 2, voted: false, canVote: true, vote: () => {} };
+
+  it("is told themselves, with no button", () => {
+    const html = draw(<KickWords kick={{ ...kick, canVote: false }} name={null} />);
+    expect(words(html)).toBe("The others can vote to kick you: play to stop it · 1 of 2 agree");
+    expect(html).toContain('role="alert"');
+    expect(html).not.toContain("<button");
+  });
+
+  it("the others can vote out, once", () => {
+    expect(words(draw(<KickWords kick={kick} name="Ann" />))).toBe("Ann hasn’t played for a while · 1 of 2 agree Kick");
+    expect(words(draw(<KickWords kick={{ ...kick, voted: true, canVote: false }} name="Ann" />))).toMatch(/You voted$/);
+  });
+});
+
+it("a sheet keeps what waits for the player at its foot, under what scrolls", () => {
+  const html = draw(<Sheet title="Menu" onClose={() => {}} foot={<button type="button">End turn</button>}>words</Sheet>);
+  expect(html.indexOf("sheet__foot")).toBeGreaterThan(html.indexOf("words"));
+  expect(draw(<Sheet title="Menu" onClose={() => {}}>words</Sheet>)).not.toContain("sheet__foot");
 });

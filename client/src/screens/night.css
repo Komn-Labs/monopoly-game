@@ -375,7 +375,8 @@
 
 /* A short window: less air, so the form still fits. */
 @media (max-height: 680px) and (min-width: 761px) {
-  .home__title p {
+  /* (The invite page's says which room.) */
+  .front--night:not(:has(.home__dialog--invite)) .home__title p {
     display: none;
   }
 
@@ -396,17 +397,30 @@
  * A phone held sideways with the keyboard up leaves about 175 px (13.1): the invite page's name
  * and Join then sit side by side, under a one-line title, so both can be reached without scrolling.
  */
-@media (max-height: 460px) and (orientation: landscape) {
+/* (No phone held sideways is narrower than 480 px: that is one held upright, with its keyboard up.) */
+@media (min-width: 480px) and (max-height: 460px) and (orientation: landscape) {
   .front--night:has(.home__dialog--invite) {
     gap: 8px;
   }
 
-  .front--night:has(.home__dialog--invite) .home__title :is(p, .brand) {
+  .front--night:has(.home__dialog--invite) .home__title .brand {
     display: none;
   }
 
-  .front--night:has(.home__dialog--invite) .home__title h1 {
+  /* Which room it is stands beside the title: a line more would push Join under the keyboard. */
+  .front--night:has(.home__dialog--invite) .home__title {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 14px;
     margin: 0 0 6px;
+  }
+
+  .front--night:has(.home__dialog--invite) .home__title :is(h1, p) {
+    margin: 0;
+  }
+
+  .front--night:has(.home__dialog--invite) .home__title h1 {
     font-size: 1.75rem;
   }
 
@@ -426,6 +440,21 @@
     margin-top: 0;
     min-height: 52px;
     padding-inline: 28px;
+  }
+}
+
+/* Beside the button to the home page there is room for one of the two: which room it is. */
+@media (min-width: 480px) and (max-width: 760px) and (max-height: 460px) and (orientation: landscape) {
+  .front--night:has(.home__dialog--invite) .home__title {
+    justify-content: flex-start;
+  }
+
+  .front--night:has(.home__dialog--invite) .home__title h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

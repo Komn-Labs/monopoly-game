@@ -34,6 +34,7 @@ import {
   type ReportReason,
   type ErrorCode,
   type ReplyTo,
+  type Rejoined,
 } from "@game/shared";
 import { Addresses } from "./addresses.js";
 import { Calls, checkSignal } from "./calls.js";
@@ -91,6 +92,9 @@ export const CALLED_GRACE_MS = 3 * 60_000;
 export const EMPTY_ROOM_MS = 10 * 60_000;
 /** The server's own move, if it ever fails, is tried again after this long. */
 export const CLOCK_RETRY_MS = 5_000;
+
+/** A ticket for `room:join`: long enough that nobody guesses another player's. */
+const TICKET = /^[0-9a-f]{32}$/;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -385,6 +389,16 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
       socket.join(code);
       arrived(code);
     };
+    /** Sits down again in a seat this player had. */
+    const backInSeat = (rejoined: Rejoined): Rejoined => {
+      const { code } = rejoined.room;
+      addresses.back(socket.source, code);
+      sitDown(code, rejoined.seatId);
+      socket.to(code).emit("room:updated", rejoined.room);
+      scheduleFill(code);
+      cameBack(code, rejoined.seatId);
+      return rejoined;
+    };
     /** What a player or watcher who has just arrived must know besides the room. */
     const arrived = (code: string) => {
       socket.emit("chat:history", store.chatHistory(code));
@@ -461,12 +475,16 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
           throw badMessage("Joining a room needs its code and a name");
         }
         const { code, name } = request;
-        const { room, seat: joined, token } = guesses.check(() => addresses.guess(socket.source, () => store.join(code, name)));
+        const ticket = typeof request.ticket === "string" && TICKET.test(request.ticket) ? request.ticket : undefined;
+        // The answer to this browser's first request was lost: it has a seat already.
+        const seated = ticket && store.seatWithTicket(code, ticket);
+        if (seated) return backInSeat(store.rejoin(code, seated));
+        const { room, seat: joined, token } = guesses.check(() => addresses.guess(socket.source, () => store.join(code, name, ticket)));
         sitDown(room.code, joined.id);
         // The others hear about the new player; the player gets the room in the reply.
         socket.to(room.code).emit("room:updated", room);
         scheduleFill(room.code);
-        return { room, seatId: joined.id, token };
+        return { room, seatId: joined.id, token, game: null };
       });
     });
 
@@ -482,12 +500,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         const proven = store.provesSeat(code, seatId, token);
         const rejoin = () => store.rejoin(code, token, moves, proven ? (seatId as PlayerId) : undefined);
         const rejoined = proven ? rejoin() : guesses.check(() => addresses.guess(socket.source, rejoin));
-        addresses.back(socket.source, rejoined.room.code);
-        sitDown(rejoined.room.code, rejoined.seatId);
-        socket.to(rejoined.room.code).emit("room:updated", rejoined.room);
-        scheduleFill(rejoined.room.code);
-        cameBack(rejoined.room.code, rejoined.seatId);
-        return rejoined;
+        return backInSeat(rejoined);
       });
     });
 

@@ -35,6 +35,11 @@ describe("shareInvite", () => {
     expect(await shareInvite("link", "text", made)).toBe("cancelled");
   });
 
+  it("a second press while the sheet is open copies nothing either", async () => {
+    const { made } = tools({ share: async () => Promise.reject(new DOMException("Open already", "InvalidStateError")) });
+    expect(await shareInvite("link", "text", made)).toBe("cancelled");
+  });
+
   it("any other failure says to copy the link instead", async () => {
     const { made } = tools({ share: async () => Promise.reject(new DOMException("No", "NotAllowedError")) });
     expect(await shareInvite("link", "text", made)).toBe("no");

@@ -260,6 +260,36 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     if (Math.abs(hostMoves - guestMoves) > 1) problem(`The phones have ${hostMoves} and ${guestMoves} moves`);
     log(`  online on phones: played ${hostMoves} moves; both screens agree`);
 
+    // ---- Writing in the chat while the other phone writes and plays: the keyboard stays, and so do the words ----
+    const HALF = "Half a mess";
+    const words = () => guest.evaluate<{ on: boolean; value: string | undefined }>(`({ on: document.activeElement?.matches(".chat__input") ?? false, value: document.querySelector(".chat__input")?.value })`);
+    const openChat = async (page: Devtools) => {
+      await waitFor("the chat", async () => {
+        if (await page.evaluate<boolean>(`!!document.querySelector(".chat__input")`)) return true;
+        await page.evaluate(`document.querySelector("button[aria-label^=Chat]")?.click()`);
+        return false;
+      }, 20_000);
+    };
+    await openChat(guest);
+    await guest.evaluate(typeInto(".chat__input", HALF));
+    await openChat(host);
+    await host.evaluate(typeInto(".chat__input", "Hello from Pia"));
+    await host.evaluate(`document.querySelector(".chat__input").form.requestSubmit()`);
+    await waitFor("the host's message on the guest's phone", () => guest.evaluate<boolean>(`document.querySelector(".chat").textContent.includes("Hello from Pia")`));
+    await host.evaluate(`document.querySelector(".sheet__close")?.click()`);
+    const before = await moves(guest);
+    for (const stop = Date.now() + 15_000; Date.now() < stop && (await moves(guest)) === before; await sleep(250)) await host.evaluate(PLAY_STEP);
+    const writing = await words();
+    if (!writing.on) problem("Writing in the chat on a phone, the keyboard closes when another player writes or plays");
+    if (writing.value !== HALF) problem(`Writing in the chat on a phone, the words are lost when another player writes or plays: "${writing.value}"`);
+    if (await guest.evaluate<boolean>(`!!document.querySelector(".sheet")`)) await guest.evaluate(`document.querySelector(".sheet__close").click()`);
+    await sleep(400);
+    await openChat(guest);
+    if ((await words()).value !== HALF) problem("Words not sent yet are gone when the chat is opened again");
+    await guest.evaluate(typeInto(".chat__input", ""));
+    await guest.evaluate(`document.querySelector(".sheet__close")?.click()`);
+    log("  online on phones: the chat keeps the keyboard and the words while the other phone writes and plays");
+
     // ---- A phone that goes to another app and comes back (13.4) ----
     const turnOf = (page: Devtools) => page.evaluate<string>(`document.querySelector(".phone-player--current .phone-player__text")?.textContent ?? ""`);
     // Nothing is playing and no window is open (a phone waiting for another's turn has a disabled roll button, which CARDS counts as busy).

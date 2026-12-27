@@ -26,19 +26,9 @@ export function TermsDialog({ onAnswer, reading: first }: TermsDialogProps) {
     onAnswer(accepted);
     opener?.focus?.();
   };
+  // One step back at a time: from a text to the question, from the question to the page.
   useBackToClose(() => answer(false));
   useBackToClose(() => setReading(null), reading !== null);
-  // Escape goes one step back: from a text to the question, from the question to the page.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      if (reading) setReading(null);
-      else answer(false);
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  });
   const link = (name: LegalTextName) => (
     <button type="button" className="text-button" onClick={() => setReading(name)}>
       {LEGAL_TITLES[name].toLowerCase()}

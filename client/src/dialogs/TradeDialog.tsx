@@ -42,8 +42,8 @@ interface TradeDialogProps {
   initialPartnerId: PlayerId;
   /** The offer being changed: the builder starts filled with it and sends a counter-offer. */
   answering?: TradeOffer;
-  /** False while another window is open on top, so Escape closes only that one. */
-  escapeCloses?: boolean;
+  /** Where the draft is kept while the window is open: turning the screen draws the window anew (13.2, 13.6). */
+  kept?: { current: TradeDraft | null };
   /** Events are playing: Send waits. */
   busy: boolean;
   onSend: (action: GameAction) => void;
@@ -67,27 +67,22 @@ export function TradeDialog({
   fromId,
   initialPartnerId,
   answering,
-  escapeCloses = true,
+  kept,
   busy,
   onSend,
   onClose,
 }: TradeDialogProps) {
-  const [draft, setDraft] = useState<TradeDraft>(() => (answering ? counterDraft(answering) : newDraft(initialPartnerId)));
+  const [draft, setShownDraft] = useState<TradeDraft>(() => kept?.current ?? (answering ? counterDraft(answering) : newDraft(initialPartnerId)));
+  const setDraft = (next: TradeDraft) => {
+    if (kept) kept.current = next;
+    setShownDraft(next);
+  };
   // The Trade button that opened this, so closing can put the focus back there.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const close = () => {
     onClose();
     opener?.focus?.();
   };
-
-  useEffect(() => {
-    if (!escapeCloses) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
 
   useBackToClose(close);
   const look = useLook();

@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { afterEach, vi } from "vitest";
-import { followLink, inviteLink, normalizeCode, parseRoute, roomPath } from "./route.js";
+import { doneReading, followLink, followToRead, inviteLink, normalizeCode, parseRoute, readRoomCode, roomPath } from "./route.js";
 
 describe("parseRoute", () => {
   it("reads / as the home page, whatever else is in the address", () => {
@@ -36,6 +36,17 @@ describe("parseRoute", () => {
       expect(parseRoute(path, "")).toEqual({ page: "home" });
     }
   });
+});
+
+describe("a room code typed or pasted", () => {
+  it.each([
+    ["kxbw", "KXBW"],
+    ["gqa zpl", "GQAZPL"],
+    [" GQA-ZPL. ", "GQAZPL"],
+    ["https://play.example.com/room/GQAZPL", "GQAZPL"],
+    ["Come and play Spinit with me: room GQAZPL https://play.example.com/room/GQAZPL", "GQAZPL"],
+    ["", ""],
+  ])("%s is %s", (typed, code) => expect(readRoomCode(typed)).toBe(code));
 });
 
 describe("room addresses", () => {
@@ -90,6 +101,27 @@ describe("followLink", () => {
     expect(pushed).toEqual([]);
   });
 
+  it("a page to read goes back to where it was opened from, over any others opened from it, or home if it was opened by itself", () => {
+    const went: Array<string | number> = [];
+    let state: unknown = null;
+    const location = { pathname: "/room/ABCD", search: "" };
+    vi.stubGlobal("window", {
+      location,
+      history: { get state() { return state; }, pushState: (now: unknown, _: string, path: string) => { state = now; location.pathname = path; went.push(path); }, go: (by: number) => went.push(by) },
+      dispatchEvent: () => {},
+    });
+    vi.stubGlobal("PopStateEvent", class {});
+    followToRead(click(), "/privacy");
+    followToRead(click(), "/terms");
+    doneReading(click());
+    expect(went.splice(0)).toEqual(["/privacy", "/terms", -2]);
+    location.pathname = "/privacy";
+    state = null;
+    followToRead(click(), "/terms");
+    doneReading(click());
+    expect(went).toEqual(["/terms", "/"]);
+  });
+
   it("is on every link between the home page and a game on one screen: a page loaded anew is a browser error with no internet", () => {
     const screens = new URL("./screens/", import.meta.url);
     const links = readdirSync(screens)
@@ -99,7 +131,7 @@ describe("followLink", () => {
     for (const link of links) {
       // The crash page loads the page anew on purpose, to start clean.
       if (link.includes("secondary-button")) continue;
-      expect(link).toMatch(/followLink\(|goTo\(/);
+      expect(link).toMatch(/followLink\(|goTo\(|doneReading/);
     }
   });
 });
