@@ -605,29 +605,40 @@ reload gets the whole page (`LoadingScreen.tsx`). Before a page knows its
 theme, it waits in the theme of the last game seen in this browser
 (`lastLook.ts`, written by `ThemeRoot`).
 
-**Pictures before the game** (8.8). No page opens before the pictures a game
-shows are here, so no card or coin appears without its picture. A theme lists
-them (`Look.pictures`: everything but the walking pieces' big sheets);
-`loading/pictures.ts` fetches them once per visit, six at a time, tries a failed
-one three times, holds on to them, and lets people in after 10 seconds whatever
-has come. `PicturesPage.tsx` shows the progress, and stays an empty dark page for
-the first 0.3 s so a second visit doesn't flash. Online play connects to the
-server meanwhile; a game on one screen starts only afterwards, so bots don't
-play on unseen. The browser keeps every file in `/assets/` for a year without
-asking again (`client/public/_headers`, read by Cloudflare): a changed file has a
-new name. A file in `/assets/` that isn't there is a 404 that isn't kept
-(`server/src/worker.ts`): answered with the page, as a room link is, the browser
-would keep that as the picture.
+**Pictures before the game** (8.8, 13.7). No page with a board or coins on it opens
+before its pictures are here, so no card or coin appears without its picture. A theme
+lists them in three parts: `Look.pictures`, what every game shows (the frame, the cards,
+each piece's coin); `piecePictures(piece)`, what only a page with that piece shows; and
+`laterPictures`, what no game shows in its first moments (the police van).
+`picturesOf` (`loading/pictures.ts`) is the first part and the pieces on the page. They
+are fetched six at a time, a failed one is tried three times, they are held on to, and
+after 10 seconds people are let in whatever has come. `PicturesPage.tsx` shows the
+progress, and stays an empty dark page for the first 0.3 s so a second visit doesn't flash.
 
-**The walking pieces' sheets** (`Look.motions`, 5.8 MB) come behind the setup
-page, the waiting room and the game (`loading/sheets.ts`; each calls `useSheets` with
-its players' colours). Those of this game's characters come first, two at a time;
-then the other characters' go into the browser's store, one at a time and at low
-priority, but not with the data saver, on 2G, or if the pictures so far came slower
-than 1.5 Mbps. Nothing new starts while the page is hidden or offline, and a file that
-never answers is given up after 90 s. Until its sheets are here (`useSheetsHere`) a
-piece shows its still figure, and on the board it changes only between two trips. How
-long a move takes never depends on it, so online every screen stays in step.
+- **The home page and the invite page need none of them and open at once.** Behind them,
+  once they have all of their own, `usePicturesBehind` fetches what every game and the
+  waiting room show, so a room opens sooner; not with the data saver.
+- **A room and a game** wait for theirs (`WithPictures` in `App.tsx`). The list is settled
+  as the page opens: a piece picked later doesn't close the room again.
+- **A game on one screen** starts only once its pictures are here, so bots don't play on
+  unseen: a saved one before it is loaded, a new one when Start is pressed (`SetupScreen`).
+
+The browser keeps every file in `/assets/` for a year without asking again
+(`client/public/_headers`, read by Cloudflare): a changed file has a new name. A file in
+`/assets/` that isn't there is a 404 that isn't kept (`server/src/worker.ts`): answered
+with the page, as a room link is, the browser would keep that as the picture.
+
+**The walking pieces' sheets** (`Look.motions`, 5.8 MB) come behind the setup page, the
+waiting room and the game (`loading/sheets.ts`; each calls `useSheets` with its players'
+colours). Those of this game's characters come first, two at a time; then the other
+characters' pictures go into the browser's store, one at a time and at low priority, but not
+with the data saver, on 2G, or if the pictures so far came slower than 1.5 Mbps. **On a phone
+or a tablet only the others' still pictures**: the walk of a piece nobody picked is never
+fetched. **With the data saver no piece walks**: each keeps its still figure. Nothing new
+starts while the page is hidden or offline, and a file that never answers is given up after
+90 s. Until its sheets are here (`useSheetsHere`) a piece shows its still figure, and on the
+board it changes only between two trips. How long a move takes never depends on it, so
+online every screen stays in step.
 If the host picks a theme the first page didn't fetch, that theme's `pictures` come first.
 
 | From | Message | Carries |
