@@ -50,7 +50,7 @@ function Privacy() {
           ["Your country", "Our host tells it from your internet address. The few people who run the game see it beside your name while the room is open. Other players don’t.", "In the server’s memory only, until the room closes."],
           [
             "Your visit to the pages that play online",
-            "To count how many people come, and how the game is used: your country, whether you use a phone, a tablet or a computer, the website or an app, whether you opened the home page or an invite link, at what hour, and how far you came (a look, a room, a game). To count you once a day, we make a scrambled mark from your internet address and browser type. It is made in another way each day, so we can’t follow you from one day to the next.",
+            "To count how many people come, and how the game is used: your country, whether you use a phone, a tablet or a computer, the website or an app, whether you opened the home page or an invite link, which of our own posts you came from if you followed its link, at what hour, and how far you came (a look, a room, a game). To count you once a day, we make a scrambled mark from your internet address and browser type. It is made in another way each day, so we can’t follow you from one day to the next.",
             "The mark until the day is over and the next visitors have come, usually the next day. The totals for good: they hold nothing about you.",
           ],
           [

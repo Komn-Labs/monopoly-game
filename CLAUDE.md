@@ -76,7 +76,7 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
 - The privacy policy and terms (`client/src/screens/LegalText.tsx`) say what the game
   keeps and sends. A change to that changes them too (SPEC.md Part 2, C5).
 - **The admin page** (`/admin`, Phase 14, [docs/ADMIN.md](docs/ADMIN.md)): `client/src/admin/`, loaded only there, and
-  `server/src/admin.ts`, behind the secret `ADMIN_KEY`. It only looks: it never changes a room or a game.
+  `server/src/admin.ts`, behind the secret `ADMIN_KEY`. It only looks: it never changes a room or a game (only the owner's links for posts, `server/src/stats/links.ts`).
 - `shared/` has no build step: the other packages import its TypeScript source,
   and relative imports end in `.js`.
 

@@ -6,10 +6,10 @@ import { STEP_NAMES, devicesOf, many, percent, stepsOf, words } from "./numbers.
 import { Bars, Card, Change, Steps, Table, parts, type Size } from "./parts.js";
 import { NO_VISITS, Shown, sinceWords, visitNumbers } from "./Period.js";
 
-/** The kinds that are counted, in words, the unknown one only if there is any. */
+/** The kinds that are counted, in words; the unknown one, and the owner's posts, only if there are any. */
 const DEVICES = [["phone", "Phone"], ["computer", "Computer"], ["tablet", "Tablet"], ["unknown", "Not known"]] as const;
 const kinds = (counts: Record<string, number>, names: ReadonlyArray<readonly [string, string]>) =>
-  names.map(([kind, name]) => ({ kind, name, value: counts[kind] ?? 0 })).filter(({ kind, value }) => kind !== "unknown" || value > 0);
+  names.map(([kind, name]) => ({ kind, name, value: counts[kind] ?? 0 })).filter(({ kind, value }) => !["unknown", "post"].includes(kind) || value > 0);
 
 export const VisitorsPage = ({ asker, days }: { asker: Asker; days: number }) => (
   <Shown history={useHistory<VisitsAnswer>(asker, "/admin/api/visits", days)} nothing={NO_VISITS}>
@@ -31,7 +31,7 @@ export function Visitors({ answer, days, hour }: { answer: VisitsAnswer; days: n
       </Card>
       <Devices answer={answer} size={4} />
       <Card size={4} title="Where visits come from" says="The first thing a visitor opened that day">
-        <Bars bars={parts(kinds(now.page, [["home", "Home page"], ["invite", "Invite link"], ["unknown", "Not known"]]), visits)} most={visits} />
+        <Bars bars={parts(kinds(now.page, [["home", "Home page"], ["invite", "Invite link"], ["post", "One of your posts"], ["unknown", "Not known"]]), visits)} most={visits} />
       </Card>
       <Card size={4} title="Website or app" says="Where they play">
         <Bars bars={parts(kinds(now.via, [["website", "Website"], ["android", "Android app"], ["iphone", "iPhone app"]]), visits)} most={visits} />
