@@ -1,8 +1,7 @@
 import type { CSSProperties } from "react";
 import type { Player } from "@game/shared";
 import { VAN_COLUMNS, VAN_SHEET_ROWS, type VanPicture } from "../game/policeVan.js";
-import { useLook } from "../themes/ThemeRoot.js";
-import { tokenNameFor } from "./PlayerToken.js";
+import { StillFigure } from "./Pieces.js";
 import sheet from "./van/van.webp?url";
 
 interface PoliceVanProps {
@@ -14,7 +13,6 @@ interface PoliceVanProps {
 
 /** The police van, in the owner's pictures, with the passenger on its roof: their character alone, as it stands on the board. */
 export function PoliceVan({ picture, carrying }: PoliceVanProps) {
-  const look = useLook();
   const style = {
     "--van-sheet": `url("${sheet}")`,
     "--van-x": `${(picture.frame / (VAN_COLUMNS - 1)) * 100}%`,
@@ -27,7 +25,7 @@ export function PoliceVan({ picture, carrying }: PoliceVanProps) {
       <span className="van__picture" />
       {carrying && (
         <span className="van__passenger">
-          <span className="piece__frames van__figure" style={{ "--strip": `url("${look.figure(tokenNameFor(carrying.color))}")` } as CSSProperties} />
+          <StillFigure color={carrying.color} className="van__figure" />
         </span>
       )}
     </div>

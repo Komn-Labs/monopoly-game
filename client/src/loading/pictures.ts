@@ -14,13 +14,11 @@ import type { Look } from "../themes/look.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
 import { standPicture } from "../screens/lobbyArt.js";
 import { savesData } from "./connection.js";
+import { isHeld, openImage, pause, tryHard } from "./heldPictures.js";
 import { lastLook } from "./lastLook.js";
 
 /** How many are fetched at once. */
 export const AT_ONCE = 6;
-/** How many times each is asked for, and how long before asking again (twice as long the next time). */
-export const TRIES = 3;
-export const RETRY_MS = 500;
 /** After this long the page opens anyway; the rest keep coming behind it. */
 export const LONGEST_WAIT_MS = 10_000;
 
@@ -34,21 +32,6 @@ export interface PicturesWait {
 
 /** Fetches one picture; fails if it can't. */
 export type FetchPicture = (url: string) => Promise<void>;
-
-const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Tries up to three times, waiting longer each time. Says whether it worked; never fails. */
-export async function tryHard(attempt: () => Promise<void>): Promise<boolean> {
-  for (let tries = 1; ; tries++) {
-    try {
-      await attempt();
-      return true;
-    } catch {
-      if (tries >= TRIES) return false;
-      await pause(RETRY_MS * 2 ** (tries - 1));
-    }
-  }
-}
 
 /** Fetches every picture, a few at a time, in order. Never fails. `onDone` is told after each one. */
 export async function fetchAll(urls: readonly string[], fetchPicture: FetchPicture, onDone: () => void): Promise<void> {
@@ -92,33 +75,7 @@ export function picturesWait(urls: readonly string[], fetchPicture: FetchPicture
   };
 }
 
-/** Held on to for as long as the page is open: the browser may forget a picture nothing uses, and ask for it again. */
-const kept = new Map<string, HTMLImageElement>();
-/** On their way: one asked for behind a page, and then by the page that needs it, is fetched once. */
-const coming = new Map<string, Promise<HTMLImageElement>>();
-
-/** Fetches a picture and holds on to it; at once if it is held already. */
-export function openImage(url: string): Promise<HTMLImageElement> {
-  const held = kept.get(url);
-  if (held) return Promise.resolve(held);
-  const already = coming.get(url);
-  if (already) return already;
-  const picture = new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => {
-      kept.set(url, image);
-      resolve(image);
-    };
-    image.onerror = () => reject(new Error(`No picture at ${url}`));
-    image.src = url;
-  }).finally(() => coming.delete(url));
-  coming.set(url, picture);
-  return picture;
-}
-
 const fetchPicture: FetchPicture = async (url) => void (await openImage(url));
-/** Drawn without a browser (tests), every picture counts as here. */
-const isHeld = (url: string): boolean => typeof Image === "undefined" || kept.has(url);
 
 /** What a page of this theme with these pieces on it must have before it opens: what every game shows, then the pieces. */
 export const picturesOf = (look: Look, colors: readonly string[]): string[] => [...look.pictures, ...colors.flatMap((color) => look.piecePictures(tokenNameFor(color)))];

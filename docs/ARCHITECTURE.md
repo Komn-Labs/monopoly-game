@@ -603,6 +603,10 @@ progress, and stays an empty dark page for the first 0.3 s so a second visit doe
   waiting room show, so a room opens sooner; not with the data saver.
 - **A room and a game** wait for theirs (`WithPictures` in `App.tsx`). The list is settled
   as the page opens: a piece picked later doesn't close the room again.
+- **A piece whose own pictures didn't come is its coin** (`usePicturesHere`,
+  `loading/heldPictures.ts`), on the board too: a phone that opened the home page and then
+  lost the internet has every coin, and no piece's own pictures. They are asked for again
+  when the internet is back.
 - **A game on one screen** starts only once its pictures are here, so bots don't play on
   unseen: a saved one before it is loaded, a new one when Start is pressed (`SetupScreen`).
 

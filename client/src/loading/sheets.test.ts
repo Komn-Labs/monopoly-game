@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PLAYER_COLORS } from "@game/shared";
 import { tokenNameFor } from "../board/PlayerToken.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
-import { TRIES, picturesOf } from "./pictures.js";
+import { TRIES } from "./heldPictures.js";
+import { picturesOf } from "./pictures.js";
 import { NEEDED_AT_ONCE, SLOW_MBPS, STUCK_MS, canSpare, measuredMbps, picturesFor, sheetLoader } from "./sheets.js";
 
 beforeEach(() => void vi.useFakeTimers());

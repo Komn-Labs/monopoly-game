@@ -178,6 +178,18 @@
   to { background-position: 100% 0; }
 }
 
+/* Its coin, while the figure's own picture isn't here: as tall as the figure, its foot where the figure's feet are. */
+.piece__coin {
+  display: block;
+  width: 72%;
+  margin: 20% 14% 8%;
+  aspect-ratio: 1;
+}
+
+.piece--current .piece__coin {
+  box-shadow: 0 0 0 1px #fff, 0 0 5px 1px var(--player-color);
+}
+
 .piece__body {
   position: relative;
   display: block;
@@ -1262,6 +1274,13 @@
   margin: -0.4em 0;
   filter: drop-shadow(0 0.12em 0.12em rgb(0 0 0 / 0.35));
   animation: piece-frames 1s steps(8, jump-none) 1 backwards;
+}
+
+/* Its coin has no air around it in its picture, as the figure has. */
+:root[data-theme="city"] .turn__figure.piece__coin {
+  width: 1.5em;
+  margin: 0.1em 0.3em;
+  animation: none;
 }
 
 /* A die is about as wide as a tile of the street. */

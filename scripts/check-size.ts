@@ -5,6 +5,7 @@
  *   - the home page: all it needs itself, and with what it then fetches behind it for the game;
  *   - all that comes when the game is kept for playing without internet too (the service worker, 13.8);
  *   - a game on one screen, until the dice can be tapped, and with the walking pieces' pictures.
+ * The phone is upright (390 × 844): one held sideways, a tablet and a computer get the whole night street, not its middle.
  *
  * It fails when one of them is over its budget (BUDGETS), and lists the largest files. Bytes are the same on every
  * computer, so `check:pr` and CI run this. Time is not: `npm run check:size -- --time` also measures, on a slow phone (slow
