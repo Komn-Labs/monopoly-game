@@ -6,7 +6,7 @@
  */
 import { useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
-import { BOARD, BOARD_SIZE, PLAYER_COLORS, createGame } from "@game/shared";
+import { BOARD, BOARD_SIZE, PLAYER_COLORS, WORDS, createGame, plainTileName } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { TOKENS, pieceName, type TokenName } from "../board/PlayerToken.js";
 import { legMs, planWalk, type Step, type Travel } from "../board/travel.js";
@@ -104,11 +104,11 @@ function Preview() {
   return (
     <LookOf theme="city">
       <main className="dog-page">
-        <Board players={PLAYERS.map((p) => (p.id === WATCHED ? { ...p, position } : p))} currentPlayerId={WATCHED} travel={travel}>
+        <Board words={WORDS.city} players={PLAYERS.map((p) => (p.id === WATCHED ? { ...p, position } : p))} currentPlayerId={WATCHED} travel={travel}>
           <div className="dog-page__controls">
             <h1>{name.replace(/^the/, "The")}</h1>
             <p>
-              On {BOARD[position]!.name}: {travel?.motion ?? "waiting"}
+              On {plainTileName(position)}: {travel?.motion ?? "waiting"}
             </p>
             <h2>Go on from here</h2>
             <div>{Array.from({ length: 12 }, (_, i) => button(String(i + 1), () => void go(position, i + 1)))}</div>

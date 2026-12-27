@@ -1,7 +1,7 @@
 /** The page Board: what it says of tiles, dice and money, from sums known by hand. */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BOARD, isOwnable } from "@game/shared";
+import { BOARD, isOwnable, plainTileName } from "@game/shared";
 import { TILE_NUMBERS, type BoardAnswer, type TileNumber } from "../../../server/src/adminApi.js";
 import { BoardNumbers, moneyOf, rowsOf, throwsOf } from "./BoardPage.js";
 import { MEASURE_NAMES, THROWS_NEEDED, diceWords, fairDice, fits, measured, said, shades, type MeasureName } from "./tileNumbers.js";
@@ -68,7 +68,7 @@ describe("the page", () => {
   it("colours the board, tells the chosen tile's numbers, and how games unfold", () => {
     const html = renderToStaticMarkup(<BoardNumbers answer={all} />);
     const tips = [...html.matchAll(/data-tip="([^"]+)"/g)].map(([, tip]) => tip!);
-    expect(tips[OTHER]).toBe(`${BOARD[OTHER]!.name}\nLandings: 3.8 per 100 turns`);
+    expect(tips[OTHER]).toBe(`${plainTileName(OTHER)}\nLandings: 3.8 per 100 turns`);
     expect(html).toContain(`admin__tile--chosen" style="grid-area`);
     const shown = text(html);
     expect(shown).toContain("Round 9 First full colour set Round 24 First player out 25 Rounds in a game, on average 0.5 Trades agreed a game 25% Of offers were accepted");

@@ -1,5 +1,7 @@
 export * from "./config.js";
 export * from "./themes.js";
+export * from "./themes/words.js";
+export * from "./words.js";
 export * from "./board.js";
 export * from "./cards.js";
 export * from "./movement.js";

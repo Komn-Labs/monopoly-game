@@ -1,6 +1,6 @@
 /** The admin page's Board: what the tiles bring, the dice, and how games unfold, from the latest games. */
 import { useState } from "react";
-import { BOARD, isOwnable } from "@game/shared";
+import { BOARD, isOwnable, plainTileName } from "@game/shared";
 import type { BoardAnswer } from "../../../server/src/adminApi.js";
 import { formatMoney } from "../game/format.js";
 import { SET_COLORS } from "../themes/city/colors.js";
@@ -66,7 +66,7 @@ export function BoardNumbers({ answer }: { answer: BoardAnswer }) {
             says: [fits(measure, BOARD[index]!) ? `${name}: ${said(measure, values[index]!)} ${unit}` : "Nothing to count here"],
           })}
         >
-          <h3>{tile.name}</h3>
+          <h3>{plainTileName(chosen)}</h3>
           <p>{fits(measure, tile) ? `${said(measure, values[chosen]!)} ${unit}` : "Nothing to count here"}</p>
         </Square>
         <MapKey names={["Least", "", "", "", "Most"]} />
@@ -77,7 +77,7 @@ export function BoardNumbers({ answer }: { answer: BoardAnswer }) {
             <label>
               Tile
               <select value={String(chosen)} onChange={({ target }) => setChosen(Number(target.value))}>
-                {pick(BOARD.map(({ index, name }) => [String(index), name] as const))}
+                {pick(BOARD.map(({ index }) => [String(index), plainTileName(index)] as const))}
               </select>
             </label>
           </div>
@@ -142,7 +142,7 @@ export const rowsOf = (answer: BoardAnswer, by: MeasureName) =>
       cells: [
         <span className="admin__one">
           <i className="admin__dot" style={{ background: setColor(tile.index) ?? "var(--admin-rest)" }} />
-          {tile.name}
+          {plainTileName(tile.index)}
         </span>,
         formatMoney(tile.price),
         ...columnsOf(by).map((one) => (fits(one, tile) ? said(one, measured(one, answer, tile.index)) : "")),

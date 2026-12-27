@@ -62,7 +62,7 @@ const ADMIN_KEY = "only-for-the-checks-on-this-computer-admin";
 /** The lines a bot can say, as patterns (a slot matches anything). */
 const BOT_LINES = Object.values(LINES)
   .flat()
-  .map((line) => new RegExp(`^${line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\\\{(name|tile|amount)\\\}/g, ".+")}$`));
+  .map((line) => new RegExp(`^${line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\\\{(name|tile|amount|jail|the jail)\\\}/g, ".+")}$`));
 const ARE_YOU_A_BOT = "yep, I'm a bot 🤖";
 /** The most often bots may speak: one line per room in 20 s, one per bot in 60 s (a little less is allowed, for the time it takes to see a line). */
 const ROOM_GAP_SEEN_MS = 17_000;

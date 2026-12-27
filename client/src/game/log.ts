@@ -17,7 +17,7 @@ export interface LogEntry {
 const NO_PLAYER = "#9aa1b2";
 
 /** The log entry for an event, or null for events another entry already tells. */
-export function logEntry(event: GameEvent, state: Pick<GameState, "players">, id: number): LogEntry | null {
+export function logEntry(event: GameEvent, state: Pick<GameState, "players" | "settings">, id: number): LogEntry | null {
   const described = describeEvent(event, state);
   if (!described) return null;
   const color = state.players.find((p) => p.id === described.playerId)?.color ?? NO_PLAYER;

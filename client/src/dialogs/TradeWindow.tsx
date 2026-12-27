@@ -89,6 +89,8 @@ export function tileColor(look: Look, tileIndex: number): string {
 interface TradeTileLineProps {
   look: Look;
   tileIndex: number;
+  /** The tile's name in this game. */
+  name: string;
   mortgaged: boolean;
   /** It would give the player who gets it a whole colour set. */
   completes: boolean;
@@ -97,13 +99,13 @@ interface TradeTileLineProps {
 }
 
 /** What is on a tile's line: its colour, its icon, its name and its price. */
-export function TradeTileLine({ look, tileIndex, mortgaged, completes, children }: TradeTileLineProps) {
+export function TradeTileLine({ look, tileIndex, name, mortgaged, completes, children }: TradeTileLineProps) {
   const tile = BOARD[tileIndex]!;
   return (
     <>
       <span className="deal__bar" style={{ background: tileColor(look, tileIndex) }} aria-hidden />
       {look.icon(tile, "deal__icon")}
-      <span className="deal__place">{tile.name}</span>
+      <span className="deal__place">{name}</span>
       {completes && <span className="deal__star">{look.icon("star")}</span>}
       {mortgaged ? <span className="deal__mortgaged">Mortgaged</span> : isOwnable(tile) && <span className="deal__price">{formatMoney(tile.price)}</span>}
       {children}
