@@ -209,20 +209,27 @@ there that long. We use it only for repairs, and the privacy policy says so.
 | --- | --- |
 | `id` | a hash of the random number in the player's browser; the number itself is not stored here |
 | `first_day`, `last_day` | the first and the latest day (UTC) they played online |
-| `link` | the code of the post they came by on the first day, or empty |
+| `link` | the code of the post their visit of the first day is counted for, or empty |
 | `day1`, `day7`, `day30` | whether they played on exactly that day after the first |
 
 It is joined to nothing: not to visits, games, names or countries. The day's new and returning
-players, and how many were asked and said yes, are counts in `day_counts`. When a player's day 30 is
-over, their three answers are added up there by first week and by link.
+players are counts in `day_counts` (`players`: `new`, `back`). Everything by week and by link is read from the
+rows, so whoever changes their mind leaves those numbers too. **How many said no isn't sent by the browser**, as
+nothing is sent before a yes: the page compares the players counted with all visitors who played. A player is
+counted when they are in a started online game, at most once a day (UTC); at most 2,000 players a day and 100 from one address, as a
+program can make up numbers.
 
-**The question.** Asked once, in the window that asks for the terms before a player's first online
-game, as a question of its own with two equal buttons; a player who accepted the terms before is
+**The question** (`client/src/screens/CountedDialog.tsx`, `client/src/game/counted.ts`). Asked once, in a window of its own
+right after the terms, with two equal buttons; a player who accepted the terms before is
 asked at their next online game. Nothing is stored before a yes, a no is as good for playing, and a no
-is remembered so that it isn't asked again. Proposed words: *"May we count you when you come back?
-We keep a random number in your browser to see how many players return. It has no name in it. You can
-change this at any time in the privacy policy."* **Yes, count me** / **No, thanks**. The privacy
-policy gets the same choice: turning it off deletes the number and the row.
+is remembered so that it isn't asked again. Closed without an answer, the game goes on and the next visit asks
+again. The words: *"May we count you when you come back?
+We keep a random number in your browser to see how many players return. It has no name in it. You can play
+just the same if you say no. If you are under 16, say no or ask a parent first. You can
+change this at any time in the privacy policy."* **No, thanks** / **Yes, count me**. The privacy
+policy has the same choice: turning it off deletes the number at once and the row within about 15 seconds (2 minutes
+after 100 of them in a day), or at the next connection if the server can't be reached now. It works on a day whose rows for stats are
+used up, too.
 
 After 13 months the number and its row are deleted, and the player is asked again.
 
@@ -243,7 +250,7 @@ and Board. Today is compared with yesterday up to the same hour.
 The [design](https://claude.ai/artifact/BKLnHTiHZtih6QSyWaoVQj) shows every page. Its numbers are made up, except on
 Board: those are counted from 180 whole games our bots played on the real engine.
 
-Built so far: 1 to 4 (14.6), 5 and 7 (14.7), 6 (14.10), 8 (14.11), 10 (14.8), and one game opened from Live (14.9). A page has an address of its own (`/admin/visitors`; `client/src/admin/pages.ts`
+Built, all of them: 1 to 4 (14.6), 5 and 7 (14.7), 6 (14.10), 8 (14.11), 9 (14.12), 10 (14.8), and one game opened from Live (14.9). A page has an address of its own (`/admin/visitors`; `client/src/admin/pages.ts`
 lists them). Today isn't over, so its visits are compared until the last full hour, its place in a chart is
 drawn with dots, and Countries shows no change for it. A change is only shown when the whole period before
 was counted. The open rooms are asked for every 5 s on Live, every 15 s on Overview and once a minute elsewhere.
@@ -300,7 +307,7 @@ counted is `0`; a day before the counting began, or a day it stopped, is left em
    by players, not visits. Someone counts for the first link they came by that day. A link passed on
    keeps its code. Previews made by Facebook and others hardly count: they don't open a connection.
 9. **Coming back**: new and returning players, how many play again on day 1, 7 and 30, by week
-   and by link. Only players who said yes (section 6), and the page says what share that is. A day
+   (the last 12) and by link. Only players who said yes (section 6), and the page says what share of the visitors who played that is. A day
    that isn't over yet says "not yet", not 0.
 10. **Server**: the most people and rooms at once, how many lost their connection and how soon they
    were back, how fast the server answers, problems (a game stopped by an error, a page that crashed,
@@ -323,7 +330,7 @@ All need the key, all JSON. All `GET`, except making and removing a link.
 | `/admin/api/live/<code>` | one room: its game's state (without what its dice come from) and the last 60 events; `room: null` when it has closed | the game server's memory |
 | `/admin/api/visits?days=30` | per day: visitors, by device, first page, website or app, and step | D1 |
 | `/admin/api/board?days=366` | sums for each tile, the dice, money by round, of the latest 1,000 games of those days that were counted; narrowed as the games are | D1 |
-| `/admin/api/returning?days=30` | per day: new and returning; per week and per link: day 1, 7 and 30; the share who said yes | D1 |
+| `/admin/api/returning?days=30` | per day: new and returning; per week and per link: day 1, 7 and 30; how many visitors played, whatever they said | D1 |
 | `/admin/api/links?days=30` | per link: visits by step. `POST` with `{ place, name }` makes the link for the next post there, `DELETE` with `?code=` removes one (`stats/links.ts`). Nothing else can be changed | D1 |
 | `/admin/api/countries?days=30` | per country: daily visits, players, games | D1 |
 | `/admin/api/games?days=30` | per day and hour: started, finished; totals for everything on Games and Fair play, narrowed by room, table and bots; the latest 10 games | D1 |
@@ -357,11 +364,11 @@ the database is first used), so deploying stays as it is.
   local D1: the key, a visit, a game's record, and no address in the database.
 - **Screen tests** for the dashboard's sums and labels (period, empty days,
   `??` country).
-- **`npm run check:online`** opens `/admin/live` in a tab beside its real game: the page must list that
+- **`npm run check:online`** also says no to the question of 14.12: the browser may keep nothing before, and only the no after. It opens `/admin/live` in a tab beside its real game: the page must list that
   game with the right players and the money the players see, on a computer and a phone.
 - **`npm run check:browser -- --admin`** (14.8, about 40 s) plays a game with two bots and opens the admin page in a second tab: Live
   must show the same players and money, and the game opened from there the same owners; every page of the menu must open at four sizes with no error, too wide a part or button too small to tap,
-  a link must be made on the Links page and a visit through it counted, the Server page must show the server's own limits, and count the game's page, which is made to crash at the end.
+  a link must be made on the Links page and a visit through it counted, a player who said yes must show on Coming back, the Server page must show the server's own limits, and count the game's page, which is made to crash at the end.
 - **By hand on the live site**, once: the real country arrives, and the database
   holds no address.
 

@@ -46,7 +46,7 @@ import {
   type Watching,
 } from "@game/shared";
 import { HOME, goTo, parseRoute, roomPath } from "../route.js";
-import { retryNow, socket } from "../socket.js";
+import { countedTeller, retryNow, socket } from "../socket.js";
 import { IN_APP } from "../nativeApp/inApp.js";
 import { seatStorage } from "../nativeApp/seatStorage.js";
 import { busyNow, clearSession, loadSession, missedMoves, replay, restoreAfter, saveSession, sendCopy, type Session, type SessionStorage } from "./onlineSession.js";
@@ -186,6 +186,8 @@ export function useOnlineGame(): OnlineGame {
   /** The moves arrived out of order: only a reload (which replays the game from the server) puts it right. */
   const [outOfStep, setOutOfStep] = useState(false);
   const [gameNumber, setGameNumber] = useState(0);
+  /** How often the server gave this tab a seat: again after each lost connection. */
+  const [seatings, setSeatings] = useState(0);
   const [looking, setLooking] = useState<Record<PlayerId, number>>({});
   const [clock, setClock] = useState<Connections["clock"]>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -255,6 +257,13 @@ export function useOnlineGame(): OnlineGame {
     // Something happened, or the game waits for the player (with the time they have), or it is over.
     if (summary.lines.length > 0 || summary.offers.length > 0 || summary.turn.mine || truth.state.status === "finished") setAway(summary);
   }, []);
+
+  // In a game: whoever agreed to it is counted (counted.ts). Also after a reload, as the day may be another.
+  // Only once the server has given the seat: before that it wouldn't know who is in a game.
+  const inGame = me !== null && truth !== null;
+  useEffect(() => {
+    if (inGame) countedTeller.inGame();
+  }, [inGame, gameNumber, seatings]);
 
   // The page is shown again: say what happened. (The connection is woken by socket.ts.)
   useEffect(() => {
@@ -396,6 +405,7 @@ export function useOnlineGame(): OnlineGame {
       keep((session) => session);
       setRoom(seated.room);
       setMe(seated.seatId);
+      setSeatings((n) => n + 1);
       liveCall.seated(seated.seatId);
       setComingBack(false);
       setError(null);

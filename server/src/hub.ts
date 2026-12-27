@@ -26,6 +26,7 @@ import {
 import { sourceOf } from "./addresses.js";
 import { countryOf } from "./countries.js";
 import { maxFrame } from "./limits.js";
+import type { OwnRequests } from "./playerApi.js";
 import type { Visit } from "./stats/visits.js";
 
 /** One connection as the hub writes to it. */
@@ -62,7 +63,8 @@ export interface SocketData {
 }
 
 type Sent = keyof ServerToClientEvents;
-type Received = keyof ClientToServerEvents;
+type Requests = ClientToServerEvents & OwnRequests;
+type Received = keyof Requests;
 
 /** Sends a message; `encodeMessage` runs once however many get it. */
 export interface Outlet {
@@ -113,7 +115,7 @@ export class GameSocket implements Outlet {
   ) {}
 
   /** The message types are what a page should send: check them, as anything can arrive. */
-  on<E extends Received>(event: E, handler: ClientToServerEvents[E]): void {
+  on<E extends Received>(event: E, handler: Requests[E]): void {
     this.handlers.set(event, handler);
   }
 

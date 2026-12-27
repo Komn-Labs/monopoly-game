@@ -82,4 +82,16 @@ export const TABLES: ReadonlyArray<readonly string[]> = [
     // The code of the first of them that this visitor came by that day.
     `ALTER TABLE visits_today ADD COLUMN link TEXT NOT NULL DEFAULT ''`,
   ],
+  [
+    // One row for each player who said that we may count them when they come back (players.ts); `id`: the hash of their browser's random number.
+    `CREATE TABLE players (
+      id TEXT PRIMARY KEY,
+      first_day TEXT NOT NULL,
+      last_day TEXT NOT NULL,
+      link TEXT NOT NULL,
+      day1 INTEGER NOT NULL DEFAULT 0,
+      day7 INTEGER NOT NULL DEFAULT 0,
+      day30 INTEGER NOT NULL DEFAULT 0
+    ) WITHOUT ROWID`,
+  ],
 ];
