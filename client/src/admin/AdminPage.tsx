@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { GAME_NAME } from "../name.js";
 import { ADMIN, followLink } from "../route.js";
+import { AdminGuard } from "./AdminGuard.js";
 import { Icon } from "./Icon.js";
 import { LivePage, countsOf } from "./LivePage.js";
 import { ADMIN_KEY_KEPT, askLive, useLive, type Live, type Refusal } from "./live.js";
@@ -33,7 +34,12 @@ export default function AdminPage() {
     setRefused(why);
     setKey(null);
   }, []);
-  return key === null ? <Login refused={refused} onOpen={open} /> : <Dashboard adminKey={key} look={look} onClose={close} />;
+  if (key === null) return <Login refused={refused} onOpen={open} />;
+  return (
+    <AdminGuard>
+      <Dashboard adminKey={key} look={look} onClose={close} />
+    </AdminGuard>
+  );
 }
 
 function useTitle() {
