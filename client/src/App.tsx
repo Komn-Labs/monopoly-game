@@ -1,9 +1,9 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { DEFAULT_THEME, type ThemeId } from "@game/shared";
 import { AdminPage } from "./admin/index.js";
 import { CountedQuestion } from "./game/counted.js";
 import { TermsQuestion } from "./game/terms.js";
-import { useLocalGame } from "./game/useLocalGame.js";
+import { savedColors, useLocalGame } from "./game/useLocalGame.js";
 import { useOnlineGame, type OnlineGame, type OnlineLobby } from "./game/useOnlineGame.js";
 import { GameScreen } from "./screens/GameScreen.js";
 import { HomeScreen } from "./screens/HomeScreen.js";
@@ -16,15 +16,16 @@ import { OutdatedScreen, WaitingScreen } from "./screens/OnlineScreens.js";
 import { SetupScreen } from "./screens/SetupScreen.js";
 import { LoadingScreen } from "./loading/LoadingScreen.js";
 import { PicturesPage } from "./loading/PicturesPage.js";
-import { usePictures } from "./loading/pictures.js";
-import { ThemeRoot } from "./themes/ThemeRoot.js";
+import { lastLook } from "./loading/lastLook.js";
+import { picturesOf, roomPictures, usePictures, usePicturesBehind } from "./loading/pictures.js";
+import { LOOKS, ThemeRoot } from "./themes/ThemeRoot.js";
 import { useScreenTheme } from "./game/usePhoneLayout.js";
 import { useRoute } from "./route.js";
 import { browserStorage, counted, useServerConnection } from "./socket.js";
 
 /**
- * No page opens before the game's pictures are here (loading/pictures.ts), or ten seconds have
- * passed. The address says what to open (`route.ts`): `/local` is the one-screen game; the home
+ * No page with a board or coins on it opens before its pictures are here (loading/pictures.ts), or ten
+ * seconds have passed; the home page opens at once (13.7). The address says what to open (`route.ts`): `/local` is the one-screen game; the home
  * page and a room link are online play (a room's invite link opens the invite page:
  * a nickname, then Join).
  */
@@ -52,10 +53,19 @@ export function App() {
   );
 }
 
+/** A page that opens once its pictures are here: what every game shows, the pieces of these colours, and in a room the room's own. */
+function WithPictures({ theme, colors, room = false, children }: { theme: ThemeId; colors: () => readonly string[]; room?: boolean; children: ReactNode }) {
+  const pictures = usePictures(() => [...(room ? roomPictures(LOOKS[theme], colors()) : []), ...picturesOf(LOOKS[theme], colors())]);
+  return pictures.ready ? children : <PicturesPage wait={pictures} />;
+}
+
 function LocalApp() {
-  const pictures = usePictures();
   // Outside the game, so a saved one with bots doesn't play on behind the loading page.
-  return pictures.ready ? <LocalPage /> : <PicturesPage wait={pictures} />;
+  return (
+    <WithPictures theme={lastLook()} colors={savedColors}>
+      <LocalPage />
+    </WithPictures>
+  );
 }
 
 function LocalPage() {
@@ -80,10 +90,10 @@ const LOBBY_THEME: ThemeId = "city";
 
 /** `code`: the room the address names (a shared link), or null. */
 function OnlineApp({ code }: { code: string | null }) {
-  // Connects to the server while the pictures come, so nobody waits for one and then the other.
   const game = useOnlineGame();
-  const pictures = usePictures();
-  return pictures.ready ? <OnlinePage game={game} code={code} /> : <PicturesPage wait={pictures} />;
+  // While a player is on the home or the invite page, so that a room and its game open sooner.
+  usePicturesBehind();
+  return <OnlinePage game={game} code={code} />;
 }
 
 /** The page for where online play is (given, so it can be shown without a server). */
@@ -92,13 +102,19 @@ export function OnlinePage({ game, code }: { game: OnlineGame; code: string | nu
   if (game.status === "playing") {
     return (
       <ThemeRoot theme={gameTheme}>
-        <GameScreen key={game.gameNumber} game={game} />
+        <WithPictures key="game" theme={gameTheme} colors={() => game.view.players.map((player) => player.color)}>
+          <GameScreen key={game.gameNumber} game={game} />
+        </WithPictures>
       </ThemeRoot>
     );
   }
   return (
     <ThemeRoot theme={LOBBY_THEME} remember={false}>
-      {game.status === "waiting" ? <WaitingScreen waiting={game} /> : game.status === "outdated" ? <OutdatedScreen /> : <Lobby game={game} code={code} />}
+      {game.status === "waiting" ? (
+        <WithPictures key="room" room theme={LOBBY_THEME} colors={() => game.room.seats.map((seat) => seat.color)}>
+          <WaitingScreen waiting={game} />
+        </WithPictures>
+      ) : game.status === "outdated" ? <OutdatedScreen /> : <Lobby game={game} code={code} />}
     </ThemeRoot>
   );
 }

@@ -2,6 +2,7 @@ import { buildingsText } from "../dialogs/manageInfo.js";
 import { formatMoney } from "../game/format.js";
 import type { GamePlaying } from "../game/gamePlaying.js";
 import { GameLog } from "../panels/GameLog.js";
+import { savesData } from "../loading/connection.js";
 import { Confetti } from "../results/Confetti.js";
 import { endedAtTurnLimit, endedByBotsAlone, holdings, moneyRows, placeRows } from "../results/resultsInfo.js";
 import { WinGraph } from "../results/WinGraph.js";
@@ -25,7 +26,7 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: GamePlaying; onLo
 
   return (
     <main className="results">
-      {celebrate && <Confetti />}
+      {celebrate && !savesData() && <Confetti />}
       <header className="results__head">
         <h1>
           <Dot color={winner.color} />

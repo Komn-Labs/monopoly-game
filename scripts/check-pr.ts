@@ -12,7 +12,8 @@
  *   6. full games             whole games, from the start to a winner
  *   7. bot games              the bot tournament (check:bots): bots play whole
  *                             games and keep their promises
- *   8. browser check          a real game on the real page in headless Chrome,
+ *   8. download size          what a phone downloads, against its budget
+ *   9. browser check          a real game on the real page in headless Chrome,
  *                             and one on a phone (its own layout, tap to roll,
  *                             one screen)
  *
@@ -48,6 +49,7 @@ const checks: Check[] = [
   { name: "Game check (short random games)", command: ["npm", "run", "-s", "check:games"] },
   { name: "Full games to a winner", command: ["npm", "run", "-s", "check:games", "--", "--full", quick ? "20" : "100"] },
   { name: "Bot games (check:bots)", command: ["npm", "run", "-s", "check:bots", ...(quick ? ["--", "--games", "60", "--versus", "20"] : [])] },
+  { name: "Download size (what a phone fetches)", command: ["npm", "run", "-s", "check:size"] },
   { name: "Browser check (a real game on the page)", command: ["npm", "run", "-s", "check:browser", "--", "--seconds", quick ? "30" : "90"] },
   { name: "Browser check on a phone", command: ["npm", "run", "-s", "check:browser", "--", "--phone", "--seconds", quick ? "20" : "60"] },
   { name: "Browser check on a tablet", command: ["npm", "run", "-s", "check:browser", "--", "--tablet", "--seconds", quick ? "20" : "50"] },

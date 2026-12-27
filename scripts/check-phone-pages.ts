@@ -181,6 +181,12 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
     await page.evaluate(press(".segments button", "I have a code"));
     await auditSizes(page, "The home page with a code", "phone", problem);
     await sees(page, "The home page with a code", [[".front__way button", "Join"]]);
+    // Upright, a phone gets the middle of the street, also with its keyboard up; sideways, a small one needs all of it (13.7).
+    for (const [size, middle] of [[{ width: 390, height: 844 }, true], [{ width: 390, height: 430 }, true], [{ width: 667, height: 375 }, false], [{ width: 568, height: 320 }, false]] as const) {
+      await resize(page, size);
+      const street = () => page.evaluate<string>(`document.querySelector(".night__scene img").currentSrc.split("/").pop()`);
+      await waitFor("the street", async () => (await street()).startsWith("night-street-phone") === middle, 4000).catch(async () => problem(`At ${size.width} × ${size.height} the home page shows ${await street()}, not ${middle ? "its middle, made for a phone" : "the whole street"}`));
+    }
     // The keyboard is up: the name being typed stays in sight.
     await page.evaluate(`document.querySelector(".home__start input").focus()`);
     for (const [size, name] of [[{ width: 360, height: 330 }, "upright"], [{ width: 390, height: 430 }, "upright, larger"], [{ width: 844, height: 200 }, "sideways"]] as const) {

@@ -389,8 +389,9 @@ async function main(): Promise<void> {
   const watcher = await openTab("Watcher", true);
   await watcher.page.send("Page.navigate", { url: `${site}/room/${code}` });
   // (This browser has Ann's seat, whose tab just closed: the invitation to her own room offers it too, beside "watch it".)
-  await waitFor("the invitation for the watcher", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite .front__note .text-button")`));
-  if (!(await offerOf(watcher))?.includes("Ann")) problem("The invitation to Ann's room, opened in the browser her tab closed in, doesn't offer her seat");
+  await waitFor("the invitation for the watcher", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite .front__note .text-button:not(:disabled)")`));
+  // The page is there before the server has said that the seat is free.
+  await waitFor("the offer of Ann's seat", async () => (await offerOf(watcher))?.includes("Ann") === true, 15_000).catch(() => problem("The invitation to Ann's room, opened in the browser her tab closed in, doesn't offer her seat"));
   await watcher.page.evaluate(`document.querySelector(".home__dialog--invite .front__note .text-button").click()`);
   await waitFor("the watcher to see the game", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".players .player, .phone-player")`));
 
