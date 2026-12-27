@@ -67,9 +67,9 @@ browser (home, invite, room)        Worker (worker.ts)              game server 
    games; nothing in Phase 14 refuses, delays or changes a move. Rule 5 of
    CLAUDE.md stands.
 2. **A database problem never stops a game.** No move waits for D1: writes go
-   through a short queue, and if D1 is slow, full or down, the server logs one
-   warning and drops them. Without a database (`npm run dev`, tests) the server
-   plays as now, and the dashboard says "No database".
+   are collected in memory and made together, and if D1 is slow, full or down, the server
+   logs one warning and drops them. Without a database the server plays as now. The
+   foot of the page Live says how the database is.
 3. **Stats write at most 10,000 rows a day.** Past the free plan's daily rows
    the game server **can't start** until the next day (SPEC.md Part 2, D).
    Cloudflare's pages don't say whether D1's rows count towards that, so we act as
@@ -105,9 +105,10 @@ browser (home, invite, room)        Worker (worker.ts)              game server 
   (`ADDRESS_HEADER` in `worker.ts`).
 - Two letters (`LK`, `DE`, …). `??` when unknown: Cloudflare's `XX`, Tor's `T1`,
   anything that isn't two letters, and development.
-- It is kept with the connection, in memory, for the live page. Players never
+- It is kept by seat, in memory, until the room closes, so that a player who is away or left the
+  game still has one (`server/src/countries.ts`). After a restart it isn't known until they are back. Players never
   see each other's country: it is in no message to a browser.
-- The dashboard shows a flag (emoji from the code) and the country's name
+- The dashboard shows a flag (emoji from the code; Windows has none and shows the letters) and the country's name
   (`Intl.DisplayNames`, no extra data).
 
 ## 6. What is stored
@@ -123,19 +124,30 @@ are **not** stored: names and codes are in memory for the live page only.
 | `visitor` | a scrambled mark, the same for the same visitor on that day only (below) |
 | `country` | two letters, or `??` |
 | `device` | `phone`, `tablet` or `computer`, as the page's layout decides it |
-| `page` | the first page of the day: home or invite link |
+| `page` | the first page of the day: home or invite link. Added up as `post` for everyone with a `link` |
 | `via` | `website`, `android` or `iphone`: the apps' pages come from addresses of their own (`APP_ORIGINS` in `worker.ts`) |
-| `step` | how far they came that day: `opened` the page, `joined` a room, `played` a game, `finished` one, played `another` |
-| `link` | the code of the post's link they came by first that day (`?ref=`), or empty |
+| `hour` | the hour (UTC) of the first visit, so that today can be compared with yesterday up to the same hour |
+| `step` | how far they came that day, 0 to 4: opened the page, took a seat in a room, played a game, played one to its end (or to their own bankruptcy), began another after that |
+| `link` | from step 14.11: the code of the post's link they came by first that day (`?ref=`), or empty |
 
 **`day_counts`**: `day`, `what`, `which` and `count`: for example `country`, `LK`, 12. Once a
 day is over its visitors are added up into this table, **each thing on its own**, and its rows in
 `visits_today` and its salt are deleted. So it can't be read from it that the visitor from one
-country was the one on a tablet. Two things are kept together with the step, as the dashboard compares them: the device, and the link. The first visit of a new day does the adding up, or
-the dashboard when it is opened. The same table counts, as they happen: rooms opened, reports by
+country was the one on a tablet. Two things are kept together with the step, as the dashboard compares them: the device, and the link. The first visit from 03:00 UTC on does the adding up, or
+the dashboard when it is opened: three hours late, so that a game over midnight can still end in the day it began. A
+visit counts for the day the page was opened. At most 5,000 visitors a day are counted, 100 of them from one address. The same table counts, as they happen: rooms opened, reports by
 reason (never who or what), rooms closed without a game and why, people refused at the door and
-why, how soon lost players were back, how fast the server answers (in five steps, from the `ping` it
-already sends), problems by kind, the most people and rooms at once, and the rows saved that day.
+why, the most people and rooms at once, and since 14.8:
+
+| `what` | `which` | From |
+| --- | --- | --- |
+| `back` | how soon a player who lost the connection in a game was back: under 5 s, 5 to 15, 15 to 30, 30 s or more (`BACK_AFTER`: `0` to `3`), or `gone` | `connections.ts`. Only while the game goes on for them. A reloaded page counts too |
+| `answers` | how long a page took to answer the server's `ping`, there and back: under 50 ms, 50 to 100, 100 to 200, 200 to 400, more (`ANSWERED_IN`: `0` to `4`) | `hub.ts`, which asks each page every 25 s anyway. Written every 10 minutes, as it changes all the time |
+| `problems` | the kind and the game version, `crashed/c76edb41d20e`: `stopped` (the server's own move failed, once a room), `failed` (a player's request hit an error), `crashed` (a page showed "Something went wrong"), `unsaved` (a restart would lose something of a room, or lost it, once a room), `numbers` (these statistics have a gap, once a day) | `Stats.problem` |
+| `most` | also `saved`: the rows written that day to save the rooms | `SavedRooms.used` |
+
+A page that crashes while it is online opens one more connection with `crashed=1` and closes it (`CrashNotice`,
+`client/src/socket.ts`): only that it happened. A game on one screen says nothing. Anyone can pretend a crash, as anyone can pretend a visit.
 
 **The visitor's mark** is a hash of the internet address, the browser's name
 (User-Agent) and a random **salt** made anew each day. The salt is kept in the
@@ -150,7 +162,9 @@ nobody can be followed from one day to the next. What this means for the numbers
 
 **`links`**: the owner's links for posts: `code`, `place` (Facebook, Reddit, …), `name` of the group,
 `post` number and `made_at`. **Only a code in this table is counted**; any other is treated as no
-code, so a stranger can't fill the database with made-up ones. At most 500 links.
+code, so a stranger can't fill the database with made-up ones (the row is written with a look into this table).
+The code is where, the group in up to 12 plain letters, and which post: `fb-a-01`. At most 500 links. A removed one keeps its row, marked
+`removed`: it is shown and counted no more, and its code, which is still in old posts, is never given again.
 
 **`games`**: one row per online game, written when it starts and updated when
 it ends.
@@ -158,21 +172,23 @@ it ends.
 | Column | What |
 | --- | --- |
 | `id` | a hash of the game's seed: a game brought back after a restart finds its row again |
-| `started_at`, `ended_at` | times; `ended_at` is empty while it runs. The busy hours come from them |
-| `waited` | minutes from opening the room to the start |
+| `started_at`, `ended_at` | times; `ended_at` is empty while it runs. The busy hours come from them. A game that a browser brought back has no known start: both are its end then, and it counts in no average length |
+| `waited` | seconds from opening the room to the start |
 | `public` | public or private room |
 | `players`, `bots` | how many people started, and how many bots |
 | `countries` | the people's country codes in alphabetical order, not by seat |
 | `rounds` | rounds played |
-| `ending` | `winner`, `everyone-left`, or `lost` (no end a day after the start, and no such room open) |
-| `winner_bot`, `winner_seat`, `winner_set` | whether a bot won, the winner's place in the turn order, and the colour set that brought them the most rent |
+| `ending` | `winner`; `everyone-left`: every person left or was taken out (a bot has won it then), or the room closed first; or `lost` (no end a day after the start, and no such room open) |
+| `winner_bot`, `winner_seat`, `winner_set` | whether a bot won, the winner's place in the turn order, and the colour set that brought them the most rent while they had all of it |
 | `removals` | for each player removed: the reason (left, connection, idle, kicked) and the round |
-| `counts` | houses built, auctions, times in jail, trades offered and agreed, the round of the first full colour set and of the first player out, and the players' average money by round, as JSON |
-| `tiles` | for each of the 40 tiles: landings, chances to buy, bought, auctions, winning bids, rent and how often it was paid, buildings, mortgages, players knocked out and money spent on it; and how often each dice total came. JSON, about 1.2 KB (measured). In one row, as a row for each tile would be 40 a game |
-| `characters` | the characters the people played, in alphabetical order, not by seat |
+| `turns`, `houses`, `auctions`, `jail`, `offers`, `trades` | turns played, houses and hotels built, auctions, times in jail, trades offered and agreed |
+| `first_set`, `first_out` | the round of the first full colour set and of the first player out |
+| `money` | the players' average money at the start of each round, up to 120, as JSON |
+| `tiles`, `dice` | for each of the 40 tiles: landings, chances to buy, bought, auctions, winning bids, rent and how often it was paid, buildings, mortgages, players knocked out and money spent on it; and how often each dice total came. JSON; the whole record is under 6 KB (tested). In one row, as a row for each tile would be 40 a game |
+| `characters` | the colours of the people's characters, in alphabetical order, not by seat: each character has a colour of its own |
 | `version` | the game version it was played on |
 | `back` | how many players lost the connection and came back in time |
-| `talk` | whether written messages, voice messages and the live chat were used: yes or no, never what was said |
+| `written`, `voice`, `live` | whether written messages, voice messages and the live chat (by two or more) were used: yes or no, never what was said |
 | `settings` | the room's house rules, as JSON |
 
 **What happened in a game is counted once, when it ends**, by playing its moves again from the
@@ -180,7 +196,7 @@ start (`startOnlineGame`, `applyMove`) and reading the events. So nothing is tra
 restart loses nothing, and the engine stays the only place that knows the rules. Measured on
 27 December in Node, 29 games of bots: 0.04 ms a move, 0.1 s for a middling game, 0.25 s for the
 longest (6,000 moves, where the measuring stopped). Every other game waits meanwhile, so it is done in parts of 500 moves with a
-pause between them. Not measured on Cloudflare. Only `talk` isn't in the moves: it is kept with the room.
+pause between them. Not measured on Cloudflare. Only how players talked and who came back aren't in the moves: they are kept in memory, so a restart forgets them.
 
 **How long it is kept:** a day's visitor marks until that day is added up;
 totals and games for good. Cloudflare can restore D1 to any minute of the last 7
@@ -193,20 +209,27 @@ there that long. We use it only for repairs, and the privacy policy says so.
 | --- | --- |
 | `id` | a hash of the random number in the player's browser; the number itself is not stored here |
 | `first_day`, `last_day` | the first and the latest day (UTC) they played online |
-| `link` | the code of the post they came by on the first day, or empty |
+| `link` | the code of the post their visit of the first day is counted for, or empty |
 | `day1`, `day7`, `day30` | whether they played on exactly that day after the first |
 
 It is joined to nothing: not to visits, games, names or countries. The day's new and returning
-players, and how many were asked and said yes, are counts in `day_counts`. When a player's day 30 is
-over, their three answers are added up there by first week and by link.
+players are counts in `day_counts` (`players`: `new`, `back`). Everything by week and by link is read from the
+rows, so whoever changes their mind leaves those numbers too. **How many said no isn't sent by the browser**, as
+nothing is sent before a yes: the page compares the players counted with all visitors who played. A player is
+counted when they are in a started online game, at most once a day (UTC); at most 2,000 players a day and 100 from one address, as a
+program can make up numbers.
 
-**The question.** Asked once, in the window that asks for the terms before a player's first online
-game, as a question of its own with two equal buttons; a player who accepted the terms before is
+**The question** (`client/src/screens/CountedDialog.tsx`, `client/src/game/counted.ts`). Asked once, in a window of its own
+right after the terms, with two equal buttons; a player who accepted the terms before is
 asked at their next online game. Nothing is stored before a yes, a no is as good for playing, and a no
-is remembered so that it isn't asked again. Proposed words: *"May we count you when you come back?
-We keep a random number in your browser to see how many players return. It has no name in it. You can
-change this at any time in the privacy policy."* **Yes, count me** / **No, thanks**. The privacy
-policy gets the same choice: turning it off deletes the number and the row.
+is remembered so that it isn't asked again. Closed without an answer, the game goes on and the next visit asks
+again. The words: *"May we count you when you come back?
+We keep a random number in your browser to see how many players return. It has no name in it. You can play
+just the same if you say no. If you are under 16, say no or ask a parent first. You can
+change this at any time in the privacy policy."* **No, thanks** / **Yes, count me**. The privacy
+policy has the same choice: turning it off deletes the number at once and the row within about 15 seconds (2 minutes
+after 100 of them in a day), or at the next connection if the server can't be reached now. It works on a day whose rows for stats are
+used up, too.
 
 After 13 months the number and its row are deleted, and the player is asked again.
 
@@ -226,6 +249,18 @@ and blue, light and dark. A period picker (today, 7 days, 30 days, 90 days, a ye
 and Board. Today is compared with yesterday up to the same hour.
 The [design](https://claude.ai/artifact/BKLnHTiHZtih6QSyWaoVQj) shows every page. Its numbers are made up, except on
 Board: those are counted from 180 whole games our bots played on the real engine.
+
+Built, all of them: 1 to 4 (14.6), 5 and 7 (14.7), 6 (14.10), 8 (14.11), 9 (14.12), 10 (14.8), and one game opened from Live (14.9). A page has an address of its own (`/admin/visitors`; `client/src/admin/pages.ts`
+lists them). Today isn't over, so its visits are compared until the last full hour, its place in a chart is
+drawn with dots, and Countries shows no change for it. A change is only shown when the whole period before
+was counted. The open rooms are asked for every 5 s on Live, every 15 s on Overview and once a minute elsewhere.
+Board takes the latest 1,000 games of the past year, also those everyone left before the end; a round's money is shown while at least 10 games came so far.
+Its dice are called unfair only past what fair dice reach once in a hundred times (Pearson's test), and not judged under 180 throws. What stands out are the fixed rules of `findings.ts`, each with the fewest visits or games it needs; a win is
+called unfair only when it is over a quarter from a fair share and further than chance goes about once in twenty times.
+A game has stopped when nothing has happened in it for 2 minutes: the server takes out a player who does nothing after 90 s, so something is wrong
+with the server itself. An opened game shows the last 60 events; after a restart of the server they are there again, without their times. Reports are those since yesterday 00:00 UTC, so that whoever looks in the
+morning sees last night's. The Server page's numbers of a day are compared with all of yesterday: they aren't counted by the hour.
+"Before and after each new version" goes by the game version, a hash of `shared/src`: a change to the page or the server alone makes no new one.
 
 Every page says how many games or visits it rests on, and in whose time its hours are. A zero that was
 counted is `0`; a day before the counting began, or a day it stopped, is left empty and said so.
@@ -272,7 +307,7 @@ counted is `0`; a day before the counting began, or a day it stopped, is left em
    by players, not visits. Someone counts for the first link they came by that day. A link passed on
    keeps its code. Previews made by Facebook and others hardly count: they don't open a connection.
 9. **Coming back**: new and returning players, how many play again on day 1, 7 and 30, by week
-   and by link. Only players who said yes (section 6), and the page says what share that is. A day
+   (the last 12) and by link. Only players who said yes (section 6), and the page says what share of the visitors who played that is. A day
    that isn't over yet says "not yet", not 0.
 10. **Server**: the most people and rooms at once, how many lost their connection and how soon they
    were back, how fast the server answers, problems (a game stopped by an error, a page that crashed,
@@ -291,15 +326,15 @@ All need the key, all JSON. All `GET`, except making and removing a link.
 
 | Path | Answers | From |
 | --- | --- | --- |
-| `/admin/api/live` | connections, rooms, seats and a summary of each game | the game server's memory |
-| `/admin/api/live/<code>` | one game: its state, what it waits for and its last events | the game server's memory |
+| `/admin/api/live` | connections, rooms, seats and a summary of each game; today's limits and how much of them is used | the game server's memory |
+| `/admin/api/live/<code>` | one room: its game's state (without what its dice come from) and the last 60 events; `room: null` when it has closed | the game server's memory |
 | `/admin/api/visits?days=30` | per day: visitors, by device, first page, website or app, and step | D1 |
-| `/admin/api/board?players=4` | sums for each tile, the dice, money by round | D1 |
-| `/admin/api/returning?days=30` | per day: new and returning; per week and per link: day 1, 7 and 30; the share who said yes | D1 |
-| `/admin/api/links?days=30` | per link: visits by step. `POST` makes a link, `DELETE` removes one | D1 |
+| `/admin/api/board?days=366` | sums for each tile, the dice, money by round, of the latest 1,000 games of those days that were counted; narrowed as the games are | D1 |
+| `/admin/api/returning?days=30` | per day: new and returning; per week and per link: day 1, 7 and 30; how many visitors played, whatever they said | D1 |
+| `/admin/api/links?days=30` | per link: visits by step. `POST` with `{ place, name }` makes the link for the next post there, `DELETE` with `?code=` removes one (`stats/links.ts`). Nothing else can be changed | D1 |
 | `/admin/api/countries?days=30` | per country: daily visits, players, games | D1 |
 | `/admin/api/games?days=30` | per day and hour: started, finished; totals for everything on Games and Fair play, narrowed by room, table and bots; the latest 10 games | D1 |
-| `/admin/api/server?days=30` | per day: most people and rooms at once, saved rows, reports by reason; today's limits | memory and D1 |
+| `/admin/api/server?days=30` | per day: most people and rooms at once; sums: lost connections, answers, reports by reason, problems by kind, game versions | D1 |
 
 Each history answer also holds the same number of days before, for the changes and the line.
 The history answers are sums; no single visitor's row leaves the server. The latest games do, as
@@ -312,8 +347,8 @@ Once, by the owner; the README gets the details in the step that needs them.
 
 1. **14.1:** make the key and add it to the Worker as a **Secret**, `ADMIN_KEY`.
 2. **14.2:** make the database, kept in the EU:
-   `npx wrangler d1 create spinit-stats --jurisdiction eu`. This can't be changed
-   afterwards. Its id goes into `wrangler.jsonc` (it is no secret). **Before 14.2
+   the steps are in the README ("The stats database"). In the account the Worker is in, and with the
+   EU chosen: neither can be changed afterwards. Its id goes into `wrangler.jsonc` (it is no secret). **Before 14.2
    is merged**, as merging deploys.
 
 The server makes and updates the tables itself (numbered SQL, run in order when
@@ -329,8 +364,11 @@ the database is first used), so deploying stays as it is.
   local D1: the key, a visit, a game's record, and no address in the database.
 - **Screen tests** for the dashboard's sums and labels (period, empty days,
   `??` country).
-- **`npm run check:online`** opens `/admin` in a tab beside its real game: the page must list that
+- **`npm run check:online`** also says no to the question of 14.12: the browser may keep nothing before, and only the no after. It opens `/admin/live` in a tab beside its real game: the page must list that
   game with the right players and the money the players see, on a computer and a phone.
+- **`npm run check:browser -- --admin`** (14.8, about 40 s) plays a game with two bots and opens the admin page in a second tab: Live
+  must show the same players and money, and the game opened from there the same owners; every page of the menu must open at four sizes with no error, too wide a part or button too small to tap,
+  a link must be made on the Links page and a visit through it counted, a player who said yes must show on Coming back, the Server page must show the server's own limits, and count the game's page, which is made to crash at the end.
 - **By hand on the live site**, once: the real country arrives, and the database
   holds no address.
 
@@ -340,11 +378,11 @@ the database is first used), so deploying stays as it is.
   the same pull request** (`client/src/screens/LegalText.tsx`, and the table in SPEC.md
   Part 2, C5), because merging puts it live. 14.1: the few people who run the
   game can see the open rooms, with names and money. 14.3: the country. 14.4:
-  visits. 14.5: game records. 14.12: the
+  visits. 14.5: game records. 14.11: which of our posts a visitor came from. 14.12: the
   random number, what it is for, how long it is kept, and how to turn it off; Google Play's form about
   data changes too.
 - Data kept: daily counts of visits (country, device, first page, website or app, how far they
-  came), of rooms and of reports by reason, and game records with no names. No addresses, emails or chat. (A player's report goes to the
+  came, by which of our posts), of rooms and of reports by reason, and game records with no names. No addresses, emails or chat. (A player's report goes to the
   team's Discord channel with names and chat, and is not kept here: SPEC.md Part 2, C4.)
 - **Never write "we don't keep internet addresses":** Cloudflare's technical logs
   have them for up to 7 days, as the policy says. What is true: "Our visit
@@ -359,6 +397,7 @@ the database is first used), so deploying stays as it is.
 | D1, free plan | Limit | For us |
 | --- | --- | --- |
 | Rows written | 100,000 a day | At most 10,000 (section 3). A visitor is 2 to 5 (written, each step further, then deleted), a game about 2, so there is room for at least 2,000 visitors a day |
+| Questions in one run of a program | 1,000; a batch is one | Cloudflare doesn't say whether these begin again within a server that runs for days. So the game server writes together, every 2 minutes at most (and 15 s after the last write when the last player leaves): 33 hours of play without a pause. Not measured live. **The history the dashboard reads is read by the Worker**, where each request is a run of its own, never by the game server |
 | Rows read | 5 million a day | The sums read a day's counts and the games, not visitors |
 | Size | 500 MB a database | Years of totals and games |
 | Restore history | 7 days | Section 6 |

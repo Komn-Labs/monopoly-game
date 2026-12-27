@@ -11,20 +11,25 @@ import {
   actionRejection,
   actionTiles,
   buildingSaleValue,
+  counted,
   isOwnable,
   mortgageValue,
   ownedTiles,
   ownsWholeGroup,
+  tileName,
   unmortgageCost,
+  wordsOf,
   type ColorGroup,
   type GameAction,
   type GameState,
   type OwnableTile,
   type PlayerId,
+  type Themed,
   type TileActionType,
 } from "@game/shared";
 import { GROUP_COLORS } from "../board/theme.js";
 import { formatMoney } from "../game/format.js";
+import { capital } from "../game/words.js";
 
 export interface ManageButton {
   action: Extract<GameAction, { tileIndex: number }>;
@@ -70,10 +75,10 @@ export const GROUP_NAMES: Record<ColorGroup, string> = {
 };
 
 /** "No houses", "1 house", "3 houses", "Hotel". */
-export function buildingsText(buildings: number): string {
-  if (buildings >= HOTEL) return "Hotel";
-  if (buildings === 0) return "No houses";
-  return `${buildings} house${buildings === 1 ? "" : "s"}`;
+export function buildingsText(buildings: number, game: Themed): string {
+  const { house, hotel } = wordsOf(game);
+  if (buildings >= HOTEL) return capital(hotel.one);
+  return buildings === 0 ? `No ${house.many}` : counted(buildings, house);
 }
 
 type AllowedTiles = Record<TileActionType, Set<number>>;
@@ -112,7 +117,7 @@ function rowFor(state: GameState, playerId: PlayerId, tile: OwnableTile, allowed
   if (tile.type !== "property") {
     return {
       tileIndex,
-      name: tile.name,
+      name: tileName(state, tileIndex),
       status: property.mortgaged ? "Mortgaged" : "Earning rent",
       mortgaged: property.mortgaged,
       buildings: 0,
@@ -121,18 +126,19 @@ function rowFor(state: GameState, playerId: PlayerId, tile: OwnableTile, allowed
     };
   }
   const { buildings } = property;
+  const { house, hotel } = wordsOf(state);
   const build = button(
     { type: "build", tileIndex },
-    `Build ${buildings === HOTEL - 1 ? "hotel" : "house"} ${formatMoney(tile.houseCost)}`,
+    `Build ${buildings === HOTEL - 1 ? hotel.one : house.one} ${formatMoney(tile.houseCost)}`,
   );
   const sell = button(
     { type: "sellBuilding", tileIndex },
-    `Sell ${buildings >= HOTEL ? "hotel" : "house"} +${formatMoney(buildingSaleValue(tile))}`,
+    `Sell ${buildings >= HOTEL ? hotel.one : house.one} +${formatMoney(buildingSaleValue(tile))}`,
   );
   return {
     tileIndex,
-    name: tile.name,
-    status: property.mortgaged ? "Mortgaged" : buildingsText(buildings),
+    name: tileName(state, tileIndex),
+    status: property.mortgaged ? "Mortgaged" : buildingsText(buildings, state),
     mortgaged: property.mortgaged,
     buildings,
     buttons: [build, sell, money],

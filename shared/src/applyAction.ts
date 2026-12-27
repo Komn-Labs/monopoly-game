@@ -50,6 +50,8 @@ import { payChosenTax, pendingTax } from "./rules/tax.js";
 import { endTurn } from "./rules/turn.js";
 import { endIfOnlyBots } from "./rules/winning.js";
 import { othersInTurnOrder } from "./selectors.js";
+import type { ThemeWords } from "./themes/words.js";
+import { wordsOf } from "./words.js";
 import { SERVER_ID, type GameState, type Player, type PlayerId, type TurnStage } from "./types.js";
 
 type StageType = TurnStage["type"];
@@ -148,8 +150,8 @@ const RULES: ActionRules = {
   },
   payJailFine: {
     stages: ["awaitingRoll"],
-    check: (_state, player) => {
-      if (!player.inJail) return "You are not in jail";
+    check: (state, player) => {
+      if (!player.inJail) return `You are not in ${wordsOf(state).jail.place}`;
       if (player.cash < JAIL_FINE) return `You need $${JAIL_FINE} to pay the fine`;
       return null;
     },
@@ -157,9 +159,9 @@ const RULES: ActionRules = {
   },
   useJailCard: {
     stages: ["awaitingRoll"],
-    check: (_state, player) => {
-      if (!player.inJail) return "You are not in jail";
-      if (player.jailCards.length === 0) return "You have no get out of jail card";
+    check: (state, player) => {
+      if (!player.inJail) return `You are not in ${wordsOf(state).jail.place}`;
+      if (player.jailCards.length === 0) return `You have no ${wordsOf(state).jailCard.full}`;
       return null;
     },
     run: (draft, player) => useJailCard(draft, player),
@@ -254,12 +256,13 @@ const RULES: ActionRules = {
   },
 };
 
-const ACTION_LABELS: Record<GameActionType, string> = {
+/** Follows "You can't". A function when it has a word of the theme in it. */
+const ACTION_LABELS: Record<GameActionType, string | ((words: ThemeWords) => string)> = {
   roll: "roll the dice",
   buy: "buy",
   decline: "decline",
-  payJailFine: "pay the jail fine",
-  useJailCard: "use a jail card",
+  payJailFine: (words) => `pay the ${words.jailFine}`,
+  useJailCard: (words) => `use ${words.jailCard.a}`,
   endTurn: "end your turn",
   payTaxFlat: "pay the flat tax",
   payTaxPercent: "pay the tax as a percent",
@@ -280,6 +283,11 @@ const ACTION_LABELS: Record<GameActionType, string> = {
   voteKick: "vote to kick the player",
 };
 
+function actionLabel(state: GameState, type: GameActionType): string {
+  const label = ACTION_LABELS[type];
+  return typeof label === "string" ? label : label(wordsOf(state));
+}
+
 const STAGE_LABELS: Record<StageType, string> = {
   awaitingRoll: "the dice to be rolled",
   awaitingBuyDecision: "a decision to buy or decline",
@@ -296,7 +304,7 @@ const reject = (code: RejectionCode, reason: string): Rejection => ({ ok: false,
 function validate(state: GameState, playerId: PlayerId, action: GameAction): Rejection | null {
   if (state.status === "finished") return reject("gameOver", "The game is over");
   if (playerId === SERVER_ID) return validateServer(state, action);
-  if (isServerActionType(action.type)) return reject("notAllowed", `Only the server can ${ACTION_LABELS[action.type]}`);
+  if (isServerActionType(action.type)) return reject("notAllowed", `Only the server can ${actionLabel(state, action.type)}`);
 
   const player = state.players.find((p) => p.id === playerId);
   if (!player) return reject("unknownPlayer", "You are not a player in this game");
@@ -311,13 +319,13 @@ function validate(state: GameState, playerId: PlayerId, action: GameAction): Rej
   if (!rule.stages.includes(state.turn.stage.type)) {
     return reject(
       "wrongStage",
-      `You can't ${ACTION_LABELS[action.type]} now: the game is waiting for ${STAGE_LABELS[state.turn.stage.type]}`,
+      `You can't ${actionLabel(state, action.type)} now: the game is waiting for ${STAGE_LABELS[state.turn.stage.type]}`,
     );
   }
 
   if (WAITS_FOR_DEBT.has(action.type) && mustPayFirst(state, playerId)) {
     const how = canRaiseMoney(state, player)
-      ? "sell houses, mortgage a tile or trade before you play on"
+      ? `sell ${wordsOf(state).house.many}, mortgage a tile or trade before you play on`
       : "trade for the money or declare bankruptcy";
     return reject("notAllowed", `You owe $${amountOwed(state, playerId)}: ${how}`);
   }
@@ -330,9 +338,9 @@ function validate(state: GameState, playerId: PlayerId, action: GameAction): Rej
 /** Checks a move the server sends as `SERVER_ID`: only its own rules, and none of a player's. */
 function validateServer(state: GameState, action: GameAction): Rejection | null {
   const rule = serverRule(action);
-  if (!rule) return reject("notAllowed", `The server doesn't ${ACTION_LABELS[action.type]}`);
+  if (!rule) return reject("notAllowed", `The server doesn't ${actionLabel(state, action.type)}`);
   if (!rule.stages.includes(state.turn.stage.type)) {
-    return reject("wrongStage", `The server can't ${ACTION_LABELS[action.type]} now: the game is waiting for ${STAGE_LABELS[state.turn.stage.type]}`);
+    return reject("wrongStage", `The server can't ${actionLabel(state, action.type)} now: the game is waiting for ${STAGE_LABELS[state.turn.stage.type]}`);
   }
   const problem = rule.check?.(state, action);
   return problem ? reject("notAllowed", problem) : null;

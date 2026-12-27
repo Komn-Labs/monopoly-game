@@ -1,4 +1,4 @@
-import { actionRejection, getCurrentPlayer, type TurnActionType, type GameState } from "@game/shared";
+import { actionRejection, getCurrentPlayer, wordsOf, type TurnActionType, type GameState } from "@game/shared";
 import { actionLabel, jailPrompt } from "./actionLabels.js";
 
 interface JailControlsProps {
@@ -25,7 +25,7 @@ export function JailControls({ state, available, offline = false, onAct }: JailC
     <div className="jail-panel" role="group" aria-labelledby="jail-panel-title">
       <p className="jail-panel__title" id="jail-panel-title">
         <span aria-hidden>⛓️ </span>
-        <strong>{player.name}</strong> is in jail
+        <strong>{player.name}</strong> is in {wordsOf(state).jail.place}
       </p>
       <p className="jail-panel__prompt">{jailPrompt(player)}</p>
       <div className="actions">

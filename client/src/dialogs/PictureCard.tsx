@@ -5,8 +5,8 @@ import { useLook } from "../themes/ThemeRoot.js";
 interface PictureCardProps {
   /** The tile whose card it is (for a drawn card, the tile of its deck). */
   tile: Tile;
-  /** Its name; left out, the tile's. */
-  name?: string;
+  /** The name on it: the tile's (`tileName`), or the deck's. */
+  name: string;
   titleId?: string;
   className?: string;
   /** Printed across the picture ("Mortgaged"). */
@@ -22,7 +22,7 @@ interface PictureCardProps {
 }
 
 /** A card with pictures: the theme draws it, and the name and the words stand on it. One fixed size, and one with buttons at its foot. */
-export function PictureCard({ tile, name = tile.name, titleId, className = "", stamp, style, foot, footHeight = 104, top, children }: PictureCardProps) {
+export function PictureCard({ tile, name, titleId, className = "", stamp, style, foot, footHeight = 104, top, children }: PictureCardProps) {
   const look = useLook();
   return (
     <article className={`place-card ${foot ? "place-card--foot" : ""} ${className}`} style={{ ...style, "--foot": footHeight } as CSSProperties}>

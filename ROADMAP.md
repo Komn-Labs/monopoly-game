@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 26 December 2026.* **97 of 126 steps done.**
+*Updated 28 December 2026.* **110 of 130 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -228,7 +228,8 @@ How we get from today's board demo to a finished online multiplayer game.
   in the background, this game's characters first.
   **8.10** done (25 December 2026): a player can block another (for themselves only) and
   report a message or a player, which reaches the team's Discord channel.
-- 🎸 **Phase 10, Theme boards**: started, 0 of 8. A game has a theme now: the
+- 🎸 **Phase 10, Theme boards**: started, 1 of 8. **10.2** done: every tile name, card
+  text and word for a building or jail comes from the game's theme. A game has a theme now: the
   host picks it in the waiting room (or the players on the setup screen), and
   the board, pieces, houses and cards change for everyone. There is one now,
   **Model city** (Phase 11): **General**, the look the game always had, was removed on
@@ -287,14 +288,14 @@ How we get from today's board demo to a finished online multiplayer game.
   ([docs/MOBILE.md](docs/MOBILE.md)). It builds on 8.4's phone game screen.
   The Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
   **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.3** (the other pages on a phone), **13.4** (coming back after switching apps), **13.5** (gestures and board zoom), **13.6** (tablets), **13.7** (lighter on data and battery) and **13.8** (install to the home screen; not tried on real phones yet) are built. **Next: 13.9 (notifications).** The owner's 11.8 will rebuild the results page: it must keep working on a phone, which the phone browser check looks at.
-- 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
+- 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 12 of 12 built. A
   private page at `/admin` (secret key) shows the games being played now,
   visitors per day, their countries and game stats, kept in Cloudflare's own
   free database (D1; the plan was rewritten for Cloudflare on 27 December, and
   has 12 steps since the owner's list of that day). Its
   data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **14.1** (admin
-  login and live games) is built, the first of the 12. **Next: 14.2 (the database).**
+  login and live games), **14.2** (the database), **14.3** (countries), **14.4** (visits), **14.5** (game records), **14.6** (overview, visitors and countries), **14.7** (games and fair play), **14.8** (server page and its browser check), **14.9** (one game, opened up), **14.10** (board page), **14.11** (links for posts) and **14.12** (coming back) are built: all 12. The owner still signs off the phase on the live site. They decided on 27 December to go live with 14.12's question without anyone with legal knowledge having read it.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -2202,13 +2203,16 @@ does what). It doesn't wait for Phase 9.
   - Build: a mock-up page of the whole board, a tile card, a drawn card, the
     dice and the pieces, from sections 4 to 6.
   - Achieve: the team agrees on the look and the names.
-- [ ] **10.2 Themes in the engine** (Gaya; #111)
+- [x] **10.2 Themes in the engine** (Gaya; #111)
   - Build: a game knows its theme; tile names and card texts come from it.
   - How: `themeId` in the settings, `shared/src/themes/`, a `tileName` helper
     for the engine's messages. The saved-game version goes up.
-  - So far: `themeId`, checked by the engine and the server. Left: the words.
-  - Achieve: tests show every theme has all 40 names and 32 cards; a General
-    game reads as it does today.
+  - As built (27 December 2026): each theme's words are one file in `shared/src/themes/`, and `words.ts`
+    looks them up. A tile and a card in the engine have no name or text of their own, so code that shows one
+    without asking the theme doesn't typecheck. `themeId` was built with Model city, and the saved game didn't
+    change again, so its version stays. The words "station" and "utility" and the pages before a game are the same in every theme.
+  - Achieve: ✓ tests show every theme has all 40 names and 32 cards, and that each card says what it does; a
+    Model city game reads as it did; whole games in a made-up theme never say one of Model city's words.
 - [ ] **10.3 Themes on the screen** (Gaya, after 10.2; #112)
   - Build: colours, icons, dice, pieces and the centre come from the theme.
   - How: turn the fixed colours in `client/src/styles.css` into CSS variables.
@@ -2756,7 +2760,7 @@ puts it live.
     contain the admin page (build output); checked in a browser with a two-tab game.
   - Built 27 December 2026. The table is a card for each room, as in the design. `check:online` opens
     the page beside its real game and compares the money; `check:worker` tries the key.
-- [ ] **14.2 The database** · M
+- [x] **14.2 The database** · M
   - Build: the server keeps stats in D1, Cloudflare's database, and plays
     exactly as now without one.
   - How: free plan, kept in the EU; the owner makes it before the merge
@@ -2769,7 +2773,9 @@ puts it live.
   - Achieve: store tests run the real SQL on Node's own SQLite, and
     `check:worker` on a local D1; a server test with a database that never
     answers still plays a whole game; README says how to make the database.
-- [ ] **14.3 Countries** · S
+  - Built 27 December 2026. It counts one thing already, the rooms opened each day (from 14.4), so that
+    it can be seen working live. The admin page says how the database is.
+- [x] **14.3 Countries** · S
   - Build: the server knows each connection's country, and the live table
     shows a flag and country name for every player.
   - How: Cloudflare sends it (`CF-IPCountry`); `worker.ts` passes it on in a
@@ -2778,11 +2784,11 @@ puts it live.
   - Achieve: tests with made-up headers (one the visitor wrote, unknown, Tor,
     none); a test that no message to a browser holds a country; on the live
     site, the owner's own country shows.
-- [ ] **14.4 Visits** · M
+- [x] **14.4 Visits** · M
   - Build: visitors to the online pages are counted per day, by country,
     device (phone, tablet, computer), first page (home or invite link), website or
     app, and how far they came: opened the page, went into a room, played a game,
-    played one to the end, played another. Rooms opened, rooms closed without a game and why, people
+    played one to the end, played another. Rooms opened (built in 14.2), rooms closed without a game and why, people
     refused at the door and why, reports by reason, and the most people and
     rooms at once are counted too. Games on one screen open no connection and are not counted.
   - How: `/socket` gains `device` and `page` beside `version`. A visitor is a hash
@@ -2793,7 +2799,7 @@ puts it live.
   - Achieve: server tests for one row per visitor per day, each step, a restart during the
     day, the adding up and deleting, bad or missing values, too many visits from
     one address; no address anywhere in the database.
-- [ ] **14.5 Game records** · M
+- [x] **14.5 Game records** · M
   - Build: every online game is recorded when it starts and when it ends:
     people and bots, their countries, public or private, rounds, length, wait before the
     start, how it ended, whether a bot won, the winner's place and best colour set, removals by
@@ -2808,7 +2814,7 @@ puts it live.
     removal reason, a restart in the middle; the counts equal the events the engine gave
     during play; the record of a full online test game matches what happened; other rooms'
     moves go on while a long game is counted.
-- [ ] **14.6 Dashboard: overview, visitors and countries** · M
+- [x] **14.6 Dashboard: overview, visitors and countries** · M
   - Build: the pages **Overview**, **Visitors** and **Countries** of the design, with a period
     picker (today, 7, 30, 90 days, a year) and the change since the period before. The overview
     begins with **Needs attention**.
@@ -2819,7 +2825,7 @@ puts it live.
   - Achieve: screen tests for the sums, empty days, a first period with nothing before it, and
     unknown countries; checked in a browser with filled test data, on a phone too; the admin chunk
     stays under an agreed size.
-- [ ] **14.7 Dashboard: games and fair play** · M
+- [x] **14.7 Dashboard: games and fair play** · M
   - Build: the pages **Games** (with the busy hours, when players leave and what happens in a
     game, why rooms don't start, characters, the latest games) and **Fair play** (bots, going first, colour sets, what a house rule does to the
     length), both narrowed by room, table and bots, and **What stands out** on the overview.
@@ -2827,10 +2833,10 @@ puts it live.
     says so. What stands out comes from fixed rules, each with the fewest games it needs.
   - Achieve: screen tests for the sums, the fair shares (games of different sizes), too few
     games and each finding; checked in a browser with test data.
-- [ ] **14.8 Server page and live check** · M
+- [x] **14.8 Server page and live check** · M
   - Build: the page **Server** (most people and rooms at once, lost connections and how soon players
     were back, how fast the server answers, problems, before and after each version, reports by
-    reason, today's limits). `check:browser --admin` plays a game and opens `/admin` in a second
+    reason, today's limits), and on the overview's **Needs attention** new reports and limits past 80%. `check:browser --admin` plays a game and opens `/admin` in a second
     tab, which must list it with the right players and money; `check:pr` and CI
     run it. The privacy policy is read once more against what is really kept.
   - Achieve: the limits on the page equal the server's own (`MAX_ROOMS`, `MAX_ROWS_A_DAY`); the
@@ -2838,22 +2844,23 @@ puts it live.
     money on purpose; on the live site the owner opens the dashboard,
     sees a real game and real countries, and signs it off.
 
-- [ ] **14.9 One game, opened up** · M
+- [x] **14.9 One game, opened up** · M
   - Build: **Open** on a live game shows its board (owners, houses, pieces), whose turn it is, what the
-    game waits for and since when, the auction or trade that is on, and what happened last.
+    game waits for and since when, the auction or trade that is on, and what happened last. **Needs
+    attention** names a game that has stopped.
   - How: `GET /admin/api/live/<code>` from the game the server follows; the last events are kept in
     memory beside it, not saved. The page words them with `describeEvent`, as the game's log does.
     Nothing on the page can change a game. The policy says that the people who run the game can see
     a live game's board and moves.
   - Achieve: server tests (an auction, a trade, a removed player, a room that closes meanwhile);
     `check:browser --admin` opens the game it plays and finds the same owners and money.
-- [ ] **14.10 Board page** · M
+- [x] **14.10 Board page** · M
   - Build: the page **Board**: the 40 tiles coloured by the measure picked, each tile's numbers, the
     table of tiles, the dice, money by round, for any or one number of players.
   - How: sums of the `tiles` of 14.5's records. The tiles stand as in the game (`tilePlacement`).
   - Achieve: tests that the sums of a finished test game equal its events (landings, rent, purchases);
     too few games says so; checked in a browser, on a phone too.
-- [ ] **14.11 Links for posts** · M
+- [x] **14.11 Links for posts** · M
   - Build: the page **Links**: the owner makes a link for each post in a group (`/?ref=fb-a-01`)
     and sees by group and by post how many came, played, and played to the end.
   - How: the home page sends the code with its connection. Only codes the owner made are counted.
@@ -2861,7 +2868,7 @@ puts it live.
     that we count which post a visitor came from.
   - Achieve: server tests (an unknown code, a second link the same day, too long a code, a removed
     link); a visit through a link shows on the page.
-- [ ] **14.12 Coming back** · M
+- [x] **14.12 Coming back** · M
   - Build: players are asked once, before their first online game, whether we may count them when they
     come back. The page **Coming back** shows new and returning players, how many play again on day 1, 7
     and 30, by week and by link, and what share said yes.

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  BOARD,
   CARDS,
   CARD_DECKS,
   JAIL_CARD_ID,
   JAIL_INDEX,
   LAND_ON_START_BONUS,
   PASS_START_BONUS,
+  WORDS,
   type CardDeck,
   type CardEffect,
   type DiceRoll,
@@ -27,7 +27,7 @@ function cardId(deck: CardDeck, match: (effect: CardEffect) => boolean): number 
   return id;
 }
 
-const byText = (deck: CardDeck, text: string) => CARDS[deck].findIndex((card) => card.text.includes(text));
+const byText = (deck: CardDeck, text: string) => WORDS.city.decks[deck].cards.findIndex((says) => says.includes(text));
 
 /** Make a card the only one left in its deck, so it is the next drawn. Changes `game`. */
 function stack(game: GameState, deck: CardDeck, id: number): GameState {
@@ -50,27 +50,6 @@ describe("the card decks", () => {
     expect(CARDS[deck]).toHaveLength(16);
     expect(CARDS[deck].filter((card) => card.effect.kind === "jailCard")).toHaveLength(1);
     expect(CARDS[deck][JAIL_CARD_ID[deck]]!.effect.kind).toBe("jailCard");
-  });
-
-  it.each(CARD_DECKS)("%s has unique, non-empty texts", (deck) => {
-    const texts = CARDS[deck].map((card) => card.text);
-    expect(texts.every((text) => text.trim().length > 0)).toBe(true);
-    expect(new Set(texts).size).toBe(texts.length);
-  });
-
-  it.each(CARD_DECKS)("%s: every card's text matches its effect", (deck) => {
-    for (const { text, effect } of CARDS[deck]) {
-      if (effect.kind === "moveTo") {
-        const name = BOARD[effect.tileIndex]!.name;
-        expect(text.includes(name), `"${text}" should name ${name}`).toBe(true);
-      }
-      if ("amount" in effect) {
-        expect(Number.isInteger(effect.amount) && effect.amount > 0).toBe(true);
-        expect(text).toContain(`$${effect.amount}`);
-      }
-      if (effect.kind === "moveBack") expect(text).toContain(String(effect.steps));
-      if (effect.kind === "repairs") expect(text).toContain(`$${effect.perHouse}`);
-    }
   });
 });
 

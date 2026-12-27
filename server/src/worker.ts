@@ -8,16 +8,20 @@
  * live connections, to one Durable Object: a single small server that holds
  * every room in memory, as a Node server would.
  */
-import type { DurableObjectNamespace, DurableObjectState, Fetcher, SqlStorage, WebSocket, WebSocketPair as WebSocketPairType } from "@cloudflare/workers-types";
+import type { D1Database, DurableObjectNamespace, DurableObjectState, Fetcher, SqlStorage, WebSocket, WebSocketPair as WebSocketPairType } from "@cloudflare/workers-types";
 import { DEV_VERSION, SOCKET_PATH } from "@game/shared";
-import { ADMIN_API, adminKeyProblem, adminRefusal, liveAnswer } from "./admin.js";
+import { ADMIN_API, adminAnswer, adminKeyProblem, adminRefusal } from "./admin.js";
 import { handleConnections } from "./connections.js";
+import { Countries } from "./countries.js";
 import { Hub } from "./hub.js";
 import { cloudflareRelay } from "./relay.js";
 import { discordReports } from "./reports.js";
 import { RoomStore } from "./rooms.js";
 import { SavedRooms, type Storage } from "./saving.js";
 import { keyProblem, signerFor } from "./signing.js";
+import { HISTORY_PATHS, history } from "./stats/history.js";
+import { changeLinks } from "./stats/links.js";
+import { Stats, type StatsDatabase } from "./stats/stats.js";
 
 declare const WebSocketPair: typeof WebSocketPairType;
 
@@ -29,6 +33,8 @@ interface Env {
   MOVE_KEY?: string;
   /** Opens the admin page (admin.ts, docs/ADMIN.md): a secret. Without it there is no admin page, and the game runs as always. */
   ADMIN_KEY?: string;
+  /** The database for the admin page's numbers (stats/stats.ts), D1. Without it nothing is counted. */
+  STATS?: D1Database;
   /** The relay for live chat (relay.ts), a TURN key of Cloudflare Realtime: its ID, and its secret. Without them live chat works only in private rooms, for browsers that can connect directly. */
   TURN_KEY_ID?: string;
   TURN_KEY_SECRET?: string;
@@ -51,6 +57,8 @@ const HEADERS = {
 
 /** How the Worker tells the game server a player's internet address, for its limits (addresses.ts). */
 const ADDRESS_HEADER = "X-Player-Address";
+/** And their country, for the admin page (countries.ts). */
+const COUNTRY_HEADER = "X-Player-Country";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -68,6 +76,7 @@ export default {
     // Cloudflare writes CF-Connecting-IP, and refuses a visitor who sends one; `set` replaces what they wrote here.
     const onward = new Request(request);
     onward.headers.set(ADDRESS_HEADER, request.headers.get("CF-Connecting-IP") ?? "");
+    onward.headers.set(COUNTRY_HEADER, request.headers.get("CF-IPCountry") ?? "");
     return (await gameServer(env).fetch(onward as never)) as unknown as Response;
   },
 };
@@ -82,6 +91,14 @@ async function admin(request: Request, url: URL, env: Env): Promise<Response> {
   if (problem) console.warn(problem);
   const refusal = adminRefusal(env.ADMIN_KEY, request.method, url.pathname, request.headers.get("Authorization"));
   if (refusal) return new Response(refusal.text, { status: refusal.status, headers });
+  if (HISTORY_PATHS.includes(url.pathname)) {
+    const database = env.STATS && statsDatabase(env.STATS);
+    const { status, body } =
+      request.method === "GET"
+        ? await history(database, url.pathname, url.searchParams, Date.now())
+        : await changeLinks(database, request.method, url.searchParams.get("code"), () => request.text(), Date.now());
+    return Response.json(body, { status, headers });
+  }
   // A new request: the key goes no further.
   const { status, body } = (await gameServer(env).fetch(url.href)) as unknown as Response;
   return new Response(body, { status, headers: { ...headers, "Content-Type": "application/json" } });
@@ -131,6 +148,17 @@ function sqlStorage(sql: SqlStorage): Storage {
   };
 }
 
+/** Cloudflare's D1. A batch is one transaction. */
+function statsDatabase(d1: D1Database): StatsDatabase {
+  return {
+    async write(statements) {
+      const results = await d1.batch(statements.map(([sql, ...values]) => d1.prepare(sql).bind(...values)));
+      return results.reduce((rows, { meta }) => rows + meta.rows_written, 0);
+    },
+    read: async (sql, ...values) => (await d1.prepare(sql).bind(...values).all<Record<string, string | number | null>>()).results,
+  };
+}
+
 /**
  * The game server. Its memory lasts while anyone is connected (the heartbeat
  * keeps it awake) and is gone after a deployment or a quiet spell: the rooms
@@ -139,6 +167,8 @@ function sqlStorage(sql: SqlStorage): Storage {
 export class GameServerObject {
   private readonly hub = new Hub();
   private readonly store: RoomStore;
+  private readonly stats: Stats | undefined;
+  private readonly countries = new Countries();
 
   constructor(state: DurableObjectState, env: Env) {
     const signer = signerFor(env.MOVE_KEY, version);
@@ -147,16 +177,29 @@ export class GameServerObject {
     const sendReport = env.REPORT_WEBHOOK_URL ? discordReports(env.REPORT_WEBHOOK_URL) : undefined;
     if (!sendReport) console.warn("REPORT_WEBHOOK_URL is not set: players' reports can't be sent. Set it in production.");
     this.store = new RoomStore({ signer, saved: new SavedRooms(sqlStorage(state.storage.sql)) });
-    handleConnections(this.hub, this.store, { version, relay, sendReport });
+    this.stats = env.STATS && new Stats(statsDatabase(env.STATS), version);
+    handleConnections(this.hub, this.store, { version, relay, sendReport, stats: this.stats, countries: this.countries });
   }
 
   async fetch(request: Request): Promise<Response> {
     // Only the Worker can ask this, and it has checked the key.
-    if (new URL(request.url).pathname.startsWith(ADMIN_API)) return Response.json(liveAnswer(this.store, this.hub.size));
+    const { pathname } = new URL(request.url);
+    if (pathname.startsWith(ADMIN_API)) return Response.json(adminAnswer(pathname, this.store, this.countries, this.hub.size, this.stats));
     const [page, line] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     // Not `acceptWebSocket`: that lets the object sleep between messages, which would clear its rooms.
     line.accept();
-    const socket = this.hub.open(line, new URL(request.url).searchParams.get("version"), request.headers.get(ADDRESS_HEADER));
+    const { headers } = request;
+    const asked = new URL(request.url).searchParams;
+    const socket = this.hub.open(line, asked.get("version"), {
+      address: headers.get(ADDRESS_HEADER),
+      country: headers.get(COUNTRY_HEADER),
+      agent: headers.get("User-Agent"),
+      origin: headers.get("Origin"),
+      device: asked.get("device"),
+      page: asked.get("page"),
+      link: asked.get("ref"),
+      crashed: asked.get("crashed"),
+    });
     line.addEventListener("message", ({ data }) => socket.receive(data));
     line.addEventListener("close", () => socket.ended());
     line.addEventListener("error", () => socket.ended());

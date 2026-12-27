@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { GameSetupError, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type ThemeId } from "@game/shared";
+import { GameSetupError, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, WORDS, type ThemeId } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { PlayerToken, tokenNameFor } from "../board/PlayerToken.js";
 import { useRoomySetup } from "../game/usePhoneLayout.js";
@@ -200,7 +200,7 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
   if (phone) return <main className="app setup-phone">{form}</main>;
   return (
     <main className="app">
-      <Board players={[]}>{form}</Board>
+      <Board words={WORDS[theme]} players={[]}>{form}</Board>
     </main>
   );
 }

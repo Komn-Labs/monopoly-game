@@ -1,6 +1,10 @@
 # Runs on every pull request and every push to main.
 # main is protected: a pull request can be merged only when every job passes.
 # `npm run check:pr` runs the same checks on your own computer.
+#
+# Files that already passed are not tested twice: when every job passes, the run leaves a mark named after
+# exactly those files, and for a week a run with the same files does only the project rules. So nothing is
+# repeated when a pull request is merged as it was tested, or only its description or the docs change.
 name: CI
 
 on:
@@ -13,13 +17,16 @@ on:
 permissions:
   contents: read
 
+# A new description doesn't stop the checks that are running: it waits for them, then finds their mark.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event.action != 'edited' || github.event.changes.base != null }}
 
 jobs:
   checks:
     name: Typecheck, test and build
+    needs: rules
+    if: ${{ !cancelled() && needs.rules.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -43,10 +50,33 @@ jobs:
     name: Project rules
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # to look for the mark
+    outputs:
+      files: ${{ steps.before.outputs.files }}
+      passed: ${{ steps.before.outputs.passed }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # the attribution check reads the pull request's commits
+      - name: Did exactly these files pass before?
+        id: before
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Every file but the docs, which no check reads.
+          files=$(git ls-tree -r HEAD | grep -vP '\t(docs/.*|[^/]*)\.md$' | sha256sum | cut -d' ' -f1)
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          # A run started again by hand always tests. A mark from a fork doesn't count: anyone can make one.
+          passed=false
+          if [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=passed-$files" \
+              --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)] | length > 0') || passed=false
+          fi
+          echo "passed=$passed" >> "$GITHUB_OUTPUT"
+          echo "Passed before: $passed ($files)"
       - run: bash scripts/check-rules.sh
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -55,6 +85,8 @@ jobs:
 
   full-games:
     name: Full games to a winner
+    needs: rules
+    if: ${{ !cancelled() && needs.rules.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -70,10 +102,17 @@ jobs:
       - name: Bot games (check:bots)
         run: npm run check:bots
 
-  browser:
-    name: Browser check
+  # Real games take real time, so they are played on three machines at once, about 5 minutes each.
+  browser-games:
+    name: Browser games (${{ matrix.games }})
+    needs: rules
+    if: ${{ !cancelled() && needs.rules.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20 # five games in a row, about 12 minutes since the tablet's
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false # one run shows everything that is wrong
+      matrix:
+        games: [computer and tablet, phone, phones online and bots]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -82,20 +121,48 @@ jobs:
           cache: npm
       - run: npm ci
       # Plays a real game on the built page in the Chrome that GitHub's runner has.
-      - run: npm run check:browser
+      - if: matrix.games == 'computer and tablet'
+        run: npm run check:browser
       # On a phone held upright: its own layout, all on one screen, the dice tapped to roll (8.4).
-      - run: npm run check:browser -- --phone --seconds 60
+      - if: matrix.games == 'phone'
+        run: npm run check:browser -- --phone --part game --seconds 60
+      # Two phones in an online room (13.1).
+      - if: matrix.games == 'phones online and bots'
+        run: npm run check:browser -- --phone --part online
       # On a tablet, upright then sideways: the computer layout made for a finger (13.6).
-      - run: npm run check:browser -- --tablet --seconds 50
+      - if: matrix.games == 'computer and tablet'
+        run: npm run check:browser -- --tablet --seconds 50
       # One person against bots (12.5): no buttons on a bot's turn, the robot marks, bots carrying on after a reload.
-      - run: npm run check:browser -- --bots --seconds 75
-      - run: npm run check:browser -- --bots --phone --seconds 60
+      - if: matrix.games == 'phones online and bots'
+        run: npm run check:browser -- --bots --seconds 75
+      - if: matrix.games == 'phones online and bots'
+        run: npm run check:browser -- --bots --phone --seconds 60
+      # The admin page beside a real online game: the same players and money, every page at four sizes (14.8).
+      - if: matrix.games == 'computer and tablet'
+        run: npm run check:browser -- --admin --seconds 20
       - name: Screenshots, if it failed
         if: failure()
         run: echo "Run npm run check:browser -- --keep on your computer to keep the screenshots."
 
+  # One answer for all the browser games, which `main` waits for. It always runs, as GitHub lets a skipped job through.
+  browser:
+    name: Browser check
+    needs: [rules, browser-games]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "Browser games: $GAMES. The same files passed before: ${PASSED:-unknown}"
+          [ "$GAMES" = success ] || { [ "$GAMES" = skipped ] && [ "$PASSED" = true ]; }
+        env:
+          GAMES: ${{ needs.browser-games.result }}
+          PASSED: ${{ needs.rules.outputs.passed }}
+
   online:
     name: Online check
+    needs: rules
+    if: ${{ !cancelled() && needs.rules.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -112,3 +179,18 @@ jobs:
       - name: Screenshots, if it failed
         if: failure()
         run: echo "Run npm run check:online -- --keep on your computer to keep the screenshots."
+
+  # Runs only when every job above ran and passed.
+  mark:
+    name: Remember that these files passed
+    needs: [rules, checks, full-games, browser, online]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "$GITHUB_SHA" > passed.txt
+      - uses: actions/upload-artifact@v5
+        with:
+          name: passed-${{ needs.rules.outputs.files }}
+          path: passed.txt
+          retention-days: 7 # then they are tested again, as the runner and its Chrome change
+          overwrite: true

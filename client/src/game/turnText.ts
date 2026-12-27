@@ -3,7 +3,7 @@
  * turn it is as this screen's player reads it, and how they can leave the
  * game. The facts are the engine's; this only names them.
  */
-import { actionRejection, getCurrentPlayer, type GameState } from "@game/shared";
+import { actionRejection, getCurrentPlayer, wordsOf, type GameState } from "@game/shared";
 import type { Viewer } from "./viewer.js";
 
 /** "Your turn", "Ines’s turn", "You are in jail", "Ines wins the game". */
@@ -12,7 +12,7 @@ export function turnHeading(view: GameState, me: Viewer): string {
   if (!player) return "";
   const mine = player.id === me;
   if (view.status === "finished") return mine ? "You win the game" : `${player.name} wins the game`;
-  if (player.inJail) return mine ? "You are in jail" : `${player.name} is in jail`;
+  if (player.inJail) return `${mine ? "You are" : `${player.name} is`} in ${wordsOf(view).jail.place}`;
   return mine ? "Your turn" : `${player.name}’s turn`;
 }
 
