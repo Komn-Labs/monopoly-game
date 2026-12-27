@@ -525,7 +525,8 @@ players can write to each other. Links stand at the foot of the home and invite 
   | The last 10 voice messages | In memory only | C |
   | Open rooms, seen by the people who run the game: codes, names, who is connected, money. No messages | Not kept: only shown while the room is open | The admin page, step 14.1 (`server/src/admin.ts`) |
   | A player's country, for the same people; no player is told another's | In the game server's memory only, until the room closes (`server/src/countries.ts`) | Step 14.3 |
-  | How many rooms were opened each day, public and private; nothing about who | For good, in the stats database (D1, in the EU) | Step 14.2 (`server/src/stats/`) |
+  | Counts for each day: rooms opened, why some closed without a game, why people couldn't join one, reports by reason, the most people and rooms at once; nothing about who | For good, in the stats database (D1, in the EU) | Steps 14.2 and 14.4 (`server/src/stats/`) |
+  | A visitor of the day: a hash of address, browser and the day's salt, with the country, device, first page, website or app, hour and how far they came | Until the day is added up: at the first visit, or look at the admin page, from 03:00 UTC on. Then only totals, for good. D1's own restore history: 7 days | Step 14.4 (`server/src/stats/visits.ts`) |
   | The live chat | Never; a private room can connect browsers directly | C3 |
   | Internet address, scrambled, for the limits per address | In the game server's memory only, until it restarts at the latest: never saved, logged or sent (`server/src/addresses.ts`) | C2, D |
   | Internet address, browser type | Cloudflare's logs for the Worker, 7 days at most | `observability` in `wrangler.jsonc` |
@@ -545,7 +546,7 @@ address (https://spinit.komnlabs.com):
 | --- | --- |
 | `/socket` | The Worker passes the live connection (a WebSocket) to the game server, one Durable Object |
 | `/health` | The Worker: `{ ok, version }` |
-| `/admin/api/…` | The Worker, only with the secret `ADMIN_KEY`; then the game server says which rooms are open ([docs/ADMIN.md](docs/ADMIN.md)) |
+| `/admin/api/…` | The Worker, only with the secret `ADMIN_KEY`; then the game server says which rooms are open, and the Worker itself reads the numbers of the past days ([docs/ADMIN.md](docs/ADMIN.md)) |
 | anything else | The page's files, without running the Worker. An address that isn't a file (`/room/CODE`, `/privacy`) gets the page from the Worker, but a missing `/assets/` file is a 404 |
 
 A **Durable Object** is a small server with memory of its own. There is one for

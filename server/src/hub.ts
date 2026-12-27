@@ -26,6 +26,7 @@ import {
 import { sourceOf } from "./addresses.js";
 import { countryOf } from "./countries.js";
 import { maxFrame } from "./limits.js";
+import type { Visit } from "./stats/visits.js";
 
 /** One connection as the hub writes to it. */
 export interface Line {
@@ -39,6 +40,12 @@ export interface From {
   address?: string | null;
   /** The country, as Cloudflare says it. */
   country?: string | null;
+  /** The browser's name for itself (User-Agent), and the address its page came from (Origin). */
+  agent?: string | null;
+  origin?: string | null;
+  /** What the page says: on what it is shown, and which page it is (client/src/visit.ts). Anything can stand here. */
+  device?: string | null;
+  page?: string | null;
 }
 
 /** What the server remembers about a connection: the seat it holds, or the room it watches. */
@@ -46,6 +53,8 @@ export interface SocketData {
   seat?: { code: string; id: PlayerId };
   /** The code of the room this connection watches. */
   watching?: string;
+  /** Their part in the day's numbers. */
+  visit?: Visit;
 }
 
 type Sent = keyof ServerToClientEvents;
@@ -201,7 +210,7 @@ export class Hub {
   private readonly sockets = new Set<GameSocket>();
   private readonly rooms = new Map<string, Set<GameSocket>>();
   private admits: (version: unknown) => boolean = () => true;
-  private connected: (socket: GameSocket) => void = () => {};
+  private connected: (socket: GameSocket, from: From) => void = () => {};
   private heart: ReturnType<typeof setInterval> | undefined;
 
   constructor(private readonly heartbeat: Heartbeat = { pingEveryMs: PING_EVERY_MS, silentMs: SILENT_MS }) {}
@@ -219,20 +228,21 @@ export class Hub {
   /** How to run what a connection asked for, or what its end brings about. */
   running: (socket: GameSocket, run: () => void) => void = (_socket, run) => run();
 
-  onConnection(connected: (socket: GameSocket) => void): void {
+  /** `from` is only for that moment: keep nothing of it (SPEC.md Part 2, C5). */
+  onConnection(connected: (socket: GameSocket, from: From) => void): void {
     this.connected = connected;
   }
 
   /** A new connection from a page of this version; the caller passes on what arrives (`receive`) and its end (`ended`). */
-  open(line: Line, version: unknown, { address, country }: From = {}): GameSocket {
-    const socket = new GameSocket(this, line, sourceOf(address), countryOf(country));
+  open(line: Line, version: unknown, from: From = {}): GameSocket {
+    const socket = new GameSocket(this, line, sourceOf(from.address), countryOf(from.country));
     if (!this.admits(version)) {
       // A browser can't read why a connection was refused, so it is opened and closed with the reason.
       socket.disconnect(CLOSED_OLD_VERSION, OLD_VERSION);
       return socket;
     }
     this.sockets.add(socket);
-    this.connected(socket);
+    this.connected(socket, from);
     socket.write(WELCOME);
     this.heart ??= setInterval(() => this.beat(), this.heartbeat.pingEveryMs / 5);
     return socket;

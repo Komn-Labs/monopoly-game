@@ -555,6 +555,10 @@ seldom, and soon after the last player leaves. Nothing waits for it. A write tha
 never repeated (it might be there already, and count twice), and logged once. The tables are numbered SQL
 (`tables.ts`), run in order at first use: add one, never change one. The database is D1 when live
 (`worker.ts`), and Node's own SQLite in the tests (`testing/statsDatabase.ts`).
+Visitors (14.4, `stats/visits.ts`) are one row each while their day runs: a connection gets a `Visit`, which
+hears of a seat, a game and its end, and the row's step only goes up. A day over for three hours is added up into the counts
+and its rows and salt deleted, in one batch, so it can't count twice. `stats/history.ts` reads the days for the admin page: it runs in
+the Worker, not in the game server. What the page says of itself when it connects is `client/src/visit.ts`.
 
 A tab keeps its seat in `sessionStorage` (each tab is its own player), which a closed
 tab loses. So each seat is also kept in `localStorage` for 10 minutes

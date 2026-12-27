@@ -18,7 +18,7 @@ import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Connection } from "../client/src/connection.js";
 import { WRONG_CODES } from "../server/src/addresses.js";
-import type { LiveAnswer } from "../server/src/adminApi.js";
+import type { LiveAnswer, VisitsAnswer } from "../server/src/adminApi.js";
 import { MAX_VOICE_BYTES, OLD_VERSION, SOCKET_PATH, WELCOME, type ChatMessage, type GameStart, type Move } from "../shared/src/index.js";
 import { buildGame, forgetSaved, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { gameVersion } from "./gameVersion.js";
@@ -50,7 +50,7 @@ function check(what: string, ok: boolean, found?: unknown): void {
 function open(version: string): Connection {
   const connection = new Connection({
     // Stands in for Cloudflare, which writes the first on every request, over a visitor's own. The second is a lie.
-    open: () => new WebSocket(`ws://127.0.0.1:${PORT}${SOCKET_PATH}?version=${version}`, { headers: { "CF-IPCountry": "LK", "X-Player-Country": "QZ" } } as never),
+    open: () => new WebSocket(`ws://127.0.0.1:${PORT}${SOCKET_PATH}?version=${version}&device=phone&page=home`, { headers: { "CF-IPCountry": "LK", "X-Player-Country": "QZ" } } as never),
     retryMs: 200,
     longestRetryMs: 500,
   });
@@ -60,9 +60,10 @@ function open(version: string): Connection {
 }
 
 const ADMIN_KEY = "only-for-the-checks-on-this-computer-admin";
-/** Asks for the open rooms as the admin page does. */
-const askLive = (key?: string, method = "GET"): Promise<Response> =>
-  fetch(`${site}/admin/api/live`, { method, headers: { ...AS_A_BROWSER, ...(key === undefined ? {} : { Authorization: `Bearer ${key}` }) } });
+/** Asks as the admin page does. */
+const askLive = (key?: string, method = "GET"): Promise<Response> => ask("live", key, method);
+const ask = (what: string, key?: string, method = "GET"): Promise<Response> =>
+  fetch(`${site}/admin/api/${what}`, { method, headers: { ...AS_A_BROWSER, ...(key === undefined ? {} : { Authorization: `Bearer ${key}` }) } });
 
 /** Everything in the stats database, as Cloudflare's runtime keeps it on this computer: a table's rows by its name. */
 function statsInside(): Record<string, unknown[]> {
@@ -247,10 +248,16 @@ async function main(): Promise<void> {
   const { stats } = (await (await askLive(ADMIN_KEY)).json()) as LiveAnswer;
   check("the stats database works", stats === "working", stats);
   for (const connection of connections) connection.disconnect();
+  check("the visitors are not shown without the key", (await ask("visits?days=7")).status === 401);
   const opened = () => (statsInside().day_counts ?? []).filter((row) => (row as { what: string }).what === "rooms");
   await waitFor("the room to be counted once everybody has left", async () => opened().length > 0, 25_000).catch((error: Error) => problems.push(error.message));
   const inside = statsInside();
   check("the room is counted by its kind", JSON.stringify(opened()) === JSON.stringify([{ day: new Date().toISOString().slice(0, 10), what: "rooms", which: "public", count: 1 }]), inside);
+  // Everyone here has one address and one browser, and the server restarted in between: that is one visitor.
+  const visits = await ask("visits?days=7", ADMIN_KEY);
+  const seen = (await visits.json()) as VisitsAnswer;
+  check("one visitor, however often they came back, and that they played", visits.status === 200 && JSON.stringify([seen.days.map((day) => day.visits), seen.now.country, seen.now.via, seen.now.way]) === JSON.stringify([[1], { LK: 1 }, { website: 1 }, { "phone/2": 1 }]), seen);
+  check("a period that is none is refused", (await ask("visits?days=0", ADMIN_KEY)).status === 400);
   check("and nothing about players is in the database: no name, code or address", !/Ana|Ben|"Cy|127\.0\.0\.1|::1/.test(JSON.stringify(inside)) && !JSON.stringify(inside).includes(code), inside);
 
   console.log("Starting it without its key…");

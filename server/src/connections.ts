@@ -41,7 +41,8 @@ import { GuessLimit, RoomError, type RoomStore } from "./rooms.js";
 import { LONG, RateLimiter, measure, type Verdict } from "./limits.js";
 import type { Relay } from "./relay.js";
 import { SentReports, type SendReport } from "./reports.js";
-import type { Stats } from "./stats/stats.js";
+import type { Refused, Stats } from "./stats/stats.js";
+import { WaitingRooms } from "./stats/unstarted.js";
 import { checkVoice } from "./voice.js";
 
 type Timer = ReturnType<typeof setTimeout>;
@@ -115,6 +116,9 @@ function answer<T extends object>(reply: unknown, run: () => T): void {
   if (typeof reply === "function") (reply as ReplyTo<T>)(result);
 }
 
+/** The refusals that keep a player out of a room; at another they can try again (a name that is taken). */
+const REFUSED: readonly string[] = ["game-started", "full", "not-found", "too-many-guesses"] satisfies Refused[];
+
 const badMessage = (message: string) => new RoomError("bad-message", message);
 
 export function handleConnections(hub: Hub, store: RoomStore, options: ConnectionOptions = {}): void {
@@ -139,6 +143,19 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
   const addresses = new Addresses();
   const reports = new SentReports();
   const calls = new Calls();
+  const waitingRooms = new WaitingRooms();
+  /** The most people in rooms, and rooms, there were at once on the day. */
+  const busiest = () => {
+    options.stats?.highest("people", holders.size);
+    options.stats?.highest("rooms", store.size);
+  };
+  /** Whose game is over: the game ended, or they are bankrupt. Whoever left it or was removed didn't play it to the end. */
+  const playedOn = (code: string) => {
+    const { state } = store.followed(code)!;
+    for (const player of state.players) {
+      if (!player.removed && (player.bankrupt || state.status === "finished")) holders.get(player.id)?.data.visit?.finished();
+    }
+  };
   const callChanged = (code: string) => hub.to(code).emit("call:members", calls.members(code));
   /** Out of the live chat: they left it or the room, or their connection is lost. */
   const hangUp = (code: string, id: PlayerId) => {
@@ -166,6 +183,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     const followed = store.followed(code);
     const room = store.get(code);
     if (!held || !followed || !room) return;
+    playedOn(code);
     // A host taken out of the game hands the role on.
     if (store.rehost(code)) roomUpdated(code);
     held.clock.follow(followed.state, Date.now(), mover, room.away);
@@ -256,6 +274,8 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     calls.close(code);
     addresses.closed(code);
     countries.closed(code);
+    const unstarted = waitingRooms.closed(code);
+    if (unstarted) options.stats?.count("unstarted", unstarted);
   };
 
   /** A player gives up their seat (or it is given up for them); the last one out closes the room. */
@@ -267,6 +287,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     if (room) {
       // Whoever left a game is still shown in it.
       if (!room.started) countries.left(code, id);
+      waitingRooms.left(code, id);
       roomUpdated(code);
       scheduleFill(code);
       // The last one connected left, and the others are away: as when their connection is lost.
@@ -305,14 +326,19 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
 
   // After a restart: the saved rooms wait for their players, whose return starts the turn clocks.
   for (const room of store.loadSaved(emptyRoomMs)) {
-    if (room.started) closeIfEmpty(room.code);
-    else for (const id of room.away) giveUpSeatIn(restartGraceMs, room.code, id);
+    if (room.started) {
+      closeIfEmpty(room.code);
+      continue;
+    }
+    waitingRooms.reopened(room.code);
+    for (const id of room.away) giveUpSeatIn(restartGraceMs, room.code, id);
   }
 
   hub.admit((page) => versionsMatch(page, version));
   hub.running = (socket, run) => store.countingFor(socket.source, run);
 
-  hub.onConnection((socket: GameSocket) => {
+  hub.onConnection((socket, from) => {
+    socket.data.visit = options.stats?.visit(socket.source, socket.country, from);
     const guesses = new GuessLimit();
     const limiter = new RateLimiter();
     // Every incoming message passes the size and rate checks first; a refused one does nothing.
@@ -361,8 +387,24 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
       stopTimer(roomTimers, code);
       socket.data.seat = { code, id };
       countries.sat(code, id, socket.country);
+      waitingRooms.joined(code, id);
+      socket.data.visit?.joined();
+      if (store.followed(code)) {
+        socket.data.visit?.played();
+        playedOn(code);
+      }
+      busiest();
       socket.join(code);
       arrived(code);
+    };
+    /** Lets someone into a room, or counts why not. */
+    const atTheDoor = <T>(join: () => T): T => {
+      try {
+        return join();
+      } catch (error) {
+        if (error instanceof RoomError && REFUSED.includes(error.reason)) options.stats?.count("refused", error.reason as Refused);
+        throw error;
+      }
     };
     /** What a player or watcher who has just arrived must know besides the room. */
     const arrived = (code: string) => {
@@ -428,6 +470,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         const { room, seat: created, token } = store.create(request.name, request.maxPlayers, request.visibility as never);
         addresses.opened(socket.source, room.code);
         options.stats?.count("rooms", room.visibility);
+        waitingRooms.opened(room.code, created.id);
         sitDown(room.code, created.id);
         scheduleFill(room.code);
         return { room, seatId: created.id, token };
@@ -441,7 +484,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
           throw badMessage("Joining a room needs its code and a name");
         }
         const { code, name } = request;
-        const { room, seat: joined, token } = guesses.check(() => addresses.guess(socket.source, () => store.join(code, name)));
+        const { room, seat: joined, token } = atTheDoor(() => guesses.check(() => addresses.guess(socket.source, () => store.join(code, name))));
         sitDown(room.code, joined.id);
         // The others hear about the new player; the player gets the room in the reply.
         socket.to(room.code).emit("room:updated", room);
@@ -498,6 +541,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
             holders.delete(seated.id);
             member.disconnect();
           }
+          waitingRooms.started(code);
           roomClosed(code, `Room ${code} closed: its game had already begun`);
           for (const id of seats) stopTimer(seatTimers, id);
           addresses.opened(socket.source, code);
@@ -553,7 +597,11 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         // address. The time too, as messages are numbered anew in a room opened again from a copy.
         const last = messages.at(-1);
         const key = JSON.stringify([code, held?.id ?? socket.source, request.playerId, reason, about?.id, last?.id, last?.at]);
-        const send = async () => (await options.sendReport?.(report)) ?? false;
+        const send = async () => {
+          const arrived = (await options.sendReport?.(report)) ?? false;
+          if (arrived) options.stats?.count("reports", reason);
+          return arrived;
+        };
         const sent = await reports.once(key, () => addresses.report(socket.source, by === null, send));
         if (!sent) throw new RoomError("server-busy", "Your report couldn't be sent. Please try again in a few minutes");
         answered({ ok: true });
@@ -688,6 +736,8 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         const { code, id } = seat();
         const start = store.start(code, id);
         stopTimer(fillTimers, code);
+        waitingRooms.started(code);
+        for (const { id: player } of start.seats) holders.get(player)?.data.visit?.began();
         roomUpdated(code);
         hub.to(code).emit("game:started", start);
         clockOf(code);

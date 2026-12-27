@@ -1,6 +1,6 @@
 /**
  * Keeps numbers about how the game is used, for the admin page (docs/ADMIN.md):
- * how many rooms were opened on a day, never by whom.
+ * how many visitors came and rooms were opened on a day, never who they were.
  *
  * The games come first. Nothing waits for the database: what is counted is held
  * in memory and written now and then, together. If the database is slow, full
@@ -14,8 +14,13 @@
  * Plain code: the database is Cloudflare's D1 when live (worker.ts), Node's own
  * SQLite in the tests (testing/statsDatabase.ts).
  */
+import { randomBytes } from "node:crypto";
+import type { ReportReason, RoomVisibility } from "@game/shared";
 import type { StatsState } from "../adminApi.js";
+import type { From } from "../hub.js";
 import { TABLES } from "./tables.js";
+import type { WhyUnstarted } from "./unstarted.js";
+import { ADDED_UP_AFTER_MS, Visit, Visitors, addUpBefore } from "./visits.js";
 
 export type Value = string | number | null;
 export type Statement = readonly [sql: string, ...values: Value[]];
@@ -29,8 +34,18 @@ export interface StatsDatabase {
 /** What is counted, and its kinds. */
 export interface Counted {
   /** Rooms opened. */
-  rooms: "public" | "private";
+  rooms: RoomVisibility;
+  /** Rooms closed without a game. */
+  unstarted: WhyUnstarted;
+  /** Players who couldn't join a room, each time they tried. */
+  refused: Refused;
+  /** Reports about a player that arrived. */
+  reports: ReportReason;
 }
+export type Refused = "game-started" | "full" | "not-found" | "too-many-guesses";
+
+/** What is kept as the most there were at once on a day; in the table as `most`. */
+export type Most = "people" | "rooms";
 
 /** Rows written in a day (UTC) before counting stops: with the 80,000 of the saved games (saving.ts) still under Cloudflare's 100,000. */
 export const MAX_STATS_ROWS_A_DAY = 10_000;
@@ -44,13 +59,28 @@ export const LONGEST_ANSWER_MS = 10_000;
 
 const day = (now: number): string => new Date(now).toISOString().slice(0, 10);
 
+/** The first day (UTC) that isn't added up yet: today, and just after midnight yesterday too. */
+const lastOpenDay = (): string => day(Date.now() - ADDED_UP_AFTER_MS);
+
 const ADD = "INSERT INTO day_counts VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET count = count + excluded.count";
 /** The rows the stats wrote themselves are counted in the same table, so that a restart doesn't forget them. */
 const OWN_ROWS = ["rows", "stats"] as const;
+const AT_LEAST = "INSERT INTO day_counts VALUES (?, 'most', ?, ?) ON CONFLICT DO UPDATE SET count = excluded.count WHERE excluded.count > count";
+const KEEP_SALT = "INSERT INTO salts VALUES (?, ?) ON CONFLICT DO NOTHING";
 
 export class Stats {
   /** Counted and not written yet, by day, what and kind. */
   private waiting = new Map<string, [day: string, what: string, which: string, count: number]>();
+  /** The most at once, by kind, and whether that is written. */
+  private readonly most = new Map<Most, { day: string; count: number; written: boolean }>();
+  private readonly visitors = new Visitors(() => this.schedule());
+  /** Today's, which makes a visitor's mark (visits.ts). */
+  private salt = "";
+  /** Every day before this one is added up. */
+  private addedUp = "";
+  private preparing: Promise<void> | undefined;
+  /** After a failure visitors are lost until then, instead of asking for each. */
+  private askAgainAt = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private writing: Promise<void> | undefined;
   private lastWrite = -Infinity;
@@ -74,9 +104,33 @@ export class Stats {
     this.schedule();
   }
 
-  /** How the database is; if it wasn't used since the start, it is tried now, for the next time this is asked. */
+  /** There are this many now. */
+  highest(which: Most, count: number): void {
+    const today = day(Date.now());
+    const held = this.most.get(which);
+    if (count === 0 || (held?.day === today && held.count >= count)) return;
+    this.most.set(which, { day: today, count, written: false });
+    this.schedule();
+  }
+
+  /** Someone opened a page. `source`: where from, scrambled (addresses.ts). Their address goes no further than this moment, or the first answer of the database. */
+  visit(source: string, country: string, from: From): Visit {
+    const visit = new Visit(this.visitors.mark);
+    const now = Date.now();
+    const known = () => visit.is(this.visitors.visitor(now, this.today, this.salt, source, country, from));
+    if (this.today === day(now)) known();
+    else if (now < this.askAgainAt) visit.is(undefined);
+    else
+      this.prepare().then(known, (error: unknown) => {
+        this.failed(error);
+        visit.is(undefined);
+      });
+    return visit;
+  }
+
+  /** How the database is; if it wasn't used since the start, or a day has to be added up, it is asked now, for the next time. */
   check(): StatsState {
-    if (this.state === "unknown") void this.flush();
+    if (this.state === "unknown" || (this.addedUp !== lastOpenDay() && Date.now() >= this.lastWrite + WRITE_EVERY_MS)) void this.flush();
     return this.state;
   }
 
@@ -100,10 +154,14 @@ export class Stats {
   }
 
   private schedule(): void {
-    if (this.timer !== undefined || this.writing || this.waiting.size === 0) return;
+    if (this.timer !== undefined || this.writing || this.nothingWaits()) return;
     const [after, every] = this.hurrying ? [0, HURRY_MS] : [WRITE_AFTER_MS, WRITE_EVERY_MS];
     const wait = Math.max(after, this.lastWrite + every - Date.now());
     this.timer = setTimeout(() => void this.flush(), wait);
+  }
+
+  private nothingWaits(): boolean {
+    return this.waiting.size === 0 && !this.visitors.waiting && [...this.most.values()].every(({ written }) => written);
   }
 
   private async write(): Promise<void> {
@@ -111,25 +169,50 @@ export class Stats {
     this.waiting = new Map();
     this.hurrying = false;
     this.lastWrite = Date.now();
+    let failed = () => {};
     try {
-      await soon(this.prepare());
-      if (counts.length === 0) return this.is("working");
-      // As many as the counts, and the row that says how many.
-      const foreseen = counts.length + 1;
+      await this.prepare();
+      const openDay = lastOpenDay();
+      if (this.addedUp !== openDay) {
+        const rows = await soon(this.database.write(addUpBefore(openDay)));
+        this.rows += rows;
+        this.unforeseen += rows;
+        this.addedUp = openDay;
+      }
+      const visits = this.visitors.take(openDay);
+      const most = [...this.most].filter(([, { written }]) => !written);
+      const isWritten = (written: boolean) => most.forEach(([, held]) => (held.written = written));
+      isWritten(true);
+      failed = () => (visits.failed(), isWritten(false));
+      const statements: Statement[] = [
+        ...counts.map((values): Statement => [ADD, ...values]),
+        ...most.map(([which, { day: on, count }]): Statement => [AT_LEAST, on, which, count]),
+        ...visits.statements,
+      ];
+      if (statements.length === 0) return this.is("working");
+      // As many as the statements, and the row that says how many.
+      const foreseen = statements.length + 1;
       if (this.rows + foreseen > MAX_STATS_ROWS_A_DAY) return this.is("full");
-      const own = [this.today, ...OWN_ROWS, foreseen + this.unforeseen] as const;
-      const written = await soon(this.database.write([...counts, own].map((values) => [ADD, ...values])));
+      const written = await soon(this.database.write([...statements, [ADD, this.today, ...OWN_ROWS, foreseen + this.unforeseen]]));
       this.rows += written;
       this.unforeseen = written - foreseen;
       this.is("working");
     } catch (error) {
-      // Not tried again: a batch that was only slow may be there, and would count twice.
-      this.is("failing", error);
+      // Counts are not tried again: a batch that was only slow may be there, and would count twice. The others are: written twice, a visitor is still one.
+      failed();
+      this.failed(error);
     }
   }
 
-  /** The tables, once, and how much was written today. */
-  private async prepare(): Promise<void> {
+  /** The tables, once, and each day its salt and how much was written. */
+  private prepare(): Promise<void> {
+    const today = day(Date.now());
+    if (today === this.today) return Promise.resolve();
+    this.preparing ??= soon(this.begin(today)).finally(() => (this.preparing = undefined));
+    return this.preparing;
+  }
+
+  private async begin(today: string): Promise<void> {
     if (!this.ready) {
       await this.database.write([["CREATE TABLE IF NOT EXISTS versions (version INTEGER PRIMARY KEY)"]]);
       const [latest] = await this.database.read("SELECT coalesce(max(version), 0) AS version FROM versions");
@@ -138,12 +221,18 @@ export class Stats {
       }
       this.ready = true;
     }
-    const today = day(Date.now());
-    if (today === this.today) return;
-    const [own] = await this.database.read("SELECT count FROM day_counts WHERE day = ? AND what = ? AND which = ?", today, ...OWN_ROWS);
-    this.rows = Number(own?.count ?? 0);
-    this.unforeseen = 0;
+    const added = await this.database.write([[KEEP_SALT, today, randomBytes(32).toString("base64url")]]);
+    // The one that is there: a server that ran before this one may have made it.
+    const [kept] = await this.database.read("SELECT salt, (SELECT count FROM day_counts WHERE day = ? AND what = ? AND which = ?) AS rows FROM salts WHERE day = ?", today, ...OWN_ROWS, today);
+    this.salt = String(kept!.salt);
+    this.rows = Number(kept!.rows ?? 0) + added;
+    this.unforeseen = added;
     this.today = today;
+  }
+
+  private failed(error: unknown): void {
+    this.askAgainAt = Date.now() + WRITE_EVERY_MS;
+    this.is("failing", error);
   }
 
   /** The log hears of a change only, not of every number that is lost. */

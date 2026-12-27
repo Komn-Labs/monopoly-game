@@ -48,7 +48,12 @@ function Privacy() {
           ["Your voice in the live chat", "To talk with the others who joined it. We don’t record or save it, and it doesn’t pass through our game server.", "Not kept."],
           ["Your internet address and browser type", "Needed to send you anything at all, and to keep the service safe and working.", "In our technical logs for up to 7 days, and scrambled in the server’s memory until it restarts, to stop abuse. We don’t save it with your game."],
           ["Your country", "Our host tells it from your internet address. The few people who run the game see it beside your name while the room is open. Other players don’t.", "In the server’s memory only, until the room closes."],
-          ["A count of the rooms", "How many rooms are opened each day, public and private, so that we know how much the game is used. It holds nothing about you.", "For good."],
+          [
+            "Your visit to the pages that play online",
+            "To count how many people come, and how the game is used: your country, whether you use a phone, a tablet or a computer, the website or an app, whether you opened the home page or an invite link, at what hour, and how far you came (a look, a room, a game). To count you once a day, we make a scrambled mark from your internet address and browser type. It is made in another way each day, so we can’t follow you from one day to the next.",
+            "The mark until the day is over and the next visitors have come, usually the next day. The totals for good: they hold nothing about you.",
+          ],
+          ["Counts of what happens", "How many rooms are opened each day, public and private, why some close without a game, why people couldn’t get into a room, how many reports there were for each reason, and the most people and rooms at once. They hold nothing about you.", "For good."],
           [
             "A report about a player",
             `The reason, the room’s code, both player names and the reported player’s last ${REPORT_MESSAGES} written messages, so that our team can judge it.`,
@@ -58,7 +63,7 @@ function Privacy() {
       />
       <p>
         A room closes when its last player leaves, or about 10 minutes after everyone has lost the connection. Our host can restore its storage to
-        an earlier moment for up to 30 days, so a deleted room can exist in such a copy until then. We don’t use it for anything but repairs.
+        an earlier moment for up to 30 days, so a deleted room can exist in such a copy until then; the marks of visitors for up to 7 days. We don’t use it for anything but repairs.
       </p>
 
       <h2>The microphone</h2>
@@ -108,7 +113,7 @@ function Privacy() {
       <h2>Why we may use it</h2>
       <p>
         Most of it is needed to give you the game you asked for. Logs, limits and reports are needed to keep players and the service safe, which is
-        our legitimate interest. The microphone is used only with your permission.
+        our legitimate interest, and so is counting visits, to know whether the game is used and works. The microphone is used only with your permission.
       </p>
 
       <h2>Your rights</h2>

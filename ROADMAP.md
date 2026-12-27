@@ -294,7 +294,7 @@ How we get from today's board demo to a finished online multiplayer game.
   has 12 steps since the owner's list of that day). Its
   data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **14.1** (admin
-  login and live games), **14.2** (the database) and **14.3** (countries) are built, of the 12. **Next: 14.4 (visits).**
+  login and live games), **14.2** (the database), **14.3** (countries) and **14.4** (visits) are built, of the 12. **Next: 14.5 (game records).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -2772,7 +2772,7 @@ puts it live.
   - Achieve: tests with made-up headers (one the visitor wrote, unknown, Tor,
     none); a test that no message to a browser holds a country; on the live
     site, the owner's own country shows.
-- [ ] **14.4 Visits** · M
+- [x] **14.4 Visits** · M
   - Build: visitors to the online pages are counted per day, by country,
     device (phone, tablet, computer), first page (home or invite link), website or
     app, and how far they came: opened the page, went into a room, played a game,
