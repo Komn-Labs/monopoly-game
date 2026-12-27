@@ -40,6 +40,7 @@ import { GuessLimit, RoomError, type RoomStore } from "./rooms.js";
 import { LONG, RateLimiter, measure, type Verdict } from "./limits.js";
 import type { Relay } from "./relay.js";
 import { SentReports, type SendReport } from "./reports.js";
+import type { Stats } from "./stats/stats.js";
 import { checkVoice } from "./voice.js";
 
 type Timer = ReturnType<typeof setTimeout>;
@@ -63,6 +64,8 @@ export interface ConnectionOptions {
    * the times (0 up to 1); tests pass their own. `false`: rooms don't fill.
    */
   botFill?: false | { first?: readonly [number, number]; gap?: readonly [number, number]; random?: () => number };
+  /** Counts how the game is used, for the admin page; none: nothing is counted. */
+  stats?: Stats;
   /** The relay for live chat; none: private rooms connect directly or not at all, and public rooms have no live chat. */
   relay?: Relay;
   /** Passes a player's report on to the people who run the game; none: players are told that reports can't be sent. */
@@ -379,6 +382,8 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     };
     /** The connection was lost: the seat waits for its player (`room:rejoin`). */
     const lost = () => {
+      // With nobody connected the server may stop within a minute or two.
+      if (hub.size === 0) options.stats?.hurry();
       stopWatching();
       const held = socket.data.seat;
       if (!held) return;
@@ -414,6 +419,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         addresses.mayOpen(socket.source);
         const { room, seat: created, token } = store.create(request.name, request.maxPlayers, request.visibility as never);
         addresses.opened(socket.source, room.code);
+        options.stats?.count("rooms", room.visibility);
         sitDown(room.code, created.id);
         scheduleFill(room.code);
         return { room, seatId: created.id, token };

@@ -67,9 +67,9 @@ browser (home, invite, room)        Worker (worker.ts)              game server 
    games; nothing in Phase 14 refuses, delays or changes a move. Rule 5 of
    CLAUDE.md stands.
 2. **A database problem never stops a game.** No move waits for D1: writes go
-   through a short queue, and if D1 is slow, full or down, the server logs one
-   warning and drops them. Without a database (`npm run dev`, tests) the server
-   plays as now, and the dashboard says "No database".
+   are collected in memory and made together, and if D1 is slow, full or down, the server
+   logs one warning and drops them. Without a database the server plays as now. The
+   foot of the page Live says how the database is.
 3. **Stats write at most 10,000 rows a day.** Past the free plan's daily rows
    the game server **can't start** until the next day (SPEC.md Part 2, D).
    Cloudflare's pages don't say whether D1's rows count towards that, so we act as
@@ -312,8 +312,8 @@ Once, by the owner; the README gets the details in the step that needs them.
 
 1. **14.1:** make the key and add it to the Worker as a **Secret**, `ADMIN_KEY`.
 2. **14.2:** make the database, kept in the EU:
-   `npx wrangler d1 create spinit-stats --jurisdiction eu`. This can't be changed
-   afterwards. Its id goes into `wrangler.jsonc` (it is no secret). **Before 14.2
+   the steps are in the README ("The stats database"). In the account the Worker is in, and with the
+   EU chosen: neither can be changed afterwards. Its id goes into `wrangler.jsonc` (it is no secret). **Before 14.2
    is merged**, as merging deploys.
 
 The server makes and updates the tables itself (numbered SQL, run in order when
@@ -359,6 +359,7 @@ the database is first used), so deploying stays as it is.
 | D1, free plan | Limit | For us |
 | --- | --- | --- |
 | Rows written | 100,000 a day | At most 10,000 (section 3). A visitor is 2 to 5 (written, each step further, then deleted), a game about 2, so there is room for at least 2,000 visitors a day |
+| Questions in one run of a program | 1,000; a batch is one | Cloudflare doesn't say whether these begin again within a server that runs for days. So the game server writes together, every 2 minutes at most (and 15 s after the last write when the last player leaves): 33 hours of play without a pause. Not measured live. **The history the dashboard reads is read by the Worker**, where each request is a run of its own, never by the game server |
 | Rows read | 5 million a day | The sums read a day's counts and the games, not visitors |
 | Size | 500 MB a database | Years of totals and games |
 | Restore history | 7 days | Section 6 |

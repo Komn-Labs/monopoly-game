@@ -15,9 +15,17 @@ export interface LiveAnswer {
   /** Pages connected: players, watchers, and people on the home page. */
   connections: number;
   maxRooms: number;
+  stats: StatsState;
   /** Games being played first, then finished ones, then rooms that wait; oldest first in each. */
   rooms: LiveRoom[];
 }
+
+/**
+ * How the stats database is: `none`: this server has none; `unknown`: not used
+ * since the server started; `failing`: numbers are being lost; `full`: the
+ * day's allowance is used up.
+ */
+export type StatsState = "none" | "unknown" | "working" | "failing" | "full";
 
 export interface LiveRoom {
   code: string;

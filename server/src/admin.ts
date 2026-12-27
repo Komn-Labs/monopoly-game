@@ -9,7 +9,7 @@
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import { totalValue, type Room } from "@game/shared";
-import type { AdminPath, LiveAnswer, LivePlayer, LiveRoom } from "./adminApi.js";
+import type { AdminPath, LiveAnswer, LivePlayer, LiveRoom, StatsState } from "./adminApi.js";
 import type { RoomStore } from "./rooms.js";
 
 /** The addresses that need the key (also in wrangler.jsonc, `run_worker_first`). */
@@ -39,10 +39,10 @@ function sameText(a: string, b: string): boolean {
 }
 
 /** Every open room as it is now. `connections`: how many pages are connected. */
-export function liveAnswer(store: RoomStore, connections: number): LiveAnswer {
+export function liveAnswer(store: RoomStore, connections: number, stats: StatsState): LiveAnswer {
   const rooms = store.all().map((room) => liveRoom(store, room));
   const order = ({ game }: LiveRoom) => (!game ? 2 : game.finished ? 1 : 0);
-  return { now: Date.now(), connections, maxRooms: store.maxRooms, rooms: rooms.sort((a, b) => order(a) - order(b)) };
+  return { now: Date.now(), connections, maxRooms: store.maxRooms, stats, rooms: rooms.sort((a, b) => order(a) - order(b)) };
 }
 
 function liveRoom(store: RoomStore, room: Room): LiveRoom {

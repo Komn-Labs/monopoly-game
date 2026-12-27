@@ -14,6 +14,7 @@ const LIVE: LiveAnswer = {
   now: NOW,
   connections: 9,
   maxRooms: 100,
+  stats: "working",
   rooms: [
     {
       code: "ABCD", visibility: "public", maxPlayers: 4, openedAt: NOW - 70 * MINUTE,
@@ -51,6 +52,13 @@ describe("Live", () => {
 
   it("says so when no room is open", () => {
     expect(text(renderToStaticMarkup(<LivePage live={{ ...LIVE, rooms: [] }} />))).toContain("No rooms are open right now");
+  });
+
+  it("says how the stats database is", () => {
+    const foot = (stats: LiveAnswer["stats"]) => /<p class="(admin__foot[^"]*)">([^<]*)</.exec(renderToStaticMarkup(<LivePage live={{ ...LIVE, stats }} />))!.slice(1);
+    expect(foot("working")).toEqual(["admin__foot", "Stats database: working."]);
+    expect(foot("none")[1]).toContain("nothing is counted");
+    for (const bad of ["failing", "full"] as const) expect(foot(bad)[0]).toContain("admin__problem");
   });
 
   it("says what each player is and does", () => {

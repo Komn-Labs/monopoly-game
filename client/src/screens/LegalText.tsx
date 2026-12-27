@@ -47,6 +47,7 @@ function Privacy() {
           ["Voice messages", "To play them to everyone in the room.", `The room’s latest ${VOICE_HISTORY}, in the server’s memory only, until the room closes or the server restarts.`],
           ["Your voice in the live chat", "To talk with the others who joined it. We don’t record or save it, and it doesn’t pass through our game server.", "Not kept."],
           ["Your internet address and browser type", "Needed to send you anything at all, and to keep the service safe and working.", "In our technical logs for up to 7 days, and scrambled in the server’s memory until it restarts, to stop abuse. We don’t save it with your game."],
+          ["A count of the rooms", "How many rooms are opened each day, public and private, so that we know how much the game is used. It holds nothing about you.", "For good."],
           [
             "A report about a player",
             `The reason, the room’s code, both player names and the reported player’s last ${REPORT_MESSAGES} written messages, so that our team can judge it.`,

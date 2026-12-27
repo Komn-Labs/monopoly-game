@@ -1,6 +1,6 @@
 /** The admin page's Live: how many are here now, and every open room with its players. */
 import type { ReactNode } from "react";
-import type { LiveAnswer, LivePlayer, LiveRoom } from "../../../server/src/adminApi.js";
+import type { LiveAnswer, LivePlayer, LiveRoom, StatsState } from "../../../server/src/adminApi.js";
 import { formatMoney } from "../game/format.js";
 import { Icon, type IconName } from "./Icon.js";
 
@@ -29,6 +29,15 @@ export function countsOf({ rooms }: LiveAnswer) {
   };
 }
 
+/** What the page says of the stats database; `bad`: numbers are being lost. */
+export const STATS_WORDS: Record<StatsState, { words: string; bad?: true }> = {
+  none: { words: "No stats database: nothing is counted." },
+  unknown: { words: "Stats database: asking it…" },
+  working: { words: "Stats database: working." },
+  failing: { words: "The stats database doesn’t work: numbers are being lost. Games are not touched.", bad: true },
+  full: { words: "The stats database had its allowance for today: nothing more is counted until 00:00 UTC. Games are not touched.", bad: true },
+};
+
 const many = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
 export function LivePage({ live }: { live: LiveAnswer }) {
@@ -51,6 +60,7 @@ export function LivePage({ live }: { live: LiveAnswer }) {
           ))}
         </div>
       )}
+      <p className={STATS_WORDS[live.stats].bad ? "admin__foot admin__problem" : "admin__foot"}>{STATS_WORDS[live.stats].words}</p>
     </>
   );
 }
