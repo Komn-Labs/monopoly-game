@@ -7,6 +7,7 @@ import { ThemePicker } from "./ThemePicker.js";
 import { ColorPicker, pieceName } from "./ColorPicker.js";
 import type { LocalGameSetup } from "../game/useLocalGame.js";
 import { playerPicture } from "./lobbyArt.js";
+import { pictures, picturesOf } from "../loading/pictures.js";
 import { useSheets } from "../loading/sheets.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
 import { HOME, followLink } from "../route.js";
@@ -24,6 +25,13 @@ interface SetupScreenProps {
 export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
   const [rows, setRows] = useState(() => initialRows(setup.lastPlayers));
   const [error, setError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  // Someone who left the page while the pictures came doesn't want the game any more.
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
   const phone = useRoomySetup();
   // These players' pieces walk as soon as the game starts, if their pictures are here by then.
   useSheets(LOOKS[theme], rows.map((row) => row.color));
@@ -47,13 +55,24 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
       setError("A game needs at least one person to play it");
       return;
     }
-    try {
-      setup.startGame(toNewPlayers(rows), theme);
-    } catch (thrown) {
-      // The engine's setup messages are written to be shown as they are.
-      if (thrown instanceof GameSetupError) setError(thrown.message);
-      else throw thrown;
-    }
+    const begin = () => {
+      try {
+        setup.startGame(toNewPlayers(rows), theme);
+      } catch (thrown) {
+        // The engine's setup messages are written to be shown as they are.
+        if (thrown instanceof GameSetupError) setError(thrown.message);
+        else throw thrown;
+      }
+    };
+    // These pieces' pictures are usually here by now (`useSheets`). If not, the game waits for them, not the board without them.
+    const coming = pictures(picturesOf(LOOKS[theme], rows.map((row) => row.color)));
+    if (!coming) return begin();
+    setStarting(true);
+    void coming.then(() => {
+      if (!here.current) return;
+      setStarting(false);
+      begin();
+    });
   };
 
   // On a phone the page is a screen of its own, not a form squeezed into the board's middle.
@@ -159,8 +178,8 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
           </p>
         )}
 
-        <button type="submit" className="roll-button setup__start">
-          Start game
+        <button type="submit" className="roll-button setup__start" disabled={starting}>
+          {starting ? "Setting out the board…" : "Start game"}
         </button>
         {/* Opened inside the page, so it works with no internet too: the home page then says "You're offline". */}
         <a className="link-button setup__online" href={HOME} onClick={(event) => followLink(event, HOME)}>

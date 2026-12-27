@@ -103,6 +103,8 @@ export function findChrome(): string {
   return found;
 }
 
+const ANSWER_MS = 60_000;
+
 /** A small DevTools-protocol client (Node's own WebSocket; no extra packages). */
 export class Devtools {
   private nextId = 1;
@@ -133,7 +135,15 @@ export class Devtools {
   send(method: string, params: object = {}): Promise<any> {
     const id = this.nextId++;
     return new Promise((done, fail) => {
-      this.waiting.set(id, (message) => (message.error ? fail(new Error(`${method}: ${message.error.message}`)) : done(message.result)));
+      // A tab that died (the computer ran out of memory, say) never answers: said, not waited for without end.
+      const limit = setTimeout(() => fail(new Error(`${method}: Chrome didn't answer for ${ANSWER_MS / 1000} s`)), ANSWER_MS);
+      limit.unref();
+      this.waiting.set(id, (message) => {
+        clearTimeout(limit);
+        this.waiting.delete(id);
+        if (message.error) fail(new Error(`${method}: ${message.error.message}`));
+        else done(message.result);
+      });
       this.socket.send(JSON.stringify({ id, method, params }));
     });
   }
