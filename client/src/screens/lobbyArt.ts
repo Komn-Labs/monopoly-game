@@ -6,16 +6,23 @@ import type { TokenName } from "../board/PlayerToken.js";
 import chipUrl from "../assets/lobby/chip.webp";
 import dieUrl from "../assets/lobby/die.webp";
 import nightEyesUrl from "../assets/lobby/night-eyes.webp";
+import nightEyesPhoneUrl from "../assets/lobby/night-eyes-phone.webp";
 import nightLightsUrl from "../assets/lobby/night-lights.webp";
+import nightLightsPhoneUrl from "../assets/lobby/night-lights-phone.webp";
 import nightStreetUrl from "../assets/lobby/night-street.webp";
+import nightStreetPhoneUrl from "../assets/lobby/night-street-phone.webp";
 
 const PLAYERS = import.meta.glob<string>("../assets/lobby/player-*.webp", { eager: true, query: "?url", import: "default" });
 const STANDS = import.meta.glob<string>("../assets/lobby/stand-*.webp", { eager: true, query: "?url", import: "default" });
 
-/** The home and invite pages' street at night, and two see-through layers over it: the windows that flicker and the pieces' red eyes. */
-export const NIGHT_STREET = nightStreetUrl;
-export const NIGHT_LIGHTS = nightLightsUrl;
-export const NIGHT_EYES = nightEyesUrl;
+/**
+ * The home and invite pages' street at night, and two see-through layers over it: the windows that flicker and the
+ * pieces' red eyes. `phone`: the middle of each, as high, three quarters as wide as high: all that a page as narrow as a
+ * phone shows of it (13.7). All three change together, or the layers wouldn't lie on the street.
+ */
+export const NIGHT_STREET = { wide: nightStreetUrl, phone: nightStreetPhoneUrl };
+export const NIGHT_LIGHTS = { wide: nightLightsUrl, phone: nightLightsPhoneUrl };
+export const NIGHT_EYES = { wide: nightEyesUrl, phone: nightEyesPhoneUrl };
 
 /** A betting chip and a die, falling past the street. */
 export const CHIP_PICTURE = chipUrl;
