@@ -290,7 +290,8 @@ How we get from today's board demo to a finished online multiplayer game.
 - 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
   private page at `/admin` (secret key) shows the games being played now,
   visitors per day, their countries and game stats, kept in Cloudflare's own
-  free database (D1; the plan was rewritten for Cloudflare on 27 December). Its
+  free database (D1; the plan was rewritten for Cloudflare on 27 December, and
+  has 12 steps since the owner's list of that day). Its
   data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **Next: 14.1 (admin login and live games).**
 
@@ -2716,7 +2717,7 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
 games are being played right now, and how games go. A private page at
 `/admin`, protected by a secret key. Decided 22 December 2026, and brought up to
 date for Cloudflare on 27 December; the plan, the data kept and the privacy
-rules are in [docs/ADMIN.md](docs/ADMIN.md).
+rules are in [docs/ADMIN.md](docs/ADMIN.md), with the design the owner approved.
 
 Rules for every step: stats never change a game (the server only reads rooms
 and followed games); a database problem never stops a game; the dashboard's data
@@ -2736,9 +2737,9 @@ puts it live.
     key with `timingSafeEqual` before anything reaches the game server, and
     passes `GET /admin/api/live` on to it; `server/src/admin.ts` makes the
     answer from `RoomStore` and `followed()`. When a game began is saved with its
-    room. `client/src/admin/` loaded with `React.lazy`; `route.ts` gains
-    `{ page: "admin" }`; key kept in `sessionStorage`. Model city's night
-    colours (`screens/lobby.css`), works on a phone. The policy says that the
+    room, as is when it was opened. `client/src/admin/` loaded with `React.lazy`; `route.ts` gains
+    `{ page: "admin" }`; key kept in `sessionStorage`. The look of the
+    design (docs/ADMIN.md, section 7), dark and light, on a phone too; the menu lists only the pages that are built. The policy says that the
     people who run the game can see the open rooms.
   - Achieve: server tests (no key set, too short, missing, wrong, right; the
     live summary of a room with a game in it, also after a restart);
@@ -2768,56 +2769,105 @@ puts it live.
     site, the owner's own country shows.
 - [ ] **14.4 Visits** · M
   - Build: visitors to the online pages are counted per day, by country,
-    device (phone, tablet, computer) and first page (home or invite link).
-    Games on one screen open no connection and are not counted.
+    device (phone, tablet, computer), first page (home or invite link), website or
+    app, and how far they came: opened the page, went into a room, played a game,
+    played one to the end, played another. Rooms opened, rooms closed without a game and why, people
+    refused at the door and why, reports by reason, and the most people and
+    rooms at once are counted too. Games on one screen open no connection and are not counted.
   - How: `/socket` gains `device` and `page` beside `version`. A visitor is a hash
     of address, browser and a salt made anew each day: nothing is kept in the
     browser, and new and returning visitors are not told apart. When a day is over
-    it is added up, and its hashes and salt are deleted (docs/ADMIN.md, section 6).
-    `GET /admin/api/visits?days=`.
-  - Achieve: server tests for one row per visitor per day, a restart during the
+    it is added up, each thing on its own, and its hashes and salt are deleted
+    (docs/ADMIN.md, section 6). `GET /admin/api/visits?days=`.
+  - Achieve: server tests for one row per visitor per day, each step, a restart during the
     day, the adding up and deleting, bad or missing values, too many visits from
     one address; no address anywhere in the database.
 - [ ] **14.5 Game records** · M
   - Build: every online game is recorded when it starts and when it ends:
-    people and bots, their countries, public or private, rounds, length,
-    how it ended, removals by reason, house rules. No names.
-  - How: in `connections.ts` after `start` and after each followed move
-    (`removePlayer` reasons, the winner). A game brought back after a restart
-    keeps its record; one with no end after a day, and no room, is closed as
-    `lost`. `GET /admin/api/games?days=` and `/admin/api/countries?days=`.
+    people and bots, their countries, public or private, rounds, length, wait before the
+    start, how it ended, whether a bot won, the winner's place and best colour set, removals by
+    reason and round, houses, auctions, jail and trades, the numbers of each tile, the dice, money by
+    round, characters, the game version, whether players talked, house
+    rules. No names, and nothing anyone said.
+  - How: in `connections.ts` after `start` and when the game ends. What happened is
+    counted then, by playing the game's moves again in parts (docs/ADMIN.md, section 6). A game
+    brought back after a restart keeps its record; one with no end after a day, and no room,
+    is closed as `lost`. `GET /admin/api/games?days=` and `/admin/api/countries?days=`.
   - Achieve: server tests: a game to a winner, everyone leaving, each
-    removal reason, a restart in the middle; the record of a full online test
-    game matches what happened.
-- [ ] **14.6 Dashboard: visitors and countries** · M
-  - Build: the **Visitors** section (visitors per day, devices, first pages)
-    and the **Countries** section (a world map shaded by daily visits and a
-    table of visits, players and games per country), with
-    a period picker (today, 7, 30, 90 days, a year).
+    removal reason, a restart in the middle; the counts equal the events the engine gave
+    during play; the record of a full online test game matches what happened; other rooms'
+    moves go on while a long game is counted.
+- [ ] **14.6 Dashboard: overview, visitors and countries** · M
+  - Build: the pages **Overview**, **Visitors** and **Countries** of the design, with a period
+    picker (today, 7, 30, 90 days, a year) and the change since the period before. The overview
+    begins with **Needs attention**.
   - How: plain SVG charts in `client/src/admin/`, no chart library; the map
     from Natural Earth's public-domain 110 m outlines, simplified, in the
     admin chunk only; country names from `Intl.DisplayNames`. The page says what
     the numbers leave out (docs/ADMIN.md, sections 2 and 6).
-  - Achieve: screen tests for the sums, empty days and unknown countries;
-    checked in a browser with filled test data; the admin chunk stays under
-    an agreed size.
-- [ ] **14.7 Dashboard: game stats** · S
-  - Build: the **Games** section: games started and finished per day,
-    average length and rounds, players per game, how games end, removals by
-    reason, and which house rules rooms use.
-  - Achieve: screen tests for the sums; checked in a browser with test data.
-- [ ] **14.8 Live check** · S
-  - Build: `check:browser --admin` plays a game and opens `/admin` in a second
+  - Achieve: screen tests for the sums, empty days, a first period with nothing before it, and
+    unknown countries; checked in a browser with filled test data, on a phone too; the admin chunk
+    stays under an agreed size.
+- [ ] **14.7 Dashboard: games and fair play** · M
+  - Build: the pages **Games** (with the busy hours, when players leave and what happens in a
+    game, why rooms don't start, characters, the latest games) and **Fair play** (bots, going first, colour sets, what a house rule does to the
+    length), both narrowed by room, table and bots, and **What stands out** on the overview.
+  - How: a win is compared with a fair share; groups with too few games are left out and the page
+    says so. What stands out comes from fixed rules, each with the fewest games it needs.
+  - Achieve: screen tests for the sums, the fair shares (games of different sizes), too few
+    games and each finding; checked in a browser with test data.
+- [ ] **14.8 Server page and live check** · M
+  - Build: the page **Server** (most people and rooms at once, lost connections and how soon players
+    were back, how fast the server answers, problems, before and after each version, reports by
+    reason, today's limits). `check:browser --admin` plays a game and opens `/admin` in a second
     tab, which must list it with the right players and money; `check:pr` and CI
     run it. The privacy policy is read once more against what is really kept.
-  - Achieve: the browser check fails when the live table shows the wrong
+  - Achieve: the limits on the page equal the server's own (`MAX_ROOMS`, `MAX_ROWS_A_DAY`); the
+    browser check fails when the live table shows the wrong
     money on purpose; on the live site the owner opens the dashboard,
     sees a real game and real countries, and signs it off.
 
+- [ ] **14.9 One game, opened up** · M
+  - Build: **Open** on a live game shows its board (owners, houses, pieces), whose turn it is, what the
+    game waits for and since when, the auction or trade that is on, and what happened last.
+  - How: `GET /admin/api/live/<code>` from the game the server follows; the last events are kept in
+    memory beside it, not saved. The page words them with `describeEvent`, as the game's log does.
+    Nothing on the page can change a game. The policy says that the people who run the game can see
+    a live game's board and moves.
+  - Achieve: server tests (an auction, a trade, a removed player, a room that closes meanwhile);
+    `check:browser --admin` opens the game it plays and finds the same owners and money.
+- [ ] **14.10 Board page** · M
+  - Build: the page **Board**: the 40 tiles coloured by the measure picked, each tile's numbers, the
+    table of tiles, the dice, money by round, for any or one number of players.
+  - How: sums of the `tiles` of 14.5's records. The tiles stand as in the game (`tilePlacement`).
+  - Achieve: tests that the sums of a finished test game equal its events (landings, rent, purchases);
+    too few games says so; checked in a browser, on a phone too.
+- [ ] **14.11 Links for posts** · M
+  - Build: the page **Links**: the owner makes a link for each post in a group (`/?ref=fb-a-01`)
+    and sees by group and by post how many came, played, and played to the end.
+  - How: the home page sends the code with its connection. Only codes the owner made are counted.
+    `POST` and `DELETE /admin/api/links`, the only things the dashboard can change. The policy says
+    that we count which post a visitor came from.
+  - Achieve: server tests (an unknown code, a second link the same day, too long a code, a removed
+    link); a visit through a link shows on the page.
+- [ ] **14.12 Coming back** · M
+  - Build: players are asked once, before their first online game, whether we may count them when they
+    come back. The page **Coming back** shows new and returning players, how many play again on day 1, 7
+    and 30, by week and by link, and what share said yes.
+  - How: docs/ADMIN.md, section 6 (`players`, and the question's words). A yes keeps a random number in
+    the browser; the server stores only its hash, joined to nothing else. No is as good for playing.
+    The privacy policy gets the choice too: off deletes the number and the row. After 13 months both are
+    deleted. The apps ask as the website does. The policy, SPEC.md C5 and Google Play's data form change with it.
+  - Achieve: tests that nothing is stored or sent before a yes or after a no; day 1, 7 and 30 on the
+    right days, also around midnight UTC; turning it off removes the row; the two buttons fit on a phone;
+    the online and phone checks answer the question. Someone with legal knowledge has read it, or the owner
+    decides to go on without.
+
 **Phase done when:**
 - [ ] The owner opens `/admin` on the live site and sees the games being
-  played now, visitors per day, their countries and game stats, kept across
-  server restarts.
+  played now, visitors per day, their countries, how games go and whether they are
+  fair, kept across server restarts.
+- [ ] The owner sees which posts bring players, how many of those who agreed come back, and which tiles earn too much or too little.
 - [ ] The dashboard's data holds no internet address, and games play the
   same with the database down.
 
