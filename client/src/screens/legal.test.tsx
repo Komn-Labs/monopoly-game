@@ -28,6 +28,10 @@ describe("the pages to read", () => {
     expect(page("privacy")).toMatch(/can see the rooms that are open now, also private ones/);
   });
 
+  it("the policy says what is counted", () => {
+    expect(page("privacy")).toMatch(/How many rooms are opened each day/);
+  });
+
   it("the terms name the report for a child in danger as the chat does", () => {
     expect(page("terms")).toContain(REPORT_REASONS.child);
     expect(page("terms")).toMatch(/sexual abuse or exploitation of children/);

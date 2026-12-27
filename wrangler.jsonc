@@ -25,6 +25,8 @@
   },
   // The free plan has only the SQLite kind (the open rooms are saved in it).
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameServerObject"] }],
+  // The admin page's numbers (docs/ADMIN.md), kept in the EU. The owner made it by hand (README.md): its id is no secret.
+  "d1_databases": [{ "binding": "STATS", "database_name": "spinit-stats", "jurisdiction": "eu" }],
   "observability": { "enabled": true },
   // Without these secrets a deploy fails, and the version before stays live: a server with no key
   // doesn't start (server/src/signing.ts). The others the Worker can do without (worker.ts, `Env`).

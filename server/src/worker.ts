@@ -8,7 +8,7 @@
  * live connections, to one Durable Object: a single small server that holds
  * every room in memory, as a Node server would.
  */
-import type { DurableObjectNamespace, DurableObjectState, Fetcher, SqlStorage, WebSocket, WebSocketPair as WebSocketPairType } from "@cloudflare/workers-types";
+import type { D1Database, DurableObjectNamespace, DurableObjectState, Fetcher, SqlStorage, WebSocket, WebSocketPair as WebSocketPairType } from "@cloudflare/workers-types";
 import { DEV_VERSION, SOCKET_PATH } from "@game/shared";
 import { ADMIN_API, adminKeyProblem, adminRefusal, liveAnswer } from "./admin.js";
 import { handleConnections } from "./connections.js";
@@ -18,6 +18,7 @@ import { discordReports } from "./reports.js";
 import { RoomStore } from "./rooms.js";
 import { SavedRooms, type Storage } from "./saving.js";
 import { keyProblem, signerFor } from "./signing.js";
+import { Stats, type StatsDatabase } from "./stats/stats.js";
 
 declare const WebSocketPair: typeof WebSocketPairType;
 
@@ -29,6 +30,8 @@ interface Env {
   MOVE_KEY?: string;
   /** Opens the admin page (admin.ts, docs/ADMIN.md): a secret. Without it there is no admin page, and the game runs as always. */
   ADMIN_KEY?: string;
+  /** The database for the admin page's numbers (stats/stats.ts), D1. Without it nothing is counted. */
+  STATS?: D1Database;
   /** The relay for live chat (relay.ts), a TURN key of Cloudflare Realtime: its ID, and its secret. Without them live chat works only in private rooms, for browsers that can connect directly. */
   TURN_KEY_ID?: string;
   TURN_KEY_SECRET?: string;
@@ -131,6 +134,17 @@ function sqlStorage(sql: SqlStorage): Storage {
   };
 }
 
+/** Cloudflare's D1. A batch is one transaction. */
+function statsDatabase(d1: D1Database): StatsDatabase {
+  return {
+    async write(statements) {
+      const results = await d1.batch(statements.map(([sql, ...values]) => d1.prepare(sql).bind(...values)));
+      return results.reduce((rows, { meta }) => rows + meta.rows_written, 0);
+    },
+    read: async (sql, ...values) => (await d1.prepare(sql).bind(...values).all<Record<string, string | number | null>>()).results,
+  };
+}
+
 /**
  * The game server. Its memory lasts while anyone is connected (the heartbeat
  * keeps it awake) and is gone after a deployment or a quiet spell: the rooms
@@ -139,6 +153,7 @@ function sqlStorage(sql: SqlStorage): Storage {
 export class GameServerObject {
   private readonly hub = new Hub();
   private readonly store: RoomStore;
+  private readonly stats: Stats | undefined;
 
   constructor(state: DurableObjectState, env: Env) {
     const signer = signerFor(env.MOVE_KEY, version);
@@ -147,12 +162,13 @@ export class GameServerObject {
     const sendReport = env.REPORT_WEBHOOK_URL ? discordReports(env.REPORT_WEBHOOK_URL) : undefined;
     if (!sendReport) console.warn("REPORT_WEBHOOK_URL is not set: players' reports can't be sent. Set it in production.");
     this.store = new RoomStore({ signer, saved: new SavedRooms(sqlStorage(state.storage.sql)) });
-    handleConnections(this.hub, this.store, { version, relay, sendReport });
+    this.stats = env.STATS && new Stats(statsDatabase(env.STATS));
+    handleConnections(this.hub, this.store, { version, relay, sendReport, stats: this.stats });
   }
 
   async fetch(request: Request): Promise<Response> {
     // Only the Worker can ask this, and it has checked the key.
-    if (new URL(request.url).pathname.startsWith(ADMIN_API)) return Response.json(liveAnswer(this.store, this.hub.size));
+    if (new URL(request.url).pathname.startsWith(ADMIN_API)) return Response.json(liveAnswer(this.store, this.hub.size, this.stats?.check() ?? "none"));
     const [page, line] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     // Not `acceptWebSocket`: that lets the object sleep between messages, which would clear its rooms.
     line.accept();

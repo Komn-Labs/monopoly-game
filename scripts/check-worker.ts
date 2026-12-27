@@ -8,13 +8,14 @@
  * page and which the server, the game version in both, old pages and other
  * websites refused, the admin page only with its key, a voice message whole at the other end, a report passed on, and rooms and a
  * game still there after the server restarts, or brought back by a browser when
- * they weren't saved.
+ * they weren't saved, and the stats database (D1) on this computer.
  * Exits with 1 if anything is wrong.
  */
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { Connection } from "../client/src/connection.js";
 import { WRONG_CODES } from "../server/src/addresses.js";
 import type { LiveAnswer } from "../server/src/adminApi.js";
@@ -61,6 +62,20 @@ const ADMIN_KEY = "only-for-the-checks-on-this-computer-admin";
 /** Asks for the open rooms as the admin page does. */
 const askLive = (key?: string, method = "GET"): Promise<Response> =>
   fetch(`${site}/admin/api/live`, { method, headers: { ...AS_A_BROWSER, ...(key === undefined ? {} : { Authorization: `Bearer ${key}` }) } });
+
+/** Everything in the stats database, as Cloudflare's runtime keeps it on this computer: a table's rows by its name. */
+function statsInside(): Record<string, unknown[]> {
+  const folder = join(scratch, "state", "v3", "d1", "miniflare-D1DatabaseObject");
+  const file = existsSync(folder) && readdirSync(folder).find((name) => name.endsWith(".sqlite") && name !== "metadata.sqlite");
+  if (!file) return {};
+  const database = new DatabaseSync(join(folder, file), { readOnly: true });
+  try {
+    const tables = database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf%' ESCAPE '\\'").all();
+    return Object.fromEntries(tables.map(({ name }) => [String(name), database.prepare(`SELECT * FROM "${String(name)}"`).all().map((row) => ({ ...row }))]));
+  } finally {
+    database.close();
+  }
+}
 
 /** The reply, if the request was accepted. */
 function accepted<T extends { ok: boolean }>(reply: T): Extract<T, { ok: true }> {
@@ -224,8 +239,18 @@ async function main(): Promise<void> {
   const back = await ana.emitWithAck("room:restore", { ...backup, seatId: created.seatId, token: created.token });
   check("and the other player is back in it", back.ok && back.room.away.length === 0, back);
 
-  console.log("Starting it without its key…");
+  accepted(await cy.emitWithAck("room:create", { name: "Cy", maxPlayers: 4, visibility: "public" }));
+  await waitFor("the stats database to be tried", async () => ((await (await askLive(ADMIN_KEY)).json()) as LiveAnswer).stats !== "unknown");
+  const { stats } = (await (await askLive(ADMIN_KEY)).json()) as LiveAnswer;
+  check("the stats database works", stats === "working", stats);
   for (const connection of connections) connection.disconnect();
+  const opened = () => (statsInside().day_counts ?? []).filter((row) => (row as { what: string }).what === "rooms");
+  await waitFor("the room to be counted once everybody has left", async () => opened().length > 0, 25_000).catch((error: Error) => problems.push(error.message));
+  const inside = statsInside();
+  check("the room is counted by its kind", JSON.stringify(opened()) === JSON.stringify([{ day: new Date().toISOString().slice(0, 10), what: "rooms", which: "public", count: 1 }]), inside);
+  check("and nothing about players is in the database: no name, code or address", !/Ana|Ben|"Cy|127\.0\.0\.1|::1/.test(JSON.stringify(inside)) && !JSON.stringify(inside).includes(code), inside);
+
+  console.log("Starting it without its key…");
   stop(game);
   game = await startGame(root, scratch, PORT, { ...vars, MOVE_KEY: "", ADMIN_KEY: "too-short" });
   const keyless = await fetch(`${site}/health`);

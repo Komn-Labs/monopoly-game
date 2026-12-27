@@ -294,7 +294,7 @@ How we get from today's board demo to a finished online multiplayer game.
   has 12 steps since the owner's list of that day). Its
   data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **14.1** (admin
-  login and live games) is built, the first of the 12. **Next: 14.2 (the database).**
+  login and live games) and **14.2** (the database) are built, the first two of the 12. **Next: 14.3 (countries).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -2748,7 +2748,7 @@ puts it live.
     contain the admin page (build output); checked in a browser with a two-tab game.
   - Built 27 December 2026. The table is a card for each room, as in the design. `check:online` opens
     the page beside its real game and compares the money; `check:worker` tries the key.
-- [ ] **14.2 The database** · M
+- [x] **14.2 The database** · M
   - Build: the server keeps stats in D1, Cloudflare's database, and plays
     exactly as now without one.
   - How: free plan, kept in the EU; the owner makes it before the merge
@@ -2761,6 +2761,8 @@ puts it live.
   - Achieve: store tests run the real SQL on Node's own SQLite, and
     `check:worker` on a local D1; a server test with a database that never
     answers still plays a whole game; README says how to make the database.
+  - Built 27 December 2026. It counts one thing already, the rooms opened each day (from 14.4), so that
+    it can be seen working live. The admin page says how the database is.
 - [ ] **14.3 Countries** · S
   - Build: the server knows each connection's country, and the live table
     shows a flag and country name for every player.
@@ -2774,7 +2776,7 @@ puts it live.
   - Build: visitors to the online pages are counted per day, by country,
     device (phone, tablet, computer), first page (home or invite link), website or
     app, and how far they came: opened the page, went into a room, played a game,
-    played one to the end, played another. Rooms opened, rooms closed without a game and why, people
+    played one to the end, played another. Rooms opened (built in 14.2), rooms closed without a game and why, people
     refused at the door and why, reports by reason, and the most people and
     rooms at once are counted too. Games on one screen open no connection and are not counted.
   - How: `/socket` gains `device` and `page` beside `version`. A visitor is a hash

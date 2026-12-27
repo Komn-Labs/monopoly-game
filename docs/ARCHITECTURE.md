@@ -547,6 +547,13 @@ it. The page is `client/src/admin/`, a file of its own that only `/admin` fetche
 and not while it is hidden. In development the key is `only-for-running-it-on-this-computer`
 (`server/package.json`).
 
+**Stats** (14.2). `Stats` (`server/src/stats/stats.ts`) counts how the game is used, for the admin page:
+`connections.ts` tells it that a room was opened, and it holds the counts in memory and writes them together,
+seldom, and soon after the last player leaves. Nothing waits for it. A write that fails or takes over 10 s is lost,
+never repeated (it might be there already, and count twice), and logged once. The tables are numbered SQL
+(`tables.ts`), run in order at first use: add one, never change one. The database is D1 when live
+(`worker.ts`), and Node's own SQLite in the tests (`testing/statsDatabase.ts`).
+
 A tab keeps its seat in `sessionStorage` (each tab is its own player), which a closed
 tab loses. So each seat is also kept in `localStorage` for 10 minutes
 (`client/src/game/seatKeeper.ts`, the longest the server keeps a room nobody is

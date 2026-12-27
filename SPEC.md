@@ -201,10 +201,9 @@ For the two developers and anyone who joins later. Written 8 December 2026.
 | Project | | npm workspaces, Node 24, GitHub, GitHub Actions |
 
 - The browser runs the rules and saves the game in its own storage
-  (`localStorage`). No database and no accounts. *Planned (Phase 14,
-  [docs/ADMIN.md](docs/ADMIN.md)):* a database (Cloudflare's D1, free) for the
-  owner's stats only: visits by country and game records without names. Still no
-  accounts, and games never depend on it.
+  (`localStorage`). No accounts. A database (Cloudflare's D1, free, since 14.2) holds the
+  owner's stats only ([docs/ADMIN.md](docs/ADMIN.md)): how many rooms are opened a day;
+  *planned:* visits by country and game records without names. Games never depend on it.
 - The server answers `/health` and a `ping`. One-screen play works without it.
 - Locally: `npm run dev` starts the page (port 5173) and server (port 3001).
 - Every change goes through a pull request; checks must pass before merging.
@@ -525,6 +524,7 @@ players can write to each other. Links stand at the foot of the home and invite 
   | The same, after the room closed | Up to 30 days in Cloudflare's own restore history of a Durable Object, which can't be turned off | Cloudflare's documentation |
   | The last 10 voice messages | In memory only | C |
   | Open rooms, seen by the people who run the game: codes, names, who is connected, money. No messages | Not kept: only shown while the room is open | The admin page, step 14.1 (`server/src/admin.ts`) |
+  | How many rooms were opened each day, public and private; nothing about who | For good, in the stats database (D1, in the EU) | Step 14.2 (`server/src/stats/`) |
   | The live chat | Never; a private room can connect browsers directly | C3 |
   | Internet address, scrambled, for the limits per address | In the game server's memory only, until it restarts at the latest: never saved, logged or sent (`server/src/addresses.ts`) | C2, D |
   | Internet address, browser type | Cloudflare's logs for the Worker, 7 days at most | `observability` in `wrangler.jsonc` |
@@ -592,6 +592,7 @@ could bring back a game with made-up moves. Only `npm run dev` runs without it.
 | Requests | 100,000 a day | Connections and messages to the server. Cloudflare counts 20 messages as one when billing; whether the free limit does isn't said |
 | Memory | 128 MB for the object | Shared by all rooms, so at most 100 are open (`MAX_ROOMS`), 20 of them opened from one internet address (`MAX_ROOMS_AN_ADDRESS`; after a restart a room counts for whoever is back first), and 16 MB of recordings kept (`MAX_KEPT_SOUND_BYTES`). A player whose copy of a game finds no space tries again for two minutes, and then still finds the seat on the home page. Reading a message can take a hundred times as long as refusing it and holds up every game, so one refused for its name, length or speed isn't read, and one address may send 6 million characters of longer messages (over 2,000) at once, then 200,000 a second (`LONG_TEXT`): about one message of the largest size every ten seconds. Many addresses together can still slow the server down. A room takes about 0.5 MB after 2,000 moves in Node; **not measured** on Cloudflare |
 | Rows written | 100,000 a day | **Past this the server can't start until the next day**, so saving stops at 80,000 (`MAX_ROWS_A_DAY`); games then go on without it. One room may use 5,000 of them (`MAX_ROWS_A_ROOM`), and what the players of one internet address do, in all rooms, 20,000 (`MAX_ROWS_AN_ADDRESS`; a wide IPv6 network twice that), so one player who writes all the time doesn't stop the saving for all. A restart starts these two counts again. What isn't saved is saved with the next change once there is room for it, and until then the browsers' copies bring a game back. A few addresses together can still use up the day. A move, a message or a change to a room is one row (measured), so about 80 games of 900 moves |
+| Stats database (D1) | 100,000 rows written a day; 1,000 questions in one run of a program, a batch counting as one | At most 10,000 rows a day (`MAX_STATS_ROWS_A_DAY`), written together every 2 minutes at most. Cloudflare doesn't say whether the 1,000 begin again in a server that runs for days; if not, they last 33 hours of play without a pause, then numbers are lost until the next restart, and the admin page says so (docs/ADMIN.md, section 12) |
 | Storage | 5 GB | All saved rooms are read into memory at every start, so at most 15 MB is saved, 2 MB a room (`MAX_SAVED`): rooms that don't fit in memory would stop every start. Full, it loads in Node with 100 MB |
 | Builds | 3,000 minutes a month | |
 

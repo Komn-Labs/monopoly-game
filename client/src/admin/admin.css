@@ -97,7 +97,7 @@
   background: var(--admin-page);
   font-size: 16px;
 }
-.admin__login .admin__problem {
+.admin .admin__problem {
   color: var(--admin-bad);
 }
 .admin .admin__button {
@@ -322,6 +322,10 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
+}
+.admin .admin__foot {
+  margin-top: 24px;
+  font-size: 13.5px;
 }
 .admin__room h2 {
   display: flex;
