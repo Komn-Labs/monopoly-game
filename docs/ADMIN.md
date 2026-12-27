@@ -18,10 +18,11 @@ private page for the owner, not part of the game.
 | --- | --- |
 | What does it show? | **Live games** (every room and game now), **visitors** (per day, phone or computer), **countries** (of visitors and of players) and **game stats** (games started and finished, length, players, leavers). |
 | How is history kept? | In **D1**, Cloudflare's own database, on the free plan (27 December; before that a free Postgres at Neon). The same account as the game, and apart from the storage the games are saved in. Player points (planned for after launch) can use it too. |
-| New and returning visitors? | **Not told apart** (27 December). That needs a key kept in the visitor's browser, which in the EU may need their consent. Visitors are counted per day without one (section 6). |
+| New and returning visitors? | **Not told apart** (27 December). That needs a key kept in the visitor's browser, which in the EU may need their consent. Visitors are counted per day without one (section 6). **Asked again** on 27 December, as the owner's list has returning players: step 14.12 waits for the answer. |
 | What is kept about a visitor's location? | **The country only.** The dashboard's data never holds an internet address. |
-| How does it look? | Like the [design](https://claude.ai/artifact/HoyCjQ4D1aRFhhNgrjFks6) the owner approved on 27 December (private to the owner; made after the Azia and AdminKit demos, with our own code, colours and letters). |
+| How does it look? | Like the [design](https://claude.ai/artifact/BKLnHTiHZtih6QSyWaoVQj) the owner chose on 27 December: slate and blue, light and dark (private to the owner; in the style of the AdminKit demo, with our own code and drawing). |
 | What else does it analyse? | Asked for on 27 December: the steps from a visit to a game, busy hours, when players leave, what happens in a game, whether bots and rules are fair, and how close the server is to its limits (section 7). |
+| And after the owner's list of contents? | The same day, from a list the owner sent: what needs attention, one game opened up, the board tile by tile, links for posts in groups, why rooms don't start, characters, and what goes wrong (section 7). What on the list we can't show, and why, is in section 13. |
 | How do we go about it? | **Plan first** (this document and Phase 14), then build it step by step, one pull request each. |
 
 ## 2. Where we start
@@ -123,14 +124,17 @@ are **not** stored: names and codes are in memory for the live page only.
 | `device` | `phone`, `tablet` or `computer`, as the page's layout decides it |
 | `page` | the first page of the day: home or invite link |
 | `via` | `website`, `android` or `iphone`: the apps' pages come from addresses of their own (`APP_ORIGINS` in `worker.ts`) |
-| `step` | how far they came that day: `opened` the page, `joined` a room, `played` a game, `finished` one |
+| `step` | how far they came that day: `opened` the page, `joined` a room, `played` a game, `finished` one, played `another` |
+| `link` | the code of the post's link they came by first that day (`?ref=`), or empty |
 
 **`day_counts`**: `day`, `what`, `which` and `count`: for example `country`, `LK`, 12. Once a
 day is over its visitors are added up into this table, **each thing on its own**, and its rows in
 `visits_today` and its salt are deleted. So it can't be read from it that the visitor from one
-country was the one on a tablet. The first visit of a new day does the adding up, or
+country was the one on a tablet. Two things are kept together with the step, as the dashboard compares them: the device, and the link. The first visit of a new day does the adding up, or
 the dashboard when it is opened. The same table counts, as they happen: rooms opened, reports by
-reason (never who or what), the most people and rooms at once, and the rows saved that day.
+reason (never who or what), rooms closed without a game and why, people refused at the door and
+why, how soon lost players were back, how fast the server answers (in five steps, from the `ping` it
+already sends), problems by kind, the most people and rooms at once, and the rows saved that day.
 
 **The visitor's mark** is a hash of the internet address, the browser's name
 (User-Agent) and a random **salt** made anew each day. The salt is kept in the
@@ -142,6 +146,10 @@ nobody can be followed from one day to the next. What this means for the numbers
   counts as two. The numbers are good for trends, not exact.
 - A period's total is **daily visitors added up**: someone who comes on seven
   days counts seven times. The dashboard calls it "daily visits", not "people".
+
+**`links`**: the owner's links for posts: `code`, `place` (Facebook, Reddit, …), `name` of the group,
+`post` number and `made_at`. **Only a code in this table is counted**; any other is treated as no
+code, so a stranger can't fill the database with made-up ones. At most 500 links.
 
 **`games`**: one row per online game, written when it starts and updated when
 it ends.
@@ -158,7 +166,11 @@ it ends.
 | `ending` | `winner`, `everyone-left`, or `lost` (no end a day after the start, and no such room open) |
 | `winner_bot`, `winner_seat`, `winner_set` | whether a bot won, the winner's place in the turn order, and the colour set that brought them the most rent |
 | `removals` | for each player removed: the reason (left, connection, idle, kicked) and the round |
-| `counts` | houses built, auctions, times in jail and trades agreed, as JSON |
+| `counts` | houses built, auctions, times in jail, trades offered and agreed, the round of the first full colour set and of the first player out, and the players' average money by round, as JSON |
+| `tiles` | for each of the 40 tiles: landings, chances to buy, bought, auctions, winning bids, rent and how often it was paid, buildings, mortgages, players knocked out and money spent on it; and how often each dice total came. JSON, about 1.2 KB (measured). In one row, as a row for each tile would be 40 a game |
+| `characters` | the characters the people played, in alphabetical order, not by seat |
+| `version` | the game version it was played on |
+| `back` | how many players lost the connection and came back in time |
 | `talk` | whether written messages, voice messages and the live chat were used: yes or no, never what was said |
 | `settings` | the room's house rules, as JSON |
 
@@ -176,12 +188,19 @@ there that long. We use it only for repairs, and the privacy policy says so.
 
 ## 7. The dashboard page
 
-`/admin`: a login, then a side menu with seven pages. On a phone the menu is at the bottom, with
-Countries, Fair play and Server under **More**. A dark and a light look, both in the game's own
-colours and letters. A period picker (today, 7 days, 30 days, 90 days, a year) for all but Live.
-The [design](https://claude.ai/artifact/HoyCjQ4D1aRFhhNgrjFks6) shows every page with sample numbers.
+`/admin`: a login, then a side menu with ten pages in groups (Now, Analysis, Growth, System). On a
+phone the menu is at the bottom: Overview, Live, Visitors, Games, and the rest under **More**. Slate
+and blue, light and dark. A period picker (today, 7 days, 30 days, 90 days, a year) for all but Live
+and Board. Today is compared with yesterday up to the same hour.
+The [design](https://claude.ai/artifact/BKLnHTiHZtih6QSyWaoVQj) shows every page. Its numbers are made up, except on
+Board: those are counted from 180 whole games our bots played on the real engine.
 
-1. **Overview**: games being played, daily visits, games started and average length, each with
+Every page says how many games or visits it rests on, and in whose time its hours are. A zero that was
+counted is `0`; a day before the counting began, or a day it stopped, is left empty and said so.
+
+1. **Overview**: first **what needs attention**, by fixed rules from the same numbers and the live
+   rooms (a room that waits long, a player away on their turn, a game that has stopped, new
+   reports, a limit past 80%), each with a button to it, or "The rest is fine". Then games being played, daily visits, games started and average length, each with
    its change since the period before; visits by country on a map; devices; visits and games over
    time. **What stands out** says the most useful findings in words (the busiest time, how many
    come by an invite link, where people stop), made by fixed rules from the same numbers.
@@ -191,26 +210,43 @@ The [design](https://claude.ai/artifact/HoyCjQ4D1aRFhhNgrjFks6) shows every page
    playing. For each room: code, public or private, waiting or playing,
    how long, round, and each player with colour, name, country, money,
    total value (`totalValue` in `shared/src/rules/winning.ts`, as on the results page) and
-   connected, away or removed, or a bot. A closed room disappears.
-3. **Visitors**: visits over time with the period before as a line, devices, first pages,
-   website or app, and the steps from a visit to a game.
+   connected, away or removed, or a bot. A closed room disappears. A waiting room says why it
+   hasn't started. **Open** shows one game: the board with owners, houses and pieces; whose turn it
+   is, what the game waits for and since when; the auction or trade that is on; and the last things
+   that happened, in the words of the game's log. It only looks: nothing there changes a game.
+3. **Visitors**: visits over time with the period before as a line, devices, where visits come from
+   (an invite link, one of the owner's posts, or the home page), website or app, and the steps from
+   a visit to a game: how many stop at each, and how far they come on each device.
 4. **Countries**: a world map shaded by daily visits, and a table (country, daily visits, share,
    change, players). The map is a simplified public-domain outline (Natural Earth, 110 m), only in
    the admin chunk. It leaves out very small countries (Singapore, Malta): the table has them.
 5. **Games**: games over time, average length and rounds, how games end, why and **when** players
    leave, players per game, house rules used, **the hours games start** (day of the week by hour,
-   in the owner's own time), how long games take, what happens in a game, how players talk, and
-   how many rooms become a game.
-6. **Fair play**, to balance the rules: do bots win too often, does going first help, which
+   in the owner's own time), how long games take, what happens in a game, how players talk, how many
+   rooms become a game, why the others don't, the wait before a game, who was refused at the door,
+   the characters people pick, and the latest games (no names). Games and Fair play can be narrowed
+   to public or private rooms, the number at the table, and with or without bots.
+6. **Board**: the 40 tiles coloured by one measure at a time (landings, rent, what a tile earns for
+   each $1 spent on it, how often it is bought, price at auction, buildings, mortgages, players knocked
+   out), the numbers of the tile pressed, all tiles in a table, the dice against what fair dice
+   give, players' money round by round, and when the first colour set and the first player out come.
+   For any number of players, or one: money moves faster at a big table.
+7. **Fair play**, to balance the rules: do bots win too often, does going first help, which
    colour sets the winners had, and what each house rule does to a game's length. A win is compared with
    a **fair share**: in a game of four, each has a quarter. Groups with too few games are left out, and
    the page says how many games it rests on, as small differences are chance.
-7. **Server**: the most people and rooms at once, how many lost their connection, reports by
-   reason, and how close today is to the limits (100 rooms, 80,000 saved rows, 10,000 for stats),
+8. **Links**: the owner makes a link for each post (`/?ref=fb-a-01`), and sees by group or by post how
+   many came, went into a room, played, and played to the end, and players for each post. Ordered
+   by players, not visits. Someone counts for the first link they came by that day. A link passed on
+   keeps its code. Previews made by Facebook and others hardly count: they don't open a connection.
+9. **Coming back** (only if the owner says yes, step 14.12): new and returning players, how many
+   play again on day 1, 7 and 30, by week and by link.
+10. **Server**: the most people and rooms at once, how many lost their connection and how soon they
+   were back, how fast the server answers, problems (a game stopped by an error, a page that crashed,
+   numbers or saves lost), the same numbers before and after each new version, reports by reason, and how close today is to the limits (100 rooms, 80,000 saved rows, 10,000 for stats),
    red from 80%.
 
-Not on it, as we don't collect it: new and returning visitors, time on a page, and what anyone did
-by name. Not possible either: one-screen games.
+What it can't show, and why: section 13.
 
 Charts are drawn as plain SVG in React (no chart library: the admin chunk
 stays small): one colour per meaning, the numbers of each chart in a table under it, colours checked
@@ -218,19 +254,22 @@ for colour-blind readers in both looks.
 
 ## 8. The admin API
 
-All `GET`, all need the key, all JSON.
+All need the key, all JSON. All `GET`, except making and removing a link.
 
 | Path | Answers | From |
 | --- | --- | --- |
 | `/admin/api/live` | connections, rooms, seats and a summary of each game | the game server's memory |
+| `/admin/api/live/<code>` | one game: its state, what it waits for and its last events | the game server's memory |
 | `/admin/api/visits?days=30` | per day: visitors, by device, first page, website or app, and step | D1 |
+| `/admin/api/board?players=4` | sums for each tile, the dice, money by round | D1 |
+| `/admin/api/links?days=30` | per link: visits by step. `POST` makes a link, `DELETE` removes one | D1 |
 | `/admin/api/countries?days=30` | per country: daily visits, players, games | D1 |
-| `/admin/api/games?days=30` | per day and hour: started, finished; totals for everything on Games and Fair play | D1 |
+| `/admin/api/games?days=30` | per day and hour: started, finished; totals for everything on Games and Fair play, narrowed by room, table and bots; the latest 10 games | D1 |
 | `/admin/api/server?days=30` | per day: most people and rooms at once, saved rows, reports by reason; today's limits | memory and D1 |
 
 Each history answer also holds the same number of days before, for the changes and the line.
-The history answers are sums made by SQL; no single visitor's or game's row
-leaves the server. `wrangler.jsonc` lists `/admin/api/*` in `run_worker_first`;
+The history answers are sums; no single visitor's row leaves the server. The latest games do, as
+they hold no names and no room codes. `wrangler.jsonc` lists `/admin/api/*` in `run_worker_first`;
 `/admin` itself is the page, like `/privacy`.
 
 ## 9. Setting it up
@@ -295,3 +334,19 @@ Sources: [D1 limits](https://developers.cloudflare.com/d1/platform/limits/),
 [data location](https://developers.cloudflare.com/d1/configuration/data-location/),
 [Cloudflare's headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/),
 [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+
+## 13. What the owner's list has that we can't show
+
+The list of 27 December covers a game with accounts and a shop. We have neither.
+
+| On the list | Why not | What we show instead |
+| --- | --- | --- |
+| Player profiles, registrations, a player's record, win rate and history | There are no accounts (SPEC.md Part 2): a name lasts as long as its room | The players of a live game, while it is played |
+| Returning players, day 1, 7 and 30, monthly players | Needs a key in the browser | Step 14.12, if the owner says yes. Until then: who played another game the same day |
+| Revenue, payments, wallets, rewards, events, announcements | There is no shop and nothing is sold | Nothing, until there is |
+| Handling reports, bans, appeals | Reports go to the team's Discord channel and are not kept here (SPEC.md Part 2, C4). A ban needs accounts | Reports by reason |
+| Several admins, roles, a history of what they did | One owner, one key, and the dashboard changes nothing but its own links | |
+| Replaying a finished game | Its moves are gone when the room closes | The game's record; the last events while it is live |
+| Comparing boards | There is one board | Ready for a second: a game's record gets the board's name when there is one |
+| Frame rate, loading time, processor, memory | The page would have to measure and send it, and Cloudflare shows its own part | How fast the server answers, crashes |
+| Cost of a campaign | We don't pay for any | Players for each post |
