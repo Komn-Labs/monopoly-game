@@ -156,13 +156,11 @@ export function wouldComplete(state: GameState, playerId: PlayerId, tileIndex: n
 /** "Ann gives Mudbrook and $30 and gets nothing". */
 export function draftSummary(state: GameState, fromId: PlayerId, draft: TradeDraft): string {
   const name = getPlayer(state, fromId)?.name ?? "You";
-  const tile = (index: number) => BOARD[index]?.name ?? `tile ${index}`;
-  return `${name} gives ${sideText(draft.give, tile)} and gets ${sideText(draft.get, tile)}`;
+  return `${name} gives ${sideText(draft.give, state)} and gets ${sideText(draft.get, state)}`;
 }
 
 /** "Ann offered Bob a trade: Mudbrook and $30 for North Station". */
 export function offerText(state: GameState, offer: TradeOffer): string {
   const name = (id: PlayerId) => getPlayer(state, id)?.name ?? "Someone";
-  const tile = (index: number) => BOARD[index]?.name ?? `tile ${index}`;
-  return `${name(offer.from)} offered ${name(offer.to)} a trade: ${sideText(offer.give, tile)} for ${sideText(offer.get, tile)}`;
+  return `${name(offer.from)} offered ${name(offer.to)} a trade: ${sideText(offer.give, state)} for ${sideText(offer.get, state)}`;
 }

@@ -2,7 +2,7 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BOARD, CARDS, DEFAULT_SETTINGS, HOTEL, PLAYER_COLORS, THEMES, createGame, isOwnable, tileNamed, type CardDeck, type OwnableTile, type ThemeId } from "@game/shared";
+import { BOARD, CARDS, DEFAULT_SETTINGS, HOTEL, PLAYER_COLORS, THEMES, WORDS, createGame, isOwnable, plainTileName, tileNamed, type CardDeck, type OwnableTile, type ThemeId } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { TOKENS } from "../board/PlayerToken.js";
 import { planTrip } from "../dog/trip.js";
@@ -44,12 +44,12 @@ describe("Model city's pieces", () => {
     // The first colour is the dog's, the second the cat's; the third has no legs.
     const seats = ["Ann", "Ben", "Cas"].map((name, i) => ({ id: name, name, color: PLAYER_COLORS[i]!.value }));
     const players = createGame({ players: seats }).players.map((p) => ({ ...p, position: 5 }));
-    const still = draw("city", <Board players={players} />);
+    const still = draw("city", <Board words={WORDS.city} players={players} />);
     expect(still.match(/piece--walker/g)).toHaveLength(2);
     expect(still).not.toMatch(/walker--|piece--travelling/);
     for (const [id, sheet] of [["Ann", "dog.webp"], ["Ben", "cat.webp"]] as const) {
       // Sent back along the bottom, it looks right. Only the one on its way walks, in its own pictures.
-      const going = draw("city", <Board players={players} travel={{ ...planTrip(5, -3)[1]!, playerId: id }} />);
+      const going = draw("city", <Board words={WORDS.city} players={players} travel={{ ...planTrip(5, -3)[1]!, playerId: id }} />);
       const walking = going.match(/<span class="piece piece--walker piece--travelling" data-motion="walk"[^>]*>/g);
       expect(walking).toHaveLength(1);
       expect(walking![0]).toContain(sheet);
@@ -62,7 +62,7 @@ describe("Model city's icons", () => {
     const names = (type: string) => new Set(BOARD.filter((t) => t.type === type).map(iconName));
     expect(names("property").size).toBe(22);
     expect(names("station").size).toBe(1);
-    for (const t of BOARD) expect(ICONS[iconName(t)], t.name).toBeTruthy();
+    for (const t of BOARD) expect(ICONS[iconName(t)], plainTileName(t.index)).toBeTruthy();
   });
 
   it("wear the same icon on a tile's card as on the tile", () => {
@@ -70,7 +70,7 @@ describe("Model city's icons", () => {
   });
 
   it("glow over the bay at dusk on every card, with one frame for each set", () => {
-    for (const t of BOARD) expect(draw("city", LOOKS.city!.cardArt(t)), t.name).toContain("card-art__landmark");
+    for (const t of BOARD) expect(draw("city", LOOKS.city!.cardArt(t)), plainTileName(t.index)).toContain("card-art__landmark");
     expect(new Set(BOARD.filter((t) => t.type === "property").map(cardFrame)).size).toBe(8);
   });
 });
@@ -83,7 +83,7 @@ describe("a game in each theme", () => {
     ],
   });
   const properties = { ...game.properties, 1: { owner: "a", buildings: 2, mortgaged: false }, 3: { owner: "a", buildings: HOTEL, mortgaged: false } };
-  const board = (theme: ThemeId) => draw(theme, <Board players={game.players} currentPlayerId="a" properties={properties} />);
+  const board = (theme: ThemeId) => draw(theme, <Board words={WORDS.city} players={game.players} currentPlayerId="a" properties={properties} />);
 
   it("Model city stands each player's figure over the board, not on the tiles", () => {
     const html = board("city");

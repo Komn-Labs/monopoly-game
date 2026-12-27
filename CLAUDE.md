@@ -78,7 +78,7 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
 - The privacy policy and terms (`client/src/screens/LegalText.tsx`) say what the game
   keeps and sends. A change to that changes them too (SPEC.md Part 2, C5).
 - **The admin page** (`/admin`, Phase 14, [docs/ADMIN.md](docs/ADMIN.md)): `client/src/admin/`, loaded only there, and
-  `server/src/admin.ts`, behind the secret `ADMIN_KEY`. It only looks: it never changes a room or a game.
+  `server/src/admin.ts`, behind the secret `ADMIN_KEY`. It only looks: it never changes a room or a game (only the owner's links for posts, `server/src/stats/links.ts`).
 - `shared/` has no build step: the other packages import its TypeScript source,
   and relative imports end in `.js`.
 
@@ -132,7 +132,7 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
 
 One command runs everything a pull request must pass and prints a table of
 what passed: project rules, typecheck, tests, build, the game check, 100 full
-games to a winner, the bot tournament, and the browser check on a computer, a tablet and a phone, with and without bots, and the online check (about 20 minutes; `--quick` is
+games to a winner, the bot tournament, and the browser check on a computer, a tablet and a phone, with and without bots, and of the admin page, and the online check (about 20 minutes; `--quick` is
 shorter and is for working, not for merging). CI runs the same checks as separate
 jobs ("Typecheck, test and build", "Project rules", "Full games to a winner",
 "Browser check", "Online check"); all of them must pass before a PR is merged (GitHub enforces
@@ -162,7 +162,7 @@ city theme; `--tablet` plays on a tablet, upright then sideways, opens a game's 
 part of the screen is cut off at any of them, then plays online on two phones (one makes a room, the other
 joins by the invite link; taps of 44 px, the keyboard, the share sheet: `scripts/check-phone-online.ts`); looks at the pages outside a game (messages, a crash and the policy too; not "a new version is out") and goes from the home page to the results (`scripts/check-phone-pages.ts`); opens every window from a game made for it and uses it (44 px taps, a trade, owing money, Back: `scripts/check-phone-windows.ts`); leaves one of the phones away for 20 s three ways (hidden, connection dead, frozen) and checks it comes back caught up and told (`scripts/check-phone-online.ts`); pinches, drags, double-taps and long-presses the board with real touch events (`scripts/check-phone-gestures.ts`); `--bots` plays one person against bots and also fails if a
 bot's turn shows buttons, a bot has no robot mark, or the bots don't carry on after a reload
-(combine it with `--phone`). It uses `CHROME_PATH`, any Chrome
+(combine it with `--phone`); `--admin` instead plays an online game and opens every page of the admin page beside it (`scripts/check-admin.ts`: a new page of its menu is looked at by itself). It uses `CHROME_PATH`, any Chrome
 on the path, or the cached Playwright one. When the browser check shows
 something, `--keep` leaves its screenshots in a scratch folder.
 
@@ -215,13 +215,12 @@ runs the same checks, so `--no-verify` doesn't get a change merged.
   "Generated with Claude Code" line in PR descriptions. CI rejects both.
 - **Changes to `main` go in only through a PR whose CI checks pass**
   (`.github/workflows/ci.yml`). No direct push and no force-push to `main`.
-  Since the move to Komn-Labs (22 December 2026) GitHub no longer enforces this:
-  the organisation is on the Free plan, which has no branch protection for
-  private repositories. Keep to it by hand until the plan is upgraded; then turn
-  the protection back on (the four CI jobs as required checks). Only merge
+  GitHub enforces it: `main` is protected, with the five CI jobs named above as
+  required checks, so keep their names. (On the Free plan this works only while the
+  repository is public.) CI doesn't test the same files twice: see the top of `ci.yml`. Only merge
   commits are allowed (squash and rebase are off), and merged branches are
   deleted automatically. Fill in the PR template.
-- The repository is private: `Komn-Labs/monopoly-game` (moved from
+- The repository is public: `Komn-Labs/monopoly-game` (moved from
   `RanaweeraYHGR/monopoly-game` on 22 December 2026; old links redirect).
   The git author is set for this repository only (GitHub noreply email).
 

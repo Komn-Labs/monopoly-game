@@ -143,7 +143,7 @@ describe("the police van is heard", () => {
 
 describe("sent to jail by a card", () => {
   it("the van comes once the card has been read", async () => {
-    const surprise = BOARD.findIndex((tile) => tile.name === "Surprise");
+    const surprise = tileNamed("Surprise");
     const byCard = (event: GameEvent) => event.type === "wentToJail" && event.reason === "card";
     const { at } = await play(rollWith(game("city"), surprise, byCard));
     expect(at("van").length).toBeGreaterThan(0);

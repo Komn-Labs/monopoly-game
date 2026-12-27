@@ -9,7 +9,7 @@
  *   - the invite button opens the phone's share sheet, with the room's link;
  *   - once playing, both screens fit without scrolling and show the same money, upright and turned sideways.
  */
-import { PLAY_STEP, sleep, waitFor, Devtools } from "./browserTools.js";
+import { answerCounted, PLAY_STEP, sleep, waitFor, Devtools } from "./browserTools.js";
 import { SIZES, SIZE_NAMES, auditSizes as auditPhone, resize, type SizeName } from "./phoneTools.js";
 
 export interface PhoneOnlineContext {
@@ -108,7 +108,7 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     const host = await openPhone("Phone host", "phone");
     // A new player, whatever another part of the check did in this browser before: the terms are asked. (Read as the page loads.)
     await host.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: `if (location.protocol.startsWith("http") && !sessionStorage.getItem("new")) { sessionStorage.setItem("new", "1"); localStorage.removeItem("boardgame.terms"); }`,
+      source: `if (location.protocol.startsWith("http") && !sessionStorage.getItem("new")) { sessionStorage.setItem("new", "1"); localStorage.removeItem("boardgame.terms"); localStorage.removeItem("boardgame.counted"); }`,
     });
     await host.send("Page.navigate", { url: `${site}/` });
     await waitFor("the home page on the host's phone", () => host.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`));
@@ -124,6 +124,27 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     await waitFor("the terms again", () => host.evaluate<boolean>(`!!document.querySelector(".terms")`));
     await host.evaluate(`document.querySelector(".terms__agree input").click()`);
     await waitFor("Accept and play", () => host.evaluate<boolean>(pressButton("Accept and play", ".terms")));
+    await waitFor("the question about counting", () => host.evaluate<boolean>(`!!document.querySelector(".terms--counted")`));
+    await auditSizes(host, "The question about counting", "phone");
+    // Both answers side by side, as large as each other, their words not cut off, and in sight without scrolling.
+    for (const size of SIZE_NAMES) {
+      await resize(host, size);
+      await sleep(200);
+      const fit = await host.evaluate<string | null>(`(() => {
+        const buttons = [...document.querySelectorAll(".terms--counted .terms__foot button")];
+        const [no, yes] = buttons.map((el) => el.getBoundingClientRect());
+        const whole = buttons.every((el) => {
+          const words = document.createRange();
+          words.selectNodeContents(el);
+          return words.getBoundingClientRect().right <= el.getBoundingClientRect().right - 4;
+        });
+        const same = Math.abs(no.width - yes.width) < 1 && Math.abs(no.height - yes.height) < 1 && Math.abs(no.top - yes.top) < 1;
+        return same && whole && no.top >= 0 && no.bottom <= document.documentElement.clientHeight + 0.5 ? null : JSON.stringify({ no, yes, whole, high: document.documentElement.clientHeight });
+      })()`);
+      if (fit) problem(`The question about counting, ${size}: its two answers aren't equal, cut off, or not in sight: ${fit}`);
+    }
+    await resize(host, "phone");
+    await answerCounted(host, true);
     await waitFor("the host's waiting room", () => host.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
     const code = (await host.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
     await sleep(800);

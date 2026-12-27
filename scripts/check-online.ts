@@ -40,7 +40,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { LINES } from "../shared/src/bots/chat.js";
-import { Devtools, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stop, stopAll, waitFor } from "./browserTools.js";
+import { Devtools, answerCounted, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { pretendVoice } from "./pretendVoice.js";
 
 const { values: options } = parseArgs({
@@ -62,7 +62,7 @@ const ADMIN_KEY = "only-for-the-checks-on-this-computer-admin";
 /** The lines a bot can say, as patterns (a slot matches anything). */
 const BOT_LINES = Object.values(LINES)
   .flat()
-  .map((line) => new RegExp(`^${line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\\\{(name|tile|amount)\\\}/g, ".+")}$`));
+  .map((line) => new RegExp(`^${line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\\\{(name|tile|amount|jail|the jail)\\\}/g, ".+")}$`));
 const ARE_YOU_A_BOT = "yep, I'm a bot 🤖";
 /** The most often bots may speak: one line per room in 20 s, one per bot in 60 s (a little less is allowed, for the time it takes to see a line). */
 const ROOM_GAP_SEEN_MS = 17_000;
@@ -186,7 +186,7 @@ async function sameScreens(a: Tab, b: Tab): Promise<{ same: boolean; a: Card[]; 
 /** Opens the admin page as its owner does: it must show this game as Ben's screen does. */
 async function checkAdmin(site: string, code: string, ben: Tab, annOut: boolean): Promise<void> {
   const admin = await openTab("Admin");
-  await admin.page.send("Page.navigate", { url: `${site}/admin` });
+  await admin.page.send("Page.navigate", { url: `${site}/admin/live` });
   await waitFor("the admin page to ask for its key", () => admin.page.evaluate<boolean>(`!!document.querySelector(".admin__login input")`));
   if (await admin.page.evaluate<boolean>(`document.body.innerText.includes(${JSON.stringify(code)})`)) problem("The admin page shows a room before the key is given");
   await admin.page.evaluate(typeInto(".admin__login input", ADMIN_KEY));
@@ -194,7 +194,7 @@ async function checkAdmin(site: string, code: string, ben: Tab, annOut: boolean)
   const room = `.admin__room[aria-label="Room ${code}"]`;
   const rows = () =>
     admin.page.evaluate<Array<{ name: string; words: string; money: string }>>(
-      `[...document.querySelectorAll(${JSON.stringify(`${room} tbody tr`)})].map((row) => ({ name: row.querySelector("strong").textContent, words: row.querySelector("small").textContent, money: row.cells[1]?.textContent ?? "" }))`,
+      `[...document.querySelectorAll(${JSON.stringify(`${room} tbody tr`)})].map((row) => ({ name: row.querySelector("strong").textContent, words: [...row.querySelectorAll("small")].at(-1).textContent, money: row.cells[1]?.textContent ?? "" }))`,
     );
   await waitFor("the admin page to show the game", async () => (await rows()).length === 2 + BOTS);
   let seen: unknown;
@@ -249,6 +249,12 @@ async function main(): Promise<void> {
   if (await ann.page.evaluate<boolean>(pressButton("Accept and play", ".terms"))) problem("The terms can be accepted without ticking the box");
   await ann.page.evaluate(`document.querySelector(".terms__agree input").click()`);
   await waitFor("Accept and play", () => ann.page.evaluate<boolean>(pressButton("Accept and play", ".terms")));
+  // Then whether we may count her when she comes back: nothing is kept before she answers, and after a no only the no.
+  const keptAnswer = () => ann.page.evaluate<Array<[string, string]>>(`Object.entries(localStorage).filter(([key]) => /count|forget/.test(key))`);
+  await waitFor("the question about counting", () => ann.page.evaluate<boolean>(`!!document.querySelector(".terms--counted")`));
+  if ((await keptAnswer()).length > 0) problem(`Before an answer this is kept: ${JSON.stringify(await keptAnswer())}`);
+  await answerCounted(ann.page, false);
+  if (JSON.stringify(await keptAnswer()) !== '[["boardgame.counted","no"]]') problem(`After a no this is kept: ${JSON.stringify(await keptAnswer())}`);
   await waitFor("Ann's waiting room", () => ann.page.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
   const code = (await ann.page.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
   log(`  room ${code}`);

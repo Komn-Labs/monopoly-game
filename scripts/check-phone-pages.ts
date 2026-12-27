@@ -8,7 +8,7 @@
  */
 import { LOADING_TIPS } from "../client/src/loading/loadingTips.js";
 import { DOWN_AFTER_MS } from "../client/src/game/problems.js";
-import { Devtools, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
+import { answerCounted, Devtools, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
 import { SAVED_GAME_KEY, SCENARIOS } from "./phoneScenarios.js";
 import { SIZES, SIZE_NAMES, auditSizes as auditThree, resize, settle, type Insets, type Size, type SizeName } from "./phoneTools.js";
 
@@ -169,6 +169,7 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
     if (!(await there(page, ".terms"))) return;
     await page.evaluate(`document.querySelector(".terms__agree input").click()`);
     await waitFor("Accept and play", () => page.evaluate<boolean>(press(".terms button", "Accept and play")));
+    await answerCounted(page, false);
   };
 
   try {

@@ -25,12 +25,15 @@
  *   --phone         play on a phone (a touch screen): the phone layout, always in Model city, with tap to roll and
  *                   sheets (8.4). The game goes on at four sizes, each a quarter of the time (13.10): a phone, a small
  *                   one, a phone turned sideways, a big one
+ *   --part <part>   with --phone, one half of it, so CI can run both at once: "game" (one phone) or "online" (two
+ *                   phones in a room, 13.1); default "all"
  *   --tablet        play on a tablet, upright (768 × 1024) and from halfway sideways (1180 × 820): the computer layout made
  *                   for a finger; then every window, taps, and two tablets online (13.6: check-tablet.ts)
  *   --people <n>    with --bots: how many seats are people (default 1; with more, they share the screen)
  *   --bots          one person against bots: seats after the people are computer players. Also fails if
  *                   a bot's turn shows buttons, a bot has no robot mark, the bots don't play, or
  *                   they don't carry on after a reload (12.5)
+ *   --admin         instead of all that: an online game, and beside it the admin page, every page of it (14.8: check-admin.ts)
  *   --keep          leave the screenshots and files in the scratch folder
  */
 import { mkdtempSync, rmSync } from "node:fs";
@@ -40,6 +43,7 @@ import { parseArgs } from "node:util";
 import { DEFAULT_THEME, THEMES, amountOwed, isThemeId, type GameState } from "../shared/src/index.js";
 import { checkState } from "../shared/src/testing/gameCheck.js";
 import { phoneOnline } from "./check-phone-online.js";
+import { ADMIN_KEY, adminPages } from "./check-admin.js";
 import { gameEnd } from "./check-game-end.js";
 import { TABLET_LAYOUT, tablets } from "./check-tablet.js";
 import { phoneGestures } from "./check-phone-gestures.js";
@@ -55,9 +59,11 @@ const { values: options } = parseArgs({
     players: { type: "string", default: "3" },
     theme: { type: "string", default: DEFAULT_THEME },
     phone: { type: "boolean", default: false },
+    part: { type: "string", default: "all" },
     tablet: { type: "boolean", default: false },
     bots: { type: "boolean", default: false },
     people: { type: "string", default: "1" },
+    admin: { type: "boolean", default: false },
     keep: { type: "boolean", default: false },
   },
 });
@@ -66,6 +72,11 @@ const playerCount = Number(options.players);
 const peopleCount = Number(options.people);
 if (!(seconds >= 5) || !(playerCount >= 2 && playerCount <= 6)) {
   console.error("--seconds must be at least 5 and --players from 2 to 6");
+  process.exit(2);
+}
+
+if (!["all", "game", "online"].includes(options.part) || (options.part !== "all" && (!options.phone || options.bots))) {
+  console.error('--part must be "all", "game" or "online", and goes with --phone, without --bots');
   process.exit(2);
 }
 
@@ -166,7 +177,7 @@ async function main(): Promise<void> {
   await buildGame(root, scratch);
 
   log("Starting the game…");
-  await startGame(root, scratch, PAGE_PORT);
+  await startGame(root, scratch, PAGE_PORT, options.admin ? { ADMIN_KEY } : {});
 
   log(`Starting Chrome (${findChrome()})…`);
   start(findChrome(), [
@@ -174,6 +185,9 @@ async function main(): Promise<void> {
     `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${join(scratch, "profile")}`, "about:blank",
   ], root);
   await waitFor("Chrome", reachable(`http://127.0.0.1:${DEBUG_PORT}/json/version`));
+  if (options.admin) return adminPages({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, problem, log, playMs: seconds * 1000 });
+  const twoPhones = () => phoneOnline({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, problem, log, playMs: 25_000 });
+  if (options.part === "online") return twoPhones();
   const targets = (await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json()) as Array<{ type: string; webSocketDebuggerUrl: string }>;
   const page = await Devtools.connect(targets.find((t) => t.type === "page")!.webSocketDebuggerUrl, scratch);
 
@@ -450,9 +464,7 @@ async function main(): Promise<void> {
   }
 
   // The same phone, online: one page makes a room, a second joins by the invite link, they play (13.1).
-  if (options.phone && !options.bots) {
-    await phoneOnline({ debugPort: DEBUG_PORT, site: `http://127.0.0.1:${PAGE_PORT}`, scratch, problem, log, playMs: 25_000 });
-  }
+  if (options.phone && !options.bots && options.part === "all") await twoPhones();
 }
 
 function cleanUp(): void {

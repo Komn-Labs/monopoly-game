@@ -28,6 +28,7 @@ import { minimumBid } from "../rules/auction.js";
 import { amountOwed } from "../rules/debt.js";
 import { taxChoices } from "../rules/tax.js";
 import type { GameState, Player, PlayerId } from "../types.js";
+import { tileName, wordsOf } from "../words.js";
 import { STYLES, mistakeChance, type BotPersonality, type StyleNumbers } from "./personality.js";
 import { answerOffer, makeOffer, type BotMemory } from "./trading.js";
 import { boardDanger, ownedOfType, raisableMoney, rentAhead, setStanding, tileValue } from "./value.js";
@@ -161,7 +162,7 @@ function canStillPayRent(ctx: Context, spend: number, extraRaisable: number): bo
 
 function buyOrDecline(ctx: Context, tileIndex: number): BotChoice {
   const tile = BOARD[tileIndex] as OwnableTile;
-  if (!ctx.allowed.has("buy")) return { action: { type: "decline" }, reason: `can't afford ${tile.name}` };
+  if (!ctx.allowed.has("buy")) return { action: { type: "decline" }, reason: `can't afford ${tileName(ctx.state, tile.index)}` };
 
   const value = tileValue(ctx.state, ctx.me.id, tileIndex);
   const cashAfter = ctx.me.cash - tile.price;
@@ -175,11 +176,11 @@ function buyOrDecline(ctx: Context, tileIndex: number): BotChoice {
   // A small mistake: the other choice, but never a purchase it couldn't afford to make.
   if (ctx.slip() && (wants || safe)) {
     wants = !wants;
-    ctx.mistake = wants ? `buys ${tile.name} though it meant to keep its money` : `passes on ${tile.name} though it meant to buy`;
+    ctx.mistake = wants ? `buys ${tileName(ctx.state, tile.index)} though it meant to keep its money` : `passes on ${tileName(ctx.state, tile.index)} though it meant to buy`;
   }
   return wants
-    ? { action: { type: "buy" }, reason: `buys ${tile.name} ($${tile.price}, worth $${value} to it)` }
-    : { action: { type: "decline" }, reason: `declines ${tile.name} (keeps $${reserve}${safe ? "" : ", rent ahead"})` };
+    ? { action: { type: "buy" }, reason: `buys ${tileName(ctx.state, tile.index)} ($${tile.price}, worth $${value} to it)` }
+    : { action: { type: "decline" }, reason: `declines ${tileName(ctx.state, tile.index)} (keeps $${reserve}${safe ? "" : ", rent ahead"})` };
 }
 
 /** Income Tax: whichever is cheaper (the flat amount on a tie). Never a mistake here. */
@@ -201,16 +202,17 @@ function leaveJail(ctx: Context): BotChoice {
   let stay = ctx.style.jail === "stayLate" && danger.bought >= 0.7 && danger.othersBuilt;
   // Paying leaves at least a little money: otherwise roll.
   const canPay = ctx.allowed.has("useJailCard") || (ctx.allowed.has("payJailFine") && ctx.me.cash >= 150);
+  const { jail, jailCard, jailFine } = wordsOf(ctx.state);
   if (ctx.slip()) {
     stay = !stay;
-    ctx.mistake = stay ? "stays in jail though it meant to leave" : "leaves jail though it meant to stay";
+    ctx.mistake = stay ? `stays in ${jail.place} though it meant to leave` : `leaves ${jail.place} though it meant to stay`;
   }
   if (!stay && canPay) {
     return ctx.allowed.has("useJailCard")
-      ? { action: { type: "useJailCard" }, reason: "uses a jail card" }
-      : { action: { type: "payJailFine" }, reason: "pays the jail fine" };
+      ? { action: { type: "useJailCard" }, reason: `uses ${jailCard.a}` }
+      : { action: { type: "payJailFine" }, reason: `pays the ${jailFine}` };
   }
-  return { action: { type: "roll" }, reason: stay ? "stays in jail, rolling for doubles" : "rolls for doubles (can't spare the fine)" };
+  return { action: { type: "roll" }, reason: stay ? `stays in ${jail.place}, rolling for doubles` : "rolls for doubles (can't spare the fine)" };
 }
 
 /**
@@ -239,10 +241,10 @@ function unmortgageSomething(ctx: Context): BotChoice | null {
     if (me.cash - cost < style.unmortgageReserve) continue;
     if (!canStillPayRent(ctx, cost, mortgageValue(tile))) continue;
     if (ctx.slip()) {
-      ctx.mistake = `leaves the mortgage on ${tile.name} for now`;
+      ctx.mistake = `leaves the mortgage on ${tileName(ctx.state, tile.index)} for now`;
       return null;
     }
-    return { action: { type: "unmortgage", tileIndex: index }, reason: `pays off the mortgage on ${tile.name}` };
+    return { action: { type: "unmortgage", tileIndex: index }, reason: `pays off the mortgage on ${tileName(ctx.state, tile.index)}` };
   }
   return null;
 }
@@ -266,11 +268,12 @@ function buildSomething(ctx: Context): BotChoice | null {
     // A house sells back for half: count only that half as money it could raise.
     if (!canStillPayRent(ctx, tile.houseCost, buildingSaleValue(tile))) continue;
     if (ctx.slip()) {
-      ctx.mistake = `skips building on ${tile.name} this time`;
+      ctx.mistake = `skips building on ${tileName(ctx.state, tile.index)} this time`;
       return null;
     }
-    const what = buildings + 1 === HOTEL ? "a hotel" : `house ${buildings + 1}`;
-    return { action: { type: "build", tileIndex: index }, reason: `builds ${what} on ${tile.name}` };
+    const { house, hotel } = wordsOf(ctx.state);
+    const what = buildings + 1 === HOTEL ? hotel.a : `${house.one} ${buildings + 1}`;
+    return { action: { type: "build", tileIndex: index }, reason: `builds ${what} on ${tileName(ctx.state, tile.index)}` };
   }
   return null;
 }
@@ -286,7 +289,7 @@ function raiseMoney(ctx: Context): BotChoice {
   const mortgageable = actionTiles(state, me.id, "mortgage");
   if (mortgageable.length > 0) {
     const index = mortgageable.sort((a, b) => keepScore(state, me.id, a) - keepScore(state, me.id, b) || a - b)[0]!;
-    return { action: { type: "mortgage", tileIndex: index }, reason: `mortgages ${BOARD[index]!.name} to pay what it owes` };
+    return { action: { type: "mortgage", tileIndex: index }, reason: `mortgages ${tileName(ctx.state, index)} to pay what it owes` };
   }
   const sellable = actionTiles(state, me.id, "sellBuilding");
   if (sellable.length > 0) {
@@ -297,7 +300,7 @@ function raiseMoney(ctx: Context): BotChoice {
       return (tile.rent[now]! - tile.rent[now - 1]!) / buildingSaleValue(tile);
     };
     const index = sellable.sort((a, b) => loss(a) - loss(b) || a - b)[0]!;
-    return { action: { type: "sellBuilding", tileIndex: index }, reason: `sells a building on ${BOARD[index]!.name} to pay what it owes` };
+    return { action: { type: "sellBuilding", tileIndex: index }, reason: `sells a building on ${tileName(ctx.state, index)} to pay what it owes` };
   }
   if (ctx.allowed.has("declareBankruptcy")) {
     return { action: { type: "declareBankruptcy" }, reason: `can't pay $${amountOwed(state, me.id)}: nothing left to sell or mortgage` };
@@ -340,13 +343,13 @@ function auctionMove(ctx: Context): BotChoice {
   limit = Math.min(limit, me.cash + raisable + mortgageValue(tile) - worstRent, me.cash);
 
   const least = minimumBid(state)!;
-  if (least > limit) return { action: null, reason: `stops at $${Math.max(0, limit)} for ${tile.name}` };
+  if (least > limit) return { action: null, reason: `stops at $${Math.max(0, limit)} for ${tileName(ctx.state, tile.index)}` };
   // People bid in round numbers and in steps: open at about half the price, raise by about a twelfth.
   const step = Math.max(5, roundUp(tile.price * 0.08, 5));
   const wanted = stage.highBidderId === null ? roundUp(tile.price * (0.4 + 0.2 * ctx.random()), 10) : roundUp(stage.highBid + step, 5);
   const amount = Math.max(least, Math.min(wanted, limit));
   if (amount > meant) ctx.mistake = `bids $${amount}, over its limit of $${meant}`;
-  return { action: { type: "bid", amount }, reason: `bids $${amount} for ${tile.name} (up to $${limit})` };
+  return { action: { type: "bid", amount }, reason: `bids $${amount} for ${tileName(ctx.state, tile.index)} (up to $${limit})` };
 }
 
 const roundUp = (n: number, to: number) => Math.ceil(n / to) * to;

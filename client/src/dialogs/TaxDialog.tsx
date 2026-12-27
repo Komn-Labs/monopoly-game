@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { BOARD, getCurrentPlayer, taxChoices, type GameState, type TurnActionType } from "@game/shared";
+import { BOARD, getCurrentPlayer, taxChoices, tileName, type GameState, type TurnActionType } from "@game/shared";
 import { actionLabel } from "../game/actionLabels.js";
 import { formatMoney } from "../game/format.js";
 import { TaxCard } from "./TaxCard.js";
@@ -44,7 +44,7 @@ export function TaxDialog({ state, available, offline = false, onAct }: TaxDialo
           <strong>{player.name}</strong>, choose how to pay.
         </p>
         <TaxCard
-          tile={tile}
+          name={tileName(state, tile.index)}
           titleId="tax-dialog-title"
           foot={available
             .filter((type) => type === "payTaxFlat" || type === "payTaxPercent")

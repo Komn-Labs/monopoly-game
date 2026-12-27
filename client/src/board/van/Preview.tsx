@@ -6,7 +6,7 @@
  */
 import { useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
-import { BOARD, JAIL_INDEX, PLAYER_COLORS, createGame } from "@game/shared";
+import { BOARD, JAIL_INDEX, PLAYER_COLORS, WORDS, createGame, plainTileName } from "@game/shared";
 import { Board } from "../Board.js";
 import { LookOf } from "../../themes/ThemeRoot.js";
 import { DRIVE_FRAMES, VAN_COLUMNS, VAN_ROWS, VAN_SHEET_ROWS, vanTrip, type VanState } from "../../game/policeVan.js";
@@ -73,12 +73,12 @@ function Preview() {
   return (
     <LookOf theme="city">
       <main className="dog-page">
-        <Board players={PLAYERS.map((p) => (p.id === TAKEN ? { ...p, position, inJail: jailed } : p))} currentPlayerId={TAKEN} van={van}>
+        <Board words={WORDS.city} players={PLAYERS.map((p) => (p.id === TAKEN ? { ...p, position, inJail: jailed } : p))} currentPlayerId={TAKEN} van={van}>
           <div className="dog-page__controls">
             <h1>The police van</h1>
-            <p>{van ? `On ${BOARD[van.position]!.name}: ${ROW_NAMES[van.picture.row]} ${van.picture.frame}${van.carrying ? ", with Ann" : ""}` : jailed ? "Ann is in the Jail" : "In the Jail"}</p>
+            <p>{van ? `On ${plainTileName(van.position)}: ${ROW_NAMES[van.picture.row]} ${van.picture.frame}${van.carrying ? ", with Ann" : ""}` : jailed ? "Ann is in the Jail" : "In the Jail"}</p>
             <h2>Fetch Ann from</h2>
-            <div>{PICKUPS.map((index) => button(`${BOARD[index]!.name} (${index})`, () => void fetchFrom(index)))}</div>
+            <div>{PICKUPS.map((index) => button(`${plainTileName(index)} (${index})`, () => void fetchFrom(index)))}</div>
             <h2>Speed</h2>
             <div>{SPEEDS.map(([what, factor]) => button(what, () => setSlow(factor), slow === factor))}</div>
           </div>

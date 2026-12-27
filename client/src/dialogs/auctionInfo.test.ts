@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, createGame, type GameAction, type GameState } from "@game/shared";
+import { applyAction, createGame, tileNamed, type GameAction, type GameState } from "@game/shared";
 import { auctionStatus, cannotBid, defaultBidder, initial, nextBidder, quickBids } from "./auctionInfo.js";
 
 const players = [
@@ -30,7 +30,7 @@ describe("auctionStatus", () => {
   it("tells the tile, the minimum and that nobody leads before the first bid", () => {
     const status = auctionStatus(auction())!;
 
-    expect(status.tile.name).toBe("Clayton Row");
+    expect(status.tile.index).toBe(tileNamed("Clayton Row"));
     expect(status).toMatchObject({ highBid: 0, leader: null, minimum: 2 });
   });
 

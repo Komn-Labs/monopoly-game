@@ -190,6 +190,50 @@
   accent-color: var(--brass);
 }
 
+/* Two answers that are as easy to give. */
+.terms--counted p {
+  margin: 0 0 14px;
+}
+
+/* The finger gets its 44 px, and the lines keep their distance. */
+.terms--counted p .text-button {
+  margin: -10px 0;
+  padding: 0 2px;
+  font: inherit;
+  font-weight: 700;
+}
+
+.terms .terms__foot--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.terms__foot--two button {
+  min-height: 48px;
+  padding: 0 6px;
+  font-size: min(1rem, 4.4vw);
+}
+
+.legal__choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.legal .legal__choice p {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.legal__choice button {
+  min-height: 44px;
+}
+
 /* The answer stays in sight while the rest scrolls. */
 .terms__foot {
   position: sticky;

@@ -7,7 +7,7 @@ describe("askLive", () => {
 
   it("sends the key, and gives the answer", async () => {
     const get = answering(200, JSON.stringify({ rooms: [] }));
-    expect(await askLive("a-key", get)).toEqual({ ok: true, live: { rooms: [] } });
+    expect(await askLive("a-key", get)).toEqual({ ok: true, answer: { rooms: [] } });
     expect(get).toHaveBeenCalledWith("/admin/api/live", expect.objectContaining({ headers: { Authorization: "Bearer a-key" } }));
   });
 
@@ -16,6 +16,9 @@ describe("askLive", () => {
     expect(await askLive("a-key", answering(404, "Not found"))).toEqual({ ok: false, why: "not-set-up" });
     expect(await askLive("a-key", answering(500, ""))).toEqual({ ok: false, why: "unreachable" });
     expect(await askLive("a-key", answering(200, "<!DOCTYPE html>"))).toEqual({ ok: false, why: "unreachable" });
+    expect(await askLive("a-key", answering(503, '{"problem":"This server has no stats database"}'))).toEqual({ ok: false, why: "no-stats" });
+    // Cloudflare's own page, when the server is down.
+    expect(await askLive("a-key", answering(503, "<!DOCTYPE html>"))).toEqual({ ok: false, why: "unreachable" });
     expect(await askLive("a-key", vi.fn().mockRejectedValue(new TypeError("no network")))).toEqual({ ok: false, why: "unreachable" });
   });
 

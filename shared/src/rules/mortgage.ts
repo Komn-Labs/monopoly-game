@@ -2,6 +2,7 @@
 import type { GameEvent } from "../actions.js";
 import { BOARD, groupTiles, isOwnable, mortgageValue, unmortgageCost, type OwnableTile } from "../board.js";
 import type { GameState, Player } from "../types.js";
+import { tileName, wordsOf } from "../words.js";
 import { transfer } from "./money.js";
 
 /** "A", "A and B", "A, B and C". */
@@ -14,9 +15,9 @@ function listNames(names: string[]): string {
 function ownTile(state: GameState, player: Player, tileIndex: number): OwnableTile | string {
   const tile = BOARD[tileIndex];
   if (!tile || !isOwnable(tile)) {
-    return `${tile?.name ?? "That tile"} can't be mortgaged: only properties, stations and utilities can`;
+    return `${tileName(state, tileIndex, "That tile")} can't be mortgaged: only properties, stations and utilities can`;
   }
-  if (state.properties[tileIndex]?.owner !== player.id) return `You don't own ${tile.name}`;
+  if (state.properties[tileIndex]?.owner !== player.id) return `You don't own ${tileName(state, tileIndex)}`;
   return tile;
 }
 
@@ -24,14 +25,14 @@ function ownTile(state: GameState, player: Player, tileIndex: number): OwnableTi
 export function checkMortgage(state: GameState, player: Player, tileIndex: number): string | null {
   const tile = ownTile(state, player, tileIndex);
   if (typeof tile === "string") return tile;
-  if (state.properties[tileIndex]!.mortgaged) return `${tile.name} is already mortgaged`;
+  if (state.properties[tileIndex]!.mortgaged) return `${tileName(state, tileIndex)} is already mortgaged`;
 
   // A colour set with buildings can't have a mortgage: sell them all first.
   if (tile.type === "property") {
     const built = groupTiles(tile.group).filter((index) => (state.properties[index]?.buildings ?? 0) > 0);
     if (built.length > 0) {
-      const names = listNames(built.map((index) => BOARD[index]!.name));
-      return `Sell the houses on ${names} first: a set with buildings can't be mortgaged`;
+      const names = listNames(built.map((index) => tileName(state, index)));
+      return `Sell the ${wordsOf(state).house.many} on ${names} first: a set with buildings can't be mortgaged`;
     }
   }
   return null;
@@ -52,9 +53,9 @@ export function mortgage(draft: GameState, player: Player, tileIndex: number): G
 export function checkUnmortgage(state: GameState, player: Player, tileIndex: number): string | null {
   const tile = ownTile(state, player, tileIndex);
   if (typeof tile === "string") return tile;
-  if (!state.properties[tileIndex]!.mortgaged) return `${tile.name} isn't mortgaged`;
+  if (!state.properties[tileIndex]!.mortgaged) return `${tileName(state, tileIndex)} isn't mortgaged`;
   const cost = unmortgageCost(tile);
-  if (player.cash < cost) return `You need $${cost} to unmortgage ${tile.name} and you have $${player.cash}`;
+  if (player.cash < cost) return `You need $${cost} to unmortgage ${tileName(state, tileIndex)} and you have $${player.cash}`;
   return null;
 }
 
