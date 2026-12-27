@@ -91,7 +91,9 @@ final class AppUITests: XCTestCase {
             find("Waiting for 2 players")
         }
 
-        find("Room chat").tap()
+        let chat = find("Room chat")
+        for _ in 0..<3 where !chat.isHittable { app.webViews.firstMatch.swipeUp() } // below the other rows: the page scrolls
+        chat.tap()
         let record = app.webViews.buttons["Record a voice message"]
         XCTAssertTrue(record.waitForExistence(timeout: 10), "The app can't record")
         record.tap()
