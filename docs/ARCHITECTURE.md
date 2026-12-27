@@ -558,7 +558,10 @@ never repeated (it might be there already, and count twice), and logged once. Th
 Visitors (14.4, `stats/visits.ts`) are one row each while their day runs: a connection gets a `Visit`, which
 hears of a seat, a game and its end, and the row's step only goes up. A day over for three hours is added up into the counts
 and its rows and salt deleted, in one batch, so it can't count twice. `stats/history.ts` reads the days for the admin page: it runs in
-the Worker, not in the game server. What the page says of itself when it connects is `client/src/visit.ts`.
+the Worker, not in the game server. Games (14.5): `GameRecords` (`stats/games.ts`) writes a row when a game starts and
+fills it when it is over, or when its room closes. What happened is counted then, by playing the moves again (`stats/retell.ts`), 500 at a
+time so that other games go on. `Stats.keep` holds such statements until a write works, so they must be ones that can run twice.
+A game whose end nobody saw is closed as `lost` after a day. `stats/gamesHistory.ts` adds the rows up for the admin page. What the page says of itself when it connects is `client/src/visit.ts`.
 
 A tab keeps its seat in `sessionStorage` (each tab is its own player), which a closed
 tab loses. So each seat is also kept in `localStorage` for 10 minutes
