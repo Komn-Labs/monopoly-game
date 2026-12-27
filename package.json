@@ -21,6 +21,7 @@
     "check:browser": "tsx scripts/check-browser.ts",
     "check:online": "tsx scripts/check-online.ts",
     "check:worker": "tsx scripts/check-worker.ts",
+    "check:size": "tsx scripts/check-size.ts",
     "check:pr": "tsx scripts/check-pr.ts",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"
   },
