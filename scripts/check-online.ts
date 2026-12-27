@@ -10,7 +10,7 @@
  *   - Ben closes his tab and opens the site again: the home page offers his seat
  *     (and not Ann's open tab), he takes it back, and it is the same seat.
  *   - Both join the live chat before the start (Chrome's pretend microphone
- *     beeps), and each must hear the other, straight from browser to browser.
+ *     plays `pretendVoice.ts`), and each must hear the other, straight from browser to browser.
  *     Ben must be alone in it once Ann's tab closes, and still be in it after
  *     his network was away and after the server restarted.
  *   - Both press the buttons a player would, on their own turns. While they
@@ -33,12 +33,13 @@
  *                   the check then plays on for as long again
  *   --keep          leave the screenshots in the scratch folder
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { LINES } from "../shared/src/bots/chat.js";
 import { Devtools, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stop, stopAll, waitFor } from "./browserTools.js";
+import { pretendVoice } from "./pretendVoice.js";
 
 const { values: options } = parseArgs({
   options: { seconds: { type: "string", default: "50" }, keep: { type: "boolean", default: false } },
@@ -185,9 +186,11 @@ async function main(): Promise<void> {
 
   log("Starting the game and Chrome…");
   const game = await startGame(root, scratch, PAGE_PORT);
+  const voice = join(scratch, "voice.wav");
+  writeFileSync(voice, pretendVoice());
   start(findChrome(), [
     "--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--window-size=1280,900",
-    "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+    "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${voice}`,
     `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${join(scratch, "profile")}`, "about:blank",
   ], root);
   await waitFor("Chrome", reachable(`http://127.0.0.1:${DEBUG_PORT}/json/version`));
@@ -258,8 +261,16 @@ async function main(): Promise<void> {
   );
   const hears = (tab: Tab, name: string) => tab.page.evaluate<boolean>(`!!document.querySelector('.call__person[data-speaking][data-link="ok"][title^="${name}:"]')`);
   for (const tab of [ann, ben]) if (!(await tab.page.evaluate<boolean>(pressButton("Join live chat")))) problem(`${tab.name} is offered no live chat`);
-  await waitFor("Ann and Ben to hear each other in the live chat", async () => (await hears(ann, "Ben B")) && (await hears(ben, "Ann")), 15_000).catch((error: Error) => problem(error.message));
-  log("  Ann and Ben hear each other in the live chat");
+  // Each on its own: they needn't speak at the same moment.
+  const heard = await Promise.all(
+    ([[ann, "Ben B"], [ben, "Ann"]] as const).map(([tab, name]) =>
+      waitFor(`${tab.name} to hear ${name} in the live chat`, () => hears(tab, name), 15_000).then(
+        () => true,
+        (error: Error) => (problem(error.message), false),
+      ),
+    ),
+  );
+  if (heard.every(Boolean)) log("  Ann and Ben hear each other in the live chat");
 
   // ---- Ann starts the game ----
   await waitFor("Ann's Start button", () => ann.page.evaluate<boolean>(`!!document.querySelector(".room__start:not([disabled])")`));
