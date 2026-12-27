@@ -16,6 +16,9 @@ Cloudflare Worker keep their old name, and so do the browser's storage keys
   write), **How** (notes, where written) and **Achieve** (how we check it).
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**: how the system works
   (state, actions, events, rules, randomness, tests). Read before changing code.
+- **[docs/SYSTEM-DESIGN.md](docs/SYSTEM-DESIGN.md)**: how it is deployed, with diagrams: the
+  free plan's limits, what we do about them, and the risks. Read before changing the
+  deployment, the storage or a limit.
 - **[SPEC.md](SPEC.md)**: detailed specs. Read Part 2 (online design and
   hosting) before any server or online work.
 
@@ -208,6 +211,17 @@ runs the same checks, so `--no-verify` doesn't get a change merged.
   way (e.g. the design changed since the issue was written), list each
   difference under "Differs from the issue" in the description, so the issue
   and its PR together say what was really built.
+- **Keep [docs/SYSTEM-DESIGN.md](docs/SYSTEM-DESIGN.md) true.** A pull request that changes the
+  deployment or the system design updates it in the same pull request: its diagrams, tables of
+  limits and risks, and the date at the top. That means any change to:
+  - `wrangler.jsonc`, `server/src/worker.ts`, `client/public/_headers` or `.github/workflows/`;
+  - what is stored, or where (`server/src/saving.ts`, a new database);
+  - a limit (`server/src/limits.ts`, `addresses.ts`, the `MAX_…` numbers in `rooms.ts` and `saving.ts`);
+  - a service, secret or connection between parts that is added or removed;
+  - the hosting, its plan, or how a release is made;
+  - a risk that is solved, or a new one.
+
+  If such a pull request leaves the document as it is, its description says why.
 - **No Claude attribution**: no `Co-Authored-By` trailer in commits and no
   "Generated with Claude Code" line in PR descriptions. CI rejects both.
 - **Changes to `main` go in only through a PR whose CI checks pass**
