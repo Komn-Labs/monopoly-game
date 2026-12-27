@@ -161,21 +161,23 @@ it ends.
 | Column | What |
 | --- | --- |
 | `id` | a hash of the game's seed: a game brought back after a restart finds its row again |
-| `started_at`, `ended_at` | times; `ended_at` is empty while it runs. The busy hours come from them |
-| `waited` | minutes from opening the room to the start |
+| `started_at`, `ended_at` | times; `ended_at` is empty while it runs. The busy hours come from them. A game that a browser brought back has no known start: both are its end then, and it counts in no average length |
+| `waited` | seconds from opening the room to the start |
 | `public` | public or private room |
 | `players`, `bots` | how many people started, and how many bots |
 | `countries` | the people's country codes in alphabetical order, not by seat |
 | `rounds` | rounds played |
-| `ending` | `winner`, `everyone-left`, or `lost` (no end a day after the start, and no such room open) |
-| `winner_bot`, `winner_seat`, `winner_set` | whether a bot won, the winner's place in the turn order, and the colour set that brought them the most rent |
+| `ending` | `winner`; `everyone-left`: every person left or was taken out (a bot has won it then), or the room closed first; or `lost` (no end a day after the start, and no such room open) |
+| `winner_bot`, `winner_seat`, `winner_set` | whether a bot won, the winner's place in the turn order, and the colour set that brought them the most rent while they had all of it |
 | `removals` | for each player removed: the reason (left, connection, idle, kicked) and the round |
-| `counts` | houses built, auctions, times in jail, trades offered and agreed, the round of the first full colour set and of the first player out, and the players' average money by round, as JSON |
-| `tiles` | for each of the 40 tiles: landings, chances to buy, bought, auctions, winning bids, rent and how often it was paid, buildings, mortgages, players knocked out and money spent on it; and how often each dice total came. JSON, about 1.2 KB (measured). In one row, as a row for each tile would be 40 a game |
-| `characters` | the characters the people played, in alphabetical order, not by seat |
+| `turns`, `houses`, `auctions`, `jail`, `offers`, `trades` | turns played, houses and hotels built, auctions, times in jail, trades offered and agreed |
+| `first_set`, `first_out` | the round of the first full colour set and of the first player out |
+| `money` | the players' average money at the start of each round, up to 120, as JSON |
+| `tiles`, `dice` | for each of the 40 tiles: landings, chances to buy, bought, auctions, winning bids, rent and how often it was paid, buildings, mortgages, players knocked out and money spent on it; and how often each dice total came. JSON; the whole record is under 6 KB (tested). In one row, as a row for each tile would be 40 a game |
+| `characters` | the colours of the people's characters, in alphabetical order, not by seat: each character has a colour of its own |
 | `version` | the game version it was played on |
 | `back` | how many players lost the connection and came back in time |
-| `talk` | whether written messages, voice messages and the live chat were used: yes or no, never what was said |
+| `written`, `voice`, `live` | whether written messages, voice messages and the live chat (by two or more) were used: yes or no, never what was said |
 | `settings` | the room's house rules, as JSON |
 
 **What happened in a game is counted once, when it ends**, by playing its moves again from the
@@ -183,7 +185,7 @@ start (`startOnlineGame`, `applyMove`) and reading the events. So nothing is tra
 restart loses nothing, and the engine stays the only place that knows the rules. Measured on
 27 December in Node, 29 games of bots: 0.04 ms a move, 0.1 s for a middling game, 0.25 s for the
 longest (6,000 moves, where the measuring stopped). Every other game waits meanwhile, so it is done in parts of 500 moves with a
-pause between them. Not measured on Cloudflare. Only `talk` isn't in the moves: it is kept with the room.
+pause between them. Not measured on Cloudflare. Only how players talked and who came back aren't in the moves: they are kept in memory, so a restart forgets them.
 
 **How long it is kept:** a day's visitor marks until that day is added up;
 totals and games for good. Cloudflare can restore D1 to any minute of the last 7

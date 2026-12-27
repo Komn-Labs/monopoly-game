@@ -18,6 +18,7 @@ import { randomBytes } from "node:crypto";
 import type { ReportReason, RoomVisibility } from "@game/shared";
 import type { StatsState } from "../adminApi.js";
 import type { From } from "../hub.js";
+import { giveUpLost } from "./games.js";
 import { TABLES } from "./tables.js";
 import type { WhyUnstarted } from "./unstarted.js";
 import { ADDED_UP_AFTER_MS, Visit, Visitors, addUpBefore } from "./visits.js";
@@ -54,6 +55,9 @@ export const WRITE_AFTER_MS = 5_000;
 export const WRITE_EVERY_MS = 2 * 60_000;
 /** With nobody connected the server may stop after a minute or two: then this often. */
 export const HURRY_MS = 15_000;
+/** Kept statements in one batch, and the most that wait: more are lost. */
+const KEPT_AT_ONCE = 50;
+const MOST_KEPT = 500;
 /** A database that hasn't answered by then doesn't. */
 export const LONGEST_ANSWER_MS = 10_000;
 
@@ -73,6 +77,10 @@ export class Stats {
   private waiting = new Map<string, [day: string, what: string, which: string, count: number]>();
   /** The most at once, by kind, and whether that is written. */
   private readonly most = new Map<Most, { day: string; count: number; written: boolean }>();
+  /** Statements that wait as they are. Writing one twice must do no harm: after a failure it is tried again. */
+  private kept: Statement[] = [];
+  /** The records of the games whose rooms are open now (games.ts). */
+  openGames: () => string[] = () => [];
   private readonly visitors = new Visitors(() => this.schedule());
   /** Today's, which makes a visitor's mark (visits.ts). */
   private salt = "";
@@ -110,6 +118,12 @@ export class Stats {
     const held = this.most.get(which);
     if (count === 0 || (held?.day === today && held.count >= count)) return;
     this.most.set(which, { day: today, count, written: false });
+    this.schedule();
+  }
+
+  /** Runs this with the next write. It must be one that can run twice. */
+  keep(statement: Statement): void {
+    if (this.kept.length < MOST_KEPT) this.kept.push(statement);
     this.schedule();
   }
 
@@ -161,7 +175,7 @@ export class Stats {
   }
 
   private nothingWaits(): boolean {
-    return this.waiting.size === 0 && !this.visitors.waiting && [...this.most.values()].every(({ written }) => written);
+    return this.waiting.size === 0 && this.kept.length === 0 && !this.visitors.waiting && [...this.most.values()].every(({ written }) => written);
   }
 
   private async write(): Promise<void> {
@@ -174,7 +188,7 @@ export class Stats {
       await this.prepare();
       const openDay = lastOpenDay();
       if (this.addedUp !== openDay) {
-        const rows = await soon(this.database.write(addUpBefore(openDay)));
+        const rows = await soon(this.database.write([...addUpBefore(openDay), giveUpLost(Date.now(), this.openGames())]));
         this.rows += rows;
         this.unforeseen += rows;
         this.addedUp = openDay;
@@ -183,16 +197,22 @@ export class Stats {
       const most = [...this.most].filter(([, { written }]) => !written);
       const isWritten = (written: boolean) => most.forEach(([, held]) => (held.written = written));
       isWritten(true);
-      failed = () => (visits.failed(), isWritten(false));
+      const kept = this.kept.splice(0, KEPT_AT_ONCE);
+      failed = () => {
+        visits.failed();
+        isWritten(false);
+        this.kept.unshift(...kept);
+      };
       const statements: Statement[] = [
         ...counts.map((values): Statement => [ADD, ...values]),
         ...most.map(([which, { day: on, count }]): Statement => [AT_LEAST, on, which, count]),
+        ...kept,
         ...visits.statements,
       ];
       if (statements.length === 0) return this.is("working");
       // As many as the statements, and the row that says how many.
       const foreseen = statements.length + 1;
-      if (this.rows + foreseen > MAX_STATS_ROWS_A_DAY) return this.is("full");
+      if (this.rows + foreseen > MAX_STATS_ROWS_A_DAY) return failed(), this.is("full");
       const written = await soon(this.database.write([...statements, [ADD, this.today, ...OWN_ROWS, foreseen + this.unforeseen]]));
       this.rows += written;
       this.unforeseen = written - foreseen;

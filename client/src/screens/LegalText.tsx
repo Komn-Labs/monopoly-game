@@ -53,6 +53,11 @@ function Privacy() {
             "To count how many people come, and how the game is used: your country, whether you use a phone, a tablet or a computer, the website or an app, whether you opened the home page or an invite link, at what hour, and how far you came (a look, a room, a game). To count you once a day, we make a scrambled mark from your internet address and browser type. It is made in another way each day, so we can’t follow you from one day to the next.",
             "The mark until the day is over and the next visitors have come, usually the next day. The totals for good: they hold nothing about you.",
           ],
+          [
+            "A record of each online game",
+            "To see how games go and whether the rules are fair: when it began and ended, how it ended, how many people and bots played and from which countries, the characters and house rules, what happened on the board, why players left, and whether messages or the live chat were used. No names, no room code, and nothing you wrote or said. The countries are listed without saying who was from where.",
+            "For good.",
+          ],
           ["Counts of what happens", "How many rooms are opened each day, public and private, why some close without a game, why people couldn’t get into a room, how many reports there were for each reason, and the most people and rooms at once. They hold nothing about you.", "For good."],
           [
             "A report about a player",
@@ -113,7 +118,7 @@ function Privacy() {
       <h2>Why we may use it</h2>
       <p>
         Most of it is needed to give you the game you asked for. Logs, limits and reports are needed to keep players and the service safe, which is
-        our legitimate interest, and so is counting visits, to know whether the game is used and works. The microphone is used only with your permission.
+        our legitimate interest, and so is counting visits and games, to know whether the game is used, works and is fair. The microphone is used only with your permission.
       </p>
 
       <h2>Your rights</h2>

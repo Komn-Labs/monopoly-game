@@ -147,9 +147,13 @@ interface Game extends GameSoFar {
   round: number;
 }
 
-/** The game goes on from here. A turn that passes to a player who sits earlier, or to the same one, begins a round. */
+/** Whether a round began between the two: the turn passed to a player who sits earlier, or to the same one. */
+export const roundBegins = (before: GameState, after: GameState): boolean =>
+  after.turn.number > before.turn.number && after.currentPlayerIndex <= before.currentPlayerIndex;
+
+/** The game goes on from here. */
 function goOn(game: Game, state: GameState): void {
-  if (state.turn.number > game.state.turn.number && state.currentPlayerIndex <= game.state.currentPlayerIndex) game.round++;
+  if (roundBegins(game.state, state)) game.round++;
   game.state = state;
 }
 
@@ -233,15 +237,21 @@ export class RoomStore {
    * After a restart: opens the saved rooms again, with everyone away until
    * they come back. A room nobody had been connected to for `emptyForMs` is
    * deleted, and so is one that can't be opened: it must not stop the others.
+   * `expired` hears of each deleted room with a game, while it is still there.
    */
-  loadSaved(emptyForMs: number): Room[] {
+  loadSaved(emptyForMs: number, expired: (code: string) => void = () => {}): Room[] {
     const opened: Room[] = [];
     for (const found of this.saved?.load() ?? []) {
       const { code } = found;
       try {
         const { emptySince } = found.saved;
-        if (typeof emptySince === "number" && Date.now() - emptySince >= emptyForMs) this.close(code);
-        else opened.push(this.openSaved(found));
+        if (typeof emptySince === "number" && Date.now() - emptySince >= emptyForMs) {
+          if (found.saved.start) {
+            this.openSaved(found);
+            expired(code);
+          }
+          this.close(code);
+        } else opened.push(this.openSaved(found));
       } catch (error) {
         console.error(`The saved room ${code} can't be opened, so it is deleted:`, error);
         this.close(code);
@@ -864,6 +874,11 @@ export class RoomStore {
   followed(code: string): { state: GameState; round: number } | undefined {
     const game = this.games.get(normalizeRoomCode(code));
     return game && { state: game.state, round: game.round };
+  }
+
+  /** Since when nobody has been connected to the room (ms); null while someone is. */
+  emptySinceOf(code: string): number | null {
+    return this.emptySince.get(normalizeRoomCode(code)) ?? null;
   }
 
   /** When the room was opened and its game began; null where nobody knows. */

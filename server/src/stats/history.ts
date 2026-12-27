@@ -4,7 +4,8 @@
  * is a run of its own with its own allowance of questions, and a long sum never
  * keeps a game waiting. The answers are sums: no visitor's row leaves here.
  */
-import type { Counts, HistoryPath, VisitsAnswer } from "../adminApi.js";
+import type { CountriesAnswer, Counts, HistoryPath, VisitsAnswer } from "../adminApi.js";
+import { gamesHistory } from "./gamesHistory.js";
 import type { StatsDatabase, Value } from "./stats.js";
 import { VISIT_COUNTS } from "./visits.js";
 
@@ -29,8 +30,11 @@ export function periodOf(days: string | null, now: number): Period | null {
   return { days: count, before: dayOf(now - (2 * count - 1) * DAY_MS), from: dayOf(now - (count - 1) * DAY_MS), today: dayOf(now) };
 }
 
+/** The first moment of a day. */
+export const startOf = (day: string): number => Date.parse(`${day}T00:00:00Z`);
+
 /** Sums of things counted by the day, of the period and of the one before it: `sums.now.country.LK`. */
-async function sumsOf<What extends string>(database: StatsDatabase, whats: readonly What[], { before, from, today }: Period) {
+export async function sumsOf<What extends string>(database: StatsDatabase, whats: readonly What[], { before, from, today }: Period) {
   const empty = () => Object.fromEntries(whats.map((what) => [what, {}])) as Record<What, Counts>;
   const sums = { now: empty(), before: empty() };
   const places = whats.map(() => "?").join(", ");
@@ -74,8 +78,25 @@ export async function visitsHistory(database: StatsDatabase, period: Period): Pr
   };
 }
 
-const ANSWERS: Record<HistoryPath, (database: StatsDatabase, period: Period) => Promise<object>> = {
+async function countriesHistory(database: StatsDatabase, { before, from }: Period): Promise<CountriesAnswer> {
+  const rows = await database.read(
+    `SELECT started_at >= ? AS recent, country.value AS country, count(*) AS players, count(DISTINCT games.id) AS games
+      FROM games, json_each(games.countries) AS country WHERE started_at >= ? GROUP BY 1, 2`,
+    startOf(from), startOf(before),
+  );
+  const answer: CountriesAnswer = { now: { players: {}, games: {} }, before: { players: {}, games: {} } };
+  for (const { recent, country, players, games } of rows) {
+    const sums = answer[recent ? "now" : "before"];
+    sums.players[String(country)] = Number(players);
+    sums.games[String(country)] = Number(games);
+  }
+  return answer;
+}
+
+const ANSWERS: Record<HistoryPath, (database: StatsDatabase, period: Period, asked: URLSearchParams, now: number) => Promise<object>> = {
   "/admin/api/visits": visitsHistory,
+  "/admin/api/games": gamesHistory,
+  "/admin/api/countries": countriesHistory,
 };
 export const HISTORY_PATHS = Object.keys(ANSWERS);
 
@@ -85,7 +106,7 @@ export async function history(database: StatsDatabase | undefined, path: string,
   if (!period) return { status: 400, body: { problem: `Say how many days: 1 to ${LONGEST_PERIOD}` } };
   if (!database) return { status: 503, body: { problem: "This server has no stats database" } };
   try {
-    return { status: 200, body: await ANSWERS[path as HistoryPath](database, period) };
+    return { status: 200, body: await ANSWERS[path as HistoryPath](database, period, asked, now) };
   } catch (error) {
     console.warn("The stats database didn't answer the admin page:", error);
     return { status: 503, body: { problem: "The stats database didn't answer" } };

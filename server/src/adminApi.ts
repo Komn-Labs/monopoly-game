@@ -8,7 +8,7 @@ import type { PlayerId, RemovalReason, RoomVisibility } from "@game/shared";
 /** Every answer's address begins with this; the Worker asks for the key there (admin.ts). */
 export type AdminPath = "/admin/api/live" | HistoryPath;
 /** Answered by the Worker from the stats database, for `?days=` and as many days before (stats/history.ts). */
-export type HistoryPath = "/admin/api/visits";
+export type HistoryPath = "/admin/api/visits" | "/admin/api/games" | "/admin/api/countries";
 
 /** `GET /admin/api/live`: every open room, as it is now. */
 export interface LiveAnswer {
@@ -55,6 +55,94 @@ export interface VisitSums {
   hour: Counts;
   /** Device and how far they came: `phone/2`; the steps are `STEPS` (stats/visits.ts). */
   way: Counts;
+}
+
+/** `GET /admin/api/countries?days=30`. A player is counted once for each game they play. */
+export interface CountriesAnswer {
+  now: { players: Counts; games: Counts };
+  before: { players: Counts; games: Counts };
+}
+
+/**
+ * `GET /admin/api/games?days=30`: games by the time they started. Narrowed with
+ * `room=public|private`, `table=2|3|4|5` (5: five or more) and
+ * `bots=with|without`; `offset`: the asker's time, in minutes before or after
+ * UTC, for the hours. With `days=1` the day before is counted up to this time.
+ */
+export interface GamesAnswer {
+  today: string;
+  /** The day of the first game recorded; null: none yet. */
+  since: string | null;
+  /** Of both periods, oldest first; a day without a game is left out. */
+  days: Array<{ day: string; games: number; won: number }>;
+  now: GameSums;
+  before: GameSums;
+  /** Rooms, whatever the games are narrowed to. */
+  rooms: { opened: Counts; unstarted: Counts; refused: Counts };
+  /** The newest first. */
+  latest: LatestGame[];
+}
+
+export interface GameSums {
+  games: number;
+  /** Not over yet, as far as anyone knows. */
+  running: number;
+  won: number;
+  /** How they ended (`Ending`, stats/games.ts). */
+  endings: Counts;
+  /** People who played, a person once for each game. */
+  people: number;
+  withBots: number;
+  /** The average of the games that are over, in seconds and rounds; null: none. */
+  seconds: number | null;
+  rounds: number | null;
+  /** The average wait before the start, in seconds, and games by it: `WAITS`, in the same order. */
+  waited: number | null;
+  waits: number[];
+  /** Games by the people in them: "1" to "6". */
+  tables: Counts;
+  /** Games started, by day of the week (0: Sunday) and hour in the asker's time: `0/21`. */
+  hours: Counts;
+  characters: Counts;
+  /** Averages of the games with a winner; null: none. */
+  average: { houses: number; auctions: number; jail: number; trades: number } | null;
+  /** Games over, and in how many of them players used each. */
+  over: number;
+  talk: { written: number; voice: number; live: number };
+  /** For each house rule: games with it on, and for the games with a winner with it on and off how many and their average length in seconds. */
+  rules: Record<Rule, { games: number; on: Lengths; off: Lengths }>;
+  /** Games with a winner, by length: `LENGTHS`, in the same order. */
+  lengths: number[];
+  /** Players the server took out: why, and in which round: `ROUNDS`, in the same order. */
+  removals: Counts;
+  removalRounds: number[];
+  /** Wins against a fair share: in a game of four, each has a quarter of a win. In games with a winner that had both people and bots. */
+  sides: { people: Share; bots: Share };
+  /** The same by place in the turn order, the first player first, of all games with a winner. */
+  seats: Share[];
+  /** The colour set that brought the winner the most. */
+  sets: Counts;
+}
+
+export type Rule = "auctions" | "doubleRentOnFullSet" | "collectRentInJail" | "holidayPot";
+export interface Lengths {
+  games: number;
+  seconds: number | null;
+}
+export interface Share {
+  won: number;
+  fair: number;
+}
+
+export interface LatestGame {
+  startedAt: number;
+  seconds: number | null;
+  people: number;
+  bots: number;
+  public: boolean;
+  rounds: number | null;
+  ending: string | null;
+  botWon: boolean;
 }
 
 export interface LiveRoom {
