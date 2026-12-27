@@ -674,8 +674,12 @@ The code is in `client/src/app/`:
 - **`install.ts`** holds on to Chrome's offer to install until the player presses "Install the app" (home page, a phone's menu).
   An iPhone makes no offer: there the button opens a sheet that shows how.
 
-An address the server answers with another page than the game's would never be seen with a service worker that answers every
-address: a new one (`/admin`, Phase 14) must be added to `SERVER_ONLY` in `kept.ts`.
+The service worker opens every address with the game's page. That is right for `/admin` too, which is a part of it (its own file is
+fetched only there, and `/admin/api/` always asks the server). An address the server answers with a page of its own would never
+be seen: a new one must be added to `SERVER_ONLY` in `kept.ts`.
+
+The kept page also keeps the security rules it came with (`client/public/_headers`), so they are part of the build's name: a
+change of only these is a new version as well.
 
 ### Coming back after switching apps (13.4)
 

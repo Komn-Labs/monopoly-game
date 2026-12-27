@@ -91,6 +91,8 @@ async function installable(): Promise<Devtools> {
   const kept = await atRest(page);
   const { installabilityErrors } = await page.send("Page.getInstallabilityErrors");
   if (installabilityErrors.length > 0) problem(`Chrome doesn't call the page installable: ${installabilityErrors.map((e: any) => e.errorId).join(", ")}`);
+  // The admin page is only for who opens it (client/src/admin/index.tsx).
+  if (kept.some((name) => name.includes("AdminPage"))) problem("Every player's phone downloads the admin page");
   // A look at the home page doesn't fetch every piece of the game (13.7).
   if (kept.some((name) => name.includes("player-"))) problem("A look at the home page has every piece's pictures kept");
   const big = await page.evaluate<string[]>(BIG_PICTURES);

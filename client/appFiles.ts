@@ -4,6 +4,7 @@
  * where files change all the time, and not in the page packed inside our Android and iPhone apps, whose files are on the phone.
  */
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { Plugin } from "vite";
 import { GAME_NAME } from "./src/name.js";
 import type { Build } from "./src/app/kept.js";
@@ -32,8 +33,31 @@ export const MANIFEST = {
 /** Files of client/public/ that the game asks for by their plain names. */
 const PLAIN = ["/favicon.svg", "/manifest.webmanifest", "/icons/apple-touch-icon.png", ...MANIFEST.icons.map(({ src }) => src)];
 
-/** The page, its script, styles and letters: what no page opens without. */
-const isShell = (path: string): boolean => /\.(js|css|woff2)$/.test(path);
+interface Chunk {
+  fileName: string;
+  imports: readonly string[];
+  viteMetadata?: { importedCss: ReadonlySet<string> };
+}
+
+/**
+ * What no page opens without: the script the page starts with all it imports at once, their styles, and the letters. Not a part
+ * that is fetched only when it is needed (the admin page, or what only our Android and iPhone apps use): no player downloads that.
+ */
+export function shellOf(entry: Chunk, chunk: (name: string) => Chunk | undefined, assets: readonly string[]): string[] {
+  const found = new Set<string>();
+  const add = (part: Chunk | undefined): void => {
+    if (!part || found.has(`/${part.fileName}`)) return;
+    found.add(`/${part.fileName}`);
+    part.viteMetadata?.importedCss.forEach((name) => found.add(`/${name}`));
+    part.imports.forEach((name) => add(chunk(name)));
+  };
+  add(entry);
+  return [...found, ...assets.filter((path) => path.endsWith(".woff2"))].sort();
+}
+
+/** The build's name, another one when anything of it changed. `rules` is client/public/_headers: the kept page keeps the rules it came with, so new rules alone are a new version too. */
+export const nameOf = (parts: { assets: readonly string[]; page: string; worker: string; rules: string }): string =>
+  createHash("sha256").update(JSON.stringify([parts.assets, parts.page, parts.worker, parts.rules, MANIFEST])).digest("hex").slice(0, 12);
 
 export function appFiles(): Plugin {
   return {
@@ -63,13 +87,16 @@ export function appFiles(): Plugin {
         const worker = bundle["sw.js"];
         const page = bundle["index.html"];
         const entry = Object.values(bundle).find((file) => file.type === "chunk" && file.isEntry && file.fileName !== "sw.js");
-        if (worker?.type !== "chunk" || page?.type !== "asset" || !entry) this.error("the build has no page or no service worker");
+        if (worker?.type !== "chunk" || page?.type !== "asset" || entry?.type !== "chunk") this.error("the build has no page or no service worker");
         if (worker.imports.length > 0) this.error(`the service worker shares ${worker.imports.join(", ")} with the page: it must be one file`);
         const assets = Object.keys(bundle).filter((name) => name.startsWith("assets/") && !name.endsWith(".map")).map((name) => `/${name}`).sort();
         const build: Build = {
-          name: createHash("sha256").update(assets.join("\n")).update(String(page.source)).update(JSON.stringify(MANIFEST)).update(worker.code).digest("hex").slice(0, 12),
+          name: nameOf({ assets, page: String(page.source), worker: worker.code, rules: readFileSync(new URL("./public/_headers", import.meta.url), "utf8") }),
           entry: `/${entry.fileName}`,
-          shell: assets.filter(isShell),
+          shell: shellOf(entry, (name) => {
+            const file = bundle[name];
+            return file?.type === "chunk" ? file : undefined;
+          }, assets),
           files: [...assets, ...PLAIN],
         };
         if (!worker.code.includes("__BUILD__")) this.error("the service worker has no place for the list of files");
