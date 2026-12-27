@@ -1,25 +1,33 @@
 /**
  * `/admin`: the private page of the people who run the game (docs/ADMIN.md).
- * It asks for the admin key, then shows the menu and its pages: Live for now.
+ * It asks for the admin key, then shows the menu and its pages (pages.ts).
  * Loaded only when it is opened (App.tsx), so players never download it. It
  * needs no game connection, and doesn't wait for the game's pictures.
  */
-import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { GAME_NAME } from "../name.js";
-import { ADMIN, followLink } from "../route.js";
+import { followLink } from "../route.js";
 import { AdminGuard } from "./AdminGuard.js";
+import { Tips } from "./Charts.js";
+import { CountriesPage } from "./CountriesPage.js";
 import { Icon } from "./Icon.js";
 import { LivePage, countsOf } from "./LivePage.js";
-import { ADMIN_KEY_KEPT, askLive, useLive, type Live, type Refusal } from "./live.js";
+import { ADMIN_KEY_KEPT, LIVE_REFRESH_MS, askLive, useLive, type Asker, type Live, type Refusal } from "./live.js";
+import { PERIODS } from "./numbers.js";
+import { OverviewPage } from "./OverviewPage.js";
+import { PAGES, PAGE_NAMES, pageOf, pathOf, type PageName } from "./pages.js";
+import { VisitorsPage } from "./VisitorsPage.js";
 import "./admin.css";
 
 const REFUSED: Record<Refusal, string> = {
   "wrong-key": "That key isn’t right.",
   "not-set-up": "The admin page isn’t set up: the server has no ADMIN_KEY, or it is too short (README.md, “Deploying”).",
   unreachable: "The server can’t be reached. Try again in a moment.",
+  "no-stats": "The server’s stats database doesn’t answer.",
 };
 
-export default function AdminPage() {
+/** `view`: which page the address asks for (pages.ts). */
+export default function AdminPage({ view }: { view: string }) {
   useTitle();
   const look = useLook();
   const [key, setKey] = useState(() => sessionStorage.getItem(ADMIN_KEY_KEPT));
@@ -37,7 +45,7 @@ export default function AdminPage() {
   if (key === null) return <Login refused={refused} onOpen={open} />;
   return (
     <AdminGuard>
-      <Dashboard adminKey={key} look={look} onClose={close} />
+      <Dashboard adminKey={key} page={pageOf(view)} look={look} onClose={close} />
     </AdminGuard>
   );
 }
@@ -119,30 +127,43 @@ export function Login({ refused, onOpen }: { refused: Refusal | null; onOpen: (k
   );
 }
 
-function Dashboard({ adminKey, look, onClose }: { adminKey: string; look: LookChoice; onClose: (why: Refusal | null) => void }) {
-  const live = useLive(adminKey, onClose);
-  return <Shell live={live} look={look} onLogOut={() => onClose(null)} />;
+/** How often the open rooms are asked for on the other pages, where only the menu counts the games: each request wakes the game server. */
+const SELDOM_MS = 60_000;
+const OVERVIEW_MS = 15_000;
+
+function Dashboard({ adminKey, page, look, onClose }: { adminKey: string; page: PageName; look: LookChoice; onClose: (why: Refusal | null) => void }) {
+  const [days, setDays] = useState(30);
+  const kept = useRef(new Map<string, unknown>()).current;
+  const asker = useMemo((): Asker => ({ key: adminKey, onRefused: onClose, kept }), [adminKey, onClose, kept]);
+  const live = useLive(adminKey, page === "live" ? LIVE_REFRESH_MS : page === "overview" ? OVERVIEW_MS : SELDOM_MS, onClose);
+  useEffect(() => void scrollTo(0, 0), [page]);
+  return (
+    <Shell page={page} live={live} look={look} days={days} onDays={setDays} onLogOut={() => onClose(null)}>
+      {page === "overview" && <OverviewPage asker={asker} days={days} live={live.live} />}
+      {page === "live" && live.live && <LivePage live={live.live} />}
+      {page === "visitors" && <VisitorsPage asker={asker} days={days} />}
+      {page === "countries" && <CountriesPage asker={asker} days={days} />}
+    </Shell>
+  );
 }
 
-/** The menu and the bar round a page. The menu lists the pages that are built. */
-export function Shell({ live: { live, at, lost }, look, onLogOut }: { live: Live; look: LookChoice; onLogOut: () => void }) {
+export interface ShellProps {
+  page: PageName;
+  live: Live;
+  look: LookChoice;
+  days: number;
+  onDays: (days: number) => void;
+  onLogOut: () => void;
+  children: ReactNode;
+}
+
+/** The menu and the bar round a page. */
+export function Shell({ page, live: { live, at, lost }, look, days, onDays, onLogOut, children }: ShellProps) {
   const [folded, setFolded] = useState(false);
-  const games = live ? countsOf(live).games : 0;
+  const { title, says, period } = PAGES[page];
   return (
     <div className={folded ? "admin admin__app admin__app--folded" : "admin admin__app"}>
-      <nav className="admin__menu" aria-label="Dashboard">
-        <div className="admin__brand">
-          <img src="/favicon.svg" alt="" width="30" height="30" />
-          <span>{GAME_NAME}</span>
-          <small>Admin</small>
-        </div>
-        <h2>Now</h2>
-        <a href={ADMIN} aria-current="page" onClick={(event) => followLink(event, ADMIN)}>
-          <Icon name="live" />
-          <span>Live</span>
-          {games > 0 && <b aria-label={`${games} being played`}>{games}</b>}
-        </a>
-      </nav>
+      <Menu page={page} games={live ? countsOf(live).games : 0} />
       <div>
         <div className="admin__bar">
           <button className="admin__fold" aria-label="Small or wide menu" aria-pressed={folded} onClick={() => setFolded(!folded)}>
@@ -161,13 +182,83 @@ export function Shell({ live: { live, at, lost }, look, onLogOut }: { live: Live
         </div>
         <main>
           <header>
-            <h1>Live</h1>
-            <p>Rooms and games that are open right now</p>
+            <div>
+              <h1>{title}</h1>
+              <p>{says}</p>
+            </div>
+            {period && (
+              <div className="admin__pick" role="group" aria-label="Period">
+                {PERIODS.map((one) => (
+                  <button key={one.days} aria-pressed={one.days === days} onClick={() => onDays(one.days)}>
+                    {one.name}
+                  </button>
+                ))}
+              </div>
+            )}
           </header>
-          {live && <LivePage live={live} />}
+          {children}
         </main>
       </div>
+      <Tips />
     </div>
+  );
+}
+
+const GROUPS = [...new Set(PAGE_NAMES.map((name) => PAGES[name].group))];
+
+/** At the side; on a phone at the bottom, with what has no room there under More. */
+function Menu({ page, games }: { page: PageName; games: number }) {
+  const [more, setMore] = useState(false);
+  const menu = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!more) return;
+    const outside = ({ target }: Event) => {
+      if (!menu.current?.contains(target as Node)) setMore(false);
+    };
+    const escape = ({ key }: KeyboardEvent) => {
+      if (key === "Escape") setMore(false);
+    };
+    addEventListener("pointerdown", outside);
+    addEventListener("keydown", escape);
+    return () => {
+      removeEventListener("pointerdown", outside);
+      removeEventListener("keydown", escape);
+    };
+  }, [more]);
+  return (
+    <nav ref={menu} className={more ? "admin__menu admin__menu--more" : "admin__menu"} aria-label="Dashboard">
+      <div className="admin__brand">
+        <img src="/favicon.svg" alt="" width="30" height="30" />
+        <span>{GAME_NAME}</span>
+        <small>Admin</small>
+      </div>
+      {GROUPS.map((group) => (
+        <div key={group} className="admin__group">
+          <h2>{group}</h2>
+          {PAGE_NAMES.filter((name) => PAGES[name].group === group).map((name) => (
+            <a
+              key={name}
+              className={PAGES[name].phone ? undefined : "admin__rest"}
+              href={pathOf(name)}
+              title={PAGES[name].title}
+              aria-current={name === page ? "page" : undefined}
+              onClick={(event) => {
+                setMore(false);
+                followLink(event, pathOf(name));
+              }}
+            >
+              <Icon name={PAGES[name].icon} />
+              <span>{PAGES[name].title}</span>
+              {name === "live" && games > 0 && <b aria-label={`${games} being played`}>{games}</b>}
+            </a>
+          ))}
+        </div>
+      ))}
+      <button className={PAGES[page].phone ? "admin__more" : "admin__more admin__more--on"} aria-expanded={more} onClick={() => setMore(!more)}>
+        <Icon name="menu" />
+        <span>More</span>
+      </button>
+    </nav>
   );
 }
 

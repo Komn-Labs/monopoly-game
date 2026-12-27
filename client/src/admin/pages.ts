@@ -1,0 +1,28 @@
+/** The admin page's pages that are built, as the menu lists them. */
+import { ADMIN } from "../route.js";
+import type { IconName } from "./Icon.js";
+
+export type PageName = "overview" | "live" | "visitors" | "countries";
+
+export interface PageInfo {
+  title: string;
+  says: string;
+  group: "Now" | "Analysis";
+  icon: IconName;
+  /** Its numbers are of a period, which can be picked. */
+  period: boolean;
+  /** On a phone the menu at the bottom has room for four; the others are under More. */
+  phone: boolean;
+}
+
+export const PAGES: Record<PageName, PageInfo> = {
+  overview: { title: "Overview", says: "How the game is doing", group: "Now", icon: "overview", period: true, phone: true },
+  live: { title: "Live", says: "Rooms and games that are open right now", group: "Now", icon: "live", period: false, phone: true },
+  visitors: { title: "Visitors", says: "Who opens the home page or an invite link", group: "Analysis", icon: "people", period: true, phone: true },
+  countries: { title: "Countries", says: "Where visitors and players come from", group: "Analysis", icon: "countries", period: true, phone: false },
+};
+export const PAGE_NAMES = Object.keys(PAGES) as PageName[];
+
+/** The page an address asks for: `/admin/visitors`. Anything else is the overview. */
+export const pageOf = (view: string): PageName => (Object.hasOwn(PAGES, view) ? (view as PageName) : "overview");
+export const pathOf = (page: PageName): string => (page === "overview" ? ADMIN : `${ADMIN}/${page}`);

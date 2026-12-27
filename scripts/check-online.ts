@@ -186,7 +186,7 @@ async function sameScreens(a: Tab, b: Tab): Promise<{ same: boolean; a: Card[]; 
 /** Opens the admin page as its owner does: it must show this game as Ben's screen does. */
 async function checkAdmin(site: string, code: string, ben: Tab, annOut: boolean): Promise<void> {
   const admin = await openTab("Admin");
-  await admin.page.send("Page.navigate", { url: `${site}/admin` });
+  await admin.page.send("Page.navigate", { url: `${site}/admin/live` });
   await waitFor("the admin page to ask for its key", () => admin.page.evaluate<boolean>(`!!document.querySelector(".admin__login input")`));
   if (await admin.page.evaluate<boolean>(`document.body.innerText.includes(${JSON.stringify(code)})`)) problem("The admin page shows a room before the key is given");
   await admin.page.evaluate(typeInto(".admin__login input", ADMIN_KEY));

@@ -294,7 +294,7 @@ How we get from today's board demo to a finished online multiplayer game.
   has 12 steps since the owner's list of that day). Its
   data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **14.1** (admin
-  login and live games), **14.2** (the database), **14.3** (countries), **14.4** (visits) and **14.5** (game records) are built, of the 12. **Next: 14.6 (overview, visitors and countries).**
+  login and live games), **14.2** (the database), **14.3** (countries), **14.4** (visits), **14.5** (game records) and **14.6** (overview, visitors and countries) are built, of the 12. **Next: 14.7 (games and fair play).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -2807,7 +2807,7 @@ puts it live.
     removal reason, a restart in the middle; the counts equal the events the engine gave
     during play; the record of a full online test game matches what happened; other rooms'
     moves go on while a long game is counted.
-- [ ] **14.6 Dashboard: overview, visitors and countries** · M
+- [x] **14.6 Dashboard: overview, visitors and countries** · M
   - Build: the pages **Overview**, **Visitors** and **Countries** of the design, with a period
     picker (today, 7, 30, 90 days, a year) and the change since the period before. The overview
     begins with **Needs attention**.
@@ -2829,7 +2829,7 @@ puts it live.
 - [ ] **14.8 Server page and live check** · M
   - Build: the page **Server** (most people and rooms at once, lost connections and how soon players
     were back, how fast the server answers, problems, before and after each version, reports by
-    reason, today's limits). `check:browser --admin` plays a game and opens `/admin` in a second
+    reason, today's limits), and on the overview's **Needs attention** new reports and limits past 80%. `check:browser --admin` plays a game and opens `/admin` in a second
     tab, which must list it with the right players and money; `check:pr` and CI
     run it. The privacy policy is read once more against what is really kept.
   - Achieve: the limits on the page equal the server's own (`MAX_ROOMS`, `MAX_ROWS_A_DAY`); the
@@ -2839,7 +2839,8 @@ puts it live.
 
 - [ ] **14.9 One game, opened up** · M
   - Build: **Open** on a live game shows its board (owners, houses, pieces), whose turn it is, what the
-    game waits for and since when, the auction or trade that is on, and what happened last.
+    game waits for and since when, the auction or trade that is on, and what happened last. **Needs
+    attention** names a game that has stopped.
   - How: `GET /admin/api/live/<code>` from the game the server follows; the last events are kept in
     memory beside it, not saved. The page words them with `describeEvent`, as the game's log does.
     Nothing on the page can change a game. The policy says that the people who run the game can see
