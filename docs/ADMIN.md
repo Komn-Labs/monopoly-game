@@ -20,6 +20,8 @@ private page for the owner, not part of the game.
 | How is history kept? | In **D1**, Cloudflare's own database, on the free plan (27 December; before that a free Postgres at Neon). The same account as the game, and apart from the storage the games are saved in. Player points (planned for after launch) can use it too. |
 | New and returning visitors? | **Not told apart** (27 December). That needs a key kept in the visitor's browser, which in the EU may need their consent. Visitors are counted per day without one (section 6). |
 | What is kept about a visitor's location? | **The country only.** The dashboard's data never holds an internet address. |
+| How does it look? | Like the [design](https://claude.ai/artifact/HoyCjQ4D1aRFhhNgrjFks6) the owner approved on 27 December (private to the owner; made after the Azia and AdminKit demos, with our own code, colours and letters). |
+| What else does it analyse? | Asked for on 27 December: the steps from a visit to a game, busy hours, when players leave, what happens in a game, whether bots and rules are fair, and how close the server is to its limits (section 7). |
 | How do we go about it? | **Plan first** (this document and Phase 14), then build it step by step, one pull request each. |
 
 ## 2. Where we start
@@ -33,8 +35,10 @@ private page for the owner, not part of the game.
 - **The server already knows every live game.** `RoomStore`
   (`server/src/rooms.ts`) holds every room and seat, and follows each game's
   state for the turn clock (`followed()`). The live page only reads it.
-- **It doesn't know when a game began.** 14.1 adds that, saved with the room
-  (`SavedRoom`), so it is right after a restart too.
+- **It doesn't know when a room was opened or its game began.** 14.1 adds both, saved with
+  the room (`SavedRoom`), so they are right after a restart too.
+- **It has every move of a game until the room closes**, so what happened in a game can be
+  counted when it ends, by playing its moves again (section 6).
 - **Rooms survive a restart** (9.7), so a deployment doesn't end the games in the records.
 - **Removals already say why** (`removePlayer` has a `RemovalReason`), so
   "how often people leave" needs no new engine action.
@@ -118,11 +122,15 @@ are **not** stored: names and codes are in memory for the live page only.
 | `country` | two letters, or `??` |
 | `device` | `phone`, `tablet` or `computer`, as the page's layout decides it |
 | `page` | the first page of the day: home or invite link |
+| `via` | `website`, `android` or `iphone`: the apps' pages come from addresses of their own (`APP_ORIGINS` in `worker.ts`) |
+| `step` | how far they came that day: `opened` the page, `joined` a room, `played` a game, `finished` one |
 
-**`visit_totals`**: `day`, `country`, `device`, `page` and how many `visitors`.
-Once a day is over it is added up into this table, and its rows in
-`visits_today` and its salt are deleted. The first visit of a new day does it, or
-the dashboard when it is opened.
+**`day_counts`**: `day`, `what`, `which` and `count`: for example `country`, `LK`, 12. Once a
+day is over its visitors are added up into this table, **each thing on its own**, and its rows in
+`visits_today` and its salt are deleted. So it can't be read from it that the visitor from one
+country was the one on a tablet. The first visit of a new day does the adding up, or
+the dashboard when it is opened. The same table counts, as they happen: rooms opened, reports by
+reason (never who or what), the most people and rooms at once, and the rows saved that day.
 
 **The visitor's mark** is a hash of the internet address, the browser's name
 (User-Agent) and a random **salt** made anew each day. The salt is kept in the
@@ -141,14 +149,25 @@ it ends.
 | Column | What |
 | --- | --- |
 | `id` | a hash of the game's seed: a game brought back after a restart finds its row again |
-| `started_at`, `ended_at` | times; `ended_at` is empty while it runs |
+| `started_at`, `ended_at` | times; `ended_at` is empty while it runs. The busy hours come from them |
+| `waited` | minutes from opening the room to the start |
 | `public` | public or private room |
 | `players`, `bots` | how many people started, and how many bots |
 | `countries` | the people's country codes in alphabetical order, not by seat |
 | `rounds` | rounds played |
 | `ending` | `winner`, `everyone-left`, or `lost` (no end a day after the start, and no such room open) |
-| `removals` | how many were removed, by reason (left, connection, idle, kicked) |
+| `winner_bot`, `winner_seat`, `winner_set` | whether a bot won, the winner's place in the turn order, and the colour set that brought them the most rent |
+| `removals` | for each player removed: the reason (left, connection, idle, kicked) and the round |
+| `counts` | houses built, auctions, times in jail and trades agreed, as JSON |
+| `talk` | whether written messages, voice messages and the live chat were used: yes or no, never what was said |
 | `settings` | the room's house rules, as JSON |
+
+**What happened in a game is counted once, when it ends**, by playing its moves again from the
+start (`startOnlineGame`, `applyMove`) and reading the events. So nothing is tracked during play, a
+restart loses nothing, and the engine stays the only place that knows the rules. Measured on
+27 December in Node, 29 games of bots: 0.04 ms a move, 0.1 s for a middling game, 0.25 s for the
+longest (6,000 moves, where the measuring stopped). Every other game waits meanwhile, so it is done in parts of 500 moves with a
+pause between them. Not measured on Cloudflare. Only `talk` isn't in the moves: it is kept with the room.
 
 **How long it is kept:** a day's visitor marks until that day is added up;
 totals and games for good. Cloudflare can restore D1 to any minute of the last 7
@@ -157,27 +176,45 @@ there that long. We use it only for repairs, and the privacy policy says so.
 
 ## 7. The dashboard page
 
-`/admin`, Model city's night look (`screens/lobby.css` colours), works on a
-phone too. Four sections, one below the other, with a period picker (today,
-7 days, 30 days, 90 days, a year) for the three history sections:
+`/admin`: a login, then a side menu with seven pages. On a phone the menu is at the bottom, with
+Countries, Fair play and Server under **More**. A dark and a light look, both in the game's own
+colours and letters. A period picker (today, 7 days, 30 days, 90 days, a year) for all but Live.
+The [design](https://claude.ai/artifact/HoyCjQ4D1aRFhhNgrjFks6) shows every page with sample numbers.
 
-1. **Live now** (refreshes every 5 s, and stops while the page is hidden: each
+1. **Overview**: games being played, daily visits, games started and average length, each with
+   its change since the period before; visits by country on a map; devices; visits and games over
+   time. **What stands out** says the most useful findings in words (the busiest time, how many
+   come by an invite link, where people stop), made by fixed rules from the same numbers.
+   **From a visit to a game**: opened the page, went into a room, played, played to the end.
+2. **Live** (refreshes every 5 s, and stops while the page is hidden: each
    request wakes the game server): people connected, rooms waiting, games
-   playing. A table of rooms: code, public or private, waiting or playing,
-   how long, round, and each player with colour, name, country flag, money,
+   playing. For each room: code, public or private, waiting or playing,
+   how long, round, and each player with colour, name, country, money,
    total value (`totalValue` in `shared/src/rules/winning.ts`, as on the results page) and
    connected, away or removed, or a bot. A closed room disappears.
-2. **Visitors**: visitors per day (bars), daily visits for the period,
-   phone / tablet / computer split, first pages.
-3. **Countries**: a world map shaded by daily visits, and a table (country,
-   daily visits, players, games) sorted by visits. The map is a simplified
-   public-domain outline (Natural Earth, 110 m), only in the admin chunk.
-4. **Games**: games started and finished per day, average length and rounds,
-   players per game, how games end, removals by reason, and which house rules
-   rooms use.
+3. **Visitors**: visits over time with the period before as a line, devices, first pages,
+   website or app, and the steps from a visit to a game.
+4. **Countries**: a world map shaded by daily visits, and a table (country, daily visits, share,
+   change, players). The map is a simplified public-domain outline (Natural Earth, 110 m), only in
+   the admin chunk. It leaves out very small countries (Singapore, Malta): the table has them.
+5. **Games**: games over time, average length and rounds, how games end, why and **when** players
+   leave, players per game, house rules used, **the hours games start** (day of the week by hour,
+   in the owner's own time), how long games take, what happens in a game, how players talk, and
+   how many rooms become a game.
+6. **Fair play**, to balance the rules: do bots win too often, does going first help, which
+   colour sets the winners had, and what each house rule does to a game's length. A win is compared with
+   a **fair share**: in a game of four, each has a quarter. Groups with too few games are left out, and
+   the page says how many games it rests on, as small differences are chance.
+7. **Server**: the most people and rooms at once, how many lost their connection, reports by
+   reason, and how close today is to the limits (100 rooms, 80,000 saved rows, 10,000 for stats),
+   red from 80%.
+
+Not on it, as we don't collect it: new and returning visitors, time on a page, and what anyone did
+by name. Not possible either: one-screen games.
 
 Charts are drawn as plain SVG in React (no chart library: the admin chunk
-stays small): one colour per meaning, labels on the bars, readable in the dark look.
+stays small): one colour per meaning, the numbers of each chart in a table under it, colours checked
+for colour-blind readers in both looks.
 
 ## 8. The admin API
 
@@ -186,10 +223,12 @@ All `GET`, all need the key, all JSON.
 | Path | Answers | From |
 | --- | --- | --- |
 | `/admin/api/live` | connections, rooms, seats and a summary of each game | the game server's memory |
-| `/admin/api/visits?days=30` | per day: visitors, by device, by first page | D1 |
+| `/admin/api/visits?days=30` | per day: visitors, by device, first page, website or app, and step | D1 |
 | `/admin/api/countries?days=30` | per country: daily visits, players, games | D1 |
-| `/admin/api/games?days=30` | per day: started, finished; totals for length, rounds, players, endings, removals, settings | D1 |
+| `/admin/api/games?days=30` | per day and hour: started, finished; totals for everything on Games and Fair play | D1 |
+| `/admin/api/server?days=30` | per day: most people and rooms at once, saved rows, reports by reason; today's limits | memory and D1 |
 
+Each history answer also holds the same number of days before, for the changes and the line.
 The history answers are sums made by SQL; no single visitor's or game's row
 leaves the server. `wrangler.jsonc` lists `/admin/api/*` in `run_worker_first`;
 `/admin` itself is the page, like `/privacy`.
@@ -230,8 +269,8 @@ the database is first used), so deploying stays as it is.
   Part 2, C5), because merging puts it live. 14.1: the few people who run the
   game can see the open rooms, with names and money. 14.3: the country. 14.4:
   visits. 14.5: game records.
-- Data kept: daily visit counts by country, device and first page, and game
-  records with no names. No addresses, emails or chat. (A player's report goes to the
+- Data kept: daily counts of visits (country, device, first page, website or app, how far they
+  came), of rooms and of reports by reason, and game records with no names. No addresses, emails or chat. (A player's report goes to the
   team's Discord channel with names and chat, and is not kept here: SPEC.md Part 2, C4.)
 - **Never write "we don't keep internet addresses":** Cloudflare's technical logs
   have them for up to 7 days, as the policy says. What is true: "Our visit
@@ -245,8 +284,8 @@ the database is first used), so deploying stays as it is.
 
 | D1, free plan | Limit | For us |
 | --- | --- | --- |
-| Rows written | 100,000 a day | At most 10,000 (section 3). A visitor is about 2 (written, then deleted), a game about 2 |
-| Rows read | 5 million a day | The sums read totals, not visitors |
+| Rows written | 100,000 a day | At most 10,000 (section 3). A visitor is 2 to 5 (written, each step further, then deleted), a game about 2, so there is room for at least 2,000 visitors a day |
+| Rows read | 5 million a day | The sums read a day's counts and the games, not visitors |
 | Size | 500 MB a database | Years of totals and games |
 | Restore history | 7 days | Section 6 |
 
