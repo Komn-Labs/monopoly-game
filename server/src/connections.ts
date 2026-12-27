@@ -300,6 +300,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
   }
 
   hub.admit((page) => versionsMatch(page, version));
+  hub.running = (socket, run) => store.countingFor(socket.source, run);
 
   hub.onConnection((socket: GameSocket) => {
     const guesses = new GuessLimit();
@@ -472,8 +473,21 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         }
         const { rejoined, added, opened } = restored;
         const { code } = rejoined.room;
-        if (opened) addresses.opened(socket.source, code);
-        else addresses.back(socket.source, code);
+        if (opened) {
+          // It may take the place of the lobby it began in, as saved. Whoever is there with a seat in the game only needs
+          // to come back to it, as after a lost connection; a stranger isn't in it. And the seats' timers end.
+          const seats = new Set(rejoined.room.seats.map((seat) => seat.id));
+          for (const member of hub.members(code)) {
+            const seated = member.data.seat;
+            if (!seated || !seats.has(seated.id)) continue;
+            member.data.seat = undefined;
+            holders.delete(seated.id);
+            member.disconnect();
+          }
+          roomClosed(code, `Room ${code} closed: its game had already begun`);
+          for (const id of seats) stopTimer(seatTimers, id);
+          addresses.opened(socket.source, code);
+        } else addresses.back(socket.source, code);
         // The others back before this browser missed these moves: they get them in order.
         for (const move of added) hub.to(code).emit("game:move", move);
         sitDown(code, rejoined.seatId);

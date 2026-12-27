@@ -194,6 +194,8 @@ export class RoomStore {
   /** The rooms opened from storage since the start: what was saved of them may be old. */
   private readonly reopened = new Set<string>();
   private readonly saved: SavedRooms | undefined;
+  /** Rooms with messages that storage doesn't have yet. */
+  private readonly unsavedChats = new Set<string>();
   private readonly makeCode: (length: number) => string;
   private readonly makeId: () => string;
   private readonly makeSeed: () => string;
@@ -264,7 +266,7 @@ export class RoomStore {
     return room;
   }
 
-  /** Saves the room as it is now, but for its chat (`addChat` does); what hasn't changed isn't written. */
+  /** Saves the room as it is now; what hasn't changed isn't written. */
   private save(code: string): void {
     const room = this.rooms.get(code);
     if (!room) return;
@@ -280,6 +282,7 @@ export class RoomStore {
       emptySince: this.emptySince.get(code) ?? null,
     });
     if (game) this.saved.moves(code, game.moves);
+    if (this.unsavedChats.has(code) && this.saved.chat(code, this.chats.get(code)!)) this.unsavedChats.delete(code);
   }
 
   private checkSpace(): void {
@@ -383,6 +386,12 @@ export class RoomStore {
     return room !== undefined && room.seats.some((seat) => !seat.bot && !room.away.includes(seat.id));
   }
 
+  /** Runs what a player asked for; what is saved of it counts for their address (addresses.ts). */
+  countingFor(source: string, run: () => void): void {
+    if (this.saved) this.saved.countingFor(source, run);
+    else run();
+  }
+
   /** Whether every person in the room is away: nobody is connected (a bot has no connection). */
   allAway(code: string): boolean {
     const room = this.get(code);
@@ -445,14 +454,15 @@ export class RoomStore {
     const code = normalizeRoomCode(saved.code);
     this.checkSigned(code, seatId, token, game);
     const room = this.rooms.get(code);
-    // Saved before its game began, and not since: this seat's copy has the game.
-    const lobby = room && !room.started && this.reopened.has(code) && this.tokens.get(code)!.get(seatId) === token;
-    if (!room) {
-      // A signed copy of an old game can be sent again and again: no more rooms than fit in memory. (A lobby gives its own place.)
-      this.checkSpace();
-      mayOpen();
-    }
+    // Saved before its game began, and not since: the copy has the game, also if this player joined later than that.
+    const sameRoom = () => game.start.seats.some((seat) => this.tokens.get(code)!.has(seat.id));
+    const lobby = room && !room.started && this.reopened.has(code) && sameRoom();
     if (!room || lobby) {
+      // A signed copy of an old game can be sent again and again: no more rooms than fit in memory. (In place of a lobby it is no new one.)
+      if (!lobby) {
+        this.checkSpace();
+        mayOpen();
+      }
       // Before anything changes: if the engine fails on the copy, there must be no room without its game.
       const followed = follow(game.start, game.moves);
       if (lobby) this.close(code);
@@ -528,6 +538,7 @@ export class RoomStore {
     this.games.delete(key);
     this.tokens.delete(key);
     this.chats.delete(key);
+    this.unsavedChats.delete(key);
     this.emptySince.delete(key);
     this.reopened.delete(key);
     this.saved?.forget(key);
@@ -566,7 +577,8 @@ export class RoomStore {
       if (++kept > VOICE_HISTORY) chat.messages[i] = { ...old, voice: { ...old.voice, audio: null } };
     }
     if (message.voice) this.letOldSoundGo();
-    this.saved?.chat(code, chat);
+    this.unsavedChats.add(code);
+    this.save(code);
     return message;
   }
 
@@ -846,7 +858,8 @@ export class RoomStore {
     if (this.signer) move.sig = this.signer.signMove(code, game.start.seed, move);
     game.moves.push(move);
     game.state = result.state;
-    this.saved?.moves(code, game.moves);
+    // All of it: how the game began may not have been saved yet, and without that its moves are no use.
+    this.save(code);
     return move;
   }
 

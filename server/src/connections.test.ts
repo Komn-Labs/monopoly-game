@@ -489,6 +489,92 @@ describe("limits that a new connection doesn't reset", () => {
     expect((await create(more)).ok).toBe(true);
   });
 
+  it("saved rows: what is done over many connections shares what one address may use, whatever they do", async () => {
+    server.stop();
+    const storage = new MemoryStorage();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await startServer(undefined, {}, { saved: new SavedRooms(storage, undefined, undefined, { room: 1_000, address: 40 }) });
+    const isSaved = (code: string) => storage.texts.has(`room/${code}`);
+    const browsers = await room("Ana", "Ben");
+    await startGame(browsers);
+    const copy = backupOf(browsers[0]!);
+    for (const b of browsers) await b.socket.emitWithAck("room:leave");
+    store.close(copy.room.code);
+    for (let i = 0; i < 30; i++) {
+      const eve = await openBrowser(undefined, HERE);
+      await create(eve);
+      await eve.socket.emitWithAck("room:leave");
+      eve.socket.disconnect();
+    }
+    const again = await create(await openBrowser(undefined, HERE));
+    expect(again.ok && isSaved(again.room.code)).toBe(false);
+    expect((await (await openBrowser(undefined, HERE)).socket.emitWithAck("room:restore", copy)).ok).toBe(true);
+    expect(isSaved(copy.room.code)).toBe(false);
+    const other = await create(await openBrowser(undefined, ELSEWHERE));
+    expect(other.ok && isSaved(other.room.code)).toBe(true);
+  });
+
+  it("saved rows: a lost connection counts for its address too", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    server.stop();
+    const storage = new MemoryStorage();
+    await startServer(undefined, { emptyRoomMs: 5_000 }, { saved: new SavedRooms(storage, undefined, undefined, { room: 1_000, address: 12 }) });
+    const browsers = await room("Ana", "Ben");
+    const [ana, ben] = browsers;
+    await startGame(browsers);
+    const { code } = ana!.room!;
+    // Each end of a connection that leaves nobody there saves since when.
+    ben!.socket.disconnect();
+    ana!.socket.disconnect();
+    for (let i = 0; i < 20; i++) {
+      await until(() => store.get(code)!.away.length === 2, "everyone to be away");
+      const eve = await openBrowser(undefined, HERE);
+      expect((await eve.socket.emitWithAck("room:rejoin", { code, token: ana!.token })).ok).toBe(true);
+      eve.socket.disconnect();
+    }
+    const made = await create(await openBrowser(undefined, HERE));
+    expect(made.ok && storage.texts.has(`room/${made.room.code}`)).toBe(false);
+    expect(storage.rows).toBeLessThan(30);
+  });
+
+  it("a game that is back takes the place of the lobby that was saved: a stranger there is told, a player there comes back to it, and nobody's seat is given up", async () => {
+    const storage = new MemoryStorage();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const signer = new Signer("a-long-secret-key-for-tests");
+    server.stop();
+    // Only the lobby with Ana and Ben is saved.
+    await startServer(undefined, {}, { signer, saved: new SavedRooms(storage, undefined, undefined, { room: 2, address: 1_000 }) });
+    const browsers = await room("Ana", "Ben", "Cy");
+    const [ana, , cy] = browsers;
+    await startGame(browsers);
+    const { code } = ana!.room!;
+    const { address } = server;
+    server.stop();
+    await until(() => browsers.every((b) => !b.socket.connected), "the browsers to see the server gone");
+    await startServer(address, { restartGraceMs: 100, emptyRoomMs: 5_000 }, { signer, saved: new SavedRooms(storage) });
+    const zed = await openBrowser();
+    const closed = vi.fn();
+    zed.socket.on("room:closed", closed);
+    expect((await zed.socket.emitWithAck("room:join", { code, name: "Zed" })).ok).toBe(true);
+    // Ana's page has no move yet, so she got the lobby.
+    const first = await openBrowser();
+    const [told, dropped] = [vi.fn(), vi.fn()];
+    first.socket.on("room:closed", told);
+    first.socket.on("disconnect", dropped);
+    expect(await first.socket.emitWithAck("room:rejoin", { code, seatId: ana!.seatId, token: ana!.token, moves: 0 })).toMatchObject({ ok: true, game: null });
+    const back = await openBrowser();
+    expect(await back.socket.emitWithAck("room:restore", backupOf(cy!))).toMatchObject({ ok: true, seatId: cy!.seatId });
+    await until(() => closed.mock.calls.length > 0, "the stranger to be told");
+    // A dropped connection is what a page comes back from by itself; "closed" would cost her the seat.
+    await until(() => dropped.mock.calls.length > 0 && first.socket.connected, "Ana's connection to be back");
+    expect(told).not.toHaveBeenCalled();
+    const reply = await first.socket.emitWithAck("room:rejoin", { code, seatId: ana!.seatId, token: ana!.token, moves: 0 });
+    expect(reply).toMatchObject({ ok: true, seatId: ana!.seatId, game: { moves: [] } });
+    expect((await zed.socket.emitWithAck("room:watch", { code })).ok).toBe(true);
+    await new Promise((done) => setTimeout(done, 200));
+    expect(store.get(code)!.seats.map((seat) => seat.name)).toEqual(["Ana", "Ben", "Cy"]);
+  });
+
   it("big messages: refused ones are never read, on however many connections they come", async () => {
     server.stop();
     await startServer(undefined, { rateLimits: true });
