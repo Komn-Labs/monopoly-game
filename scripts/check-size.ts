@@ -191,9 +191,12 @@ async function main(): Promise<boolean> {
   const browser = await Devtools.connect(webSocketDebuggerUrl, scratch);
 
   const home = await visit(browser, "/", HOME_READY, false);
-  await home.shut();
+  // Before it is closed: that takes the phone's size away, and the page then asks for a computer's pictures.
   const kept = forWorker.splice(0);
+  await home.shut();
+  forWorker.length = 0;
   const game = await visit(browser, "/local?seed=scenario", GAME_READY, false, SCENARIOS.trade());
+  const keptToo = [...forWorker];
   await game.shut();
   const measured: Record<Measured, File[]> = {
     "Home page": home.own,
@@ -201,7 +204,7 @@ async function main(): Promise<boolean> {
     "Home page, and what is kept for no internet": [...home.filesAll, ...kept],
     "A game, until the dice": game.files,
     "A game, with its walking pieces": game.filesAll,
-    "A game, and every piece kept for no internet": [...game.filesAll, ...forWorker],
+    "A game, and every piece kept for no internet": [...game.filesAll, ...keptToo],
   };
   console.log("What a phone downloads the first time (KB, compressed as Cloudflare does)\n");
   let ok = true;
