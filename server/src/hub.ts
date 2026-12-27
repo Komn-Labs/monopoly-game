@@ -24,12 +24,21 @@ import {
   type ServerToClientEvents,
 } from "@game/shared";
 import { sourceOf } from "./addresses.js";
+import { countryOf } from "./countries.js";
 import { maxFrame } from "./limits.js";
 
 /** One connection as the hub writes to it. */
 export interface Line {
   send(text: string): void;
   close(code: number, reason: string): void;
+}
+
+/** Where a connection comes from, as whoever runs the hub knows it. */
+export interface From {
+  /** The internet address. */
+  address?: string | null;
+  /** The country, as Cloudflare says it. */
+  country?: string | null;
 }
 
 /** What the server remembers about a connection: the seat it holds, or the room it watches. */
@@ -85,6 +94,8 @@ export class GameSocket implements Outlet {
     private readonly line: Line,
     /** Where it comes from (addresses.ts): the same for every connection from one internet address. */
     readonly source: string,
+    /** Its country (countries.ts), for the admin page only: never tell a player. */
+    readonly country: string,
   ) {}
 
   /** The message types are what a page should send: check them, as anything can arrive. */
@@ -212,9 +223,9 @@ export class Hub {
     this.connected = connected;
   }
 
-  /** A new connection from a page of this version, at this internet address; the caller passes on what arrives (`receive`) and its end (`ended`). */
-  open(line: Line, version: unknown, address?: string | null): GameSocket {
-    const socket = new GameSocket(this, line, sourceOf(address));
+  /** A new connection from a page of this version; the caller passes on what arrives (`receive`) and its end (`ended`). */
+  open(line: Line, version: unknown, { address, country }: From = {}): GameSocket {
+    const socket = new GameSocket(this, line, sourceOf(address), countryOf(country));
     if (!this.admits(version)) {
       // A browser can't read why a connection was refused, so it is opened and closed with the reason.
       socket.disconnect(CLOSED_OLD_VERSION, OLD_VERSION);

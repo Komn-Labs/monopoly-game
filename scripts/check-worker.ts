@@ -49,7 +49,8 @@ function check(what: string, ok: boolean, found?: unknown): void {
 
 function open(version: string): Connection {
   const connection = new Connection({
-    open: () => new WebSocket(`ws://127.0.0.1:${PORT}${SOCKET_PATH}?version=${version}`),
+    // Stands in for Cloudflare, which writes the first on every request, over a visitor's own. The second is a lie.
+    open: () => new WebSocket(`ws://127.0.0.1:${PORT}${SOCKET_PATH}?version=${version}`, { headers: { "CF-IPCountry": "LK", "X-Player-Country": "QZ" } } as never),
     retryMs: 200,
     longestRetryMs: 500,
   });
@@ -183,6 +184,8 @@ async function main(): Promise<void> {
   const live = (await admin.json()) as LiveAnswer;
   const shown = live.rooms.find((room) => room.code === code);
   check("they are for the admin key, with the game and its players", admin.status === 200 && live.connections === 2 && shown?.game?.round === 1 && shown.players.map((player) => player.name).join() === "Ana,Ben", live);
+  const countries = shown?.players.map((player) => player.country);
+  check("with each player's country as Cloudflare says it, whatever a visitor writes", countries?.join() === "LK,LK", countries);
   check("and no browser keeps the answer", admin.headers.get("Cache-Control") === "no-store" && /json/.test(admin.headers.get("Content-Type") ?? ""), [...admin.headers]);
   check("the admin key changes nothing: it can only look", (await askLive(ADMIN_KEY, "POST")).status === 405);
 

@@ -546,6 +546,8 @@ it. The page is `client/src/admin/`, a file of its own that only `/admin` fetche
 `server/src/adminApi.ts`, not in `shared/`, whose every change asks open pages to reload. It asks every 5 s,
 and not while it is hidden. In development the key is `only-for-running-it-on-this-computer`
 (`server/package.json`).
+Each player's country comes from Cloudflare (`CF-IPCountry`, passed on by `worker.ts` as the address is) and is
+kept by seat (`Countries`, `server/src/countries.ts`), in memory, for this page only: it is in no message to a player.
 After a deploy the page can be new and the game server still the old one for a while, whose answers lack what is new: `AdminGuard.tsx`
 then says so and tries again every 5 s, instead of the crash screen.
 

@@ -2,12 +2,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { LiveAnswer, LivePlayer } from "../../../server/src/adminApi.js";
+import { countryFlag, countryName } from "./countries.js";
 import { Login, Shell } from "./AdminPage.js";
 import { LivePage, countsOf, lasted, playerWords } from "./LivePage.js";
 
 const NOW = Date.UTC(2026, 11, 27, 12);
 const MINUTE = 60_000;
-const person = (name: string, more: Partial<LivePlayer> = {}): LivePlayer => ({ id: name, name, color: "#ef4444", bot: false, host: false, here: true, playing: null, ...more });
+const person = (name: string, more: Partial<LivePlayer> = {}): LivePlayer => ({ id: name, name, color: "#ef4444", bot: false, country: "??", host: false, here: true, playing: null, ...more });
 const playing = (more: Partial<NonNullable<LivePlayer["playing"]>> = {}) => ({ money: 1500, worth: 1740, out: null, inJail: false, turn: false, won: false, ...more });
 
 const LIVE: LiveAnswer = {
@@ -19,7 +20,7 @@ const LIVE: LiveAnswer = {
     {
       code: "ABCD", visibility: "public", maxPlayers: 4, openedAt: NOW - 70 * MINUTE,
       game: { beganAt: NOW - 65 * MINUTE, round: 12, finished: false },
-      players: [person("Ana", { host: true, playing: playing({ turn: true }) }), person("Ben", { here: false, playing: playing({ out: "left", money: 77 }) }), person("Robo", { bot: true, here: false, playing: playing() })],
+      players: [person("Ana", { country: "LK", host: true, playing: playing({ turn: true }) }), person("Ben", { here: false, playing: playing({ out: "left", money: 77 }) }), person("Robo", { bot: true, country: null, here: false, playing: playing() })],
     },
     { code: "EFGH", visibility: "public", maxPlayers: 2, openedAt: null, game: { beganAt: null, round: 30, finished: true }, players: [person("Dee", { playing: playing({ won: true }) })] },
     { code: "KXBWQZ", visibility: "private", maxPlayers: 6, openedAt: NOW - 3 * MINUTE, game: null, players: [person("Wim", { host: true }), person("Xia", { here: false })] },
@@ -41,13 +42,21 @@ describe("Live", () => {
 
   it("shows each room: its code, kind, stage, how long, and its players", () => {
     const shown = text(renderToStaticMarkup(<LivePage live={LIVE} />));
-    expect(shown).toContain("ABCD Playing, round 12 Public Began 1 h 5 min ago Player Money Worth A Ana Host, connected, their turn $1,500 $1,740");
+    expect(shown).toContain("ABCD Playing, round 12 Public Began 1 h 5 min ago Player Money Worth A Ana 🇱🇰 Sri Lanka Host, connected, their turn $1,500 $1,740");
     expect(shown).toContain("EFGH Finished, round 30 Public Start not known");
     expect(shown).toContain("KXBWQZ Waiting Private Opened 3 min ago 2 of 6 seats taken");
   });
 
   it("shows no money for a player who is out", () => {
     expect(renderToStaticMarkup(<LivePage live={LIVE} />)).not.toContain("$77");
+  });
+
+  it("shows where each person is, and nothing for a bot", () => {
+    const html = renderToStaticMarkup(<LivePage live={LIVE} />);
+    expect(text(html)).toContain("B Ben Country not known Player, left the game");
+    expect(text(html)).toContain("R Robo Bot");
+    expect([countryName("DE"), countryName("GB"), countryName("??"), countryName("QQ")]).toEqual(["Germany", "United Kingdom", "Country not known", "Country not known"]);
+    expect([countryFlag("DE"), countryFlag("??")]).toEqual(["🇩🇪", ""]);
   });
 
   it("says so when no room is open", () => {

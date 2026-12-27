@@ -194,7 +194,7 @@ async function checkAdmin(site: string, code: string, ben: Tab, annOut: boolean)
   const room = `.admin__room[aria-label="Room ${code}"]`;
   const rows = () =>
     admin.page.evaluate<Array<{ name: string; words: string; money: string }>>(
-      `[...document.querySelectorAll(${JSON.stringify(`${room} tbody tr`)})].map((row) => ({ name: row.querySelector("strong").textContent, words: row.querySelector("small").textContent, money: row.cells[1]?.textContent ?? "" }))`,
+      `[...document.querySelectorAll(${JSON.stringify(`${room} tbody tr`)})].map((row) => ({ name: row.querySelector("strong").textContent, words: [...row.querySelectorAll("small")].at(-1).textContent, money: row.cells[1]?.textContent ?? "" }))`,
     );
   await waitFor("the admin page to show the game", async () => (await rows()).length === 2 + BOTS);
   let seen: unknown;

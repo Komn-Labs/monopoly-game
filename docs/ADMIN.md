@@ -105,9 +105,10 @@ browser (home, invite, room)        Worker (worker.ts)              game server 
   (`ADDRESS_HEADER` in `worker.ts`).
 - Two letters (`LK`, `DE`, …). `??` when unknown: Cloudflare's `XX`, Tor's `T1`,
   anything that isn't two letters, and development.
-- It is kept with the connection, in memory, for the live page. Players never
+- It is kept by seat, in memory, until the room closes, so that a player who is away or left the
+  game still has one (`server/src/countries.ts`). After a restart it isn't known until they are back. Players never
   see each other's country: it is in no message to a browser.
-- The dashboard shows a flag (emoji from the code) and the country's name
+- The dashboard shows a flag (emoji from the code; Windows has none and shows the letters) and the country's name
   (`Intl.DisplayNames`, no extra data).
 
 ## 6. What is stored

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { totalValue } from "@game/shared";
 import { SHORTEST_ADMIN_KEY, adminKeyProblem, adminRefusal, liveAnswer } from "./admin.js";
+import { Countries } from "./countries.js";
 import { RoomStore } from "./rooms.js";
 import { SavedRooms } from "./saving.js";
 import { playMoves } from "./testing/moves.js";
@@ -10,6 +11,8 @@ import { MemoryStorage } from "./testing/storage.js";
 const KEY = "k".repeat(SHORTEST_ADMIN_KEY);
 const LIVE = "/admin/api/live";
 const MINUTE = 60_000;
+
+const countries = new Countries();
 
 beforeEach(() => void vi.useFakeTimers({ now: Date.UTC(2026, 11, 27, 12) }));
 afterEach(() => void vi.useRealTimers());
@@ -48,17 +51,18 @@ describe("the live answer", () => {
     const { code } = ana.room;
     const ben = store.join(code, "Ben");
     store.addBot(code, ana.seat.id);
+    countries.sat(code, ben.seat.id, "LK");
     store.disconnect(code, ben.seat.id);
     vi.advanceTimersByTime(3 * MINUTE);
-    const { now, connections, maxRooms, stats, rooms } = liveAnswer(store, 7, "working");
+    const { now, connections, maxRooms, stats, rooms } = liveAnswer(store, countries, 7, "working");
     expect({ connections, maxRooms, stats }).toEqual({ connections: 7, maxRooms: store.maxRooms, stats: "working" });
     expect(rooms).toHaveLength(1);
     expect(rooms[0]).toMatchObject({ code, visibility: "private", maxPlayers: 4, game: null });
     expect(now - rooms[0]!.openedAt!).toBe(3 * MINUTE);
-    expect(rooms[0]!.players.map(({ name, bot, host, here, playing }) => ({ name, bot, host, here, playing }))).toEqual([
-      { name: "Ana", bot: false, host: true, here: true, playing: null },
-      { name: "Ben", bot: false, host: false, here: false, playing: null },
-      { name: rooms[0]!.players[2]!.name, bot: true, host: false, here: false, playing: null },
+    expect(rooms[0]!.players.map(({ name, bot, country, host, here, playing }) => ({ name, bot, country, host, here, playing }))).toEqual([
+      { name: "Ana", bot: false, country: "??", host: true, here: true, playing: null },
+      { name: "Ben", bot: false, country: "LK", host: false, here: false, playing: null },
+      { name: rooms[0]!.players[2]!.name, bot: true, country: null, host: false, here: false, playing: null },
     ]);
   });
 
@@ -81,7 +85,7 @@ describe("the live answer", () => {
     // Anybody's: the numbers must be the engine's, not made here.
     state.properties[1]!.owner = state.players[0]!.id;
     state.players[1]!.cash = 321;
-    const { now, rooms } = liveAnswer(store, 3, "none");
+    const { now, rooms } = liveAnswer(store, countries, 3, "none");
     const { game: played, openedAt, players } = rooms[0]!;
     expect(played).toEqual({ beganAt: now - MINUTE, round: 1, finished: false });
     expect(now - openedAt!).toBe(6 * MINUTE);
@@ -95,11 +99,11 @@ describe("the live answer", () => {
     const { store, code, ana, ben, cy } = game();
     store.serverMove(code, { type: "removePlayer", playerId: ben.seat.id, reason: "left" });
     store.leave(code, ben.seat.id);
-    const shown = () => Object.fromEntries(liveAnswer(store, 0, "none").rooms[0]!.players.map(({ name, here, playing }) => [name, { here, out: playing!.out, won: playing!.won, turn: playing!.turn }]));
+    const shown = () => Object.fromEntries(liveAnswer(store, countries, 0, "none").rooms[0]!.players.map(({ name, here, playing }) => [name, { here, out: playing!.out, won: playing!.won, turn: playing!.turn }]));
     expect(shown()).toMatchObject({ Ana: { here: true, out: null }, Ben: { here: false, out: "left" }, Cy: { here: true, out: null } });
     store.serverMove(code, { type: "removePlayer", playerId: cy.seat.id, reason: "idle" });
     expect(shown()).toMatchObject({ Ana: { out: null, won: true, turn: false }, Ben: { won: false }, Cy: { out: "idle", won: false } });
-    expect(liveAnswer(store, 0, "none").rooms[0]!.game!.finished).toBe(true);
+    expect(liveAnswer(store, countries, 0, "none").rooms[0]!.game!.finished).toBe(true);
     // The winner closes the page: the game isn't theirs any more, but it still shows who won.
     store.leave(code, ana.seat.id);
     expect(shown()).toMatchObject({ Ana: { here: false, won: true } });
@@ -108,11 +112,11 @@ describe("the live answer", () => {
   it("is the same after a restart, but that everyone is away", () => {
     const storage = new MemoryStorage();
     const { store, code } = game(new SavedRooms(storage));
-    const before = liveAnswer(store, 3, "none").rooms;
+    const before = liveAnswer(store, countries, 3, "none").rooms;
     const again = new RoomStore({ saved: new SavedRooms(storage) });
     again.loadSaved(10 * MINUTE);
     expect(before[0]!.game!.beganAt).toBe(before[0]!.openedAt! + 5 * MINUTE);
-    expect(liveAnswer(again, 0, "none").rooms).toEqual(before.map((room) => ({ ...room, players: room.players.map((player) => ({ ...player, here: false })) })));
+    expect(liveAnswer(again, countries, 0, "none").rooms).toEqual(before.map((room) => ({ ...room, players: room.players.map((player) => ({ ...player, here: false })) })));
     expect(again.followed(code)).toBeDefined();
   });
 
@@ -123,7 +127,7 @@ describe("the live answer", () => {
     storage.texts.set(`room/${code}`, JSON.stringify(older));
     const again = new RoomStore({ saved: new SavedRooms(storage) });
     again.loadSaved(10 * MINUTE);
-    expect(liveAnswer(again, 0, "none").rooms[0]).toMatchObject({ code, openedAt: null, game: { beganAt: null, round: 1 } });
+    expect(liveAnswer(again, countries, 0, "none").rooms[0]).toMatchObject({ code, openedAt: null, game: { beganAt: null, round: 1 } });
   });
 
   it("doesn't know when a game began that a browser brought back", () => {
@@ -131,7 +135,7 @@ describe("the live answer", () => {
     const { start, moves } = store.game(code)!;
     const again = new RoomStore();
     again.restore({ room: ana.room, seatId: ana.seat.id, token: ana.token, game: { start, moves } });
-    expect(liveAnswer(again, 1, "none").rooms[0]).toMatchObject({ code, openedAt: null, game: { beganAt: null } });
+    expect(liveAnswer(again, countries, 1, "none").rooms[0]).toMatchObject({ code, openedAt: null, game: { beganAt: null } });
   });
 
   it("puts games before rooms that wait, and leaves out closed ones", () => {
@@ -143,9 +147,9 @@ describe("the live answer", () => {
       store.start(ana.room.code, ana.seat.id);
       return { code: ana.room.code, ana, ben, cy };
     })();
-    expect(liveAnswer(store, 0, "none").rooms.map((room) => room.code)).toEqual([code, waiting.room.code]);
+    expect(liveAnswer(store, countries, 0, "none").rooms.map((room) => room.code)).toEqual([code, waiting.room.code]);
     for (const { seat } of [ana, ben, cy]) store.leave(code, seat.id);
-    expect(liveAnswer(store, 0, "none").rooms.map((room) => room.code)).toEqual([waiting.room.code]);
+    expect(liveAnswer(store, countries, 0, "none").rooms.map((room) => room.code)).toEqual([waiting.room.code]);
   });
 
   it("counts a round each time the turn has gone round the table, also past a player who is out", () => {

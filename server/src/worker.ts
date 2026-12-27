@@ -12,6 +12,7 @@ import type { D1Database, DurableObjectNamespace, DurableObjectState, Fetcher, S
 import { DEV_VERSION, SOCKET_PATH } from "@game/shared";
 import { ADMIN_API, adminKeyProblem, adminRefusal, liveAnswer } from "./admin.js";
 import { handleConnections } from "./connections.js";
+import { Countries } from "./countries.js";
 import { Hub } from "./hub.js";
 import { cloudflareRelay } from "./relay.js";
 import { discordReports } from "./reports.js";
@@ -54,6 +55,8 @@ const HEADERS = {
 
 /** How the Worker tells the game server a player's internet address, for its limits (addresses.ts). */
 const ADDRESS_HEADER = "X-Player-Address";
+/** And their country, for the admin page (countries.ts). */
+const COUNTRY_HEADER = "X-Player-Country";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -71,6 +74,7 @@ export default {
     // Cloudflare writes CF-Connecting-IP, and refuses a visitor who sends one; `set` replaces what they wrote here.
     const onward = new Request(request);
     onward.headers.set(ADDRESS_HEADER, request.headers.get("CF-Connecting-IP") ?? "");
+    onward.headers.set(COUNTRY_HEADER, request.headers.get("CF-IPCountry") ?? "");
     return (await gameServer(env).fetch(onward as never)) as unknown as Response;
   },
 };
@@ -154,6 +158,7 @@ export class GameServerObject {
   private readonly hub = new Hub();
   private readonly store: RoomStore;
   private readonly stats: Stats | undefined;
+  private readonly countries = new Countries();
 
   constructor(state: DurableObjectState, env: Env) {
     const signer = signerFor(env.MOVE_KEY, version);
@@ -163,16 +168,17 @@ export class GameServerObject {
     if (!sendReport) console.warn("REPORT_WEBHOOK_URL is not set: players' reports can't be sent. Set it in production.");
     this.store = new RoomStore({ signer, saved: new SavedRooms(sqlStorage(state.storage.sql)) });
     this.stats = env.STATS && new Stats(statsDatabase(env.STATS));
-    handleConnections(this.hub, this.store, { version, relay, sendReport, stats: this.stats });
+    handleConnections(this.hub, this.store, { version, relay, sendReport, stats: this.stats, countries: this.countries });
   }
 
   async fetch(request: Request): Promise<Response> {
     // Only the Worker can ask this, and it has checked the key.
-    if (new URL(request.url).pathname.startsWith(ADMIN_API)) return Response.json(liveAnswer(this.store, this.hub.size, this.stats?.check() ?? "none"));
+    if (new URL(request.url).pathname.startsWith(ADMIN_API)) return Response.json(liveAnswer(this.store, this.countries, this.hub.size, this.stats?.check() ?? "none"));
     const [page, line] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     // Not `acceptWebSocket`: that lets the object sleep between messages, which would clear its rooms.
     line.accept();
-    const socket = this.hub.open(line, new URL(request.url).searchParams.get("version"), request.headers.get(ADDRESS_HEADER));
+    const from = { address: request.headers.get(ADDRESS_HEADER), country: request.headers.get(COUNTRY_HEADER) };
+    const socket = this.hub.open(line, new URL(request.url).searchParams.get("version"), from);
     line.addEventListener("message", ({ data }) => socket.receive(data));
     line.addEventListener("close", () => socket.ended());
     line.addEventListener("error", () => socket.ended());

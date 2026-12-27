@@ -524,6 +524,7 @@ players can write to each other. Links stand at the foot of the home and invite 
   | The same, after the room closed | Up to 30 days in Cloudflare's own restore history of a Durable Object, which can't be turned off | Cloudflare's documentation |
   | The last 10 voice messages | In memory only | C |
   | Open rooms, seen by the people who run the game: codes, names, who is connected, money. No messages | Not kept: only shown while the room is open | The admin page, step 14.1 (`server/src/admin.ts`) |
+  | A player's country, for the same people; no player is told another's | In the game server's memory only, until the room closes (`server/src/countries.ts`) | Step 14.3 |
   | How many rooms were opened each day, public and private; nothing about who | For good, in the stats database (D1, in the EU) | Step 14.2 (`server/src/stats/`) |
   | The live chat | Never; a private room can connect browsers directly | C3 |
   | Internet address, scrambled, for the limits per address | In the game server's memory only, until it restarts at the latest: never saved, logged or sent (`server/src/addresses.ts`) | C2, D |
