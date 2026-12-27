@@ -131,6 +131,17 @@ describe("being called back", () => {
     expect(told).toEqual([expect.objectContaining({ to: "Ben", notice: expect.objectContaining({ kind: "started" }) })]);
   });
 
+  it("but not the host's: nobody else can start the game", async () => {
+    server.stop();
+    startServer({ seatGraceMs: 40, calledGraceMs: 5_000 });
+    await room("Ann", "Ben");
+    await player("Ann").socket.emitWithAck("push:on", phone("Ann"));
+    dropLine(player("Ann").socket);
+    await quiet(120);
+    expect(store.get(code)!.seats.map(({ name }) => name)).toEqual(["Ben"]);
+    expect(store.get(code)!.hostId).toBe(player("Ben").id);
+  });
+
   it("does not keep it for ever", async () => {
     server.stop();
     startServer({ seatGraceMs: 10, calledGraceMs: 60 });
@@ -147,7 +158,7 @@ describe("being called back", () => {
     expect(told).toEqual([]);
     await looks("Ben", false);
     await until("Ben");
-    expect(told).toEqual([{ to: "Ben", notice: { kind: "turn", code }, topic: `${code}-turn` }]);
+    expect(told).toEqual([{ to: "Ben", notice: { kind: "turn", code }, topic: expect.stringMatching(/^[\w-]{16}-turn$/) }]);
     await looks("Ben", true);
     await until("Ann");
     await until("Ben");
@@ -160,7 +171,7 @@ describe("being called back", () => {
     await until("Ann");
     await looks("Ben", false);
     await send(player("Ann"), offer("Ben"));
-    expect(told).toEqual([{ to: "Ben", notice: { kind: "offer", code, from: "Ann" }, topic: `${code}-offer` }]);
+    expect(told).toEqual([{ to: "Ben", notice: { kind: "offer", code, from: "Ann" }, topic: expect.stringMatching(/^[\w-]{16}-offer$/) }]);
     // Offer after offer is one call, not twenty.
     await send(player("Ann"), offer("Ben"));
     expect(told).toHaveLength(1);
@@ -204,7 +215,7 @@ describe("the turn clock is nearly out", () => {
     await quiet(100);
     expect(told).toEqual([]);
     await quiet(250);
-    expect(told).toEqual([{ to: "Ben", notice: { kind: "clock", code, seconds: 2 }, topic: `${code}-turn` }]);
+    expect(told).toEqual([{ to: "Ben", notice: { kind: "clock", code, seconds: 2 }, topic: expect.stringMatching(/^[\w-]{16}-turn$/) }]);
     await quiet(150);
     expect(told).toHaveLength(1);
   });
@@ -413,6 +424,41 @@ describe("an address its service doesn't know", () => {
     notices.follow("ONE", at(4));
     await pass(AGAIN_AFTER_MS[0]!);
     expect(send).toHaveBeenCalledTimes(3);
+  });
+
+  it("says that the game started, but no longer whose turn it was", async () => {
+    const { notices, send, pass } = away("gone", "sent");
+    notices.started("ONE", at(1), "a");
+    await quiet(0);
+    notices.follow("ONE", at(2, 0));
+    await pass(AGAIN_AFTER_MS[0]!);
+    expect(send.mock.calls.map(([, notice]) => notice)).toEqual([
+      { kind: "started", code: "ONE", yourTurn: true },
+      { kind: "started", code: "ONE", yourTurn: false },
+    ]);
+  });
+
+  it("is asked once more when sending failed, and never forgotten for that", async () => {
+    const { notices, send, pass } = away("failed", "failed");
+    await pass(NEW_ADDRESS_MS);
+    notices.follow("ONE", at(2));
+    for (const ms of AGAIN_AFTER_MS) await pass(ms);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(notices.canCall("b")).toBe(true);
+  });
+
+  it("is given a topic that doesn't tell the room's code, the same for all of a seat's turns", async () => {
+    const { notices, send } = away();
+    notices.follow("ONE", at(2));
+    notices.follow("ONE", at(4));
+    const topics = send.mock.calls.map(([, , { topic }]) => topic);
+    expect(topics[0]).toBe(topics[1]);
+    // What a push service takes: 32 letters, digits, - and _ at most.
+    expect(topics[0]).toMatch(/^[\w-]{1,32}$/);
+    expect(topics[0]).not.toContain("ONE");
+    const other = away();
+    other.notices.follow("ONE", at(2));
+    expect(other.send.mock.calls[0]![2].topic).not.toBe(topics[0]);
   });
 
   it("is not asked again for the clock's warning, which would no longer be true", async () => {

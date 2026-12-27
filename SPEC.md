@@ -280,7 +280,8 @@ time. **Built in 9.7:** it opens the saved rooms again, with everyone away, and
 the pages come back to their seats by themselves:
 
 - A room not yet started keeps a seat for 3 minutes (30 s after an ordinary lost
-  connection, or 3 minutes too for a player who turned notifications on, 13.9), as
+  connection, or 3 minutes too for a player who turned notifications on, 13.9, but
+  not the host, for whom the others wait), as
   a new version of the game asks players to reload first.
 - The turn clock of a game starts when the first player is back.
 - Older voice messages have lost their sound.

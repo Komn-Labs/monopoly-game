@@ -322,6 +322,7 @@ export function useOnlineGame(): OnlineGame {
       const later = kept();
       if (had && forget && later) forgetSeat(later, had.room.code, had.seatId);
       seatLocks.current.release();
+      void notifications.left();
       truthRef.current = null;
       sessionRef.current = null;
       stopComingBack();
@@ -408,7 +409,7 @@ export function useOnlineGame(): OnlineGame {
       setRoom(seated.room);
       setMe(seated.seatId);
       liveCall.seated(seated.seatId);
-      void notifications.seated(!document.hidden);
+      void notifications.seated(seated.room.code, !document.hidden);
       // Back in the seat behind another app: the server takes a page that has just sat down as looked at.
       if (document.hidden) socket.emit("page:looking", { looking: false });
       setComingBack(false);

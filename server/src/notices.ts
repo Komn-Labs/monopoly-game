@@ -25,6 +25,9 @@ const TTL_S: Record<Notice["kind"], number> = { started: 90, turn: 90, offer: 90
 export const NEW_ADDRESS_MS = 60_000;
 export const AGAIN_AFTER_MS = [2_000, 4_000, 8_000, 16_000];
 
+/** Sent readably, for the service to put a newer notice in the place of an older one: it must not tell the room's code. */
+const newMark = (): string => Buffer.from(crypto.getRandomValues(new Uint8Array(12))).toString("base64url");
+
 interface Held {
   /** The room the seat is in. */
   code: string;
@@ -34,6 +37,8 @@ interface Held {
   address?: PushAddress;
   /** When this address was first given. */
   since: number;
+  /** What the push service knows this seat by. */
+  readonly mark: string;
   /** The last notice of each topic: only that one may be sent again. */
   last: Map<string, Notice>;
   offeredAt: number;
@@ -54,7 +59,7 @@ export class Notices {
   seated(code: string, id: PlayerId): void {
     const held = this.seats.get(id);
     if (held) held.looking = true;
-    else this.seats.set(id, { code, looking: true, since: -Infinity, last: new Map(), offeredAt: -Infinity });
+    else this.seats.set(id, { code, looking: true, since: -Infinity, mark: newMark(), last: new Map(), offeredAt: -Infinity });
   }
 
   /** The player looks at the game, or no longer does (their page is hidden, or their connection lost). */
@@ -142,7 +147,7 @@ export class Notices {
     const held = this.seats.get(id);
     if (!this.send || !held?.address || held.looking) return false;
     // An offer doesn't take the place of "your turn", nor the other way round.
-    const topic = `${notice.code}-${notice.kind === "offer" ? "offer" : "turn"}`;
+    const topic = `${held.mark}-${notice.kind === "offer" ? "offer" : "turn"}`;
     held.last.set(topic, notice);
     this.call(id, held, notice, topic, this.games.get(notice.code)?.turn, 0);
     return true;
@@ -152,19 +157,24 @@ export class Notices {
     const { address } = held;
     if (!address) return;
     void this.send!(address, notice, { ttlS: TTL_S[notice.kind], topic }).then((result) => {
-      if (result !== "gone" || held.address?.endpoint !== address.endpoint) return;
-      if (this.now() - held.since >= NEW_ADDRESS_MS) {
+      if (result === "sent" || held.address?.endpoint !== address.endpoint) return;
+      if (result === "gone" && this.now() - held.since >= NEW_ADDRESS_MS) {
         held.address = undefined;
         return;
       }
-      const wait = AGAIN_AFTER_MS[tries];
+      // Anything else that failed (the service is busy, or took too long) is tried once more.
+      const wait = result === "failed" && tries > 0 ? undefined : AGAIN_AFTER_MS[tries];
       // The clock's warning would come too late to be true.
       if (wait === undefined || notice.kind === "clock") return;
       this.later(() => {
         // Not if the player came back, left, was told something newer, or their turn is over.
         if (this.seats.get(id) !== held || held.looking || held.last.get(topic) !== notice) return;
-        if (notice.kind === "turn" && this.games.get(notice.code)?.turn !== turn) return;
-        this.call(id, held, notice, topic, turn, tries + 1);
+        const over = this.games.get(notice.code)?.turn !== turn;
+        if (notice.kind === "turn" && over) return;
+        // That the game started is still news; whose turn it was is not.
+        const now = notice.kind === "started" && over ? { ...notice, yourTurn: false } : notice;
+        held.last.set(topic, now);
+        this.call(id, held, now, topic, turn, tries + 1);
       }, wait);
     });
   }

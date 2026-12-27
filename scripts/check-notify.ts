@@ -1,10 +1,11 @@
 /**
  * Calling a player back to their game (13.9): `npm run check:notify`, about a minute. Nothing in it is pretended: the built page
  * and server with a key pair made for this run, and headless Chrome, which gets its address from Google's push service as a
- * player's does. Uma, on a phone, joins Ann's room:
+ * player's does. Uma, on a phone, opens the home page and joins Ann's room with its code:
  *
  *   - the bell in the waiting room turns notifications on; nothing there is too small to tap;
  *   - with the page hidden she is told that the game started, and later that it is her turn; back in the game they are gone;
+ *   - a tap on it brings the page that has the game to the front, and opens no second one;
  *   - while she looks at the game she is told nothing;
  *   - with the page closed on her turn, she is told when 20 seconds are left;
  *   - turned off, she is told nothing more.
@@ -60,6 +61,33 @@ async function open(name: string, path: string, apart = false): Promise<{ page: 
 /** The notices on the phone now, as words. Read from another page of the site: the room's own may be closed. */
 const shownIn = (page: Devtools) => page.evaluate<string[]>(`navigator.serviceWorker.ready.then((worker) => worker.getNotifications()).then((all) => all.map(({ title, body }) => title + " | " + body))`);
 
+/**
+ * What the real service worker does at a tap on the notice that is there. A tap can't be made here, and only a real one may open or
+ * focus a page: those two are written down instead of done. The notice stays.
+ */
+async function tapped(): Promise<string[]> {
+  const list = (await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json()) as Array<{ type: string; url: string; webSocketDebuggerUrl: string }>;
+  const found = list.find(({ type, url }) => type === "service_worker" && url.startsWith(site));
+  if (!found) throw new Error("The service worker isn't running");
+  const worker = await Devtools.connect(found.webSocketDebuggerUrl, scratch);
+  const did = await worker.evaluate<string[]>(`(async () => {
+    const did = [];
+    const [open, focus] = [clients.openWindow, WindowClient.prototype.focus];
+    clients.openWindow = async (url) => void did.push("open " + url);
+    WindowClient.prototype.focus = async function () { did.push("focus the page loaded at " + new URL(this.url).pathname); return this; };
+    const [{ title, body, tag, data }] = await registration.getNotifications();
+    const [notification] = await registration.getNotifications();
+    dispatchEvent(new NotificationEvent("notificationclick", { notification }));
+    for (let i = 0; i < 50 && did.length === 0; i++) await new Promise((done) => setTimeout(done, 100));
+    clients.openWindow = open;
+    WindowClient.prototype.focus = focus;
+    await registration.showNotification(title, { body, tag, data, silent: true });
+    return did;
+  })()`);
+  worker.close();
+  return did;
+}
+
 /** Google's own part, with a key pair of no use: it also leaves an address behind that the game must not use. */
 async function googleAnswers(page: Devtools): Promise<boolean> {
   const { publicKey } = await newPushKeys();
@@ -112,9 +140,12 @@ async function main(): Promise<void> {
   const { page: ann } = await open("Ann", "/", true);
   await sitDown(ann, "Ann", ".home__start input", "Create a room");
   const code = (await ann.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
-  const uma = await open("Uma", `/room/${code}`);
+  // By the code, from the home page: the address this page was loaded with is not the room's (as in the installed game, always).
+  const uma = await open("Uma", "/");
   await uma.page.send("Page.bringToFront");
-  await sitDown(uma.page, "Uma", ".home__dialog--invite input", "Join the room");
+  await waitFor("I have a code", () => uma.page.evaluate<boolean>(press("button, label, [role=tab], [role=radio]", "I have a code")), 20_000);
+  await uma.page.evaluate(type(".home__code", code));
+  await sitDown(uma.page, "Uma", ".home__start input", "Join");
 
   // ---- The bell ----
   const bell = `[aria-label^="Notifications are"]`;
@@ -168,6 +199,10 @@ async function main(): Promise<void> {
   if (turn.length !== 1) problem(`One notice should take the place of the other; on the phone: ${JSON.stringify(turn)}`);
   if (!(await turnOfUma(ann))) problem("Uma was told it is her turn, and on Ann's screen it isn't");
   console.log(`  hidden: told of the start after ${begun.ms} ms (${begun.shown[0]}), and of her turn`);
+
+  const did = await tapped();
+  if (did.length !== 1 || !did[0]!.startsWith("focus")) problem(`A tap on the notice should bring Uma's page to the front; it does: ${JSON.stringify(did)}`);
+  else console.log("  a tap on the notice brings the page with the game to the front");
 
   // ---- Back: gone, and nothing while she looks ----
   await comeBack();

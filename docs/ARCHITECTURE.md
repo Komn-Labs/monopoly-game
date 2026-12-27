@@ -693,20 +693,23 @@ offers them a trade, 20 seconds are left on their turn clock. By Web Push, so al
 - **Who decides:** `server/src/notices.ts`. It follows the game the server follows anyway for the turn clock, and changes nothing in
   it. It holds, with each seat, whether its page is looked at (`page:looking`, sent when that changes; a lost connection is not
   looking) and the browser's address. In the waiting room the seat of who can be called waits 3 minutes for a lost connection
-  instead of 30 s (`CALLED_GRACE_MS`): phones soon cut off a page behind another app. Nothing of it is saved: after a restart the page gives its address again when it is back.
+  instead of 30 s (`CALLED_GRACE_MS`): phones soon cut off a page behind another app. Not the host's, for whom the others wait. Nothing of it is saved: after a restart the page gives its address again when it is back.
 - **Sending:** `server/src/push.ts` encrypts the notice for that browser (RFC 8291) and signs the request with the game's key pair
   (VAPID, RFC 8292), with Web Crypto alone. An address is what a browser *says*, so only the push services of Google
   (two hosts: Chrome's, and the one of Brave and Chrome Beta), Apple, Mozilla and Microsoft are ever asked, over https; the log names a
   host that was refused. A failure is logged without the address, and the game never waits for it.
   An address the service says is gone is forgotten, but not in its first minute: Google may not know its own new address yet, so the
-  notice is sent again after 2, 4, 8 and 16 s, while it is still news. Its test holds the example of the RFC.
+  notice is sent again after 2, 4, 8 and 16 s, while it is still news. One that failed otherwise is tried once more. The service can
+  read the `Topic` header, so that holds a random mark of the seat and not the room's code. Its test holds the example of the RFC.
 - **The page:** `client/src/app/notifications.ts` asks the browser's own question only at the press of our button (the bell in the
   waiting room, the game's menu, or under "While you were away"), and gives the address again at every seat. An iPhone does it
   only for the game on its home screen: there the button shows how to put it there (13.8). `Notify.tsx` is what players see.
   Brave has push turned off as it comes, and refuses at once with the same error as any other failure: there the page names Brave's
   own setting (tried in Brave 156: refused as it comes, an address in 5 s with the setting on).
 - **The phone:** the service worker shows the notice and answers the tap (`client/src/app/notices.ts`): the room's page comes to the
-  front, or opens anew and offers the seat ("Go back to your game"). One notice of a room takes the place of the one before, an
+  front, or opens anew and offers the seat ("Go back to your game"). Which page has the room, the pages tell it at every seat (`Rooms`):
+  the address it sees is the one a page was loaded with, "/" for who joined from the home page. A notice that comes while the player
+  looks is shown too, silent and gone at once: Safari takes the address away after three that show nothing. One notice of a room takes the place of the one before, an
   offer stands beside it, and all go when the player is back.
 
 | Who sends | Message | What |

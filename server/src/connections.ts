@@ -425,7 +425,8 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         clockOf(held.code).lost(held.id, Date.now());
         clockChanged(held.code);
       }
-      if (!room.started) giveUpSeatIn(notices.canCall(held.id) ? calledGraceMs : seatGraceMs, held.code, held.id);
+      // Longer for who waits to be called. The host isn't: the others wait for them, and nobody else can start the game.
+      if (!room.started) giveUpSeatIn(notices.canCall(held.id) && room.hostId !== held.id ? calledGraceMs : seatGraceMs, held.code, held.id);
       else if (store.allAway(held.code)) closeIfEmpty(held.code);
     };
 

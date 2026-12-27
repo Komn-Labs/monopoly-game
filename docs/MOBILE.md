@@ -297,7 +297,7 @@ after the seat goes); a real Android phone and an installed iPhone get them.
 
 - **Where:** a bell in the waiting room's top bar opens a sheet that says what it is for, with one button; the game's menu has
   "Notifications on" or "off"; "While you were away" offers it to who has just missed something.
-- **In the waiting room** the seat of who turned them on is kept 3 minutes after the connection is lost, not 30 s: a phone soon
+- **In the waiting room** the seat of who turned them on (not the host's) is kept 3 minutes after the connection is lost, not 30 s: a phone soon
   cuts off a page behind another app, and they wait there to hear that the game starts. In the game the leave rules are as they were.
 - **Tapped** with the room's page closed, it opens the room's page with "Go back to your game": no page takes a seat by itself.
 - **Still to do by hand:** a real Android phone, an iPhone with the game on its home screen, and the two keys on the live server
