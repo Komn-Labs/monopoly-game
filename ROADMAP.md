@@ -2850,18 +2850,24 @@ puts it live.
     that we count which post a visitor came from.
   - Achieve: server tests (an unknown code, a second link the same day, too long a code, a removed
     link); a visit through a link shows on the page.
-- [ ] **14.12 Coming back** · M · **only if the owner says yes**
-  - Build: new and returning players, how many play again on day 1, 7 and 30, by week and by link.
-  - How: needs a random key kept in the player's browser, which the owner decided against on
-    27 December. In the EU players may have to agree to it first: look into that before building.
-    Without it this step is dropped, and nothing else changes.
-  - Achieve: decided with the owner when the answer is yes.
+- [ ] **14.12 Coming back** · M
+  - Build: players are asked once, before their first online game, whether we may count them when they
+    come back. The page **Coming back** shows new and returning players, how many play again on day 1, 7
+    and 30, by week and by link, and what share said yes.
+  - How: docs/ADMIN.md, section 6 (`players`, and the question's words). A yes keeps a random number in
+    the browser; the server stores only its hash, joined to nothing else. No is as good for playing.
+    The privacy policy gets the choice too: off deletes the number and the row. After 13 months both are
+    deleted. The apps ask as the website does. The policy, SPEC.md C5 and Google Play's data form change with it.
+  - Achieve: tests that nothing is stored or sent before a yes or after a no; day 1, 7 and 30 on the
+    right days, also around midnight UTC; turning it off removes the row; the two buttons fit on a phone;
+    the online and phone checks answer the question. Someone with legal knowledge has read it, or the owner
+    decides to go on without.
 
 **Phase done when:**
 - [ ] The owner opens `/admin` on the live site and sees the games being
   played now, visitors per day, their countries, how games go and whether they are
   fair, kept across server restarts.
-- [ ] The owner sees which posts bring players, and which tiles earn too much or too little.
+- [ ] The owner sees which posts bring players, how many of those who agreed come back, and which tiles earn too much or too little.
 - [ ] The dashboard's data holds no internet address, and games play the
   same with the database down.
 

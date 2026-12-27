@@ -18,7 +18,7 @@ private page for the owner, not part of the game.
 | --- | --- |
 | What does it show? | **Live games** (every room and game now), **visitors** (per day, phone or computer), **countries** (of visitors and of players) and **game stats** (games started and finished, length, players, leavers). |
 | How is history kept? | In **D1**, Cloudflare's own database, on the free plan (27 December; before that a free Postgres at Neon). The same account as the game, and apart from the storage the games are saved in. Player points (planned for after launch) can use it too. |
-| New and returning visitors? | **Not told apart** (27 December). That needs a key kept in the visitor's browser, which in the EU may need their consent. Visitors are counted per day without one (section 6). **Asked again** on 27 December, as the owner's list has returning players: step 14.12 waits for the answer. |
+| New and returning? | **Visitors: not told apart**; they are counted per day with nothing kept in the browser (section 6). **Players: yes, if they agree** (decided later on 27 December): the game asks once, and keeps a random number in the browser of those who say yes (step 14.12). |
 | What is kept about a visitor's location? | **The country only.** The dashboard's data never holds an internet address. |
 | How does it look? | Like the [design](https://claude.ai/artifact/BKLnHTiHZtih6QSyWaoVQj) the owner chose on 27 December: slate and blue, light and dark (private to the owner; in the style of the AdminKit demo, with our own code and drawing). |
 | What else does it analyse? | Asked for on 27 December: the steps from a visit to a game, busy hours, when players leave, what happens in a game, whether bots and rules are fair, and how close the server is to its limits (section 7). |
@@ -186,6 +186,37 @@ totals and games for good. Cloudflare can restore D1 to any minute of the last 7
 days (free plan; it can't be turned off), so deleted marks and salts can exist
 there that long. We use it only for repairs, and the privacy policy says so.
 
+**`players`** (step 14.12): one row per player **who said yes** to being counted when they come back.
+
+| Column | What |
+| --- | --- |
+| `id` | a hash of the random number in the player's browser; the number itself is not stored here |
+| `first_day`, `last_day` | the first and the latest day (UTC) they played online |
+| `link` | the code of the post they came by on the first day, or empty |
+| `day1`, `day7`, `day30` | whether they played on exactly that day after the first |
+
+It is joined to nothing: not to visits, games, names or countries. The day's new and returning
+players, and how many were asked and said yes, are counts in `day_counts`. When a player's day 30 is
+over, their three answers are added up there by first week and by link.
+
+**The question.** Asked once, in the window that asks for the terms before a player's first online
+game, as a question of its own with two equal buttons; a player who accepted the terms before is
+asked at their next online game. Nothing is stored before a yes, a no is as good for playing, and a no
+is remembered so that it isn't asked again. Proposed words: *"May we count you when you come back?
+We keep a random number in your browser to see how many players return. It has no name in it. You can
+change this at any time in the privacy policy."* **Yes, count me** / **No, thanks**. The privacy
+policy gets the same choice: turning it off deletes the number and the row.
+
+After 13 months the number and its row are deleted, and the player is asked again.
+
+**Why everyone is asked:** storing something on a device needs a yes in the EU unless the service can't
+work without it ([EDPB guidelines 2/2023](https://edpb.europa.eu/system/files/2024-10/edpb_guidelines_202302_technical_scope_art_53_eprivacydirective_v2_en_0.pdf)).
+France ([CNIL](https://www.cnil.fr/en/sheet-ndeg16-use-analytics-your-websites-and-applications)) and, since
+February 2026, the United Kingdom have exceptions for simple counting, each with its own conditions;
+other countries differ, and an EU-wide change is not law yet. One rule for all is simpler
+and safe. Checked in summaries on 27 December 2026, not by anyone with legal knowledge; players can be
+13, and in parts of Europe a parent has to agree for those under 16, so ask about that too.
+
 ## 7. The dashboard page
 
 `/admin`: a login, then a side menu with ten pages in groups (Now, Analysis, Growth, System). On a
@@ -239,8 +270,9 @@ counted is `0`; a day before the counting began, or a day it stopped, is left em
    many came, went into a room, played, and played to the end, and players for each post. Ordered
    by players, not visits. Someone counts for the first link they came by that day. A link passed on
    keeps its code. Previews made by Facebook and others hardly count: they don't open a connection.
-9. **Coming back** (only if the owner says yes, step 14.12): new and returning players, how many
-   play again on day 1, 7 and 30, by week and by link.
+9. **Coming back**: new and returning players, how many play again on day 1, 7 and 30, by week
+   and by link. Only players who said yes (section 6), and the page says what share that is. A day
+   that isn't over yet says "not yet", not 0.
 10. **Server**: the most people and rooms at once, how many lost their connection and how soon they
    were back, how fast the server answers, problems (a game stopped by an error, a page that crashed,
    numbers or saves lost), the same numbers before and after each new version, reports by reason, and how close today is to the limits (100 rooms, 80,000 saved rows, 10,000 for stats),
@@ -262,6 +294,7 @@ All need the key, all JSON. All `GET`, except making and removing a link.
 | `/admin/api/live/<code>` | one game: its state, what it waits for and its last events | the game server's memory |
 | `/admin/api/visits?days=30` | per day: visitors, by device, first page, website or app, and step | D1 |
 | `/admin/api/board?players=4` | sums for each tile, the dice, money by round | D1 |
+| `/admin/api/returning?days=30` | per day: new and returning; per week and per link: day 1, 7 and 30; the share who said yes | D1 |
 | `/admin/api/links?days=30` | per link: visits by step. `POST` makes a link, `DELETE` removes one | D1 |
 | `/admin/api/countries?days=30` | per country: daily visits, players, games | D1 |
 | `/admin/api/games?days=30` | per day and hour: started, finished; totals for everything on Games and Fair play, narrowed by room, table and bots; the latest 10 games | D1 |
@@ -307,7 +340,9 @@ the database is first used), so deploying stays as it is.
   the same pull request** (`client/src/screens/LegalText.tsx`, and the table in SPEC.md
   Part 2, C5), because merging puts it live. 14.1: the few people who run the
   game can see the open rooms, with names and money. 14.3: the country. 14.4:
-  visits. 14.5: game records.
+  visits. 14.5: game records. 14.12: the
+  random number, what it is for, how long it is kept, and how to turn it off; Google Play's form about
+  data changes too.
 - Data kept: daily counts of visits (country, device, first page, website or app, how far they
   came), of rooms and of reports by reason, and game records with no names. No addresses, emails or chat. (A player's report goes to the
   team's Discord channel with names and chat, and is not kept here: SPEC.md Part 2, C4.)
@@ -342,7 +377,7 @@ The list of 27 December covers a game with accounts and a shop. We have neither.
 | On the list | Why not | What we show instead |
 | --- | --- | --- |
 | Player profiles, registrations, a player's record, win rate and history | There are no accounts (SPEC.md Part 2): a name lasts as long as its room | The players of a live game, while it is played |
-| Returning players, day 1, 7 and 30, monthly players | Needs a key in the browser | Step 14.12, if the owner says yes. Until then: who played another game the same day |
+| Returning **visitors**, and players who say no | Nothing is kept in their browser | Players who said yes (step 14.12); who played another game the same day |
 | Revenue, payments, wallets, rewards, events, announcements | There is no shop and nothing is sold | Nothing, until there is |
 | Handling reports, bans, appeals | Reports go to the team's Discord channel and are not kept here (SPEC.md Part 2, C4). A ban needs accounts | Reports by reason |
 | Several admins, roles, a history of what they did | One owner, one key, and the dashboard changes nothing but its own links | |
