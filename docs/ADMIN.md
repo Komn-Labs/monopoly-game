@@ -74,7 +74,7 @@ with every request. Since 9.7 open rooms survive a restart. Bring this plan up t
 - The page `/admin` asks for the key and keeps it in `sessionStorage` (gone
   when the tab closes). Every request sends `Authorization: Bearer <key>`;
   the server compares in constant time (`crypto.timingSafeEqual`) and limits
-  wrong guesses per address in memory, reusing `GuessLimit` (`rooms.ts`).
+  wrong guesses per address in memory, as `server/src/addresses.ts` does for room codes.
 - The API answers only the page addresses in `CLIENT_ORIGIN` (CORS), as the
   socket does.
 - One key, one owner. Several admins with their own logins are not planned.

@@ -3,8 +3,8 @@
  * `shared/src/protocol.ts`. The player's seat comes from their connection,
  * never from a message, and moves go to everyone in the room in order. A
  * watcher is in the hub's room (hub.ts) too, so gets the same updates and
- * moves, but holds no seat and so can send no moves. The server never runs
- * the rules (SPEC.md Part 2, C).
+ * moves, but holds no seat and so can send no moves. A move the engine refuses
+ * is answered to its sender and goes no further (SPEC.md Part 2, C).
  *
  * A lost connection keeps its seat, marked away, for the player to come back
  * to with the seat's token (`room:rejoin`). Before the game starts, a seat
@@ -13,8 +13,8 @@
  * a restart the saved rooms are open again with everyone away: a waiting seat
  * is then kept for `restartGraceMs`.
  *
- * The server follows each game (the store applies every move to its own copy)
- * only to run the turn clock: when a player's time runs out, or an auction's,
+ * The server follows each game (the store applies every move to its own copy),
+ * which also runs the turn clock: when a player's time runs out, or an auction's,
  * the server sends its own move (`removePlayer`, `closeAuction`, `openKick`)
  * like any other, so every browser applies it at the same point.
  */
@@ -29,15 +29,17 @@ import {
   type IceServer,
   type Reply,
   type ReportReason,
+  type ErrorCode,
   type ReplyTo,
 } from "@game/shared";
+import { Addresses } from "./addresses.js";
 import { Calls, checkSignal } from "./calls.js";
 import { TurnClock, type ClockTimes } from "./clock.js";
-import type { GameSocket, Hub } from "./hub.js";
+import type { GameSocket, Hub, Refusal } from "./hub.js";
 import { GuessLimit, RoomError, type RoomStore } from "./rooms.js";
-import { RateLimiter, measure } from "./limits.js";
+import { LONG, RateLimiter, measure, type Verdict } from "./limits.js";
 import type { Relay } from "./relay.js";
-import type { SendReport } from "./reports.js";
+import { SentReports, type SendReport } from "./reports.js";
 import { checkVoice } from "./voice.js";
 
 type Timer = ReturnType<typeof setTimeout>;
@@ -53,6 +55,7 @@ export interface ConnectionOptions {
   emptyRoomMs?: number;
   /** The turn clock's times (tests shorten them). */
   clockTimes?: Partial<ClockTimes>;
+  clockRetryMs?: number;
   /**
    * A public room fills itself with bots (12.7): the first after a wait in the
    * `first` window with nobody joining, then one every `gap`, until it is full
@@ -75,6 +78,8 @@ export const FILL_GAP_MS: readonly [number, number] = [5_000, 25_000];
 export const SEAT_GRACE_MS = 30_000;
 export const RESTART_GRACE_MS = 3 * 60_000;
 export const EMPTY_ROOM_MS = 10 * 60_000;
+/** The server's own move, if it ever fails, is tried again after this long. */
+export const CLOCK_RETRY_MS = 5_000;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -123,6 +128,9 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
   /** Each started game's turn clock, and the timer for its next move. */
   const clocks = new Map<string, { clock: TurnClock; timer?: Timer }>();
 
+  /** The limits a new connection doesn't reset. */
+  const addresses = new Addresses();
+  const reports = new SentReports();
   const calls = new Calls();
   const callChanged = (code: string) => hub.to(code).emit("call:members", calls.members(code));
   /** Out of the live chat: they left it or the room, or their connection is lost. */
@@ -145,7 +153,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     if (due) held.timer = setTimeout(() => clockRanOut(code), Math.max(0, due.at - Date.now()));
   };
 
-  /** The game changed: the clock follows it. `mover` made the move, if the rules allowed it. */
+  /** The game changed: the clock follows it. `mover` is the player who made the move; null for the server. */
   const followClock = (code: string, mover: PlayerId | null) => {
     const held = clocks.get(code);
     const followed = store.followed(code);
@@ -177,8 +185,15 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
   const clockRanOut = (code: string) => {
     const due = clocks.get(code)?.clock.next();
     if (!due) return;
-    if (due.at > Date.now()) clockChanged(code);
-    else serverMove(code, due.action);
+    if (due.at > Date.now()) return clockChanged(code);
+    try {
+      serverMove(code, due.action);
+    } catch (error) {
+      // The clock and the rules should always agree. If they don't, not again at once, and again, for ever.
+      console.error(`The server's own move in room ${code} failed:`, error);
+      const held = clocks.get(code);
+      if (held) held.timer = setTimeout(() => clockRanOut(code), options.clockRetryMs ?? CLOCK_RETRY_MS);
+    }
   };
 
   /**
@@ -232,6 +247,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     stopTimer(fillTimers, code);
     stopClock(code);
     calls.close(code);
+    addresses.closed(code);
   };
 
   /** A player gives up their seat (or it is given up for them); the last one out closes the room. */
@@ -239,9 +255,12 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     stopTimer(seatTimers, id);
     holders.delete(id);
     hangUp(code, id);
-    if (store.leave(code, id)) {
+    const room = store.leave(code, id);
+    if (room) {
       roomUpdated(code);
       scheduleFill(code);
+      // The last one connected left, and the others are away: as when their connection is lost.
+      if (room.started && store.allAway(code)) closeIfEmpty(code);
     } else roomClosed(code, `Room ${code} closed: every player left`);
   };
 
@@ -281,27 +300,31 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
   }
 
   hub.admit((page) => versionsMatch(page, version));
+  hub.running = (socket, run) => store.countingFor(socket.source, run);
 
   hub.onConnection((socket: GameSocket) => {
     const guesses = new GuessLimit();
     const limiter = new RateLimiter();
     // Every incoming message passes the size and rate checks first; a refused one does nothing.
     if (options.rateLimits !== false) {
-      socket.screen((event, args) => {
-        const { chars, binary } = measure(args);
-        // Only a voice message is binary.
-        const verdict = binary && event !== "chat:voice" ? "too-big" : limiter.check(event, chars);
-        if (verdict === "ok") return true;
-        const ack = args.at(-1);
-        if (typeof ack === "function") {
-          (ack as ReplyTo)(
-            verdict === "too-fast"
-              ? { ok: false, error: { code: "too-fast", message: "You are sending too fast; wait a moment" } }
-              : { ok: false, error: { code: "bad-message", message: "That message is too big or isn't in the right form" } },
-          );
-        }
-        if (verdict === "abusive") socket.disconnect();
-        return false;
+      const refusalFor = (verdict: Verdict): Refusal | null => {
+        if (verdict === "ok") return null;
+        const [code, message]: [ErrorCode, string] =
+          verdict === "too-fast" ? ["too-fast", "You are sending too fast; wait a moment"] : ["bad-message", "That message is too big or isn't in the right form"];
+        return { answer: { ok: false, error: { code, message } }, end: verdict === "abusive" };
+      };
+      socket.screen({
+        unread: (event, length, tooLong) => {
+          if (tooLong) return refusalFor(limiter.refuse("too-big"));
+          const verdict = limiter.speed(event);
+          if (verdict !== "ok" || length <= LONG || addresses.mayRead(socket.source, length)) return refusalFor(verdict);
+          return refusalFor(limiter.refuse("too-fast"));
+        },
+        read: (event, args) => {
+          const { chars, binary } = measure(args);
+          // Only a voice message is binary.
+          return refusalFor(binary && event !== "chat:voice" ? limiter.refuse("too-big") : limiter.size(event, chars));
+        },
       });
     }
     /** The seat this connection holds; refuses a request that needs one. */
@@ -388,7 +411,9 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         ) {
           throw badMessage("Creating a room needs a name, a number of players, and public or private");
         }
+        addresses.mayOpen(socket.source);
         const { room, seat: created, token } = store.create(request.name, request.maxPlayers, request.visibility as never);
+        addresses.opened(socket.source, room.code);
         sitDown(room.code, created.id);
         scheduleFill(room.code);
         return { room, seatId: created.id, token };
@@ -402,7 +427,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
           throw badMessage("Joining a room needs its code and a name");
         }
         const { code, name } = request;
-        const { room, seat: joined, token } = guesses.check(() => store.join(code, name));
+        const { room, seat: joined, token } = guesses.check(() => addresses.guess(socket.source, () => store.join(code, name)));
         sitDown(room.code, joined.id);
         // The others hear about the new player; the player gets the room in the reply.
         socket.to(room.code).emit("room:updated", room);
@@ -417,9 +442,13 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         if (!isRecord(request) || typeof request.code !== "string" || typeof request.token !== "string") {
           throw badMessage("Coming back to a seat needs the room's code and the seat's token");
         }
-        const { code, token } = request;
+        const { code, seatId, token } = request;
         const moves = typeof request.moves === "number" ? request.moves : 0;
-        const rejoined = guesses.check(() => store.rejoin(code, token, moves));
+        // A proven seat isn't a guess, even if this server lost the room: after a restart a whole school comes back at once.
+        const proven = store.provesSeat(code, seatId, token);
+        const rejoin = () => store.rejoin(code, token, moves, proven ? (seatId as PlayerId) : undefined);
+        const rejoined = proven ? rejoin() : guesses.check(() => addresses.guess(socket.source, rejoin));
+        addresses.back(socket.source, rejoined.room.code);
         sitDown(rejoined.room.code, rejoined.seatId);
         socket.to(rejoined.room.code).emit("room:updated", rejoined.room);
         scheduleFill(rejoined.room.code);
@@ -433,7 +462,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         notSeated();
         let restored;
         try {
-          restored = store.restore(request);
+          restored = store.restore(request, () => addresses.mayOpen(socket.source));
         } catch (error) {
           if (error instanceof RoomError && error.reason === "moves-differ") {
             const code = (request as { room: { code: string } }).room.code.trim().toUpperCase();
@@ -442,8 +471,23 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
           }
           throw error;
         }
-        const { rejoined, added } = restored;
+        const { rejoined, added, opened } = restored;
         const { code } = rejoined.room;
+        if (opened) {
+          // It may take the place of the lobby it began in, as saved. Whoever is there with a seat in the game only needs
+          // to come back to it, as after a lost connection; a stranger isn't in it. And the seats' timers end.
+          const seats = new Set(rejoined.room.seats.map((seat) => seat.id));
+          for (const member of hub.members(code)) {
+            const seated = member.data.seat;
+            if (!seated || !seats.has(seated.id)) continue;
+            member.data.seat = undefined;
+            holders.delete(seated.id);
+            member.disconnect();
+          }
+          roomClosed(code, `Room ${code} closed: its game had already begun`);
+          for (const id of seats) stopTimer(seatTimers, id);
+          addresses.opened(socket.source, code);
+        } else addresses.back(socket.source, code);
         // The others back before this browser missed these moves: they get them in order.
         for (const move of added) hub.to(code).emit("game:move", move);
         sitDown(code, rejoined.seatId);
@@ -488,14 +532,15 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         if (request.playerId === held?.id) throw new RoomError("not-allowed", "You can't report yourself");
         const { name, messages, about } = store.reported(code, request.playerId, request.messageId);
         const room = store.get(code)!;
-        const sent = await options.sendReport?.({
-          reason: request.reason as ReportReason,
-          name,
-          by: room.seats.find((seat) => seat.id === held?.id)?.name ?? null,
-          room: { code, visibility: room.visibility, started: room.started },
-          messages,
-          about,
-        });
+        const reason = request.reason as ReportReason;
+        const by = room.seats.find((seat) => seat.id === held?.id)?.name ?? null;
+        const report = { reason, name, by, room: { code, visibility: room.visibility, started: room.started }, messages, about };
+        // The same report again: from the same person, with the same reason, and nothing written since. A watcher is known by their
+        // address. The time too, as messages are numbered anew in a room opened again from a copy.
+        const last = messages.at(-1);
+        const key = JSON.stringify([code, held?.id ?? socket.source, request.playerId, reason, about?.id, last?.id, last?.at]);
+        const send = async () => (await options.sendReport?.(report)) ?? false;
+        const sent = await reports.once(key, () => addresses.report(socket.source, by === null, send));
         if (!sent) throw new RoomError("server-busy", "Your report couldn't be sent. Please try again in a few minutes");
         answered({ ok: true });
       } catch (error) {
@@ -560,7 +605,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         notSeated();
         if (!isRecord(request) || typeof request.code !== "string") throw badMessage("Watching a room needs its code");
         const { code } = request;
-        const watching = guesses.check(() => store.watch(code));
+        const watching = guesses.check(() => addresses.guess(socket.source, () => store.watch(code)));
         const room = watching.room.code;
         socket.data.watching = room;
         socket.join(room);
@@ -645,7 +690,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
         const sender = store.speaker(code, id, request.as);
         const move = store.move(code, sender, request.action);
         hub.to(code).emit("game:move", move);
-        followClock(code, store.followed(code)?.lastApplied ? sender : null);
+        followClock(code, sender);
         return { seq: move.seq };
       });
     });

@@ -3,17 +3,21 @@
  * shape, size and rate of every incoming message, and never the rules). Each
  * kind of message has a bucket that holds a few at once and fills up at a
  * steady rate; a message that finds its bucket empty is refused with
- * `too-fast` and does nothing. A connection that keeps sending after being
+ * `too-fast` and does nothing. That is decided by its name alone, so refusing
+ * it costs nothing (issue #243). A connection that keeps sending after being
  * refused many times is disconnected.
  */
 
 import { MAX_VOICE_BYTES } from "@game/shared";
 
-export interface Limit {
-  /** How many messages may come at once. */
+export interface Rate {
+  /** How many may come at once. */
   burst: number;
   /** How many more are allowed each second, once the burst is used. */
   perSecond: number;
+}
+
+export interface Limit extends Rate {
   /** The most JSON text (characters) the message's arguments may take; larger is refused. */
   maxChars: number;
 }
@@ -62,36 +66,90 @@ export function maxFrame(event: string | null): number {
   return 40_000;
 }
 
+/**
+ * A longer text takes from what its address may send (`LONG_TEXT` in
+ * addresses.ts). Few are in a game: copies of it, recordings, and what
+ * browsers say to begin a live chat. Without this, many of a middling size do
+ * what one big one can't.
+ */
+export const LONG = 2_000;
+
 /** Messages refused this many times within `ABUSE_WINDOW_MS` cost a connection its place. */
 export const ABUSE_REFUSALS = 100;
 export const ABUSE_WINDOW_MS = 10_000;
 
 export type Verdict = "ok" | "too-fast" | "too-big" | "abusive";
 
-/** One connection's buckets. */
-export class RateLimiter {
-  private readonly buckets = new Map<string, { tokens: number; at: number }>();
-  private refusals: number[] = [];
+/** Buckets that fill up again are forgotten once there are this many. */
+const SWEEP_AT = 1_000;
+
+/** Named buckets: each holds `burst` at once and fills up at a steady rate. */
+export class Buckets {
+  private readonly buckets = new Map<string, { tokens: number; at: number; rate: Rate }>();
+  private sweepAt = SWEEP_AT;
 
   constructor(private readonly now: () => number = Date.now) {}
 
-  /** Whether the connection may send `event` now, with arguments of `chars` characters of JSON. */
-  check(event: string, chars: number): Verdict {
-    const limit = Object.hasOwn(LIMITS, event) ? LIMITS[event]! : OTHER;
-    if (chars > limit.maxChars) return this.refuse("too-big");
-    const now = this.now();
-    // An unknown event name gets one shared bucket, not a new one each time.
-    const key = Object.hasOwn(LIMITS, event) ? event : "other";
-    const bucket = this.buckets.get(key) ?? { tokens: limit.burst, at: now };
-    bucket.tokens = Math.min(limit.burst, bucket.tokens + ((now - bucket.at) / 1000) * limit.perSecond);
-    bucket.at = now;
-    this.buckets.set(key, bucket);
-    if (bucket.tokens < 1) return this.refuse("too-fast");
-    bucket.tokens -= 1;
-    return "ok";
+  /** What is in the bucket now; one never used is full. */
+  private level(name: string, { burst, perSecond }: Rate): number {
+    const bucket = this.buckets.get(name);
+    return bucket ? Math.min(burst, bucket.tokens + ((this.now() - bucket.at) / 1000) * perSecond) : burst;
   }
 
-  private refuse(verdict: "too-fast" | "too-big"): Verdict {
+  has(name: string, rate: Rate, amount = 1): boolean {
+    return this.level(name, rate) >= amount;
+  }
+
+  /** Takes one out, or `amount`; false, and takes nothing, when there isn't that much. */
+  take(name: string, rate: Rate, amount = 1): boolean {
+    const tokens = this.level(name, rate);
+    const taken = tokens >= amount;
+    this.buckets.set(name, { tokens: taken ? tokens - amount : tokens, at: this.now(), rate });
+    if (this.buckets.size >= this.sweepAt) this.sweep();
+    return taken;
+  }
+
+  /** Puts one back that was taken for nothing. */
+  giveBack(name: string, rate: Rate): void {
+    this.buckets.set(name, { tokens: Math.min(rate.burst, this.level(name, rate) + 1), at: this.now(), rate });
+  }
+
+  /** Forgets the full ones, which are as good as never used; next when there are twice as many as are left. */
+  private sweep(): void {
+    for (const [name, { rate }] of this.buckets) if (this.level(name, rate) >= rate.burst) this.buckets.delete(name);
+    this.sweepAt = Math.max(SWEEP_AT, this.buckets.size * 2);
+  }
+
+  get size(): number {
+    return this.buckets.size;
+  }
+}
+
+const limitOf = (event: string): Limit => (Object.hasOwn(LIMITS, event) ? LIMITS[event]! : OTHER);
+
+/** One connection's buckets. */
+export class RateLimiter {
+  private readonly buckets: Buckets;
+  private refusals: number[] = [];
+
+  constructor(private readonly now: () => number = Date.now) {
+    this.buckets = new Buckets(now);
+  }
+
+  /** Whether the connection may send `event` now. */
+  speed(event: string): Verdict {
+    // An unknown event name gets one shared bucket, not a new one each time.
+    const name = Object.hasOwn(LIMITS, event) ? event : "other";
+    return this.buckets.take(name, limitOf(event)) ? "ok" : this.refuse("too-fast");
+  }
+
+  /** Whether arguments of `chars` characters of JSON are few enough for `event`. */
+  size(event: string, chars: number): Verdict {
+    return chars > limitOf(event).maxChars ? this.refuse("too-big") : "ok";
+  }
+
+  /** Counts a refusal: many in a short time make the connection abusive. */
+  refuse(verdict: "too-fast" | "too-big"): Verdict {
     const now = this.now();
     this.refusals = this.refusals.filter((at) => now - at < ABUSE_WINDOW_MS);
     this.refusals.push(now);

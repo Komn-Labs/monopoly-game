@@ -10,7 +10,7 @@ page work). Update this file when the design changes.
 | --- | --- | --- | --- |
 | `@game/shared` | `shared/` | The game engine: every rule, plus types shared by client and server | In use; grows with each step |
 | `@game/client` | `client/` | The screen (React + Vite) | Local hot-seat game on the real engine |
-| `@game/server` | `server/` | Online play (Cloudflare Worker, WebSockets) | Rooms and games: orders the moves and adds random values; follows each game only for the turn clock, and sends its own moves (`removePlayer`, `closeAuction`, `openKick`) when time runs out; relays room chat (`chat:send`, not a move); limits the size and rate of every message, and with `MOVE_KEY` signs moves so a restored game can be trusted; decides no rules |
+| `@game/server` | `server/` | Online play (Cloudflare Worker, WebSockets) | Rooms and games: orders the moves and adds random values; follows each game with the same engine, for the turn clock and to refuse moves the rules refuse, and sends its own moves (`removePlayer`, `closeAuction`, `openKick`) when time runs out; relays room chat (`chat:send`, not a move); limits the size and rate of every message, and with `MOVE_KEY` signs moves so a restored game can be trusted; has no rules of its own |
 
 Rules are written once, in `shared/`, and run in the browser. Online (no screen yet,
 [SPEC.md](../SPEC.md) Part 2), every player's browser applies the same moves in
@@ -515,6 +515,12 @@ gets a `Line` for each connection and doesn't know what carries it: Cloudflare's
 WebSockets when live (`server/src/worker.ts`), memory in the tests
 (`server/src/testing/lines.ts`).
 
+**Limits** count two ways. Each connection has its own (`server/src/limits.ts`), which reconnecting renews;
+wrong room codes, open rooms, reports and long messages count for an internet address over all its
+connections (`server/src/addresses.ts`), which it doesn't. A message's name and length are checked
+before it is read (`GameSocket.receive`), as reading a long one holds up every game: a refused one costs
+almost nothing. A copy of a game refused as too fast is sent again a little later (`sendCopy`).
+
 **Rooms are saved** (9.7). `RoomStore` works from memory; each method that changes a
 room saves it through `SavedRooms` (`server/src/saving.ts`) before it returns, so
 before anyone hears of it. Storage holds named texts: `room/CODE` (the room, its
@@ -527,7 +533,9 @@ stops at the day's limit or the limit of space, never stops a game. A move is ke
 only the fields its type has (`plainAction`), so nobody can fill that space with others.
 Then the server may have fewer moves than a browser after a restart: `room:rejoin`
 says how many the browser has, and is refused, so that the browser sends its longer
-copy (`room:restore`). `Storage` is the object's own when live (`worker.ts`), memory in
+copy (`room:restore`), and again every ten seconds while the server is too busy for it (`sendCopy`).
+`room:rejoin` also names the seat: its token proves it even to a server that lost the room
+(`provesSeat`), so coming back never counts as a wrong room code. `Storage` is the object's own when live (`worker.ts`), memory in
 the tests (`testing/storage.ts`).
 
 A tab keeps its seat in `sessionStorage` (each tab is its own player), which a closed
@@ -613,7 +621,7 @@ If the host picks a theme the first page didn't fetch, that theme's `pictures` c
 | Browser | `seat:color` | `{ color }`: this seat's colour, before the start; everyone then gets `room:updated` |
 | Browser | `room:settings` (host) | `{ settings }`: a change to the room's house rules or size, before the start; checked by `onlineSettingsProblem`; everyone then gets `room:updated` |
 | Browser | `game:start` (host) | nothing: the game starts with the room's settings (`Room.settings`, `Room.maxPlayers`) |
-| Browser | `game:move` | a `GameAction`; the reply's `seq` says it was put in order, not that the rules allow it |
+| Browser | `game:move` | a `GameAction`; the reply's `seq` says the rules allow it and it was put in order; `against-rules` says why not, and then nobody else hears of it |
 | Server | `room:updated` | the `Room`: seats (`id`, `name`, `color`), host, player limit, house rules (`settings`), whether the game started |
 | Server | `game:started` | `GameStart`: seats in turn order, settings and seed, enough for `createGame` |
 | Server | `game:move` | `Move`: `seq`, `playerId` (from the connection), `action`, `random` |
@@ -630,9 +638,11 @@ If the host picks a theme the first page didn't fetch, that theme's `pictures` c
 - A browser starts the game with `startOnlineGame(start)` and applies each
   move with `applyMove(state, move)` (`shared/src/online.ts`): it seeds the
   generator from the move's `random`, then runs `applyAction` for the move's
-  sender. A move the rules refuse is refused in every browser and changes
-  nothing. The server checks a start with `gameStartProblem` and a move's
-  shape with `isGameAction`, nothing more.
+  sender. The server does the same on its own copy first (`addMove` in
+  `rooms.ts`): a move the rules refuse, or that the engine fails on, isn't put in the
+  list. A game begun before issue #243 has refused moves in its list; they change
+  nothing in any copy. The server checks a start with `gameStartProblem` and a move's
+  shape with `isGameAction`.
 - The seat is the connection's: a `playerId` in a message is ignored. Until
   rejoining (6.5), a dropped connection gives up its seat.
 - `server/src/connections.test.ts` plays 400 random moves with three browsers
@@ -668,7 +678,8 @@ Part 2, C4). `useOnlineGame` leaves a blocked player's messages out of the chat 
 gives the screens, so lists, counts and dots need to know nothing of it, and tells
 `LiveCall.setBlocked`, which stops playing that voice but keeps the connection. A
 report (`chat:report`) is answered only after `server/src/reports.ts` has passed it
-on; only `worker.ts` knows the address it goes to.
+on; only `worker.ts` knows the address it goes to. The same report again isn't sent
+(`SentReports`).
 
 ## Tests
 

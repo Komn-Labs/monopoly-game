@@ -219,8 +219,14 @@ How the code works inside is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 (Changed 10 December, step 6.6, decided by the owner: the server **follows**
 each game, applying every move to its own copy, only to know whom the game
-waits for, for the turn clock, and when an auction runs out. It never refuses
-or changes a move because of it.)
+waits for, for the turn clock, and when an auction runs out.)
+
+(Changed again 26 December, issue #243: a move the **engine** refuses on that copy
+is answered to its sender, and isn't put in the list. Until then everyone was sent
+it and refused it themselves, so one player could fill a game's list, and its saved
+space, with moves that did nothing. The server still has no rules of its own: it
+runs the same engine, in the same version, on the same moves, so it refuses exactly
+what every browser would.)
 
 1. A player's browser sends a move to the server.
 2. The server adds who sent it (from the connection, not from the message), a
@@ -228,7 +234,7 @@ or changes a move because of it.)
 3. The server sends it to everyone in the room, including the sender.
 4. Every browser applies the moves in order with `applyAction`. The same moves
    and random values give the same game everywhere. A move that breaks a rule
-   is rejected by every browser, so it changes nothing.
+   never gets that far: the engine refuses it on the server's copy.
 
 One-screen play stays, running in one browser as today.
 
@@ -306,7 +312,17 @@ Decided by the owner on 10 December 2026, except where marked **(proposed)**.
   code can find it. Because the code is the only protection, it must be hard
   to guess, and the server must limit wrong guesses (proposed: 6 characters,
   and a limit per connection). **Built in 6.1b:** 6 letters (public rooms
-  keep 4), and 10 wrong codes a minute per connection.
+  keep 4), and 10 wrong codes a minute per connection. **Since issue #243** also
+  over all connections from one internet address, as a new connection costs nothing:
+  30 at once, then 10 a minute (`server/src/addresses.ts`). An IPv6 address counts
+  by its /56, about what one home gets, and by its /48, which may do twice as much.
+  Coming back with the seat's token never counts as a wrong code, even after a
+  restart that lost the room, so a stranger on the same network can't cost anyone
+  their seat. If the server has no space for a page's copy of the game, the page
+  tries again every ten seconds for two minutes and says so; the player can go to
+  the home page meanwhile, which offers the seat again. While someone uses up a network's
+  wrong codes, others on it can't join or watch by code: they wait, or use another
+  network.
 - **Nobody can join after the host starts the game.**
 - **Watching:** anyone who can see a room (from the lobby, or with the link or
   code for a private room) can watch. Watchers only see the game and cannot
@@ -470,11 +486,20 @@ them too. Bots can't be blocked or reported.
   player's last 10 written messages, with a mark on the reported one. The window says
   so before it is sent. The messages come from the server's own chat, so nobody can
   make up what another said. A voice message is only named: its sound isn't sent.
-- **What is kept:** nothing on our server or in its logs. Discord keeps the message
+- **What is kept:** nothing on our server or in its logs, but that it was sent, in
+  memory for 10 minutes. Discord keeps the message
   until someone deletes it: **delete a report when it is dealt with, and after 30
   days at the latest.**
-- **Limits:** three at once from one connection, then one a minute; 20 a minute for
-  the whole game, so that a program can't fill the channel.
+- **Limits**, so that one person can't fill the channel or keep real reports out of it:
+  three at once from one connection, then one a minute; five that arrive at once from one
+  internet address, then one a minute, however often it reconnects, and the same again
+  from people watching there; 20 a minute for the whole game, at most 10 of them from
+  people watching. Someone with many addresses can still use those up: the server's log
+  then says that reports are refused, and the window gives our email address with every
+  report that didn't arrive. **The same report again** within 10 minutes (the same
+  person, player and reason, and nothing written since) is answered as sent, without
+  sending it: the team has just had it. A report is still only somebody's word: the team
+  judges it by the messages in it, which nobody can make up.
 - **Not built:** removing or banning a player from the outside (that needs the admin
   page, Phase 14, and some way to know a player again).
 
@@ -499,6 +524,7 @@ players can write to each other. Links stand at the foot of the home and invite 
   | The same, after the room closed | Up to 30 days in Cloudflare's own restore history of a Durable Object, which can't be turned off | Cloudflare's documentation |
   | The last 10 voice messages | In memory only | C |
   | The live chat | Never; a private room can connect browsers directly | C3 |
+  | Internet address, scrambled, for the limits per address | In the game server's memory only, until it restarts at the latest: never saved, logged or sent (`server/src/addresses.ts`) | C2, D |
   | Internet address, browser type | Cloudflare's logs for the Worker, 7 days at most | `observability` in `wrangler.jsonc` |
   | Reports | In Discord, 30 days at most: the team deletes them by hand | C4 |
   | Player name, sound, vibration, saved game, seat, blocked players, terms, best score | In the browser | `localStorage`, `sessionStorage` |
@@ -540,8 +566,9 @@ one file, `worker.ts`; the hub, the rooms and the clock are plain TypeScript.
 - **What the browser may do** (issue #243): the page loads only what comes from our own
   address, and no other site can show it in a frame. The rules are in
   `client/public/_headers` for the page and its files, and in `worker.ts` for the Worker's
-  own answers. A new source (a font, a statistics script) must be added there first: until
-  then the browser refuses it, and the browser checks fail.
+  own answers. A new source (a font, a statistics script) must be added there first, and in
+  `scripts/check-worker.ts`, which compares them: until then the browser refuses it. The
+  browser checks notice what they use, but they play no voice message: try one by hand.
 - **Other websites** can't use it: the Worker refuses a connection from another
   site's page. That is not a lock, as a program can say it is anyone; the
   server's own checks (6.9) keep games safe.
@@ -559,8 +586,8 @@ could bring back a game with made-up moves. Only `npm run dev` runs without it.
 | --- | --- | --- |
 | Time running | 13,000 GB-s a day | One object awake all day uses about 11,060 |
 | Requests | 100,000 a day | Connections and messages to the server. Cloudflare counts 20 messages as one when billing; whether the free limit does isn't said |
-| Memory | 128 MB for the object | Shared by all rooms, so at most 100 are open (`MAX_ROOMS`) and 16 MB of recordings kept (`MAX_KEPT_SOUND_BYTES`). A room takes about 0.5 MB after 2,000 moves in Node; **not measured** on Cloudflare |
-| Rows written | 100,000 a day | **Past this the server can't start until the next day**, so saving stops at 80,000 (`MAX_ROWS_A_DAY`); games then go on without it. A move, a message or a change to a room is one row (measured), so about 80 games of 900 moves |
+| Memory | 128 MB for the object | Shared by all rooms, so at most 100 are open (`MAX_ROOMS`), 20 of them opened from one internet address (`MAX_ROOMS_AN_ADDRESS`; after a restart a room counts for whoever is back first), and 16 MB of recordings kept (`MAX_KEPT_SOUND_BYTES`). A player whose copy of a game finds no space tries again for two minutes, and then still finds the seat on the home page. Reading a message can take a hundred times as long as refusing it and holds up every game, so one refused for its name, length or speed isn't read, and one address may send 6 million characters of longer messages (over 2,000) at once, then 200,000 a second (`LONG_TEXT`): about one message of the largest size every ten seconds. Many addresses together can still slow the server down. A room takes about 0.5 MB after 2,000 moves in Node; **not measured** on Cloudflare |
+| Rows written | 100,000 a day | **Past this the server can't start until the next day**, so saving stops at 80,000 (`MAX_ROWS_A_DAY`); games then go on without it. One room may use 5,000 of them (`MAX_ROWS_A_ROOM`), and what the players of one internet address do, in all rooms, 20,000 (`MAX_ROWS_AN_ADDRESS`; a wide IPv6 network twice that), so one player who writes all the time doesn't stop the saving for all. A restart starts these two counts again. What isn't saved is saved with the next change once there is room for it, and until then the browsers' copies bring a game back. A few addresses together can still use up the day. A move, a message or a change to a room is one row (measured), so about 80 games of 900 moves |
 | Storage | 5 GB | All saved rooms are read into memory at every start, so at most 15 MB is saved, 2 MB a room (`MAX_SAVED`): rooms that don't fit in memory would stop every start. Full, it loads in Node with 100 MB |
 | Builds | 3,000 minutes a month | |
 

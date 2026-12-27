@@ -4,11 +4,17 @@ import { CHIP_PICTURE, DIE_PICTURE, NIGHT_EYES, NIGHT_LIGHTS, NIGHT_STREET } fro
 /** What falls past the street, each with its own place and pace in night.css. */
 const FALLING = [CHIP_PICTURE, DIE_PICTURE, CHIP_PICTURE, CHIP_PICTURE, DIE_PICTURE, CHIP_PICTURE];
 
+/**
+ * A phone held upright, also with its keyboard up. Not a small one held sideways: on a page wider than three quarters of
+ * its height the middle is blown up and loses its top.
+ */
+const NARROW_STREET = "(max-width: 480px), (max-width: 700px) and (max-aspect-ratio: 3/4)";
+
 /** One layer of the street: on a page as narrow as a phone, its middle (it fills the page's height, and the sides are cut off). */
 function Layer({ of, className }: { of: { wide: string; phone: string }; className?: string }) {
   return (
     <picture>
-      <source media="(max-width: 700px)" srcSet={of.phone} />
+      <source media={NARROW_STREET} srcSet={of.phone} />
       <img className={className} src={of.wide} alt="" />
     </picture>
   );

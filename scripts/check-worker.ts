@@ -16,7 +16,8 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Connection } from "../client/src/connection.js";
-import { MAX_VOICE_BYTES, OLD_VERSION, SOCKET_PATH, type ChatMessage, type GameStart, type Move } from "../shared/src/index.js";
+import { WRONG_CODES } from "../server/src/addresses.js";
+import { MAX_VOICE_BYTES, OLD_VERSION, SOCKET_PATH, WELCOME, type ChatMessage, type GameStart, type Move } from "../shared/src/index.js";
 import { buildGame, forgetSaved, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { gameVersion } from "./gameVersion.js";
 
@@ -97,7 +98,12 @@ async function main(): Promise<void> {
     const missing = await fetch(`${site}/assets/from-an-older-build.webp`, { headers });
     check("a missing one is not found, and not kept", missing.status === 404 && missing.headers.get("Cache-Control") === "no-store", [missing.status, missing.headers.get("Cache-Control")]);
   }
-  // The page and its files get these from client/public/_headers, the other answers from the Worker.
+  // The page and its files get these from client/public/_headers, the other answers from the Worker. Written out
+  // here too, so that no rule is loosened, or lost, by a change that meant something else.
+  const PAGE_POLICY = [
+    "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'", "media-src 'self' blob:",
+    "connect-src 'self' wss://spinit.komnlabs.com", "manifest-src 'self'", "worker-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+  ].join("; ");
   const answers: Array<[path: string, isPage: boolean]> = [["/", true], ["/room/KXBWQZ", true], [`/assets/${scripts[0]}`, true], ["/favicon.svg", true], ["/health", false], ["/assets/from-an-older-build.webp", false], [SOCKET_PATH, false]];
   for (const [path, isPage] of answers) {
     const { headers } = await fetch(`${site}${path}`, { headers: AS_A_BROWSER });
@@ -105,7 +111,7 @@ async function main(): Promise<void> {
     const missing = [
       /(^|; )default-src 'none'(;|$)/.test(policy) || "nothing allowed by default",
       /(^|; )frame-ancestors 'none'(;|$)/.test(policy) || "no frames",
-      !isPage || /(^|; )script-src 'self'(;|$)/.test(policy) || "scripts only from here",
+      !isPage || policy === PAGE_POLICY || `the page's rules, but: ${policy}`,
       headers.get("X-Frame-Options") === "DENY" || "X-Frame-Options",
       headers.get("X-Content-Type-Options") === "nosniff" || "X-Content-Type-Options",
       headers.get("Referrer-Policy") === "same-origin" || "Referrer-Policy",
@@ -156,6 +162,23 @@ async function main(): Promise<void> {
     game = await startGame(root, scratch, PORT, vars);
     await waitFor("the connections to return by themselves", async () => [ana, ben, cy].every((one) => one.connected));
   };
+
+  // Each try on a new connection, saying it comes from somewhere else: what counts is CF-Connecting-IP. Not claimed
+  // here, as only this computer's runtime would believe it: Cloudflare refuses a visitor who sends it (error 1000).
+  const guess = (n: number): Promise<string> =>
+    new Promise((done, fail) => {
+      const headers = { "X-Player-Address": `198.51.100.${n}`, "X-Forwarded-For": `198.51.100.${n}` };
+      const line = new WebSocket(`ws://127.0.0.1:${PORT}${SOCKET_PATH}?version=${version}`, { headers } as never);
+      line.onerror = () => fail(new Error("A guess couldn't connect"));
+      line.onmessage = ({ data }) => {
+        if (data === WELCOME) return line.send(JSON.stringify(["room:watch", [{ code: "ZZZZZZ" }], 1]));
+        line.close();
+        done(JSON.parse(String(data))[1].error.code);
+      };
+    });
+  const guesses: string[] = [];
+  for (let n = 1; n <= WRONG_CODES.burst + 5; n++) guesses.push(await guess(n));
+  check("wrong room codes are limited over all of an address's connections, whatever address they claim", guesses[0] === "not-found" && guesses.at(-1) === "too-many-guesses", guesses);
 
   console.log("Restarting the server…");
   await restart();

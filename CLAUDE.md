@@ -90,13 +90,14 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
    `player.cash +=` anywhere else.
 4. **All randomness comes from the game's own generator** (`state.rng`, via
    `rollGameDice`, `nextRandom`). Never use `Math.random()` in rules.
-5. **Online, every browser runs the game; the server never decides rules**
+5. **Online, every browser runs the game; the server has no rules of its own**
    (SPEC.md Part 2). The server orders moves, says who sent each one and
    supplies random values; browsers apply them with `applyMove`, which seeds
    the dice and cards from the move's random value, so the state has no
    secrets. The server follows each game (it applies every move to its own
-   copy) only to run the turn clock (`server/src/clock.ts`): it never refuses
-   or changes a move because of it. When time runs out it sends its own move
+   copy, with the same engine) to run the turn clock (`server/src/clock.ts`) and to
+   refuse a move the engine refuses: that one is answered to its sender, and not kept,
+   sent or saved (`addMove` in `rooms.ts`). It never changes a move. When time runs out it sends its own move
    as `SERVER_ID` (`removePlayer`, `closeAuction`), which no player can send.
 6. Keep `shared/` free of browser and Node APIs (its tsconfig has no DOM or
    Node types; e.g. use `clonePlain`, not `structuredClone`).

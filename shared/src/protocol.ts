@@ -2,8 +2,8 @@
  * The messages between browsers and the server, typed once for both sides, so
  * a wrong message name or payload is a type error in the client and the server.
  *
- * The server never runs the rules (SPEC.md Part 2, C). It keeps rooms, orders
- * the moves and sends each one to everyone in the room with who sent it and a
+ * The server has no rules of its own (SPEC.md Part 2, C). It keeps rooms, orders
+ * the moves the engine allows and sends each one to everyone in the room with who sent it and a
  * fresh random value. Every browser applies the moves itself with
  * `applyAction`, so no message carries a game state.
  *
@@ -180,7 +180,9 @@ export type RoomErrorReason =
   /** Only the server sends this move (removing a player, closing an auction). */
   | "server-only"
   /** Not allowed now, e.g. the extra minute when it isn't offered. */
-  | "not-allowed";
+  | "not-allowed"
+  /** The game's rules refuse this move now; the message is the engine's reason. */
+  | "against-rules";
 
 /** Why the server refused a request: a room reason, or one about the request itself. */
 export type ErrorCode =
@@ -323,10 +325,11 @@ export interface ClientToServerEvents {
   /**
    * Come back to your seat after a refresh or a lost connection, with the
    * secret token from `Joined`. `moves` is how many moves of the game the
-   * browser has. Refused with `not-found` if the server lost the room, or some
+   * browser has. `seatId` with its token proves the seat even to a server that
+   * lost the room, so coming back never counts as a wrong room code. Refused with `not-found` if the server lost the room, or some
    * of those moves, in a restart: then send `room:restore`.
    */
-  "room:rejoin": (request: { code: string; token: string; moves?: number }, reply: ReplyTo<Rejoined>) => void;
+  "room:rejoin": (request: { code: string; seatId?: PlayerId; token: string; moves?: number }, reply: ReplyTo<Rejoined>) => void;
   /**
    * After a server restart: open the room again from this browser's copy, or,
    * if another browser already did, take your seat in it. Refused with
@@ -394,8 +397,9 @@ export interface ClientToServerEvents {
   /** Host only: start the room's game, with the room's settings as everyone sees them. */
   "game:start": (reply: ReplyTo) => void;
   /**
-   * Send a move. `ok` means the server has put it in order; whether the rules
-   * allow it is decided by every browser when it arrives as a `game:move`.
+   * Send a move. `ok` means the rules allow it and the server has put it in
+   * order; it then arrives as a `game:move`. Refused with `against-rules` when
+   * the rules don't allow it (any more): then nobody else hears of it.
    * `as` is a bot's id: the move is then that bot's, and the server accepts it
    * only from the room's bot runner (`Room.botRunner`), for a bot seat of that
    * room; else `not-allowed`.

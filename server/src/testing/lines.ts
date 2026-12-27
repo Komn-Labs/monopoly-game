@@ -22,7 +22,7 @@ class TestSocket implements SocketLike {
   dead = false;
   private peer: GameSocket | undefined;
 
-  constructor(server: TestServer | undefined, version: string) {
+  constructor(server: TestServer | undefined, version: string, from: string | undefined) {
     later(() => {
       if (this.closed) return;
       if (!server || server.stopped) return this.end(1006);
@@ -31,7 +31,7 @@ class TestSocket implements SocketLike {
         send: (text: string) => later(() => !this.closed && !this.dead && this.onMessage.forEach((listen) => listen({ data: text }))),
         close: (code: number) => later(() => !this.dead && this.end(code)),
       };
-      this.peer = server.hub.open(line, version);
+      this.peer = server.hub.open(line, version, from);
     });
   }
 
@@ -79,14 +79,14 @@ export class TestServer {
 
 const current = new WeakMap<Connection, TestSocket>();
 
-/** Connects as the page does. */
-export function connect(address: string, version = "dev", options: Partial<ConnectionOptions> = {}): Connection {
+/** Connects as the page does; `from`: the player's internet address. */
+export function connect(address: string, version = "dev", options: Partial<ConnectionOptions> = {}, from?: string): Connection {
   const connection: Connection = new Connection({
     retryMs: 20,
     longestRetryMs: 50,
     ...options,
     open: () => {
-      const socket = new TestSocket(servers.get(address), version);
+      const socket = new TestSocket(servers.get(address), version, from);
       current.set(connection, socket);
       return socket;
     },

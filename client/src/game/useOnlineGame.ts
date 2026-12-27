@@ -49,7 +49,7 @@ import { HOME, goTo, parseRoute, roomPath } from "../route.js";
 import { retryNow, socket } from "../socket.js";
 import { IN_APP } from "../nativeApp/inApp.js";
 import { seatStorage } from "../nativeApp/seatStorage.js";
-import { clearSession, loadSession, missedMoves, replay, restoreAfter, saveSession, type Session, type SessionStorage } from "./onlineSession.js";
+import { busyNow, clearSession, loadSession, missedMoves, replay, restoreAfter, saveSession, sendCopy, type Session, type SessionStorage } from "./onlineSession.js";
 import { awaySummary, type AwaySummary, type MissedMove } from "./awaySummary.js";
 import { SeatLocks, browserLocks, forgetSeat, keepForLater, keptSeats } from "./seatKeeper.js";
 import { playSound } from "./sound.js";
@@ -78,6 +78,8 @@ export interface OnlineLobby {
   connected: boolean;
   /** Getting back into a game this tab was in (after a refresh): the lobby waits. */
   comingBack: boolean;
+  /** Stop waiting for that (`error` says why it takes so long): the home page then offers the seat again. */
+  giveUpComingBack: () => void;
   /** A seat of this browser whose tab was closed, still worth going back to (seatKeeper.ts); null: none. */
   resumable: ResumableSeat | null;
   /** Take the seat in `resumable` again in this tab. */
@@ -162,6 +164,7 @@ const AWAY_MIN_MS = 4000;
 const CHAT_KEPT = CHAT_HISTORY;
 
 const LOST = "The connection to the server was lost; getting back to your seat…";
+const BUSY = "The server is busy; getting back to your seat, which can take a minute…";
 const NOT_SENT = "There is no connection to the server, so your report wasn't sent. Please try again in a moment";
 
 
@@ -272,6 +275,14 @@ export function useOnlineGame(): OnlineGame {
   }, [showAway]);
   /** Coming back is in progress: moves that arrive meanwhile wait here, to be applied after the replay. */
   const pendingRef = useRef<Move[] | null>(null);
+  /** The try at coming back that is going on (`comeBack`): one at a time, over as soon as the player leaves or the connection goes. */
+  const backing = useRef<AbortController | null>(null);
+  const mounted = useRef(true);
+  const stopComingBack = useCallback(() => {
+    backing.current?.abort();
+    backing.current = null;
+    pendingRef.current = null;
+  }, []);
 
   /** Which tab has which seat open, so a seat open in a tab isn't offered in another (seatKeeper.ts). */
   const seatLocks = useRef(new SeatLocks(browserLocks()));
@@ -294,7 +305,7 @@ export function useOnlineGame(): OnlineGame {
   const leaveRoom = useCallback(
     (why: string | null, { forget = true }: { forget?: boolean } = {}) => {
       // The seat this tab had: left, refused or closed, it is not offered again. (`forget: false`:
-      // another tab took it over and now keeps it.)
+      // another tab took it over and now keeps it, or the server couldn't take the player back just now.)
       const store = storage();
       const had = sessionRef.current ?? (store && loadSession(store));
       const later = kept();
@@ -302,7 +313,7 @@ export function useOnlineGame(): OnlineGame {
       seatLocks.current.release();
       truthRef.current = null;
       sessionRef.current = null;
-      pendingRef.current = null;
+      stopComingBack();
       // What was missed in a room is not told in the next one.
       awayMoves.current = [];
       awaySince.current = null;
@@ -327,7 +338,7 @@ export function useOnlineGame(): OnlineGame {
       setError(null);
       setProblem(why === null ? null : { kind: "left-room", message: why });
     },
-    [reset],
+    [reset, stopComingBack],
   );
 
   /** Applies one move from the server to the game, in order, and keeps it. */
@@ -406,25 +417,31 @@ export function useOnlineGame(): OnlineGame {
    * the token, or, if the server restarted and lost the room or its last moves,
    * by opening it again from the moves kept here.
    */
-  const backing = useRef(false);
   const comeBack = useCallback(async () => {
     const store = storage();
     const saved = sessionRef.current ?? (store && loadSession(store));
     if (!saved || backing.current) return;
-    backing.current = true;
+    const attempt = new AbortController();
+    backing.current = attempt;
     pendingRef.current = [];
-    const lost = (why: string) => {
+    void seatLocks.current.hold(saved.room.code, saved.seatId);
+    const lost = (why: string, keepSeat = false) => {
       const address = parseRoute(window.location.pathname, window.location.search);
-      leaveRoom(lostSeatProblem(why, saved.room.code, address.page === "room" ? address.code : null));
+      leaveRoom(lostSeatProblem(why, saved.room.code, address.page === "room" ? address.code : null), { forget: !keepSeat });
     };
     try {
       let reply: Reply<Rejoined> = await socket.emitWithAck("room:rejoin", {
         code: saved.room.code,
+        seatId: saved.seatId,
         token: saved.token,
         moves: saved.game?.moves.length ?? 0,
       });
+      if (attempt.signal.aborted) return;
       if (!reply.ok && saved.game && restoreAfter(reply.error.code, saved)) {
-        reply = await socket.emitWithAck("room:restore", { ...saved, game: saved.game });
+        const copy = { ...saved, game: saved.game };
+        const answer = await sendCopy(() => socket.emitWithAck("room:restore", copy), attempt.signal, () => setError(BUSY));
+        if (!answer) return;
+        reply = answer;
       }
       if (!reply.ok) {
         const { code, message } = reply.error;
@@ -434,6 +451,8 @@ export function useOnlineGame(): OnlineGame {
             : code === "not-in-room"
               ? "Your seat was given up while you were away"
               : message,
+          // Not lost for good: the home page offers the seat again.
+          busyNow(code),
         );
         return;
       }
@@ -443,14 +462,14 @@ export function useOnlineGame(): OnlineGame {
       showAway(true);
     } catch (problem) {
       // The connection went before the answer came: the seat is still ours, and the next connection asks again.
-      if (!socket.connected) return;
+      if (attempt.signal.aborted || !socket.connected) return;
       console.error(problem);
       lost("Couldn't get back into your game");
     } finally {
-      pendingRef.current = null;
-      backing.current = false;
+      // Another try may have begun since this one was stopped.
+      if (backing.current === attempt) stopComingBack();
     }
-  }, [leaveRoom, seatAt, takeMove]);
+  }, [leaveRoom, seatAt, stopComingBack, takeMove]);
 
   useEffect(() => {
     const onConnect = () => {
@@ -460,6 +479,7 @@ export function useOnlineGame(): OnlineGame {
     // The seat is kept for this player: `comeBack` takes it again when the connection returns.
     const onDisconnect = () => {
       awaySince.current ??= Date.now();
+      stopComingBack();
       setConnected(false);
       liveCall.disconnected();
       // A watcher has no seat to come back to, and the server forgets watchers.
@@ -525,9 +545,15 @@ export function useOnlineGame(): OnlineGame {
     socket.on("room:updated", onRoom);
     socket.on("game:started", onStarted);
     socket.on("game:move", onMove);
+    mounted.current = true;
     setConnected(socket.connected);
     if (socket.connected) void comeBack();
     return () => {
+      // Not when this effect only runs again (React's StrictMode): the server may already be giving the seat back.
+      mounted.current = false;
+      queueMicrotask(() => {
+        if (!mounted.current) stopComingBack();
+      });
       socket.off("connect", onConnect);
       socket.off("connect_error", onConnectError);
       socket.off("room:closed", onClosed);
@@ -543,7 +569,7 @@ export function useOnlineGame(): OnlineGame {
       socket.off("game:started", onStarted);
       socket.off("game:move", onMove);
     };
-  }, [comeBack, keep, leaveRoom, reset, takeMove]);
+  }, [comeBack, keep, leaveRoom, reset, stopComingBack, takeMove]);
 
   /** The seats this browser could go back to: kept, not open in a tab, and not the one this tab is in. */
   const findResumable = useCallback(async () => {
@@ -567,7 +593,7 @@ export function useOnlineGame(): OnlineGame {
   // Look when the page opens, when the player comes back to it, and after leaving a room.
   const inRoom = room !== null;
   useEffect(() => {
-    if (inRoom) return;
+    if (inRoom || comingBack) return;
     void findResumable();
     const again = () => {
       if (document.visibilityState === "visible") void findResumable();
@@ -578,7 +604,7 @@ export function useOnlineGame(): OnlineGame {
       document.removeEventListener("visibilitychange", again);
       window.removeEventListener("focus", again);
     };
-  }, [inRoom, findResumable]);
+  }, [inRoom, comingBack, findResumable]);
 
   // The time a seat is kept counts from when the tab was last used, not from the last move.
   useEffect(() => {
@@ -618,6 +644,13 @@ export function useOnlineGame(): OnlineGame {
     setComingBack(true);
     if (socket.connected) void comeBack();
   }, [comeBack, findResumable]);
+
+  const giveUpComingBack = useCallback(() => {
+    leaveRoom(null, { forget: false });
+    // A copy may be on its way: with a new connection the server takes the player for away, not back.
+    socket.disconnect();
+    socket.connect();
+  }, [leaveRoom]);
 
   const forgetResumable = useCallback(() => {
     const session = offered.current;
@@ -758,8 +791,9 @@ export function useOnlineGame(): OnlineGame {
   const sendForBot = useCallback(async (action: GameAction, botId: PlayerId) => {
     if (!socket.connected || pendingRef.current) return;
     const reply = await socket.emitWithAck("game:move", { action, as: botId });
-    // Refused because the runner changed in the meantime: the new runner plays on, so this is no one's problem.
-    if (!reply.ok && reply.error.code !== "not-allowed") console.error(`A bot's move was refused: ${reply.error.message}`);
+    // Refused because the runner changed in the meantime (the new one plays on), or the game did (a bid a
+    // moment after the auction closed; the bot thinks again on the new game): no one's problem.
+    if (!reply.ok && !["not-allowed", "against-rules"].includes(reply.error.code)) console.error(`A bot's move was refused: ${reply.error.message}`);
   }, []);
   const botReading = useCallback((botId: PlayerId, offerId: number | null) => {
     if (socket.connected) socket.emit("offer:looking", { offerId, as: botId });
@@ -828,7 +862,7 @@ export function useOnlineGame(): OnlineGame {
 
   if (outdated) return { status: "outdated" };
   if (!room || (!me && !watching)) {
-    return { status: "lobby", connected, comingBack, resumable, resume, forgetResumable, error, problem, server, dismissProblem, retry, create, join, watch };
+    return { status: "lobby", connected, comingBack, giveUpComingBack, resumable, resume, forgetResumable, error, problem, server, dismissProblem, retry, create, join, watch };
   }
   if (!truth || !view) return { status: "waiting", room, me, error, chooseColor, changeSettings, addBot, removeBot, start, leave, chat: chat! };
 

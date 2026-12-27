@@ -153,6 +153,6 @@ function LobbyScreen({ game, code }: { game: OnlineLobby; code: string | null })
   if (game.server === "down") return <ServerDownScreen onRetry={game.retry} />;
   if (game.problem) return <ProblemScreen problem={game.problem} onWatch={(room) => void game.watch(room)} onHome={game.dismissProblem} />;
   // Getting back into this tab's own game: a loading page until it arrives, not a home page that can't be used.
-  if (game.comingBack) return <LoadingScreen kind="rejoin" server={game.server} />;
+  if (game.comingBack) return <LoadingScreen kind="rejoin" server={game.server} busy={game.error} onHome={game.giveUpComingBack} />;
   return code ? <InviteScreen lobby={game} code={code} /> : <HomeScreen lobby={game} />;
 }
