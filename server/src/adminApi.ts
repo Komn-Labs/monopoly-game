@@ -8,7 +8,7 @@ import type { GameEvent, GameState, PlayerId, RemovalReason, RoomVisibility } fr
 /** Every answer's address begins with this; the Worker asks for the key there (admin.ts). */
 export type AdminPath = "/admin/api/live" | HistoryPath;
 /** Answered by the Worker from the stats database, for `?days=` and as many days before (stats/history.ts). */
-export type HistoryPath = "/admin/api/visits" | "/admin/api/games" | "/admin/api/board" | "/admin/api/countries" | "/admin/api/server";
+export type HistoryPath = "/admin/api/visits" | "/admin/api/games" | "/admin/api/board" | "/admin/api/countries" | "/admin/api/links" | "/admin/api/server";
 
 /** `GET /admin/api/live`: every open room, as it is now. */
 export interface LiveAnswer {
@@ -93,7 +93,7 @@ export interface VisitsAnswer {
 export interface VisitSums {
   /** By two letters, or `??`. */
   country: Counts;
-  /** The first page of the day: `home`, `invite` or `unknown`. */
+  /** The first page of the day: `home`, `invite` or `unknown`; `post` for all who came by one of the owner's links. */
   page: Counts;
   /** `website`, `android` or `iphone`. */
   via: Counts;
@@ -101,6 +101,36 @@ export interface VisitSums {
   hour: Counts;
   /** Device and how far they came: `phone/2`; the steps are `STEPS` (stats/visits.ts). */
   way: Counts;
+}
+
+/** Where the owner posts links, and how a link's code begins there. */
+export const POST_PLACES = {
+  facebook: { name: "Facebook", code: "fb" },
+  reddit: { name: "Reddit", code: "rd" },
+  whatsapp: { name: "WhatsApp", code: "wa" },
+  tiktok: { name: "TikTok", code: "tt" },
+  other: { name: "Somewhere else", code: "at" },
+} as const;
+export type PostPlace = keyof typeof POST_PLACES;
+export const MAX_LINKS = 500;
+/** The longest name of a group. */
+export const MAX_LINK_NAME = 40;
+
+/** A link for one post: `/?ref=` and its code. `POST /admin/api/links` with `{ place, name }` makes one and answers with it; `DELETE` with `?code=` removes it. */
+export interface PostLink {
+  code: string;
+  place: PostPlace;
+  /** The group or page. */
+  name: string;
+  /** Which post in that group, from 1. */
+  post: number;
+  madeAt: number;
+}
+
+/** `GET /admin/api/links?days=30`: every link, the newest first, with the visitors who came by it: how many came how far (`STEPS`, stats/visits.ts) and no further. */
+export interface LinksAnswer {
+  today: string;
+  links: Array<PostLink & { steps: number[] }>;
 }
 
 /** `GET /admin/api/countries?days=30`. A player is counted once for each game they play. */

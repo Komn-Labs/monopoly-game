@@ -1,6 +1,7 @@
 /**
  * The admin page's server side (docs/ADMIN.md): who may ask, and what is
- * answered. It only looks: nothing here changes a room or a game.
+ * answered. It only looks: nothing here changes a room or a game. All it can
+ * change is the owner's own links for posts (stats/links.ts).
  *
  * One secret, `ADMIN_KEY`, opens it. The Worker checks it before anything
  * reaches the game server (worker.ts). Without a good key set, the admin page's
@@ -19,6 +20,7 @@ import { MAX_STATS_ROWS_A_DAY, type Stats } from "./stats/stats.js";
 /** The addresses that need the key (also in wrangler.jsonc, `run_worker_first`). */
 export const ADMIN_API = "/admin/api/";
 const LIVE: AdminPath = "/admin/api/live";
+const LINKS: AdminPath = "/admin/api/links";
 const PATHS: readonly string[] = [LIVE, ...HISTORY_PATHS];
 /** One room: `/admin/api/live/ABCD`. */
 const ONE_ROOM = /^\/admin\/api\/live\/([A-Z]{4,8})$/;
@@ -36,7 +38,8 @@ export function adminRefusal(key: string | undefined, method: string, path: stri
   if (!key || adminKeyProblem(key)) return { status: 404, text: "Not found" };
   if (!sameText(given ?? "", `Bearer ${key}`)) return { status: 401, text: "Wrong key" };
   if (!PATHS.includes(path) && !ONE_ROOM.test(path)) return { status: 404, text: "Not found" };
-  return method === "GET" ? null : { status: 405, text: "Only GET" };
+  const allowed = path === LINKS ? ["GET", "POST", "DELETE"] : ["GET"];
+  return allowed.includes(method) ? null : { status: 405, text: `Only ${allowed.join(", ")}` };
 }
 
 /** Compared by their hashes, which are always as long as each other: the time it takes says nothing about the key, not even its length. */

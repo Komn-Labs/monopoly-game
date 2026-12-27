@@ -34,6 +34,9 @@ export const ADDED_UP_AFTER_MS = 3 * 3_600_000;
 /** The apps' pages come from addresses of their own (`APP_ORIGINS` in worker.ts). */
 export const viaOf = (origin: string | null | undefined): string => (origin === "https://localhost" ? "android" : origin === "capacitor://localhost" ? "iphone" : "website");
 
+/** What a link's code looks like (links.ts). Whether the owner made it, only the database knows. */
+const LINK_CODE = /^[a-z0-9-]{1,32}$/;
+
 const oneOf = (known: readonly string[], given: string | null | undefined): string => (given && known.includes(given) ? given : UNKNOWN);
 
 interface Visitor {
@@ -43,6 +46,9 @@ interface Visitor {
   step: number;
   /** A game began, but whether it is their first today only the database knows, as the server may have restarted. */
   again: boolean;
+  /** The code in the address they came by, or empty, and whether the database was asked if it is one of the owner's. */
+  link: string;
+  linkAsked: boolean;
 }
 
 /** One connection's part in its visitor's day. */
@@ -96,25 +102,31 @@ export class Visit {
   }
 }
 
-const WRITE = `INSERT INTO visits_today (day, visitor, country, device, page, via, hour, step) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  ON CONFLICT DO UPDATE SET step = CASE WHEN ? AND step >= ${FINISHED} THEN ${ANOTHER} ELSE excluded.step END
-  WHERE excluded.step > step OR (? AND step = ${FINISHED})`;
+/** Only a code the owner made is kept, and the first one of the day stays. */
+const WRITE = `INSERT INTO visits_today (day, visitor, country, device, page, via, hour, step, link)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, coalesce((SELECT code FROM links WHERE code = ? AND removed = 0), ''))
+  ON CONFLICT DO UPDATE SET step = CASE WHEN ? AND step >= ${FINISHED} THEN ${ANOTHER} ELSE max(step, excluded.step) END,
+    link = CASE WHEN link = '' THEN excluded.link ELSE link END
+  WHERE excluded.step > step OR (? AND step = ${FINISHED}) OR (link = '' AND excluded.link <> '')`;
 
 /** Adds up the days before `day` and forgets who was who. All of it or nothing, so doing it twice adds nothing. */
 export function addUpBefore(day: string): Statement[] {
-  const add = (what: string, which: string): Statement => [
-    `INSERT INTO day_counts SELECT day, '${what}', ${which}, count(*) FROM visits_today WHERE day < ? GROUP BY 1, 3 ON CONFLICT DO UPDATE SET count = count + excluded.count`,
+  const add = (what: string, which: string, only = ""): Statement => [
+    `INSERT INTO day_counts SELECT day, '${what}', ${which}, count(*) FROM visits_today WHERE day < ? ${only} GROUP BY 1, 3 ON CONFLICT DO UPDATE SET count = count + excluded.count`,
     day,
   ];
   return [
     ...Object.entries(VISIT_COUNTS).map(([what, which]) => add(what, which)),
+    add("link", LINK_COUNT, "AND link <> ''"),
     ["DELETE FROM visits_today WHERE day < ?", day],
     ["DELETE FROM salts WHERE day < ?", day],
   ];
 }
 
 /** What a day's visitors are counted by, and how `day_counts` names each kind. Only the device is kept together with the step (`phone/2`), as the page compares them. */
-export const VISIT_COUNTS = { country: "country", page: "page", via: "via", hour: "hour", way: "device || '/' || step" } as const;
+export const VISIT_COUNTS = { country: "country", page: "CASE WHEN link = '' THEN page ELSE 'post' END", via: "via", hour: "hour", way: "device || '/' || step" } as const;
+/** The same for those who came by one of the owner's links, `fb-a-01/2`: to see whether a post brings players or only visits. */
+export const LINK_COUNT = "link || '/' || step";
 
 export class Visitors {
   private day = "";
@@ -143,8 +155,17 @@ export class Visitors {
       this.from.clear();
     }
     const mark = createHash("sha256").update(JSON.stringify([salt, from.address ?? "", from.agent ?? ""])).digest("base64url");
+    const link = LINK_CODE.test(from.link ?? "") ? from.link! : "";
     const known = this.known.get(mark);
-    if (known) return known;
+    if (known) {
+      // The first one counts; but one the database was asked about may not have been the owner's, so it is asked about another too.
+      if (link !== "" && link !== known.link && (known.link === "" || known.linkAsked)) {
+        known.link = link;
+        known.linkAsked = false;
+        this.mark(known);
+      }
+      return known;
+    }
     const counted = countedFor(source);
     const full = counted.some(({ name, times }) => (this.from.get(name) ?? 0) >= MAX_VISITORS_AN_ADDRESS * times);
     if (full || this.known.size >= MAX_VISITORS) return undefined;
@@ -156,6 +177,8 @@ export class Visitors {
       facts: [country, oneOf(DEVICES, from.device), oneOf(FIRST_PAGES, from.page), viaOf(from.origin), hour],
       step: OPENED,
       again: false,
+      link,
+      linkAsked: false,
     };
     this.known.set(mark, visitor);
     this.mark(visitor);
@@ -170,9 +193,12 @@ export class Visitors {
       this.changed.delete(visitor);
       if (visitor.day >= oldest) taken.push(visitor);
     }
-    const statements = taken.map(({ day, mark, facts, step, again }): Statement => [WRITE, day, mark, ...facts, step, Number(again), Number(again)]);
+    const statements = taken.map(({ day, mark, facts, step, again, link }): Statement => [WRITE, day, mark, ...facts, step, link, Number(again), Number(again)]);
     // Said once: again, it would make a second game of the first.
-    for (const visitor of taken) visitor.again = false;
+    for (const visitor of taken) {
+      visitor.again = false;
+      visitor.linkAsked = true;
+    }
     return { statements, failed: () => taken.forEach((visitor) => this.changed.add(visitor)) };
   }
 }

@@ -69,4 +69,17 @@ export const TABLES: ReadonlyArray<readonly string[]> = [
     )`,
     `CREATE INDEX games_by_start ON games (started_at)`,
   ],
+  [
+    // The owner's links for posts in groups (links.ts). A removed one stays, so that its code isn't given again.
+    `CREATE TABLE links (
+      code TEXT PRIMARY KEY,
+      place TEXT NOT NULL,
+      name TEXT NOT NULL,
+      post INTEGER NOT NULL,
+      made_at INTEGER NOT NULL,
+      removed INTEGER NOT NULL DEFAULT 0
+    ) WITHOUT ROWID`,
+    // The code of the first of them that this visitor came by that day.
+    `ALTER TABLE visits_today ADD COLUMN link TEXT NOT NULL DEFAULT ''`,
+  ],
 ];

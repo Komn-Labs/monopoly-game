@@ -36,7 +36,7 @@ describe("a visitor", () => {
     await stats.flush();
     come();
     await stats.flush();
-    expect(today()).toEqual([{ day: DAY, visitor: expect.any(String), country: "LK", device: "phone", page: "home", via: "website", hour: "12", step: 0 }]);
+    expect(today()).toEqual([{ day: DAY, visitor: expect.any(String), country: "LK", device: "phone", page: "home", via: "website", hour: "12", step: 0, link: "" }]);
   });
 
   it("is another for another address or another browser", async () => {
