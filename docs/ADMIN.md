@@ -232,6 +232,12 @@ and Board. Today is compared with yesterday up to the same hour.
 The [design](https://claude.ai/artifact/BKLnHTiHZtih6QSyWaoVQj) shows every page. Its numbers are made up, except on
 Board: those are counted from 180 whole games our bots played on the real engine.
 
+Built so far: 1 to 4 (14.6). A page has an address of its own (`/admin/visitors`; `client/src/admin/pages.ts`
+lists them). Today isn't over, so its visits are compared until the last full hour, its place in a chart is
+drawn with dots, and Countries shows no change for it. A change is only shown when the whole period before
+was counted. The open rooms are asked for every 5 s on Live, every 15 s on Overview and once a minute elsewhere.
+Of what needs attention, a game that has stopped comes with 14.9, reports and the other limits with 14.8.
+
 Every page says how many games or visits it rests on, and in whose time its hours are. A zero that was
 counted is `0`; a day before the counting began, or a day it stopped, is left empty and said so.
 
@@ -334,7 +340,7 @@ the database is first used), so deploying stays as it is.
   local D1: the key, a visit, a game's record, and no address in the database.
 - **Screen tests** for the dashboard's sums and labels (period, empty days,
   `??` country).
-- **`npm run check:online`** opens `/admin` in a tab beside its real game: the page must list that
+- **`npm run check:online`** opens `/admin/live` in a tab beside its real game: the page must list that
   game with the right players and the money the players see, on a computer and a phone.
 - **By hand on the live site**, once: the real country arrives, and the database
   holds no address.

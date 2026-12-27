@@ -16,6 +16,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { gzipSync } from "node:zlib";
 import { Connection } from "../client/src/connection.js";
 import { WRONG_CODES } from "../server/src/addresses.js";
 import type { CountriesAnswer, GamesAnswer, LiveAnswer, VisitsAnswer } from "../server/src/adminApi.js";
@@ -111,13 +112,15 @@ async function main(): Promise<void> {
   const scripts = readdirSync(join(scratch, "page", "assets")).filter((file) => file.endsWith(".js"));
   check("the page has the same version", scripts.some((file) => readFileSync(join(scratch, "page", "assets", file), "utf8").includes(version)));
   const index = readFileSync(join(scratch, "page", "index.html"), "utf8");
-  for (const path of ["/", "/room/KXBWQZ", "/admin"]) {
+  for (const path of ["/", "/room/KXBWQZ", "/admin", "/admin/visitors"]) {
     const answer = await fetch(`${site}${path}`, { headers: AS_A_BROWSER });
     check(`${path} gives the page`, answer.status === 200 && (await answer.text()) === index, answer.status);
   }
   // What players download is what the page names, and what those files import: the admin page is in neither.
   const withAdmin = scripts.filter((file) => readFileSync(join(scratch, "page", "assets", file), "utf8").includes("/admin/api/"));
   check("the admin page is in a file of its own, which the game's page doesn't load", withAdmin.length === 1 && !index.includes(withAdmin[0]!), withAdmin);
+  const adminSize = gzipSync(readFileSync(join(scratch, "page", "assets", withAdmin[0]!))).length;
+  check(`the admin page stays small: ${Math.round(adminSize / 1000)} KB of at most 60 to download`, adminSize < 60_000);
   const built = await fetch(`${site}/assets/${scripts[0]}`);
   check("the browser may keep a built file", built.status === 200 && /immutable/.test(built.headers.get("Cache-Control") ?? ""), built.headers.get("Cache-Control"));
   for (const headers of [{}, AS_A_BROWSER]) {

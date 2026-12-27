@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import type { LiveAnswer, LivePlayer, LiveRoom, StatsState } from "../../../server/src/adminApi.js";
 import { formatMoney } from "../game/format.js";
 import { countryFlag, countryName } from "./countries.js";
-import { Icon, type IconName } from "./Icon.js";
+import { many } from "./numbers.js";
+import { Figure } from "./parts.js";
 
 /** "3 min", "2 h 5 min"; under a minute "just now". */
 export function lasted(ms: number): string {
@@ -39,18 +40,16 @@ export const STATS_WORDS: Record<StatsState, { words: string; bad?: true }> = {
   full: { words: "The stats database had its allowance for today: nothing more is counted until 00:00 UTC. Games are not touched.", bad: true },
 };
 
-const many = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
-
 export function LivePage({ live }: { live: LiveAnswer }) {
   const { games, waiting, people } = countsOf(live);
   const { rooms, connections, maxRooms, now } = live;
   return (
     <>
       <div className="admin__numbers">
-        <Number icon="live" name="Games now" value={games} note="Being played right now" />
-        <Number icon="people" name="People in rooms" value={people} note={`${many(connections, "page")} connected in all`} />
-        <Number icon="clock" name="Rooms waiting" value={waiting} note="Not started yet" />
-        <Number icon="rooms" name="Open rooms" value={rooms.length} note={`Room for ${maxRooms}`} />
+        <Figure icon="live" name="Games now" value={games}>Being played right now</Figure>
+        <Figure icon="people" name="People in rooms" value={people}>{`${many(connections, "page")} connected in all`}</Figure>
+        <Figure icon="clock" name="Rooms waiting" value={waiting}>Not started yet</Figure>
+        <Figure icon="rooms" name="Open rooms" value={rooms.length}>{`Room for ${maxRooms}`}</Figure>
       </div>
       {rooms.length === 0 ? (
         <p className="admin__card admin__none">No rooms are open right now. This page looks again every few seconds.</p>
@@ -63,19 +62,6 @@ export function LivePage({ live }: { live: LiveAnswer }) {
       )}
       <p className={STATS_WORDS[live.stats].bad ? "admin__foot admin__problem" : "admin__foot"}>{STATS_WORDS[live.stats].words}</p>
     </>
-  );
-}
-
-function Number({ icon, name, value, note }: { icon: IconName; name: string; value: number; note: string }) {
-  return (
-    <section className="admin__card admin__number">
-      <h2>{name}</h2>
-      <span className="admin__disc">
-        <Icon name={icon} />
-      </span>
-      <strong>{value}</strong>
-      <p>{note}</p>
-    </section>
   );
 }
 

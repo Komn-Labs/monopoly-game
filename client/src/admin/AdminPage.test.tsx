@@ -3,8 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { LiveAnswer, LivePlayer } from "../../../server/src/adminApi.js";
 import { countryFlag, countryName } from "./countries.js";
-import { Login, Shell } from "./AdminPage.js";
+import { Login, Shell, type ShellProps } from "./AdminPage.js";
 import { LivePage, countsOf, lasted, playerWords } from "./LivePage.js";
+import { PAGE_NAMES, pageOf, pathOf, type PageName } from "./pages.js";
+import { parseRoute } from "../route.js";
 
 const NOW = Date.UTC(2026, 11, 27, 12);
 const MINUTE = 60_000;
@@ -87,7 +89,13 @@ describe("Live", () => {
 
 describe("the page round it", () => {
   const look = { dark: false, change: () => {} };
-  const shell = (live: Parameters<typeof Shell>[0]["live"]) => text(renderToStaticMarkup(<Shell live={live} look={look} onLogOut={() => {}} />));
+  const frame = (live: ShellProps["live"], page: PageName = "live") =>
+    renderToStaticMarkup(
+      <Shell page={page} live={live} look={look} days={7} onDays={() => {}} onLogOut={() => {}}>
+        {live.live && <LivePage live={live.live} />}
+      </Shell>,
+    );
+  const shell = (live: ShellProps["live"]) => text(frame(live));
 
   it("keeps the last numbers when the server is out of reach, and says how old they are", () => {
     expect(shell({ live: null, at: 0, lost: false })).toContain("Asking the server");
@@ -96,6 +104,25 @@ describe("the page round it", () => {
     const lost = shell({ live: LIVE, at: Date.now() - 2 * MINUTE, lost: true });
     expect(lost).toContain("Can’t reach the server: numbers from 2 min ago");
     expect(lost).toContain("ABCD");
+  });
+
+  it("lists every page in the menu, marks the open one, and counts the games being played", () => {
+    const html = frame({ live: LIVE, at: 0, lost: false }, "countries");
+    expect([...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(([, path]) => path)).toEqual(["/admin", "/admin/live", "/admin/visitors", "/admin/countries"]);
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(html).toMatch(/href="\/admin\/countries" title="Countries" aria-current="page"/);
+    expect(html).toContain('aria-label="1 being played"');
+    expect(text(html)).toContain("Where visitors and players come from");
+  });
+
+  it("offers a period only for pages about one", () => {
+    expect(frame({ live: LIVE, at: 0, lost: false }, "visitors")).toMatch(/aria-pressed="true">7 days/);
+    expect(frame({ live: LIVE, at: 0, lost: false }, "live")).not.toContain('aria-label="Period"');
+  });
+
+  it("opens the page of the address, and the overview for one it doesn't know", () => {
+    expect(["", "live", "visitors", "countries", "nothing", "constructor"].map(pageOf)).toEqual(["overview", "live", "visitors", "countries", "overview", "overview"]);
+    for (const name of PAGE_NAMES) expect(parseRoute(pathOf(name), "")).toEqual({ page: "admin", view: name === "overview" ? "" : name });
   });
 
   it("asks for the key, and says why one was refused", () => {

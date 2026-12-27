@@ -42,7 +42,7 @@ export function App() {
           <LegalPage name={route.page} />
         </ThemeRoot>
       ) : route.page === "admin" ? (
-        <AdminPage />
+        <AdminPage view={route.view} />
       ) : (
         <OnlineApp code={route.page === "room" ? route.code : null} />
       )}
