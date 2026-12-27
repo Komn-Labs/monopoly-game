@@ -33,6 +33,7 @@ server/  @game/server  Cloudflare Worker (port 3001 in development); rooms, and 
 · `npm run check:bots` (the bot tournament, under a minute; docs/BOTS.md, section 10)
 · `npm run check:size` (what a phone downloads, against its budget; `--time` measures a slow phone)
 · `npm run check:app` (installs, plays with the server off, changes to a new version: `client/src/app/`, about a minute)
+· `npm run check:notify` (real notifications through Google's push service, needs the internet, about a minute and a half)
 · `npm run check:browser` (a real game on the real page) · `npm run check:pr` (all of it, see below)
 
 Node 24. There is no linter; `npm run typecheck` is the static check.
@@ -98,7 +99,8 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
    supplies random values; browsers apply them with `applyMove`, which seeds
    the dice and cards from the move's random value, so the state has no
    secrets. The server follows each game (it applies every move to its own
-   copy, with the same engine) to run the turn clock (`server/src/clock.ts`) and to
+   copy, with the same engine) to run the turn clock (`server/src/clock.ts`), to call
+   back players whose page is hidden (`server/src/notices.ts`), and to
    refuse a move the engine refuses: that one is answered to its sender, and not kept,
    sent or saved (`addMove` in `rooms.ts`). It never changes a move. When time runs out it sends its own move
    as `SERVER_ID` (`removePlayer`, `closeAuction`), which no player can send.

@@ -48,6 +48,7 @@ import {
 import { HOME, goTo, parseRoute, roomPath } from "../route.js";
 import { retryNow, socket } from "../socket.js";
 import { IN_APP } from "../nativeApp/inApp.js";
+import { notifications } from "../app/useApp.js";
 import { seatStorage } from "../nativeApp/seatStorage.js";
 import { busyNow, clearSession, loadSession, missedMoves, replay, restoreAfter, saveSession, sendCopy, type Session, type SessionStorage } from "./onlineSession.js";
 import { awaySummary, type AwaySummary, type MissedMove } from "./awaySummary.js";
@@ -256,6 +257,16 @@ export function useOnlineGame(): OnlineGame {
     if (summary.lines.length > 0 || summary.offers.length > 0 || summary.turn.mine || truth.state.status === "finished") setAway(summary);
   }, []);
 
+  // The server calls only a player who isn't looking (13.9). What called them is done with once they are back.
+  useEffect(() => {
+    const seen = () => {
+      if (meRef.current !== null && socket.connected) socket.emit("page:looking", { looking: !document.hidden });
+      if (!document.hidden) void notifications.clear();
+    };
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, []);
+
   // The page is shown again: say what happened. (The connection is woken by socket.ts.)
   useEffect(() => {
     const shown = () => {
@@ -397,6 +408,9 @@ export function useOnlineGame(): OnlineGame {
       setRoom(seated.room);
       setMe(seated.seatId);
       liveCall.seated(seated.seatId);
+      void notifications.seated(!document.hidden);
+      // Back in the seat behind another app: the server takes a page that has just sat down as looked at.
+      if (document.hidden) socket.emit("page:looking", { looking: false });
       setComingBack(false);
       setError(null);
       setProblem(null);

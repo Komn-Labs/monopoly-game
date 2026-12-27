@@ -293,6 +293,16 @@ a new `client/src/app/notifications.ts`. Check: server tests with a stand-in
 sender (sent at the four moments, never while the page is visible, never
 after the seat goes); a real Android phone and an installed iPhone get them.
 
+*Built 27 December 2026.* How it works: docs/ARCHITECTURE.md, "Notifications". `npm run check:notify` checks it with real ones.
+
+- **Where:** a bell in the waiting room's top bar opens a sheet that says what it is for, with one button; the game's menu has
+  "Notifications on" or "off"; "While you were away" offers it to who has just missed something.
+- **In the waiting room** the seat of who turned them on is kept 3 minutes after the connection is lost, not 30 s: a phone soon
+  cuts off a page behind another app, and they wait there to hear that the game starts. In the game the leave rules are as they were.
+- **Tapped** with the room's page closed, it opens the room's page with "Go back to your game": no page takes a seat by itself.
+- **Still to do by hand:** a real Android phone, an iPhone with the game on its home screen, and the two keys on the live server
+  (README.md). Until the keys are there the page shows no bell.
+
 **13.10 Checks and playtest** (#180) (S). `check:pr` and CI play on a small phone,
 a phone sideways and a tablet, and the phone online join, besides today's
 phone check. Then a **playtest on real phones**: four people, Android and

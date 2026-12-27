@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { getCurrentPlayer, type GameState } from "@game/shared";
 import type { Asked } from "../game/questions.js";
 import { wayOut } from "../game/turnText.js";
@@ -24,6 +24,8 @@ interface GameMenuProps {
   /** Bankruptcy was pressed while a debt holds it back: draw the player's eye to the money. */
   onBlocked: () => void;
   onLeave: () => void;
+  /** Online: the switch for notifications (app/Notify.tsx). */
+  notify?: ReactNode;
 }
 
 /**
@@ -33,7 +35,7 @@ interface GameMenuProps {
  * game to start too, and the home page, where the game waits: installed on an
  * iPhone there is no other way back (13.8). What would lose a game or a seat is asked about first.
  */
-export function GameMenu({ state, view, me, busy, watching, title, seed, sound, onSound, onAsk, onBlocked, onLeave }: GameMenuProps) {
+export function GameMenu({ state, view, me, busy, watching, title, seed, sound, onSound, onAsk, onBlocked, onLeave, notify }: GameMenuProps) {
   const way = wayOut(state, view, me, { busy, watching });
   // The state in which bankruptcy was asked for too early, to say why until something changes.
   const [askedAt, setAskedAt] = useState<GameState | null>(null);
@@ -63,6 +65,7 @@ export function GameMenu({ state, view, me, busy, watching, title, seed, sound, 
         <button type="button" className="link-button" aria-pressed={sound} onClick={onSound}>
           {sound ? "🔊 Sound on" : "🔇 Sound off"}
         </button>
+        {notify}
         {!title && newGame}
         {me === null && (
           <button type="button" className="link-button" onClick={() => goTo(HOME)}>

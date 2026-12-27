@@ -9,6 +9,7 @@ import { Sheet } from "../panels/PhoneParts.js";
 import { useUprightRoom } from "../game/usePhoneLayout.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
 import { ColorPicker } from "./ColorPicker.js";
+import { NotifyBell } from "../app/Notify.js";
 import { NewVersionScreen } from "../app/NewVersionScreen.js";
 import { InviteLink } from "./InviteLink.js";
 import { ConnectionBanner } from "./ErrorScreens.js";
@@ -127,6 +128,7 @@ export function WaitingScreen({ waiting, phone: phoneGiven, narrow: narrowGiven 
           </button>
         )}
         <InviteLink code={room.code} label={phone ? "Invite" : "Copy invite link"} className="invite--top" />
+        {mine && <NotifyBell className="room__bell" />}
         <button type="button" className="room__leave" onClick={waiting.leave} aria-label={phone ? leaveText : undefined} title={phone ? leaveText : undefined}>
           <RoomIcon name="leave" />
           {!phone && leaveText}

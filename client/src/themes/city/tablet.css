@@ -231,7 +231,7 @@
   }
 
   /* The waiting room (a phone's sizes its own, room.css). */
-  .room:not(.room--phone) :is(.invite__copy, .room__leave, .room__chat-open, .stage__add-bot, .stage__remove) {
+  .room:not(.room--phone) :is(.invite__copy, .room__bell, .room__leave, .room__chat-open, .stage__add-bot, .stage__remove) {
     min-height: 44px;
   }
 

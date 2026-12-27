@@ -8,7 +8,9 @@ import { picturesAtRest, picturesOf } from "../loading/pictures.js";
 import { IN_APP } from "../nativeApp/inApp.js";
 import { playerPicture } from "../screens/lobbyArt.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
-import { Offer, wayToInstall, type Device, type WayToInstall } from "./install.js";
+import { Offer, isApple, wayToInstall, type Device, type WayToInstall } from "./install.js";
+import { Notifications } from "./notifications.js";
+import { socket } from "../socket.js";
 import { Updates } from "./updates.js";
 import { keepsWholeGame } from "./whatToKeep.js";
 
@@ -73,3 +75,37 @@ export function useWayToInstall(): WayToInstall {
   const offered = useSyncExternalStore(offer.subscribe, offer.here, nothing);
   return typeof window === "undefined" || typeof navigator === "undefined" ? null : wayToInstall(device(), offered);
 }
+
+/** A service worker that hasn't come after this long never will (private windows). */
+const LONGEST_START_MS = 15_000;
+/** The built website, in a browser that has it all. Not in our Android app: its window has no Web Push. */
+const canNotify = typeof window !== "undefined" && import.meta.env.PROD && !IN_APP && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+function localStore(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Calling this player back to their game (13.9). */
+export const notifications = new Notifications(
+  {
+    key: async () => {
+      const reply = await socket.emitWithAck("push:key");
+      return reply.ok ? reply.key : null;
+    },
+    callAt: async (address) => (await socket.emitWithAck("push:on", address)).ok,
+    stop: () => void (socket.connected && socket.emitWithAck("push:off").catch(() => {})),
+  },
+  canNotify
+    ? {
+        permission: () => Notification.permission,
+        ask: () => Notification.requestPermission(),
+        worker: () => Promise.race([navigator.serviceWorker.ready, new Promise<null>((done) => setTimeout(() => done(null), LONGEST_START_MS))]),
+      }
+    : null,
+  typeof window === "undefined" ? null : localStore(),
+  typeof window !== "undefined" && import.meta.env.PROD && !IN_APP && isApple(device()) && !installed(),
+);

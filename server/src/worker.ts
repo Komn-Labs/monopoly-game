@@ -13,6 +13,7 @@ import { DEV_VERSION, SOCKET_PATH } from "@game/shared";
 import { ADMIN_API, adminKeyProblem, adminRefusal, liveAnswer } from "./admin.js";
 import { handleConnections } from "./connections.js";
 import { Hub } from "./hub.js";
+import { webPush } from "./push.js";
 import { cloudflareRelay } from "./relay.js";
 import { discordReports } from "./reports.js";
 import { RoomStore } from "./rooms.js";
@@ -34,7 +35,13 @@ interface Env {
   TURN_KEY_SECRET?: string;
   /** Where players' reports go (reports.ts): the address of a Discord webhook, a secret, as anyone who has it can write there. Without it reports can't be sent. */
   REPORT_WEBHOOK_URL?: string;
+  /** For notifications (push.ts): the game's key pair, made once with `npm run push:keys`. The private one is a secret. New ones cost every player their notifications until they next open the game. Without them the page offers none. */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
 }
+
+/** Where a push service writes if our notifications cause trouble (the same as in the privacy policy). */
+const CONTACT = "mailto:support@komnlabs.com";
 
 // A built server has its game version (tsup.config.ts); `npm run dev` has none.
 declare const __GAME_VERSION__: string | undefined;
@@ -146,8 +153,9 @@ export class GameServerObject {
     const relay = env.TURN_KEY_ID && env.TURN_KEY_SECRET ? cloudflareRelay(env.TURN_KEY_ID, env.TURN_KEY_SECRET) : undefined;
     const sendReport = env.REPORT_WEBHOOK_URL ? discordReports(env.REPORT_WEBHOOK_URL) : undefined;
     if (!sendReport) console.warn("REPORT_WEBHOOK_URL is not set: players' reports can't be sent. Set it in production.");
+    const push = env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY ? webPush(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, CONTACT) : undefined;
     this.store = new RoomStore({ signer, saved: new SavedRooms(sqlStorage(state.storage.sql)) });
-    handleConnections(this.hub, this.store, { version, relay, sendReport });
+    handleConnections(this.hub, this.store, { version, relay, sendReport, push });
   }
 
   async fetch(request: Request): Promise<Response> {

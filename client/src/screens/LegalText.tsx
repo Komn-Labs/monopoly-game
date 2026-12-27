@@ -46,6 +46,11 @@ function Privacy() {
           [`Written messages`, "To show them to everyone in the room, including people who only watch.", `The room’s latest ${CHAT_HISTORY}, until the room closes.`],
           ["Voice messages", "To play them to everyone in the room.", `The room’s latest ${VOICE_HISTORY}, in the server’s memory only, until the room closes or the server restarts.`],
           ["Your voice in the live chat", "To talk with the others who joined it. We don’t record or save it, and it doesn’t pass through our game server.", "Not kept."],
+          [
+            "Your browser’s address for notifications",
+            "Only if you turn notifications on: to tell you, while you are in another app, that the game needs you.",
+            "In the server’s memory only, until you leave the room, turn them off, or the server restarts.",
+          ],
           ["Your internet address and browser type", "Needed to send you anything at all, and to keep the service safe and working.", "In our technical logs for up to 7 days, and scrambled in the server’s memory until it restarts, to stop abuse. We don’t save it with your game."],
           [
             "A report about a player",
@@ -71,7 +76,7 @@ function Privacy() {
 
       <h2>What stays on your device</h2>
       <p>
-        We use no cookies. The game keeps these in your browser or app: your player name, your sound and vibration choices, a game on one screen,
+        We use no cookies. The game keeps these in your browser or app: your player name, your sound, vibration and notification choices, a game on one screen,
         your seat in an online game so that you can come back to it (with that game’s moves and player names), the players you blocked, that you
         accepted the terms, your best score in the small game on the loading page, and the game’s own pages and pictures, so that it opens without internet. Clear the site’s data in your browser, or remove the app, to
         delete them.
@@ -92,6 +97,10 @@ function Privacy() {
           Cloudflare’s network works worldwide.
         </li>
         <li>
+          <strong>Your browser’s maker</strong> (Google, Apple, Mozilla or Microsoft), if you turn notifications on: its service passes them to your
+          device. They are encrypted, so it can’t read them. We send them only for a game you are in.
+        </li>
+        <li>
           <strong>Discord</strong> brings players’ reports to our team, in a private channel.
         </li>
         <li>
@@ -106,7 +115,7 @@ function Privacy() {
       <h2>Why we may use it</h2>
       <p>
         Most of it is needed to give you the game you asked for. Logs, limits and reports are needed to keep players and the service safe, which is
-        our legitimate interest. The microphone is used only with your permission.
+        our legitimate interest. The microphone and notifications are used only with your permission.
       </p>
 
       <h2>Your rights</h2>

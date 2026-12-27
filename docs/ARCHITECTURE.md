@@ -685,6 +685,37 @@ be seen: a new one must be added to `SERVER_ONLY` in `kept.ts`.
 The kept page also keeps the security rules it came with (`client/public/_headers`), so they are part of the build's name: a
 change of only these is a new version as well.
 
+### Notifications (13.9)
+
+A player whose page is hidden, or whose connection is gone, is called back: the host started the game, it is their turn, someone
+offers them a trade, 20 seconds are left on their turn clock. By Web Push, so also with the page closed.
+
+- **Who decides:** `server/src/notices.ts`. It follows the game the server follows anyway for the turn clock, and changes nothing in
+  it. It holds, with each seat, whether its page is looked at (`page:looking`, sent when that changes; a lost connection is not
+  looking) and the browser's address. In the waiting room the seat of who can be called waits 3 minutes for a lost connection
+  instead of 30 s (`CALLED_GRACE_MS`): phones soon cut off a page behind another app. Nothing of it is saved: after a restart the page gives its address again when it is back.
+- **Sending:** `server/src/push.ts` encrypts the notice for that browser (RFC 8291) and signs the request with the game's key pair
+  (VAPID, RFC 8292), with Web Crypto alone. An address is what a browser *says*, so only the four known push services are ever
+  asked, over https. A failure is logged without the address, and the game never waits for it. Its test holds the example of the RFC.
+- **The page:** `client/src/app/notifications.ts` asks the browser's own question only at the press of our button (the bell in the
+  waiting room, the game's menu, or under "While you were away"), and gives the address again at every seat. An iPhone does it
+  only for the game on its home screen: there the button shows how to put it there (13.8). `Notify.tsx` is what players see.
+- **The phone:** the service worker shows the notice and answers the tap (`client/src/app/notices.ts`): the room's page comes to the
+  front, or opens anew and offers the seat ("Go back to your game"). One notice of a room takes the place of the one before, an
+  offer stands beside it, and all go when the player is back.
+
+| Who sends | Message | What |
+| --- | --- | --- |
+| Browser | `push:key` | reply: the public key, or null: this server can't send |
+| Browser | `push:on` | this browser's address (`PushAddress`), for the seat |
+| Browser | `push:off` | forget it |
+| Browser | `page:looking` | whether the page is shown; no reply |
+
+It works only in the built website on a server with the two keys (README.md): not in `npm run dev`, and not in our Android and
+iPhone apps, whose window has no Web Push. `npm run check:notify` checks it with keys of its own and real notifications.
+**Not known:** how Cloudflare's free plan counts these requests (50 to other sites for each call of the Worker) for a server object
+that lives as long as its connections. If the log shows them refused, that is why; only notifications stop.
+
 ### Coming back after switching apps (13.4)
 
 A phone that goes to another app may keep its connection, lose it silently, or have the page taken from
