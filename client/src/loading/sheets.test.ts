@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PLAYER_COLORS } from "@game/shared";
 import { tokenNameFor } from "../board/PlayerToken.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
-import { TRIES } from "./pictures.js";
+import { TRIES, picturesOf } from "./pictures.js";
 import { NEEDED_AT_ONCE, SLOW_MBPS, STUCK_MS, canSpare, measuredMbps, picturesFor, sheetLoader } from "./sheets.js";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -155,9 +155,21 @@ describe("Model city's sheets", () => {
 
   it("are needed for the characters in the game only, the one they wait in first", () => {
     const vesper = LOOKS.city.motions("vesper") as { walk: string; idle: string };
-    const { needed, spare } = picturesFor(LOOKS.city, [color("car"), color("vesper")]);
-    expect(needed.slice(LOOKS.city.pictures.length)).toEqual([vesper.idle, vesper.walk]);
-    // The dog's and the cat's one each, Vaultor's and Vesper's two.
-    expect(spare).toHaveLength(6);
+    const { needed, spare } = picturesFor(LOOKS.city, [color("car"), color("vesper")], { touch: false, saving: false });
+    const first = picturesOf(LOOKS.city, [color("car"), color("vesper")]);
+    expect(needed).toEqual([...first, ...LOOKS.city.laterPictures, vesper.idle, vesper.walk]);
+    // The dog's and the cat's one each, Vaultor's and Vesper's two, after every piece's still pictures.
+    expect(spare).toHaveLength(8 * 3 + 6);
+  });
+
+  it("never the walks of pieces nobody picked on a phone, and none at all with the data saver (13.7)", () => {
+    const walks = (list: readonly string[]) => list.filter((url) => /\/(cat\/cat|dog\/dog|idle|walk)\.webp/.test(url));
+    const colors = [color("dog"), color("car")];
+    const phone = picturesFor(LOOKS.city, colors, { touch: true, saving: false });
+    expect(walks(phone.needed)).toHaveLength(1);
+    expect(walks(phone.spare)).toEqual([]);
+    expect(phone.spare).toHaveLength(8 * 3);
+    expect(walks(picturesFor(LOOKS.city, colors, { touch: false, saving: false }).spare)).toHaveLength(6);
+    expect(walks(picturesFor(LOOKS.city, colors, { touch: true, saving: true }).needed)).toEqual([]);
   });
 });
