@@ -3,7 +3,7 @@
  * Colours are checked for colour-blind readers in both looks, and every chart
  * has its numbers in a table, as a picture alone doesn't reach everyone.
  */
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Counts } from "../../../server/src/adminApi.js";
 import { countryName } from "./countries.js";
 import { Icon } from "./Icon.js";
@@ -187,8 +187,50 @@ function Stack({ values, middle, width, y }: { values: Array<number | null>; mid
   });
 }
 
+const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+export const hourName = (hour: number): string => `${String(hour).padStart(2, "0")}:00`;
+
+/** Games by day of the week, Monday first, and hour: from `0/21` (0: Sunday). */
+export const weekOf = (hours: Counts): Array<{ day: string; games: number[] }> =>
+  WEEK.map((day, i) => ({ day, games: Array.from({ length: 24 }, (_, hour) => hours[`${(i + 1) % 7}/${String(hour).padStart(2, "0")}`] ?? 0) }));
+
+/** The week by the hour, each hour the stronger the more games start in it. */
+export function Heat({ hours }: { hours: Counts }) {
+  const week = weekOf(hours);
+  const most = Math.max(1, ...week.flatMap(({ games }) => games));
+  return (
+    <>
+      <div className="admin__heat" role="img" aria-label="Games started by day of the week and hour. The numbers are in the table.">
+        {week.map(({ day, games }) => (
+          <Fragment key={day}>
+            <b>{day.slice(0, 3)}</b>
+            {games.map((count, hour) => (
+              <i key={hour} style={{ background: `var(--admin-map${shadeOf(count, most)})` }} data-tip={`${day} ${hourName(hour)}\n${many(count, "game")} started`} />
+            ))}
+          </Fragment>
+        ))}
+        <b />
+        {Array.from({ length: 24 }, (_, hour) => (
+          <small key={hour}>{hour % 6 === 0 ? hour : ""}</small>
+        ))}
+      </div>
+      <div className="admin__key">
+        {SHADES.map((name, i) => (
+          <span key={name}>
+            <i style={{ background: `var(--admin-map${i})` }} />
+            {name}
+          </span>
+        ))}
+      </div>
+      <Numbers>
+        <Table heads={["Hour", ...WEEK.map((day) => day.slice(0, 3))]} rows={Array.from({ length: 24 }, (_, hour) => ({ key: String(hour), cells: [hourName(hour), ...week.map(({ games }) => words(games[hour]!))] }))} />
+      </Numbers>
+    </>
+  );
+}
+
 /** The numbers of a chart, behind a button in its card's corner. */
-const Numbers = ({ children }: { children: React.ReactNode }) => (
+const Numbers = ({ children }: { children: ReactNode }) => (
   <details className="admin__table">
     <summary aria-label="Show the numbers" title="Show the numbers">
       <Icon name="dots" />

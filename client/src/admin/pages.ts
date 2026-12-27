@@ -2,7 +2,7 @@
 import { ADMIN } from "../route.js";
 import type { IconName } from "./Icon.js";
 
-export type PageName = "overview" | "live" | "visitors" | "countries";
+export type PageName = "overview" | "live" | "visitors" | "countries" | "games" | "fair";
 
 export interface PageInfo {
   title: string;
@@ -20,6 +20,8 @@ export const PAGES: Record<PageName, PageInfo> = {
   live: { title: "Live", says: "Rooms and games that are open right now", group: "Now", icon: "live", period: false, phone: true },
   visitors: { title: "Visitors", says: "Who opens the home page or an invite link", group: "Analysis", icon: "people", period: true, phone: true },
   countries: { title: "Countries", says: "Where visitors and players come from", group: "Analysis", icon: "countries", period: true, phone: false },
+  games: { title: "Games", says: "How online games go", group: "Analysis", icon: "games", period: true, phone: true },
+  fair: { title: "Fair play", says: "Whether the rules and the bots are fair", group: "Analysis", icon: "fair", period: true, phone: false },
 };
 export const PAGE_NAMES = Object.keys(PAGES) as PageName[];
 

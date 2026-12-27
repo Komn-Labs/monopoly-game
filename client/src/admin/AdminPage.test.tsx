@@ -108,7 +108,7 @@ describe("the page round it", () => {
 
   it("lists every page in the menu, marks the open one, and counts the games being played", () => {
     const html = frame({ live: LIVE, at: 0, lost: false }, "countries");
-    expect([...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(([, path]) => path)).toEqual(["/admin", "/admin/live", "/admin/visitors", "/admin/countries"]);
+    expect([...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(([, path]) => path)).toEqual(PAGE_NAMES.map(pathOf));
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toMatch(/href="\/admin\/countries" title="Countries" aria-current="page"/);
     expect(html).toContain('aria-label="1 being played"');

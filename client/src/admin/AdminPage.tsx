@@ -10,7 +10,10 @@ import { followLink } from "../route.js";
 import { Tips } from "./Charts.js";
 import { CountriesPage } from "./CountriesPage.js";
 import { Icon } from "./Icon.js";
+import { FairPage } from "./FairPage.js";
+import { GamesPage } from "./GamesPage.js";
 import { LivePage, countsOf } from "./LivePage.js";
+import { ALL_GAMES } from "./narrowed.js";
 import { ADMIN_KEY_KEPT, LIVE_REFRESH_MS, askLive, useLive, type Asker, type Live, type Refusal } from "./live.js";
 import { PERIODS } from "./numbers.js";
 import { OverviewPage } from "./OverviewPage.js";
@@ -127,6 +130,7 @@ const OVERVIEW_MS = 15_000;
 
 function Dashboard({ adminKey, page, look, onClose }: { adminKey: string; page: PageName; look: LookChoice; onClose: (why: Refusal | null) => void }) {
   const [days, setDays] = useState(30);
+  const [narrowed, setNarrowed] = useState(ALL_GAMES);
   const kept = useRef(new Map<string, unknown>()).current;
   const asker = useMemo((): Asker => ({ key: adminKey, onRefused: onClose, kept }), [adminKey, onClose, kept]);
   const live = useLive(adminKey, page === "live" ? LIVE_REFRESH_MS : page === "overview" ? OVERVIEW_MS : SELDOM_MS, onClose);
@@ -137,6 +141,8 @@ function Dashboard({ adminKey, page, look, onClose }: { adminKey: string; page: 
       {page === "live" && live.live && <LivePage live={live.live} />}
       {page === "visitors" && <VisitorsPage asker={asker} days={days} />}
       {page === "countries" && <CountriesPage asker={asker} days={days} />}
+      {page === "games" && <GamesPage asker={asker} days={days} narrowed={narrowed} onNarrow={setNarrowed} />}
+      {page === "fair" && <FairPage asker={asker} days={days} narrowed={narrowed} onNarrow={setNarrowed} />}
     </Shell>
   );
 }

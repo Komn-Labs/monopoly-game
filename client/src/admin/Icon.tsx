@@ -7,6 +7,7 @@ const PATHS = {
   overview: "M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z",
   countries: "M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c3 3 3.5 6 3.5 9s-.5 6-3.5 9c-3-3-3.5-6-3.5-9s.5-6 3.5-9",
   games: "M7 4h10v5a5 5 0 01-10 0zM7 6H3c0 3 1.5 5 4 5M17 6h4c0 3-1.5 5-4 5M12 14v4M8 21h8",
+  fair: "M12 4v16M8 20h8M5 7h14M5 7l-3 6h6zM19 7l-3 6h6z",
   flag: "M5 21V4h13l-3 4.5 3 4.5H5",
   fine: "M5 12l5 5L19 7",
   dots: "M4.5 12h1M11.5 12h1M18.5 12h1",

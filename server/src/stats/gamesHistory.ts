@@ -1,12 +1,8 @@
 /** The sums of the games on record that the admin page shows (docs/ADMIN.md, section 7: Games and Fair play). The database adds them up, not the Worker. */
-import type { Counts, GameSums, GamesAnswer, Rule } from "../adminApi.js";
+import { LENGTHS, ROUNDS, WAITS, type Counts, type GameSums, type GamesAnswer, type Rule } from "../adminApi.js";
 import { startOf, sumsOf, type Period } from "./history.js";
 import type { StatsDatabase, Value } from "./stats.js";
 
-/** Where each group begins: waits before a start (s), lengths of a game (s), and rounds. The last one has no end. */
-export const WAITS = [0, 120, 300, 600] as const;
-export const LENGTHS = [0, 900, 1800, 2700, 3600] as const;
-export const ROUNDS = [1, 4, 9, 16] as const;
 const RULES: readonly Rule[] = ["auctions", "doubleRentOnFullSet", "collectRentInJail", "holidayPot"];
 const LATEST = 10;
 
