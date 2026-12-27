@@ -1,10 +1,11 @@
 /** The pictures fetched before the first page: which they are, and that they can never lock anyone out. */
 import { readdirSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TOKENS } from "../board/PlayerToken.js";
+import { PLAYER_COLORS } from "@game/shared";
+import { TOKENS, tokenNameFor } from "../board/PlayerToken.js";
 import { motionPictures } from "../themes/look.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
-import { AT_ONCE, LONGEST_WAIT_MS, TRIES, fetchAll, picturesWait } from "./pictures.js";
+import { AT_ONCE, LONGEST_WAIT_MS, TRIES, fetchAll, picturesOf, picturesWait } from "./pictures.js";
 
 const urls = Array.from({ length: 20 }, (_, i) => `picture-${i}`);
 
@@ -12,10 +13,12 @@ beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
 describe("Model city's list", () => {
-  const { pictures } = LOOKS.city;
-  const has = (file: string) => pictures.some((url) => url.includes(file));
+  const { pictures, piecePictures, laterPictures } = LOOKS.city;
+  const everything = [...pictures, ...TOKENS.flatMap(({ name }) => piecePictures(name)), ...laterPictures];
+  const has = (file: string) => everything.some((url) => url.includes(file));
 
-  it("has every card, coin and still figure, the board's frame and the van", () => {
+  it("has every card, coin and still figure, the board's frame and the van, each in one place", () => {
+    expect(new Set(everything).size).toBe(everything.length);
     for (const folder of ["cards", "coins", "figures"]) {
       const files = readdirSync(new URL(`../themes/city/art/${folder}`, import.meta.url)).filter((file) => file.endsWith(".webp"));
       expect(files.length).toBeGreaterThan(0);
@@ -31,7 +34,17 @@ describe("Model city's list", () => {
       return motions ? motionPictures(motions) : [];
     });
     expect(sheets.length).toBeGreaterThan(0);
-    for (const sheet of sheets) expect(pictures).not.toContain(sheet);
+    for (const sheet of sheets) expect(everything).not.toContain(sheet);
+  });
+
+  it("for a game: what every game shows, and only the pieces in it (13.7)", () => {
+    const color = (piece: string) => PLAYER_COLORS.find((c) => tokenNameFor(c.value) === piece)!.value;
+    const list = picturesOf(LOOKS.city, [color("car"), color("dog")]);
+    const of = (piece: string) => list.filter((url) => url.includes(`-${piece}.webp`) || url.includes(`/${piece}.webp`)).length;
+    // The coin to pick it by, and for a piece in the game its empty coin, the figure that jumps out, and the one on the board.
+    expect([of("car"), of("dog")]).toEqual([4, 4]);
+    expect([of("cat"), of("vesper")]).toEqual([1, 1]);
+    expect(list.some((url) => url.includes("van.webp"))).toBe(false);
   });
 });
 
@@ -82,7 +95,7 @@ describe("fetching them", () => {
 describe("the wait", () => {
   it("counts them, and is over when the last has come", async () => {
     const arrive: Array<() => void> = [];
-    const wait = picturesWait(() => ["a", "b", "a"], () => new Promise((resolve) => arrive.push(resolve)));
+    const wait = picturesWait(["a", "b", "a"], () => new Promise((resolve) => arrive.push(resolve)));
     const told = vi.fn();
     wait.subscribe(told);
     wait.start();
@@ -100,11 +113,20 @@ describe("the wait", () => {
   });
 
   it("lets people in after ten seconds, even if a picture never comes", async () => {
-    const wait = picturesWait(() => ["a"], () => new Promise(() => {}));
+    const wait = picturesWait(["a"], () => new Promise(() => {}));
     wait.start();
     await vi.advanceTimersByTimeAsync(LONGEST_WAIT_MS - 1);
     expect(wait.now().ready).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     expect(wait.now().ready).toBe(true);
+  });
+
+  it("opens at once, with nothing fetched, when they are all here already", () => {
+    const asked = vi.fn(() => Promise.resolve());
+    const wait = picturesWait(["a", "b"], asked, () => true);
+    expect(wait.now()).toEqual({ done: 2, total: 2, ready: true });
+    wait.start();
+    expect(asked).not.toHaveBeenCalled();
+    expect(picturesWait(["a", "b"], asked, (url) => url === "a").now().ready).toBe(false);
   });
 });
