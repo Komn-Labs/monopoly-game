@@ -287,12 +287,12 @@ How we get from today's board demo to a finished online multiplayer game.
   ([docs/MOBILE.md](docs/MOBILE.md)). It builds on 8.4's phone game screen.
   The Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
   **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.3** (the other pages on a phone), **13.4** (coming back after switching apps), **13.5** (gestures and board zoom) and **13.6** (tablets) are built. **Next: 13.7 (lighter on data and battery).** The owner's 11.8 will rebuild the results page: it must keep working on a phone, which the phone browser check looks at.
-- 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
-  private page at `/admin` (secret key) shows the games being played now,
-  visitors per day, their countries and game stats, kept in a free Postgres
-  database (Neon). Only the country of a visitor is kept, never the internet
-  address ([docs/ADMIN.md](docs/ADMIN.md)). **Next: 14.1 (admin login and
-  live games).**
+- 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, the plan
+  rewritten for Cloudflare on 27 December, 0 of 8. A private page at `/admin`
+  (secret key) shows the games being played now, visitors per day, their
+  countries and game stats, kept in Cloudflare's own free database (D1). Its data
+  holds a visitor's country, never the internet address
+  ([docs/ADMIN.md](docs/ADMIN.md)). **Next: 14.1 (admin login and live games).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -2714,84 +2714,90 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
 
 **Goal:** the owner sees who comes to the game, from which countries, which
 games are being played right now, and how games go. A private page at
-`/admin`, protected by a secret key. Decided 22 December 2026; the plan, the
-data kept and the privacy rules are in [docs/ADMIN.md](docs/ADMIN.md).
+`/admin`, protected by a secret key. Decided 22 December 2026, and brought up to
+date for Cloudflare on 27 December; the plan, the data kept and the privacy
+rules are in [docs/ADMIN.md](docs/ADMIN.md).
 
 Rules for every step: stats never change a game (the server only reads rooms
-and followed games); a database problem never stops a game; no internet
-address is ever stored or logged, only the country; the admin page is its
-own lazy-loaded chunk, so players never download it.
+and followed games); a database problem never stops a game; the dashboard's data
+never holds an internet address, only the country; the admin page is its
+own lazy-loaded chunk, so players never download it; a step that keeps or shows
+something new changes the privacy policy in the same pull request, as merging
+puts it live.
 
 - [ ] **14.1 Admin login and live games** · M
   - Build: the page `/admin` asks for the admin key, then shows **Live now**:
     people connected, rooms waiting, games playing, and a table of rooms
     (code, public or private, waiting or playing, how long, round, and each
     player with colour, name, money, total value and connected, away or
-    removed). It refreshes every 5 s.
-  - How: `ADMIN_KEY` on Render (at least 24 characters; without it the API
-    answers 404). `server/src/admin.ts`: `GET /admin/api/live` from
-    `RoomStore` and `followed()`, key checked with `timingSafeEqual`, wrong
-    guesses limited with `GuessLimit`, CORS from `CLIENT_ORIGIN`.
-    `client/src/admin/` loaded with `React.lazy`; `route.ts` gains
+    removed, or a bot). It refreshes every 5 s while it is on the screen.
+  - How: the Worker's secret `ADMIN_KEY` (at least 24 characters; without it
+    the API answers 404 and the game runs as always). `worker.ts` checks the
+    key with `timingSafeEqual` before anything reaches the game server, and
+    passes `GET /admin/api/live` on to it; `server/src/admin.ts` makes the
+    answer from `RoomStore` and `followed()`. When a game began is saved with its
+    room. `client/src/admin/` loaded with `React.lazy`; `route.ts` gains
     `{ page: "admin" }`; key kept in `sessionStorage`. Model city's night
-    colours (`screens/lobby.css`), works on a phone.
-  - Achieve: server tests (no key set, missing, wrong, right, too many
-    guesses; the live summary of a room with a game in it); the game's chunks
-    don't contain the admin page (build output); checked in a browser with a
-    two-tab game.
+    colours (`screens/lobby.css`), works on a phone. The policy says that the
+    people who run the game can see the open rooms.
+  - Achieve: server tests (no key set, too short, missing, wrong, right; the
+    live summary of a room with a game in it, also after a restart);
+    `check:worker` asks with and without the key; the game's chunks don't
+    contain the admin page (build output); checked in a browser with a two-tab game.
 - [ ] **14.2 The database** · M
-  - Build: the server keeps stats in Postgres when `DATABASE_URL` is set, and
-    plays exactly as now without it.
-  - How: Neon free plan, Frankfurt (docs/ADMIN.md, section 11).
-    `server/src/stats/`: a `StatsStore` interface, a Postgres store (`pg`)
-    and an in-memory one for development and tests; numbered SQL files run in
-    order at start (`server/src/stats/migrations/`). Writes go through a short
-    queue and are dropped with one warning when the database is slow or down.
-    SPEC.md Part 2, B and D: a database for stats, still no accounts.
-  - Achieve: store tests run against PGlite (Postgres in process) with the
-    production SQL; a server test with a database that never answers still
-    plays a whole game; README says how to set `DATABASE_URL`.
+  - Build: the server keeps stats in D1, Cloudflare's database, and plays
+    exactly as now without one.
+  - How: free plan, kept in the EU; the owner makes it before the merge
+    (docs/ADMIN.md, section 9). `server/src/stats/`: a `StatsStore` interface
+    and its SQL; `worker.ts` gives it D1. The server makes its tables itself,
+    from numbered SQL run in order at first use. Writes go through a short queue
+    and are dropped with one warning when the database is slow or down, and stop
+    at 10,000 rows a day (docs/ADMIN.md, section 3: why). SPEC.md Part 2, B and
+    D: a database for stats, still no accounts.
+  - Achieve: store tests run the real SQL on Node's own SQLite, and
+    `check:worker` on a local D1; a server test with a database that never
+    answers still plays a whole game; README says how to make the database.
 - [ ] **14.3 Countries** · S
   - Build: the server knows each connection's country, and the live table
     shows a flag and country name for every player.
-  - How: `server/src/country.ts`. First check on Render whether Cloudflare's
-    `CF-IPCountry` header arrives; if it does, use it. Otherwise the address
-    from `CF-Connecting-IP` (or `X-Forwarded-For`, as Render sends it) looked
-    up in DB-IP's free country table (`@ip-location-db/dbip-country-mmdb`,
-    read with `maxmind`), with "IP geolocation by DB-IP" credited on the
-    dashboard. Unknown is `??`. The address is used once and forgotten.
-  - Achieve: tests with a fake table and fake headers (spoofed headers,
-    local addresses); a test that the address appears nowhere in socket data
-    or stats; on Render, the owner's own country shows.
+  - How: Cloudflare sends it (`CF-IPCountry`); `worker.ts` passes it on in a
+    header of its own, as it does the address. Unknown is `??`. Kept with the
+    connection in memory, and in no message to a player.
+  - Achieve: tests with made-up headers (one the visitor wrote, unknown, Tor,
+    none); a test that no message to a browser holds a country; on the live
+    site, the owner's own country shows.
 - [ ] **14.4 Visits** · M
-  - Build: every page visit is counted: one row per visitor per day with
-    country, device (phone, tablet, computer), first page, and new or
-    returning.
-  - How: `ConnectAuth` gains `visitor` (a random key in `localStorage`, or
-    none: decide docs/ADMIN.md 11.1 first) and `device` (from
-    `usePhoneLayout`'s rules). The server hashes the key with a secret before
-    storing it. `GET /admin/api/visits?days=`.
-  - Achieve: server tests for one row per visitor per day, new against
-    returning, bad or missing values; protocol tests for the new fields.
+  - Build: visitors to the online pages are counted per day, by country,
+    device (phone, tablet, computer) and first page (home or invite link).
+    Games on one screen open no connection and are not counted.
+  - How: `/socket` gains `device` and `page` beside `version`. A visitor is a hash
+    of address, browser and a salt made anew each day: nothing is kept in the
+    browser, and new and returning visitors are not told apart. When a day is over
+    it is added up, and its hashes and salt are deleted (docs/ADMIN.md, section 6).
+    `GET /admin/api/visits?days=`.
+  - Achieve: server tests for one row per visitor per day, a restart during the
+    day, the adding up and deleting, bad or missing values, too many visits from
+    one address; no address anywhere in the database.
 - [ ] **14.5 Game records** · M
   - Build: every online game is recorded when it starts and when it ends:
-    players and bots, their countries, public or private, rounds, length,
+    people and bots, their countries, public or private, rounds, length,
     how it ended, removals by reason, house rules. No names.
   - How: in `connections.ts` after `start` and after each followed move
-    (`removePlayer` reasons, the winner); a game the server lost to a restart
-    is closed as `lost` at the next start. `GET /admin/api/games?days=` and
-    `/admin/api/countries?days=`.
+    (`removePlayer` reasons, the winner). A game brought back after a restart
+    keeps its record; one with no end after a day, and no room, is closed as
+    `lost`. `GET /admin/api/games?days=` and `/admin/api/countries?days=`.
   - Achieve: server tests: a game to a winner, everyone leaving, each
     removal reason, a restart in the middle; the record of a full online test
     game matches what happened.
 - [ ] **14.6 Dashboard: visitors and countries** · M
-  - Build: the **Visitors** section (visitors per day, new and returning,
-    devices, first pages) and the **Countries** section (a world map shaded
-    by visitors and a table of visitors, players and games per country), with
+  - Build: the **Visitors** section (visitors per day, devices, first pages)
+    and the **Countries** section (a world map shaded by daily visits and a
+    table of visits, players and games per country), with
     a period picker (today, 7, 30, 90 days, a year).
   - How: plain SVG charts in `client/src/admin/`, no chart library; the map
     from Natural Earth's public-domain 110 m outlines, simplified, in the
-    admin chunk only; country names from `Intl.DisplayNames`.
+    admin chunk only; country names from `Intl.DisplayNames`. The page says what
+    the numbers leave out (docs/ADMIN.md, sections 2 and 6).
   - Achieve: screen tests for the sums, empty days and unknown countries;
     checked in a browser with filled test data; the admin chunk stays under
     an agreed size.
@@ -2800,21 +2806,19 @@ own lazy-loaded chunk, so players never download it.
     average length and rounds, players per game, how games end, removals by
     reason, and which house rules rooms use.
   - Achieve: screen tests for the sums; checked in a browser with test data.
-- [ ] **14.8 Privacy, clean-up and live check** · S
-  - Build: a line on the home page and in the README ("We count visits and
-    the country they come from. We don't keep internet addresses."); the
-    server deletes visit rows older than 400 days once a day; `check:browser
-    --admin` plays a game and opens `/admin` in a second tab, which must list
-    it with the right players and money; `check:pr` and CI run it.
+- [ ] **14.8 Live check** · S
+  - Build: `check:browser --admin` plays a game and opens `/admin` in a second
+    tab, which must list it with the right players and money; `check:pr` and CI
+    run it. The privacy policy is read once more against what is really kept.
   - Achieve: the browser check fails when the live table shows the wrong
-    money on purpose; on Render with Neon, the owner opens the dashboard,
+    money on purpose; on the live site the owner opens the dashboard,
     sees a real game and real countries, and signs it off.
 
 **Phase done when:**
 - [ ] The owner opens `/admin` on the live site and sees the games being
   played now, visitors per day, their countries and game stats, kept across
   server restarts.
-- [ ] No internet address is stored or logged anywhere, and games play the
+- [ ] The dashboard's data holds no internet address, and games play the
   same with the database down.
 
 ## Later ideas
