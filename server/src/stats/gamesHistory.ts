@@ -15,7 +15,7 @@ const groupOf = (value: string, from: readonly number[]): string => `(${from.sli
 const rule = (name: Rule): string => `json_extract(settings, '$.${name}')`;
 
 /** What the asker narrowed the games to; anything else narrows nothing. */
-function narrowed(asked: URLSearchParams): string {
+export function narrowed(asked: URLSearchParams): string {
   const table = asked.get("table") ?? "";
   return [
     { public: "public = 1", private: "public = 0" }[asked.get("room") ?? ""],

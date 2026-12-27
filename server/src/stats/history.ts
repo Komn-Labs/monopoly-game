@@ -5,6 +5,7 @@
  * keeps a game waiting. The answers are sums: no visitor's row leaves here.
  */
 import type { CountriesAnswer, Counts, HistoryPath, VisitsAnswer } from "../adminApi.js";
+import { boardHistory } from "./boardHistory.js";
 import { gamesHistory } from "./gamesHistory.js";
 import { serverHistory } from "./serverHistory.js";
 import type { StatsDatabase, Value } from "./stats.js";
@@ -97,6 +98,7 @@ async function countriesHistory(database: StatsDatabase, { before, from }: Perio
 const ANSWERS: Record<HistoryPath, (database: StatsDatabase, period: Period, asked: URLSearchParams, now: number) => Promise<object>> = {
   "/admin/api/visits": visitsHistory,
   "/admin/api/games": gamesHistory,
+  "/admin/api/board": boardHistory,
   "/admin/api/countries": countriesHistory,
   "/admin/api/server": serverHistory,
 };

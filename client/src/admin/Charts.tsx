@@ -70,12 +70,16 @@ export interface TimeChartProps {
   tall?: boolean;
   /** Heads the first column of its table. */
   when?: string;
+  /** What it shows, for a reader who can't see it. */
+  about?: string;
+  /** Writes a value: "$1,200". */
+  unit?: (value: number) => string;
 }
 
-export function TimeChart({ spans, series, before = null, tall = false, when = "Days" }: TimeChartProps) {
+export function TimeChart({ spans, series, before = null, tall = false, when = "Days", about = `${series.join(" and ")} over time`, unit = words }: TimeChartProps) {
   const [box, width] = useWidth();
   const shade = useId();
-  const [left, bottom, height] = [44, 26, tall ? 300 : 212];
+  const [left, bottom, height] = [unit === words ? 44 : 54, 26, tall ? 300 : 212];
   const bars = series.length > 1;
   const stacks = spans.map(({ values }) => values.reduce<number>((sum, value) => sum + (value ?? 0), 0));
   const lines = linesOf(Math.max(1, ...stacks, ...(before ? spans.map((span) => span.before ?? 0) : [])));
@@ -87,16 +91,16 @@ export function TimeChart({ spans, series, before = null, tall = false, when = "
   // What still runs is drawn with dots, or it would look like a fall.
   const running = spans.findIndex((span) => span.running);
   const line = bars ? [] : runsOf(spans.map(({ values }) => values[0]!), at);
-  const say = (value: number | null) => (value === null ? "not counted" : words(value));
+  const say = (value: number | null) => (value === null ? "not counted" : unit(value));
   return (
     <>
       <div ref={box} className="admin__chart">
-        <svg width={width} height={height} role="img" aria-label={`${series.join(" and ")} over time. The numbers are in the table.`}>
+        <svg width={width} height={height} role="img" aria-label={`${about}. The numbers are in the table.`}>
           {lines.map((value) => (
             <g key={value}>
               <line x1={left} x2={width} y1={y(value)} y2={y(value)} />
               <text x={left - 8} y={y(value) + 4} textAnchor="end">
-                {words(value)}
+                {unit(value)}
               </text>
             </g>
           ))}
@@ -214,14 +218,7 @@ export function Heat({ hours }: { hours: Counts }) {
           <small key={hour}>{hour % 6 === 0 ? hour : ""}</small>
         ))}
       </div>
-      <div className="admin__key">
-        {SHADES.map((name, i) => (
-          <span key={name}>
-            <i style={{ background: `var(--admin-map${i})` }} />
-            {name}
-          </span>
-        ))}
-      </div>
+      <MapKey />
       <Numbers>
         <Table heads={["Hour", ...WEEK.map((day) => day.slice(0, 3))]} rows={Array.from({ length: 24 }, (_, hour) => ({ key: String(hour), cells: [hourName(hour), ...week.map(({ games }) => words(games[hour]!))] }))} />
       </Numbers>
@@ -280,6 +277,17 @@ export function Ring({ parts, says }: { parts: Array<{ name: string; value: numb
 }
 
 const SHADES = ["None", "Few", "Some", "Many", "Most"] as const;
+/** What the five strengths of a colour mean. */
+export const MapKey = ({ names = SHADES }: { names?: readonly string[] }) => (
+  <div className="admin__key">
+    {names.map((name, i) => (
+      <span key={name}>
+        <i style={{ background: `var(--admin-map${i})` }} />
+        {name}
+      </span>
+    ))}
+  </div>
+);
 /** How strong a country's colour is, 0 to 4, beside the one with the most. */
 export const shadeOf = (count: number, most: number): number => (count === 0 ? 0 : count / most > 0.6 ? 4 : count / most > 0.3 ? 3 : count / most > 0.12 ? 2 : 1);
 
@@ -296,16 +304,7 @@ export function WorldMap({ visits, explained = false }: { visits: Counts; explai
           return <path key={i} d={outline} style={{ fill: `var(--admin-map${shadeOf(count, most)})` }} {...(count > 0 && { "data-tip": `${countryName(code)}\n${many(count, "daily visit")}` })} />;
         })}
       </svg>
-      {explained && (
-        <div className="admin__key">
-          {SHADES.map((name, i) => (
-            <span key={name}>
-              <i style={{ background: `var(--admin-map${i})` }} />
-              {name}
-            </span>
-          ))}
-        </div>
-      )}
+      {explained && <MapKey />}
       {missing.length > 0 && <p>{`Not on the map: ${missing.map((code) => `${countryName(code)} (${words(visits[code]!)})`).join(", ")}.`}</p>}
     </div>
   );

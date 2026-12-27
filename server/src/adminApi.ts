@@ -8,7 +8,7 @@ import type { GameEvent, GameState, PlayerId, RemovalReason, RoomVisibility } fr
 /** Every answer's address begins with this; the Worker asks for the key there (admin.ts). */
 export type AdminPath = "/admin/api/live" | HistoryPath;
 /** Answered by the Worker from the stats database, for `?days=` and as many days before (stats/history.ts). */
-export type HistoryPath = "/admin/api/visits" | "/admin/api/games" | "/admin/api/countries" | "/admin/api/server";
+export type HistoryPath = "/admin/api/visits" | "/admin/api/games" | "/admin/api/board" | "/admin/api/countries" | "/admin/api/server";
 
 /** `GET /admin/api/live`: every open room, as it is now. */
 export interface LiveAnswer {
@@ -37,6 +37,30 @@ export interface OneRoomAnswer {
 }
 /** A game without what only the rules need. */
 export type SeenGame = Omit<GameState, "rng" | "decks" | "history">;
+
+/** The numbers a game's record has of each tile, in this order (stats/retell.ts). */
+export const TILE_NUMBERS = ["landed", "offered", "bought", "auctioned", "sold", "bids", "rent", "visits", "built", "mortgaged", "knockedOut", "spent"] as const;
+export type TileNumber = (typeof TILE_NUMBERS)[number];
+
+/** `GET /admin/api/board?days=366`: sums over the latest 1,000 games of those days that were counted, narrowed as Games is. */
+export interface BoardAnswer {
+  /** The day of the first game that was counted; null: none yet. */
+  since: string | null;
+  games: number;
+  turns: number;
+  rounds: number;
+  offers: number;
+  trades: number;
+  /** The round of the first full colour set, and of the first player out, in the middle one of the games that had it; null: none had. */
+  firstSet: number | null;
+  firstOut: number | null;
+  /** For each tile its `TILE_NUMBERS`. */
+  tiles: number[][];
+  /** How often each total of the two dice came, from 2 to 12. */
+  dice: number[];
+  /** By round, from the first: the average money in hand, and how many games came so far. */
+  money: Array<{ money: number; games: number }>;
+}
 
 /** How much of a limit is used up. */
 export interface Used {

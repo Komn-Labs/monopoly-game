@@ -9,6 +9,7 @@ import { GAME_NAME } from "../name.js";
 import { followLink } from "../route.js";
 import { AdminGuard } from "./AdminGuard.js";
 import { Tips } from "./Charts.js";
+import { BoardPage } from "./BoardPage.js";
 import { CountriesPage } from "./CountriesPage.js";
 import { Icon } from "./Icon.js";
 import { FairPage } from "./FairPage.js";
@@ -151,6 +152,7 @@ function Dashboard({ adminKey, page, room, look, onClose }: { adminKey: string; 
       {page === "visitors" && <VisitorsPage asker={asker} days={days} />}
       {page === "countries" && <CountriesPage asker={asker} days={days} />}
       {page === "games" && <GamesPage asker={asker} days={days} narrowed={narrowed} onNarrow={setNarrowed} />}
+      {page === "board" && <BoardPage asker={asker} narrowed={narrowed} onNarrow={setNarrowed} />}
       {page === "fair" && <FairPage asker={asker} days={days} narrowed={narrowed} onNarrow={setNarrowed} />}
       {page === "server" && <ServerPage asker={asker} days={days} live={live.answer} />}
     </Shell>
