@@ -66,6 +66,11 @@ export class Visit {
     this.early = undefined;
   }
 
+  /** The code of the post they came by today, as far as is known; empty: none. */
+  get link(): string {
+    return this.visitor?.link ?? "";
+  }
+
   /** Took a seat in a room. */
   joined(): void {
     this.happened((visitor) => this.reached(visitor, JOINED));

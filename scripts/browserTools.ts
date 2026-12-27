@@ -155,6 +155,13 @@ export class Devtools {
   }
 }
 
+/** The window after the terms: whether we may count this player when they come back (client/src/game/counted.ts). False: it didn't ask, as this browser has the answer. */
+export async function answerCounted(page: Devtools, yes: boolean): Promise<boolean> {
+  const asked = await waitFor("the question", () => page.evaluate<boolean>(`!!document.querySelector(".terms--counted")`), 1500).then(() => true, () => false);
+  if (asked) await page.evaluate(`document.querySelectorAll(".terms--counted .terms__foot button")[${yes ? 1 : 0}].click()`);
+  return asked;
+}
+
 /**
  * Runs in the page: does one thing a player would do, and says what it did.
  * It never presses anything that gives up (bankruptcy) unless the player has

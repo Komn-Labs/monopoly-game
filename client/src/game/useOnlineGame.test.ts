@@ -15,12 +15,13 @@ import { RoomStore } from "../../../server/src/rooms.js";
 import { Signer } from "../../../server/src/signing.js";
 import { TestServer, connect, dropLine } from "../../../server/src/testing/lines.js";
 
-const page = vi.hoisted(() => ({ socket: null as unknown }));
+const page = vi.hoisted(() => ({ socket: null as unknown, inGame: 0 }));
 vi.mock("../socket.js", () => ({
   get socket() {
     return page.socket;
   },
   retryNow: () => {},
+  countedTeller: { inGame: () => void page.inGame++ },
 }));
 
 type Game = ReturnType<typeof Hook>;
@@ -96,7 +97,7 @@ const until = (check: () => boolean, what: string) => vi.waitFor(() => { if (!ch
 beforeEach(async () => {
   const box = fakeBrowser();
   start();
-  busy = copies = 0;
+  busy = copies = page.inGame = 0;
   asked = [];
   socket = connect(server.address);
   page.socket = socket;
@@ -239,6 +240,21 @@ it("when the server stays busy to the end, the home page offers the seat", async
   for (let i = 0; i < COPY_TRIES && lobby().comingBack; i++) await vi.advanceTimersByTimeAsync(COPY_AGAIN_MS);
   await until(() => lobby().resumable?.code === code, "the seat to be offered");
   expect(lobby().problem).not.toBeNull();
+});
+
+it("a player is counted once they are in a game, and not in the room before it", async () => {
+  await lobby().create("Ana", 2, "private");
+  await until(() => game.status === "waiting", "the room");
+  const { code } = waiting().room;
+  await waiting().addBot();
+  await until(() => game.status === "waiting" && game.room.seats.length === 2, "the bot");
+  expect(page.inGame).toBe(0);
+  await waiting().start();
+  await until(() => page.inGame === 1, "the player to be counted");
+  playing().leaveGame();
+  await until(() => game.status === "lobby", "the lobby");
+  expect(store.get(code)).toBeUndefined();
+  expect(page.inGame).toBe(1);
 });
 
 it("React running the page's effects twice doesn't cost the seat", async () => {

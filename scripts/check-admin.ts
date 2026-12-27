@@ -7,9 +7,10 @@
  *     wider than the screen, nothing too small to tap, no number that isn't one, and no error in the console;
  *   - the Server page's limits are the server's own (rooms.ts, saving.ts, stats/stats.ts);
  *   - a link for a post is made on the Links page, and a visit through it is counted there;
+ *   - the player, who said that we may count her, is on Coming back;
  *   - a page that crashes in the middle of its game says so, and the Server page counts it.
  */
-import { Devtools, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
+import { Devtools, PLAY_STEP, answerCounted, sleep, waitFor } from "./browserTools.js";
 import { AUDIT, resize, settle, type Audit, type SizeName } from "./phoneTools.js";
 import { MAX_ROOMS } from "../server/src/rooms.js";
 import { MAX_ROWS_A_DAY } from "../server/src/saving.js";
@@ -87,6 +88,7 @@ export async function adminPages({ debugPort, site, scratch, problem, log, playM
   await waitFor("the terms", () => there(ann, ".terms"));
   await ann.evaluate(`document.querySelector(".terms__agree input").click()`);
   await waitFor("Accept and play", () => ann.evaluate<boolean>(press("Accept and play", ".terms")));
+  if (!(await answerCounted(ann, true))) problem("Ann wasn't asked whether we may count her when she comes back");
   await waitFor("the waiting room", () => there(ann, ".room .room-code"));
   const code = (await ann.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
   for (let i = 1; i <= BOTS; i++) {
@@ -144,7 +146,7 @@ export async function adminPages({ debugPort, site, scratch, problem, log, playM
   // ---- Every page of the menu, and that game, at each size ----
   const goTo = (path: string) => admin.evaluate(`(() => { history.pushState(null, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate")); })()`);
   const pages = await admin.evaluate<Array<{ name: string; path: string }>>(`[...document.querySelectorAll(".admin__menu a")].map((a) => ({ name: a.querySelector("span").textContent, path: new URL(a.href).pathname }))`);
-  if (pages.length < 9) problem(`The admin page's menu has only ${pages.map(({ name }) => name).join(", ")}`);
+  if (pages.length < 10) problem(`The admin page's menu has only ${pages.map(({ name }) => name).join(", ")}`);
   for (const { name, path } of [...pages, { name: `Room ${code}`, path: `/admin/live/${code}` }]) {
     const wrong = (what: string) => problem(`The admin page's ${name} ${what}`);
     await admin.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -218,6 +220,7 @@ export async function adminPages({ debugPort, site, scratch, problem, log, playM
   await admin.screenshot("admin-server-after");
   await waitFor("the visit by the link", says(/Group A Facebook, \d+ \w+ 1 1 100% 1 0 1 1 /, "links"), 20_000).catch(() => problem(`The Links page doesn't show the visit through the link. It says: "${said}"`));
   await admin.screenshot("admin-links-after");
+  if (!(await says(/Different players 1 .* 1 new, and 0 who had played/, "returning")())) problem(`The Coming back page doesn't show Ann, who said yes. It says: "${said}"`);
   await closeAdmin();
-  log("  the Server page shows the server's own limits, and the page that crashed; the Links page a player who came by a link");
+  log("  the Server page shows the server's own limits, and the page that crashed; the Links page a player who came by a link; Coming back one who agreed to it");
 }

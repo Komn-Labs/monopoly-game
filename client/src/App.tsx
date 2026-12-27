@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { DEFAULT_THEME, type ThemeId } from "@game/shared";
 import { AdminPage } from "./admin/index.js";
+import { CountedQuestion } from "./game/counted.js";
 import { TermsQuestion } from "./game/terms.js";
 import { useLocalGame } from "./game/useLocalGame.js";
 import { useOnlineGame, type OnlineGame, type OnlineLobby } from "./game/useOnlineGame.js";
@@ -9,6 +10,7 @@ import { HomeScreen } from "./screens/HomeScreen.js";
 import { InviteScreen } from "./screens/InviteScreen.js";
 import { CrashGuard, ProblemScreen, ServerDownScreen } from "./screens/ErrorScreens.js";
 import { LegalPage } from "./screens/LegalPage.js";
+import { CountedDialog } from "./screens/CountedDialog.js";
 import { TermsDialog } from "./screens/TermsDialog.js";
 import { OutdatedScreen, WaitingScreen } from "./screens/OnlineScreens.js";
 import { SetupScreen } from "./screens/SetupScreen.js";
@@ -18,7 +20,7 @@ import { usePictures } from "./loading/pictures.js";
 import { ThemeRoot } from "./themes/ThemeRoot.js";
 import { useScreenTheme } from "./game/usePhoneLayout.js";
 import { useRoute } from "./route.js";
-import { useServerConnection } from "./socket.js";
+import { browserStorage, counted, useServerConnection } from "./socket.js";
 
 /**
  * No page opens before the game's pictures are here (loading/pictures.ts), or ten seconds have
@@ -102,20 +104,32 @@ export function OnlinePage({ game, code }: { game: OnlineGame; code: string | nu
 }
 
 function Lobby({ game, code }: { game: OnlineLobby; code: string | null }) {
-  const { lobby, asking, answer } = useTerms(game);
+  const { lobby, asking, terms, counting } = useQuestions(game);
   return (
     <>
       <LobbyScreen game={lobby} code={code} />
-      {asking && <TermsDialog onAnswer={answer} />}
+      {asking === "terms" && <TermsDialog onAnswer={terms.answer} />}
+      {asking === "counted" && <CountedDialog onAnswer={counting.answer} />}
     </>
   );
 }
 
-/** The ways into a seat, each only after the player has accepted the terms (game/terms.ts). Watching needs none. */
-function useTerms(game: OnlineLobby) {
-  const [asking, setAsking] = useState(false);
-  const kept = useRef<TermsQuestion>(undefined);
-  const { ask, answer } = (kept.current ??= new TermsQuestion(browserStorage(), setAsking));
+/**
+ * The ways into a seat, each only after the player has accepted the terms (game/terms.ts), and was asked whether we
+ * may count them when they come back (game/counted.ts), where any answer will do. Watching needs neither.
+ */
+function useQuestions(game: OnlineLobby) {
+  const [asking, setAsking] = useState<"terms" | "counted" | null>(null);
+  const kept = useRef<{ terms: TermsQuestion; counting: CountedQuestion }>(undefined);
+  const { terms, counting } = (kept.current ??= {
+    terms: new TermsQuestion(browserStorage(), (open) => setAsking(open ? "terms" : null)),
+    counting: new CountedQuestion(counted, (open) => setAsking(open ? "counted" : null)),
+  });
+  const ask = async (): Promise<boolean> => {
+    if (!(await terms.ask())) return false;
+    await counting.ask();
+    return true;
+  };
   const lobby: OnlineLobby = {
     ...game,
     mayPlay: ask,
@@ -123,16 +137,7 @@ function useTerms(game: OnlineLobby) {
     join: async (...room) => void ((await ask()) && (await game.join(...room))),
     resume: async () => void ((await ask()) && (await game.resume())),
   };
-  return { lobby, asking, answer };
-}
-
-/** This browser's storage; none only means that the terms are asked again after a reload. */
-function browserStorage(): Storage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
+  return { lobby, asking, terms, counting };
 }
 
 function LobbyScreen({ game, code }: { game: OnlineLobby; code: string | null }) {

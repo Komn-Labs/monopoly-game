@@ -9,6 +9,7 @@ import { CHAT_HISTORY, REPORT_MESSAGES, VOICE_HISTORY } from "@game/shared";
 import { CONTACT } from "../contact.js";
 import { MIN_AGE } from "../game/terms.js";
 import { GAME_NAME } from "../name.js";
+import { CountedChoice } from "./CountedChoice.js";
 
 export type LegalTextName = "privacy" | "terms";
 
@@ -54,6 +55,11 @@ function Privacy() {
             "The mark until the day is over and the next visitors have come, usually the next day. The totals for good: they hold nothing about you.",
           ],
           [
+            "Whether you come back, only if you said yes",
+            "To see how many players return. Before your first online game we ask if we may count you. If you say yes, your browser keeps a random number, and sends it when you play online. From it we keep a scrambled copy, the first and the last day you played, whether you played again 1, 7 and 30 days after the first, and which of our own posts you came from on the first day. It isn’t joined to your name, your games, your country or your internet address. If you say no, only your answer is kept, in your browser.",
+            "Until you change your mind (below), and at most 13 months. The totals of each day for good: they hold nothing about you.",
+          ],
+          [
             "A record of each online game",
             "To see how games go and whether the rules are fair: when it began and ended, how it ended, how many people and bots played and from which countries, the characters and house rules, what happened on the board, why players left, and whether messages or the live chat were used. No names, no room code, and nothing you wrote or said. The countries are listed without saying who was from where.",
             "For good.",
@@ -72,8 +78,15 @@ function Privacy() {
       />
       <p>
         A room closes when its last player leaves, or about 10 minutes after everyone has lost the connection. Our host can restore its storage to
-        an earlier moment for up to 30 days, so a deleted room can exist in such a copy until then; the marks of visitors for up to 7 days. We don’t use it for anything but repairs.
+        an earlier moment for up to 30 days, so a deleted room can exist in such a copy until then; the marks of visitors, and what we keep to see whether you come back, for up to 7 days. We don’t use it for anything but repairs.
       </p>
+
+      <h2>Counting you when you come back</h2>
+      <p>
+        You can play just the same whatever you choose, and change it here at any time. “Don’t count me” deletes the random number, and what we kept
+        from it as soon as our server can be reached.
+      </p>
+      <CountedChoice />
 
       <h2>The microphone</h2>
       <p>
@@ -89,7 +102,7 @@ function Privacy() {
       <p>
         We use no cookies. The game keeps these in your browser or app: your player name, your sound and vibration choices, a game on one screen,
         your seat in an online game so that you can come back to it (with that game’s moves and player names), the players you blocked, that you
-        accepted the terms, and your best score in the small game on the loading page. Clear the site’s data in your browser, or remove the app, to
+        accepted the terms, whether we may count you when you come back and, if you said yes, the random number for it, and your best score in the small game on the loading page. Clear the site’s data in your browser, or remove the app, to
         delete them.
       </p>
 
@@ -123,7 +136,7 @@ function Privacy() {
       <h2>Why we may use it</h2>
       <p>
         Most of it is needed to give you the game you asked for. Logs, limits and reports are needed to keep players and the service safe, which is
-        our legitimate interest, and so is counting visits and games, to know whether the game is used, works and is fair. The microphone is used only with your permission.
+        our legitimate interest, and so is counting visits and games, to know whether the game is used, works and is fair. We count whether you come back only if you said yes, and you can take that back at any time (above). The microphone is used only with your permission.
       </p>
 
       <h2>Your rights</h2>

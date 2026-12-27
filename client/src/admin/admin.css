@@ -699,6 +699,9 @@
   display: block;
   min-width: 124px;
 }
+.admin__strong {
+  color: var(--admin-ink);
+}
 .admin__one-link {
   display: flex;
   align-items: center;

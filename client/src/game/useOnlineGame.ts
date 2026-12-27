@@ -46,7 +46,7 @@ import {
   type Watching,
 } from "@game/shared";
 import { HOME, goTo, parseRoute, roomPath } from "../route.js";
-import { retryNow, socket } from "../socket.js";
+import { countedTeller, retryNow, socket } from "../socket.js";
 import { IN_APP } from "../nativeApp/inApp.js";
 import { seatStorage } from "../nativeApp/seatStorage.js";
 import { busyNow, clearSession, loadSession, missedMoves, replay, restoreAfter, saveSession, sendCopy, type Session, type SessionStorage } from "./onlineSession.js";
@@ -255,6 +255,12 @@ export function useOnlineGame(): OnlineGame {
     // Something happened, or the game waits for the player (with the time they have), or it is over.
     if (summary.lines.length > 0 || summary.offers.length > 0 || summary.turn.mine || truth.state.status === "finished") setAway(summary);
   }, []);
+
+  // In a game: whoever agreed to it is counted (counted.ts). Also after a reload, as the day may be another.
+  const inGame = connected && me !== null && truth !== null;
+  useEffect(() => {
+    if (inGame) countedTeller.inGame();
+  }, [inGame, gameNumber]);
 
   // The page is shown again: say what happened. (The connection is woken by socket.ts.)
   useEffect(() => {

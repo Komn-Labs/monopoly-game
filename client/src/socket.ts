@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { DEV_VERSION, SOCKET_PATH } from "@game/shared";
 import { APP_SERVER } from "./nativeApp/inApp.js";
 import { Connection } from "./connection.js";
+import { Counted, CountedTeller } from "./game/counted.js";
 import { phoneNow, touchNow } from "./game/usePhoneLayout.js";
 import { parseRoute } from "./route.js";
 import { deviceName, firstPage, postCode } from "./visit.js";
@@ -59,6 +60,19 @@ export class Wanted {
 }
 
 export const wanted = new Wanted(socket);
+
+/** Whether this player may be counted when they come back, and what is said of it to the server. */
+export const counted = new Counted(browserStorage());
+export const countedTeller = new CountedTeller(counted, socket, () => wanted.want());
+
+/** This browser's storage; none only means that nothing is remembered. */
+export function browserStorage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 export interface CrashTeller {
   /** Whether this page plays online. */

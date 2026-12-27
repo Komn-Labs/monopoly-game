@@ -287,14 +287,14 @@ How we get from today's board demo to a finished online multiplayer game.
   ([docs/MOBILE.md](docs/MOBILE.md)). It builds on 8.4's phone game screen.
   The Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
   **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.3** (the other pages on a phone), **13.4** (coming back after switching apps), **13.5** (gestures and board zoom) and **13.6** (tablets) are built. **Next: 13.7 (lighter on data and battery).** The owner's 11.8 will rebuild the results page: it must keep working on a phone, which the phone browser check looks at.
-- 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
+- 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 12 of 12 built, not all merged. A
   private page at `/admin` (secret key) shows the games being played now,
   visitors per day, their countries and game stats, kept in Cloudflare's own
   free database (D1; the plan was rewritten for Cloudflare on 27 December, and
   has 12 steps since the owner's list of that day). Its
   data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **14.1** (admin
-  login and live games), **14.2** (the database), **14.3** (countries), **14.4** (visits), **14.5** (game records), **14.6** (overview, visitors and countries), **14.7** (games and fair play), **14.8** (server page and its browser check), **14.9** (one game, opened up), **14.10** (board page) and **14.11** (links for posts) are built, of the 12; the owner still signs off 14.8 on the live site. **Next: 14.12 (coming back).**
+  login and live games), **14.2** (the database), **14.3** (countries), **14.4** (visits), **14.5** (game records), **14.6** (overview, visitors and countries), **14.7** (games and fair play), **14.8** (server page and its browser check), **14.9** (one game, opened up), **14.10** (board page), **14.11** (links for posts) and **14.12** (coming back) are built: all 12. The owner still signs off the phase on the live site, and decides whether someone with legal knowledge reads 14.12's question first.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -2856,7 +2856,7 @@ puts it live.
     that we count which post a visitor came from.
   - Achieve: server tests (an unknown code, a second link the same day, too long a code, a removed
     link); a visit through a link shows on the page.
-- [ ] **14.12 Coming back** · M
+- [x] **14.12 Coming back** · M
   - Build: players are asked once, before their first online game, whether we may count them when they
     come back. The page **Coming back** shows new and returning players, how many play again on day 1, 7
     and 30, by week and by link, and what share said yes.

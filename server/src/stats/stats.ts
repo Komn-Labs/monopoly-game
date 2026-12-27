@@ -19,6 +19,7 @@ import { DEV_VERSION, type ReportReason, type RoomVisibility } from "@game/share
 import type { ProblemKind, StatsState, Used } from "../adminApi.js";
 import type { From } from "../hub.js";
 import { giveUpLost } from "./games.js";
+import { Players, forgetOldPlayers } from "./players.js";
 import { TABLES } from "./tables.js";
 import type { WhyUnstarted } from "./unstarted.js";
 import { ADDED_UP_AFTER_MS, Visit, Visitors, addUpBefore } from "./visits.js";
@@ -96,6 +97,7 @@ export class Stats {
   /** Rows written today to save the rooms (saving.ts). */
   savedRows: () => number = () => 0;
   private readonly visitors = new Visitors(() => this.schedule());
+  private readonly players = new Players();
   /** Today's, which makes a visitor's mark (visits.ts). */
   private salt = "";
   /** Every day before this one is added up. */
@@ -179,6 +181,19 @@ export class Stats {
     return visit;
   }
 
+  /** A player who said that we may count them is in a game (players.ts). */
+  player(source: string, number: unknown, link: string): void {
+    this.players.counted(day(Date.now()), source, number, link);
+    this.schedule();
+  }
+
+  /** They changed their mind. Done once the database has nothing of them. */
+  forgetPlayer(number: unknown): Promise<void> {
+    const done = this.players.forget(number);
+    if (this.players.waiting) this.hurry();
+    return done;
+  }
+
   /** How the database is; if it wasn't used since the start, or a day has to be added up, it is asked now, for the next time. */
   check(): StatsState {
     if (this.state === "unknown" || (this.addedUp !== lastOpenDay() && Date.now() >= this.lastWrite + WRITE_EVERY_MS)) void this.flush();
@@ -212,7 +227,7 @@ export class Stats {
   }
 
   private nothingWaits(): boolean {
-    return this.waiting.size === 0 && this.kept.length === 0 && !this.visitors.waiting && [...this.most.values()].every(({ written }) => written);
+    return this.waiting.size === 0 && this.kept.length === 0 && !this.visitors.waiting && !this.players.waiting && [...this.most.values()].every(({ written }) => written);
   }
 
   private async write(): Promise<void> {
@@ -233,18 +248,20 @@ export class Stats {
       await this.prepare();
       const openDay = lastOpenDay();
       if (this.addedUp !== openDay) {
-        const rows = await soon(this.database.write([...addUpBefore(openDay), giveUpLost(Date.now(), this.openGames())]));
+        const rows = await soon(this.database.write([...addUpBefore(openDay), forgetOldPlayers(this.today), giveUpLost(Date.now(), this.openGames())]));
         this.rows += rows;
         this.unforeseen += rows;
         this.addedUp = openDay;
       }
       const visits = this.visitors.take(openDay);
+      const players = this.players.take();
       const most = [...this.most].filter(([, { written }]) => !written);
       const isWritten = (written: boolean) => most.forEach(([, held]) => (held.written = written));
       isWritten(true);
       const kept = this.kept.splice(0, KEPT_AT_ONCE);
       failed = () => {
         visits.failed();
+        players.failed();
         isWritten(false);
         this.kept.unshift(...kept);
       };
@@ -253,6 +270,7 @@ export class Stats {
         ...most.map(([which, { day: on, count }]): Statement => [AT_LEAST, on, which, count]),
         ...kept,
         ...visits.statements,
+        ...players.statements,
       ];
       if (statements.length === 0) return this.is("working");
       // As many as the statements, and the row that says how many.
@@ -261,6 +279,7 @@ export class Stats {
       const written = await soon(this.database.write([...statements, [ADD, this.today, ...OWN_ROWS, foreseen + this.unforeseen]]));
       this.rows += written;
       this.unforeseen = written - foreseen;
+      players.written();
       this.is("working");
     } catch (error) {
       // Counts are not tried again: a batch that was only slow may be there, and would count twice. The others are: written twice, a visitor is still one.
