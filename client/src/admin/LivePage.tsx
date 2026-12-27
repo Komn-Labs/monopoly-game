@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import type { LiveAnswer, LivePlayer, LiveRoom, StatsState } from "../../../server/src/adminApi.js";
 import { formatMoney } from "../game/format.js";
+import { countryFlag, countryName } from "./countries.js";
 import { Icon, type IconName } from "./Icon.js";
 
 /** "3 min", "2 h 5 min"; under a minute "just now". */
@@ -110,6 +111,11 @@ function RoomCard({ room, now }: { room: LiveRoom; now: number }) {
                   </i>
                   <div>
                     <strong>{player.name}</strong>
+                    {player.country !== null && (
+                      <small>
+                        <span aria-hidden>{countryFlag(player.country)}</span> {countryName(player.country)}
+                      </small>
+                    )}
                     <small>{playerWords(player)}</small>
                   </div>
                 </div>

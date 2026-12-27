@@ -47,6 +47,7 @@ function Privacy() {
           ["Voice messages", "To play them to everyone in the room.", `The room’s latest ${VOICE_HISTORY}, in the server’s memory only, until the room closes or the server restarts.`],
           ["Your voice in the live chat", "To talk with the others who joined it. We don’t record or save it, and it doesn’t pass through our game server.", "Not kept."],
           ["Your internet address and browser type", "Needed to send you anything at all, and to keep the service safe and working.", "In our technical logs for up to 7 days, and scrambled in the server’s memory until it restarts, to stop abuse. We don’t save it with your game."],
+          ["Your country", "Our host tells it from your internet address. The few people who run the game see it beside your name while the room is open. Other players don’t.", "In the server’s memory only, until the room closes."],
           ["A count of the rooms", "How many rooms are opened each day, public and private, so that we know how much the game is used. It holds nothing about you.", "For good."],
           [
             "A report about a player",
@@ -86,7 +87,7 @@ function Privacy() {
         </li>
         <li>
           <strong>Our team:</strong> the few people who run {GAME_NAME} can see the rooms that are open now, also private ones, to know that the game works:
-          the room’s code, the player names, who is connected, and how much money each has in the game. They don’t see your messages there.
+          the room’s code, the player names, their countries, who is connected, and how much money each has in the game. They don’t see your messages there.
         </li>
         <li>
           <strong>Cloudflare</strong> runs our website, game server and voice relay for us. The game server is set up to run in Western Europe, and

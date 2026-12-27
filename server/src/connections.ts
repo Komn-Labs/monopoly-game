@@ -35,6 +35,7 @@ import {
 import { Addresses } from "./addresses.js";
 import { Calls, checkSignal } from "./calls.js";
 import { TurnClock, type ClockTimes } from "./clock.js";
+import { Countries } from "./countries.js";
 import type { GameSocket, Hub, Refusal } from "./hub.js";
 import { GuessLimit, RoomError, type RoomStore } from "./rooms.js";
 import { LONG, RateLimiter, measure, type Verdict } from "./limits.js";
@@ -66,6 +67,8 @@ export interface ConnectionOptions {
   botFill?: false | { first?: readonly [number, number]; gap?: readonly [number, number]; random?: () => number };
   /** Counts how the game is used, for the admin page; none: nothing is counted. */
   stats?: Stats;
+  /** Remembers each player's country, for the admin page. */
+  countries?: Countries;
   /** The relay for live chat; none: private rooms connect directly or not at all, and public rooms have no live chat. */
   relay?: Relay;
   /** Passes a player's report on to the people who run the game; none: players are told that reports can't be sent. */
@@ -120,6 +123,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     seatGraceMs = SEAT_GRACE_MS,
     restartGraceMs = RESTART_GRACE_MS,
     emptyRoomMs = EMPTY_ROOM_MS,
+    countries = new Countries(),
   } = options;
   /** The connection holding each seat now. */
   const holders = new Map<PlayerId, GameSocket>();
@@ -251,6 +255,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     stopClock(code);
     calls.close(code);
     addresses.closed(code);
+    countries.closed(code);
   };
 
   /** A player gives up their seat (or it is given up for them); the last one out closes the room. */
@@ -260,6 +265,8 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
     hangUp(code, id);
     const room = store.leave(code, id);
     if (room) {
+      // Whoever left a game is still shown in it.
+      if (!room.started) countries.left(code, id);
       roomUpdated(code);
       scheduleFill(code);
       // The last one connected left, and the others are away: as when their connection is lost.
@@ -353,6 +360,7 @@ export function handleConnections(hub: Hub, store: RoomStore, options: Connectio
       stopTimer(seatTimers, id);
       stopTimer(roomTimers, code);
       socket.data.seat = { code, id };
+      countries.sat(code, id, socket.country);
       socket.join(code);
       arrived(code);
     };

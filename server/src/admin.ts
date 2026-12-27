@@ -10,6 +10,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { totalValue, type Room } from "@game/shared";
 import type { AdminPath, LiveAnswer, LivePlayer, LiveRoom, StatsState } from "./adminApi.js";
+import type { Countries } from "./countries.js";
 import type { RoomStore } from "./rooms.js";
 
 /** The addresses that need the key (also in wrangler.jsonc, `run_worker_first`). */
@@ -39,13 +40,13 @@ function sameText(a: string, b: string): boolean {
 }
 
 /** Every open room as it is now. `connections`: how many pages are connected. */
-export function liveAnswer(store: RoomStore, connections: number, stats: StatsState): LiveAnswer {
-  const rooms = store.all().map((room) => liveRoom(store, room));
+export function liveAnswer(store: RoomStore, countries: Countries, connections: number, stats: StatsState): LiveAnswer {
+  const rooms = store.all().map((room) => liveRoom(store, countries, room));
   const order = ({ game }: LiveRoom) => (!game ? 2 : game.finished ? 1 : 0);
   return { now: Date.now(), connections, maxRooms: store.maxRooms, stats, rooms: rooms.sort((a, b) => order(a) - order(b)) };
 }
 
-function liveRoom(store: RoomStore, room: Room): LiveRoom {
+function liveRoom(store: RoomStore, countries: Countries, room: Room): LiveRoom {
   const { code, visibility, maxPlayers } = room;
   const { openedAt, beganAt } = store.timesOf(code);
   const followed = store.followed(code);
@@ -54,6 +55,7 @@ function liveRoom(store: RoomStore, room: Room): LiveRoom {
     name: seat.name,
     color: seat.color,
     bot: seat.bot === true,
+    country: seat.bot ? null : countries.of(code, seat.id),
     host: seat.id === room.hostId,
     // Whoever left a game has no seat any more.
     here: !seat.bot && !room.away.includes(seat.id) && room.seats.some(({ id }) => id === seat.id),

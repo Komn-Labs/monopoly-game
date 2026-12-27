@@ -51,6 +51,8 @@ export interface LivePlayer {
   name: string;
   color: string;
   bot: boolean;
+  /** Where they last connected from: two letters, or `??`; null for a bot. */
+  country: string | null;
   host: boolean;
   /** A person whose page is connected now. */
   here: boolean;

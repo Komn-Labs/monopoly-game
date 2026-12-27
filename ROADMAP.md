@@ -294,7 +294,7 @@ How we get from today's board demo to a finished online multiplayer game.
   has 12 steps since the owner's list of that day). Its
   data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **14.1** (admin
-  login and live games) and **14.2** (the database) are built, the first two of the 12. **Next: 14.3 (countries).**
+  login and live games), **14.2** (the database) and **14.3** (countries) are built, of the 12. **Next: 14.4 (visits).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -2763,7 +2763,7 @@ puts it live.
     answers still plays a whole game; README says how to make the database.
   - Built 27 December 2026. It counts one thing already, the rooms opened each day (from 14.4), so that
     it can be seen working live. The admin page says how the database is.
-- [ ] **14.3 Countries** · S
+- [x] **14.3 Countries** · S
   - Build: the server knows each connection's country, and the live table
     shows a flag and country name for every player.
   - How: Cloudflare sends it (`CF-IPCountry`); `worker.ts` passes it on in a
