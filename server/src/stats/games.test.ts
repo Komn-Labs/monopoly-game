@@ -4,6 +4,7 @@ import type { Connection } from "../../../client/src/connection.js";
 import { handleConnections, type ConnectionOptions } from "../connections.js";
 import { Hub } from "../hub.js";
 import { RoomStore } from "../rooms.js";
+import { Signer } from "../signing.js";
 import { SavedRooms } from "../saving.js";
 import { playByBots } from "../testing/botPlay.js";
 import { TestServer, connect, dropLine } from "../testing/lines.js";
@@ -12,6 +13,7 @@ import { MemoryStorage } from "../testing/storage.js";
 import { LOST_AFTER_MS } from "./games.js";
 import { Stats } from "./stats.js";
 
+const signer = new Signer("a-long-secret-key-for-tests");
 let database: NodeStatsDatabase;
 let storage: MemoryStorage;
 let store: RoomStore;
@@ -21,7 +23,7 @@ const opened: Connection[] = [];
 
 const serve = (options: ConnectionOptions = {}) => {
   const hub = new Hub();
-  store = new RoomStore({ saved: new SavedRooms(storage) });
+  store = new RoomStore({ saved: new SavedRooms(storage), signer });
   stats = new Stats(database);
   handleConnections(hub, store, { stats, version: "v1", botFill: false, rateLimits: false, emptyRoomMs: 60, ...options });
   server = new TestServer(hub);
@@ -199,6 +201,54 @@ describe("a game's record", () => {
     expect((await players[0]!.line.emitWithAck("chat:send", { text: "beep", as: bot })).ok).toBe(true);
     await players[0]!.line.emitWithAck("room:leave");
     expect(await records()).toMatchObject([{ written: 0 }]);
+  });
+});
+
+describe("a game that everyone left, brought back by a browser's copy", () => {
+  /** A game of two that both lost, and Ana's copy of it. */
+  const lost = async () => {
+    const { code, players, start } = await room(["LK", "DE"]);
+    await start();
+    const [ana, ben] = players as [Player, Player];
+    await ana.line.emitWithAck("chat:send", { text: "hello" });
+    const { start: begun, moves } = store.game(code)!;
+    const copy = structuredClone({ room: store.get(code)!, seatId: ana.id, token: ana.token, game: { start: begun, moves: [...moves] } });
+    for (const connection of opened) connection.disconnect();
+    const [record] = await records();
+    expect(record).toMatchObject({ ending: "everyone-left", written: 1 });
+    await vi.waitFor(() => expect(store.get(code)).toBeUndefined());
+    return { copy, record: record!, back: ben };
+  };
+  const winner = (row: Record<string, unknown>) => row.ending === "winner";
+
+  it.each([["the same server", false], ["a server that has started again", true]])("has its winner when it is played on, on %s", async (_, again) => {
+    const { copy, record, back } = await lost();
+    if (again) {
+      stop();
+      serve();
+    }
+    const ana = await open("LK");
+    expect(await ana.emitWithAck("room:restore", copy)).toMatchObject({ ok: true });
+    const ben = await open("DE");
+    expect(await ben.emitWithAck("room:rejoin", { code: copy.room.code, seatId: back.id, token: back.token, moves: 0 })).toMatchObject({ ok: true });
+    await ben.emitWithAck("room:leave");
+    expect(await records(winner)).toMatchObject([{ id: record.id, started_at: record.started_at, winner_seat: 0, removals: '[["left",1]]', written: 1 }]);
+    // Whoever leaves after that changes nothing.
+    await ana.emitWithAck("room:leave");
+    await new Promise((done) => setTimeout(done, 100));
+    expect(await records()).toMatchObject([{ ending: "winner", winner_seat: 0 }]);
+  });
+
+  it("keeps its record when everyone leaves again", async () => {
+    const { copy, record } = await lost();
+    stop();
+    serve();
+    const ana = await open("LK");
+    expect(await ana.emitWithAck("room:restore", copy)).toMatchObject({ ok: true });
+    const keep = vi.spyOn(stats, "keep");
+    ana.disconnect();
+    await vi.waitFor(() => expect(keep).toHaveBeenCalled());
+    expect(await records()).toEqual([record]);
   });
 });
 
