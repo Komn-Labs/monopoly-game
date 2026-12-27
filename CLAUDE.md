@@ -212,13 +212,12 @@ runs the same checks, so `--no-verify` doesn't get a change merged.
   "Generated with Claude Code" line in PR descriptions. CI rejects both.
 - **Changes to `main` go in only through a PR whose CI checks pass**
   (`.github/workflows/ci.yml`). No direct push and no force-push to `main`.
-  Since the move to Komn-Labs (22 December 2026) GitHub no longer enforces this:
-  the organisation is on the Free plan, which has no branch protection for
-  private repositories. Keep to it by hand until the plan is upgraded; then turn
-  the protection back on (the four CI jobs as required checks). Only merge
+  GitHub enforces it: `main` is protected, with the five CI jobs named above as
+  required checks, so keep their names. (On the Free plan this works only while the
+  repository is public.) CI doesn't test the same files twice: see the top of `ci.yml`. Only merge
   commits are allowed (squash and rebase are off), and merged branches are
   deleted automatically. Fill in the PR template.
-- The repository is private: `Komn-Labs/monopoly-game` (moved from
+- The repository is public: `Komn-Labs/monopoly-game` (moved from
   `RanaweeraYHGR/monopoly-game` on 22 December 2026; old links redirect).
   The git author is set for this repository only (GitHub noreply email).
 
