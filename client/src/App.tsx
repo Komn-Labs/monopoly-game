@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { DEFAULT_THEME, type ThemeId } from "@game/shared";
+import { AdminPage } from "./admin/index.js";
 import { TermsQuestion } from "./game/terms.js";
 import { useLocalGame } from "./game/useLocalGame.js";
 import { useOnlineGame, type OnlineGame, type OnlineLobby } from "./game/useOnlineGame.js";
@@ -40,6 +41,8 @@ export function App() {
         <ThemeRoot theme={LOBBY_THEME} remember={false}>
           <LegalPage name={route.page} />
         </ThemeRoot>
+      ) : route.page === "admin" ? (
+        <AdminPage />
       ) : (
         <OnlineApp code={route.page === "room" ? route.code : null} />
       )}

@@ -19,7 +19,7 @@
  * handlers call it.
  */
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
-import type { Found, SavedRooms } from "./saving.js";
+import type { Found, RoomTimes, SavedRooms } from "./saving.js";
 import type { Signer } from "./signing.js";
 import { cleanChat, cleanName } from "./text.js";
 import type { CheckedVoice } from "./voice.js";
@@ -143,11 +143,19 @@ export interface Seated {
  */
 interface Game extends GameSoFar {
   state: GameState;
+  /** How often the turn has gone round the table, from 1: only to show it (admin.ts). */
+  round: number;
+}
+
+/** The game goes on from here. A turn that passes to a player who sits earlier, or to the same one, begins a round. */
+function goOn(game: Game, state: GameState): void {
+  if (state.turn.number > game.state.turn.number && state.currentPlayerIndex <= game.state.currentPlayerIndex) game.round++;
+  game.state = state;
 }
 
 /** A game followed from its start through `moves`. */
 function follow(start: GameStart, moves: readonly Move[]): Game {
-  const game: Game = { start, moves: [], state: startOnlineGame(start) };
+  const game: Game = { start, moves: [], state: startOnlineGame(start), round: 1 };
   for (const move of moves) followMove(game, move);
   return game;
 }
@@ -160,7 +168,7 @@ function follow(start: GameStart, moves: readonly Move[]): Game {
 function followMove(game: Game, move: Move): void {
   const result = applyMove(game.state, move);
   game.moves.push(move);
-  if (result.ok) game.state = result.state;
+  if (result.ok) goOn(game, result.state);
 }
 
 /** 24 random bytes: guessing a token is hopeless. */
@@ -191,6 +199,8 @@ export class RoomStore {
   private readonly chats = new Map<string, { messages: ChatMessage[]; count: number }>();
   /** Since when nobody has been connected to each room without anyone. */
   private readonly emptySince = new Map<string, number>();
+  /** When each room was opened and its game began, for the admin page only: no player is sent them. */
+  private readonly times = new Map<string, RoomTimes>();
   /** The rooms opened from storage since the start: what was saved of them may be old. */
   private readonly reopened = new Set<string>();
   private readonly saved: SavedRooms | undefined;
@@ -203,7 +213,7 @@ export class RoomStore {
   private readonly makeToken: () => string;
   private readonly makeFloat: () => number;
   private readonly signer: Signer | undefined;
-  private readonly maxRooms: number;
+  readonly maxRooms: number;
   private readonly maxKeptSound: number;
 
   constructor(options: RoomStoreOptions = {}) {
@@ -260,6 +270,7 @@ export class RoomStore {
     this.tokens.set(code, new Map(tokens));
     if (chat) this.chats.set(code, chat);
     if (emptySince !== null) this.emptySince.set(code, emptySince);
+    this.times.set(code, { openedAt: timeOr(saved.openedAt), beganAt: timeOr(saved.beganAt) });
     this.rooms.set(code, room);
     this.reopened.add(code);
     this.save(code);
@@ -280,6 +291,7 @@ export class RoomStore {
       tokens: [...this.tokens.get(code)!],
       start: game?.start ?? null,
       emptySince: this.emptySince.get(code) ?? null,
+      ...this.timesOf(code),
     });
     if (game) this.saved.moves(code, game.moves);
     if (this.unsavedChats.has(code) && this.saved.chat(code, this.chats.get(code)!)) this.unsavedChats.delete(code);
@@ -315,6 +327,7 @@ export class RoomStore {
       away: [],
     };
     this.rooms.set(room.code, room);
+    this.times.set(room.code, { openedAt: Date.now(), beganAt: null });
     this.tokens.set(room.code, new Map());
     const token = this.giveToken(room, seat.id);
     this.save(room.code);
@@ -465,6 +478,8 @@ export class RoomStore {
       }
       // Before anything changes: if the engine fails on the copy, there must be no room without its game.
       const followed = follow(game.start, game.moves);
+      // The copy doesn't say when the game began, and only a room that was saved knows when it was opened.
+      const times: RoomTimes = { openedAt: lobby ? this.timesOf(code).openedAt : null, beganAt: null };
       if (lobby) this.close(code);
       const restored: Room = {
         code,
@@ -478,6 +493,7 @@ export class RoomStore {
       };
       this.updateRunner(restored);
       this.rooms.set(code, restored);
+      this.times.set(code, times);
       this.games.set(code, followed);
       this.tokens.set(code, new Map([[seatId, token]]));
       this.save(code);
@@ -540,6 +556,7 @@ export class RoomStore {
     this.chats.delete(key);
     this.unsavedChats.delete(key);
     this.emptySince.delete(key);
+    this.times.delete(key);
     this.reopened.delete(key);
     this.saved?.forget(key);
   }
@@ -792,6 +809,7 @@ export class RoomStore {
     if (this.signer) start.sig = this.signer.signStart(room.code, start);
     room.started = true;
     this.games.set(room.code, follow(start, []));
+    this.times.set(room.code, { ...this.timesOf(room.code), beganAt: Date.now() });
     this.save(room.code);
     return start;
   }
@@ -843,9 +861,14 @@ export class RoomStore {
   }
 
   /** The game as the room's moves have made it; undefined before it starts. */
-  followed(code: string): { state: GameState } | undefined {
+  followed(code: string): { state: GameState; round: number } | undefined {
     const game = this.games.get(normalizeRoomCode(code));
-    return game && { state: game.state };
+    return game && { state: game.state, round: game.round };
+  }
+
+  /** When the room was opened and its game began; null where nobody knows. */
+  timesOf(code: string): RoomTimes {
+    return this.times.get(normalizeRoomCode(code)) ?? { openedAt: null, beganAt: null };
   }
 
   private addMove(code: string, playerId: PlayerId, action: GameAction): Move {
@@ -857,7 +880,7 @@ export class RoomStore {
     if (!result.ok) throw new RoomError("against-rules", result.reason);
     if (this.signer) move.sig = this.signer.signMove(code, game.start.seed, move);
     game.moves.push(move);
-    game.state = result.state;
+    goOn(game, result.state);
     // All of it: how the game began may not have been saved yet, and without that its moves are no use.
     this.save(code);
     return move;
@@ -865,6 +888,11 @@ export class RoomStore {
 
   get(code: string): Room | undefined {
     return this.rooms.get(normalizeRoomCode(code));
+  }
+
+  /** Every open room, private ones too, oldest first: only for the people who run the game (admin.ts). */
+  all(): Room[] {
+    return [...this.rooms.values()];
   }
 
   /** How many rooms are open. */
@@ -957,6 +985,9 @@ export class GuessLimit {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** A time from storage; null in a room saved before times were (14.1). */
+const timeOr = (time: unknown): number | null => (typeof time === "number" ? time : null);
 
 const badBackup = (what: string) => new RoomError("bad-message", `That copy of the room can't be used: ${what}`);
 

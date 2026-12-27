@@ -6,7 +6,7 @@
  * page's own connection. The tests in server/ cover the game server itself, in
  * memory; this covers what only the real thing shows: which addresses give the
  * page and which the server, the game version in both, old pages and other
- * websites refused, a voice message whole at the other end, a report passed on, and rooms and a
+ * websites refused, the admin page only with its key, a voice message whole at the other end, a report passed on, and rooms and a
  * game still there after the server restarts, or brought back by a browser when
  * they weren't saved.
  * Exits with 1 if anything is wrong.
@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Connection } from "../client/src/connection.js";
 import { WRONG_CODES } from "../server/src/addresses.js";
+import type { LiveAnswer } from "../server/src/adminApi.js";
 import { MAX_VOICE_BYTES, OLD_VERSION, SOCKET_PATH, WELCOME, type ChatMessage, type GameStart, type Move } from "../shared/src/index.js";
 import { buildGame, forgetSaved, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { gameVersion } from "./gameVersion.js";
@@ -56,6 +57,11 @@ function open(version: string): Connection {
   return connection;
 }
 
+const ADMIN_KEY = "only-for-the-checks-on-this-computer-admin";
+/** Asks for the open rooms as the admin page does. */
+const askLive = (key?: string, method = "GET"): Promise<Response> =>
+  fetch(`${site}/admin/api/live`, { method, headers: { ...AS_A_BROWSER, ...(key === undefined ? {} : { Authorization: `Bearer ${key}` }) } });
+
 /** The reply, if the request was accepted. */
 function accepted<T extends { ok: boolean }>(reply: T): Extract<T, { ok: true }> {
   if (!reply.ok) throw new Error(`Refused: ${JSON.stringify(reply)}`);
@@ -79,7 +85,7 @@ async function main(): Promise<void> {
   console.log("Building the game and starting it…");
   await buildGame(root, scratch);
   await new Promise<void>((listening) => discord.listen(PORT + 2000, "127.0.0.1", listening));
-  const vars = { REPORT_WEBHOOK_URL: `http://127.0.0.1:${PORT + 2000}/hook` };
+  const vars = { REPORT_WEBHOOK_URL: `http://127.0.0.1:${PORT + 2000}/hook`, ADMIN_KEY };
   let game = await startGame(root, scratch, PORT, vars);
   const version = gameVersion();
 
@@ -88,10 +94,13 @@ async function main(): Promise<void> {
   const scripts = readdirSync(join(scratch, "page", "assets")).filter((file) => file.endsWith(".js"));
   check("the page has the same version", scripts.some((file) => readFileSync(join(scratch, "page", "assets", file), "utf8").includes(version)));
   const index = readFileSync(join(scratch, "page", "index.html"), "utf8");
-  for (const path of ["/", "/room/KXBWQZ"]) {
+  for (const path of ["/", "/room/KXBWQZ", "/admin"]) {
     const answer = await fetch(`${site}${path}`, { headers: AS_A_BROWSER });
     check(`${path} gives the page`, answer.status === 200 && (await answer.text()) === index, answer.status);
   }
+  // What players download is what the page names, and what those files import: the admin page is in neither.
+  const withAdmin = scripts.filter((file) => readFileSync(join(scratch, "page", "assets", file), "utf8").includes("/admin/api/"));
+  check("the admin page is in a file of its own, which the game's page doesn't load", withAdmin.length === 1 && !index.includes(withAdmin[0]!), withAdmin);
   const built = await fetch(`${site}/assets/${scripts[0]}`);
   check("the browser may keep a built file", built.status === 200 && /immutable/.test(built.headers.get("Cache-Control") ?? ""), built.headers.get("Cache-Control"));
   for (const headers of [{}, AS_A_BROWSER]) {
@@ -104,7 +113,7 @@ async function main(): Promise<void> {
     "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'", "media-src 'self' blob:",
     "connect-src 'self' wss://spinit.komnlabs.com", "manifest-src 'self'", "worker-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
   ].join("; ");
-  const answers: Array<[path: string, isPage: boolean]> = [["/", true], ["/room/KXBWQZ", true], [`/assets/${scripts[0]}`, true], ["/favicon.svg", true], ["/health", false], ["/assets/from-an-older-build.webp", false], [SOCKET_PATH, false]];
+  const answers: Array<[path: string, isPage: boolean]> = [["/", true], ["/room/KXBWQZ", true], [`/assets/${scripts[0]}`, true], ["/favicon.svg", true], ["/health", false], ["/assets/from-an-older-build.webp", false], [SOCKET_PATH, false], ["/admin/api/live", false]];
   for (const [path, isPage] of answers) {
     const { headers } = await fetch(`${site}${path}`, { headers: AS_A_BROWSER });
     const policy = headers.get("Content-Security-Policy") ?? "";
@@ -151,6 +160,17 @@ async function main(): Promise<void> {
   await waitFor("Ben to get Ana's move", async () => moves.length === 1);
   check("a move reaches the other player, signed", typeof moves[0]!.sig === "string" && moves[0]!.playerId === created.seatId, moves[0]);
 
+  for (const [what, key] of [["no key", undefined], ["a wrong key", `${ADMIN_KEY}x`]] as const) {
+    const answer = await askLive(key);
+    check(`the open rooms are not shown for ${what}`, answer.status === 401 && !(await answer.text()).includes(code), answer.status);
+  }
+  const admin = await askLive(ADMIN_KEY);
+  const live = (await admin.json()) as LiveAnswer;
+  const shown = live.rooms.find((room) => room.code === code);
+  check("they are for the admin key, with the game and its players", admin.status === 200 && live.connections === 2 && shown?.game?.round === 1 && shown.players.map((player) => player.name).join() === "Ana,Ben", live);
+  check("and no browser keeps the answer", admin.headers.get("Cache-Control") === "no-store" && /json/.test(admin.headers.get("Content-Type") ?? ""), [...admin.headers]);
+  check("the admin key changes nothing: it can only look", (await askLive(ADMIN_KEY, "POST")).status === 405);
+
   const cy = open(version);
   const waiting = accepted(await cy.emitWithAck("room:create", { name: "Cy", maxPlayers: 4, visibility: "public" }));
   accepted(await cy.emitWithAck("room:settings", { settings: { startingCash: 2000 } }));
@@ -186,6 +206,9 @@ async function main(): Promise<void> {
   check("a room whose game hasn't started is still there", cyBack.ok && cyBack.room.settings.startingCash === 2000 && !cyBack.room.started, cyBack);
   const benBack = await ben.emitWithAck("room:rejoin", { code, token: joined.token, moves: 1 });
   check("a game is still there, with its move", benBack.ok && JSON.stringify(benBack.game?.moves) === JSON.stringify(moves), benBack);
+  const later = (await (await askLive(ADMIN_KEY)).json()) as LiveAnswer;
+  const times = (answer: LiveAnswer) => answer.rooms.filter((room) => room.code === code).map(({ openedAt, game }) => [openedAt, game?.beganAt]);
+  check("and the admin page still knows when it began", typeof times(later)[0]?.[1] === "number" && JSON.stringify(times(later)) === JSON.stringify(times(live)), [times(live), times(later)]);
   const anaBack = await ana.emitWithAck("room:rejoin", { code, token: created.token, moves: 1 });
   check("and both players are back in it", anaBack.ok && anaBack.room.away.length === 0, anaBack);
 
@@ -204,9 +227,11 @@ async function main(): Promise<void> {
   console.log("Starting it without its key…");
   for (const connection of connections) connection.disconnect();
   stop(game);
-  game = await startGame(root, scratch, PORT, { ...vars, MOVE_KEY: "" });
+  game = await startGame(root, scratch, PORT, { ...vars, MOVE_KEY: "", ADMIN_KEY: "too-short" });
   const keyless = await fetch(`${site}/health`);
   check("/health says that it isn't well, and nothing more", keyless.status === 503 && JSON.stringify(await keyless.json()) === JSON.stringify({ ok: false, version }), keyless.status);
+  const noAdmin = await askLive("too-short");
+  check("a short admin key opens nothing: there is no admin page then", noAdmin.status === 404, noAdmin.status);
   const refused = await upgradeFrom(site);
   check("nobody can play on it", refused >= 500, refused);
   check("the page is still there, for a game on one screen", (await fetch(site, { headers: AS_A_BROWSER })).status === 200);

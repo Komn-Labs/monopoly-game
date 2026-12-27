@@ -36,8 +36,9 @@ private page for the owner, not part of the game.
 - **The server already knows every live game.** `RoomStore`
   (`server/src/rooms.ts`) holds every room and seat, and follows each game's
   state for the turn clock (`followed()`). The live page only reads it.
-- **It doesn't know when a room was opened or its game began.** 14.1 adds both, saved with
-  the room (`SavedRoom`), so they are right after a restart too.
+- **It knows when a room was opened and its game began** since 14.1: saved with
+  the room (`SavedRoom`), so they are right after a restart too. Not known for a game that a
+  browser brought back (9.7), or a room from before 14.1.
 - **It has every move of a game until the room closes**, so what happened in a game can be
   counted when it ends, by playing its moves again (section 6).
 - **Rooms survive a restart** (9.7), so a deployment doesn't end the games in the records.
@@ -328,9 +329,8 @@ the database is first used), so deploying stays as it is.
   local D1: the key, a visit, a game's record, and no address in the database.
 - **Screen tests** for the dashboard's sums and labels (period, empty days,
   `??` country).
-- **The browser check** gains `--admin`: with a test key, it plays as now in
-  one tab and opens `/admin` in another, which must list that game with the
-  right players and money. `check:pr` and CI run it.
+- **`npm run check:online`** opens `/admin` in a tab beside its real game: the page must list that
+  game with the right players and the money the players see, on a computer and a phone.
 - **By hand on the live site**, once: the real country arrives, and the database
   holds no address.
 

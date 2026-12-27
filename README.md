@@ -51,6 +51,7 @@ npm start
 
 Open http://localhost:3001. http://localhost:3001/health answers
 `{ "ok": true, "version": "…" }`. `npm run check:worker` checks all this by itself.
+With `npm run dev` the admin page (`/admin`) opens with the key `only-for-running-it-on-this-computer`.
 
 ## Deploying
 
@@ -103,6 +104,13 @@ then delete the old Pages project and connect the repository.
 
 To deploy by hand from your computer: `npx wrangler login`, `npm run build`,
 `npx wrangler deploy`.
+
+**The admin page** shows the rooms and games that are open now ([docs/ADMIN.md](docs/ADMIN.md)). Once: make a
+key with `openssl rand -hex 32`, keep it in a password manager, and add it to the Worker
+as a **Secret**, `ADMIN_KEY` (Settings → Variables and Secrets; at least 24 characters). Then open
+https://spinit.komnlabs.com/admin and give the key. Whoever has it sees every open
+room; if it leaks, change the secret, which locks everyone out. Without it there is no
+admin page and the game runs as always.
 
 **The old hosting:** the server on Render is deleted. The old Pages project
 (https://monopoly-game-9ht.pages.dev, a page with no server) can be deleted, and

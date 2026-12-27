@@ -12,13 +12,15 @@
  *
  *   /privacy     the privacy policy, and
  *   /terms       the terms of use: only something to read, with no server
+ *   /admin       the page of the people who run the game (docs/ADMIN.md); no
+ *                page links to it, and it asks for a key
  *
  * Anything else is the home page. No router library: a few pages need none.
  */
 import { useEffect, useState } from "react";
 import { whenBackSettled } from "./game/useBackToClose.js";
 
-export type Route = { page: "home" } | { page: "local" } | { page: "room"; code: string } | { page: "privacy" } | { page: "terms" };
+export type Route = { page: "home" } | { page: "local" } | { page: "room"; code: string } | { page: "privacy" } | { page: "terms" } | { page: "admin" };
 
 /** The part of a room code the address may hold: letters only, as long as the server makes them (4 or 6) with room to spare. */
 const CODE_IN_ADDRESS = /^[A-Za-z]{4,8}$/;
@@ -37,6 +39,7 @@ export const HOME = "/";
 export const LOCAL = "/local";
 export const PRIVACY = "/privacy";
 export const TERMS = "/terms";
+export const ADMIN = "/admin";
 
 /** Reads the address (`window.location.pathname` and `.search`). */
 export function parseRoute(pathname: string, search: string): Route {
@@ -47,6 +50,7 @@ export function parseRoute(pathname: string, search: string): Route {
   }
   if (pathname === PRIVACY || pathname === `${PRIVACY}/`) return { page: "privacy" };
   if (pathname === TERMS || pathname === `${TERMS}/`) return { page: "terms" };
+  if (pathname === ADMIN || pathname === `${ADMIN}/`) return { page: "admin" };
   return { page: "home" };
 }
 

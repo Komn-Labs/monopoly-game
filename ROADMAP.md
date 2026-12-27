@@ -293,7 +293,8 @@ How we get from today's board demo to a finished online multiplayer game.
   free database (D1; the plan was rewritten for Cloudflare on 27 December, and
   has 12 steps since the owner's list of that day). Its
   data holds a visitor's country, never the internet address
-  ([docs/ADMIN.md](docs/ADMIN.md)). **Next: 14.1 (admin login and live games).**
+  ([docs/ADMIN.md](docs/ADMIN.md)). **14.1** (admin
+  login and live games) is built, the first of the 12. **Next: 14.2 (the database).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -2726,7 +2727,7 @@ own lazy-loaded chunk, so players never download it; a step that keeps or shows
 something new changes the privacy policy in the same pull request, as merging
 puts it live.
 
-- [ ] **14.1 Admin login and live games** · M
+- [x] **14.1 Admin login and live games** · M
   - Build: the page `/admin` asks for the admin key, then shows **Live now**:
     people connected, rooms waiting, games playing, and a table of rooms
     (code, public or private, waiting or playing, how long, round, and each
@@ -2745,6 +2746,8 @@ puts it live.
     live summary of a room with a game in it, also after a restart);
     `check:worker` asks with and without the key; the game's chunks don't
     contain the admin page (build output); checked in a browser with a two-tab game.
+  - Built 27 December 2026. The table is a card for each room, as in the design. `check:online` opens
+    the page beside its real game and compares the money; `check:worker` tries the key.
 - [ ] **14.2 The database** · M
   - Build: the server keeps stats in D1, Cloudflare's database, and plays
     exactly as now without one.
