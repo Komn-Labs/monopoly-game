@@ -105,6 +105,7 @@ describe("a new version", () => {
   it("takes what is still used from the one before, and drops what is older than that", async () => {
     const one = kept("one");
     await one.install();
+    await one.takeOver();
     await one.keep(["/assets/coin.webp"]);
     deploy("two");
     const two = kept("two");
@@ -139,5 +140,39 @@ describe("a new version", () => {
     deploy("two");
     await one.forgetPage();
     expect(await text(one, "/", "navigate")).toContain("index-two.js");
+    // Not kept: its files are another build's.
+    server = null;
+    await expect(text(one, "/", "navigate")).rejects.toThrow();
+  });
+
+  it("a page forgotten by an old tab, though this build is the newest, is kept again at the next opening", async () => {
+    const one = kept("one");
+    await one.install();
+    await one.forgetPage();
+    expect(await text(one, "/local", "navigate")).toContain("index-one.js");
+    server = null;
+    expect(await text(one, "/local", "navigate")).toContain("index-one.js");
+  });
+
+  it("one that was fetched and never ran doesn't push out the files of the one still open in a tab", async () => {
+    for (const name of ["one", "two", "three"]) {
+      deploy(name);
+      await kept(name).install();
+      if (name !== "two") await kept(name).takeOver();
+    }
+    expect(await stores.keys()).toEqual(["game-one", "game-three"]);
+    expect(await text(kept("three"), "/assets/index-one.js")).toBe("/assets/index-one.js by one");
+  });
+});
+
+describe("a browser that can't read what it kept", () => {
+  it("gets the page and its files from the server", async () => {
+    const broken = async () => Promise.reject(new DOMException("Unexpected internal error.", "UnknownError"));
+    const worker = kept("one");
+    await worker.install();
+    stores.open = broken;
+    stores.match = broken;
+    expect(await text(worker, "/", "navigate")).toContain("index-one.js");
+    expect(await text(worker, "/assets/coin.webp")).toBe("/assets/coin.webp by one");
   });
 });

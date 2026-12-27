@@ -19,12 +19,14 @@ export interface Build {
   entry: string;
   /** What no page works without. */
   shell: readonly string[];
-  /** Every built file. */
+  /** Every built file. Only those with their contents' hash in the name: any other would stay the old one for ever. */
   files: readonly string[];
 }
 
 const STORE = "game-";
 const PAGE = "/";
+/** In the store of a build that has run. */
+const TAKEN = "/taken-over";
 /** Answered by the server only: the live connection, its health, and the Android app's files. */
 const SERVER_ONLY = ["/socket", "/health", "/app/"];
 
@@ -57,12 +59,14 @@ export class Kept {
   }
 
   /**
-   * This build takes over. It takes what the ones before kept and it still uses, so nothing is fetched twice. The last one's
-   * store stays for one more round: a page of it may still be open in another tab, and its files are gone from the server.
+   * This build takes over. It takes what the ones before kept and it still uses, so nothing is fetched twice. The store of the
+   * last one that ran stays for one more round: a page of it may still be open in another tab, and its files are gone from the
+   * server. (One that was only fetched, and passed over for this one, has no page.)
    */
   async takeOver(): Promise<void> {
     const store = await this.stores.open(this.own);
     const before = (await this.stores.keys()).filter((name) => name.startsWith(STORE) && name !== this.own);
+    let last: string | undefined;
     for (const name of before) {
       const old = await this.stores.open(name);
       for (const request of await old.keys()) {
@@ -71,8 +75,10 @@ export class Kept {
         const file = await old.match(request, ANY);
         if (file) await store.put(pathname, file);
       }
+      if (await old.match(TAKEN)) last = name;
     }
-    await Promise.all(before.slice(0, -1).map((name) => this.stores.delete(name)));
+    await store.put(TAKEN, new Response(""));
+    await Promise.all(before.filter((name) => name !== last).map((name) => this.stores.delete(name)));
   }
 
   /** The answer to something the page asks for, or null to leave it to the browser. */
@@ -84,14 +90,20 @@ export class Kept {
     return this.files.has(pathname) || pathname.startsWith("/assets/") ? () => this.file(pathname) : null;
   }
 
+  /** With stores that can't be read (a full or damaged disk) everything comes from the server, as without a service worker. */
   private async page(): Promise<Response> {
-    const store = await this.stores.open(this.own);
-    return (await store.match(PAGE, ANY)) ?? this.fetch(PAGE);
+    const store = await this.stores.open(this.own).catch(() => undefined);
+    const kept = await store?.match(PAGE, ANY).catch(() => undefined);
+    if (kept) return kept;
+    const page = await this.fetch(PAGE);
+    // Forgotten (`forgetPage`), and this build is the newest after all: kept again, or the game would never open without a connection.
+    if (store && page.ok && (await page.clone().text()).includes(this.build.entry)) await store.put(PAGE, page.clone()).catch(() => {});
+    return page;
   }
 
   private async file(path: string): Promise<Response> {
     // In any build's store: a page of the build before may ask for its own.
-    const kept = await this.stores.match(path, ANY);
+    const kept = await this.stores.match(path, ANY).catch(() => undefined);
     if (kept) return kept;
     const file = await this.fetch(path);
     if (file.ok && this.files.has(path)) {

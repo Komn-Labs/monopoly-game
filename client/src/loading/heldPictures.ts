@@ -49,6 +49,9 @@ export function openImage(url: string): Promise<HTMLImageElement> {
   return picture;
 }
 
+/** Whether any picture is on its way. */
+export const anyComing = (): boolean => coming.size > 0;
+
 /** Drawn without a browser (tests), every picture counts as here. */
 export const isHeld = (url: string): boolean => typeof Image === "undefined" || kept.has(url);
 

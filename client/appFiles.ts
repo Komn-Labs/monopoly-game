@@ -30,8 +30,6 @@ export const MANIFEST = {
     { src: "/icons/app-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
   ],
 };
-/** Files of client/public/ that the game asks for by their plain names. */
-const PLAIN = ["/favicon.svg", "/manifest.webmanifest", "/icons/apple-touch-icon.png", ...MANIFEST.icons.map(({ src }) => src)];
 
 interface Chunk {
   fileName: string;
@@ -57,7 +55,7 @@ export function shellOf(entry: Chunk, chunk: (name: string) => Chunk | undefined
 
 /** The build's name, another one when anything of it changed. `rules` is client/public/_headers: the kept page keeps the rules it came with, so new rules alone are a new version too. */
 export const nameOf = (parts: { assets: readonly string[]; page: string; worker: string; rules: string }): string =>
-  createHash("sha256").update(JSON.stringify([parts.assets, parts.page, parts.worker, parts.rules, MANIFEST])).digest("hex").slice(0, 12);
+  createHash("sha256").update(JSON.stringify([parts.assets, parts.page, parts.worker, parts.rules])).digest("hex").slice(0, 12);
 
 export function appFiles(): Plugin {
   return {
@@ -97,7 +95,8 @@ export function appFiles(): Plugin {
             const file = bundle[name];
             return file?.type === "chunk" ? file : undefined;
           }, assets),
-          files: [...assets, ...PLAIN],
+          // Not the manifest and the icons: their names stay the same when they change, and the browser keeps them itself.
+          files: assets,
         };
         if (!worker.code.includes("__BUILD__")) this.error("the service worker has no place for the list of files");
         worker.code = worker.code.replaceAll("__BUILD__", () => JSON.stringify(build));

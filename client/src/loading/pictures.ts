@@ -14,7 +14,7 @@ import type { Look } from "../themes/look.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
 import { standPicture } from "../screens/lobbyArt.js";
 import { savesData } from "./connection.js";
-import { isHeld, openImage, pause, tryHard } from "./heldPictures.js";
+import { anyComing, isHeld, openImage, pause, tryHard } from "./heldPictures.js";
 import { lastLook } from "./lastLook.js";
 
 /** How many are fetched at once. */
@@ -135,5 +135,5 @@ export function usePicturesBehind(): void {
 /** Once no picture has been on its way for two seconds: what is only for later may then be fetched (app/useApp.ts). */
 export async function picturesAtRest(): Promise<void> {
   await pageIsDrawn();
-  for (let still = 0; still < 4; still = coming.size > 0 ? 0 : still + 1) await pause(500);
+  for (let still = 0; still < 4; still = anyComing() ? 0 : still + 1) await pause(500);
 }

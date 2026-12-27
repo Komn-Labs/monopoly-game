@@ -7,7 +7,10 @@
  *   - with the server switched off, a page opened anew is there at once, and a game on one phone starts, plays with all its
  *     pictures, and is still there after a reload;
  *   - a new version (the same files under another name, as a deploy makes them) shows "New version: Update" on the home page and
- *     never over a game, and pressing it opens the new one;
+ *     never over a game, and pressing it opens the new one, its
+ *     manifest with it (so a new name or icon reaches who has the game already);
+ *   - a page forgotten by a tab that slept through the update is kept again;
+ *   - put on the home screen, all pictures of a game are fetched at once, not at the first opening from there;
  *   - a server with new rules changes the page to its version by itself: one opened after that, and all that were open.
  */
 import { mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -39,6 +42,7 @@ function deploy(round: string, rules?: string): string {
   const change = (path: string, of: (text: string) => string) => writeFileSync(path, of(readFileSync(path, "utf8")));
   change(join(page, "index.html"), (text) => text.replaceAll(old, next));
   change(join(page, "sw.js"), (text) => text.replaceAll(old, next).replace(/(["'`]?name["'`]?:\s*["'`])[0-9a-z]{12}/, `$1round${round.padStart(7, "0")}`));
+  change(join(page, "manifest.webmanifest"), (text) => text.replace(/"description":"[^"]*"/, `"description":"Round ${round}"`));
   if (rules) for (const path of [join(page, "assets", next), join(scratch, "server", "worker.js")]) change(path, (text) => text.replaceAll(rulesNow, rules));
   if (rules) rulesNow = rules;
   return next;
@@ -146,6 +150,21 @@ async function noBrowserBar(): Promise<void> {
   await shut(page);
 }
 
+/** Chrome tells the page that the game is on the home screen now; the page itself stays in the browser. */
+async function justInstalled(): Promise<void> {
+  const page = await open("/privacy");
+  await page.evaluate(`(async () => { for (const name of await caches.keys()) { const store = await caches.open(name); for (const file of await store.keys()) if (file.url.includes("player-")) await store.delete(file); } })()`);
+  await page.send("Page.navigate", { url: site });
+  await ready(page);
+  if ((await atRest(page)).some((name) => name.includes("player-"))) return problem("The check for a game just installed is no check: its pictures are here already");
+  await page.evaluate(`window.dispatchEvent(new Event("appinstalled"))`);
+  await atRest(page, (names) => names.some((name) => name.includes("player-"))).then(
+    () => console.log("  put on the home screen, the game fetches all it needs for playing without internet"),
+    () => problem("Put on the home screen, the game doesn't fetch the pieces' pictures: with no internet they are missing"),
+  );
+  await shut(page);
+}
+
 async function onAnIPhone(): Promise<void> {
   const page = await open("/", IPHONE);
   await ready(page);
@@ -201,6 +220,15 @@ async function newVersion(game: Devtools, name: string): Promise<void> {
   await ready(page);
   if (await there(page, ".update-bar")) problem("The bar for a new version is still there after the update");
   if (!(await there(game, ".phone-top"))) problem("Updating in one tab took the game in another away");
+  const { data } = await page.send("Page.getAppManifest");
+  if (!data?.includes("Round 2")) problem("After the update Chrome still gets the manifest of the version before");
+  // What a tab does that slept through the update and finds nothing new: it must not cost this version its page.
+  const keptPage = `(async () => { for (const name of await caches.keys()) if (await (await caches.open(name)).match("/taken-over")) { const page = await (await caches.open(name)).match("/", { ignoreVary: true }); if ((await page?.text())?.includes(${JSON.stringify(name)})) return true; } return false; })()`;
+  await page.evaluate(`navigator.serviceWorker.ready.then(({ active }) => new Promise((done) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => done(true); active.postMessage({ ask: "forgetPage" }, [port2]); }))`);
+  if (await page.evaluate<boolean>(keptPage)) problem("The check for a forgotten page is no check: it is still kept");
+  await page.send("Page.reload");
+  await ready(page);
+  if (!(await page.evaluate<boolean>(keptPage))) problem("A page once forgotten is never kept again: the game no longer opens without internet");
   await shut(page);
   console.log('  a new version shows "Update" on the home page only, and opens when pressed');
 }
@@ -231,6 +259,7 @@ async function main(): Promise<void> {
 
   await shut(await installable());
   await noBrowserBar();
+  await justInstalled();
   await onAnIPhone();
   await switchOff(server);
   const game = await withNoServer();

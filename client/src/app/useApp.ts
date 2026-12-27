@@ -28,11 +28,11 @@ const alreadyHere = (): string[] => performance.getEntriesByType("resource").map
 
 /** Once the page has all it needs itself: the service worker, and what it is to keep. */
 let started: Promise<void> | null = null;
-async function keepGame(oneScreen: boolean): Promise<void> {
+async function keepGame(oneScreen: boolean, justInstalled = false): Promise<void> {
   started ??= picturesAtRest().then(() => updates.start());
   await started;
   const { saveData, type } = connection() ?? {};
-  const whole = keepsWholeGame({ oneScreen, installed: installed(), savesData: saveData === true, wifi: type === "wifi" || type === "ethernet" });
+  const whole = keepsWholeGame({ oneScreen, installed: justInstalled || installed(), savesData: saveData === true, wifi: type === "wifi" || type === "ethernet" });
   await updates.keep([...alreadyHere(), ...(whole ? everyGame() : [])]);
 }
 
@@ -40,10 +40,11 @@ async function keepGame(oneScreen: boolean): Promise<void> {
 export function useKeptGame(local: boolean): void {
   useEffect(() => {
     if (!import.meta.env.PROD || IN_APP) return;
-    const keep = () => void keepGame(local || hasSavedGame());
-    keep();
-    window.addEventListener("appinstalled", keep);
-    return () => window.removeEventListener("appinstalled", keep);
+    void keepGame(local || hasSavedGame());
+    // This page stays in the browser: only the event says that the game is on the home screen now.
+    const added = () => void keepGame(local || hasSavedGame(), true);
+    window.addEventListener("appinstalled", added);
+    return () => window.removeEventListener("appinstalled", added);
   }, [local]);
   useEffect(() => {
     if (!import.meta.env.PROD || IN_APP) return;
