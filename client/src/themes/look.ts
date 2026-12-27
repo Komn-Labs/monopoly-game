@@ -64,10 +64,14 @@ export interface Look {
   /** The middle of the board. */
   centre: string;
   /**
-   * Every picture a game shows but the pieces' `motions` (big sheets, which come later), to
-   * fetch before the first page opens (loading/pictures.ts): nothing may show without its picture.
+   * Every picture every game shows, whoever plays, to fetch before a page with a board or coins
+   * opens (loading/pictures.ts), with `piecePictures` of those on it: nothing may show without its picture.
    */
   pictures: readonly string[];
+  /** The still pictures of one piece that only a page with that piece on it shows. Its `motions` are big and come later. */
+  piecePictures: (piece: TokenName) => readonly string[];
+  /** What a game shows only later on, never in its first moments: fetched as soon as it is open. */
+  laterPictures: readonly string[];
   /** The waiting room's pictures of this theme (11.10): what the players are about to play on. */
   room: {
     /** The game's own board in 3D, over the players; see-through around it. */

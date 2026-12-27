@@ -71,7 +71,11 @@ export const CITY: Look = {
   cardArt: (tile, foot) => <CardArt tile={tile} foot={foot} />,
   taxArt: (foot) => <TaxArt foot={foot} />,
   centre,
-  pictures: [...CARD_PICTURES, boardFrame, centre, ...COINS.values(), ...FIGURES.values(), vanSheet],
+  // Every piece's coin: they are what a player picks from.
+  pictures: [boardFrame, centre, ...[...COINS].filter(([name]) => name.startsWith("coin-")).map(([, url]) => url), ...CARD_PICTURES],
+  piecePictures: (piece) => [picture(FIGURES, piece), picture(COINS, `empty-${piece}`), picture(COINS, `pop-${piece}`)],
+  // The police van comes when someone goes to jail.
+  laterPictures: [vanSheet],
   // The real board in 3D with the harbour built in its middle (Blender: docs/MODEL-CITY.md, 11.10).
   room: { board: roomBoard, picture: roomPicture, button: roomButton },
 };

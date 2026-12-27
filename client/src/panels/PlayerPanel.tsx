@@ -4,6 +4,7 @@ import type { Connections, KickView } from "../game/gamePlaying.js";
 import type { Viewer } from "../game/viewer.js";
 import { PlayerPortrait } from "../board/PlayerToken.js";
 import { BotMark } from "../game/BotMark.js";
+import { whileSeen } from "../game/whileSeen.js";
 import { formatChange, formatMoney } from "../game/format.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { balance, playerBadges } from "./playerSummary.js";
@@ -192,10 +193,7 @@ function ConnectionIcon({ name }: { name: string }) {
 /** Seconds left before the server removes the player, counting down. */
 function Countdown({ until }: { until: number }) {
   const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(timer);
-  }, []);
+  useEffect(() => whileSeen(250, () => setNow(Date.now())), []);
   const seconds = Math.max(0, Math.ceil((until - now) / 1000));
   return (
     <span className="player__countdown" role="timer" aria-live="off">

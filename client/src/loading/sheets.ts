@@ -5,14 +5,17 @@
  *
  * The characters in this game come first. Once they are here, the other
  * characters' are put in the browser's store, one file at a time, so that
- * picking one is quick; not with the data saver or on a slow connection.
+ * picking one is quick; not with the data saver or on a slow connection, and
+ * on a phone or a tablet only their still pictures (`picturesFor`).
  * Nothing new is started while the page is hidden or offline.
  */
 import { useEffect, useSyncExternalStore } from "react";
 import { PLAYER_COLORS } from "@game/shared";
 import { tokenNameFor } from "../board/PlayerToken.js";
 import { motionPictures, type Look } from "../themes/look.js";
-import { openImage, tryHard } from "./pictures.js";
+import { touchNow } from "../game/usePhoneLayout.js";
+import { connection, savesData, type Connection } from "./connection.js";
+import { openImage, picturesOf, tryHard } from "./pictures.js";
 
 /** How many of this game's pictures are fetched at once. */
 export const NEEDED_AT_ONCE = 2;
@@ -125,15 +128,9 @@ export function measuredMbps(files: readonly Timing[]): number | undefined {
   return bytes < ENOUGH_BYTES ? undefined : (bytes * 8) / 1000 / ms;
 }
 
-/** What some browsers say about the connection (Chrome; not Safari or Firefox). */
-interface Connection {
-  saveData?: boolean;
-  effectiveType?: string;
-}
-
 /** Whether a connection can spare what this game doesn't need: by what the browser says, and by how fast the pictures came. */
-export function canSpare(connection: Connection | undefined, mbps: number | undefined): boolean {
-  if (connection?.saveData || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g") return false;
+export function canSpare(line: Connection | undefined, mbps: number | undefined): boolean {
+  if (line?.saveData || line?.effectiveType === "slow-2g" || line?.effectiveType === "2g") return false;
   return mbps === undefined || mbps >= SLOW_MBPS;
 }
 
@@ -149,24 +146,32 @@ const loader = sheetLoader({
     await answer.blob();
   },
   mayStart: () => !document.hidden && navigator.onLine !== false,
-  maySpare: () => canSpare((navigator as { connection?: Connection }).connection, measuredMbps(performance.getEntriesByType("resource") as PerformanceResourceTiming[])),
+  maySpare: () => canSpare(connection(), measuredMbps(performance.getEntriesByType("resource") as PerformanceResourceTiming[])),
 });
 
-/** The pictures of a game with these colours in this theme: what it needs, and the other characters' sheets. */
-export function picturesFor(look: Look, colors: readonly string[]): { needed: string[]; spare: string[] } {
+/**
+ * The pictures of a game with these colours in this theme: what it needs, and what would be good to have, the other pieces.
+ * A phone or a tablet, often on mobile data, gets only the others' still pictures: their sheets are 6 MB, and one that is
+ * picked fetches its own (13.7). With the data saver no piece walks: each stands as its still picture.
+ */
+export function picturesFor(look: Look, colors: readonly string[], { touch, saving }: { touch: boolean; saving: boolean }): { needed: string[]; spare: string[] } {
+  const every = PLAYER_COLORS.map((color) => color.value);
   const sheets = (list: readonly string[]) =>
     list.flatMap((color) => {
       const motions = look.motions(tokenNameFor(color));
       return motions ? motionPictures(motions) : [];
     });
-  // The theme's own pictures are here already, unless the host picked another than the first page fetched.
-  return { needed: [...look.pictures, ...sheets(colors)], spare: sheets(PLAYER_COLORS.map((color) => color.value)) };
+  // The first ones are here already, unless a piece was picked, or the host picked another theme, since the page opened.
+  return {
+    needed: [...picturesOf(look, colors), ...look.laterPictures, ...(saving ? [] : sheets(colors))],
+    spare: [...every.flatMap((color) => look.piecePictures(tokenNameFor(color))), ...(touch ? [] : sheets(every))],
+  };
 }
 
 /** Fetches the pictures of the characters on this page, then the others'. */
 export function useSheets(look: Look, colors: readonly string[]): void {
   const key = colors.join();
-  useEffect(() => loader.want(picturesFor(look, key ? key.split(",") : [])), [look, key]);
+  useEffect(() => loader.want(picturesFor(look, key ? key.split(",") : [], { touch: touchNow(), saving: savesData() })), [look, key]);
   useEffect(() => {
     document.addEventListener("visibilitychange", loader.wake);
     window.addEventListener("online", loader.wake);

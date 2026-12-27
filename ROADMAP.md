@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 26 December 2026.* **95 of 126 steps done.**
+*Updated 26 December 2026.* **96 of 126 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -280,13 +280,13 @@ How we get from today's board demo to a finished online multiplayer game.
   **12.9** built, waiting for the
   owner's playtest of a public room that fills with bots (checks: bot games in
   `check:full`, a whole online game with bots, `check:online` with a phone).
-- 📱 **Phase 13, Mobile**: planned 22 December 2026, 6 of 11. **The main
+- 📱 **Phase 13, Mobile**: planned 22 December 2026, 7 of 11. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
   the home screen like an app and sends notifications
   ([docs/MOBILE.md](docs/MOBILE.md)). It builds on 8.4's phone game screen.
   The Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
-  **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.3** (the other pages on a phone), **13.4** (coming back after switching apps), **13.5** (gestures and board zoom) and **13.6** (tablets) are built. **Next: 13.7 (lighter on data and battery).** The owner's 11.8 will rebuild the results page: it must keep working on a phone, which the phone browser check looks at.
+  **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.3** (the other pages on a phone), **13.4** (coming back after switching apps), **13.5** (gestures and board zoom), **13.6** (tablets) and **13.7** (lighter on data and battery) are built. **Next: 13.8.** The owner's 11.8 will rebuild the results page: it must keep working on a phone, which the phone browser check looks at.
 - 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
   private page at `/admin` (secret key) shows the games being played now,
   visitors per day, their countries and game stats, kept in Cloudflare's own
@@ -369,7 +369,7 @@ with Play again, Change players and Look at the board.
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 | 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
 | 12 | Computer players (bots) | L | 8 / 9 | Bots fill rooms and play like people |
-| 13 | Mobile | L | 6 / 11 | Every page on a phone, then an app to install |
+| 13 | Mobile | L | 7 / 11 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
 
 Phase 11 comes before 8.5 and 10.3: they work on the pages it rebuilds.
@@ -2665,7 +2665,7 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     an upright tablet. `scripts/check-tablet.ts` opens the windows of a game at both sizes, taps with real touches, and
     plays two tablets online at 13 sizes, in the live chat and not, with the keyboard up. The results and setup pages'
     own buttons are 13.3's. Model city is the only theme now.
-- [ ] **13.7 Lighter on data and battery** · M (#177)
+- [x] **13.7 Lighter on data and battery** · M (#177)
   - Build: measure on a mid-range phone, then smaller pictures, only the
     theme in use, later loading of rarely used parts, nothing running while
     the page is hidden, fewer effects with the data saver.
@@ -2673,6 +2673,11 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     with a size budget, run by `check:pr` and CI.
   - Achieve: the numbers improve; the size check fails when a large picture
     is added on purpose. It replaces 8.6 Speed.
+  - Done (26 December 2026): the numbers are in docs/MOBILE.md, 13.7. The home page opens without waiting for the game's
+    pictures; a game waits only for its own pieces'; a phone never fetches the walk of a piece nobody picked, and gets the
+    middle of the night street instead of all of it; with the data saver no piece walks, the street stands still and no
+    paper falls; countdowns rest while the page is hidden. `npm run check:size` keeps it so. The code stays in one
+    piece: splitting it saves 26 KB and would break "Play on one screen" for who loses the internet before the rest has come.
 
 **Part B: the installable app**
 
