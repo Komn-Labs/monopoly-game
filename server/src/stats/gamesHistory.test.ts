@@ -20,7 +20,7 @@ function game(started: string, more: Record<string, Value> = {}): void {
     id: `g${++made}`, started_at, waited: 60, public: 1, players: 2, bots: 0, countries: '["DE","LK"]', characters: '["Blue","Red"]',
     settings: JSON.stringify({ auctions: true, doubleRentOnFullSet: true, collectRentInJail: true, holidayPot: false }), version: "v1",
     ended_at: started_at + minutes * MINUTE, ending: "winner", winner_bot: 0, winner_seat: 0, winner_set: "orange",
-    written: 1, voice: 0, live: 0, back: 0, rounds: 20, turns: 40, houses: 10, auctions: 4, jail: 2, offers: 6, trades: 3, first_set: 9, first_out: 20, removals: "[]", ...more,
+    written: 1, voice: 0, live: 0, back: 0, rounds: 20, turns: 40, houses: 10, auctions: 7, jail: 2, offers: 6, trades: 3, first_set: 9, first_out: 20, removals: "[]", ...more,
   };
   const columns = Object.keys(row);
   database.sqlite.prepare(`INSERT INTO games (${columns.join()}) VALUES (${columns.map(() => "?").join()})`).run(...Object.values(row));
@@ -62,7 +62,7 @@ describe("games", () => {
       tables: { 1: 1, 2: 3 },
       hours: { "1/10": 1, "1/11": 1, "0/21": 1, "1/17": 1 },
       characters: { Blue: 3, Red: 4, Teal: 1 },
-      average: { houses: 15, auctions: 4, jail: 2, trades: 3 },
+      average: { houses: 15, auctions: 7, jail: 2, trades: 3 },
       talk: { written: 2, voice: 0, live: 1 },
       lengths: [0, 1, 1, 0, 0],
       removals: { left: 1, disconnected: 1 }, removalRounds: [2, 0, 0, 0],
