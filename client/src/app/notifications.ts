@@ -9,6 +9,9 @@ import type { PushAddress } from "@game/shared";
 /** `none`: not here (the server or the browser can't); `install`: an iPhone does it only for the game on its home screen; `blocked`: the player said no in the browser itself. */
 export type NotifyState = "none" | "install" | "off" | "on" | "blocked";
 
+/** Why the last press came to nothing: Brave keeps push messages turned off in its own settings (it looks like Chrome otherwise), or anything else. */
+export type NotifyProblem = "brave" | "failed";
+
 /** The server, as this needs it. */
 export interface NotifyServer {
   key(): Promise<string | null>;
@@ -23,6 +26,7 @@ export interface NotifyBrowser {
   ask(): Promise<NotificationPermission>;
   /** The service worker, once it runs; null if it never does. */
   worker(): Promise<Pick<ServiceWorkerRegistration, "pushManager" | "getNotifications"> | null>;
+  isBrave(): Promise<boolean>;
 }
 
 const WANTED_KEY = "boardGame.notifications";
@@ -30,10 +34,12 @@ const WANTED_KEY = "boardGame.notifications";
 const toBase64 = (bytes: ArrayBuffer | null): string => btoa(String.fromCharCode(...new Uint8Array(bytes ?? new ArrayBuffer(0)))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 const fromBase64 = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (char) => char.charCodeAt(0));
 
+class NoPushService extends Error {}
+
 export class Notifications {
   private key: string | null = null;
   private working = false;
-  private failed = false;
+  private failed: NotifyProblem | null = null;
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -52,9 +58,9 @@ export class Notifications {
     return this.wanted() && this.browser.permission() === "granted" ? "on" : "off";
   };
 
-  /** A press is being worked on; and whether the last one came to nothing. */
+  /** A press is being worked on; and why the last one came to nothing. */
   busy = (): boolean => this.working;
-  problem = (): boolean => this.failed;
+  problem = (): NotifyProblem | null => this.failed;
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -99,7 +105,7 @@ export class Notifications {
   async turnOn(): Promise<void> {
     if (!this.browser || this.working) return;
     this.working = true;
-    this.failed = false;
+    this.failed = null;
     this.tell();
     try {
       // Nothing may come before it, or Safari no longer sees the press.
@@ -109,7 +115,7 @@ export class Notifications {
       }
     } catch (problem) {
       console.warn("Notifications couldn't be turned on:", problem);
-      this.failed = true;
+      this.failed = problem instanceof NoPushService && (await this.browser.isBrave().catch(() => false)) ? "brave" : "failed";
     } finally {
       this.working = false;
       this.tell();
@@ -119,7 +125,7 @@ export class Notifications {
   async turnOff(): Promise<void> {
     const cleared = this.clear();
     this.want(false);
-    this.failed = false;
+    this.failed = null;
     this.server.stop();
     this.tell();
     const subscription = await (await this.browser?.worker())?.pushManager.getSubscription();
@@ -143,7 +149,9 @@ export class Notifications {
       await subscription.unsubscribe();
       subscription = null;
     }
-    subscription ??= await pushes.subscribe({ userVisibleOnly: true, applicationServerKey: fromBase64(this.key!) });
+    subscription ??= await pushes.subscribe({ userVisibleOnly: true, applicationServerKey: fromBase64(this.key!) }).catch((problem) => {
+      throw new NoPushService("the browser got no address from its push service", { cause: problem });
+    });
     const address = { endpoint: subscription.endpoint, p256dh: toBase64(subscription.getKey("p256dh")), auth: toBase64(subscription.getKey("auth")) };
     if (!(await this.server.callAt(address))) throw new Error("the server refused this browser's address");
   }

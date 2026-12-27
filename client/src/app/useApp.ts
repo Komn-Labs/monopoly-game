@@ -104,6 +104,7 @@ export const notifications = new Notifications(
         permission: () => Notification.permission,
         ask: () => Notification.requestPermission(),
         worker: () => Promise.race([navigator.serviceWorker.ready, new Promise<null>((done) => setTimeout(() => done(null), LONGEST_START_MS))]),
+        isBrave: async () => (await (navigator as { brave?: { isBrave?(): Promise<boolean> } }).brave?.isBrave?.()) === true,
       }
     : null,
   typeof window === "undefined" ? null : localStore(),

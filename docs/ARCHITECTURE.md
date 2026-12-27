@@ -700,6 +700,8 @@ offers them a trade, 20 seconds are left on their turn clock. By Web Push, so al
 - **The page:** `client/src/app/notifications.ts` asks the browser's own question only at the press of our button (the bell in the
   waiting room, the game's menu, or under "While you were away"), and gives the address again at every seat. An iPhone does it
   only for the game on its home screen: there the button shows how to put it there (13.8). `Notify.tsx` is what players see.
+  Brave has push turned off as it comes, and refuses at once with the same error as any other failure: there the page names Brave's
+  own setting (tried in Brave 156: refused as it comes, an address in 5 s with the setting on).
 - **The phone:** the service worker shows the notice and answers the tap (`client/src/app/notices.ts`): the room's page comes to the
   front, or opens anew and offers the seat ("Go back to your game"). One notice of a room takes the place of the one before, an
   offer stands beside it, and all go when the player is back.

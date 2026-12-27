@@ -7,10 +7,11 @@ const KEY = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcx";
 const bytes = (text: string) => Uint8Array.from(Buffer.from(text, "base64url")).buffer;
 
 /** A browser with a push service that knows its own addresses, and a server that keeps the last one. */
-function world({ permission = "default" as NotificationPermission, answer = "granted" as NotificationPermission, key = KEY as string | null, takes = true, stored = {} as Record<string, string>, worker = true } = {}) {
+function world({ permission = "default" as NotificationPermission, answer = "granted" as NotificationPermission, key = KEY as string | null, takes = true, stored = {} as Record<string, string>, worker = true, pushService = true, brave = false } = {}) {
   let made = 0;
   let subscription: any = null;
   const subscribe = vi.fn(async ({ applicationServerKey }: { applicationServerKey: Uint8Array }) => {
+    if (!state.pushService) throw new DOMException("Registration failed - push service error", "AbortError");
     const endpoint = `https://fcm.googleapis.com/fcm/send/${++made}`;
     subscription = {
       endpoint,
@@ -24,11 +25,12 @@ function world({ permission = "default" as NotificationPermission, answer = "gra
     return subscription;
   });
   const shown = [{ close: vi.fn() }, { close: vi.fn() }];
-  const state = { permission, key, takes };
+  const state = { permission, key, takes, pushService };
   const browser: NotifyBrowser = {
     permission: () => state.permission,
     ask: vi.fn(async () => (state.permission = answer)),
     worker: async () => (worker ? ({ pushManager: { getSubscription: async () => subscription, subscribe }, getNotifications: async () => shown } as any) : null),
+    isBrave: async () => brave,
   };
   const server = { key: vi.fn(async () => state.key), callAt: vi.fn(async () => state.takes), stop: vi.fn() };
   const store = { getItem: (name: string) => stored[name] ?? null, setItem: (name: string, value: string) => void (stored[name] = value) };
@@ -65,7 +67,7 @@ describe("notifications", () => {
     await pressed;
     expect(subscribe).toHaveBeenCalledOnce();
     expect(server.callAt).toHaveBeenCalledExactlyOnceWith({ endpoint: "https://fcm.googleapis.com/fcm/send/1", p256dh: KEY, auth: "BTBZMqHH6r4Tts7J_aSIgg" });
-    expect([notifications.state(), notifications.busy(), notifications.problem()]).toEqual(["on", false, false]);
+    expect([notifications.state(), notifications.busy(), notifications.problem()]).toEqual(["on", false, null]);
   });
 
   it("give the address again at every seat, also in a page opened later, and make no second one", async () => {
@@ -93,7 +95,7 @@ describe("notifications", () => {
     const { notifications, server } = world({ answer: "denied" });
     await notifications.seated();
     await notifications.turnOn();
-    expect([notifications.state(), notifications.problem()]).toEqual(["blocked", false]);
+    expect([notifications.state(), notifications.problem()]).toEqual(["blocked", null]);
     expect(server.callAt).not.toHaveBeenCalled();
     // A question that is only closed can be asked again.
     const closed = world({ answer: "default" });
@@ -104,17 +106,30 @@ describe("notifications", () => {
 
   it("say that it failed when the server or the browser refuses, and can be tried again", async () => {
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
-    for (const wrong of [{ takes: false }, { worker: false }]) {
+    for (const wrong of [{ takes: false }, { worker: false }, { pushService: false }, { takes: false, brave: true }]) {
       const { notifications, state } = world(wrong);
       await notifications.seated();
       await notifications.turnOn();
-      expect([notifications.state(), notifications.problem(), notifications.busy()]).toEqual(["off", true, false]);
-      state.takes = true;
-      if (wrong.worker === undefined) {
+      expect([notifications.state(), notifications.problem(), notifications.busy()]).toEqual(["off", "failed", false]);
+      state.takes = state.pushService = true;
+      if (!("worker" in wrong)) {
         await notifications.turnOn();
-        expect([notifications.state(), notifications.problem()]).toEqual(["on", false]);
+        expect([notifications.state(), notifications.problem()]).toEqual(["on", null]);
       }
     }
+    warned.mockRestore();
+  });
+
+  it("know why in Brave, which keeps its push service turned off, and work once the player turned it on there", async () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { notifications, state, server } = world({ pushService: false, brave: true });
+    await notifications.seated();
+    await notifications.turnOn();
+    expect([notifications.state(), notifications.problem()]).toEqual(["off", "brave"]);
+    expect(server.callAt).not.toHaveBeenCalled();
+    state.pushService = true;
+    await notifications.turnOn();
+    expect([notifications.state(), notifications.problem()]).toEqual(["on", null]);
     warned.mockRestore();
   });
 
@@ -156,7 +171,7 @@ describe("notifications", () => {
 });
 
 describe("what the player sees of it", () => {
-  const view = (given: Partial<NotifyView> = {}): NotifyView => ({ state: "off", busy: false, problem: false, onTurnOn: () => {}, onTurnOff: () => {}, ...given });
+  const view = (given: Partial<NotifyView> = {}): NotifyView => ({ state: "off", busy: false, problem: null, onTurnOn: () => {}, onTurnOff: () => {}, ...given });
   const about = (given: Partial<NotifyView>) => renderToStaticMarkup(<NotifyAbout {...view(given)} onInstall={() => {}} />);
 
   it("is nothing where it can't work", () => {
@@ -177,7 +192,12 @@ describe("what the player sees of it", () => {
     expect(buttons(about({ state: "install" }))).toEqual(["Show me how"]);
     expect(buttons(about({ state: "blocked" }))).toEqual([]);
     expect(about({ state: "blocked" })).toContain("Your browser blocks notifications");
-    expect(about({ problem: true })).toContain("couldn’t turn them on");
+    expect(about({ problem: "failed" })).toContain("couldn’t turn them on");
+    // Trying again never helps there: the sheet, the menu and the hint name the setting.
+    const brave = view({ problem: "brave" });
+    for (const html of [about(brave), renderToStaticMarkup(<NotifySwitchView {...brave} className="" />), renderToStaticMarkup(<NotifyHintView {...brave} />)]) {
+      expect(html).toContain("Use Google services for push messaging");
+    }
   });
 
   it("is a switch in the game's menu, and offered after missing something only while it is off", () => {

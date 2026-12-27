@@ -1,17 +1,18 @@
 import { useState, useSyncExternalStore } from "react";
 import { Sheet } from "../panels/PhoneParts.js";
 import { InstallSheet } from "./InstallButton.js";
-import type { NotifyState } from "./notifications.js";
+import type { NotifyProblem, NotifyState } from "./notifications.js";
 import { notifications } from "./useApp.js";
 
 const none = (): NotifyState => "none";
 const no = (): boolean => false;
+const fine = (): null => null;
 
 /** What the player sees of it, and the two presses. */
 export interface NotifyView {
   state: NotifyState;
   busy: boolean;
-  problem: boolean;
+  problem: NotifyProblem | null;
   onTurnOn: () => void;
   onTurnOff: () => void;
 }
@@ -21,7 +22,7 @@ export function useNotify(): NotifyView {
   return {
     state: useSyncExternalStore(subscribe, notifications.state, none),
     busy: useSyncExternalStore(subscribe, notifications.busy, no),
-    problem: useSyncExternalStore(subscribe, notifications.problem, no),
+    problem: useSyncExternalStore(subscribe, notifications.problem, fine),
     onTurnOn: () => void notifications.turnOn(),
     onTurnOff: () => void notifications.turnOff(),
   };
@@ -75,7 +76,7 @@ export function NotifyAbout({ state, busy, problem, onTurnOn, onTurnOff, onInsta
         {state === "on" && "Notifications are on."}
         {state === "blocked" && BLOCKED}
         {state === "install" && "On an iPhone or iPad this works once the game is on your home screen."}
-        {problem && state === "off" && FAILED}
+        {problem && state === "off" && FAILED[problem]}
       </p>
       {state === "off" && (
         <button type="button" className="notify-about__go" disabled={busy} onClick={onTurnOn}>
@@ -97,7 +98,10 @@ export function NotifyAbout({ state, busy, problem, onTurnOn, onTurnOff, onInsta
 }
 
 const BLOCKED = "Your browser blocks notifications from this site. Allow them in its settings for this site, then come back.";
-const FAILED = "This browser couldn’t turn them on. Please try again later.";
+const FAILED: Record<NotifyProblem, string> = {
+  brave: "Brave keeps these turned off. In its privacy settings, turn on “Use Google services for push messaging”, start Brave again, then try here.",
+  failed: "This browser couldn’t turn them on. Please try again later.",
+};
 
 /** In the game's menu: on or off in one press, or why it can't be. */
 export function NotifySwitch({ className }: { className: string }) {
@@ -121,7 +125,7 @@ export function NotifySwitchView({ state, busy, problem, onTurnOn, onTurnOff, cl
       {why && state === "install" && <InstallSheet onClose={() => setWhy(false)} />}
       {problem && state === "off" && (
         <p className="notify-why" role="alert">
-          {FAILED}
+          {FAILED[problem]}
         </p>
       )}
     </>
@@ -142,7 +146,7 @@ export function NotifyHintView({ state, busy, problem, onTurnOn }: NotifyView) {
       {state === "on" ? (
         "The game calls you back next time."
       ) : problem ? (
-        FAILED
+        FAILED[problem]
       ) : (
         <button
           type="button"
