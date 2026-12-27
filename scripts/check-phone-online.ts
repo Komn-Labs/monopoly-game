@@ -7,7 +7,7 @@
  *   - with the keyboard up (the page is made shorter, as Chrome does) the name box and Join the
  *     room are both still on the screen;
  *   - the invite button opens the phone's share sheet, with the room's link;
- *   - once playing, both screens fit without scrolling and show the same money.
+ *   - once playing, both screens fit without scrolling and show the same money, upright and turned sideways.
  */
 import { PLAY_STEP, sleep, waitFor, Devtools } from "./browserTools.js";
 import { SIZES, SIZE_NAMES, auditSizes as auditPhone, resize, type SizeName } from "./phoneTools.js";
@@ -227,7 +227,14 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     const moves = async (page: Devtools) => page.evaluate<number>(`JSON.parse(sessionStorage.getItem("boardgame.online") ?? "null")?.game?.moves.length ?? 0`);
     const end = Date.now() + ctx.playMs;
     let lastLook = 0;
+    let turned = 0;
     while (Date.now() < end) {
+      // Halfway both turn their phones: the game goes on sideways (13.10).
+      if (!turned && Date.now() > end - ctx.playMs / 2) {
+        turned = await moves(host);
+        for (const page of [host, guest]) await resize(page, "phone sideways");
+        await sleep(500);
+      }
       for (const [name, page] of [["host", host], ["guest", guest]] as const) {
         await page.evaluate(PLAY_STEP);
         if (await page.evaluate<boolean>(SCROLLS)) problem(`The ${name}'s phone scrolls while playing online`);
@@ -244,6 +251,9 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
       await sleep(250);
     }
     const [hostMoves, guestMoves] = [await moves(host), await moves(guest)];
+    if (hostMoves <= turned) problem("Playing online, nothing more happened once the phones were turned sideways");
+    await resize(host, "phone");
+    await resize(guest, "small phone");
     if (hostMoves < 6) problem(`Playing online on phones, only ${hostMoves} moves in ${Math.round(ctx.playMs / 1000)} s: the game is too slow or stuck`);
     if (Math.abs(hostMoves - guestMoves) > 1) problem(`The phones have ${hostMoves} and ${guestMoves} moves`);
     log(`  online on phones: played ${hostMoves} moves; both screens agree`);

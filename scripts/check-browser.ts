@@ -22,8 +22,9 @@
  *   --seed <text>   the game's seed (default "browser-check")
  *   --players <n>   players, 2 to 6 (default 3)
  *   --theme <id>    the theme to play in (default: the first, Model city)
- *   --phone         play on a phone held upright (390 × 844, a touch screen): the
- *                   phone layout, always in Model city, with tap to roll and sheets (8.4)
+ *   --phone         play on a phone (a touch screen): the phone layout, always in Model city, with tap to roll and
+ *                   sheets (8.4). The game goes on at four sizes, each a quarter of the time (13.10): a phone, a small
+ *                   one, a phone turned sideways, a big one
  *   --tablet        play on a tablet, upright (768 × 1024) and from halfway sideways (1180 × 820): the computer layout made
  *                   for a finger; then every window, taps, and two tablets online (13.6: check-tablet.ts)
  *   --people <n>    with --bots: how many seats are people (default 1; with more, they share the screen)
@@ -44,6 +45,7 @@ import { TABLET_LAYOUT, tablets } from "./check-tablet.js";
 import { phoneGestures } from "./check-phone-gestures.js";
 import { phonePages } from "./check-phone-pages.js";
 import { phoneWindows } from "./check-phone-windows.js";
+import { SIZES, type SizeName } from "./phoneTools.js";
 import { Devtools, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stopAll, waitFor } from "./browserTools.js";
 
 const { values: options } = parseArgs({
@@ -77,6 +79,8 @@ const scratch = mkdtempSync(join(tmpdir(), "browser-check-"));
 const PAGE_PORT = 5175;
 const DEBUG_PORT = 9333;
 const SAVE_KEY = "boardGame.localGame";
+/** The sizes a phone's game is played at, one after the other: the player turns it, and nothing is lost (docs/MOBILE.md, section 4). */
+const PLAYED_AT: readonly SizeName[] = ["phone", "small phone", "phone sideways", "big phone"];
 
 const problems: string[] = [];
 const problem = (message: string): void => {
@@ -271,16 +275,32 @@ async function main(): Promise<void> {
 
   const started = Date.now();
   let lastChange = Date.now();
-  let lastSnapshot = "";
   let lastCheck = 0;
   let reloaded = false;
   let stuckOwing = 0;
   /** After a reload on a bot's turn: the game must move on within 30 s. */
   let watchBots: { snapshot: string; since: number } | null = null;
   let state = (await savedGame(page))!;
+  let lastSnapshot = JSON.stringify(state);
   const doing = new Map<string, number>();
+  /** On a phone: the size it is played at now, and how often the game changed at each. */
+  let size = PLAYED_AT[0]!;
+  const sizeAt = (index: number): number => (index * seconds * 1000) / PLAYED_AT.length;
+  const changes = new Map<SizeName, number>();
 
-  while (Date.now() - started < seconds * 1000) {
+  // A phone stays at a size until the game has gone on there, however slow the computer; one that doesn't is found stuck below.
+  while (Date.now() - started < seconds * 1000 || (options.phone && changes.size < PLAYED_AT.length)) {
+    const next = PLAYED_AT.indexOf(size) + 1;
+    if (options.phone && next < PLAYED_AT.length && changes.has(size) && Date.now() - started >= sizeAt(next)) {
+      const before = (await savedGame(page))!;
+      size = PLAYED_AT[next]!;
+      await page.send("Emulation.setDeviceMetricsOverride", { ...SIZES[size], deviceScaleFactor: 2, mobile: true });
+      await sleep(500);
+      const after = (await savedGame(page))!;
+      if (after.turn.number < before.turn.number) problem(`Turned to a ${size}, the game went back`);
+      // What happens from here on counts for the new size.
+      lastSnapshot = JSON.stringify(after);
+    }
     const did = await page.evaluate<string>(PLAY_STEP);
     const kind = did.split(":")[0]!;
     doing.set(kind, (doing.get(kind) ?? 0) + 1);
@@ -301,6 +321,7 @@ async function main(): Promise<void> {
         if (snapshot !== lastSnapshot) {
           lastSnapshot = snapshot;
           lastChange = Date.now();
+          changes.set(size, (changes.get(size) ?? 0) + 1);
         }
         if (saved.status === "finished") break;
         if (watchBots) {
@@ -329,19 +350,19 @@ async function main(): Promise<void> {
       }
       // On a phone everything is on one screen: the page never scrolls (a sheet's inside may), and nothing is cut off.
       if (options.phone) {
-        const size = await page.evaluate<{ high: number; wide: number; h: number; w: number; off: string[] }>(`({
+        const seen = await page.evaluate<{ high: number; wide: number; h: number; w: number; off: string[] }>(`({
           high: document.documentElement.scrollHeight, wide: document.documentElement.scrollWidth, h: innerHeight, w: innerWidth,
           off: [".phone-top", ".phone-players", ".board", ".phone-bar"].filter((part) => {
             const box = document.querySelector(part)?.getBoundingClientRect();
             return !box || box.top < -1 || box.left < -1 || box.bottom > innerHeight + 1 || box.right > innerWidth + 1;
           }),
         })`);
-        if (size.high > size.h + 1 || size.wide > size.w + 1) problem(`On the phone the page scrolls: it is ${size.wide} × ${size.high} on a ${size.w} × ${size.h} screen (turn ${state.turn.number})`);
-        if (size.off.length > 0) problem(`On the phone ${size.off.join(", ")} ${size.off.length === 1 ? "is" : "are"} not wholly on the screen (turn ${state.turn.number})`);
+        if (seen.high > seen.h + 1 || seen.wide > seen.w + 1) problem(`On the ${size} the page scrolls: it is ${seen.wide} × ${seen.high} on a ${seen.w} × ${seen.h} screen (turn ${state.turn.number})`);
+        if (seen.off.length > 0) problem(`On the ${size} ${seen.off.join(", ")} ${seen.off.length === 1 ? "is" : "are"} not wholly on the screen (turn ${state.turn.number})`);
       }
       if (options.tablet) for (const wrong of await page.evaluate<string[]>(TABLET_LAYOUT)) problem(`On the tablet ${reloaded ? "sideways" : "upright"}, ${wrong} (turn ${state.turn.number})`);
       if (Date.now() - lastChange > 40000) {
-        problem(`The game is stuck: nothing changed for 40 s (turn ${state.turn.number}, ${state.turn.stage.type}; last action "${did}")`);
+        problem(`The game is stuck: nothing changed for 40 s${options.phone ? ` on the ${size}` : ""} (turn ${state.turn.number}, ${state.turn.stage.type}; last action "${did}")`);
         await page.screenshot("stuck");
         break;
       }
@@ -377,6 +398,9 @@ async function main(): Promise<void> {
   const final = (await savedGame(page)) ?? state;
   await page.screenshot("end");
   log(`  played ${final.turn.number} turns; ${[...doing].map(([k, n]) => `${k} ${n}`).join(", ")}`);
+  if (options.phone) {
+    log(`  the game went on at every size: ${PLAYED_AT.map((name) => `${name} ${changes.get(name) ?? 0}`).join(", ")}`);
+  }
   if (options.bots && final.status === "playing" && !final.players.some((p) => p.bot && (p.position !== 0 || p.cash !== final.settings.startingCash))) {
     problem("The bots never played: none of them moved or spent anything");
   }

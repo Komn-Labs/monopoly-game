@@ -132,7 +132,7 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
 
 One command runs everything a pull request must pass and prints a table of
 what passed: project rules, typecheck, tests, build, the game check, 100 full
-games to a winner, the bot tournament, and the browser check on a computer, a tablet and a phone, with and without bots, and the online check (about 11 minutes; `--quick` is about
+games to a winner, the bot tournament, and the browser check on a computer, a tablet and a phone, with and without bots, and the online check (about 20 minutes; `--quick` is about
 1 and is for working, not for merging). CI runs the same checks as separate
 jobs ("Typecheck, test and build", "Project rules", "Full games to a winner",
 "Browser check", "Online check"); all of them must pass before a PR is merged (GitHub enforces
@@ -158,8 +158,8 @@ It fails on any console error or script error, a game that stops moving, a
 saved game that breaks the engine's state rules (the same `checkState` as the
 game checker), money on a player's card that differs from the engine's, and a
 reload that doesn't bring back the same game. `--theme city` plays in the Model
-city theme; `--tablet` plays on a tablet, upright then sideways, opens a game's windows and plays two tablets online at 13 sizes, in the live chat too (`scripts/check-tablet.ts`); `--phone` plays on a phone and also fails if the page scrolls or a
-part of the screen is cut off, then plays online on two phones (one makes a room, the other
+city theme; `--tablet` plays on a tablet, upright then sideways, opens a game's windows and plays two tablets online at 13 sizes, in the live chat too (`scripts/check-tablet.ts`); `--phone` plays on a phone, at four sizes one after the other, and also fails if the page scrolls or a
+part of the screen is cut off at any of them, then plays online on two phones (one makes a room, the other
 joins by the invite link; taps of 44 px, the keyboard, the share sheet: `scripts/check-phone-online.ts`); looks at the pages outside a game (messages, a crash and the policy too; not "a new version is out") and goes from the home page to the results (`scripts/check-phone-pages.ts`); opens every window from a game made for it and uses it (44 px taps, a trade, owing money, Back: `scripts/check-phone-windows.ts`); leaves one of the phones away for 20 s three ways (hidden, connection dead, frozen) and checks it comes back caught up and told (`scripts/check-phone-online.ts`); pinches, drags, double-taps and long-presses the board with real touch events (`scripts/check-phone-gestures.ts`); `--bots` plays one person against bots and also fails if a
 bot's turn shows buttons, a bot has no robot mark, or the bots don't carry on after a reload
 (combine it with `--phone`). It uses `CHROME_PATH`, any Chrome
