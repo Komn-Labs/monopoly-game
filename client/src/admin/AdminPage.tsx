@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { GAME_NAME } from "../name.js";
 import { followLink } from "../route.js";
+import { LOOK_KEY } from "./AdminGuard.js";
 import { Tips } from "./Charts.js";
 import { CountriesPage } from "./CountriesPage.js";
 import { Icon } from "./Icon.js";
@@ -56,7 +57,6 @@ function useTitle() {
   }, []);
 }
 
-const LOOK_KEY = "boardGame.adminLook";
 interface LookChoice {
   dark: boolean;
   change: () => void;
