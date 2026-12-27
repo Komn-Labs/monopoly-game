@@ -287,11 +287,11 @@ How we get from today's board demo to a finished online multiplayer game.
   ([docs/MOBILE.md](docs/MOBILE.md)). It builds on 8.4's phone game screen.
   The Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
   **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.3** (the other pages on a phone), **13.4** (coming back after switching apps), **13.5** (gestures and board zoom) and **13.6** (tablets) are built. **Next: 13.7 (lighter on data and battery).** The owner's 11.8 will rebuild the results page: it must keep working on a phone, which the phone browser check looks at.
-- 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, the plan
-  rewritten for Cloudflare on 27 December, 0 of 8. A private page at `/admin`
-  (secret key) shows the games being played now, visitors per day, their
-  countries and game stats, kept in Cloudflare's own free database (D1). Its data
-  holds a visitor's country, never the internet address
+- 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
+  private page at `/admin` (secret key) shows the games being played now,
+  visitors per day, their countries and game stats, kept in Cloudflare's own
+  free database (D1; the plan was rewritten for Cloudflare on 27 December). Its
+  data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **Next: 14.1 (admin login and live games).**
 
 **What you see in the browser today:** a setup screen where you choose 2–6
