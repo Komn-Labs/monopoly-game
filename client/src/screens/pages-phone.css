@@ -261,6 +261,17 @@
   }
 }
 
+/* What the browser's own bars leave of a small phone: only the wait and the game, as sideways. */
+@media (max-width: 479px) and (max-height: 600px) {
+  .loading-page :is(.loading-page__title, .lap__note) {
+    display: none;
+  }
+
+  .loading-page .lap__board {
+    --lap-tile: 2.35rem;
+  }
+}
+
 /* ---------- Sideways ---------- */
 
 @media (min-width: 480px) and (max-width: 1000px) and (max-height: 540px) {
@@ -329,7 +340,7 @@
 
 /* A small phone sideways: only the wait and the game. */
 @media (min-width: 480px) and (max-width: 1000px) and (max-height: 380px) {
-  .loading-page :is(.loading-page__title, .loading__steps),
+  .loading-page :is(.loading-page__title, .loading__steps, .lap__note),
   .loading-page .loading > .loading__tip {
     display: none;
   }

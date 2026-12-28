@@ -28,7 +28,7 @@ const listen = (media: string) => (changed: () => void): (() => void) => {
 };
 
 /** A box whose keyboard is on the screen: not a checkbox or a button. */
-const typing = (): boolean => {
+export const typing = (): boolean => {
   const at = document.activeElement;
   return at instanceof HTMLTextAreaElement || (at instanceof HTMLInputElement && !["checkbox", "radio", "range", "button", "submit"].includes(at.type));
 };

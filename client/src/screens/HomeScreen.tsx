@@ -15,7 +15,7 @@ import { useBackToClose } from "../game/useBackToClose.js";
 import { useNickname } from "../game/useNickname.js";
 import { useRoomList, type RoomList as RoomListState } from "../game/useRoomList.js";
 import type { OnlineLobby } from "../game/useOnlineGame.js";
-import { LOCAL, followLink } from "../route.js";
+import { LOCAL, followLink, readRoomCode } from "../route.js";
 
 /** What is open under the title. */
 export type HomePart = "play" | "create" | "code" | "rooms" | "how";
@@ -75,12 +75,6 @@ export function HomeView({ lobby, list, opened = "play" }: { lobby: OnlineLobby;
 
   const back = () => setPart("play");
   useBackToClose(back, part !== "play");
-  useEffect(() => {
-    if (part === "play") return;
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && back();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [part]);
 
   // The keyboard goes along: into what opens, and back to the button that opened it.
   const before = useRef(part);
@@ -176,12 +170,13 @@ export function HomeView({ lobby, list, opened = "play" }: { lobby: OnlineLobby;
               className="home__code"
               data-first
               value={code}
-              maxLength={8}
               autoComplete="off"
               autoCapitalize="characters"
+              autoCorrect="off"
               spellCheck={false}
+              enterKeyHint="go"
               placeholder="Room code"
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e) => setCode(readRoomCode(e.target.value))}
             />
           </label>
           <div className="home__go">

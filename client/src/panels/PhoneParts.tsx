@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { GameState, PlayerId } from "@game/shared";
 import { PlayerPortrait } from "../board/PlayerToken.js";
 import { BotMark } from "../game/BotMark.js";
 import { formatMoney } from "../game/format.js";
+import type { KickView } from "../game/gamePlaying.js";
 import type { LogEntry } from "../game/log.js";
 import type { Viewer } from "../game/viewer.js";
 import { useLook } from "../themes/ThemeRoot.js";
@@ -86,22 +87,50 @@ function Skyline() {
   );
 }
 
+/** The open vote to kick a player who doesn't play (the players' cards say it on a computer), and the button to vote. `name`: null for this screen's own player. */
+export function KickWords({ kick, name }: { kick: KickView; name: string | null }) {
+  return (
+    <>
+      <p role={name === null ? "alert" : "status"}>
+        {name === null ? "The others can vote to kick you: play to stop it" : `${name} hasn’t played for a while`} · {kick.votes} of {kick.needed} agree
+      </p>
+      {kick.canVote && (
+        <button type="button" className="phone-tool" onClick={kick.vote} aria-label={`Kick ${name}`}>
+          Kick
+        </button>
+      )}
+      {kick.voted && <span>You voted</span>}
+    </>
+  );
+}
+
 /**
  * A sheet that slides up from the foot of the screen. A tap outside it, a
  * swipe down on its top or Escape closes it; what is in it scrolls, the
- * screen behind it never does.
+ * screen behind it never does. `foot` stays in sight under that.
  */
-export function Sheet({ title, onClose, children, wide = false }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Sheet({ title, onClose, children, foot, wide = false }: { title: ReactNode; onClose: () => void; children: ReactNode; foot?: ReactNode; wide?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ startY: number; y: number } | null>(null);
-  // The phone's Back button closes it (13.2).
+  // The phone's Back button closes it (13.2), and Escape.
   useBackToClose(onClose);
-  useEffect(() => {
-    box.current?.focus();
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  // What opened it: it gets the focus back.
+  const [opener] = useState(() => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)));
+  // The focus comes in once, as it opens: the page is drawn again with every move and message, and a box in the sheet
+  // that is being typed in must keep it (and the phone its keyboard).
+  useLayoutEffect(() => {
+    const backdrop = box.current?.parentElement;
+    if (!backdrop) return;
+    box.current!.focus({ preventScroll: true });
+    // Tab, and a screen reader, stay in the sheet: the page behind it can't be reached.
+    const behind = [...(backdrop.parentElement?.children ?? [])].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== backdrop && !el.inert);
+    for (const el of behind) el.inert = true;
+    return () => {
+      for (const el of behind) el.inert = false;
+      // Unless the focus went to something else, as to a window opened from the sheet.
+      if (backdrop.contains(document.activeElement) || document.activeElement === document.body) opener?.focus({ preventScroll: true });
+    };
+  }, [opener]);
 
   const down = (event: PointerEvent) => {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -133,6 +162,7 @@ export function Sheet({ title, onClose, children, wide = false }: { title: React
           </button>
         </div>
         <div className="sheet__body">{children}</div>
+        {foot && <div className="sheet__foot">{foot}</div>}
       </div>
     </div>
   );

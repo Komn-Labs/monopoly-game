@@ -75,13 +75,18 @@ Every step follows these. A pull request that breaks one says why.
 4. **Sheets, not windows:** extra information slides up from the bottom and
    closes with a swipe down, a tap outside or its X. **The phone's Back
    button** (Android, and the back swipe) closes the top sheet or window
-   instead of leaving the game.
+   instead of leaving the game. A window that waits for an answer (buy, tax,
+   an auction) has no close of its own, so Back does there what it does with
+   no window open.
 5. **An answer to every tap within 0.1 s:** a pressed look at once, then the
    result. A short buzz on Android for important taps (roll, buy, bid),
    never for every tap.
 6. **The keyboard never hides what is being typed** (the name, a room code,
-   the chat): the page moves up (`interactive-widget=resizes-content` is set
-   in `client/index.html`).
+   the chat, the cash in a trade). On Android the keyboard makes the page
+   shorter (`interactive-widget=resizes-content` in `client/index.html`), and
+   what isn't needed for typing goes away until it is long again. An iPhone
+   doesn't know that setting: its keyboard lies over the page, and Safari
+   scrolls the box into sight by itself. The checks can only show Android's way.
 7. **Turning the phone never loses anything:** an open sheet, a half-built
    trade or a typed message stay when the phone is turned.
 8. **The notch and the home bar:** nothing important under them
@@ -151,8 +156,21 @@ draws its board again (`justify-items: stretch` in `themes/city/phone.css`: befo
 `scripts/check-phone-windows.ts` opens each window from a game made for it
 (`scripts/phoneScenarios.ts`) and uses them.
 Back closes windows on a computer too (the browser's Back button): the same loss of place, the same
-fix. It keeps one entry in the history per open window; a reload drops the page's old marks, and the
-address changes `goTo` makes (route.ts) keep what the entry holds and are not taken for a Back.
+fix. Escape, which our Android app sends for Back, closes only the top window too: both are one list in
+`game/useBackToClose.ts`, and no window listens for keys itself. It keeps one entry in the history per
+open window; after a reload with a window open that window is gone and its entry isn't, so one Back does
+nothing you can see. The address changes `goTo` makes (route.ts) keep what the entry holds and are not taken for a Back.
+
+**Found in review (27 December 2026), 13.1 to 13.5:** a sheet took the focus back at every change of the
+game, so the keyboard closed while typing in the chat; it takes it once, and gives it back to its opener.
+Pressing something on a sheet opens it in front, with the sheet closed, also over a Buy window. A message
+or a trade half written stays when another window comes over it, and an offer that comes in takes the keyboard from nobody. With the keyboard up the trade, setup and
+invite pages keep the box being typed in. A room for five or six has its seats in rows of three. The
+invite page says which room at every size, and the loading page fits what the browser's own bars leave of a small phone. A
+turn that is over but for passing it waits while the player looks around (zoomed in, or in a sheet), and
+now there is an End turn to press; the vote to kick who doesn't play shows on a phone too, where before
+only the computer page had it. Turned while zoomed, the board keeps its limits. A
+connection lost at the moment of joining gives the same seat at the next try (`ticket` in `room:join`).
 
 **Done (26 December 2026):** 13.4, coming back. See ROADMAP.md 13.4 for what it does; the browser check
 (`scripts/check-phone-online.ts`) leaves a phone away three ways.

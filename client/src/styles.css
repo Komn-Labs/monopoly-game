@@ -73,6 +73,9 @@
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--plain-ink);
   background: var(--plain-page);
+  /* An iPhone held sideways makes text larger by itself, and the pages are drawn to fit without. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   /* Panels and the middle of the board: a soft grey, easy on the eyes. */
   --surface: var(--plain-surface);
 }

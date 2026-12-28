@@ -33,8 +33,11 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: GamePlaying; onLo
       <header className="results__head">
         <h1>
           <Dot color={winner.color} />
-          {winner.name}
-          {mark(winner.playerId)} wins the game!
+          {/* One part of the row, so a long name wraps with the words after it. */}
+          <span>
+            {winner.name}
+            {mark(winner.playerId)} wins the game!
+          </span>
         </h1>
         {endedByBotsAlone(state) && <p className="results__reason">Only computer players were left, so the richest wins.</p>}
         {endedAtTurnLimit(state) && (

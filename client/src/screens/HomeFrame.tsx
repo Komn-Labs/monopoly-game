@@ -6,7 +6,7 @@ import type { ReactNode, Ref } from "react";
 import { MAX_NAME_LENGTH } from "@game/shared";
 import type { OnlineLobby } from "../game/useOnlineGame.js";
 import { GAME_NAME } from "../name.js";
-import { ConnectivityNote } from "./ErrorScreens.js";
+import { ConnectivityNote, FormError } from "./ErrorScreens.js";
 import { HomeScene } from "./HomeScene.js";
 import { LegalLinks } from "./LegalPage.js";
 import { HOME_LOGO } from "./lobbyArt.js";
@@ -58,11 +58,7 @@ export function HomeNotes({ lobby, code }: { lobby: OnlineLobby; code?: string }
       {lobby.comingBack && <p className="home__note">Getting back to your game…</p>}
       <ConnectivityNote server={lobby.server} />
       <ResumeOffer lobby={lobby} code={code} />
-      {lobby.error && (
-        <p className="error" role="alert">
-          {lobby.error}
-        </p>
-      )}
+      <FormError error={lobby.error} />
     </div>
   );
 }

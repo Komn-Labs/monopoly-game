@@ -30,16 +30,6 @@ export function SafetyDialog({ safety, start, onClose }: SafetyDialogProps) {
     opener?.focus?.();
   };
   useBackToClose(close);
-  // Heard before the sheet under this window hears it, so Escape closes only this.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      close();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  });
 
   return (
     <div className="dialog-backdrop safety-backdrop" onClick={close}>

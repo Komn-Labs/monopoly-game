@@ -48,15 +48,6 @@ export function InstallSheet({ onClose }: { onClose: () => void }) {
     opener?.focus?.();
   };
   useBackToClose(close);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      close();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  });
   return (
     <div className="terms-backdrop" onClick={close}>
       <div ref={box} className="terms install" role="dialog" aria-modal="true" aria-labelledby="install-title" tabIndex={-1} onClick={(event) => event.stopPropagation()}>
