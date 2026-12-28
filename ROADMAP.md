@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 28 December 2026.* **111 of 130 steps done.**
+*Updated 28 December 2026.* **112 of 130 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -228,7 +228,8 @@ How we get from today's board demo to a finished online multiplayer game.
   in the background, this game's characters first.
   **8.10** done (25 December 2026): a player can block another (for themselves only) and
   report a message or a player, which reaches the team's Discord channel.
-- 🎸 **Phase 10, Theme boards**: started, 1 of 8. **10.2** done: every tile name, card
+- 🎸 **Phase 10, Theme boards**: started, 2 of 8. **10.1** done: the design sheet of Last Encore, a rock tour
+  ([docs/last-encore/sheet.html](docs/last-encore/sheet.html)). **10.2** done: every tile name, card
   text and word for a building or jail comes from the game's theme. A game has a theme now: the
   host picks it in the waiting room (or the players on the setup screen), and
   the board, pieces, houses and cards change for everyone. There is one now,
@@ -2199,9 +2200,12 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
 **Plan:** [docs/THEMES.md](docs/THEMES.md) (names, card texts, colours, who
 does what). It doesn't wait for Phase 9.
 
-- [ ] **10.1 Design sheet** (Prabashana; #110)
+- [x] **10.1 Design sheet** (#110)
   - Build: a mock-up page of the whole board, a tile card, a drawn card, the
     dice and the pieces, from sections 4 to 6.
+  - As built (28 December 2026): [docs/last-encore/sheet.html](docs/last-encore/sheet.html), one page with every drawing in it.
+    Three names were real places or events and were changed (docs/THEMES.md, section 4). Merging it is the yes to
+    the look and the names.
   - Achieve: the team agrees on the look and the names.
 - [x] **10.2 Themes in the engine** (Gaya; #111)
   - Build: a game knows its theme; tile names and card texts come from it.
@@ -2222,13 +2226,13 @@ does what). It doesn't wait for Phase 9.
   - How: one more room setting (`room:settings`), set by the host.
   - So far: all of this. Left: the theme in the home page's list of public rooms.
   - Achieve: everyone in a room sees the host's choice before the game starts.
-- [ ] **10.5 Last Encore: words** (Prabashana; #114)
+- [ ] **10.5 Last Encore: words** (#114)
   - Build: sections 4 and 5 in `shared/src/themes/`.
   - Achieve: a whole game shows no General name anywhere, the log included.
-- [ ] **10.6 Last Encore: board** (Prabashana; #115)
+- [ ] **10.6 Last Encore: board** (#115)
   - Build: colours, logo, centre art, tile cards and card backs.
   - Achieve: it matches the design sheet and every tile is readable.
-- [ ] **10.7 Last Encore: dice, pieces, icons** (Prabashana; #116)
+- [ ] **10.7 Last Encore: dice, pieces, icons** (#116)
   - Build: the dice colours, 8 pieces and the icons in section 6, as SVG files.
   - Achieve: every piece can be told apart on the board.
 - [ ] **10.8 Playtest** (everyone; #117)
