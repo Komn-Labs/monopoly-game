@@ -114,6 +114,14 @@ describe("a game in each theme", () => {
     expect(html).not.toContain("coin");
   });
 
+  it("Last Encore plays with instruments, amp stacks and a main stage", () => {
+    const html = board("lastEncore");
+    expect(html).toContain('aria-label="Ann, the guitar"');
+    expect(html).toContain('aria-label="Bob, the drum kit"');
+    expect(html.match(/data-icon="house"/g)).toHaveLength(2);
+    expect(html.match(/data-icon="hotel"/g)).toHaveLength(1);
+  });
+
   it("Model city's colours are picked by their coin", () => {
     const picker = <ColorPicker label="Colour" value="#ef4444" taken={[]} onPick={() => {}} />;
     expect(draw("city", picker).match(/swatch__coin/g)).toHaveLength(8);

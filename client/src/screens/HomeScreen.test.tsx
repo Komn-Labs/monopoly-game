@@ -196,6 +196,13 @@ describe("the lobby pages have no board (it comes with the game)", () => {
     expect(html).toContain('aria-label="Car"');
   });
 
+  it("stands and offers the pieces of the theme the host picks", () => {
+    const html = renderToStaticMarkup(<OnlinePage game={{ ...waiting("a"), room: { ...room, settings: { ...room.settings, themeId: "lastEncore" } } as Room }} code={null} />);
+    expect(html).toContain('aria-label="The drum kit"');
+    expect(html).toContain('aria-label="Tour bus"');
+    expect(html).not.toMatch(/aria-label="(The cat|Car)"/);
+  });
+
   it("the waiting room offers a player their piece, with the ones others have shut and who has them", () => {
     const html = show("a", { seats: [...room.seats, bo] });
     expect(html).toContain("Your piece");

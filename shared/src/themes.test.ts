@@ -18,8 +18,7 @@ describe("themes", () => {
 
   it("offer players only finished ones, the default first", () => {
     expect(OFFERED_THEMES[0]!.id).toBe(DEFAULT_THEME);
-    // Last Encore has its board, and gets its pieces and dice in 10.7.
-    expect(OFFERED_THEMES.map((t) => t.id)).toEqual(["city"]);
+    expect(OFFERED_THEMES.map((t) => t.id)).toEqual(["city", "lastEncore"]);
   });
 
   it.each(["general", "nope", "", 1, null, undefined])("%j is not a theme", (value) => {

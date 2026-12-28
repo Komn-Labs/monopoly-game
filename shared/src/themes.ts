@@ -13,7 +13,7 @@ export const THEMES = [
 export type ThemeId = (typeof THEMES)[number]["id"];
 
 /** Themes still being made: the game and the checks know them, but no player is offered them. */
-const UNFINISHED: readonly ThemeId[] = ["lastEncore"];
+const UNFINISHED: readonly ThemeId[] = [];
 
 /** The themes players can pick from. */
 export const OFFERED_THEMES = THEMES.filter(({ id }) => !UNFINISHED.includes(id));
