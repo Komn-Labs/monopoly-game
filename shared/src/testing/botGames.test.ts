@@ -7,7 +7,8 @@ import { botPromiseBroken, playBotGame } from "./botGames.js";
 const fourBots = (skill: number): Record<string, BotPersonality> =>
   Object.fromEntries(BOT_STYLES.map((style, i) => [`p${i + 1}`, { style, skill }]));
 
-describe("games played by bots", () => {
+// Whole games: 2 to 3 s each here, but on a busy computer they have taken over the usual 5 s.
+describe("games played by bots", { timeout: 30_000 }, () => {
   it.each([
     ["standard rules", undefined],
     ["house rules", { holidayPot: true, collectRentInJail: false, doubleRentOnFullSet: false }],

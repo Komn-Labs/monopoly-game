@@ -7,7 +7,7 @@ import { Component, useCallback, useState, type ErrorInfo, type ReactNode } from
 import type { RemovalReason } from "@game/shared";
 import { BACK_ONLINE, OFFLINE, REMOVED_BECAUSE, SERVER_DOWN, WAKING, describeProblem, type Problem, type ServerWait } from "../game/problems.js";
 import { HOME, LOCAL, followLink } from "../route.js";
-import { retryNow, useServerConnected } from "../socket.js";
+import { crashNotice, retryNow, useServerConnected } from "../socket.js";
 import { useBackOnline } from "../game/useBackOnline.js";
 import { lastLook } from "../loading/lastLook.js";
 import { WaitPanel } from "../loading/WaitPanel.js";
@@ -248,6 +248,7 @@ export class CrashGuard extends Component<{ children: ReactNode }, { crashed: bo
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error(error, info.componentStack);
+    crashNotice.tell();
   }
 
   override render(): ReactNode {

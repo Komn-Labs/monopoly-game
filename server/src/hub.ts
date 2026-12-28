@@ -24,7 +24,10 @@ import {
   type ServerToClientEvents,
 } from "@game/shared";
 import { sourceOf } from "./addresses.js";
+import { countryOf } from "./countries.js";
 import { maxFrame } from "./limits.js";
+import type { OwnRequests } from "./playerApi.js";
+import type { Visit } from "./stats/visits.js";
 
 /** One connection as the hub writes to it. */
 export interface Line {
@@ -32,15 +35,36 @@ export interface Line {
   close(code: number, reason: string): void;
 }
 
+/** Where a connection comes from, as whoever runs the hub knows it. */
+export interface From {
+  /** The internet address. */
+  address?: string | null;
+  /** The country, as Cloudflare says it. */
+  country?: string | null;
+  /** The browser's name for itself (User-Agent), and the address its page came from (Origin). */
+  agent?: string | null;
+  origin?: string | null;
+  /** What the page says: on what it is shown, and which page it is (client/src/visit.ts). Anything can stand here. */
+  device?: string | null;
+  page?: string | null;
+  /** The code in the home page's address, if it was opened by a link for a post (stats/links.ts). */
+  link?: string | null;
+  /** `1`: this page just crashed (client/src/socket.ts, `CrashNotice`), and connects only to say so. */
+  crashed?: string | null;
+}
+
 /** What the server remembers about a connection: the seat it holds, or the room it watches. */
 export interface SocketData {
   seat?: { code: string; id: PlayerId };
   /** The code of the room this connection watches. */
   watching?: string;
+  /** Their part in the day's numbers. */
+  visit?: Visit;
 }
 
 type Sent = keyof ServerToClientEvents;
-type Received = keyof ClientToServerEvents;
+type Requests = ClientToServerEvents & OwnRequests;
+type Received = keyof Requests;
 
 /** Sends a message; `encodeMessage` runs once however many get it. */
 export interface Outlet {
@@ -75,6 +99,7 @@ export class GameSocket implements Outlet {
   /** When anything last came from this connection, and when it was last asked for a sign. */
   heardAt = Date.now();
   pingedAt = Date.now();
+  private answered = true;
   private gone = false;
   private readonly handlers = new Map<string, (...args: never[]) => void>();
   private screened: Screen = { unread: () => null, read: () => null };
@@ -85,10 +110,12 @@ export class GameSocket implements Outlet {
     private readonly line: Line,
     /** Where it comes from (addresses.ts): the same for every connection from one internet address. */
     readonly source: string,
+    /** Its country (countries.ts), for the admin page only: never tell a player. */
+    readonly country: string,
   ) {}
 
   /** The message types are what a page should send: check them, as anything can arrive. */
-  on<E extends Received>(event: E, handler: ClientToServerEvents[E]): void {
+  on<E extends Received>(event: E, handler: Requests[E]): void {
     this.handlers.set(event, handler);
   }
 
@@ -132,7 +159,12 @@ export class GameSocket implements Outlet {
   receive(data: unknown): void {
     if (this.gone) return;
     this.heardAt = Date.now();
-    if (data === PONG) return;
+    if (data === PONG) {
+      // One for each question: a page can send more.
+      if (!this.answered) this.hub.answered(this.heardAt - this.pingedAt);
+      this.answered = true;
+      return;
+    }
     if (typeof data !== "string") return this.disconnect(1003, "not text");
     // Reading a text can take a hundred times as long as this, and all games wait meanwhile.
     const event = eventIn(data) ?? UNREADABLE;
@@ -156,7 +188,15 @@ export class GameSocket implements Outlet {
       this.hub.running(this, () => this.handlers.get(event)?.(...(args as never[])));
     } catch (error) {
       console.error(error); // one connection's message must not stop the others' games
+      this.hub.failed();
     }
+  }
+
+  /** Asks for a sign of life. */
+  ping(now: number): void {
+    this.pingedAt = now;
+    this.answered = false;
+    this.write(PING);
   }
 
   private refused(refusal: Refusal | null, id: number | undefined): boolean {
@@ -190,7 +230,7 @@ export class Hub {
   private readonly sockets = new Set<GameSocket>();
   private readonly rooms = new Map<string, Set<GameSocket>>();
   private admits: (version: unknown) => boolean = () => true;
-  private connected: (socket: GameSocket) => void = () => {};
+  private connected: (socket: GameSocket, from: From) => void = () => {};
   private heart: ReturnType<typeof setInterval> | undefined;
 
   constructor(private readonly heartbeat: Heartbeat = { pingEveryMs: PING_EVERY_MS, silentMs: SILENT_MS }) {}
@@ -208,20 +248,26 @@ export class Hub {
   /** How to run what a connection asked for, or what its end brings about. */
   running: (socket: GameSocket, run: () => void) => void = (_socket, run) => run();
 
-  onConnection(connected: (socket: GameSocket) => void): void {
+  /** A page answered a sign-of-life question, after so many ms there and back. */
+  answered: (ms: number) => void = () => {};
+  /** A message hit an error in its handler. */
+  failed: () => void = () => {};
+
+  /** `from` is only for that moment: keep nothing of it (SPEC.md Part 2, C5). */
+  onConnection(connected: (socket: GameSocket, from: From) => void): void {
     this.connected = connected;
   }
 
-  /** A new connection from a page of this version, at this internet address; the caller passes on what arrives (`receive`) and its end (`ended`). */
-  open(line: Line, version: unknown, address?: string | null): GameSocket {
-    const socket = new GameSocket(this, line, sourceOf(address));
+  /** A new connection from a page of this version; the caller passes on what arrives (`receive`) and its end (`ended`). */
+  open(line: Line, version: unknown, from: From = {}): GameSocket {
+    const socket = new GameSocket(this, line, sourceOf(from.address), countryOf(from.country));
     if (!this.admits(version)) {
       // A browser can't read why a connection was refused, so it is opened and closed with the reason.
       socket.disconnect(CLOSED_OLD_VERSION, OLD_VERSION);
       return socket;
     }
     this.sockets.add(socket);
-    this.connected(socket);
+    this.connected(socket, from);
     socket.write(WELCOME);
     this.heart ??= setInterval(() => this.beat(), this.heartbeat.pingEveryMs / 5);
     return socket;
@@ -269,8 +315,7 @@ export class Hub {
     for (const socket of [...this.sockets]) {
       if (now - socket.heardAt >= this.heartbeat.silentMs) socket.disconnect(CLOSED_BY_SERVER, "silent");
       else if (now - socket.pingedAt >= this.heartbeat.pingEveryMs) {
-        socket.pingedAt = now;
-        socket.write(PING);
+        socket.ping(now);
       }
     }
   }

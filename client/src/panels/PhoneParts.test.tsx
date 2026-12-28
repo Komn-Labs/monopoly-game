@@ -2,7 +2,7 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PLAYER_COLORS, availableActions, createGame, isTurnActionType, type GameState } from "@game/shared";
+import { PLAYER_COLORS, THEMES, availableActions, createGame, isTurnActionType, type GameState } from "@game/shared";
 import { ActionBar } from "../game/ActionBar.js";
 import { Dice } from "../game/Dice.js";
 import type { LogEntry } from "../game/log.js";
@@ -69,12 +69,14 @@ describe("the phone layout", () => {
     expect(phoneNow()).toBe(false);
   });
 
-  it("shows a game in Model city on a phone and on a computer, the only theme there is", () => {
-    const Theme = () => <>{useScreenTheme("city")}</>;
-    windowOf(390, 844);
-    expect(renderToStaticMarkup(<Theme />)).toBe("city");
-    windowOf(1280, 900);
-    expect(renderToStaticMarkup(<Theme />)).toBe("city");
+  it("shows a game in Model city on a phone, whichever theme it has, and in its own on a computer", () => {
+    for (const { id } of THEMES) {
+      const Theme = () => <>{useScreenTheme(id)}</>;
+      windowOf(390, 844);
+      expect(renderToStaticMarkup(<Theme />)).toBe("city");
+      windowOf(1280, 900);
+      expect(renderToStaticMarkup(<Theme />)).toBe(id);
+    }
   });
 });
 

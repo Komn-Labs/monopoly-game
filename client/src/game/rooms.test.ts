@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { RoomListing } from "@game/shared";
 import { NICKNAME_KEY, describeListing, hasRoomForPerson, loadNickname, pickRoomToJoin, saveNickname } from "./rooms.js";
 
-const room = (code: string, players: number, maxPlayers: number, started = false): RoomListing => ({ code, host: "Ann", players, bots: 0, maxPlayers, started });
+const room = (code: string, players: number, maxPlayers: number, started = false): RoomListing => ({ code, host: "Ann", players, bots: 0, maxPlayers, started, themeId: "city" });
 
 describe("pickRoomToJoin", () => {
   it("takes the first room that is taking players", () => {
@@ -20,7 +20,7 @@ describe("pickRoomToJoin", () => {
 });
 
 describe("rooms with bots", () => {
-  const withBots = (code: string, players: number, bots: number, maxPlayers = 4, started = false): RoomListing => ({ code, host: "Ann", players, bots, maxPlayers, started });
+  const withBots = (code: string, players: number, bots: number, maxPlayers = 4, started = false): RoomListing => ({ code, host: "Ann", players, bots, maxPlayers, started, themeId: "city" });
 
   it("a room full of people and bots still has room for a person: a bot gives up its seat", () => {
     expect(hasRoomForPerson(withBots("AAAA", 4, 3))).toBe(true);

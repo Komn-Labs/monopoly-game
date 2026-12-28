@@ -83,12 +83,14 @@ export const TradeSwap = ({ look, ring = false }: { look: Look; ring?: boolean }
 export function tileColor(look: Look, tileIndex: number): string {
   const tile = BOARD[tileIndex]!;
   if (tile.type === "property") return look.sets[tile.group];
-  return tile.type === "station" ? "#6fdcc0" : "#f2c65c";
+  return look.kinds[tile.type === "station" ? "station" : "utility"];
 }
 
 interface TradeTileLineProps {
   look: Look;
   tileIndex: number;
+  /** The tile's name in this game. */
+  name: string;
   mortgaged: boolean;
   /** It would give the player who gets it a whole colour set. */
   completes: boolean;
@@ -97,13 +99,13 @@ interface TradeTileLineProps {
 }
 
 /** What is on a tile's line: its colour, its icon, its name and its price. */
-export function TradeTileLine({ look, tileIndex, mortgaged, completes, children }: TradeTileLineProps) {
+export function TradeTileLine({ look, tileIndex, name, mortgaged, completes, children }: TradeTileLineProps) {
   const tile = BOARD[tileIndex]!;
   return (
     <>
       <span className="deal__bar" style={{ background: tileColor(look, tileIndex) }} aria-hidden />
       {look.icon(tile, "deal__icon")}
-      <span className="deal__place">{tile.name}</span>
+      <span className="deal__place">{name}</span>
       {completes && <span className="deal__star">{look.icon("star")}</span>}
       {mortgaged ? <span className="deal__mortgaged">Mortgaged</span> : isOwnable(tile) && <span className="deal__price">{formatMoney(tile.price)}</span>}
       {children}

@@ -1,8 +1,12 @@
 /** The admin page's Live: how many are here now, and every open room with its players. */
 import type { ReactNode } from "react";
-import type { LiveAnswer, LivePlayer, LiveRoom } from "../../../server/src/adminApi.js";
+import type { LiveAnswer, LivePlayer, LiveRoom, StatsState } from "../../../server/src/adminApi.js";
 import { formatMoney } from "../game/format.js";
-import { Icon, type IconName } from "./Icon.js";
+import { countryFlag, countryName } from "./countries.js";
+import { followLink } from "../route.js";
+import { many } from "./numbers.js";
+import { roomPathOf } from "./pages.js";
+import { Figure } from "./parts.js";
 
 /** "3 min", "2 h 5 min"; under a minute "just now". */
 export function lasted(ms: number): string {
@@ -29,7 +33,14 @@ export function countsOf({ rooms }: LiveAnswer) {
   };
 }
 
-const many = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
+/** What the page says of the stats database; `bad`: numbers are being lost. */
+export const STATS_WORDS: Record<StatsState, { words: string; bad?: true }> = {
+  none: { words: "No stats database: nothing is counted." },
+  unknown: { words: "Stats database: asking it…" },
+  working: { words: "Stats database: working." },
+  failing: { words: "The stats database doesn’t work: numbers are being lost. Games are not touched.", bad: true },
+  full: { words: "The stats database had its allowance for today: nothing more is counted until 00:00 UTC. Games are not touched.", bad: true },
+};
 
 export function LivePage({ live }: { live: LiveAnswer }) {
   const { games, waiting, people } = countsOf(live);
@@ -37,10 +48,10 @@ export function LivePage({ live }: { live: LiveAnswer }) {
   return (
     <>
       <div className="admin__numbers">
-        <Number icon="live" name="Games now" value={games} note="Being played right now" />
-        <Number icon="people" name="People in rooms" value={people} note={`${many(connections, "page")} connected in all`} />
-        <Number icon="clock" name="Rooms waiting" value={waiting} note="Not started yet" />
-        <Number icon="rooms" name="Open rooms" value={rooms.length} note={`Room for ${maxRooms}`} />
+        <Figure icon="live" name="Games now" value={games}>Being played right now</Figure>
+        <Figure icon="people" name="People in rooms" value={people}>{`${many(connections, "page")} connected in all`}</Figure>
+        <Figure icon="clock" name="Rooms waiting" value={waiting}>Not started yet</Figure>
+        <Figure icon="rooms" name="Open rooms" value={rooms.length}>{`Room for ${maxRooms}`}</Figure>
       </div>
       {rooms.length === 0 ? (
         <p className="admin__card admin__none">No rooms are open right now. This page looks again every few seconds.</p>
@@ -51,31 +62,20 @@ export function LivePage({ live }: { live: LiveAnswer }) {
           ))}
         </div>
       )}
+      <p className={STATS_WORDS[live.stats].bad ? "admin__foot admin__problem" : "admin__foot"}>{STATS_WORDS[live.stats].words}</p>
     </>
   );
 }
 
-function Number({ icon, name, value, note }: { icon: IconName; name: string; value: number; note: string }) {
-  return (
-    <section className="admin__card admin__number">
-      <h2>{name}</h2>
-      <span className="admin__disc">
-        <Icon name={icon} />
-      </span>
-      <strong>{value}</strong>
-      <p>{note}</p>
-    </section>
-  );
-}
-
-function RoomCard({ room, now }: { room: LiveRoom; now: number }) {
+/** `opened`: on its own page, which names the room already. */
+export function RoomCard({ room, now, opened = false }: { room: LiveRoom; now: number; opened?: boolean }) {
   const { code, visibility, maxPlayers, openedAt, game, players } = room;
   const since = game ? game.beganAt : openedAt;
   const stage = !game ? "Waiting" : game.finished ? "Finished" : "Playing";
   return (
     <section className="admin__card admin__room" aria-label={`Room ${code}`}>
       <h2>
-        {code}
+        {opened ? "Players" : code}
         <Tag on={stage === "Playing"}>{game ? `${stage}, round ${game.round}` : stage}</Tag>
         <Tag>{visibility === "public" ? "Public" : "Private"}</Tag>
         {/* Not known for a game that a browser brought back after a restart, or a room from before this was saved. */}
@@ -100,6 +100,11 @@ function RoomCard({ room, now }: { room: LiveRoom; now: number }) {
                   </i>
                   <div>
                     <strong>{player.name}</strong>
+                    {player.country !== null && (
+                      <small>
+                        <span aria-hidden>{countryFlag(player.country)}</span> {countryName(player.country)}
+                      </small>
+                    )}
                     <small>{playerWords(player)}</small>
                   </div>
                 </div>
@@ -110,10 +115,15 @@ function RoomCard({ room, now }: { room: LiveRoom; now: number }) {
           ))}
         </tbody>
       </table>
+      {game && !opened && (
+        <a className="admin__link" href={roomPathOf(code)} aria-label={`Open the game in room ${code}`} onClick={(event) => followLink(event, roomPathOf(code))}>
+          Open
+        </a>
+      )}
     </section>
   );
 }
 
-const ago = (ms: number) => (lasted(ms) === "just now" ? "just now" : `${lasted(ms)} ago`);
+export const ago = (ms: number) => (lasted(ms) === "just now" ? "just now" : `${lasted(ms)} ago`);
 
-const Tag = ({ on = false, children }: { on?: boolean; children: ReactNode }) => <span className={on ? "admin__tag admin__tag--on" : "admin__tag"}>{children}</span>;
+export const Tag = ({ on = false, children }: { on?: boolean; children: ReactNode }) => <span className={on ? "admin__tag admin__tag--on" : "admin__tag"}>{children}</span>;

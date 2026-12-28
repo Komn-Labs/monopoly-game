@@ -1,7 +1,7 @@
 /** Every amount on Model city's 28 property cards is what the engine really charges or pays. */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BOARD, applyAction, createGame, isOwnable, rentQuote, type GameAction, type GameEvent, type GameState, type OwnableTile } from "@game/shared";
+import { BOARD, applyAction, createGame, isOwnable, plainTileName, rentQuote, type GameAction, type GameEvent, type GameState, type OwnableTile } from "@game/shared";
 import { formatMoney } from "../game/format.js";
 import { LookOf } from "../themes/ThemeRoot.js";
 import { PlaceCard } from "./PlaceCard.js";
@@ -43,7 +43,7 @@ const setSize = (tile: OwnableTile) => places.filter((t) => t.type === "property
 
 it("there are 28 cards", () => expect(places).toHaveLength(28));
 
-describe.each(places.map((tile) => [tile.name, tile] as const))("%s", (_name, tile) => {
+describe.each(places.map((tile) => [plainTileName(tile.index), tile] as const))("%s", (_name, tile) => {
   it("shows the price and the mortgage value the bank uses", () => {
     const landed: GameState = { ...start, turn: { ...start.turn, stage: { type: "awaitingBuyDecision", tileIndex: tile.index } } };
     const { lines } = card(landed, tile);

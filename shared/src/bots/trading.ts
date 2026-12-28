@@ -21,6 +21,7 @@ import type { GameAction, GameEvent } from "../actions.js";
 import { BOARD, groupTiles, isOwnable, mortgageValue, type ColorGroup, type OwnableTile } from "../board.js";
 import { checkOffer } from "../rules/trade.js";
 import type { GameState, Player, PlayerId, TradeOffer, TradeSide } from "../types.js";
+import { tileName } from "../words.js";
 import type { StyleNumbers } from "./personality.js";
 import { raisableMoney, rentAhead, setsCompletedBy, tradeGain } from "./value.js";
 
@@ -199,8 +200,8 @@ export function makeOffer(ctx: TradeContext, memory: BotMemory | undefined): Tra
   }
   if (!best) return null;
   const { to, give, get, mine, theirs } = best;
-  const gives = [give.cash > 0 ? `$${give.cash}` : "", ...give.tiles.map((i) => BOARD[i]!.name)].filter(Boolean).join(" + ");
-  const gets = [get.cash > 0 ? `$${get.cash}` : "", ...get.tiles.map((i) => BOARD[i]!.name)].filter(Boolean).join(" + ");
+  const gives = [give.cash > 0 ? `$${give.cash}` : "", ...give.tiles.map((i) => tileName(state, i))].filter(Boolean).join(" + ");
+  const gets = [get.cash > 0 ? `$${get.cash}` : "", ...get.tiles.map((i) => tileName(state, i))].filter(Boolean).join(" + ");
   return {
     action: { type: "offerTrade", to: to.id, give, get },
     reason: `offers ${to.name} ${gives || "nothing"} for ${gets} (worth $${mine} to it, $${theirs} to them)`,

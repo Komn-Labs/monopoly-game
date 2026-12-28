@@ -7,7 +7,7 @@ import { useSheetsHere } from "../loading/sheets.js";
 import { motionPictures } from "../themes/look.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { FourWayWalker } from "../fourWays/FourWayWalker.js";
-import { pieceName, tokenNameFor, type TokenName } from "./PlayerToken.js";
+import { tokenNameFor } from "./PlayerToken.js";
 import { BARS_AREA, grown, placePieces, type Piece } from "./standing.js";
 
 /** A piece that hasn't reached a new tile for this long has stopped (a step takes 160 ms: STEP_MS in usePlayback.ts). */
@@ -52,14 +52,14 @@ function PieceOnBoard({ piece, travel }: { piece: Piece; travel: Travel | null }
   const [walks, setWalks] = useState(ready);
   if (ready && !walks && !travel) setWalks(true);
   if (walks && motions?.kind === "sideways") {
-    return <Walker piece={piece} name={pieceName(token)} sheet={motions.sheet} travel={travel?.kind === "sideways" ? travel : null} />;
+    return <Walker piece={piece} name={look.pieceName(token)} sheet={motions.sheet} travel={travel?.kind === "sideways" ? travel : null} />;
   }
   if (walks && motions?.kind === "fourWays") {
-    return <FourWayWalker piece={piece} name={pieceName(token)} motions={motions} travel={travel?.kind === "fourWays" ? travel : null} />;
+    return <FourWayWalker piece={piece} name={look.pieceName(token)} motions={motions} travel={travel?.kind === "fourWays" ? travel : null} />;
   }
   // As big as it will be with its legs.
   const still = motions?.kind === "fourWays" ? { ...piece, ...grown(piece, motions.scale) } : piece;
-  return <Figure piece={still} token={token} strip={look.figure(token)} coin={look.coin(token).whole} />;
+  return <Figure piece={still} name={look.pieceName(token)} strip={look.figure(token)} coin={look.coin(token).whole} />;
 }
 
 /** A player's figure by itself, on its first frame. Their coin until its picture is here. */
@@ -86,7 +86,7 @@ export const TurnFigure = ({ color }: { color: string }) => <StillFigure color={
  * in plays to its end, so the piece always comes to rest on the first frame.
  * Without its picture (a phone with no internet) its coin stands there instead.
  */
-function Figure({ piece, token, strip, coin }: { piece: Piece; token: TokenName; strip: string; coin: string }) {
+function Figure({ piece, name, strip, coin }: { piece: Piece; name: string; strip: string; coin: string }) {
   const here = usePicturesHere(strip);
   const { player, current, facesLeft, left, top, width, z } = piece;
   const [moving, setMoving] = useState(false);
@@ -114,7 +114,7 @@ function Figure({ piece, token, strip, coin }: { piece: Piece; token: TokenName;
         <span
           className={here ? "piece__frames piece__figure" : "piece__coin coin"}
           role="img"
-          aria-label={`${player.name}, ${pieceName(token)}`}
+          aria-label={`${player.name}, ${name}`}
           onAnimationIteration={() => {
             if (performance.now() - movedAt.current > STOPPED_MS) setMoving(false);
           }}

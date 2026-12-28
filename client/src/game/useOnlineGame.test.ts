@@ -6,7 +6,7 @@
  */
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BOARD, MOVE_RANDOM_LIMIT, applyMove, type TurnActionType } from "@game/shared";
+import { MOVE_RANDOM_LIMIT, applyMove, tileName, type TurnActionType } from "@game/shared";
 import type { Connection } from "../connection.js";
 import type { useOnlineGame as Hook } from "./useOnlineGame.js";
 import { COPY_AGAIN_MS, COPY_TRIES } from "./onlineSession.js";
@@ -16,12 +16,13 @@ import { RoomStore } from "../../../server/src/rooms.js";
 import { Signer } from "../../../server/src/signing.js";
 import { TestServer, connect, dropLine, killLine } from "../../../server/src/testing/lines.js";
 
-const page = vi.hoisted(() => ({ socket: null as unknown }));
+const page = vi.hoisted(() => ({ socket: null as unknown, inGame: 0, told: () => {} }));
 vi.mock("../socket.js", () => ({
   get socket() {
     return page.socket;
   },
   retryNow: () => {},
+  countedTeller: { inGame: () => (page.inGame++, page.told()) },
 }));
 
 type Game = ReturnType<typeof Hook>;
@@ -100,7 +101,8 @@ const until = (check: () => boolean, what: string, timeout = 3000) => vi.waitFor
 beforeEach(async () => {
   const box = fakeBrowser();
   start();
-  busy = copies = 0;
+  busy = copies = page.inGame = 0;
+  page.told = () => {};
   asked = [];
   socket = connect(server.address);
   page.socket = socket;
@@ -245,6 +247,34 @@ it("when the server stays busy to the end, the home page offers the seat", async
   expect(lobby().problem).not.toBeNull();
 });
 
+it("a player is counted once they are in a game, and not in the room before it", async () => {
+  await lobby().create("Ana", 2, "private");
+  await until(() => game.status === "waiting", "the room");
+  const { code } = waiting().room;
+  await waiting().addBot();
+  await until(() => game.status === "waiting" && game.room.seats.length === 2, "the bot");
+  expect(page.inGame).toBe(0);
+  await waiting().start();
+  await until(() => page.inGame === 1, "the player to be counted");
+  playing().leaveGame();
+  await until(() => game.status === "lobby", "the lobby");
+  // Answered after the leaving is, so that nothing is still on its way when the test ends.
+  expect(await socket.emitWithAck("room:watch", { code })).toMatchObject({ ok: false, error: { code: "not-found" } });
+  expect(page.inGame).toBe(1);
+});
+
+it("a player whose game was brought back after a restart is counted once the server knows their seat", async () => {
+  const known: boolean[] = [];
+  await restartedWhilePlaying(1);
+  page.told = () => void known.push(store.size > 0);
+  await vi.advanceTimersByTimeAsync(10_000);
+  await until(() => copies === 2 && store.size === 1, "the game to be back");
+  await until(() => known.length > 0, "the player to be counted again");
+  expect(known).toEqual([true]);
+  // Before that, nothing was said to a server that couldn't use it.
+  expect(page.inGame).toBe(2);
+});
+
 it("React running the page's effects twice doesn't cost the seat", async () => {
   await lobby().create("Ana", 2, "private");
   await until(() => game.status === "waiting", "the room");
@@ -307,7 +337,7 @@ describe("coming back to a game that went on", () => {
       const [a, b] = after.turn.lastRoll!;
       if (after.turn.stage.type !== "awaitingBuyDecision" || a === b) continue;
       await act("roll");
-      street = BOARD[after.players[after.currentPlayerIndex]!.position]!.name;
+      street = tileName(after, after.players[after.currentPlayerIndex]!.position);
       return act("buy");
     }
   }

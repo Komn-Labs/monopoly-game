@@ -5,7 +5,7 @@
  *   - the home page: all it needs itself, and with what it then fetches behind it for the game;
  *   - all that comes when the game is kept for playing without internet too (the service worker, 13.8);
  *   - a game on one screen, until the dice can be tapped, and with the walking pieces' pictures.
- * The phone is upright (390 × 844): one held sideways, a tablet and a computer get the whole night street, not its middle.
+ * The phone is upright (390 × 844): one held sideways, a tablet and a computer get larger pictures.
  *
  * It fails when one of them is over its budget (BUDGETS), and lists the largest files. Bytes are the same on every
  * computer, so `check:pr` and CI run this. Time is not: `npm run check:size -- --time` also measures, on a slow phone (slow
@@ -45,7 +45,7 @@ const SLOW_4G = { offline: false, latency: 562.5, downloadThroughput: (1.44e6) /
 const SLOWER_CPU = 4;
 
 const TYPES: Record<string, string> = {
-  ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".mp3": "audio/mpeg", ".json": "application/json",
+  ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp", ".avif": "image/avif", ".woff2": "font/woff2", ".mp3": "audio/mpeg", ".json": "application/json",
 };
 const COMPRESSED = new Set([".html", ".js", ".css", ".svg", ".json"]);
 
@@ -164,8 +164,9 @@ async function visit(browser: Devtools, path: string, ready: string, slow: boole
     filesAll: [...files],
     page,
     shut: async () => {
-      page.close();
+      // The page goes first: letting go of it takes the phone's size away, and it would then ask for a computer's pictures.
       await browser.send("Target.disposeBrowserContext", { browserContextId });
+      page.close();
     },
   };
 }
