@@ -1,6 +1,6 @@
 /** A theme is only a look: which one a game uses never changes how it plays. */
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, GameSetupError, THEMES, createGame, isThemeId, knownTheme } from "./index.js";
+import { DEFAULT_SETTINGS, DEFAULT_THEME, GameSetupError, OFFERED_THEMES, THEMES, createGame, isThemeId, knownTheme } from "./index.js";
 import { playGame, standardPlans } from "./testing/gameCheck.js";
 
 const players = [
@@ -14,6 +14,12 @@ describe("themes", () => {
     expect(new Set(THEMES.map((t) => t.name)).size).toBe(THEMES.length);
     expect(DEFAULT_SETTINGS.themeId).toBe("city");
     expect(createGame({ players }).settings.themeId).toBe("city");
+  });
+
+  it("offer players only finished ones, the default first", () => {
+    expect(OFFERED_THEMES[0]!.id).toBe(DEFAULT_THEME);
+    // Last Encore has its board, and gets its pieces and dice in 10.7.
+    expect(OFFERED_THEMES.map((t) => t.id)).toEqual(["city"]);
   });
 
   it.each(["general", "nope", "", 1, null, undefined])("%j is not a theme", (value) => {

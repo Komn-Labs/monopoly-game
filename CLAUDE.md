@@ -56,11 +56,11 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   as well as in the game checker.
 - A change to the shape of `GameState` needs a higher `SAVE_VERSION`
   (`client/src/game/useLocalGame.ts`).
-- How a game looks is its theme (`settings.themeId`). Model city is the only one
-  now: General was removed on 22 December 2026, and new themes come later (the
-  host will pick one; the pickers show even with one theme, offering only Model city). `styles.css` draws the
+- How a game looks is its theme (`settings.themeId`). Players can pick only
+  Model city now (General was removed on 22 December 2026); **Last Encore** is being made (Phase 10) and is in
+  `UNFINISHED` (`shared/src/themes.ts`), so the pickers don't offer it until 10.7. `styles.css` draws the
   plain page and `client/src/themes/game.css` every theme's game, with no colour of their own: a theme is values for their
-  variables and a `Look` for the pictures; Model city's are `client/src/themes/city/` (docs/THEMES.md, section 7). The pages before an online game look the same for
+  variables and a `Look` for the pictures; they are in `client/src/themes/<id>/` (docs/THEMES.md, section 7). The pages before an online game look the same for
   everyone (`screens/lobby.css`, always the Model city look). No rule may read the theme.
 - **On a phone** (upright, or under 540 px high) the game screen has its own layout,
   always in Model city: one screen that never scrolls, sheets instead of side panels,

@@ -5,7 +5,7 @@
  * see that more are on the way. (The one-screen setup page has its own picker,
  * ThemePicker.tsx.)
  */
-import { THEMES, type ThemeId } from "@game/shared";
+import { OFFERED_THEMES, THEMES, type ThemeId } from "@game/shared";
 import { LOOKS } from "../themes/ThemeRoot.js";
 import { RoomIcon } from "./RoomIcons.js";
 
@@ -14,7 +14,7 @@ export const THEME_PLACES = 3;
 
 export function RoomTheme({ value, canChange, onPick }: { value: ThemeId; canChange: boolean; onPick: (theme: ThemeId) => void }) {
   const picked = THEMES.find((theme) => theme.id === value) ?? THEMES[0];
-  const soon = Math.max(0, THEME_PLACES - THEMES.length);
+  const soon = Math.max(0, THEME_PLACES - OFFERED_THEMES.length);
   return (
     <section className="room-card room-theme" aria-labelledby="theme-title">
       <h2 id="theme-title">
@@ -26,7 +26,7 @@ export function RoomTheme({ value, canChange, onPick }: { value: ThemeId; canCha
       </p>
       <div className="room-theme__choices">
         <div className="room-theme__themes" role={canChange ? "radiogroup" : "list"} aria-labelledby="theme-title">
-          {THEMES.map(({ id, name }) =>
+          {OFFERED_THEMES.map(({ id, name }) =>
             canChange ? (
               <label key={id} className={`room-theme__choice ${id === value ? "room-theme__choice--picked" : ""}`} title={name}>
                 <input type="radio" name="room-theme" value={id} checked={id === value} onChange={() => onPick(id)} aria-label={name} />

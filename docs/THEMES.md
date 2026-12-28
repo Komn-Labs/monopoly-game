@@ -128,7 +128,7 @@ Each card keeps the effect of the General card in the same place in its deck.
 
 **The design sheet** is [last-encore/sheet.html](last-encore/sheet.html): the whole board, the cards, dice,
 pieces, icons and colours on one page. `npx tsx docs/last-encore/sheet.ts` makes it from the
-drawings beside it (`art/`, `icons.ts`, `cards.ts`), all drawn for this game, and the words the game has.
+game's words and drawings (`client/src/themes/lastEncore/`: `art/`, `icons.ts`, `cards.ts`), all our own.
 
 **Mood:** a dark stage lit in orange and electric blue, with metal edges.
 
@@ -159,15 +159,15 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 
 | Folder or file | Holds | Built |
 | --- | --- | --- |
-| `shared/src/themes.ts` | the list of themes (id and name) | yes |
+| `shared/src/themes.ts` | the list of themes (id and name), and `OFFERED_THEMES`, those a player can pick | yes |
 | `GameSettings.themeId` | which theme a game uses: a room setting like any other | yes |
-| `client/src/themes/<id>/` | each theme's look: its colours (`<id>.css`), fonts and pictures (`look.tsx`) | Model city |
+| `client/src/themes/<id>/` | each theme's look: its colours (`<id>.css`), fonts and pictures (`look.tsx`) | Model city; Last Encore's board, cards and icons |
 | `client/src/themes/game.css`, `tablet.css` | how a game is drawn in every theme, with no colour of its own | yes |
 | `client/src/themes/ThemeRoot.tsx` | puts a theme on the page; `LOOKS` lists each theme's pictures | yes |
 | `client/src/screens/RoomTheme.tsx` | the picker in the waiting room; its pictures are `THEME_PICTURES` in `lobbyArt.ts` | yes |
 | `RoomListing.themeId` (`shared/src/protocol.ts`) | the board of each room in the home page's list of public rooms | yes |
 | `client/src/screens/ThemePicker.tsx` | the picker on the one-screen setup page, with a small preview of each theme | yes |
-| `shared/src/themes/<id>.ts` | each theme's words: tile names, deck names, card texts, the words for buildings and jail (`ThemeWords` in `words.ts` there says which) | Model city; Last Encore's words, which no game uses before 10.7 |
+| `shared/src/themes/<id>.ts` | each theme's words: tile names, deck names, card texts, the words for buildings and jail (`ThemeWords` in `words.ts` there says which) | Model city; Last Encore |
 | `shared/src/words.ts` | `WORDS` lists each theme's words; `wordsOf(game)`, `tileName(game, tile)`, `deckName` and `cardText` look them up | yes |
 
 **To add a theme's words** (as Last Encore's, 10.5):
@@ -182,15 +182,17 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 **To add a look:**
 
 1. Add its id and name to `THEMES`. The server then accepts it, and the pickers
-   (setup page and waiting room) offer it beside Model city.
+   (setup page and waiting room) offer it beside Model city, unless it is in `UNFINISHED` there too: a game can
+   then be in it, for the tests and to look at, but no player is offered it. Last Encore is, until 10.7.
 2. Make `client/src/themes/<id>/look.tsx`, a `Look` (`client/src/themes/look.ts` says
    which pictures it needs, and it gives the sets' colours and what each piece is called), and add it to `LOOKS`.
    Draw its small icon for the waiting room in `ICONS` (`client/src/screens/RoomTheme.tsx`).
 3. Make its style sheet, `client/src/themes/<id>/<id>.css`: a value under `:root[data-theme="<id>"]` for every
-   variable `themes/city/city.css` sets, and its dice. Import it in `main.tsx` after `city.css`. The loading page's
+   variable `themes/city/city.css` sets, and its dice. Import it in `main.tsx` after `game.css`, so its own rules win over the shared ones. The loading page's
    colours are the `--l-…` ones in `loading/loading.css`, under `[data-look="<id>"]`.
 4. `npm test` then checks its pictures and that no variable is missing; `npm run check:browser -- --theme <id>`
-   plays a game in it.
+   plays a game in it, and finds a tile's words that don't fit. How its dice fall is in `THROWS`
+   (`client/src/game/diceTumble.ts`), and what its loading page says in `client/src/loading/`.
 
 - The words are in `shared/` because the engine's own messages name tiles ("To
   build on …"). No rule reads a name: a tile in `BOARD` and a card in `CARDS` have none.
@@ -234,7 +236,7 @@ full task list, under [#109](https://github.com/Komn-Labs/monopoly-game/issues/1
 | 10.3 Themes on the screen | #112 | Gaya | M | built 28 December 2026 |
 | 10.4 Choosing a theme | #113 | Gaya | S | built 28 December 2026 |
 | 10.5 Last Encore: words | #114 | Gaya | S | built 28 December 2026 |
-| 10.6 Last Encore: board | #115 | Gaya | M | 10.1 and 10.3 |
+| 10.6 Last Encore: board | #115 | Gaya | M | built 28 December 2026 |
 | 10.7 Last Encore: dice, pieces, icons | #116 | Gaya | M | drawing after 10.1; adding to the game after 10.3 |
 | 10.8 Playtest | #117 | everyone | S | 10.4 to 10.7 |
 

@@ -343,8 +343,8 @@ room shows the same one; no rule reads it. Its words come from `wordsOf(state)` 
 `shared/`: never write a tile's name, "house", "hotel" or "jail" into a sentence of the
 game (`game/words.test.tsx` plays games in a made-up theme and finds it). `themes/ThemeRoot.tsx` puts it on the
 page: `data-theme` on the root element, for the theme's style sheet, and
-`useLook()` for its pictures. Model city is the only theme (General, the
-first look, was removed on 22 December 2026). The
+`useLook()` for its pictures. Players can pick only Model city (General, the
+first look, was removed on 22 December 2026) until Last Encore is finished (`OFFERED_THEMES`). The
 pieces stand over the board (`board/Pieces.tsx`, placed by `board/standing.ts`)
 instead of inside the tiles (each is a strip of 8 frames that plays while the piece
 moves and always stops on the first; the dog and the cat have

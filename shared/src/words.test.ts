@@ -30,8 +30,8 @@ import { giveSet, newGame, ownEverything } from "./testUtils.js";
 import { MADE_UP, cityWordsIn, withWords } from "./testing/madeUpTheme.js";
 import { LAST_ENCORE_WORDS } from "./themes/lastEncore.js";
 
-/** Every theme's words, with Last Encore's: players can't pick it before its look is finished (10.7). */
-const ALL_WORDS: [name: string, words: ThemeWords][] = [...THEMES.map((t): [string, ThemeWords] => [t.name, WORDS[t.id]]), ["Last Encore", LAST_ENCORE_WORDS]];
+/** Every theme's words. */
+const ALL_WORDS: [name: string, words: ThemeWords][] = THEMES.map((t) => [t.name, WORDS[t.id]]);
 
 /** What is wrong with a theme's words. */
 function problemsWith(words: ThemeWords): string[] {

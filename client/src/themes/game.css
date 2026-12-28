@@ -348,7 +348,7 @@
 
 /* The rent charged now. */
 .place-card__list > div[aria-current] {
-  color: var(--light);
+  color: var(--card-now-ink);
   font-weight: 700;
   background: var(--card-now);
   border-top-color: transparent;
@@ -766,7 +766,7 @@
   padding: 0;
   font: inherit;
   font-weight: 700;
-  color: var(--light);
+  color: var(--card-button-ink);
   border: max(1.5px, 2 * var(--c)) solid var(--gold);
   border-radius: calc(13 * var(--c));
   background: var(--card-button);
@@ -854,7 +854,7 @@
   max-height: none;
   margin-bottom: calc(1 * var(--c));
   font-weight: 700;
-  color: var(--light);
+  color: var(--card-now-ink);
   background: var(--card-now);
   border-radius: calc(7 * var(--c));
 }

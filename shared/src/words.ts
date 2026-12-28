@@ -6,11 +6,12 @@
 import type { CardDeck } from "./cards.js";
 import type { GameSettings } from "./config.js";
 import { CITY_WORDS } from "./themes/city.js";
+import { LAST_ENCORE_WORDS } from "./themes/lastEncore.js";
 import { DEFAULT_THEME, type ThemeId } from "./themes.js";
 import type { Counted, ThemeWords } from "./themes/words.js";
 
 /** Each theme's words. */
-export const WORDS: Readonly<Record<ThemeId, ThemeWords>> = { city: CITY_WORDS };
+export const WORDS: Readonly<Record<ThemeId, ThemeWords>> = { city: CITY_WORDS, lastEncore: LAST_ENCORE_WORDS };
 
 /** A game, or as much of one as says which theme it is played in. */
 export interface Themed {

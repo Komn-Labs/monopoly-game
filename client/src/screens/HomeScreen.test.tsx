@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { PLAYER_COLORS, THEMES, type Room, type RoomListing } from "@game/shared";
+import { OFFERED_THEMES, PLAYER_COLORS, THEMES, type Room, type RoomListing } from "@game/shared";
 import type { OnlineLobby, OnlineWaiting } from "../game/useOnlineGame.js";
 import type { RoomList as RoomListState } from "../game/useRoomList.js";
 import { OnlinePage } from "../App.js";
@@ -233,7 +233,7 @@ describe("the lobby pages have no board (it comes with the game)", () => {
 
   it("the waiting room shows the theme to everyone, and only the host can pick another", () => {
     expect(show("a")).toMatch(/<input[^>]*name="room-theme"[^>]*checked=""[^>]*value="city"|<input[^>]*name="room-theme"[^>]*value="city"[^>]*checked=""/);
-    expect(show("a").match(/name="room-theme"/g)).toHaveLength(THEMES.length);
+    expect(show("a").match(/name="room-theme"/g)).toHaveLength(OFFERED_THEMES.length);
     for (const me of ["b", null]) {
       expect(show(me)).not.toContain('name="room-theme"');
       expect(show(me)).toContain("<strong>Model city</strong>");
@@ -242,7 +242,7 @@ describe("the lobby pages have no board (it comes with the game)", () => {
 
   it("the theme row keeps places for themes still to come, locked", () => {
     const html = show("a");
-    expect(html.match(/class="room-theme__soon"/g) ?? []).toHaveLength(Math.max(0, THEME_PLACES - THEMES.length));
+    expect(html.match(/class="room-theme__soon"/g) ?? []).toHaveLength(Math.max(0, THEME_PLACES - OFFERED_THEMES.length));
     expect(html).toContain(LOOKS.city.room.button);
   });
 

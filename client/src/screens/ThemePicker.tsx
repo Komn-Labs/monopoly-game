@@ -4,7 +4,7 @@
  * picks in the waiting room instead (RoomTheme.tsx). Shown even with one theme
  * (Model city for now).
  */
-import { PLAYER_COLORS, THEMES, type ThemeId } from "@game/shared";
+import { OFFERED_THEMES, PLAYER_COLORS, type ThemeId } from "@game/shared";
 import { HotelIcon, HouseIcon } from "../board/BuildingIcons.js";
 import { PlayerToken } from "../board/PlayerToken.js";
 import { LOOKS, LookOf } from "../themes/ThemeRoot.js";
@@ -22,7 +22,7 @@ export function ThemePicker({ value, onPick }: ThemePickerProps) {
     <fieldset className="themes">
       <legend>Theme</legend>
       <div className="themes__choices">
-        {THEMES.map(({ id, name }) => (
+        {OFFERED_THEMES.map(({ id, name }) => (
           <label key={id} className={`themes__choice ${id === value ? "themes__choice--picked" : ""}`}>
             <input type="radio" name="theme" value={id} checked={id === value} onChange={() => onPick(id)} />
             {/* Drawn in that theme, whichever one the page is in. */}
