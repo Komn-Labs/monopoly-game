@@ -43,7 +43,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { LINES } from "../shared/src/bots/chat.js";
 import { THEMES } from "../shared/src/themes.js";
-import { Devtools, answerCounted, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stop, stopAll, waitFor } from "./browserTools.js";
+import { Devtools, agree, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { pretendVoice } from "./pretendVoice.js";
 
 const { values: options } = parseArgs({
@@ -249,17 +249,14 @@ async function main(): Promise<void> {
   await ann.page.evaluate(typeInto(".home__start input", "Ann"));
   await ann.page.evaluate(pressButton("6", "[aria-label=Players]"));
   await ann.page.evaluate(pressButton("Create a room"));
-  // Her first online game in this browser: the terms come first, and nothing happens until she accepts them.
+  // Her first online game in this browser: the terms come first, and nothing happens or is kept until she agrees to them.
   await waitFor("the terms", () => ann.page.evaluate<boolean>(`!!document.querySelector(".terms")`));
-  if (await ann.page.evaluate<boolean>(pressButton("Accept and play", ".terms"))) problem("The terms can be accepted without ticking the box");
-  await ann.page.evaluate(`document.querySelector(".terms__agree input").click()`);
-  await waitFor("Accept and play", () => ann.page.evaluate<boolean>(pressButton("Accept and play", ".terms")));
-  // Then whether we may count her when she comes back: nothing is kept before she answers, and after a no only the no.
-  const keptAnswer = () => ann.page.evaluate<Array<[string, string]>>(`Object.entries(localStorage).filter(([key]) => /count|forget/.test(key))`);
-  await waitFor("the question about counting", () => ann.page.evaluate<boolean>(`!!document.querySelector(".terms--counted")`));
-  if ((await keptAnswer()).length > 0) problem(`Before an answer this is kept: ${JSON.stringify(await keptAnswer())}`);
-  await answerCounted(ann.page, false);
-  if (JSON.stringify(await keptAnswer()) !== '[["boardgame.counted","no"]]') problem(`After a no this is kept: ${JSON.stringify(await keptAnswer())}`);
+  const keptAnswer = () => ann.page.evaluate<Array<[string, string]>>(`Object.entries(localStorage).filter(([key]) => /count|forget|terms/.test(key)).sort()`);
+  if ((await keptAnswer()).length > 0) problem(`Before she agrees this is kept: ${JSON.stringify(await keptAnswer())}`);
+  await agree(ann.page);
+  // One press is all: it also turns the counting on, and the room is next.
+  const keptNow = await keptAnswer();
+  if (keptNow.map(([key]) => key).join() !== "boardgame.counted,boardgame.terms" || !/^[0-9a-f]{32} \d+$/.test(keptNow[0]![1])) problem(`After she agreed this is kept: ${JSON.stringify(keptNow)}`);
   await waitFor("Ann's waiting room", () => ann.page.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
   const code = (await ann.page.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
   log(`  room ${code}`);

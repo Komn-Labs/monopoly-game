@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { CHAT_HISTORY, REPORT_REASONS } from "@game/shared";
 import { COUNTED_DAYS } from "../game/counted.js";
 import { MIN_AGE } from "../game/terms.js";
-import { CountedDialog } from "./CountedDialog.js";
 import { LegalPage } from "./LegalPage.js";
 import { CONTACT } from "../contact.js";
 import { WHO } from "./LegalText.js";
@@ -41,16 +40,10 @@ describe("the pages to read", () => {
 });
 
 describe("counting a player when they come back", () => {
-  it("is asked with two buttons that look the same, and says that a no changes nothing", () => {
-    const html = renderToStaticMarkup(<CountedDialog onAnswer={() => {}} />);
-    const buttons = [...html.matchAll(/<button type="button" class="dark-button">([^<]*)</g)].map(([, says]) => says);
-    expect(buttons).toEqual(["No, thanks", "Yes, count me"]);
-    expect(html).toContain("You can play just the same if you say no.");
-  });
-
   it("can be changed in the policy, which says how long it is kept", () => {
     const html = page("privacy");
-    expect(html).toContain("You haven’t said yes, so we don’t count you when you come back.");
+    expect(html).toContain("We don’t count you yet. We do once you agree to the terms");
+    expect(html).toContain("Don’t count me</button>");
     expect(html).toContain("Count me</button>");
     expect(html).toContain("at most 13 months");
     expect(COUNTED_DAYS).toBe(395);
@@ -58,12 +51,13 @@ describe("counting a player when they come back", () => {
 });
 
 describe("accepting the terms before playing online", () => {
-  it("needs the box ticked, which it never is by itself, and leaves a way out", () => {
+  it("is one button that says all it agrees to, with nothing to tick, and leaves a way out", () => {
     const html = renderToStaticMarkup(<TermsDialog onAnswer={() => {}} />);
-    expect(html).toContain(`I am ${MIN_AGE} or older`);
-    expect(html).not.toContain("checked");
-    expect(html).toMatch(/<button type="submit"[^>]*disabled=""/);
-    expect(html).toContain("Not now");
+    for (const part of ["accept the terms of use and the privacy policy", `you are ${MIN_AGE} or older`, "agree that we count you when you come back", "You can turn it off in the privacy policy", "Agree and play", "Not now"]) {
+      expect(html.replace(/<[^>]*>/g, "").replace(/\s+/g, " ")).toContain(part);
+    }
+    expect(html).not.toContain("<input");
+    expect(html).not.toContain("disabled");
   });
 
   it("opens either text inside it", () => {
