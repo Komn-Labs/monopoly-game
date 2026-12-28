@@ -58,9 +58,9 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   (`client/src/game/useLocalGame.ts`).
 - How a game looks is its theme (`settings.themeId`). Model city is the only one
   now: General was removed on 22 December 2026, and new themes come later (the
-  host will pick one; the pickers show even with one theme, offering only Model city). The components
-  and `styles.css` draw the plain page; Model city's pictures and colours are
-  `client/src/themes/city/` (docs/THEMES.md, section 7). The pages before an online game look the same for
+  host will pick one; the pickers show even with one theme, offering only Model city). `styles.css` draws the
+  plain page and `client/src/themes/game.css` every theme's game, with no colour of their own: a theme is values for their
+  variables and a `Look` for the pictures; Model city's are `client/src/themes/city/` (docs/THEMES.md, section 7). The pages before an online game look the same for
   everyone (`screens/lobby.css`, always the Model city look). No rule may read the theme.
 - **On a phone** (upright, or under 540 px high) the game screen has its own layout,
   always in Model city: one screen that never scrolls, sheets instead of side panels,
@@ -68,7 +68,7 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   page for a game on one screen has its own phone layout too (`.setup-phone`). A change
   to either must work there: `npm run check:browser -- --phone`.
   **A tablet** gets the computer layout, upright with the board on top, made for a finger where `pointer: coarse`
-  (`themes/city/tablet.css`; tips open on a tap, `panels/TapTips.tsx`): `npm run check:browser -- --tablet`.
+  (`themes/tablet.css`; tips open on a tap, `panels/TapTips.tsx`): `npm run check:browser -- --tablet`.
   Making every page work on phones and tablets, then an installable app, is
   Phase 13, the main target now: [docs/MOBILE.md](docs/MOBILE.md).
 - **The Android app** is this same page packed with Capacitor (`client/android/`,

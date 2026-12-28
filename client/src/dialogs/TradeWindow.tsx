@@ -83,7 +83,7 @@ export const TradeSwap = ({ look, ring = false }: { look: Look; ring?: boolean }
 export function tileColor(look: Look, tileIndex: number): string {
   const tile = BOARD[tileIndex]!;
   if (tile.type === "property") return look.sets[tile.group];
-  return tile.type === "station" ? "#6fdcc0" : "#f2c65c";
+  return look.kinds[tile.type === "station" ? "station" : "utility"];
 }
 
 interface TradeTileLineProps {

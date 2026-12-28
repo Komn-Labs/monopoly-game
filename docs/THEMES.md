@@ -161,7 +161,8 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 | --- | --- | --- |
 | `shared/src/themes.ts` | the list of themes (id and name) | yes |
 | `GameSettings.themeId` | which theme a game uses: a room setting like any other | yes |
-| `client/src/themes/<id>/` | each theme's look: a style sheet, fonts and pictures | Model city |
+| `client/src/themes/<id>/` | each theme's look: its colours (`<id>.css`), fonts and pictures (`look.tsx`) | Model city |
+| `client/src/themes/game.css`, `tablet.css` | how a game is drawn in every theme, with no colour of its own | yes |
 | `client/src/themes/ThemeRoot.tsx` | puts a theme on the page; `LOOKS` lists each theme's pictures | yes |
 | `client/src/screens/RoomTheme.tsx` | the picker in the waiting room; its pictures are `THEME_PICTURES` in `lobbyArt.ts` | yes |
 | `client/src/screens/ThemePicker.tsx` | the picker on the one-screen setup page, with a small preview of each theme | yes |
@@ -182,11 +183,12 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 1. Add its id and name to `THEMES`. The server then accepts it, and the pickers
    (setup page and waiting room) offer it beside Model city.
 2. Make `client/src/themes/<id>/look.tsx`, a `Look` (`client/src/themes/look.ts` says
-   which pictures it needs), and add it to `LOOKS`.
+   which pictures it needs, and it gives the sets' colours and what each piece is called), and add it to `LOOKS`.
    Draw its small icon for the waiting room in `ICONS` (`client/src/screens/RoomTheme.tsx`).
-3. Make its style sheet, every rule under `:root[data-theme="<id>"]`, and import it
-   in `main.tsx`.
-4. `npm test` then checks its pictures; `npm run check:browser -- --theme <id>`
+3. Make its style sheet, `client/src/themes/<id>/<id>.css`: a value under `:root[data-theme="<id>"]` for every
+   variable `themes/city/city.css` sets, and its dice. Import it in `main.tsx` after `city.css`. The loading page's
+   colours are the `--l-…` ones in `loading/loading.css`, under `[data-look="<id>"]`.
+4. `npm test` then checks its pictures and that no variable is missing; `npm run check:browser -- --theme <id>`
    plays a game in it.
 
 - The words are in `shared/` because the engine's own messages name tiles ("To
@@ -206,8 +208,13 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
   the board, the latest news, a bar of buttons whose sheets slide up, tap the dice
   to roll) is `client/src/themes/city/phone.css` and `client/src/panels/PhoneParts.tsx`.
   A new look need not draw a phone screen.
-- Colours in `styles.css` become CSS variables in 10.3, so a theme only sets their
-  values. Until then a theme's style sheet overrides the rules it changes.
+- **No colour is written in a shared style sheet** (`styles.css`, `effects.css`, `themes/game.css`,
+  `themes/tablet.css`): each is a variable, named for what it paints (`--tile-ink`, `--panel-rim`), and only shadows
+  and shine in black and white are written out. `themes/colors.test.ts` checks it. `styles.css` draws the plain page
+  under every theme; its own colours (`--plain-…`) mostly don't show in a game. Something a theme can't
+  say with a colour (another shape) is a rule in its own style sheet.
+- Values that a theme gives stand under its name; Model city's stand on the page itself, because coins, dice and
+  cards also show on pages outside a game.
 - Our own code and tests name a tile by its name in Model city (`tileNamed("North
   Station")`), in every theme. The admin page's sums over many games do too (`plainTileName`).
 
@@ -223,7 +230,7 @@ full task list, under [#109](https://github.com/Komn-Labs/monopoly-game/issues/1
 | --- | --- | --- | --- | --- |
 | 10.1 Design sheet | #110 | Gaya | S | built 28 December 2026 |
 | 10.2 Themes in the engine | #111 | Gaya | M | built 27 December 2026 |
-| 10.3 Themes on the screen | #112 | Gaya | M | 10.2; pieces, houses, cards and the centre already come from the theme |
+| 10.3 Themes on the screen | #112 | Gaya | M | built 28 December 2026 |
 | 10.4 Choosing a theme | #113 | Gaya | S | the picker is built; left: the theme in the list of public rooms |
 | 10.5 Last Encore: words | #114 | Gaya | S | 10.1 (10.2 is built) |
 | 10.6 Last Encore: board | #115 | Gaya | M | 10.1 and 10.3 |
@@ -233,7 +240,7 @@ full task list, under [#109](https://github.com/Komn-Labs/monopoly-game/issues/1
 ## 9. Working together
 
 - One branch and one pull request for each step, as in [CLAUDE.md](../CLAUDE.md).
-- Change only your own folders. Ask before editing `styles.css` or the engine
+- Change only your own folders. Ask before editing `styles.css`, `themes/game.css` or the engine
   while someone else's step is changing it.
 - Merge `main` into your branch before opening the pull request.
 

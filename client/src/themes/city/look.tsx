@@ -1,8 +1,8 @@
 /**
  * Model city: a harbour town on a wood and gold board. Cream tiles with one
  * icon each, gold-framed cards with painted places, and 3D pieces that move.
- * The pictures are our own (docs/MODEL-CITY.md); their colours and sizes are in
- * city.css.
+ * The pictures are our own (docs/MODEL-CITY.md); the colours are in city.css,
+ * and what is drawn with them in themes/game.css.
  */
 import type { TokenName } from "../../board/PlayerToken.js";
 import type { Look, Motions } from "../look.js";
@@ -46,6 +46,9 @@ const MOTIONS: Partial<Record<TokenName, Motions>> = {
   },
 };
 
+/** The pieces with names of their own; the others are "the dog", "the car". */
+const NAMES: Partial<Record<TokenName, string>> = { vaultor: "Vaultor", vesper: "Vesper" };
+
 const byName = (files: Record<string, string>): Map<string, string> =>
   new Map(Object.entries(files).map(([path, url]) => [path.replace(/^.*\/|\.\w+$/g, ""), url]));
 
@@ -67,7 +70,9 @@ export const CITY: Look = {
   figure: (piece) => picture(FIGURES, piece),
   motions: (piece) => MOTIONS[piece],
   icon: (what, className) => <CityIcon name={typeof what === "string" ? what : iconName(what)} className={className} />,
+  pieceName: (piece) => NAMES[piece] ?? `the ${piece}`,
   sets: SET_COLORS,
+  kinds: { station: "#6fdcc0", utility: "#f2c65c" },
   cardArt: (tile, foot) => <CardArt tile={tile} foot={foot} />,
   taxArt: (foot) => <TaxArt foot={foot} />,
   centre,

@@ -7,7 +7,8 @@ import { useLook } from "../themes/ThemeRoot.js";
 /**
  * The players' pieces. The piece follows the colour (each colour in
  * PLAYER_COLORS has its own), so nothing about it is stored in the game: players
- * can be told apart by shape as well as by colour. The theme draws each one.
+ * can be told apart by shape as well as by colour. The theme draws each one and
+ * says what it is called: the names here are only what the code calls them.
  */
 export const TOKENS = [
   { name: "dog" },
@@ -20,14 +21,6 @@ export const TOKENS = [
   { name: "vesper" },
 ] as const;
 export type TokenName = (typeof TOKENS)[number]["name"];
-
-/** The pieces with names of their own. */
-const NAMES: Partial<Record<TokenName, string>> = { vaultor: "Vaultor", vesper: "Vesper" };
-
-/** How a piece is called in words: "the dog", but Vaultor or Vesper, who have names of their own. */
-export function pieceName(token: TokenName): string {
-  return NAMES[token] ?? `the ${token}`;
-}
 
 function tokenFor(color: string): (typeof TOKENS)[number] {
   const index = PLAYER_COLORS.findIndex((c) => c.value === color);
@@ -76,7 +69,7 @@ export function PlayerToken({ color, name, className = "ptoken", up = false }: P
       className={`${className} coin ${out ? "coin--up" : ""}`}
       style={{ "--coin": `url("${out ? coin.empty : coin.whole}")`, "--player-color": color } as CSSProperties}
       role={name ? "img" : undefined}
-      aria-label={name ? `${name}, ${pieceName(token.name)}` : undefined}
+      aria-label={name ? `${name}, ${look.pieceName(token.name)}` : undefined}
       title={name}
       aria-hidden={name ? undefined : true}
     >

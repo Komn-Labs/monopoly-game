@@ -1,15 +1,4 @@
-import { HOTEL, LAND_ON_START_BONUS, PASS_START_BONUS, counted, type ColorGroup, type PropertyState, type ThemeWords, type Tile } from "@game/shared";
-
-export const GROUP_COLORS: Record<ColorGroup, string> = {
-  brown: "#9a6538",
-  lightBlue: "#7cc8f2",
-  pink: "#e26fb3",
-  orange: "#f49a2e",
-  red: "#e5383b",
-  yellow: "#f3d02c",
-  green: "#2ea45a",
-  darkBlue: "#3156c9",
-};
+import { HOTEL, LAND_ON_START_BONUS, PASS_START_BONUS, counted, type PropertyState, type ThemeWords, type Tile } from "@game/shared";
 
 /** Short text under the name: the price, or what the tile does. */
 export function tileCaption(tile: Tile, words: ThemeWords): string | null {

@@ -48,7 +48,7 @@ describe("placePieces", () => {
     const pieces = placePieces(players(5, JAIL, 2), "p4");
     expect(pieces.map((p) => p.inCell)).toEqual([true, true, false, false, false]);
     for (const piece of pieces) expect(base(piece).x > 88).toBe(piece.inCell);
-    // The bars are drawn at 300, between them (themes/city/city.css).
+    // The bars are drawn at 300, between them (themes/game.css).
     for (const piece of pieces) expect(piece.z < 300).toBe(piece.inCell);
   });
 

@@ -19,7 +19,7 @@ const draw = (theme: ThemeId, what: ReactElement) => renderToStaticMarkup(<LookO
 const tile = (name: string) => BOARD[tileNamed(name)] as OwnableTile;
 const decks = Object.keys(CARDS) as CardDeck[];
 
-describe.each(THEMES.filter((t) => LOOKS[t.id]).map((t) => [t.name, LOOKS[t.id]!] as const))("%s", (_name, look) => {
+describe.each(THEMES.filter((t) => LOOKS[t.id]).map((t) => [t.name, LOOKS[t.id]!, t.id] as const))("%s", (_name, look, id) => {
   it("has a coin and a figure for every piece", () => {
     const pictures = TOKENS.flatMap(({ name }) => [...Object.values(look.coin(name)), look.figure(name)]);
     expect(pictures).toHaveLength(TOKENS.length * 4);
@@ -32,6 +32,15 @@ describe.each(THEMES.filter((t) => LOOKS[t.id]).map((t) => [t.name, LOOKS[t.id]!
     const groups = BOARD.flatMap((t) => (t.type === "property" ? [t.group] : []));
     expect(new Set(groups.map((group) => look.sets[group])).size).toBe(8);
     expect(look.centre).toBeTruthy();
+  });
+
+  it("calls every piece by a name of its own, and has a colour for stations and one for utilities", () => {
+    const names = TOKENS.map(({ name }) => look.pieceName(name));
+    expect(new Set(names).size).toBe(TOKENS.length);
+    // The picker names it by itself: "Dog", "Vaultor".
+    const picker = draw(id, <ColorPicker label="Colour" value="#ef4444" taken={[]} onPick={() => {}} />);
+    for (const name of names) expect(picker).toContain(`title="${name.replace(/^the ./, (start) => start.at(-1)!.toUpperCase())}"`);
+    expect(look.kinds.station).not.toBe(look.kinds.utility);
   });
 
   it("has a card for every tile", () => {

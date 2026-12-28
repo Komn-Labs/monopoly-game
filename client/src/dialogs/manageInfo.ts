@@ -27,7 +27,6 @@ import {
   type Themed,
   type TileActionType,
 } from "@game/shared";
-import { GROUP_COLORS } from "../board/theme.js";
 import { formatMoney } from "../game/format.js";
 import { capital } from "../game/words.js";
 
@@ -54,8 +53,6 @@ export interface ManageRow {
 
 export interface ManageGroup {
   title: string;
-  /** The colour set's colour; null for stations and utilities. */
-  color: string | null;
   /** The colour set ("orange"); null for stations and utilities. */
   group: ColorGroup | null;
   /** The player owns the whole colour set (they can build on it). */
@@ -157,7 +154,6 @@ export function manageGroups(state: GameState, playerId: PlayerId): ManageGroup[
       const colorGroup = tile.type === "property" ? tile.group : null;
       group = {
         title,
-        color: colorGroup ? GROUP_COLORS[colorGroup] : null,
         group: colorGroup,
         complete: colorGroup !== null && ownsWholeGroup(state, playerId, tile.index),
         rows: [],

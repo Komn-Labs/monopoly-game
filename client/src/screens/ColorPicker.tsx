@@ -1,6 +1,8 @@
 /** A row of colour swatches: the new game screen picks each player's colour with it, and so does the waiting room. */
 import { PLAYER_COLORS } from "@game/shared";
 import { PlayerToken, tokenNameFor } from "../board/PlayerToken.js";
+import type { Look } from "../themes/look.js";
+import { useLook } from "../themes/ThemeRoot.js";
 
 interface ColorPickerProps {
   /** What the group is called for a screen reader, e.g. "Player 1 colour". */
@@ -16,17 +18,18 @@ interface ColorPickerProps {
 
 const capitalized = (word: string) => word[0]!.toUpperCase() + word.slice(1);
 
-/** The name of the piece that comes with a colour, e.g. "Dog". */
-export const pieceName = (color: string) => capitalized(tokenNameFor(color));
+/** The name of the piece that comes with a colour in a theme, e.g. "Dog". */
+export const pieceTitle = (look: Look, color: string) => capitalized(look.pieceName(tokenNameFor(color)).replace(/^the /, ""));
 
 export function ColorPicker({ label, value, taken, onPick, owners }: ColorPickerProps) {
+  const look = useLook();
   // Each colour shows, and is named for, the piece that comes with it.
   return (
     <div className="setup__colors" role="radiogroup" aria-label={label}>
       {PLAYER_COLORS.map((color) => {
         const selected = value === color.value;
         const isTaken = !selected && taken.includes(color.value);
-        const name = pieceName(color.value);
+        const name = pieceTitle(look, color.value);
         return (
           <button
             key={color.value}

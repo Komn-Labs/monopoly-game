@@ -1,0 +1,2996 @@
+/*
+ * How a game looks in every theme: the coins, the board, the cards, the
+ * buttons, the panels and the windows, drawn over the plain page in
+ * styles.css. Not one colour is named here: each is a variable, and a theme
+ * is its values (themes/city/city.css has them all). Shadows and shine in
+ * black and white are the exception (themes/colors.test.ts).
+ */
+
+/* ---------- Coins: a player's piece, wherever a name is ---------- */
+
+.coin {
+  box-sizing: border-box;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  border-radius: 50%;
+  background: var(--coin) center / 100% 100% no-repeat;
+  box-shadow: 0 0.12em 0.25em -0.03em var(--coin-shade);
+}
+
+/* A coin has its shadow in its picture. */
+.coin.coin {
+  filter: none;
+}
+
+/* Its player's turn, or just picked: the coin flips and the character jumps out. */
+.coin--up {
+  z-index: 1;
+  transform: scale(1.1);
+  box-shadow:
+    0 0.2em 0.4em -0.06em var(--coin-shade-up),
+    0 0 0.7em 0.1em color-mix(in srgb, var(--player-color) 50%, transparent);
+  animation: coin-flip 0.6s cubic-bezier(0.3, 0.9, 0.4, 1) backwards;
+}
+
+.coin__character {
+  position: absolute;
+  left: -25%;
+  top: -50%;
+  width: 150%;
+  height: 150%;
+  max-width: none;
+  transform-origin: 50% 83%;
+  pointer-events: none;
+  animation:
+    coin-jump 0.75s 0.25s cubic-bezier(0.3, 0.8, 0.4, 1) backwards,
+    coin-sway 2.8s 1.2s ease-in-out infinite;
+}
+
+/* A heavy giant (Vaultor) doesn't jump out of his coin, nor sway: he rises out of it slowly and stands. */
+.coin__character--heavy {
+  animation: coin-rise 0.9s 0.25s cubic-bezier(0.25, 0.1, 0.25, 1) backwards;
+}
+
+@keyframes coin-rise {
+  0% { opacity: 0; transform: translateY(30%); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes coin-flip {
+  0% { transform: perspective(300px) rotateY(-180deg) scale(0.7); }
+  65% { transform: perspective(300px) rotateY(14deg) scale(1.22); }
+  100% { transform: perspective(300px) rotateY(0) scale(1.1); }
+}
+
+@keyframes coin-jump {
+  0% { opacity: 0; transform: scale(0.35); }
+  45% { opacity: 1; transform: scale(0.92, 1.2); }
+  65% { transform: scale(1.08, 0.92); }
+  82% { transform: scale(0.98, 1.04); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes coin-sway {
+  0%, 100% { transform: none; }
+  30% { transform: rotate(-2.5deg) scale(1, 1.03); }
+  70% { transform: rotate(2.5deg) scale(1, 1.03); }
+}
+
+/* ---------- Pieces standing on the board (board/Pieces.tsx) ---------- */
+
+.pieces {
+  position: absolute;
+  inset: 0;
+  /* Over the tiles, under the windows in the middle of the board. */
+  z-index: 1;
+  pointer-events: none;
+}
+
+.piece {
+  position: absolute;
+  /* Shorter than a step of a move (STEP_MS in usePlayback.ts), so it is there before the next one. */
+  transition:
+    left 0.15s ease-out,
+    top 0.15s ease-out,
+    width 0.3s;
+}
+
+/* A strip of 8 square frames (Look.figure); the piece stands on the first. */
+.piece__frames {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--strip) 0 0 / 800% 100% no-repeat;
+}
+
+/* While it moves the strip plays, one round a second. */
+.piece--moving .piece__frames {
+  animation: piece-frames 1s steps(8, jump-none) infinite;
+}
+
+@keyframes piece-frames {
+  from { background-position: 0 0; }
+  to { background-position: 100% 0; }
+}
+
+/* Its coin, while the figure's own picture isn't here: as tall as the figure, its foot where the figure's feet are. */
+.piece__coin {
+  display: block;
+  width: 72%;
+  margin: 20% 14% 8%;
+  aspect-ratio: 1;
+}
+
+.piece--current .piece__coin {
+  box-shadow: 0 0 0 1px var(--halo), 0 0 5px 1px var(--player-color);
+}
+
+.piece__body {
+  position: relative;
+  display: block;
+}
+
+.piece--left .piece__figure {
+  transform: scaleX(-1);
+}
+
+/* What makes it stand in space: the dark spot under its feet … */
+.piece__ground {
+  position: absolute;
+  left: 17%;
+  top: 83%;
+  width: 66%;
+  height: 16%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--ground), var(--ground-soft) 55%, transparent);
+}
+
+/* … and its own shape as a shadow on the board, away from the light at the top left. A hop leaves it behind. */
+.piece__cast {
+  --lean: -50deg;
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 92%;
+  transform: skewX(var(--lean)) scaleY(0.42);
+  filter: brightness(0) blur(1.5px);
+  opacity: 0.32;
+}
+
+.piece--left .piece__cast {
+  transform: skewX(var(--lean)) scale(-1, 0.42);
+}
+
+/* Whose turn it is: bigger (board/standing.ts), with a glow in the player's colour. */
+.piece--current .piece__figure {
+  filter: drop-shadow(0 0 1px var(--halo)) drop-shadow(0 0 4px var(--player-color));
+}
+
+.piece--current .piece__body {
+  transform-origin: 50% 92%;
+  animation: piece-land 0.55s cubic-bezier(0.3, 0.8, 0.4, 1);
+}
+
+@keyframes piece-land {
+  0% { transform: none; }
+  35% { transform: translateY(-22%) scale(0.96, 1.08); }
+  70% { transform: scale(1.08, 0.9); }
+  100% { transform: none; }
+}
+
+/* The cell's bars again, in front of the prisoners and behind the visitors. */
+.pieces__bars {
+  position: absolute;
+  z-index: 300;
+}
+
+/* ---------- A card (dialogs/PictureCard.tsx): one size everywhere ---------- */
+
+/* Drawn on a card 436 wide and 704 high: every size is a share of that. 290 px wide, or less where the board is small. */
+.place-card {
+  --c: min(290px / 436, 0.084cqmin);
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
+  width: calc(436 * var(--c));
+  height: calc(704 * var(--c));
+  color: var(--card-ink);
+  font-family: var(--board-font);
+  font-size: calc(22 * var(--c));
+  line-height: 1.1;
+  text-align: left;
+  filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.4));
+}
+
+.card-art__picture,
+.card-art__frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.place-card--mortgaged .card-art__picture {
+  filter: grayscale(1) brightness(0.92);
+}
+
+.card-art__dusk {
+  position: absolute;
+  left: calc(6 * var(--c));
+  top: calc(6 * var(--c));
+  width: calc(424 * var(--c));
+  height: calc(290 * var(--c));
+  border-radius: calc(24 * var(--c)) calc(24 * var(--c)) 0 0;
+}
+
+.look-icon {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+
+.look-icon.glyph {
+  vertical-align: -0.16em;
+}
+
+.look-icon.card-art__landmark {
+  --hole: var(--landmark-hole);
+  width: 100%;
+  height: 100%;
+  color: var(--landmark);
+}
+
+/* The tile's icon, in a gold ring. */
+.card-art__badge {
+  position: absolute;
+  left: calc(178 * var(--c));
+  top: calc(234 * var(--c));
+  width: calc(80 * var(--c));
+  height: calc(80 * var(--c));
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: calc(4 * var(--c)) solid var(--gold);
+  border-radius: 50%;
+  color: var(--badge-ink);
+  background: var(--badge);
+  box-shadow: 0 0 0 1px var(--badge-edge), inset 0 0 0 1px var(--badge-edge-in), 0 3px 5px rgb(0 0 0 / 0.4);
+}
+
+.card-art__badge .look-icon {
+  width: calc(54 * var(--c));
+  height: calc(54 * var(--c));
+}
+
+.place-card__stamp {
+  position: absolute;
+  left: 50%;
+  top: calc(146 * var(--c));
+  transform: translate(-50%, -50%) rotate(-10deg);
+  padding: calc(8 * var(--c)) calc(18 * var(--c));
+  font-size: calc(38 * var(--c));
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--card-alert);
+  background: var(--card-stamp);
+  border: calc(4 * var(--c)) solid var(--card-alert);
+  border-radius: calc(12 * var(--c));
+}
+
+.dialog .place-card__name,
+.place-card__name {
+  position: absolute;
+  left: calc(16 * var(--c));
+  right: calc(16 * var(--c));
+  top: calc(319 * var(--c));
+  height: calc(36 * var(--c));
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  font-size: calc(30 * var(--c));
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  color: var(--card-name);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+.dialog .place-card__name--long,
+.place-card__name--long {
+  font-size: calc(27 * var(--c));
+}
+
+.place-card__body {
+  position: absolute;
+  inset: calc(364 * var(--c)) calc(30 * var(--c)) calc(26 * var(--c));
+  display: flex;
+  flex-direction: column;
+}
+
+.place-card__list {
+  flex: 1;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.place-card__list > div {
+  flex: 1;
+  max-height: calc(44 * var(--c));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 calc(12 * var(--c));
+  border-top: 1px solid var(--card-line);
+}
+
+.place-card__list > div:first-child {
+  border-top: 0;
+}
+
+.place-card__list dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.place-card__price dd {
+  font-size: calc(25 * var(--c));
+  font-weight: 700;
+}
+
+/* The rent charged now. */
+.place-card__list > div[aria-current] {
+  color: var(--light);
+  font-weight: 700;
+  background: var(--card-now);
+  border-top-color: transparent;
+  border-radius: calc(7 * var(--c));
+}
+
+.place-card__list > div[aria-current] + div {
+  border-top-color: transparent;
+}
+
+/* What it costs to build, and gives to mortgage. */
+.place-card__costs {
+  flex: none;
+  border-top: 2px solid var(--card-line-strong);
+}
+
+.place-card__costs > div {
+  flex: none;
+  height: calc(34 * var(--c));
+}
+
+.place-card__says {
+  flex: 1;
+  margin: 0;
+  padding: 0 calc(16 * var(--c));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(16 * var(--c));
+  font-size: calc(31 * var(--c));
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.place-card__says--long {
+  font-size: calc(25 * var(--c));
+  font-weight: 600;
+}
+
+.place-card__says p {
+  margin: 0;
+  font-size: calc(23 * var(--c));
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+/*
+ * The card to buy, to look at and to bid for (the owner's pictures, 20 December
+ * 2026) has the middle of the board to itself, so it can be a little larger.
+ * With buttons, its picture is shorter and they stand on green at its foot,
+ * inside the frame; --foot is how high that is.
+ */
+.dialog--card,
+.dialog--card .place-card {
+  --c: min(340px / 436, 0.09cqmin);
+}
+
+.place-card--foot {
+  height: calc((628 + var(--foot)) * var(--c));
+}
+
+.card-art__strip {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  background-repeat: no-repeat;
+}
+
+/* The picture moves up by the 40 the frame lost there, and the landmark makes room for the sky. */
+.place-card--foot .card-art__dusk {
+  top: calc(-34 * var(--c));
+  border-radius: 0;
+  clip-path: inset(calc(40 * var(--c)) 0 0 round calc(24 * var(--c)) calc(24 * var(--c)) 0 0);
+}
+
+.place-card--foot .card-art__landmark {
+  transform: scale(0.84);
+  transform-origin: 50% 92%;
+}
+
+.place-card--foot .card-art__badge {
+  top: calc(194 * var(--c));
+}
+
+.place-card--foot .place-card__name {
+  top: calc(279 * var(--c));
+}
+
+.place-card--foot .place-card__body {
+  inset: calc(322 * var(--c)) calc(30 * var(--c)) calc((16 + var(--foot)) * var(--c));
+}
+
+/* Every line about as high as the others. */
+.place-card--foot .place-card__costs > div {
+  height: calc(30 * var(--c));
+}
+
+.place-card__foot {
+  position: absolute;
+  inset: calc(614 * var(--c)) calc(9 * var(--c)) calc(14 * var(--c));
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--c));
+  padding: 0 calc(9 * var(--c));
+  border-top: calc(3 * var(--c)) solid var(--card-foot-line);
+  border-radius: 0 0 calc(17 * var(--c)) calc(17 * var(--c));
+  background: var(--card-foot);
+}
+
+/* Its size comes from the card, like everything on it. */
+:root[data-theme] .place-card__foot :is(.roll-button, .secondary-button) {
+  flex: 176 1 0;
+  width: auto;
+  min-height: 0;
+  height: calc(68 * var(--c));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  margin: 0;
+  padding: 0;
+  font-size: calc(26 * var(--c));
+  font-weight: 700;
+  white-space: nowrap;
+  border-radius: calc(18 * var(--c));
+}
+
+:root[data-theme] .place-card__foot .roll-button {
+  flex-grow: 222;
+}
+
+:root[data-theme] .place-card__foot button:focus-visible {
+  outline-offset: 0;
+}
+
+.place-card__foot .look-icon {
+  width: 1.5em;
+  height: 1.5em;
+}
+
+/*
+ * The Income Tax card (dialogs/TaxCard.tsx): nearly square, drawn on a card 1104
+ * wide. --t is one unit of that; --c only sizes Close.
+ */
+.tax-card {
+  --t: min(460px / 1104, 0.0525cqmin);
+  --c: calc(2.2 * var(--t));
+  position: relative;
+  flex: none;
+  width: calc(1104 * var(--t));
+  height: calc(948 * var(--t));
+  color: var(--tax-ink);
+  font-family: var(--board-font);
+  text-align: center;
+  filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.4));
+}
+
+.tax-card--foot {
+  height: calc(1146 * var(--t));
+}
+
+.tax-card__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.dialog .tax-card__name {
+  position: absolute;
+  inset: calc(447 * var(--t)) calc(60 * var(--t)) auto;
+  margin: 0;
+  font-family: inherit;
+  font-size: calc(98 * var(--t));
+  font-weight: 700;
+  line-height: calc(106 * var(--t));
+  letter-spacing: 0.05em;
+  word-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--card-name);
+  text-shadow: 0 calc(5 * var(--t)) calc(8 * var(--t)) rgb(0 0 0 / 0.45);
+}
+
+.tax-card .place-card__top {
+  inset: calc(42 * var(--t)) calc(48 * var(--t)) auto;
+}
+
+.tax-card__body {
+  position: absolute;
+  inset: calc(574 * var(--t)) calc(56 * var(--t)) auto;
+  height: calc(332 * var(--t));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(26 * var(--t));
+}
+
+.tax-card__body p {
+  margin: 0;
+  font-size: calc(62 * var(--t));
+  font-weight: 700;
+  line-height: 1.24;
+  text-wrap: balance;
+}
+
+/* Between two short gold lines. */
+.tax-card__body .tax-card__asks {
+  display: flex;
+  align-items: center;
+  gap: calc(30 * var(--t));
+  font-size: calc(56 * var(--t));
+  font-style: italic;
+}
+
+.tax-card__asks::before,
+.tax-card__asks::after {
+  content: "";
+  width: calc(146 * var(--t));
+  height: calc(5 * var(--t));
+  border-radius: 9px;
+  background: var(--tax-line);
+}
+
+.tax-card__foot {
+  position: absolute;
+  inset: calc(936 * var(--t)) calc(38 * var(--t)) auto;
+  height: calc(148 * var(--t));
+  display: flex;
+  gap: calc(16 * var(--t));
+}
+
+/* Two choices that are worth the same: flat green, both in a gold rim. */
+:root[data-theme]:not([data-lobby]) .tax-card .tax-card__foot .roll-button {
+  flex: 601 1 0;
+  width: auto;
+  min-height: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-size: calc(54 * var(--t));
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--button-ink);
+  --green: var(--tax-button);
+  background: var(--green) padding-box, var(--rim) border-box !important;
+  border-width: calc(7 * var(--t));
+  border-radius: calc(42 * var(--t));
+  box-shadow: 0 0 0 1px var(--tax-button-line), inset 0 0 0 1px var(--tax-button-line);
+}
+
+:root[data-theme]:not([data-lobby]) .tax-card .tax-card__foot .roll-button:first-child {
+  flex-grow: 409;
+}
+
+:root[data-theme]:not([data-lobby]) .tax-card .tax-card__foot .roll-button:hover:not(:disabled) {
+  --green: var(--tax-button-over);
+}
+
+.dialog--card:focus {
+  outline: none;
+}
+
+/* Why it can't be bought, over the sky of its card. */
+:root[data-theme] .dialog--card {
+  position: relative;
+  padding: 0;
+}
+
+/* Over the picture: a player in gold, and a round button or clock. */
+.place-card__top {
+  position: absolute;
+  inset: calc(18 * var(--c)) calc(20 * var(--c)) auto;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+:root[data-theme] .dialog--card .place-card__top .dialog__reason {
+  top: calc(64 * var(--c));
+  left: 0;
+  right: 0;
+}
+
+.card-player {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: calc(250 * var(--c));
+  margin: 0;
+  font-size: calc(21 * var(--c));
+  font-weight: 600;
+  line-height: 1;
+  color: var(--light);
+}
+
+.card-player .portrait {
+  position: relative;
+  flex: none;
+  width: calc(54 * var(--c));
+  height: calc(54 * var(--c));
+  border-width: calc(3 * var(--c));
+  margin-right: calc(-12 * var(--c));
+}
+
+.card-player__name {
+  padding: calc(5 * var(--c)) calc(13 * var(--c)) calc(6 * var(--c)) calc(19 * var(--c));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: max(1px, 1.5 * var(--c)) solid var(--gold);
+  border-radius: 999px;
+  background: var(--card-over);
+}
+
+.card-player--nobody {
+  min-height: calc(40 * var(--c));
+}
+
+.card-player--nobody .card-player__name {
+  padding-left: calc(13 * var(--c));
+}
+
+:is(.card-close, .card-clock) {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: calc(42 * var(--c));
+  height: calc(42 * var(--c));
+  padding: 0;
+  color: var(--card-over-ink);
+  border: calc(2.5 * var(--c)) solid var(--gold);
+  border-radius: 50%;
+  background: var(--card-over);
+}
+
+.card-close {
+  cursor: pointer;
+}
+
+/* Easy to press on a small board. */
+.card-close::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+
+.card-close:hover {
+  background: var(--card-now);
+}
+
+.card-close:focus-visible {
+  outline: 2px solid var(--card-bid);
+  outline-offset: 2px;
+}
+
+.card-close svg {
+  width: 62%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+/* The time left for a bid: the gold ring runs out. */
+.card-clock {
+  width: calc(54 * var(--c));
+  height: calc(54 * var(--c));
+  font-size: calc(26 * var(--c));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border-color: transparent;
+}
+
+.card-clock svg {
+  position: absolute;
+  inset: calc(-2.5 * var(--c));
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: var(--card-clock);
+  stroke-width: 4;
+  stroke-dasharray: 100;
+}
+
+.card-clock circle {
+  animation: card-clock linear forwards;
+}
+
+@keyframes card-clock {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: 100; }
+}
+
+/* What the owner can do with the place. */
+.card-actions {
+  flex: 1;
+  display: flex;
+  gap: calc(8 * var(--c));
+}
+
+.card-action {
+  position: relative;
+  flex: 1 1 0;
+  height: calc(48 * var(--c));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--light);
+  border: max(1.5px, 2 * var(--c)) solid var(--gold);
+  border-radius: calc(13 * var(--c));
+  background: var(--card-button);
+  cursor: pointer;
+}
+
+.card-action:is(.card-action--mortgage, .card-action--unmortgage) {
+  color: var(--card-button-pale-ink);
+  background: var(--card-button-pale);
+}
+
+.card-action .look-icon {
+  width: calc(36 * var(--c));
+  height: calc(36 * var(--c));
+}
+
+.card-action:hover:not([aria-disabled="true"]) {
+  filter: brightness(1.12);
+}
+
+.card-action[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.card-action[aria-disabled="true"] > * {
+  opacity: 0.4;
+}
+
+.card-action--mortgage[aria-disabled="true"],
+.card-action--unmortgage[aria-disabled="true"] {
+  background: var(--card-button-pale-off);
+}
+
+/* An icon doesn't say what it costs, or why it doesn't work now: pointing at it does. */
+.card-action::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10 * var(--c));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(290 * var(--c));
+  padding: calc(6 * var(--c)) calc(11 * var(--c));
+  font-size: max(11px, 19 * var(--c));
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--light);
+  background: var(--tip);
+  border: 1px solid var(--gold);
+  border-radius: calc(9 * var(--c));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.card-action:is(:hover, :focus-visible)::after {
+  opacity: 1;
+}
+
+/* At the edges it stays on the card. */
+.card-action:first-child:not(:only-child)::after {
+  left: 0;
+  transform: none;
+}
+
+.card-action:last-child:not(:only-child)::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+/* An auction's card has one line more. */
+.place-card__list:has(> .place-card__lead) {
+  line-height: 1;
+}
+
+.place-card__list:has(> .place-card__lead) + .place-card__costs > div {
+  height: calc(26 * var(--c));
+}
+
+/* The highest bid, over the price. */
+.place-card__list > .place-card__lead {
+  flex: none;
+  height: calc(32 * var(--c));
+  max-height: none;
+  margin-bottom: calc(1 * var(--c));
+  font-weight: 700;
+  color: var(--light);
+  background: var(--card-now);
+  border-radius: calc(7 * var(--c));
+}
+
+.place-card__lead + div {
+  border-top: 0;
+}
+
+.place-card__lead dt {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.place-card__lead .look-icon {
+  width: 1.25em;
+  height: 1.25em;
+}
+
+.place-card__lead dd {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+}
+
+.place-card__bid {
+  font-size: calc(29 * var(--c));
+  font-weight: 700;
+  color: var(--card-bid);
+  animation: auction-pop 0.4s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+:root[data-theme] .place-card__lead .auction__raise {
+  align-self: center;
+  font-size: 0.9em;
+}
+
+/* Whose bid it is, over the three bids. */
+.card-bids {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(5 * var(--c)) calc(8 * var(--c));
+}
+
+.card-bids__turn {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  margin: 0;
+  font-size: max(11px, 19 * var(--c));
+  line-height: 1.1;
+  color: var(--light);
+}
+
+:root[data-theme] .card-bids__turn .link-button {
+  font-size: inherit;
+  color: var(--card-bid);
+}
+
+:root[data-theme] .card-bids .auction__bid {
+  height: calc(58 * var(--c));
+  justify-content: center;
+  padding: 0;
+  gap: calc(2 * var(--c));
+  font-size: calc(19 * var(--c));
+  line-height: 1;
+  border-radius: calc(15 * var(--c));
+}
+
+:root[data-theme] .dialog--card .dialog__reason {
+  position: absolute;
+  top: calc(16 * var(--c));
+  left: calc(20 * var(--c));
+  right: calc(20 * var(--c));
+  padding: calc(5 * var(--c)) calc(8 * var(--c));
+  font-size: max(11px, 19 * var(--c));
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
+/* Smaller than the others, so it fits in the middle of the board with who drew it, OK and the countdown; its words are larger to make up for it. */
+.place-card--drawn {
+  --c: min(290px / 436, 0.07cqmin);
+  animation: card-flip 0.35s ease-out;
+}
+
+.place-card--drawn .place-card__says {
+  font-size: max(11px, 36 * var(--c));
+}
+
+.place-card--drawn .place-card__says--long {
+  font-size: max(11px, 31 * var(--c));
+}
+
+/* ---------- The board: wood and gold round cream tiles ---------- */
+
+/* --w is the board's width; the frame is a share of it. Inside, --u is one unit of a board 1340 wide. */
+:root[data-theme] .board {
+  --w: min(96vmin, 1400px);
+  position: relative;
+  width: var(--w);
+  padding: 0.22cqmin;
+  gap: 0.3cqmin;
+  border: calc(var(--w) * 0.0282) solid transparent;
+  border-image: var(--board-frame);
+  border-radius: calc(var(--w) * 0.025);
+  background: var(--gaps) padding-box;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+}
+
+:root[data-theme] .tile,
+:root[data-theme] .board__center {
+  --u: calc(100cqmin / 1340);
+}
+
+/* The middle is light and quiet: the game is on the tiles. */
+:root[data-theme] .board__center {
+  --ink: var(--centre-ink);
+  --ink-soft: var(--centre-ink-soft);
+  color: var(--ink);
+  background-color: var(--centre);
+  background-position: center;
+  background-size: cover;
+  border-radius: calc(4 * var(--u));
+  box-shadow: 0 0 0 calc(3 * var(--u)) var(--gold), inset 0 2px 14px rgb(0 0 0 / 0.14);
+}
+
+/* The windows over it are dark, as the panels are. */
+:root[data-theme] .board__center > .dialog-backdrop {
+  --ink: var(--light);
+  --ink-soft: var(--light-soft);
+  color: var(--ink);
+}
+
+:root[data-theme] .tile {
+  color: var(--tile-ink);
+  font-family: var(--board-font);
+  background: var(--tile);
+  border-radius: calc(6 * var(--u));
+  box-shadow:
+    inset 0 calc(2 * var(--u)) calc(1 * var(--u)) var(--tile-shine),
+    inset 0 calc(-2 * var(--u)) calc(2 * var(--u)) var(--tile-shade);
+}
+
+:root[data-theme] .tile__strip {
+  flex-basis: calc(38 * var(--u));
+  gap: calc(1 * var(--u));
+  /* Houses and hotels are white on every set; their dark edge keeps them clear on yellow and light blue. */
+  --edge-line: drop-shadow(0 0 calc(1 * var(--u)) var(--building-edge)) drop-shadow(0 calc(1 * var(--u)) calc(1 * var(--u)) var(--building-edge-soft));
+  color: var(--building);
+  box-shadow: inset 0 calc(2 * var(--u)) calc(2 * var(--u)) rgb(255 255 255 / 0.35), inset 0 calc(-2 * var(--u)) calc(2 * var(--u)) rgb(0 0 0 / 0.22);
+}
+
+:root[data-theme] :is(.tile--left, .tile--right) .tile__strip {
+  flex-basis: calc(40 * var(--u));
+}
+
+:root[data-theme] .tile__house {
+  width: calc(25 * var(--u));
+  height: calc(25 * var(--u));
+  filter: var(--edge-line);
+}
+
+:root[data-theme] .tile__hotel {
+  width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
+  filter: var(--edge-line);
+}
+
+/*
+ * On every side of the board the icons end on one line, the names start under
+ * it and the prices stand under those: --line is where the icon ends, --size
+ * how big it is, --two the room for a name on two lines.
+ */
+:root[data-theme] .tile:not(.tile--corner) {
+  --size: calc(50 * var(--u));
+  --two: calc(36 * var(--u));
+  --left: calc(2 * var(--u));
+  --right: calc(2 * var(--u));
+}
+
+:root[data-theme] .tile--bottom {
+  --line: calc(85 * var(--u));
+}
+
+:root[data-theme] .tile--top {
+  --line: calc(71 * var(--u));
+}
+
+:root[data-theme] :is(.tile--top, .tile--property):not(.tile--corner) {
+  --size: calc(42 * var(--u));
+}
+
+:root[data-theme] :is(.tile--left, .tile--right):not(.tile--corner) {
+  --line: calc(44 * var(--u));
+  --size: calc(36 * var(--u));
+  --two: calc(34 * var(--u));
+  --left: calc(14 * var(--u));
+  --right: calc(40 * var(--u));
+}
+
+:root[data-theme] .tile--right:not(.tile--corner) {
+  --left: calc(40 * var(--u));
+  --right: calc(14 * var(--u));
+}
+
+:root[data-theme] .tile:not(.tile--corner) .tile__body {
+  position: static;
+  padding: 0;
+}
+
+:root[data-theme] .tile:not(.tile--corner) :is(.tile__icon, .tile__name, .tile__caption) {
+  position: absolute;
+  left: var(--left);
+  right: var(--right);
+  margin: 0 auto;
+}
+
+:root[data-theme] .tile:not(.tile--corner) .tile__icon {
+  top: calc(var(--line) - var(--size));
+  width: var(--size);
+  height: var(--size);
+}
+
+:root[data-theme] .tile:not(.tile--corner) .tile__name {
+  top: calc(var(--line) + 2 * var(--u));
+  height: var(--two);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(17 * var(--u));
+  line-height: 1.04;
+  overflow-wrap: normal;
+}
+
+:root[data-theme] :is(.tile--left, .tile--right):not(.tile--corner) .tile__name {
+  font-size: calc(16 * var(--u));
+}
+
+:root[data-theme] .tile:not(.tile--corner) .tile__caption {
+  top: calc(var(--line) + var(--two) + 2 * var(--u));
+  font-size: calc(16 * var(--u));
+  line-height: 1.1;
+  white-space: nowrap;
+  color: inherit;
+}
+
+:root[data-theme] .tile:not(.tile--corner) .tile__caption--mortgaged {
+  font-size: calc(13 * var(--u));
+  letter-spacing: 0;
+  color: var(--tile-alert);
+}
+
+:root[data-theme] .tile--mortgaged {
+  background: repeating-linear-gradient(135deg, var(--tile-mortgaged) 0 calc(9 * var(--u)), var(--tile-mortgaged-stripe) calc(9 * var(--u)) calc(18 * var(--u)));
+}
+
+/* The corners: a big icon, the name, and what it does. */
+:root[data-theme] .tile--corner .tile__body {
+  gap: calc(6 * var(--u));
+}
+
+:root[data-theme] .tile--corner .tile__icon {
+  width: calc(74 * var(--u));
+  height: calc(74 * var(--u));
+  color: inherit;
+}
+
+:root[data-theme] .tile--corner .tile__name {
+  font-size: calc(25 * var(--u));
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+:root[data-theme] .tile--corner .tile__caption {
+  font-size: calc(15 * var(--u));
+  font-weight: 500;
+  line-height: 1.15;
+  color: inherit;
+}
+
+:root[data-theme] .tile--goToJail .tile__name {
+  color: var(--tile-go);
+}
+
+:root[data-theme] .jail__cell {
+  border-color: var(--tile-ink);
+  border-bottom-left-radius: calc(8 * var(--u));
+  background: var(--cell);
+}
+
+:root[data-theme] .jail__bars,
+.pieces__bars {
+  background: repeating-linear-gradient(90deg, transparent 0 0.97em, var(--tile-ink) 0.97em 1.23em);
+}
+
+:root[data-theme] .jail__name {
+  top: calc(3 * var(--u));
+  padding: calc(1 * var(--u)) calc(10 * var(--u));
+  font-size: calc(22 * var(--u));
+  font-weight: 700;
+  color: inherit;
+  background: var(--tile);
+}
+
+:root[data-theme] .jail__visiting {
+  font-size: calc(14 * var(--u));
+  line-height: 1.15;
+  color: inherit;
+}
+
+/* Whose it is: a line in their colour along the outer edge, and nothing else. */
+:root[data-theme] :is(.tile--top, .tile--bottom) .tile__owner {
+  height: calc(12 * var(--u));
+}
+
+:root[data-theme] :is(.tile--left, .tile--right) .tile__owner {
+  width: calc(12 * var(--u));
+}
+
+/* ---------- Headings, the turn, the dice, the buttons ---------- */
+
+:root[data-theme]
+  :is(.board__title, .lobby__title, .lobby__heading, .setup__heading, .dialog h2, .dialog h3, .turn, .results h1, .results h2, .jail-panel__title) {
+  font-family: var(--heading);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+:root[data-theme] :is(.setup__heading, .next-step, .player__name) {
+  color: var(--ink);
+}
+
+/* The middle of the board: whose turn, the dice, one big button, and what to do. The skyline stays clear under them. */
+:root[data-theme] .game .board__center {
+  padding: 0 4em 8em;
+  gap: 1.6em;
+}
+
+:root[data-theme] .turn {
+  gap: 0.6em;
+  font-size: 4.2em;
+  line-height: 1.05;
+}
+
+:root[data-theme] .turn__figure {
+  flex: none;
+  width: 2.5em;
+  margin: -0.4em 0;
+  filter: drop-shadow(0 0.12em 0.12em rgb(0 0 0 / 0.35));
+  animation: piece-frames 1s steps(8, jump-none) 1 backwards;
+}
+
+/* Its coin has no air around it in its picture, as the figure has. */
+:root[data-theme] .turn__figure.piece__coin {
+  width: 1.5em;
+  margin: 0.1em 0.3em;
+  animation: none;
+}
+
+/* A die is about as wide as a tile of the street. */
+:root[data-theme] .game .dice {
+  margin: 0.3em 0 0.6em;
+  font-size: 1.1em;
+}
+
+:root[data-theme] .game .action-bar {
+  gap: 1.5em;
+  min-height: 11em;
+}
+
+:root[data-theme] .game .action-bar .roll-button {
+  min-height: max(44px, 2.4em);
+  padding: 0 1.15em;
+  font-size: 1.8em;
+}
+
+:root[data-theme] .game .shortcut {
+  font-size: 0.5em;
+  border-color: rgb(255 255 255 / 0.55);
+}
+
+:root[data-theme] .game .next-step {
+  max-width: 25em;
+  font-size: max(14px, 1.75em);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+:root[data-theme] .game .next-step--owing {
+  padding: 0.8em 1.2em;
+  border-radius: 0.8em;
+  color: var(--bad-soft);
+  background: var(--paper);
+}
+
+/* In jail the heading says so: what is left is the choices, the first one the main button. */
+:root[data-theme] .game .jail-panel {
+  padding: 0;
+  gap: 1.5em;
+  border: 0;
+  background: none;
+}
+
+:root[data-theme] .game .jail-panel__title {
+  display: none;
+}
+
+:root[data-theme] .game .jail-panel__prompt {
+  order: 1;
+  max-width: 25em;
+  font-size: max(14px, 1.75em);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+:root[data-theme] .game .jail-panel__reason {
+  order: 2;
+  font-size: max(14px, 1.4em);
+}
+
+:root[data-theme] .game .jail-panel .roll-button + .roll-button {
+  color: var(--ink);
+  background: var(--sand-dark) !important;
+  box-shadow: 0 0.25em 0 var(--edge);
+}
+
+/* Taken out of the game: why, and whether to stay and watch. */
+:root[data-theme] .removed {
+  max-width: 30rem;
+  gap: 14px;
+  padding: 0 24px;
+  font-size: 1.06rem;
+  line-height: 1.45;
+}
+
+:root[data-theme] .removed :is(h2, p) {
+  margin: 0;
+}
+
+:root[data-theme] .removed h2 {
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+:root[data-theme]:not([data-lobby]) .question .question__go,
+:root[data-theme]:not([data-lobby]) .question .question__go:hover:not(:disabled) {
+  color: var(--button-pale-alert);
+}
+
+:root[data-theme] .removed__ways {
+  margin-top: 8px;
+}
+
+:root[data-theme] .removed__ways > button {
+  min-height: 48px;
+  padding: 0 22px;
+  font-size: 1.1rem;
+}
+
+/* The connection is lost: across the top of the middle, and in sight until it is back. */
+:root[data-theme] .game .banner {
+  position: absolute;
+  z-index: 11;
+  inset: 14px 14px auto;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  margin: 0;
+  padding: 10px 10px 10px 18px;
+  border: 0;
+  border-radius: 16px;
+  font-size: 1rem;
+  text-align: left;
+  color: var(--page);
+  background: var(--brass);
+}
+
+/* The rest moves down out of its way. */
+:root[data-theme] .game .board__center:has(> .banner) {
+  padding-top: 9em;
+}
+
+:root[data-theme] .game .banner .secondary-button {
+  flex: none;
+  font-size: 1rem;
+  min-height: 44px;
+  padding: 0 14px;
+}
+
+/*
+ * The dice: cream blocks with a gold edge and green drilled dots, each lying a
+ * little askew (the owner's picture, 19 December 2026). How they are thrown is
+ * in game/diceTumble.ts (THROWS.city): low, slow and bouncy.
+ * `[data-look="city"]` is the loading page in this theme (loading/),
+ * which can show before the page's theme is set.
+ */
+:is(:root[data-theme], [data-look]) .dice {
+  gap: 1.7em;
+}
+
+:is(:root[data-theme], [data-look]) .dice > :first-child {
+  rotate: -8deg;
+}
+
+:is(:root[data-theme], [data-look]) .dice > :last-child {
+  rotate: 7deg;
+}
+
+:root[data-theme] .roll-button,
+:root[data-theme] .auction__bid,
+:root[data-theme] .results__buttons .results__again {
+  font-family: var(--heading);
+  font-weight: 900;
+  color: var(--roll-ink);
+  /* Over the player's colour, which the button has on the element. */
+  background: var(--accent) !important;
+  border-radius: 14px;
+  box-shadow: 0 0.25em 0 var(--accent-dark);
+}
+
+:root[data-theme]
+  :is(.secondary-button, .offers__button, .results__button, .chat__mic, .chat__cancel) {
+  color: var(--ink);
+  background: var(--sand);
+  border: 0;
+  border-radius: 12px;
+}
+
+:root[data-theme] .dialog .secondary-button {
+  background: var(--sand-dark);
+  box-shadow: 0 0.25em 0 var(--edge);
+}
+
+:root[data-theme]
+  :is(.secondary-button, .offers__button, .results__button):hover:not(:disabled) {
+  color: var(--ink);
+  filter: brightness(1.05);
+}
+
+:root[data-theme] .offers__button:disabled {
+  opacity: 0.5;
+}
+
+/*
+ * The buttons of a game (the owner's picture): glossy green for the main one
+ * and cream for the other choices, both in a gold rim.
+ */
+:root[data-theme]:not([data-lobby])
+  :is(.roll-button, .auction__bid, .results__again, .secondary-button) {
+  --rim: var(--button-rim);
+  border: 3px solid transparent;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 0 0 1px var(--button-rim-line),
+    0 2px 0 var(--button-foot),
+    0 6px 10px rgb(0 0 0 / 0.3);
+}
+
+:root[data-theme]:not([data-lobby]) :is(.roll-button, .auction__bid, .results__buttons .results__again) {
+  color: var(--button-ink);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+  background:
+    radial-gradient(60% 30% at 18% 9%, rgb(255 255 255 / 0.42), transparent) padding-box,
+    var(--button) padding-box,
+    var(--rim) border-box !important;
+}
+
+:root[data-theme]:not([data-lobby]) .secondary-button,
+:root[data-theme]:not([data-lobby]) .game .jail-panel .roll-button + .roll-button {
+  color: var(--button-pale-ink);
+  text-shadow: none;
+  background:
+    var(--button-pale) padding-box,
+    var(--rim) border-box !important;
+}
+
+:root[data-theme]:not([data-lobby]) .secondary-button:hover:not(:disabled) {
+  color: var(--button-pale-ink);
+}
+
+/* A gold star on each side of the big button. */
+:root[data-theme] .game .action-bar .actions > .roll-button {
+  position: relative;
+  padding: 0 2.1em;
+}
+
+:root[data-theme] .game .action-bar .actions > .roll-button::before,
+:root[data-theme] .game .action-bar .actions > .roll-button::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 0.32em);
+  left: 0.85em;
+  width: 0.64em;
+  height: 0.64em;
+  background: var(--button-star);
+  clip-path: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%);
+}
+
+:root[data-theme] .game .action-bar .actions > .roll-button::after {
+  left: auto;
+  right: 0.85em;
+}
+
+:root[data-theme] .chat__send {
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  border-radius: 12px;
+}
+
+:root[data-theme] :is(button, input, select, a):focus-visible {
+  outline: 3px solid var(--brass);
+  outline-offset: 2px;
+}
+
+:root[data-theme] .link-button {
+  color: var(--ink);
+}
+
+:root[data-theme] .cash-change--up {
+  color: var(--good);
+}
+
+:root[data-theme] .cash-change--down {
+  color: var(--bad);
+}
+
+/* ---------- The panels beside the board ---------- */
+
+:root[data-theme] .game {
+  --chat: clamp(15.5rem, 17vw, 20rem);
+  --side: clamp(20rem, 22vw, 25rem);
+  gap: 18px;
+}
+
+:root[data-theme] .game .board {
+  --w: min(var(--stage), 100vw - var(--side) - 18px - 4vmin);
+}
+
+:root[data-theme] .game--chat .board {
+  --w: min(var(--stage), 100vw - var(--chat) - var(--side) - 36px - 4vmin);
+}
+
+:root[data-theme] .side {
+  width: var(--side);
+  gap: 12px;
+}
+
+:root[data-theme] .chat-column {
+  width: var(--chat);
+  gap: 12px;
+}
+
+:root[data-theme] .game-menu__title {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-family: var(--heading);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+:root[data-theme] .game-menu__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+:root[data-theme] .game-menu__buttons {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+:root[data-theme] .game-menu .link-button {
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--ink);
+  border-radius: 12px;
+}
+
+:root[data-theme] .game-menu .link-button:hover:not([aria-disabled="true"]) {
+  background: var(--sand-light);
+}
+
+:root[data-theme] .game-menu .link-button:first-child {
+  margin-left: -10px;
+}
+
+:root[data-theme] .game-menu .game-menu__out {
+  border: 2px solid color-mix(in srgb, var(--ink-soft) 65%, transparent);
+}
+
+:root[data-theme] .game-menu__why {
+  margin-top: 8px;
+  padding: 10px 14px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  background: var(--sand);
+  border-radius: 12px;
+}
+
+/* One gold frame round the players, the properties and the trades, and one round the chat on the other side. */
+:root[data-theme] :is(.side__frame, .chat-column .chat) {
+  --line: var(--panel-line);
+  --row: var(--panel-row);
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 2px solid transparent;
+  border-radius: 18px;
+  background:
+    var(--panel) padding-box,
+    var(--panel-rim) border-box;
+}
+
+:root[data-theme] .side__frame .panel {
+  padding: 0;
+}
+
+:root[data-theme] .players {
+  gap: 8px;
+}
+
+/* One line: the portrait, the name, the money, then whose turn it is or Trade. The columns line up down the list. */
+:root[data-theme] .player {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto 78px;
+  grid-auto-rows: auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--row);
+}
+
+:root[data-theme] .player--current {
+  box-shadow: none;
+}
+
+:root[data-theme] .player__head {
+  display: contents;
+}
+
+/* The line is laid out on the card itself, so a lost connection dims its parts. */
+:root[data-theme] .player--away .player__head > * {
+  opacity: 0.55;
+}
+
+.portrait {
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--brass);
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--player-color) 75%, white), color-mix(in srgb, var(--player-color) 70%, black));
+}
+
+.portrait img {
+  display: block;
+  width: 118%;
+  height: 118%;
+  margin: -9%;
+  object-fit: contain;
+}
+
+:root[data-theme] .player__who {
+  grid-column: 2;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 5px;
+  line-height: 1.15;
+}
+
+:root[data-theme] .player__name {
+  max-width: 100%;
+  font-size: 0.95rem;
+  /* A long name takes two lines. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+:root[data-theme] .player__you {
+  font-size: 0.875rem;
+  opacity: 1;
+}
+
+/* The money stands between two thin lines. */
+:root[data-theme] .player__cash {
+  grid-row: 1;
+  grid-column: 3;
+  box-sizing: border-box;
+  min-width: 4.9rem;
+  margin: 0;
+  padding: 4px 5px;
+  text-align: center;
+  font-family: var(--money-font);
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--gold-text);
+  border: solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-width: 0 1px;
+}
+
+:root[data-theme] .player__cash .cash-change {
+  inset: auto 0 -0.6rem;
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+:root[data-theme] :is(.player__turn, .player__trade) {
+  grid-row: 1;
+  grid-column: 4;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 0 4px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-align: center;
+  text-transform: none;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+:root[data-theme] .player__turn {
+  line-height: 32px;
+  color: var(--on-gold);
+  background: var(--gold-button);
+}
+
+:root[data-theme] .player__trade {
+  position: relative;
+  min-height: 32px;
+  color: var(--gold-text);
+  background: transparent;
+  border: 1.5px solid var(--brass);
+}
+
+/* Easy to press: the whole height of the line. */
+:root[data-theme] .player__trade::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+
+:root[data-theme] .player__trade:hover:not(:disabled) {
+  color: var(--on-gold);
+  background: var(--brass);
+}
+
+:root[data-theme] .player__trade:disabled {
+  opacity: 0.5;
+}
+
+/* What is going on with them, in a strip under the row: jail, a debt, a lost connection, a vote. */
+:root[data-theme] .player > :is(.player__away, .player__kick, .player__badges) {
+  grid-column: 1 / -1;
+  box-sizing: border-box;
+  min-height: 32px;
+  margin-top: 0;
+  padding: 6px 6px 6px 12px;
+  align-items: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  background: var(--window);
+  border-radius: 10px;
+}
+
+:root[data-theme] .player > :is(.player__away, .player__kick) {
+  justify-content: space-between;
+}
+
+:root[data-theme] .player__kick {
+  flex-wrap: nowrap;
+  color: var(--ink);
+}
+
+:root[data-theme] .player__badges {
+  gap: 2px 0;
+}
+
+:root[data-theme] .player__badges .badge {
+  padding: 0;
+  font-size: inherit;
+  color: var(--ink);
+  background: none;
+}
+
+:root[data-theme] .player__badges .badge + .badge::before {
+  content: "·";
+  margin: 0 0.5em;
+}
+
+:root[data-theme] .player__extend {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  font-weight: 700;
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  border-radius: 10px;
+}
+
+:root[data-theme] :is(.game-log, .results__card) {
+  border: 0;
+  border-radius: 18px;
+  background: var(--paper);
+}
+
+:root[data-theme] :is(.game-log__title, .game-log__entries) {
+  color: var(--ink);
+}
+
+/* ---------- The chat beside the board ---------- */
+
+:root[data-theme] .chat-column .chat {
+  font-size: 1rem;
+}
+
+.chat-column .chat__title {
+  margin-bottom: 0;
+}
+
+:root[data-theme] .chat-column .chat__messages {
+  gap: 7px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+/* Each message in a box, as the players and the sets are. */
+:root[data-theme] .chat-column .chat__line {
+  flex: none;
+  display: grid;
+  grid-template-columns: 34px auto minmax(0, 1fr) auto;
+  column-gap: 9px;
+  padding: 7px 10px 8px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--row);
+}
+
+/* This player's own have a gold edge. */
+:root[data-theme] .chat-column .chat__line--mine {
+  border-color: var(--brass);
+}
+
+:root[data-theme] .chat-column :is(.portrait, .chat__dot) {
+  grid-row: 1 / 3;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+}
+
+:root[data-theme] .chat-column .chat__time {
+  align-self: center;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+:root[data-theme] .chat-column :is(.chat__text, .chat__voice) {
+  grid-column: 2 / -1;
+  line-height: 1.4;
+}
+
+:root[data-theme] .chat-column .chat__voice .chat__text {
+  display: block;
+}
+
+/* The box to write in has a line of its own; the microphone and Send stand under it. */
+:root[data-theme] .chat-column .chat__form {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:root[data-theme] .chat-column .chat__input {
+  order: -1;
+  flex: 1 1 100%;
+  height: 48px;
+  padding: 0 14px;
+}
+
+:root[data-theme] .chat-column .chat__form :is(.chat__mic, .chat__send) {
+  flex: 0 0 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+:root[data-theme] .chat-column .chat__form .chat__send {
+  flex: 1 1 auto;
+}
+
+/* Gold, as Your turn and Trade are on the other side. */
+:root[data-theme] .chat-column .chat__input {
+  border: 1px solid var(--line);
+  background: var(--field);
+}
+
+:root[data-theme] .chat-column .chat__send {
+  color: var(--on-gold);
+  font-weight: 700;
+  background: var(--gold-button);
+}
+
+:root[data-theme] .chat-column :is(.chat__mic, .chat__cancel) {
+  color: var(--gold-text);
+  background: transparent;
+  border: 1.5px solid var(--brass);
+}
+
+:root[data-theme] .chat-column :is(.chat__mic, .chat__cancel):hover {
+  color: var(--on-gold);
+  background: var(--brass);
+}
+
+:root[data-theme] .chat-column .chat__recording {
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--row);
+}
+
+:root[data-theme] .chat-column .chat__recording > button {
+  flex: 1;
+  min-height: 40px;
+}
+
+/* ---------- The offers and the properties ---------- */
+
+/* Trade news or the waiting offers: a drawer at the foot of the frame. */
+:root[data-theme] .offers {
+  flex: none;
+  min-height: 0;
+  max-height: 45%;
+  margin: auto 0 0;
+  padding: 0;
+  background: var(--row);
+  border: 1px solid var(--brass);
+  border-radius: 14px;
+}
+
+:root[data-theme] .offers__title {
+  flex: none;
+  margin: 0;
+  font-size: 1rem;
+}
+
+:root[data-theme] .offers__toggle {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 13px;
+  cursor: pointer;
+}
+
+:root[data-theme] .offers__toggle:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+
+:root[data-theme] :is(.offers__toggle, .holding):focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: -2px;
+}
+
+:is(.offers__icon, .offers__chevron) {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--gold-text);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.offers__chevron {
+  margin-left: auto;
+  width: 20px;
+  stroke-width: 2.8;
+  transition: transform 0.2s;
+}
+
+.offers--open .offers__chevron {
+  transform: rotate(180deg);
+}
+
+.offers__new {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--news);
+}
+
+:root[data-theme] .offers__list {
+  padding: 0 14px 12px;
+}
+
+.offers__none {
+  margin: 0;
+  padding: 0 14px 12px;
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+}
+
+:root[data-theme] .offers__item {
+  padding: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  border-left: 0;
+  border-radius: 0;
+  background: none;
+}
+
+:root[data-theme] .offers__item + .offers__item {
+  padding-top: 10px;
+  border-top: 1px solid var(--sand-dark);
+}
+
+:root[data-theme] .offers__waiting {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+:root[data-theme] .offers__button {
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+:root[data-theme] .offers__news {
+  font-size: 0.9rem;
+}
+
+/* The properties: a box for each set, its colour down the left edge, a line for each place. */
+.holdings {
+  flex: 1;
+  min-height: 8rem;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A panel's heading: a gold icon, the words, and a gold line from them to the edge. */
+.panel-title {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 4px 8px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.panel-title::after {
+  content: "";
+  flex: 1;
+  min-width: 12px;
+  height: 1px;
+  margin-left: 8px;
+  background: linear-gradient(90deg, var(--brass), color-mix(in srgb, var(--brass) 30%, transparent));
+}
+
+.panel-title__icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
+  color: var(--gold-icon);
+}
+
+.holdings__whose {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.holdings__empty {
+  margin: 0;
+  padding: 4px;
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+}
+
+:is(.holdings__sets, .holdings__rows) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.holdings__sets {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.holdings__set {
+  /* A little lighter than on the cream tiles, to show on the dark. */
+  --mark: color-mix(in srgb, var(--group-color) 85%, white);
+  flex: none;
+  position: relative;
+  padding-left: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--mark) 24px, transparent 0);
+  overflow: hidden;
+}
+
+/* A whole set can be built on: a gold edge. */
+.holdings__set--full {
+  border-color: var(--brass);
+  box-shadow: inset 0 0 0 1px var(--brass);
+}
+
+.holdings__rows {
+  border-radius: 10px 0 0 10px;
+  background: var(--row);
+}
+
+.holdings__rows > li + li {
+  border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent);
+}
+
+.holding {
+  width: 100%;
+  min-height: 35px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 12px 2px 10px;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.holding:hover {
+  background: rgb(255 255 255 / 0.06);
+}
+
+.holding__icon {
+  --hole: var(--panel-hole);
+  flex: none;
+  width: 27px;
+  height: 27px;
+  margin-right: 6px;
+  color: var(--gold-text);
+}
+
+.holding__name {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.holding__buildings {
+  flex: none;
+  display: flex;
+  gap: 1px;
+  color: var(--building);
+}
+
+.holding__building {
+  width: 14px;
+  height: 14px;
+}
+
+.holding__build {
+  flex: none;
+  padding: 2px 7px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--on-gold);
+  background: var(--gold-button);
+  border-radius: 999px;
+}
+
+.holding__mortgaged {
+  flex: none;
+  font-size: 0.82rem;
+  color: var(--bad);
+}
+
+.holding--mortgaged :is(.holding__icon, .holding__name, .holding__dot) {
+  opacity: 0.5;
+}
+
+.holding__dot {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--mark);
+}
+
+/* A set just completed shines once. */
+.holdings__set--new {
+  animation: set-shine 1.2s ease-in-out;
+}
+
+.holdings__set--new::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.6) 50%, transparent 70%) 150% 0 / 250% 100%;
+  animation: set-sweep 1.2s ease-in-out both;
+}
+
+:root[data-theme]
+  :is(.chat__empty, .chat__time, .chat__count, .online__note, .results__note, .offers__waiting) {
+  color: var(--ink-soft);
+}
+
+:root[data-theme] .chat__line--mine .chat__name {
+  color: var(--brass);
+}
+
+/* ---------- Windows: they fill the middle of the board and don't dim it ---------- */
+
+:root[data-theme] .dialog-backdrop {
+  background: var(--window);
+}
+
+:root[data-theme] .dialog {
+  max-width: 100%;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* A drawn card: close together, so it all stays in the middle of a small board. */
+:root[data-theme] .dialog:has(> .place-card--drawn) {
+  gap: 0.5em;
+  padding: 0.4em;
+}
+
+:root[data-theme] .card-timer {
+  height: 0.6em;
+  background: var(--paper);
+}
+
+:root[data-theme] .card-timer__bar {
+  background: var(--ink);
+}
+
+:root[data-theme] .jail-panel {
+  border: 0;
+  border-radius: 18px;
+  background: var(--paper);
+}
+
+/* ---------- The two trade windows (dialogs/TradeWindow.tsx) ---------- */
+
+/*
+ * The owner's picture of 20 December 2026. Two columns need more room than the
+ * middle of the board has, so the window lies over the whole board, which shows
+ * dimmed round it. Everything in it is in em, and the em grows with the board.
+ */
+:root[data-theme] .board__center > .deal-backdrop {
+  --tiles: calc(-13.6cqmin);
+  inset: var(--tiles);
+  border-radius: calc(10 * var(--u));
+  background: var(--deal-veil);
+}
+
+:root[data-theme] .deal {
+  --line: var(--deal-line);
+  --c: 0.048em;
+  position: relative;
+  box-sizing: border-box;
+  width: min(97cqmin, 58em);
+  max-width: none;
+  max-height: 97cqmin;
+  align-items: stretch;
+  gap: 0.7em;
+  padding: 0.8em 1.2em 1em;
+  font-size: clamp(12px, 2.05cqmin, 17px);
+  line-height: 1.2;
+  text-align: left;
+  color: var(--deal-ink);
+  border: 2px solid transparent;
+  border-radius: 1.6em;
+  background:
+    var(--deal) padding-box,
+    var(--deal-rim) border-box;
+  box-shadow: 0 0 0 1px var(--deal-edge), 0 0.8em 2em rgb(0 0 0 / 0.5);
+  overflow: hidden;
+}
+
+.deal:focus {
+  outline: none;
+}
+
+.deal .deal__title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8em;
+  margin: 0 2em;
+  font-size: 1.65em;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+:is(.deal__title, .deal__players)::before,
+:is(.deal__title, .deal__players)::after {
+  content: "";
+  height: 2px;
+  background: var(--deal-ray);
+}
+
+.deal__title::before,
+.deal__title::after {
+  flex: 0 1 6em;
+  border-radius: 2px;
+}
+
+.deal > .card-close {
+  position: absolute;
+  top: 0.8em;
+  right: 0.9em;
+  width: 2.3em;
+  height: 2.3em;
+  background: var(--deal-ring);
+}
+
+/* The two players over their columns, with the arrows on the line between. */
+.deal__players {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.4em 3.2em 1.4em minmax(0, 1fr);
+  align-items: center;
+}
+
+.deal__players::before {
+  grid-area: 1 / 2;
+}
+
+.deal__players::after {
+  grid-area: 1 / 4;
+}
+
+.deal__players > .deal__player:first-child {
+  grid-area: 1 / 1;
+}
+
+.deal__players > .deal__swap {
+  grid-area: 1 / 3;
+}
+
+.deal__players > .deal__player:last-child {
+  grid-area: 1 / 5;
+}
+
+.deal__player {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0 0.1em 0 0.4em;
+}
+
+.deal__player > .portrait {
+  flex: none;
+  width: 4em;
+  height: 4em;
+  border: 0.2em solid var(--player-color);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 0.2em 0.5em rgb(0 0 0 / 0.4);
+}
+
+.deal__who {
+  flex: 1;
+  min-width: 0;
+}
+
+.deal__name {
+  display: block;
+  overflow: hidden;
+  font-size: 1.25em;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deal__cash-now {
+  font-size: 1.05em;
+  white-space: nowrap;
+  color: var(--deal-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.deal__more {
+  color: var(--deal-more);
+}
+
+.deal__less {
+  color: var(--deal-less);
+}
+
+.deal__others {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25em;
+  max-width: 4.7em;
+}
+
+.deal__other {
+  padding: 0;
+  font: inherit;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.deal__other .portrait {
+  display: block;
+  width: 2.1em;
+  height: 2.1em;
+  border-color: var(--player-color);
+}
+
+.deal__other:hover {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+.deal__swap {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  font-size: 2em;
+  color: var(--deal-bright);
+}
+
+.deal__swap--ring {
+  box-sizing: border-box;
+  width: 1.6em;
+  height: 1.6em;
+  font-size: 2em;
+  border: 2px solid var(--deal-gold);
+  border-radius: 50%;
+  background: var(--deal-ring);
+}
+
+.deal__swap--ring .look-icon {
+  font-size: 0.9em;
+}
+
+/* The two sides, with a gold line between them. Long lists scroll; the rest stays. */
+.deal__halves {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 1.6em;
+  background: linear-gradient(var(--deal-gold), var(--deal-gold-faint)) 50% 0 / 1px 100% no-repeat;
+}
+
+.deal__half {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+}
+
+.deal .deal__band {
+  flex: none;
+  margin: 0;
+  padding: 0.3em;
+  font-size: 1.2em;
+  font-weight: 700;
+  text-align: center;
+  border: 1.5px solid var(--deal-gold);
+  border-radius: 0.6em;
+  background: var(--deal-band);
+}
+
+.deal__money {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0 0.2em;
+  font-weight: 700;
+}
+
+.deal__coins {
+  --hole: var(--deal-well);
+  font-size: 1.9em;
+  color: var(--deal-coins);
+}
+
+.deal__cash-box {
+  flex: 1 1 4em;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 2.2em;
+  padding: 0 0.2em 0 0.6em;
+  border: 1.5px solid var(--deal-field-line);
+  border-radius: 0.6em;
+  background: var(--deal-field);
+}
+
+.deal__cash-box:focus-within {
+  border-color: var(--deal-bright);
+  box-shadow: 0 0 0 2px var(--deal-field-glow);
+}
+
+.deal__cash-box input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 0 0.1em;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  appearance: textfield;
+}
+
+.deal__cash-box input::placeholder {
+  color: inherit;
+  opacity: 1;
+}
+
+.deal__cash-box input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.deal__clear {
+  flex: none;
+  width: 1.5em;
+  padding: 0;
+  font: inherit;
+  font-size: 1.15em;
+  color: var(--light-soft);
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.deal__step {
+  flex: none;
+  min-width: 2.2em;
+  height: 2.2em;
+  padding: 0 0.5em;
+  font: inherit;
+  color: inherit;
+  border: 1.5px solid var(--deal-gold);
+  border-radius: 0.65em;
+  background: var(--deal-well);
+  cursor: pointer;
+}
+
+.deal__step:hover:not(:disabled) {
+  background: var(--deal-well-over);
+}
+
+.deal__step:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.deal__cards {
+  flex: 1;
+}
+
+.deal__list {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--deal-scroll) transparent;
+}
+
+.deal__list > li {
+  flex: none;
+}
+
+.deal__line {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.65em;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.25em 0.7em 0.25em 0.45em;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 0.6em;
+  background: var(--deal-row);
+}
+
+button.deal__line {
+  cursor: pointer;
+}
+
+button.deal__line:hover:not([aria-disabled="true"], .deal__line--picked) {
+  background: var(--deal-row-over);
+}
+
+.deal__bar {
+  flex: none;
+  align-self: stretch;
+  width: 0.65em;
+  border-radius: 0.25em;
+}
+
+.deal__icon {
+  --hole: var(--deal-well);
+  font-size: 1.9em;
+}
+
+.deal__place {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.1em;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.deal__price {
+  color: var(--light-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.deal__amount {
+  font-size: 1.2em;
+}
+
+.deal__mortgaged {
+  font-size: 0.9em;
+  color: var(--bad);
+}
+
+:is(.deal__star, .deal__set) .look-icon {
+  display: block;
+  color: var(--deal-star);
+}
+
+.deal__tick {
+  flex: none;
+  box-sizing: border-box;
+  width: 1.5em;
+  height: 1.5em;
+  border: 2px solid var(--deal-tick);
+  border-radius: 50%;
+}
+
+.deal__lock {
+  font-size: 1.3em;
+}
+
+/* Picked: cream, with a green tick. */
+.deal__line--picked {
+  color: var(--picked-ink);
+  border-color: var(--picked-line);
+  background: var(--picked);
+}
+
+.deal__line--picked .deal__icon {
+  --hole: var(--picked-hole);
+}
+
+.deal__line--picked .deal__price {
+  color: var(--picked-ink-soft);
+}
+
+.deal__line--picked .deal__star .look-icon {
+  color: var(--picked-star);
+}
+
+.deal__line--picked .deal__mortgaged {
+  color: var(--picked-alert);
+}
+
+.deal__line--picked .deal__tick {
+  border: 0;
+  background: var(--picked-tick);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 12.5l3.8 3.8 7.5-8.2'/%3E%3C/svg%3E");
+}
+
+.deal__line--locked {
+  cursor: not-allowed;
+}
+
+.deal__line--locked > * {
+  opacity: 0.5;
+}
+
+.deal__none {
+  margin: 0;
+  padding: 0.8em;
+  text-align: center;
+  color: var(--light-soft);
+}
+
+/* What it comes to. */
+.deal__sum {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.8em;
+  min-height: 4.2em;
+  box-sizing: border-box;
+  padding: 0.5em 0.9em;
+  border: 1.5px solid var(--deal-gold);
+  border-radius: 0.9em;
+  background: var(--deal-sum);
+}
+
+.deal__sum-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15em;
+  text-align: center;
+}
+
+.deal__sum-things {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.1em 0.8em;
+  max-height: 3.6em;
+  overflow-y: auto;
+  font-size: 1.15em;
+  font-weight: 700;
+}
+
+.deal__thing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.deal__dot {
+  flex: none;
+  width: 0.8em;
+  height: 0.8em;
+  border: 1px solid rgb(255 255 255 / 0.7);
+  border-radius: 50%;
+}
+
+.deal__set {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  font-weight: 600;
+  color: var(--deal-set);
+}
+
+.deal__note {
+  flex: none;
+  min-height: 1.2em;
+  margin: -0.4em 0;
+  text-align: center;
+  color: var(--light-soft);
+}
+
+.deal__note--problem {
+  font-weight: 600;
+  color: var(--deal-problem);
+}
+
+.deal__actions {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 1em;
+}
+
+.deal__button {
+  flex: 0 1 12em;
+  min-height: 2.7em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 0 1em;
+  font: inherit;
+  font-size: 1.15em;
+  font-weight: 700;
+  color: var(--deal-ink);
+  white-space: nowrap;
+  border: 2px solid var(--deal-gold);
+  border-radius: 0.95em;
+  background: var(--deal-button);
+  cursor: pointer;
+}
+
+.deal__button:hover:not(:disabled) {
+  background: var(--deal-button-over);
+}
+
+.deal__button--gold {
+  flex-basis: 15em;
+  color: var(--deal-main-ink);
+  background: var(--deal-main);
+}
+
+.deal__button--gold:hover:not(:disabled) {
+  background: var(--deal-main-over);
+}
+
+.deal__button .look-icon {
+  font-size: 1.4em;
+}
+
+.deal__button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.deal :is(.deal__button, .deal__step, .deal__other, .deal__clear, .card-close):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.deal .deal__line:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.deal__foot {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 1.5em;
+}
+
+/* ---------- The waiting room, the setup page and the results ---------- */
+
+:root[data-theme] .lobby {
+  border-radius: 28px;
+  background: var(--paper);
+  box-shadow: 0 8px 0 var(--edge);
+}
+
+:root[data-theme] :is(.setup__name, .chat__input) {
+  color: var(--ink);
+  border: 2px solid color-mix(in srgb, var(--ink-soft) 65%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--page) 75%, black);
+}
+
+:root[data-theme] .setup__token {
+  width: 2.2em;
+  height: 2.2em;
+}
+
+:root[data-theme] .themes {
+  border: 0;
+  border-radius: 18px;
+  background: var(--sand-light);
+}
+
+/* Inside the box, in light words (a legend otherwise sits on its top edge). */
+:root[data-theme] .themes legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 0.5em;
+  text-align: center;
+  /* The board's middle has dark words; the box is dark. */
+  color: var(--light);
+}
+
+:root[data-theme] .themes__choices {
+  clear: both;
+}
+
+:root[data-theme] input:is([type="checkbox"], [type="radio"]) {
+  accent-color: var(--accent);
+}
+
+:root[data-theme] .results__place {
+  background: var(--sand-light);
+}
+
+:root[data-theme] .results__place--winner {
+  background: var(--sand);
+}
+
+:root[data-theme] .results__tiles li {
+  background: var(--sand-light);
+}
+
+:root[data-theme] .results__head {
+  color: var(--ink);
+}
+
+/* ---------- styles.css's dark words and pale lines, for a dark page ---------- */
+
+:root[data-theme] :is(.game-log__turn, .jail-panel__prompt) {
+  color: var(--ink);
+}
+
+:root[data-theme] :is(.results__out, .chat__text--gone, .setup__remove) {
+  color: var(--ink-soft);
+}
+
+:root[data-theme] :is(.auction__raise, .offers__waiting--reading) {
+  color: var(--good);
+}
+
+:root[data-theme]
+  :is(.player__connection, .player__away, .player__cash--negative, .jail-panel__reason, .bankrupt-link, .next-step--owing, .chat__recording, .chat__problem) {
+  color: var(--bad);
+}
+
+:root[data-theme] .setup__remove:hover:not(:disabled) {
+  background: var(--sand);
+}
+
+:root[data-theme] .offers__news {
+  color: var(--ink);
+  background: var(--sand-dark);
+}
+
+:root[data-theme] :is(.results__table th, .results__table td) {
+  border-color: var(--sand-dark);
+}
+
+:root[data-theme] .graph__grid {
+  stroke: var(--sand-dark);
+}
+
+:root[data-theme] .graph__tick {
+  fill: var(--ink-soft);
+}
+
+:root[data-theme] .graph__name {
+  fill: var(--ink);
+  stroke: var(--paper);
+}
+
+.setup__colors:has(.swatch--coin) {
+  gap: 0.5em;
+}
+
+.swatch--coin {
+  width: 2em;
+  height: 2em;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.swatch--coin:disabled {
+  opacity: 0.35;
+}
+
+.swatch__coin {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coin--up,
+  .coin__character,
+  .holdings__set--new,
+  .holdings__set--new::after,
+  .place-card__bid,
+  .turn .turn__figure,
+  .piece .piece__body,
+  .piece .piece__frames {
+    animation: none;
+  }
+
+  .piece {
+    transition: none;
+  }
+}

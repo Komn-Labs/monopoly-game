@@ -102,7 +102,7 @@ about the look, the design is right.
   **The right panel was redrawn on 20 December 2026** from the owner's picture: one gold
   frame, a line for each player (portrait, name, money, Your turn or Trade), a box for
   each set with its colour down the left edge, and the trades in a drawer at the foot
-  (`.side__frame` in `city.css`). The figure no longer jumps out of its coin there.
+  (`.side__frame` in `themes/game.css`). The figure no longer jumps out of its coin there.
   The chat on the left has the same frame, with a box and a portrait for each message.
 - 11.4: all of it. The property card, alone in the middle of the board, for buying, for
   clicking a tile and for an auction. Since 20 December 2026 (the owner's pictures) its
@@ -185,7 +185,8 @@ Nothing changes in General.
   with their licence. The page must not load them from Google.
 - `client/src/themes/city/city.css`: the colours, round corners, shadows and button styles as
   CSS variables, only under `:root[data-theme="city"]`. `styles.css` holds General
-  and everything the two looks share.
+  and everything the two looks share. (Since 10.3 it holds only the fonts and the colours: what is drawn with them,
+  for every theme, is `client/src/themes/game.css`.)
 - A test that every piece, ownable tile and tax tile has its picture.
 
 ### 11.2 Pieces and buildings on the board
