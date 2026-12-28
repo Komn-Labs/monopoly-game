@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { counted, countedTeller } from "../socket.js";
+import { hasAccepted } from "../game/terms.js";
+import { browserStorage, counted, countedTeller } from "../socket.js";
 
-/** In the privacy policy: what the player said about being counted when they come back, and the way to change it. */
+/** In the privacy policy: whether the player is counted when they come back, and the way to change it. */
 export function CountedChoice() {
   const [answer, setAnswer] = useState(counted.answer);
   const say = (yes: boolean) => {
@@ -12,7 +13,11 @@ export function CountedChoice() {
   return (
     <div className="legal__choice" role="group" aria-label="Counting you when you come back">
       <p role="status">
-        {answer === "yes" ? "You said yes: we count you when you come back." : answer === "no" ? "You said no: we don’t count you when you come back." : "You haven’t said yes, so we don’t count you when you come back."}
+        {answer === "yes"
+          ? "We count you when you come back."
+          : answer === null && !hasAccepted(browserStorage())
+            ? "We don’t count you yet. We do once you agree to the terms before an online game, unless you turn it off here."
+            : "We don’t count you when you come back."}
       </p>
       {answer !== "no" && (
         <button type="button" className="dark-button" onClick={() => say(false)}>

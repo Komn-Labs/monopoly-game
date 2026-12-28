@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { newPushKeys } from "../server/src/push.js";
-import { Devtools, PLAY_STEP, answerCounted, buildGame, findChrome, reachable, sleep, start, startGame, stopAll, waitFor } from "./browserTools.js";
+import { Devtools, PLAY_STEP, agree, buildGame, findChrome, reachable, sleep, start, startGame, stopAll, waitFor } from "./browserTools.js";
 import { auditSizes, resize } from "./phoneTools.js";
 
 const { values: options } = parseArgs({ options: { shots: { type: "string" } } });
@@ -131,12 +131,7 @@ async function main(): Promise<void> {
     await page.evaluate(type(box, name));
     await waitFor(button, () => page.evaluate<boolean>(press("button", button)), 20_000);
     await waitFor(`the waiting room or the terms for ${name}`, async () => (await there(page, ".terms")) || (await there(page, ".room .room-code")), 15_000);
-    if (await there(page, ".terms")) {
-      await page.evaluate(`document.querySelector(".terms__agree input").click()`);
-      await waitFor("Accept and play", () => page.evaluate<boolean>(press(".terms button", "Accept and play")));
-      // Then whether we may count them when they come back; any answer goes on to the room.
-      await answerCounted(page, false);
-    }
+    if (await there(page, ".terms")) await agree(page);
     await waitFor(`the waiting room for ${name}`, () => there(page, ".room .room-code"), 15_000);
   };
   const { page: ann } = await open("Ann", "/", true);
