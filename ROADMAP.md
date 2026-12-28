@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 28 December 2026.* **116 of 130 steps done.**
+*Updated 28 December 2026.* **117 of 131 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -240,7 +240,7 @@ How we get from today's board demo to a finished online multiplayer game.
   the screens, offering only Model city. Next is **Last Encore**, a
   rock world tour ([docs/THEMES.md](docs/THEMES.md)). Next: 10.7, its
   dice and pieces; then players can pick it.
-- 🏙️ **Phase 11, Model city look**: 7 of 10. **11.1** to **11.6** and **11.10** done, and part
+- 🏙️ **Phase 11, Model city look**: 8 of 11. **11.1** to **11.6**, **11.10** and **11.11** done, and part
   of 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
   them): 3D characters, houses and hotels, the new property card and picture
   cards, all in the Model city theme; and a new home page, waiting room and
@@ -248,7 +248,8 @@ How we get from today's board demo to a finished online multiplayer game.
   look: all of these pages and the Model city theme are dark, and colours fade
   from one theme to the next. **11.10** (added 23 December 2026): the waiting room
   shows the picked theme's board in 3D, with the players' characters standing under it
-  and moving at random. **Next: the rest of 11.7
+  and moving at random. **11.11** (added 28 December 2026): the first page, drawn new: two
+  heroes on the board under a full moon, a name and one large Quick Play. **Next: the rest of 11.7
   (message pages and the one-screen setup page).**
 - 🚀 **Phase 9, Launch**: 6 of 9. **9.9** (28 December 2026) done: a new player agrees once, with one button. **9.1** and **9.2** done early (before Phase
   8): the page on Cloudflare Pages, the server on Render. **9.6** (added 24
@@ -371,7 +372,7 @@ with Play again, Change players and Look at the board.
 | 8 | Polish | M | 6 / 9 | Looks and feels finished |
 | 9 | Launch | S | 6 / 9 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
-| 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
+| 11 | Model city look | L | 8 / 11 | The approved new design, as a theme |
 | 12 | Computer players (bots) | L | 8 / 9 | Bots fill rooms and play like people |
 | 13 | Mobile | L | 9 / 11 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
@@ -2363,6 +2364,22 @@ It comes **before 8.5 and 10.3**, which work on the same pages (8.4 was done fir
     room fits one screen without scrolling, and on computers from 1024 × 768 to
     1920 × 1080 nothing is cut off. A piece played a motion within a second of being
     picked, then more at random. `check:browser` passes on a computer and a phone.
+
+- [x] **11.11 The first page** · M (part of #125)
+  - Added 28 December 2026 at the owner's request, from their picture: the first impression, very
+    simple. It replaces the home page of 11.7; the invite page keeps the night street.
+  - Build: a raccoon with a key and an owl with a scythe on the board under a full moon, the game's
+    name in gold, a name box and one large red Quick Play. Create Room, Join by Code, the public
+    rooms and How to play (new: four lines) open in the same place, with no window over the page,
+    and close with their own button, Escape or the phone's Back. One screen on every size, with
+    nothing to scroll to: upright the heroes stand over the controls, which are under the thumb.
+  - How: `screens/HomeScreen.tsx`, `screens/HomeScene.tsx` (the pictures) and `screens/home.css`
+    (its own colours, the same for every theme). Pictures in `assets/home/`, a smaller one of each
+    for a phone; the design and what they were made with are in `~/monopoly-game-art/home-page/`.
+  - Achieve: ✓ two browsers create, join and start a room as before; every part fits one screen
+    from 320 × 568 to 2560 × 1440, upright and sideways, with buttons of 44 px and nothing over
+    anything else (`check:browser -- --phone` and `--tablet` look at them); a phone downloads no more
+    than the budget for the home page allows (`check:size`).
 
 **Phase done when:**
 - [ ] In Model city no page shows General's look, and `check:pr` passes.

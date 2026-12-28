@@ -9,7 +9,7 @@
  *   - the invite button opens the phone's share sheet, with the room's link;
  *   - once playing, both screens fit without scrolling and show the same money.
  */
-import { agree, PLAY_STEP, sleep, waitFor, Devtools } from "./browserTools.js";
+import { agree, createRoom, HOME_NAME, PLAY_STEP, sleep, waitFor, Devtools } from "./browserTools.js";
 import { SIZES, SIZE_NAMES, auditSizes as auditPhone, resize, type SizeName } from "./phoneTools.js";
 
 export interface PhoneOnlineContext {
@@ -112,15 +112,15 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     });
     await host.send("Page.navigate", { url: `${site}/` });
     await waitFor("the home page on the host's phone", () => host.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`));
-    await host.evaluate(typeInto(".home__start input", "Pia"));
-    await host.evaluate(pressButton("Create a room"));
+    await host.evaluate(typeInto(HOME_NAME, "Pia"));
+    await createRoom(host);
     await waitFor("the terms", () => host.evaluate<boolean>(`!!document.querySelector(".terms")`));
     await auditSizes(host, "The terms", "phone");
-    // The phone's Back closes them and stays on the page, with the name still there (13.2).
+    // The phone's Back closes them and nothing else: the new room behind them stays as it was chosen (13.2).
     await host.evaluate(`history.back()`);
     await waitFor("Back to close the terms", async () => !(await host.evaluate<boolean>(`!!document.querySelector(".terms")`)), 5000);
-    if (!(await host.evaluate<boolean>(`!!document.querySelector(".home__play")`))) problem("Back with the terms open left the home page");
-    await waitFor("Create a room again", () => host.evaluate<boolean>(pressButton("Create a room")));
+    if (!(await host.evaluate<boolean>(`!!document.querySelector(".home__create")`))) problem("Back with the terms open closed the new room too, or left the home page");
+    await waitFor("Create Room again", () => host.evaluate<boolean>(pressButton("Create Room")));
     await waitFor("the terms again", () => host.evaluate<boolean>(`!!document.querySelector(".terms")`));
     // Its button and what it agrees to are in sight without scrolling, at every size.
     for (const size of SIZE_NAMES) {

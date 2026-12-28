@@ -4,7 +4,9 @@ import { OFFERED_THEMES, PLAYER_COLORS, THEMES, type Room, type RoomListing } fr
 import type { OnlineLobby, OnlineWaiting } from "../game/useOnlineGame.js";
 import type { RoomList as RoomListState } from "../game/useRoomList.js";
 import { OnlinePage } from "../App.js";
-import { HomeView } from "./HomeScreen.js";
+import { GAME_NAME } from "../name.js";
+import { HomeView, type HomePart } from "./HomeScreen.js";
+import { HOME_LOGO } from "./lobbyArt.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
 import { OutdatedScreen, WaitingScreen } from "./OnlineScreens.js";
 import { THEME_PLACES } from "./RoomTheme.js";
@@ -35,95 +37,149 @@ const home = (props: Partial<Parameters<typeof HomeView>[0]> = {}) => renderToSt
 const buttons = (html: string) =>
   [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].map(([, attrs, text]) => ({ text: text!.replace(/<[^>]+>/g, ""), disabled: /disabled/.test(attrs!) }));
 
+const opened = (part: HomePart, props: Partial<Parameters<typeof HomeView>[0]> = {}) => home({ opened: part, ...props });
+const button = (html: string, text: string) => buttons(html).find((b) => b.text === text);
+const offline: OnlineLobby = { ...lobby, connected: false, server: "offline" };
+
 describe("HomeView", () => {
-  it("has a name box, Play, Create a room, and a way to join or watch with a code", () => {
+  it("has a name box, Quick Play, and a way to a new room, a code, the public rooms, how to play and one screen", () => {
     const html = home();
     expect(html).toContain("Your name");
-    expect(buttons(html).map((b) => b.text)).toEqual(
-      ["Play", "New room", "I have a code", "2", "3", "4", "5", "6", "Friends", "Anyone", "Create a room", "Join", "Watch"],
-    );
+    expect(buttons(html).map((b) => b.text)).toEqual(["How to play", "Quick Play", "Create Room", "Join by Code", "Browse public rooms"]);
     expect(html).toContain('href="/local"');
+    expect(html).toContain('href="/privacy"');
+    expect(html).toContain('href="/terms"');
   });
 
-  it("can't Watch without a code, and buttons wait while the server isn't connected", () => {
-    expect(buttons(home()).find((b) => b.text === "Watch")!.disabled).toBe(true);
-    const offline = buttons(home({ lobby: { ...lobby, connected: false } }));
-    for (const text of ["Play", "Create a room", "Join", "Watch"]) expect(offline.find((b) => b.text === text)!.disabled).toBe(true);
+  it("has the game's name as its heading: the drawn title only while it says that name", () => {
+    expect(HOME_LOGO.says).toBe(GAME_NAME);
+    expect(home()).toMatch(new RegExp(`<h1 class="home__logo"><img [^>]*alt="${GAME_NAME}"`));
   });
 
-  it("offline, says so at once at the top of the form (once), keeps the buttons waiting, and the one-screen link stays", () => {
-    const html = home({ lobby: { ...lobby, connected: false, server: "offline" } });
+  it("has a background that screen readers skip, with nothing in it to press", () => {
+    const html = home();
+    const scene = html.slice(html.indexOf('<div class="home__scene" aria-hidden="true">'), html.indexOf('<div class="home__page">'));
+    expect(scene).toContain("home__hero--left");
+    expect(scene).not.toMatch(/<button|<a |<input/);
+  });
+
+  it("opens one part at a time, in the place of Quick Play, with its way back", () => {
+    const backs = { create: "", code: "", rooms: "Back", how: "Got it" };
+    for (const part of ["create", "code", "rooms", "how"] as const) {
+      const html = opened(part);
+      expect(button(html, "Quick Play")).toBeUndefined();
+      expect(button(html, backs[part])).toEqual({ text: backs[part], disabled: false });
+      expect(html).toContain("home home--open");
+      // The keyboard goes to this when it opens (or to the first choice that is on).
+      expect(html).toMatch(part === "create" ? /home__choice.*aria-pressed="true"/s : /data-first="true"/);
+    }
+    expect(home()).not.toContain("home--open");
+  });
+
+  it("starts a new room as a private one for 4", () => {
+    const html = opened("create");
+    expect([...html.matchAll(/aria-pressed="true">([^<]*)</g)].map((m) => m[1])).toEqual(["4", "Friends"]);
+    expect(buttons(html).map((b) => b.text)).toEqual(["How to play", "2", "3", "4", "5", "6", "Friends", "Anyone", "", "Create Room"]);
+    expect(html).toContain("Your name");
+  });
+
+  it("can't join or watch without a code", () => {
+    const html = opened("code");
+    expect(html).toContain("Room code");
+    for (const text of ["Join", "Just watch"]) expect(button(html, text)!.disabled).toBe(true);
+  });
+
+  it("says how to play in four lines, without asking for a name", () => {
+    const html = opened("how");
+    expect(html.match(/<li>/g)).toHaveLength(4);
+    expect(html).not.toContain("<input");
+  });
+
+  it("without the server, what needs it waits; what only opens a part doesn't", () => {
+    for (const server of ["connecting", "offline"] as const) {
+      const waits = { lobby: { ...lobby, connected: false, server } };
+      expect(button(home(waits), "Quick Play")!.disabled).toBe(true);
+      expect(button(opened("create", waits), "Create Room")!.disabled).toBe(true);
+      for (const text of ["Create Room", "Join by Code", "Browse public rooms", "How to play"]) expect(button(home(waits), text)!.disabled).toBe(false);
+    }
+  });
+
+  it("keeps Quick Play red for the moment it takes to connect, and makes it grey only when that lasts", () => {
+    const soon = (server: OnlineLobby["server"]) => home({ lobby: { ...lobby, connected: false, server } }).includes("home__red--soon");
+    expect(soon("connecting")).toBe(true);
+    expect(soon("offline")).toBe(false);
+    expect(soon("waking")).toBe(false);
+  });
+
+  it("offline, says so at once above the name (once), and the one-screen link stays", () => {
+    const html = home({ lobby: offline });
     expect(html.match(/You&#x27;re offline\./g)).toHaveLength(1);
-    // Before the name box, so a phone shows it without scrolling.
     expect(html.indexOf("You&#x27;re offline.")).toBeLessThan(html.indexOf("Your name"));
     expect(html).not.toContain("waking up");
-    expect(html).not.toContain("Looking for rooms");
-    expect(html).not.toContain("No public rooms right now");
-    for (const text of ["Play", "Create a room", "Join", "Watch"]) expect(buttons(html).find((b) => b.text === text)!.disabled).toBe(true);
     // The note and the corner both lead to the one-screen game.
     expect(html.match(/href="\/local"/g)).toHaveLength(2);
   });
 
-  it("while the server only wakes (the device is online), still says it is waking up", () => {
+  it("while the server only wakes (the device is online), says it is waking up, in the place of what can't be used yet", () => {
     const html = home({ lobby: { ...lobby, connected: false, server: "waking" } });
     expect(html).toContain("Waking up the game server");
     expect(html).not.toContain("offline");
+    expect(button(html, "Quick Play")!.disabled).toBe(true);
+    for (const text of ["Create Room", "Join by Code", "Browse public rooms"]) expect(button(html, text)).toBeUndefined();
   });
 
-  it("has the rooms in the same dialog as Play, and a background screen readers skip", () => {
-    const html = home({ list: list([open]) });
-    const dialog = html.slice(html.indexOf('class="home__dialog"'), html.indexOf('href="/local"'));
-    expect(dialog).toContain(">Play<");
-    expect(dialog).toContain("Public rooms");
-    expect(dialog).toContain("ABCD");
-    expect(html).toContain('<div class="night" aria-hidden="true">');
-    expect(html).toContain('<h1 aria-label="Spinit">Spin<span class="home__failing">i</span>t</h1>');
-  });
-
-  it("starts on a new private room for 4, with the form for a code out of reach", () => {
-    const html = home();
-    expect([...html.matchAll(/aria-pressed="true">([^<]*)</g)].map((m) => m[1])).toEqual(["New room", "4", "Friends"]);
-    const [, first, second] = html.split("<form ");
-    expect(first).toContain("Create a room");
-    expect(first).not.toContain("front__way--off");
-    expect(second).toContain("Room code");
-    expect(second).toContain("front__way--off");
+  it("says why something was refused, over the part that is open", () => {
+    const html = opened("code", { lobby: { ...lobby, error: "There is no room with that code" } });
+    expect(html).toMatch(/role="alert">There is no room with that code</);
   });
 });
 
 describe("the public room list", () => {
+  const rooms = (rooms: RoomListing[] | null, problem: string | null = null, at: OnlineLobby = lobby) => opened("rooms", { list: list(rooms, problem), lobby: at });
+
   it("says it is looking before the first answer, and shows why a request failed", () => {
-    expect(home({ list: list(null) })).toContain("Looking for rooms");
-    expect(home({ list: list(null, "Couldn't get the list of rooms") })).toContain("Couldn&#x27;t get the list of rooms");
+    expect(rooms(null)).toContain("Looking for rooms");
+    expect(rooms(null, "Couldn't get the list of rooms")).toContain("Couldn&#x27;t get the list of rooms");
+    expect(rooms([open], "Couldn't get the list of rooms")).toMatch(/Couldn&#x27;t get the list of rooms.*ABCD/s);
   });
 
   it("says when there are none", () => {
-    expect(home({ list: list([]) })).toContain("No public rooms right now");
+    expect(rooms([])).toContain("No public rooms right now");
   });
 
-  it("lists an open room with Join, a full one with a disabled Full, and a started one with only Watch", () => {
-    const html = home({ list: list([open, full, started]) });
-    const rows = html.split('<li class="home__room">').slice(1);
-    expect(rows).toHaveLength(3);
+  it("without internet, says that and not that there are none or that it is looking", () => {
+    for (const known of [null, []]) {
+      const html = rooms(known, null, offline);
+      expect(html).toContain("Public rooms need the internet.");
+      expect(html).not.toMatch(/Looking for rooms|No public rooms/);
+    }
+    const html = rooms([open], null, offline);
+    expect(html).toContain("ABCD");
+    expect(button(html, "Join")!.disabled).toBe(true);
+  });
+
+  it("has one button for each room: Join where a person can sit, Watch where it is full or has started", () => {
+    const bots: RoomListing = { ...full, code: "MNPQ", bots: 1 };
+    const rows = rooms([open, bots, full, started]).split('<li class="home__room">').slice(1);
+    expect(rows).toHaveLength(4);
     expect(rows[0]).toContain("ABCD");
     expect(rows[0]).toContain("2 of 4 players");
-    expect(buttons(rows[0]!).map((b) => [b.text, b.disabled])).toEqual([["Join", false], ["Watch", false]]);
-    expect(buttons(rows[1]!).map((b) => [b.text, b.disabled])).toEqual([["Full", true], ["Watch", false]]);
-    expect(rows[2]).toContain("in progress, 3 playing");
-    expect(buttons(rows[2]!).map((b) => b.text)).toEqual(["Watch"]);
+    expect(rows[1]).toContain("2 players + 1 bot");
+    expect(rows[3]).toContain("in progress, 3 playing");
+    expect(rows.map((row) => buttons(row)[0]!.text)).toEqual(["Join", "Join", "Watch", "Watch"]);
   });
 
   it("says which board each room plays on, but not one this page has never heard of", () => {
-    const rows = (rooms: RoomListing[]) => home({ list: list(rooms) }).split('<li class="home__room">').slice(1);
+    const rows = (shown: RoomListing[]) => rooms(shown).split('<li class="home__room">').slice(1);
     for (const { id, name } of THEMES) {
-      for (const row of rows([{ ...open, themeId: id }, { ...started, themeId: id }])) expect(row).toContain(`>${name} board</span>`);
+      for (const row of rows([{ ...open, themeId: id }, { ...started, themeId: id }])) expect(row).toContain(`>${name} board</small>`);
     }
     // A page kept in a phone can be older than the server, or newer.
     for (const themeId of ["not-yet", undefined]) expect(rows([{ ...open, themeId } as RoomListing])[0]).not.toContain("home__theme");
   });
 
   it("marks the seats taken and the seats left", () => {
-    const row = home({ list: list([open]) }).split('<li class="home__room">')[1]!;
+    const row = rooms([open]).split('<li class="home__room">')[1]!;
     expect(row.match(/class="home__pip home__pip--taken"/g)).toHaveLength(2);
     expect(row.match(/class="home__pip"/g)).toHaveLength(2);
   });

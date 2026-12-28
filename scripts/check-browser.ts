@@ -168,8 +168,8 @@ async function checkNotch(): Promise<void> {
     await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
     await page.send("Emulation.setSafeAreaInsetsOverride", { insets });
     await page.send("Page.navigate", { url: `http://127.0.0.1:${PAGE_PORT}/` });
-    await waitFor("the home page", () => page.evaluate<boolean>(`location.pathname === "/" && !!document.querySelector(".home__title h1")`));
-    const behind = await page.evaluate<string[]>(`[".home__title h1", ".home__dialog", ".front__corner"].filter((part) => {
+    await waitFor("the home page", () => page.evaluate<boolean>(`location.pathname === "/" && !!document.querySelector(".home__logo")`));
+    const behind = await page.evaluate<string[]>(`[".home__logo", ".home__name", ".home__link", ".home__local", ".home__how", ".home .legal-links"].filter((part) => {
       const box = document.querySelector(part)?.getBoundingClientRect();
       return !box || box.top < ${insets.top} || box.left < ${insets.left} || box.right > innerWidth - ${insets.right} || box.bottom > innerHeight - ${insets.bottom};
     })`);

@@ -357,9 +357,10 @@ they wait), the tiles wear the theme's icons, and every card is a `PictureCard`.
 page, `/local` the one-screen game (`/?seed=…` still opens it), `/room/CODE`
 a room's invite link, `/privacy` and `/terms` only something to read (SPEC.md Part 2, C5), `/admin` the page of the people who run the game (below, "The admin page"). `App.tsx` opens the one-screen game for `/local` and online play
 for the others; a room link without a seat there opens `screens/InviteScreen.tsx`
-(a nickname, then Join, or watch once the game has started). Online, `screens/HomeScreen.tsx` is the home page (name, quick
-play, "New room" or "I have a code", the public room list from
-`game/useRoomList.ts`; the helpers are in `game/rooms.ts`), and
+(a nickname, then Join, or watch once the game has started). Online, `screens/HomeScreen.tsx` is the home page (name, Quick
+Play, and in the same place, one at a time, a new room, a code, the public room list from
+`game/useRoomList.ts` and how to play; the helpers are in `game/rooms.ts`) over a scene of its own
+(`HomeScene.tsx`, `home.css`), and
 `screens/OnlineScreens.tsx` the waiting room, with the invite link to copy
 (`InviteLink.tsx`; `game/copyText.ts` falls back to the old way of copying on
 pages without the Clipboard API, such as http on the local network) and the house rules the host chooses (`RoomSettings.tsx`, plain text for everyone else),

@@ -1,12 +1,12 @@
 /*
- * The lobby: home and invite page, and what the waiting room shares with them
- * (docs/MODEL-CITY.md, 11.7). One look for everyone, whichever theme the room's
+ * The lobby: the invite page, and what the waiting room shares with it
+ * (docs/MODEL-CITY.md, 11.7; the home page is in home.css). One look for everyone, whichever theme the room's
  * host picks. Its colours are Model city's variables (themes/city/city.css): App
  * shows the lobby in that theme. The waiting room itself, which shows the picked
  * theme's board (11.10), is in room.css.
  */
 
-/* ---------- What the three pages share ---------- */
+/* ---------- What the pages share ---------- */
 
 :is(.front, .room) {
   color: var(--ink);
@@ -44,15 +44,10 @@
   overflow-wrap: anywhere;
 }
 
-.field,
-.field__label {
+.field {
   display: block;
   font-size: 0.875rem;
   font-weight: 600;
-}
-
-.field__label {
-  margin-bottom: 6px;
 }
 
 .field input,
@@ -95,8 +90,7 @@
     box-shadow 0.12s;
 }
 
-.big-button:hover:enabled,
-.home__join:hover:enabled {
+.big-button:hover:enabled {
   background: #dd2238;
 }
 
@@ -112,8 +106,7 @@
   cursor: default;
 }
 
-.dark-button,
-.line-button {
+.dark-button {
   min-height: 48px;
   padding: 0 20px;
   font: inherit;
@@ -134,17 +127,7 @@
   background: #fff;
 }
 
-.line-button {
-  color: var(--ink);
-  border: 2px solid var(--ink);
-  background: transparent;
-}
-
-.line-button:hover:enabled {
-  background: var(--sand-light);
-}
-
-:is(.dark-button, .line-button, .home__join, .text-button):disabled {
+:is(.dark-button, .text-button):disabled {
   opacity: 0.5;
   cursor: default;
 }
@@ -197,7 +180,7 @@
   background: var(--ink);
 }
 
-/* ---------- The home and invite pages: the parts in their dialog (the page itself is in night.css) ---------- */
+/* ---------- The invite page: the parts in its dialog (the page itself is in night.css) ---------- */
 
 .front {
   min-height: 100vh;
@@ -236,74 +219,6 @@
 
 .front__note .text-button {
   padding: 0 2px;
-}
-
-.front__or {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 18px 0 12px;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.front__or::before,
-.front__or::after {
-  content: "";
-  flex: 1;
-  height: 2px;
-  background: #4a3355;
-}
-
-.front__ways {
-  display: grid;
-  margin-top: 14px;
-}
-
-.front__way {
-  grid-area: 1 / 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.front__way--off {
-  visibility: hidden;
-}
-
-.front__choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.front__choices > div {
-  flex: 1 1 160px;
-}
-
-.front__choices > div:first-child {
-  flex-basis: 210px;
-}
-
-.front__pair {
-  display: flex;
-  gap: 10px;
-}
-
-.front__pair .dark-button {
-  flex: 2;
-}
-
-.front__pair .line-button {
-  flex: 1;
-}
-
-.home__code.home__code {
-  height: 52px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
 }
 
 :is(.front, .room) .error {
@@ -363,87 +278,6 @@
   font-weight: 700;
   text-underline-offset: 2px;
 }
-
-/* The public rooms (where they stand is in night.css). */
-.home__list {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-  display: grid;
-}
-
-.home__room {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 12px 12px 18px;
-  border-radius: 16px;
-  background: var(--sand);
-}
-
-.home__info {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  font-size: 0.875rem;
-}
-
-.home__host {
-  display: flex;
-  gap: 5px;
-  white-space: nowrap;
-  font-size: 1.0625rem;
-}
-
-/* A long name is cut short, never the room's code. */
-.home__host strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.home__host .room-code {
-  font-weight: 600;
-}
-
-/* The board the room plays on. */
-.home__theme {
-  color: var(--ink-soft);
-}
-
-.home__pips {
-  display: flex;
-  gap: 4px;
-  margin-top: 6px;
-}
-
-.home__pip {
-  width: 16px;
-  height: 8px;
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 2px #8d7690;
-}
-
-.home__pip--taken {
-  background: var(--ink);
-  box-shadow: none;
-}
-
-.home__join {
-  min-height: 44px;
-  padding: 0 18px;
-  font: inherit;
-  font-weight: 700;
-  color: #fff;
-  border: 0;
-  border-radius: 12px;
-  background: var(--accent);
-  cursor: pointer;
-}
-
 
 /* "Go back to your game": a seat from a closed tab (ResumeOffer.tsx, seatKeeper.ts). Stands on its own, like the connectivity note. */
 .resume-offer {
