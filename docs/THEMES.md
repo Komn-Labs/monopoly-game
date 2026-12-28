@@ -1,7 +1,8 @@
 # Theme boards: the plan
 
 *Agreed 12 December 2026. Changed 16 December 2026: Model city is a theme too, and
-the first one built. Last Encore isn't built yet.*
+the first one built. Changed 28 December 2026: the Last Encore design sheet is drawn
+([last-encore/sheet.html](last-encore/sheet.html), open it in a browser), and Last Encore is being built from it.*
 
 This is Phase 10. A game can be played on different **theme boards**. A theme
 changes how the game looks and what things are called. It **never changes the
@@ -28,9 +29,8 @@ every board.
 
 | Who | GitHub | Owns |
 | --- | --- | --- |
-| Gaya | `RanaweeraYHGR` | The engine part; agrees the design |
+| Gaya | `RanaweeraYHGR` | All of Phase 10 since 28 December 2026: the engine, the screen and the whole Last Encore theme |
 | Ravimal | `RavimalRanathunga` | Phase 13, mobile ([docs/MOBILE.md](MOBILE.md)); no Phase 10 steps since 22 December 2026 |
-| Prabashana | *username needed* | The whole Last Encore theme: design, words, board, dice, pieces, icons |
 
 ## 3. What a theme holds
 
@@ -54,10 +54,10 @@ board, counting from Start.
 
 | Leg (set) | Tiles |
 | --- | --- |
-| Garage Years (brown) | 1 Dad's Garage · 3 The Rusty Nail |
+| Garage Years (brown) | 1 Noisy Garage · 3 The Leaky Shed |
 | Club Circuit (light blue) | 6 Blue Cellar · 8 The Neon Rat · 9 Static Lounge |
 | College Halls (pink) | 11 Campus Hall · 13 The Pink Amp · 14 Union Basement |
-| Summer Festivals (orange) | 16 Dustbowl Fest · 18 Sunburn Field · 19 Bonfire Park |
+| Summer Festivals (orange) | 16 Dustbowl Fest · 18 Marigold Field · 19 Bonfire Park |
 | Theatre Run (red) | 21 Velvet Theatre · 23 Crimson Hall · 24 Ruby Playhouse |
 | Coast Arenas (yellow) | 26 Harbour Arena · 27 Goldcoast Dome · 29 Lighthouse Arena |
 | World Stadiums (green) | 31 Emerald Stadium · 32 Skyline Stadium · 34 Monsoon Bowl |
@@ -74,6 +74,13 @@ board, counting from Start.
 | 4, 38 | Income Tax, Luxury Tax | Manager's Cut, Smashed Guitar |
 | 2, 17, 33 | Treasure | Merch Crate |
 | 7, 22, 36 | Surprise | Backstage Pass |
+
+**Checked on 28 December 2026** with a web search for the band, the theme and the
+names most like a real place's. Three were real and were changed: Dad's Garage
+(a theatre in Atlanta), The Rusty Nail (music bars in several cities) and Sunburn
+Field (Sunburn is a big festival in India). No band called Neon Talons was found, and
+no place with one of the other names. Everyday names (Campus Hall, Tour Bus) weren't
+searched. A search is no lawyer: look once more before launch.
 
 ## 5. Last Encore: the cards
 
@@ -119,6 +126,10 @@ Each card keeps the effect of the General card in the same place in its deck.
 
 ## 6. Last Encore: the look
 
+**The design sheet** is [last-encore/sheet.html](last-encore/sheet.html): the whole board, the cards, dice,
+pieces, icons and colours on one page. `npx tsx docs/last-encore/sheet.ts` makes it from the
+drawings beside it (`art/`, `icons.ts`, `cards.ts`, `words.ts`), all drawn for this game.
+
 **Mood:** a dark stage lit in orange and electric blue, with metal edges.
 
 | Use | Colour |
@@ -134,10 +145,12 @@ Each card keeps the effect of the General card in the same place in its deck.
 Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 `#e5262f` `#ffd23f` `#27c46b` `#4461f2`.
 
-- **Pieces:** guitar, drum kit, microphone, amplifier, tour bus, headphones,
-  vinyl record, Rivet. Each keeps a rim in the player's colour.
-- **Icons:** the 4 vehicles, generator, speaker, the two taxes, the two decks,
-  and the 4 corners.
+- **Pieces**, by the player's colour, each with a rim in it: guitar (red), drum kit (blue),
+  tour bus (green), amplifier (orange), headphones (purple), microphone (pink), vinyl
+  record (teal), Rivet (black).
+- **On dark tiles** an owner's band has a thin light edge, or black's can't be seen.
+- **Icons:** one for every place, as Model city has, the 4 vehicles, generator, speaker,
+  the two taxes, the two decks, the 4 corners, the amp stack and the main stage.
 - **Centre:** the logo over a stage with light beams and Rivet.
 - **Cards:** a torn concert ticket for Backstage Pass, a flight case for Merch
   Crate.
@@ -208,13 +221,13 @@ full task list, under [#109](https://github.com/Komn-Labs/monopoly-game/issues/1
 
 | Step | Issue | Who | Size | Starts after |
 | --- | --- | --- | --- | --- |
-| 10.1 Design sheet | #110 | Prabashana | S | now |
+| 10.1 Design sheet | #110 | Gaya | S | built 28 December 2026 |
 | 10.2 Themes in the engine | #111 | Gaya | M | built 27 December 2026 |
 | 10.3 Themes on the screen | #112 | Gaya | M | 10.2; pieces, houses, cards and the centre already come from the theme |
 | 10.4 Choosing a theme | #113 | Gaya | S | the picker is built; left: the theme in the list of public rooms |
-| 10.5 Last Encore: words | #114 | Prabashana | S | 10.1 (10.2 is built) |
-| 10.6 Last Encore: board | #115 | Prabashana | M | 10.1 and 10.3 |
-| 10.7 Last Encore: dice, pieces, icons | #116 | Prabashana | M | drawing after 10.1; adding to the game after 10.3 |
+| 10.5 Last Encore: words | #114 | Gaya | S | 10.1 (10.2 is built) |
+| 10.6 Last Encore: board | #115 | Gaya | M | 10.1 and 10.3 |
+| 10.7 Last Encore: dice, pieces, icons | #116 | Gaya | M | drawing after 10.1; adding to the game after 10.3 |
 | 10.8 Playtest | #117 | everyone | S | 10.4 to 10.7 |
 
 ## 9. Working together
@@ -226,8 +239,6 @@ full task list, under [#109](https://github.com/Komn-Labs/monopoly-game/issues/1
 
 ## 10. To decide
 
-- Are the names above right? Before launch, search for each to be sure no real
-  band, venue or game uses it.
 - Money: keep `$` on every board (proposed), or a sign for each theme?
 - General's jail card says "Get out of jail free", a phrase known from another
   game. Reword it (proposed)?
