@@ -8,6 +8,7 @@ export const SIZES = {
   "small phone": { width: 360, height: 640 },
   phone: { width: 390, height: 844 },
   "phone sideways": { width: 844, height: 390 },
+  "big phone": { width: 430, height: 932 },
   "tablet upright": { width: 768, height: 1024 },
   "tablet sideways": { width: 1180, height: 820 },
 } as const;

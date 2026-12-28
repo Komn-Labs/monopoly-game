@@ -123,7 +123,7 @@ jobs:
       # Plays a real game on the built page in the Chrome that GitHub's runner has.
       - if: matrix.games == 'computer and tablet'
         run: npm run check:browser
-      # On a phone held upright: its own layout, all on one screen, the dice tapped to roll (8.4).
+      # On a phone, at four sizes, upright and sideways: its own layout, all on one screen, the dice tapped to roll (8.4, 13.10).
       - if: matrix.games == 'phone'
         run: npm run check:browser -- --phone --part game --seconds 60
       # Two phones in an online room (13.1).

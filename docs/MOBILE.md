@@ -313,6 +313,13 @@ iPhone, a whole online game, with app switching, an installed app and
 notifications. Every problem found is fixed or gets its own issue. **Done when
 the owner plays a whole game on a phone and signs it off.**
 
+*The checks are built (27 December 2026); the playtest is still to do.* Its sheet, to fill in: [docs/PLAYTEST.md](PLAYTEST.md).
+
+- **The sizes:** `check:pr` and CI already played on a phone, on tablets and online on two phones, since 13.1 to 13.6. New: the
+  game itself goes on at four sizes, one after the other: phone, small phone, sideways and big phone (430 × 932). The check
+  stays at each until the game has moved there, and fails if it stops, scrolls or is cut off at any of them. Online, both phones
+  turn sideways halfway.
+
 ## 6. How Ravimal works
 
 - One branch and one pull request per step, from an up-to-date `main`, as in

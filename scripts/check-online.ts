@@ -449,7 +449,7 @@ async function main(): Promise<void> {
   // The phone watcher: every bot has its robot, and the page fits the screen.
   const phoneMarks = await watcher.page.evaluate<number>(`[...document.querySelectorAll(".phone-player .bot-mark")].filter((el) => el.getClientRects().length > 0).length`);
   if (phoneMarks !== BOTS) problem(`The phone shows ${phoneMarks} robot marks on the players, expected ${BOTS} (with five players the pills have no room for names)`);
-  const fit = await watcher.page.evaluate<{ high: number; wide: number; h: number; w: number; phone: boolean }>(`({ high: document.documentElement.scrollHeight, wide: document.documentElement.scrollWidth, h: innerHeight, w: innerWidth, phone: !!document.querySelector(".game--phone") })`);
+  const fit = await watcher.page.evaluate<{ high: number; wide: number; h: number; w: number; phone: boolean }>(`({ high: document.documentElement.scrollHeight, wide: document.documentElement.scrollWidth, h: document.documentElement.clientHeight, w: document.documentElement.clientWidth, phone: !!document.querySelector(".game--phone") })`);
   if (!fit.phone) problem("The watching tab doesn't use the phone layout");
   if (fit.high > fit.h + 1 || fit.wide > fit.w + 1) problem(`On the phone the page scrolls: it is ${fit.wide} × ${fit.high} on a ${fit.w} × ${fit.h} screen`);
   log(`  Ben's tab has ${(await kept(ben))?.game?.moves.length ?? 0} moves`);

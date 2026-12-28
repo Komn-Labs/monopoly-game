@@ -13,17 +13,17 @@
  *   7. bot games              the bot tournament (check:bots): bots play whole
  *                             games and keep their promises
  *   8. download size          what a phone downloads, against its budget
- *   9. browser check          a real game on the real page in headless Chrome,
- *                             and one on a phone (its own layout, tap to roll,
- *                             one screen)
+ *   9. app and notifications  installs, plays with no internet; real notices
+ *  10. browser check          a real game on the real page in headless Chrome:
+ *                             on a computer, on a phone at four sizes, on a
+ *                             tablet both ways, and with bots; phones and
+ *                             tablets also join and play online
+ *  11. worker, online         the server in Cloudflare's runtime; several
+ *                             browsers in one room show the same game
  *
  * CI runs the same checks on every pull request; run this before opening one.
- * It takes about 5 minutes. `--quick` plays fewer full games and a shorter
- * browser game (about 1 minute): fine while working, not before merging.
- *
- * When online play exists (Phase 6), add its check here and in the workflow
- * (.github/workflows/ci.yml): several browsers in one room must show the same
- * game after every move (SPEC.md Part 2, H).
+ * It takes about 20 minutes. `--quick` plays fewer full games and a shorter
+ * browser game: fine while working, not before merging.
  */
 import { spawn } from "node:child_process";
 import { parseArgs } from "node:util";

@@ -36,7 +36,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 *Updated 28 December 2026.* **118 of 131 steps done.**
 
-- ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
+- ✅ **Phase 0, Foundation**: done. The code is on GitHub (public repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
   Phase 2 on, one pull request per step.
 - ✅ **Phase 1, Game engine**: done. All the rules for one turn work and are
@@ -285,7 +285,7 @@ How we get from today's board demo to a finished online multiplayer game.
   the home screen like an app and sends notifications
   ([docs/MOBILE.md](docs/MOBILE.md)). It builds on 8.4's phone game screen.
   The Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
-  **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.3** (the other pages on a phone), **13.4** (coming back after switching apps), **13.5** (gestures and board zoom), **13.6** (tablets), **13.7** (lighter on data and battery), **13.8** (install to the home screen) and **13.9** (notifications) are built; the last two not tried on real phones yet, and 13.9 waits for its keys on the live server (README.md). **Next: 13.10 (checks and playtest).** The owner's 11.8 will rebuild the results page: it must keep working on a phone, which the phone browser check looks at.
+  **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.3** (the other pages on a phone), **13.4** (coming back after switching apps), **13.5** (gestures and board zoom), **13.6** (tablets), **13.7** (lighter on data and battery), **13.8** (install to the home screen) and **13.9** (notifications) are built; the last two not tried on real phones yet, and 13.9 waits for its keys on the live server (README.md). **13.10**: its checks are built. **Next: the playtest on four real phones** ([docs/PLAYTEST.md](docs/PLAYTEST.md)). The owner's 11.8 will rebuild the results page: it must keep working on a phone, which the phone browser check looks at.
 - 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 12 of 12 built. A
   private page at `/admin` (secret key) shows the games being played now,
   visitors per day, their countries and game stats, kept in Cloudflare's own
@@ -2760,6 +2760,8 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - Build: `check:pr` and CI play on a small phone, sideways, a tablet and the
     phone online join; four people play a whole online game on real phones.
   - Achieve: the owner plays a whole game on a phone and signs it off.
+  - Partly done (27 December 2026): the checks play a phone's game at four sizes and turn the phones online. **Left: the
+    playtest** on four real phones, with the sheet [docs/PLAYTEST.md](docs/PLAYTEST.md), and the owner's sign-off.
 - [ ] **13.11 The Android app** · M *(added 25 December 2026, before Part A was done, at the owner's request)*
   - Build: the game packed inside an Android app with Capacitor. Games with bots need no
     internet; online rooms use the same server as the website. Built on GitHub, which
