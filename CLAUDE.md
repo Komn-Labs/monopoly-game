@@ -61,7 +61,7 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   (`shared/src/themes.ts`), and the pickers don't offer it. `styles.css` draws the
   plain page and `client/src/themes/game.css` every theme's game, with no colour of their own: a theme is values for their
   variables and a `Look` for the pictures; they are in `client/src/themes/<id>/` (docs/THEMES.md, section 7). The pages before an online game look the same for
-  everyone (`screens/lobby.css`, always the Model city look). No rule may read the theme.
+  everyone (`screens/lobby.css`, always the Model city look; the home page has a look of its own, `screens/home.css`). No rule may read the theme.
 - **On a phone** (upright, or under 540 px high) the game screen has its own layout,
   always in Model city: one screen that never scrolls, sheets instead of side panels,
   tap the dice to roll (`game/usePhoneLayout.ts`, `themes/city/phone.css`). The setup

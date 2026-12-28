@@ -43,7 +43,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { LINES } from "../shared/src/bots/chat.js";
 import { OFFERED_THEMES } from "../shared/src/themes.js";
-import { Devtools, agree, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stop, stopAll, waitFor } from "./browserTools.js";
+import { Devtools, HOME_NAME, agree, PLAY_STEP, buildGame, createRoom, findChrome, reachable, sleep, start, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { pretendVoice } from "./pretendVoice.js";
 
 const { values: options } = parseArgs({
@@ -246,9 +246,8 @@ async function main(): Promise<void> {
   const ann = await openTab("Ann");
   await ann.page.send("Page.navigate", { url: `${site}/` });
   await waitFor("the home page", () => ann.page.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`));
-  await ann.page.evaluate(typeInto(".home__start input", "Ann"));
-  await ann.page.evaluate(pressButton("6", "[aria-label=Players]"));
-  await ann.page.evaluate(pressButton("Create a room"));
+  await ann.page.evaluate(typeInto(HOME_NAME, "Ann"));
+  await createRoom(ann.page, { players: 6 });
   // Her first online game in this browser: the terms come first, and nothing happens or is kept until she agrees to them.
   await waitFor("the terms", () => ann.page.evaluate<boolean>(`!!document.querySelector(".terms")`));
   const keptAnswer = () => ann.page.evaluate<Array<[string, string]>>(`Object.entries(localStorage).filter(([key]) => /count|forget|terms/.test(key)).sort()`);

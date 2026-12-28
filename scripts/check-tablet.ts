@@ -6,7 +6,7 @@
  * its work without a tip. Last, two tablets and two bots play online: at every tablet's size, nearly square ones and with the
  * keyboard up, everything stays on the screen, and the messages keep room to be read, also in the live chat.
  */
-import { agree, Devtools, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
+import { agree, createRoom, Devtools, HOME_NAME, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
 import { SAVED_GAME_KEY, SCENARIOS, type ScenarioName } from "./phoneScenarios.js";
 import { TABLET_SIZES, auditSizes, resize, type SizeName } from "./phoneTools.js";
 
@@ -159,7 +159,7 @@ export async function tablets(ctx: TabletContext): Promise<void> {
       const setup = await open("The setup page", "tablet upright", "/");
       await waitFor("the home page", () => setup.evaluate<boolean>(`document.querySelector(".home__play")?.disabled === false`), 20_000);
       await auditSizes(setup, "The home page", "tablet upright", problem, TABLET_SIZES);
-      await setup.evaluate(press(".front__corner", "Play on one screen"));
+      await setup.evaluate(press(".home__local", "Play on one screen"));
       await waitFor("the setup page", () => there(setup, ".setup__start"));
       await setup.evaluate(press(".setup__piece"));
       await sleep(200);
@@ -206,8 +206,8 @@ export async function tablets(ctx: TabletContext): Promise<void> {
     // ---- Two tablets online: the chat has its place too ----
     const host = await open("Tablet host", "tablet upright", "/");
     await waitFor("the home page", () => host.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`), 20_000);
-    await host.evaluate(typeInto(".home__start input", "Tia"));
-    await host.evaluate(press(".home__start button", "Create a room"));
+    await host.evaluate(typeInto(HOME_NAME, "Tia"));
+    await createRoom(host);
     await waitFor("the terms or the room", async () => (await there(host, ".terms")) || (await there(host, ".room")), 10_000);
     if (await there(host, ".terms")) {
       await auditSizes(host, "The terms", "tablet upright", problem, TABLET_SIZES);
