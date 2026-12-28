@@ -6,7 +6,7 @@
  * its work without a tip. Last, two tablets and two bots play online: at every tablet's size, nearly square ones and with the
  * keyboard up, everything stays on the screen, and the messages keep room to be read, also in the live chat.
  */
-import { answerCounted, Devtools, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
+import { agree, Devtools, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
 import { SAVED_GAME_KEY, SCENARIOS, type ScenarioName } from "./phoneScenarios.js";
 import { TABLET_SIZES, auditSizes, resize, type SizeName } from "./phoneTools.js";
 
@@ -207,11 +207,8 @@ export async function tablets(ctx: TabletContext): Promise<void> {
     await host.evaluate(press(".home__start button", "Create a room"));
     await waitFor("the terms or the room", async () => (await there(host, ".terms")) || (await there(host, ".room")), 10_000);
     if (await there(host, ".terms")) {
-      await host.evaluate(`document.querySelector(".terms__agree input").click()`);
-      await waitFor("Accept and play", () => host.evaluate<boolean>(press(".terms button", "Accept and play")));
-      await waitFor("the question about counting", () => there(host, ".terms--counted"));
-      await auditSizes(host, "The question about counting", "tablet upright", problem, TABLET_SIZES);
-      await answerCounted(host, false);
+      await auditSizes(host, "The terms", "tablet upright", problem, TABLET_SIZES);
+      await agree(host);
     }
     await waitFor("the waiting room", () => there(host, ".room .room-code"));
     const code = (await host.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();

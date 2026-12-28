@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { TERMS_KEY, TERMS_VERSION, TermsQuestion, hasAccepted } from "./terms.js";
 
 const store = (value?: string) => {
@@ -32,6 +32,21 @@ describe("accepting the terms", () => {
     expect(hasAccepted(kept)).toBe(false);
     void terms.ask();
     expect(shown).toEqual([true, false, true]);
+  });
+
+  it("tells of a yes only as it is given: not of a no, nor of one from an earlier visit", async () => {
+    const kept = store();
+    const agreed = vi.fn();
+    const terms = new TermsQuestion(kept, () => {}, agreed);
+    void terms.ask();
+    terms.answer(false);
+    expect(agreed).not.toHaveBeenCalled();
+    void terms.ask();
+    terms.answer(true);
+    expect(agreed).toHaveBeenCalledTimes(1);
+    await terms.ask();
+    await new TermsQuestion(kept, () => {}, agreed).ask();
+    expect(agreed).toHaveBeenCalledTimes(1);
   });
 
   it("is asked again when the terms have changed", () => {
