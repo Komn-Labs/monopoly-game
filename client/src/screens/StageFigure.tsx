@@ -22,24 +22,6 @@ export type StageMotion = IdleMotion | fourWays.IdleMotion | "frames" | null;
 /** How soon a piece just put on its stand does something. */
 export const FIRST_MOTION_MS = 700;
 
-/**
- * Where each piece stands on its stand, as shares of the square picture: how wide
- * its square of frames is, and how far down it starts. Fitted by eye to Model
- * city's pieces and the stands (stand-*.webp), so each stands on the stand's top.
- */
-const PLACE: Readonly<Record<TokenName, { width: number; top: number }>> = {
-  dog: { width: 80, top: 8.5 },
-  cat: { width: 80, top: 7.9 },
-  car: { width: 72, top: 16 },
-  ship: { width: 72, top: 15.6 },
-  plane: { width: 72, top: 15.6 },
-  rocket: { width: 78, top: 10.1 },
-  // Big, as on the board.
-  vaultor: { width: 86, top: 3.2 },
-  // Tall: her feet where the fox's were.
-  vesper: { width: 87, top: 2.6 },
-};
-
 /** The other pieces play their frames at this pace, twice over, so it can be seen. */
 const FRAME_MS = 110;
 const FRAMES_TIMES = 2;
@@ -115,7 +97,7 @@ export function StageFigure({ piece, look }: { piece: TokenName; look: Look }) {
   const { columns, rows, row, frames, still, ms, times } = framesOf(motion, motions, quiet());
   // Doing nothing else, a figure that can breathes.
   const breathing = !motion && times === "infinite" && frames > 1;
-  const place = PLACE[piece];
+  const place = look.onStand(piece);
   const share = (frame: number) => `${((frame / (columns - 1)) * 100).toFixed(3)}%`;
   return (
     <span className={`stage-figure ${isHeavy(own) ? "stage-figure--heavy" : ""}`}>

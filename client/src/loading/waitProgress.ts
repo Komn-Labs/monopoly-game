@@ -44,13 +44,13 @@ const STEPS: Record<ThemeId, Record<WaitKind, WaitStep[]>> = {
     server: [
       { label: "Unloading the van" },
       { label: "Phoning the venue" },
-      { label: "Switching the amps on", detail: "The game server sleeps when the stage is empty." },
+      { label: "Testing the amps", detail: "The game server sleeps when the stage is empty." },
       { label: "Doors open" },
     ],
     rejoin: [
       { label: "Unloading the van" },
       { label: "Phoning the venue" },
-      { label: "Switching the amps on", detail: "The game server sleeps when the stage is empty." },
+      { label: "Testing the amps", detail: "The game server sleeps when the stage is empty." },
       { label: "Finding your place" },
     ],
   },

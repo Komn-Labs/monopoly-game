@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 28 December 2026.* **116 of 130 steps done.**
+*Updated 28 December 2026.* **117 of 130 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -228,18 +228,12 @@ How we get from today's board demo to a finished online multiplayer game.
   in the background, this game's characters first.
   **8.10** done (25 December 2026): a player can block another (for themselves only) and
   report a message or a player, which reaches the team's Discord channel.
-- 🎸 **Phase 10, Theme boards**: started, 6 of 8. **10.1** done: the design sheet of Last Encore, a rock tour
-  ([docs/last-encore/sheet.html](docs/last-encore/sheet.html)). **10.2** done: every tile name, card
-  text and word for a building or jail comes from the game's theme. **10.3** done: every colour, picture,
-  piece name and set colour on the screen comes from the theme too. **10.4** done: the list of public rooms
-  says which board each room plays on. **10.5** and **10.6** done: Last Encore's words, and its board, cards and icons. A game has a theme now: the
-  host picks it in the waiting room (or the players on the setup screen), and
-  the board, pieces, houses and cards change for everyone. There is one now,
-  **Model city** (Phase 11): **General**, the look the game always had, was removed on
-  22 December 2026 (the owner: new themes come later); the pickers stay on
-  the screens, offering only Model city. Next is **Last Encore**, a
-  rock world tour ([docs/THEMES.md](docs/THEMES.md)). Next: 10.7, its
-  dice and pieces; then players can pick it.
+- 🎸 **Phase 10, Theme boards**: started, 7 of 8. A game has a theme: the host picks it in the waiting room (or
+  the players on the setup screen), and the board, pieces, dice, cards and every name change for everyone. There
+  are two: **Model city** (Phase 11), and since **10.7** **Last Encore**, a rock world tour
+  ([docs/THEMES.md](docs/THEMES.md); its design sheet is [docs/last-encore/sheet.html](docs/last-encore/sheet.html)).
+  General, the look the game always had, was removed on 22 December 2026. Next: 10.8, the playtest with
+  real players.
 - 🏙️ **Phase 11, Model city look**: 7 of 10. **11.1** to **11.6** and **11.10** done, and part
   of 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
   them): 3D characters, houses and hotels, the new property card and picture
@@ -2258,9 +2252,12 @@ does what). It doesn't wait for Phase 9.
     look with this theme's words, as in every theme.
   - Achieve: ✓ pictures of 14 screens match the design sheet, and whole games play in it on a computer and a tablet with
     no console errors. Every tile's words fit at 6 sizes, and `npm run check:browser` now checks that in any theme.
-- [ ] **10.7 Last Encore: dice, pieces, icons** (#116)
+- [x] **10.7 Last Encore: dice, pieces, icons** (#116)
   - Build: the dice colours, 8 pieces and the icons in section 6, as SVG files.
-  - Achieve: every piece can be told apart on the board.
+  - As built (28 December 2026): players can pick Last Encore now. The icons came with 10.6. Each piece is one drawing;
+    its coins and the 8 frames it plays while moving are made from it (`npx tsx docs/last-encore/pieces.ts`). The
+    waiting room shows the theme's board in 3D with a stage and a crowd on it, and its pieces on the stands.
+  - Achieve: ✓ every piece can be told apart on the board, by its shape and by the glow in its player's colour.
 - [ ] **10.8 Playtest** (everyone; #117)
   - Build: whole games on a computer and a phone, one of them online with 4
     players; fix what they show.

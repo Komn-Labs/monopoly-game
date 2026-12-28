@@ -2413,8 +2413,8 @@ button.chip:focus-visible {
 
 .themes__choices {
   display: grid;
-  /* Side by side, centred: one theme (Model city for now) stands in the middle. */
-  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 12rem));
+  /* Side by side, centred. */
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 10.5rem));
   justify-content: center;
   gap: 0.7em;
 }

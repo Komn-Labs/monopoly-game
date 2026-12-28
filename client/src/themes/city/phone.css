@@ -1394,7 +1394,7 @@
   }
 }
 
-/* The theme: one line, its picture beside its name. */
+/* The theme. */
 :root[data-theme="city"] .setup-phone .themes {
   flex: none;
   max-width: none;
@@ -1410,25 +1410,21 @@
   color: var(--ink-soft);
 }
 
+/* Two side by side, each with its pieces over its name: a phone held sideways has no room for one under the other. */
 :root[data-theme="city"] .setup-phone .themes__choices {
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr 1fr;
 }
 
 :root[data-theme="city"] .setup-phone .themes__choice {
-  flex-direction: row;
-  align-items: stretch;
   min-height: 48px;
 }
 
-:root[data-theme="city"] .setup-phone .themes__sample {
-  flex: 0 0 55%;
+:root[data-theme="city"] .setup-phone .themes__strip {
+  display: none;
 }
 
 :root[data-theme="city"] .setup-phone .themes__name {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 :root[data-theme="city"] .setup-phone .error {
