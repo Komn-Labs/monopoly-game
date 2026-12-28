@@ -6,7 +6,7 @@
  * its work without a tip. Last, two tablets and two bots play online: at every tablet's size, nearly square ones and with the
  * keyboard up, everything stays on the screen, and the messages keep room to be read, also in the live chat.
  */
-import { Devtools, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
+import { agree, createRoom, Devtools, HOME_NAME, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
 import { SAVED_GAME_KEY, SCENARIOS, type ScenarioName } from "./phoneScenarios.js";
 import { overlaps, TABLET_SIZES, auditSizes, inSight, resize, type SizeName } from "./phoneTools.js";
 
@@ -44,6 +44,9 @@ export const TABLET_LAYOUT = `(() => {
     const box = document.querySelector(".board__center > " + part)?.getBoundingClientRect();
     if (middle && box && box.height > 0 && (box.top < middle.top - 1 || box.bottom > middle.bottom + 1 || box.left < middle.left - 1 || box.right > middle.right + 1)) wrong.push(part + " runs over the board's tiles");
   }
+  // "Ann's turn" is one line: in two it covers what the theme draws above it.
+  const turn = document.querySelector(".board__center > .turn > strong");
+  if (turn && turn.textContent.length <= 14 && turn.getBoundingClientRect().height > 1.7 * parseFloat(getComputedStyle(turn).fontSize)) wrong.push('"' + turn.textContent + '" breaks into two lines');
   if (document.documentElement.scrollHeight > document.documentElement.clientHeight + 1 || document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) wrong.push("the page scrolls (" + document.documentElement.scrollWidth + " × " + document.documentElement.scrollHeight + ")");
   return wrong;
 })()`;
@@ -156,7 +159,7 @@ export async function tablets(ctx: TabletContext): Promise<void> {
       const setup = await open("The setup page", "tablet upright", "/");
       await waitFor("the home page", () => setup.evaluate<boolean>(`document.querySelector(".home__play")?.disabled === false`), 20_000);
       await auditSizes(setup, "The home page", "tablet upright", problem, TABLET_SIZES);
-      await setup.evaluate(press(".front__corner", "Play on one screen"));
+      await setup.evaluate(press(".home__local", "Play on one screen"));
       await waitFor("the setup page", () => there(setup, ".setup__start"));
       await setup.evaluate(press(".setup__piece"));
       await sleep(200);
@@ -209,18 +212,31 @@ export async function tablets(ctx: TabletContext): Promise<void> {
         return false;
       }, 10_000);
     };
+    /** Writes a message until it is in the chat. The bots play on: a window that opens for this player (Buy, an auction) closes the sheet, as it should. */
+    const say = async (page: Devtools, text: string) => {
+      const mine = () => page.evaluate<boolean>(`[...document.querySelectorAll(".chat__line--mine")].some((line) => line.textContent.includes(${JSON.stringify(text)}))`);
+      for (let tries = 0; tries < 5; tries++) {
+        await openChat(page);
+        if (await mine()) return;
+        if (!(await page.evaluate(typeInto(".chat__input", text)).then(() => true, () => false))) continue;
+        await sleep(100);
+        await page.evaluate(press(".chat__send"));
+        if (await waitFor("the message", mine, 2000).then(() => true, () => false)) return;
+      }
+      problem(`A message written on a tablet never got into the chat: "${text}"`);
+    };
     const closeChat = async (page: Devtools) => {
       await page.evaluate(press(".sheet__close"));
       await sleep(300);
     };
     const host = await open("Tablet host", "tablet upright", "/");
     await waitFor("the home page", () => host.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`), 20_000);
-    await host.evaluate(typeInto(".home__start input", "Tia"));
-    await host.evaluate(press(".home__start button", "Create a room"));
+    await host.evaluate(typeInto(HOME_NAME, "Tia"));
+    await createRoom(host);
     await waitFor("the terms or the room", async () => (await there(host, ".terms")) || (await there(host, ".room")), 10_000);
     if (await there(host, ".terms")) {
-      await host.evaluate(`document.querySelector(".terms__agree input").click()`);
-      await waitFor("Accept and play", () => host.evaluate<boolean>(press(".terms button", "Accept and play")));
+      await auditSizes(host, "The terms", "tablet upright", problem, TABLET_SIZES);
+      await agree(host);
     }
     await waitFor("the waiting room", () => there(host, ".room .room-code"));
     const code = (await host.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
@@ -248,11 +264,7 @@ export async function tablets(ctx: TabletContext): Promise<void> {
     // Words in the chat from both, and the host in the live chat: the messages need room beside all of that.
     for (let i = 0; i < 3; i++) {
       for (const page of [host, guest]) {
-        await openChat(page);
-        await page.evaluate(typeInto(".chat__input", `Message ${i + 1}: shall we trade after this turn?`));
-        await sleep(100);
-        await page.evaluate(press(".chat__send"));
-        await sleep(500);
+        await say(page, `Message ${i + 1}: shall we trade after this turn?`);
       }
     }
     const said = await host.evaluate<number>(`document.querySelectorAll(".chat-column .chat__line").length`);
@@ -330,11 +342,12 @@ export async function tablets(ctx: TabletContext): Promise<void> {
 
     // A trade in a real online game, at every size: its boxes and buttons can be used, none under another. And it stays when the tablet is turned.
     const trading = await (async () => {
-      for (const stop = Date.now() + 60_000; Date.now() < stop; await sleep(200)) {
+      // At the end of a turn it trades instead of ending it: the bots take their time, and two turns of theirs can last most of a minute.
+      for (const stop = Date.now() + 90_000; Date.now() < stop; await sleep(200)) {
         for (const page of [host, guest]) {
           if (await there(page, ".deal .deal__cash-box")) return page;
-          await page.evaluate(PLAY_STEP);
-          await page.evaluate(press(".player__trade"));
+          const done = await page.evaluate<boolean>(`/End turn/.test(document.querySelector(".action-bar")?.textContent ?? "")`);
+          if (!done || !(await page.evaluate<boolean>(press(".player__trade")))) await page.evaluate(PLAY_STEP);
         }
       }
       return null;

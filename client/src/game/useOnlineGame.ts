@@ -46,7 +46,7 @@ import {
   type Watching,
 } from "@game/shared";
 import { HOME, goTo, parseRoute, roomPath } from "../route.js";
-import { retryNow, socket } from "../socket.js";
+import { countedTeller, retryNow, socket } from "../socket.js";
 import { IN_APP } from "../nativeApp/inApp.js";
 import { notifications } from "../app/useApp.js";
 import { seatStorage } from "../nativeApp/seatStorage.js";
@@ -190,6 +190,8 @@ export function useOnlineGame(): OnlineGame {
   /** The moves arrived out of order: only a reload (which replays the game from the server) puts it right. */
   const [outOfStep, setOutOfStep] = useState(false);
   const [gameNumber, setGameNumber] = useState(0);
+  /** How often the server gave this tab a seat: again after each lost connection. */
+  const [seatings, setSeatings] = useState(0);
   const [looking, setLooking] = useState<Record<PlayerId, number>>({});
   const [clock, setClock] = useState<Connections["clock"]>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -272,6 +274,13 @@ export function useOnlineGame(): OnlineGame {
     document.addEventListener("visibilitychange", seen);
     return () => document.removeEventListener("visibilitychange", seen);
   }, []);
+
+  // In a game: whoever agreed to it is counted (counted.ts). Also after a reload, as the day may be another.
+  // Only once the server has given the seat: before that it wouldn't know who is in a game.
+  const inGame = me !== null && truth !== null;
+  useEffect(() => {
+    if (inGame) countedTeller.inGame();
+  }, [inGame, gameNumber, seatings]);
 
   // The page is shown again: say what happened, once the server has answered. (The connection is woken by socket.ts.)
   useEffect(() => {
@@ -420,6 +429,7 @@ export function useOnlineGame(): OnlineGame {
       keep((session) => session);
       setRoom(seated.room);
       setMe(seated.seatId);
+      setSeatings((n) => n + 1);
       liveCall.seated(seated.seatId);
       void notifications.seated(seated.room.code, !document.hidden);
       // Back in the seat behind another app: the server takes a page that has just sat down as looked at.

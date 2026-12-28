@@ -41,6 +41,7 @@ import { clonePlain } from "../clone.js";
 import { createGame } from "../createGame.js";
 import { nextRandom, seedRng } from "../rng.js";
 import { isThemeId } from "../themes.js";
+import { plainTileName } from "../words.js";
 import { minimumBid } from "../rules/auction.js";
 import { rentQuote } from "../rules/rent.js";
 import { MAX_DOUBLES } from "../rules/roll.js";
@@ -273,6 +274,8 @@ const LAND_ON_START = 300;
 const INCOME_TAX = { flat: 200, percent: (income: number) => Math.max(0, Math.floor(income / 10)) };
 const NOT_INCOME: ReadonlySet<PaymentReason> = new Set(["mortgage"]);
 const LUXURY_TAX = 100;
+const INCOME_TAX_INDEX = 4;
+const LUXURY_TAX_INDEX = 38;
 /** The third failed roll for doubles is the last: the fine is then due. */
 const JAIL_TRIES = 3;
 /** The jail fine is $50. */
@@ -499,9 +502,9 @@ function tradeProblems(state: GameState, fromId: PlayerId, toId: PlayerId, give:
     if (new Set(side.tiles).size !== side.tiles.length) problems.push(`${giver.id} gives a tile twice`);
     for (const index of side.tiles) {
       const tile = BOARD[index];
-      if (!tile || !isOwnable(tile)) problems.push(`${giver.id} gives ${tile?.name}, which can't be owned`);
-      else if (state.properties[index]?.owner !== giver.id) problems.push(`${giver.id} gives ${tile.name}, which they don't own`);
-      else if (setHasBuildings(state, index)) problems.push(`${giver.id} gives ${tile.name}, in a set with buildings`);
+      if (!tile || !isOwnable(tile)) problems.push(`${giver.id} gives ${plainTileName(index)}, which can't be owned`);
+      else if (state.properties[index]?.owner !== giver.id) problems.push(`${giver.id} gives ${plainTileName(tile.index)}, which they don't own`);
+      else if (setHasBuildings(state, index)) problems.push(`${giver.id} gives ${plainTileName(tile.index)}, in a set with buildings`);
     }
   }
   return problems;
@@ -1363,27 +1366,27 @@ export function checkState(state: GameState): string[] {
   for (const tile of BOARD) {
     const property = state.properties[tile.index];
     if (!isOwnable(tile)) {
-      if (property) problems.push(`${tile.name} can't be owned but has an entry`);
+      if (property) problems.push(`${plainTileName(tile.index)} can't be owned but has an entry`);
       continue;
     }
     if (!property) {
-      problems.push(`${tile.name} has no entry`);
+      problems.push(`${plainTileName(tile.index)} has no entry`);
       continue;
     }
-    if (property.owner !== null && !ids.has(property.owner)) problems.push(`${tile.name} is owned by a stranger`);
+    if (property.owner !== null && !ids.has(property.owner)) problems.push(`${plainTileName(tile.index)} is owned by a stranger`);
     if (property.owner === null && (property.buildings > 0 || property.mortgaged)) {
-      problems.push(`${tile.name} has no owner but has buildings or a mortgage`);
+      problems.push(`${plainTileName(tile.index)} has no owner but has buildings or a mortgage`);
     }
     if (!Number.isInteger(property.buildings) || property.buildings < 0 || property.buildings > HOTEL) {
-      problems.push(`${tile.name} has ${property.buildings} buildings`);
+      problems.push(`${plainTileName(tile.index)} has ${property.buildings} buildings`);
     }
     if (property.buildings > 0) {
       if (tile.type !== "property") {
-        problems.push(`${tile.name} has buildings but isn't a colour property`);
+        problems.push(`${plainTileName(tile.index)} has buildings but isn't a colour property`);
         continue;
       }
       const set = groupTiles(tile.group).map((i) => state.properties[i]!);
-      if (set.some((p) => p.owner !== property.owner)) problems.push(`${tile.name} has buildings without its whole set`);
+      if (set.some((p) => p.owner !== property.owner)) problems.push(`${plainTileName(tile.index)} has buildings without its whole set`);
       if (set.some((p) => p.mortgaged)) problems.push(`${tile.group} has buildings and a mortgaged tile`);
       const counts = set.map((p) => p.buildings);
       if (Math.max(...counts) - Math.min(...counts) > 1) problems.push(`${tile.group} is built unevenly: ${counts}`);
@@ -1413,15 +1416,15 @@ export function checkState(state: GameState): string[] {
   });
   if (stage.type === "awaitingTaxChoice") {
     const tile = BOARD[stage.tileIndex];
-    if (tile?.name !== "Income Tax" || current?.position !== tile.index) {
-      problems.push(`Waiting for a tax choice on ${tile?.name} with ${current?.id} on tile ${current?.position}`);
+    if (tile?.type !== "tax" || tile.percent === undefined || current?.position !== tile.index) {
+      problems.push(`Waiting for a tax choice on ${plainTileName(stage.tileIndex)} with ${current?.id} on tile ${current?.position}`);
     }
   }
   if (stage.type === "auction") {
     const tile = BOARD[stage.tileIndex];
     const leader = state.players.find((p) => p.id === stage.highBidderId);
     if (!tile || !isOwnable(tile) || state.properties[tile.index]?.owner !== null) {
-      problems.push(`Auctioning ${tile?.name ?? stage.tileIndex}, which isn't for sale`);
+      problems.push(`Auctioning ${plainTileName(stage.tileIndex)}, which isn't for sale`);
     }
     if (!state.settings.auctions) problems.push("An auction is running with auctions off");
     if (stage.highBidderId === null) {
@@ -1435,9 +1438,9 @@ export function checkState(state: GameState): string[] {
   if (stage.type === "awaitingBuyDecision") {
     const tile = BOARD[stage.tileIndex];
     if (!tile || !isOwnable(tile) || state.properties[tile.index]?.owner !== null) {
-      problems.push(`Offering ${tile?.name ?? stage.tileIndex}, which isn't for sale`);
+      problems.push(`Offering ${plainTileName(stage.tileIndex)}, which isn't for sale`);
     } else if (current && current.position !== tile.index) {
-      problems.push(`Offering ${tile.name} to ${current.id}, who is on tile ${current.position}`);
+      problems.push(`Offering ${plainTileName(tile.index)} to ${current.id}, who is on tile ${current.position}`);
     }
   }
   return problems;
@@ -1502,13 +1505,13 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
       const tile = charge.tileIndex === undefined ? undefined : BOARD[charge.tileIndex];
       const payer = before.players.find((p) => p.id === charge.from);
       let expected: number | undefined;
-      if (tile?.name === "Luxury Tax") expected = LUXURY_TAX;
-      else if (tile?.name === "Income Tax" && step.action.type === "payTaxFlat") expected = INCOME_TAX.flat;
-      else if (tile?.name === "Income Tax" && step.action.type === "payTaxPercent") {
+      if (tile?.index === LUXURY_TAX_INDEX) expected = LUXURY_TAX;
+      else if (tile?.index === INCOME_TAX_INDEX && step.action.type === "payTaxFlat") expected = INCOME_TAX.flat;
+      else if (tile?.index === INCOME_TAX_INDEX && step.action.type === "payTaxPercent") {
         expected = INCOME_TAX.percent(payer?.incomeThisRound ?? 0);
       }
       if (charge.amount !== expected) {
-        problems.push(`Tax on ${tile?.name} was $${charge.amount} after ${step.action.type}, expected $${expected}`);
+        problems.push(`Tax on ${tile ? plainTileName(tile.index) : "no tile"} was $${charge.amount} after ${step.action.type}, expected $${expected}`);
       }
     }
     // Rent is the engine's own quote: landing changes no buildings, owners or jail stays of owners.
@@ -1516,9 +1519,9 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
       const tile = BOARD[charge.tileIndex];
       const quote = tile && isOwnable(tile) ? rentQuote(after, tile) : null;
       if (!quote || quote.amount !== charge.amount) {
-        problems.push(`Rent on ${tile?.name} was $${charge.amount}, the quote says $${quote?.amount}`);
+        problems.push(`Rent on ${plainTileName(charge.tileIndex)} was $${charge.amount}, the quote says $${quote?.amount}`);
       }
-      if (after.properties[charge.tileIndex]?.owner !== charge.to) problems.push(`Rent on ${tile?.name} paid to non-owner`);
+      if (after.properties[charge.tileIndex]?.owner !== charge.to) problems.push(`Rent on ${plainTileName(charge.tileIndex)} paid to non-owner`);
     }
     if (charge.reason === "jailFine" && charge.amount !== FINE) problems.push(`A jail fine of $${charge.amount}`);
   }
@@ -1587,11 +1590,11 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
     ) {
       const owner = before.properties[event.tileIndex]?.owner;
       if (owner !== event.playerId || step.playerId !== event.playerId) {
-        problems.push(`${step.playerId}: ${event.type} on ${BOARD[event.tileIndex]?.name}, owned by ${owner}`);
+        problems.push(`${step.playerId}: ${event.type} on ${plainTileName(event.tileIndex)}, owned by ${owner}`);
       }
       const actionFor = { built: "build", soldBuilding: "sellBuilding", mortgaged: "mortgage", unmortgaged: "unmortgage" };
       if (step.action.type !== actionFor[event.type] || !("tileIndex" in step.action) || step.action.tileIndex !== event.tileIndex) {
-        problems.push(`${event.type} on ${BOARD[event.tileIndex]?.name} came from ${JSON.stringify(step.action)}`);
+        problems.push(`${event.type} on ${plainTileName(event.tileIndex)} came from ${JSON.stringify(step.action)}`);
       }
     }
 
@@ -1620,7 +1623,7 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
             ? old
             : { owner: event.creditorId, buildings: 0, mortgaged: event.creditorId !== null && old.mortgaged };
           if (property.owner !== want.owner || property.buildings !== want.buildings || property.mortgaged !== want.mortgaged) {
-            problems.push(`After ${event.playerId}'s bankruptcy ${BOARD[Number(key)]?.name} is ${JSON.stringify(property)}`);
+            problems.push(`After ${event.playerId}'s bankruptcy ${plainTileName(Number(key))} is ${JSON.stringify(property)}`);
           }
         }
         if (!now.bankrupt) problems.push(`${event.playerId} went bankrupt but is still in the game`);
@@ -1675,7 +1678,7 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         for (const i of owned) {
           const property = after.properties[i]!;
           if (property.owner !== null || property.buildings !== 0 || property.mortgaged) {
-            problems.push(`After ${event.playerId} was removed ${BOARD[i]?.name} is ${JSON.stringify(property)}`);
+            problems.push(`After ${event.playerId} was removed ${plainTileName(i)} is ${JSON.stringify(property)}`);
           }
         }
         const paid = events.filter((e) => e.type === "payment" && e.from === event.playerId);
@@ -1853,7 +1856,7 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
           const was2 = before.properties[Number(index)]!;
           const expectedOwner = newOwner.get(Number(index)) ?? was2.owner;
           if (now.owner !== expectedOwner || now.buildings !== was2.buildings || now.mortgaged !== was2.mortgaged) {
-            problems.push(`After the trade ${BOARD[Number(index)]?.name} is ${JSON.stringify(now)}, expected owner ${expectedOwner} and ${JSON.stringify({ buildings: was2.buildings, mortgaged: was2.mortgaged })}`);
+            problems.push(`After the trade ${plainTileName(Number(index))} is ${JSON.stringify(now)}, expected owner ${expectedOwner} and ${JSON.stringify({ buildings: was2.buildings, mortgaged: was2.mortgaged })}`);
           }
         }
         // Jail cards: the first ones held change hands.
@@ -1887,7 +1890,7 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
           problems.push(`A tile was declined with auctions ${after.settings.auctions ? "on" : "off"}, auction started: ${started}`);
         }
         if (started && (after.turn.stage.type !== "auction" || after.turn.stage.tileIndex !== event.tileIndex)) {
-          problems.push(`An auction started on ${BOARD[event.tileIndex]?.name} but the game doesn't wait for one`);
+          problems.push(`An auction started on ${plainTileName(event.tileIndex)} but the game doesn't wait for one`);
         }
         break;
       }
@@ -1895,7 +1898,7 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         const stage = after.turn.stage;
         if (step.action.type !== "decline") problems.push(`An auction started after ${step.action.type}`);
         if (stage.type !== "auction" || stage.highBid !== 0 || stage.highBidderId !== null) {
-          problems.push(`A new auction on ${BOARD[event.tileIndex]?.name} isn't empty: ${JSON.stringify(stage)}`);
+          problems.push(`A new auction on ${plainTileName(event.tileIndex)} isn't empty: ${JSON.stringify(stage)}`);
         }
         break;
       }
@@ -1931,10 +1934,10 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         }
         if (byRemoval && was.highBidderId === action.playerId) problems.push(`${event.playerId} won with the removed player's bid`);
         if (was.highBidderId !== event.playerId || was.highBid !== event.price || was.tileIndex !== event.tileIndex) {
-          problems.push(`${event.playerId} won ${tile?.name} at $${event.price}, but the auction said ${JSON.stringify(was)}`);
+          problems.push(`${event.playerId} won ${plainTileName(event.tileIndex)} at $${event.price}, but the auction said ${JSON.stringify(was)}`);
         }
         if (before.properties[event.tileIndex]?.owner !== null || after.properties[event.tileIndex]?.owner !== event.playerId) {
-          problems.push(`${event.playerId} won ${tile?.name} but owns it: ${after.properties[event.tileIndex]?.owner}`);
+          problems.push(`${event.playerId} won ${plainTileName(event.tileIndex)} but owns it: ${after.properties[event.tileIndex]?.owner}`);
         }
         const winner = after.players.find((p) => p.id === event.playerId);
         if (winner && winner.cash < 0) problems.push(`${event.playerId} won an auction and was left with $${winner.cash}`);
@@ -1946,7 +1949,7 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
           next.amount !== event.price ||
           next.tileIndex !== event.tileIndex
         ) {
-          problems.push(`Winning ${tile?.name} wasn't followed by its payment`);
+          problems.push(`Winning ${plainTileName(event.tileIndex)} wasn't followed by its payment`);
         }
         // After a removal the turn passes: the playerRemoved check covers what follows.
         if (!byRemoval) problems.push(...checkAfterAuction(before, after));
@@ -1960,16 +1963,16 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         if (was.type !== "auction" || !noBid || (action.type !== "closeAuction" && !byRemoval)) {
           problems.push(`An auction ended unsold after ${JSON.stringify(step.action)} with ${JSON.stringify(was)}`);
         }
-        if (after.properties[event.tileIndex]?.owner !== null) problems.push(`${BOARD[event.tileIndex]?.name} has an owner after an unsold auction`);
+        if (after.properties[event.tileIndex]?.owner !== null) problems.push(`${plainTileName(event.tileIndex)} has an owner after an unsold auction`);
         if (!byRemoval) problems.push(...checkAfterAuction(before, after));
         break;
       }
       case "bought": {
         const tile = BOARD[event.tileIndex];
         if (after.properties[event.tileIndex]?.owner !== event.playerId) {
-          problems.push(`${event.playerId} bought ${tile?.name} but doesn't own it`);
+          problems.push(`${event.playerId} bought ${plainTileName(event.tileIndex)} but doesn't own it`);
         }
-        if (!tile || !isOwnable(tile) || event.price !== tile.price) problems.push(`Bought ${tile?.name} at $${event.price}`);
+        if (!tile || !isOwnable(tile) || event.price !== tile.price) problems.push(`Bought ${plainTileName(event.tileIndex)} at $${event.price}`);
         break;
       }
       case "built": {
@@ -1977,13 +1980,13 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         const was = before.properties[event.tileIndex]?.buildings ?? 0;
         const now = after.properties[event.tileIndex]?.buildings;
         if (tile?.type !== "property") {
-          problems.push(`Built on ${tile?.name}, which isn't a colour property`);
+          problems.push(`Built on ${plainTileName(event.tileIndex)}, which isn't a colour property`);
           break;
         }
         if (now !== event.buildings || now !== was + 1) {
-          problems.push(`Built on ${tile.name}: it had ${was}, the event says ${event.buildings}, it has ${now}`);
+          problems.push(`Built on ${plainTileName(tile.index)}: it had ${was}, the event says ${event.buildings}, it has ${now}`);
         }
-        if (event.cost !== tile.houseCost) problems.push(`Building on ${tile.name} cost $${event.cost}, not $${tile.houseCost}`);
+        if (event.cost !== tile.houseCost) problems.push(`Building on ${plainTileName(tile.index)} cost $${event.cost}, not $${tile.houseCost}`);
         if (
           next?.type !== "payment" ||
           next.reason !== "building" ||
@@ -1991,7 +1994,7 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
           next.to !== "bank" ||
           next.amount !== tile.houseCost
         ) {
-          problems.push(`Building on ${tile.name} wasn't followed by its payment`);
+          problems.push(`Building on ${plainTileName(tile.index)} wasn't followed by its payment`);
         }
         break;
       }
@@ -2000,14 +2003,14 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         const was = before.properties[event.tileIndex]?.buildings ?? 0;
         const now = after.properties[event.tileIndex]?.buildings;
         if (tile?.type !== "property") {
-          problems.push(`Sold a building on ${tile?.name}, which isn't a colour property`);
+          problems.push(`Sold a building on ${plainTileName(event.tileIndex)}, which isn't a colour property`);
           break;
         }
         if (now !== event.buildings || now !== was - 1) {
-          problems.push(`Sold on ${tile.name}: it had ${was}, the event says ${event.buildings}, it has ${now}`);
+          problems.push(`Sold on ${plainTileName(tile.index)}: it had ${was}, the event says ${event.buildings}, it has ${now}`);
         }
         const value = expectedSale(tile.houseCost);
-        if (event.amount !== value) problems.push(`A building on ${tile.name} sold for $${event.amount}, not $${value}`);
+        if (event.amount !== value) problems.push(`A building on ${plainTileName(tile.index)} sold for $${event.amount}, not $${value}`);
         if (
           next?.type !== "payment" ||
           next.reason !== "buildingSale" ||
@@ -2015,7 +2018,7 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
           next.to !== event.playerId ||
           next.amount !== value
         ) {
-          problems.push(`Selling on ${tile.name} wasn't followed by its payment`);
+          problems.push(`Selling on ${plainTileName(tile.index)} wasn't followed by its payment`);
         }
         break;
       }
@@ -2023,16 +2026,16 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
       case "unmortgaged": {
         const tile = BOARD[event.tileIndex];
         if (!tile || !isOwnable(tile)) {
-          problems.push(`${event.type} on ${tile?.name}, which can't be owned`);
+          problems.push(`${event.type} on ${plainTileName(event.tileIndex)}, which can't be owned`);
           break;
         }
         const mortgaging = event.type === "mortgaged";
         if (before.properties[tile.index]?.mortgaged !== !mortgaging || after.properties[tile.index]?.mortgaged !== mortgaging) {
-          problems.push(`${event.type} on ${tile.name}, but it went from ${before.properties[tile.index]?.mortgaged} to ${after.properties[tile.index]?.mortgaged}`);
+          problems.push(`${event.type} on ${plainTileName(tile.index)}, but it went from ${before.properties[tile.index]?.mortgaged} to ${after.properties[tile.index]?.mortgaged}`);
         }
         const amount = mortgaging ? event.amount : event.cost;
         const expected = mortgaging ? expectedMortgage(tile.price) : expectedUnmortgage(tile.price);
-        if (amount !== expected) problems.push(`${event.type} on ${tile.name} for $${amount}, not $${expected}`);
+        if (amount !== expected) problems.push(`${event.type} on ${plainTileName(tile.index)} for $${amount}, not $${expected}`);
         const [from, to] = mortgaging ? ["bank", event.playerId] : [event.playerId, "bank"];
         if (
           next?.type !== "payment" ||
@@ -2041,7 +2044,7 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
           next.to !== to ||
           next.amount !== expected
         ) {
-          problems.push(`${event.type} on ${tile.name} wasn't followed by its payment`);
+          problems.push(`${event.type} on ${plainTileName(tile.index)} wasn't followed by its payment`);
         }
         break;
       }
@@ -2066,7 +2069,7 @@ function checkEvents(before: GameState, step: Step, after: GameState, events: Ga
         const tile = BOARD[event.tileIndex];
         const quote = tile && isOwnable(tile) ? rentQuote(after, tile) : null;
         if (quote?.type !== "waived" || quote.reason !== event.reason) {
-          problems.push(`Rent on ${tile?.name} waived (${event.reason}) but the quote is ${JSON.stringify(quote)}`);
+          problems.push(`Rent on ${plainTileName(event.tileIndex)} waived (${event.reason}) but the quote is ${JSON.stringify(quote)}`);
         }
         break;
       }

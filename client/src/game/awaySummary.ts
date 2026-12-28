@@ -3,8 +3,9 @@
  * engine's own events: who bought what, money paid to and by them, trades, the turn. Plain code, so it is
  * tested without a page.
  */
-import { BOARD, type Account, type GameEvent, type GameState, type PaymentReason, type PlayerId } from "@game/shared";
+import { tileName, wordsOf, type Account, type GameEvent, type GameState, type PaymentReason, type PlayerId, type Themed } from "@game/shared";
 import { formatMoney } from "./format.js";
+import { potName, startName } from "./words.js";
 
 /** A move the player missed: its events, and the game once it was made (names and colours are read from it). */
 export interface MissedMove {
@@ -26,30 +27,32 @@ export interface AwaySummary {
 /** The most lines one kind of thing gets before "and N more". */
 const MOST = 4;
 
-const tileName = (index: number): string => BOARD[index]?.name ?? "a tile";
-
 /** The payments that say nothing of their own: what they were for is told by another line, or isn't news. */
 const SILENT: ReadonlySet<PaymentReason> = new Set(["purchase", "building", "buildingSale", "mortgage", "unmortgage", "auction", "trade", "bankruptcy"]);
 
 /** Why money moved, as the words that follow "You paid $x" or "You received $x" (rent also says to or from whom). */
-const WHY: Partial<Record<PaymentReason, { paid: string; got: string }>> = {
+const whyIn = (game: Themed): Partial<Record<PaymentReason, { paid: string; got: string }>> => ({
   rent: { paid: "in rent", got: "in rent" },
   tax: { paid: "in tax", got: "in tax" },
   card: { paid: "for a card", got: "from a card" },
-  jailFine: { paid: "for the jail fine", got: "for the jail fine" },
-  passedStart: { paid: "for passing Start", got: "for passing Start" },
-  landedOnStart: { paid: "for landing on Start", got: "for landing on Start" },
-  holidayPot: { paid: "to the Holiday pot", got: "from the Holiday pot" },
-};
+  jailFine: { paid: `for the ${wordsOf(game).jailFine}`, got: `for the ${wordsOf(game).jailFine}` },
+  passedStart: { paid: `for passing ${startName(game)}`, got: `for passing ${startName(game)}` },
+  landedOnStart: { paid: `for landing on ${startName(game)}`, got: `for landing on ${startName(game)}` },
+  holidayPot: { paid: `to ${potName(game)}`, got: `from ${potName(game)}` },
+});
 
-/** What happened in the moves a player (`me`) didn't see. */
+/** What happened in the moves a player (`me`) didn't see, in the words of their game's theme. */
 export function missedLines(moves: readonly MissedMove[], me: PlayerId): string[] {
+  const game = moves.at(-1)?.after;
+  if (!game) return [];
   const nameOf = (id: Account, after: GameState): string => {
     if (id === me) return "You";
     if (id === "bank") return "the bank";
-    if (id === "pot") return "the Holiday pot";
+    if (id === "pot") return potName(game);
     return after.players.find((p) => p.id === id)?.name ?? "Someone";
   };
+  const { house, hotel, jail } = wordsOf(game);
+  const reasons = whyIn(game);
   const lines: string[] = [];
   const things: string[] = [];
   const paid = new Map<string, number>();
@@ -60,16 +63,16 @@ export function missedLines(moves: readonly MissedMove[], me: PlayerId): string[
     for (const event of events) {
       switch (event.type) {
         case "bought":
-          things.push(`${nameOf(event.playerId, after)} bought ${tileName(event.tileIndex)} for ${formatMoney(event.price)}`);
+          things.push(`${nameOf(event.playerId, after)} bought ${tileName(game, event.tileIndex)} for ${formatMoney(event.price)}`);
           break;
         case "auctionWon":
-          things.push(`${nameOf(event.playerId, after)} won the auction for ${tileName(event.tileIndex)} at ${formatMoney(event.price)}`);
+          things.push(`${nameOf(event.playerId, after)} won the auction for ${tileName(game, event.tileIndex)} at ${formatMoney(event.price)}`);
           break;
         case "built":
-          things.push(`${nameOf(event.playerId, after)} built ${event.buildings === 5 ? "a hotel" : "a house"} on ${tileName(event.tileIndex)}`);
+          things.push(`${nameOf(event.playerId, after)} built ${event.buildings === 5 ? hotel.a : house.a} on ${tileName(game, event.tileIndex)}`);
           break;
         case "wentToJail":
-          things.push(`${nameOf(event.playerId, after)} went to jail`);
+          things.push(`${nameOf(event.playerId, after)} went to ${jail.place}`);
           break;
         case "wentBankrupt":
         case "playerRemoved":
@@ -87,7 +90,7 @@ export function missedLines(moves: readonly MissedMove[], me: PlayerId): string[
           // Buying, building and loans are not "money paid"; an auction's price and a trade's cash are told by the line
           // about the auction or the trade; a player leaving hands their cash to the bank.
           if (SILENT.has(event.reason)) break;
-          const why = WHY[event.reason];
+          const why = reasons[event.reason];
           if (event.to === me && event.from !== me) add(got, event.reason === "rent" ? `in rent from ${nameOf(event.from, after)}` : (why?.got ?? "from others"), event.amount);
           else if (event.from === me && event.to !== me) add(paid, event.reason === "rent" ? `in rent to ${nameOf(event.to, after)}` : (why?.paid ?? "to others"), event.amount);
           break;
@@ -110,7 +113,7 @@ export function missedLines(moves: readonly MissedMove[], me: PlayerId): string[
  * again with every change. `removeAt` is when the turn clock ends, if it is the player it waits for.
  */
 export function awaySummary(lines: readonly string[], now: GameState, me: PlayerId, removeAt: number | null = null): AwaySummary {
-  const name = (id: Account): string => (id === "bank" ? "the bank" : id === "pot" ? "the Holiday pot" : (now.players.find((p) => p.id === id)?.name ?? "Someone"));
+  const name = (id: Account): string => (id === "bank" ? "the bank" : id === "pot" ? potName(now) : (now.players.find((p) => p.id === id)?.name ?? "Someone"));
   const owed = new Map<string, number>();
   for (const { from, to, amount } of now.debts) {
     const who = to === me ? `${name(from)} owes you` : from === me ? `You owe ${name(to)}` : null;

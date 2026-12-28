@@ -47,8 +47,8 @@ describe("what an offer hands over", () => {
     const { state, offer } = game();
     state.properties[north]!.mortgaged = true;
 
-    expect(offerTiles(state, "a", offer.give)).toEqual([{ tileIndex: mud, name: "Mudbrook", color: expect.any(String), mortgaged: false }]);
-    expect(offerTiles(state, "b", offer.get)).toEqual([{ tileIndex: north, name: "North Station", color: null, mortgaged: true }]);
+    expect(offerTiles(state, "a", offer.give)).toEqual([{ tileIndex: mud, name: "Mudbrook", mortgaged: false }]);
+    expect(offerTiles(state, "b", offer.get)).toEqual([{ tileIndex: north, name: "North Station", mortgaged: true }]);
     expect(offerTiles(state, "a", side(10))).toEqual([]);
   });
 });

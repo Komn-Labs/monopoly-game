@@ -1,7 +1,6 @@
 /*
- * The home and invite pages: one screen, no scrolling. A dialog in the middle (at
- * home: play on the left, public rooms on the right) over the toy city at night.
- * The parts inside the dialog are the lobby's own (lobby.css).
+ * The invite page: one screen, no scrolling. A dialog in the middle over the toy
+ * city at night. The parts inside the dialog are the lobby's own (lobby.css).
  */
 
 .front--night {
@@ -21,7 +20,7 @@
   background: #07040d;
 }
 
-/* ---------- The title: a sign with one letter failing ---------- */
+/* ---------- The title ---------- */
 
 .home__title {
   flex: none;
@@ -41,24 +40,14 @@
     0 3px 0 #5c0b14;
 }
 
-.home__failing {
-  animation: night-failing 7s linear infinite;
-}
-
-@keyframes night-failing {
-  0%, 61%, 69%, 76%, 100% { opacity: 1; }
-  64%, 66% { opacity: 0.25; }
-  72%, 73% { opacity: 0.45; }
-}
-
 /* ---------- The dialog ---------- */
 
 .home__dialog {
   flex: 0 1 auto;
   min-height: 0;
-  width: min(100%, 880px);
+  width: min(100%, 440px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, auto);
   overflow: hidden;
   border-radius: 24px;
@@ -68,11 +57,6 @@
     0 0 0 7px #120a19,
     0 0 0 8px rgb(216 165 72 / 0.45),
     0 30px 80px 10px rgb(0 0 0 / 0.75);
-}
-
-.home__dialog--invite {
-  width: min(100%, 440px);
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .home__start {
@@ -98,80 +82,6 @@
 
 .front--night .front__corner:hover {
   background: var(--sand);
-}
-
-/* The public rooms: as tall as the other half, and the list scrolls inside. */
-.front--night .home__rooms {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  border-left: 1px solid rgb(216 165 72 / 0.35);
-  background: rgb(0 0 0 / 0.28);
-}
-
-/* Takes no part in the dialog's height, so the dialog doesn't grow with the rooms. */
-.home__roomsInner {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #8d7690 transparent;
-  padding: 22px 12px 18px 22px;
-}
-
-/* The wait panel takes the height it needs: this half scrolls if that is too much. */
-.home__roomsInner > .loading {
-  flex: none;
-  width: calc(100% - 10px);
-}
-
-/* No rooms to show: a lone chip on the table. */
-.home__empty {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  max-width: 250px;
-  margin: 0 auto;
-  padding: 0 10px 34px 0;
-  text-align: center;
-}
-
-.home__empty::before {
-  content: "";
-  width: 88px;
-  height: 88px;
-  background: url("../assets/lobby/chip.webp") center / contain no-repeat;
-  filter: drop-shadow(0 10px 12px #000);
-}
-
-.front--night .home__list {
-  flex: 0 1 auto;
-  min-height: 0;
-  padding-right: 10px;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  scrollbar-width: thin;
-  scrollbar-color: #8d7690 transparent;
-}
-
-.front--night .home__room {
-  padding: 10px 8px 10px 14px;
-  background: var(--sand);
-}
-
-.front--night .home__pip {
-  box-shadow: inset 0 0 0 2px #8d7690;
-}
-
-.front--night .home__pip--taken {
-  background: var(--brass);
-  box-shadow: none;
 }
 
 /* ---------- Behind it: the street at night ---------- */
@@ -326,7 +236,7 @@
     font-size: 0.9375rem;
   }
 
-  /* One column: the rooms take what is left, and the dialog scrolls inside if that is too little. */
+  /* The dialog scrolls inside if there is too little room. */
   .home__dialog {
     flex: 0 1 auto;
     display: flex;
@@ -336,32 +246,10 @@
     scrollbar-color: #8d7690 transparent;
   }
 
-  .home__empty {
-    max-width: none;
-    padding: 0 10px 0 0;
-    text-align: left;
-    align-items: flex-start;
-  }
-
-  .home__empty::before {
-    display: none;
-  }
-
   .home__start {
     flex: none;
     padding: 16px;
     overflow: visible;
-  }
-
-  .front--night .home__rooms {
-    flex: none;
-    border-left: 0;
-    border-top: 1px solid rgb(216 165 72 / 0.35);
-  }
-
-  .home__roomsInner {
-    position: static;
-    padding: 14px 6px 14px 16px;
   }
 
   .front--night .front__corner {
@@ -375,21 +263,12 @@
 
 /* A short window: less air, so the form still fits. */
 @media (max-height: 680px) and (min-width: 761px) {
-  /* (The invite page's says which room.) */
-  .front--night:not(:has(.home__dialog--invite)) .home__title p {
-    display: none;
-  }
-
   .home__start {
     padding-block: 16px;
   }
 
   .front--night .big-button {
     min-height: 54px;
-  }
-
-  .front--night .front__or {
-    margin: 12px 0 10px;
   }
 }
 
@@ -459,13 +338,11 @@
 }
 
 /* With the data saver (NightStreet.tsx). */
-.front--night:has(.night--still) .home__failing,
 .night--still .night__scene {
   animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home__failing,
   .night :is(.night__scene, .night__lights, .night__eyes, .night__fog) {
     animation: none;
   }

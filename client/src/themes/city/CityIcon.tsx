@@ -1,8 +1,8 @@
-import type { Tile } from "@game/shared";
+import { WORDS, type Tile } from "@game/shared";
 import { ICONS } from "./icons.js";
 
-/** "Amber Hill" → amber-hill: the name of a place's own icon. */
-const placeName = (tile: Tile) => tile.name.toLowerCase().replaceAll(" ", "-");
+/** "Amber Hill" → amber-hill: the name of a place's own icon. These are Model city's icons, so its own names, whatever the game calls the tile. */
+const placeName = (tile: Tile) => WORDS.city.tiles[tile.index]!.toLowerCase().replaceAll(" ", "-");
 
 /** Which icon a tile wears: every place has its own landmark, and every station the same train. */
 export function iconName(tile: Tile): string {
@@ -28,7 +28,7 @@ export function iconName(tile: Tile): string {
 export function CityIcon({ name, className }: { name: string; className?: string }) {
   return (
     <svg
-      className={`city-icon ${className ?? ""}`}
+      className={`look-icon ${className ?? ""}`}
       data-icon={name}
       viewBox="0 0 48 48"
       aria-hidden

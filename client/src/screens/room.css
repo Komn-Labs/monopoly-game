@@ -13,6 +13,7 @@
   --room-dim: #6f8a88;
   --room-gold: #ecc670;
   --room-gold-deep: #c99a3e;
+  --room-button: linear-gradient(180deg, #f8dc95, #e2b65d);
   --room-line: rgb(236 198 112 / 0.18);
   --room-hair: rgb(200 240 235 / 0.09);
   --room-card: linear-gradient(180deg, rgb(18 52 58 / 0.8), rgb(9 32 37 / 0.86));
@@ -51,6 +52,25 @@
     radial-gradient(900px 420px at 50% 22%, rgb(70 150 160 / 0.2), transparent 70%),
     radial-gradient(700px 320px at 50% 58%, rgb(236 198 112 / 0.1), transparent 70%),
     linear-gradient(180deg, #0d2d33 0%, #0a2328 45%, #071a1e 100%);
+}
+
+/* Last Encore: a dark hall, lit orange from the stage and blue from the sides. */
+.room[data-picked="lastEncore"] {
+  --room-page: #0b0d14;
+  --room-ink: #f4f1ea;
+  --room-muted: #a9b1c2;
+  --room-dim: #7d879b;
+  --room-gold: #ff9a4d;
+  --room-gold-deep: #c05a1a;
+  --room-button: linear-gradient(180deg, #ffa35c, #ee6a1c);
+  --room-line: rgb(154 163 178 / 0.28);
+  --room-hair: rgb(200 210 235 / 0.1);
+  --room-card: linear-gradient(180deg, rgb(35 42 61 / 0.86), rgb(20 24 38 / 0.9));
+  background:
+    radial-gradient(800px 420px at 50% 26%, rgb(255 106 26 / 0.16), transparent 70%),
+    radial-gradient(620px 520px at 12% 40%, rgb(31 182 255 / 0.08), transparent 70%),
+    radial-gradient(620px 520px at 88% 40%, rgb(31 182 255 / 0.08), transparent 70%),
+    linear-gradient(180deg, #161b2a 0%, #0f121c 45%, #0b0d14 100%);
 }
 
 .room :where(h1, h2, p) {
@@ -466,7 +486,7 @@
   font-weight: 800;
   color: #2a1d06;
   border: 0;
-  background: linear-gradient(180deg, #f8dc95, #e2b65d);
+  background: var(--room-button);
   box-shadow: 0 4px 14px rgb(236 198 112 / 0.3);
 }
 
@@ -902,7 +922,7 @@ span.room-theme__choice {
 .room__chat .chat__form .chat__send {
   color: #2a1d06;
   border: 0;
-  background: linear-gradient(180deg, #f8dc95, #e2b65d);
+  background: var(--room-button);
 }
 
 .room__chat .chat__form .chat__send:disabled {
@@ -1255,7 +1275,7 @@ span.room-theme__choice {
   font-size: 0.9375rem;
   color: #2a1d06;
   border: 0;
-  background: linear-gradient(180deg, #f8dc95, #e2b65d);
+  background: var(--room-button);
 }
 
 .room--phone .invite--top .invite__copy .room-icon {

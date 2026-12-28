@@ -17,6 +17,7 @@ import {
   type ClientToServerEvents,
   type ServerToClientEvents,
 } from "@game/shared";
+import type { OwnRequests } from "../../server/src/playerApi.js";
 
 /** What the connection itself says, beside the server's messages. */
 interface OwnEvents {
@@ -31,7 +32,7 @@ interface OwnEvents {
 }
 
 type Events = ServerToClientEvents & OwnEvents;
-type Requests = ClientToServerEvents;
+type Requests = ClientToServerEvents & OwnRequests;
 
 /** The answer a message gets: what its reply function is given. */
 type Answer<E extends keyof Requests> = Parameters<Requests[E]> extends [...unknown[], (reply: infer R) => void] ? R : never;

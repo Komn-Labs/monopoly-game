@@ -1,0 +1,339 @@
+/*
+ * Last Encore's colours (docs/THEMES.md, section 6): a dark stage lit in orange
+ * and electric blue, with metal edges. What is drawn with them is in
+ * themes/game.css. The fonts are Model city's (Cabin, for its narrow letters).
+ */
+:root[data-theme="lastEncore"] {
+  --ink: #f4f1ea;
+  --ink-soft: #b9c0ce;
+  --page: #0b0d14;
+  --paper: #141826;
+  --sand: #262e42;
+  --sand-light: #1e2434;
+  --sand-dark: #333d54;
+  --window: #141826;
+  --edge: #05070b;
+  --accent: #ff6a1a;
+  --accent-dark: #a63b00;
+  --brass: #9aa3b2;
+  color-scheme: dark;
+  --heading: "Cabin", system-ui, sans-serif;
+  font-family: "Cabin", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--page);
+
+  /* The board. */
+  --board-frame: url("./art/board-frame.svg") 34 stretch;
+  --gaps: #0b0d14;
+  --tile: linear-gradient(#232a3d, #1b2130);
+  --tile-ink: #f4f1ea;
+  --tile-shine: rgb(255 255 255 / 0.16);
+  --tile-shade: rgb(0 0 0 / 0.4);
+  --tile-mortgaged: #171b27;
+  --tile-mortgaged-stripe: #1d2230;
+  --tile-alert: #ff8a80;
+  --tile-go: #ff5a52;
+  --cell: #10141f;
+  --building: #0b0d14;
+  --building-edge: rgb(255 255 255 / 0.6);
+  --building-edge-soft: rgb(255 255 255 / 0.3);
+  --centre: #10141f;
+  --centre-ink: #f4f1ea;
+  --centre-ink-soft: #c3cad8;
+  --halo: #f4f1ea;
+  --ground: rgb(0 0 0 / 0.75);
+  --ground-soft: rgb(0 0 0 / 0.4);
+  --coin-shade: rgb(0 0 0 / 0.55);
+  --coin-shade-up: rgb(0 0 0 / 0.65);
+
+  /* Metal for gold, orange for its light, and light words on dark. */
+  --gold: #9aa3b2;
+  --gold-text: #ffc79c;
+  --gold-button: linear-gradient(#ff9a4d, #ff6a1a);
+  --on-gold: #160a02;
+  --gold-icon: #ff8a3c;
+  --focus: #8fdcff;
+  --light: #f4f1ea;
+  --light-soft: #c3cad8;
+  --good: #5fe39b;
+  --bad: #ff8a80;
+  --bad-soft: #ffb9b2;
+  --news: #ff4f3a;
+
+  /* The cards. */
+  --card-ink: #f4f1ea;
+  --badge: #1e2434;
+  --badge-ink: #ffffff;
+  --badge-edge: #0b0d14;
+  --badge-edge-in: #6b768d;
+  --landmark: #fff7ea;
+  --landmark-hole: #1a2032;
+  --card-name: #ffffff;
+  --card-line: #39435a;
+  --card-line-strong: #6b768d;
+  --card-now: #ff6a1a;
+  --card-now-ink: #160a02;
+  --card-stamp: #141826;
+  --card-alert: #ff8a80;
+  --card-foot: linear-gradient(#1b2130, #121722);
+  --card-foot-line: #9aa3b2;
+  --card-over: rgb(11 13 20 / 0.88);
+  --card-over-ink: #f4f1ea;
+  --card-bid: #ffc79c;
+  --card-clock: #ff8a3c;
+  --card-button: linear-gradient(#ff9a4d, #ff6a1a);
+  --card-button-ink: #160a02;
+  --card-button-pale: linear-gradient(#3a455e, #2a3347);
+  --card-button-pale-off: #2a3347;
+  --card-button-pale-ink: #f4f1ea;
+  --tip: #05070b;
+  --tax-ink: #f4f1ea;
+  --tax-line: #ff6a1a;
+  --tax-button: linear-gradient(#ff9a4d, #ff6a1a);
+  --tax-button-over: linear-gradient(#ffad6b, #ff7d33);
+  --tax-button-line: #a63b00;
+
+  /* The buttons. */
+  --roll-ink: #160a02;
+  --button: linear-gradient(#ff9a4d, #ff6a1a);
+  --button-ink: #160a02;
+  --button-rim: linear-gradient(#ffd9bd, #ff8a3c 45%, #ffb27a 75%, #d9560f);
+  --button-rim-line: rgb(120 40 0 / 0.55);
+  --button-foot: #a63b00;
+  --button-pale: linear-gradient(#3a455e, #2a3347);
+  --button-pale-ink: #f4f1ea;
+  --button-pale-alert: #ff8a80;
+  --button-star: linear-gradient(135deg, #ffffff, #ffd9bd);
+
+  /* The panels beside the board. */
+  --panel: linear-gradient(#131827, #0d111b);
+  --panel-rim: linear-gradient(160deg, #d5dcea, #6b768d 35%, #9aa3b2 65%, #4d566b);
+  --panel-line: #39435a;
+  --panel-row: linear-gradient(#1e2536, #171d2b);
+  --panel-hole: #0f1420;
+  --field: #0b0e16;
+
+  /* The trade windows. */
+  --deal: linear-gradient(#1b2234, #141a28 45%, #10141f);
+  --deal-rim: linear-gradient(160deg, #e2e8f3, #6b768d 35%, #aab3c3 65%, #4d566b);
+  --deal-edge: #05070b;
+  --deal-veil: rgb(5 7 12 / 0.7);
+  --deal-ink: #f4f1ea;
+  --deal-ink-soft: #c3cad8;
+  --deal-line: #39435a;
+  --deal-ray: linear-gradient(90deg, #a63b00, #ff8a3c, #a63b00);
+  --deal-bright: #ffb27a;
+  --deal-gold-faint: rgb(255 138 60 / 0.3);
+  --deal-gold: #ff8a3c;
+  --deal-ring: #0b0d14;
+  --deal-more: #5fe39b;
+  --deal-less: #ffc07d;
+  --deal-band: linear-gradient(#2c3650, #1e2536);
+  --deal-well: #0f1420;
+  --deal-well-over: #2a3347;
+  --deal-coins: #ffb84d;
+  --deal-field: #0b0e16;
+  --deal-field-line: #9aa3b2;
+  --deal-field-glow: rgb(255 138 60 / 0.4);
+  --deal-scroll: #6b768d;
+  --deal-row: linear-gradient(#1e2536, #171d2b);
+  --deal-row-over: #2c3650;
+  --deal-star: #ffb84d;
+  --deal-tick: #f4f1ea;
+  --deal-sum: linear-gradient(#2c3650, #1e2536);
+  --deal-set: #ffd9bd;
+  --deal-problem: #ffb3ab;
+  --deal-button: linear-gradient(#323c54, #232b3f);
+  --deal-button-over: #3a455e;
+  --deal-main: linear-gradient(#ffb27a, #ff8a3c 60%, #ff6a1a);
+  --deal-main-over: linear-gradient(#ffc79c, #ff9a4d);
+  --deal-main-ink: #160a02;
+  --picked: linear-gradient(#ffe9d6, #ffd0a8);
+  --picked-line: #ff8a3c;
+  --picked-ink: #241000;
+  --picked-ink-soft: #5a3a22;
+  --picked-hole: #fff3e6;
+  --picked-star: #b04a00;
+  --picked-tick: #12713f;
+  --picked-alert: #a3161b;
+
+  /* What happened to a tile, brighter than on a light one (effects.css). */
+  --effect-bought: #ffd23f;
+  --effect-built: #3ddc7c;
+  --effect-sold: #ff5a52;
+  --effect-mortgaged: #8a93a8;
+  --effect-unmortgaged: #ffe27a;
+  --effect-drew: #a98bff;
+
+  /* The letters. */
+  --board-font: Cabin, system-ui, sans-serif;
+  --money-font: Cabin, system-ui, sans-serif;
+}
+
+/* Black metal dice with glowing pips. `[data-look]` is the loading page (loading/), inside a page that is always in Model city. */
+:root[data-theme="lastEncore"] .dice,
+:root [data-look="lastEncore"] .dice {
+  --die-face: linear-gradient(145deg, #3d465c, #171b27 60%);
+  --die-radius: 1.05em;
+  --die-shadow:
+    inset 0 0 0 0.1em #707b92,
+    inset 0 0.16em 0 0.06em rgb(255 255 255 / 0.25),
+    0 0.4em 0.7em rgb(0 0 0 / 0.6);
+  --die-core: #0b0d14;
+  --die-shading: #05070c;
+  --die-cast: rgb(0 0 0 / 0.55);
+  --pip-color: radial-gradient(circle at 40% 35%, #ffd9a8, #ff6a1a 55%);
+  --pip-size: 1.3em;
+  --pip-depth: 0 0 0.5em 0.06em rgb(255 106 26 / 0.8);
+}
+
+/* ---------- What a colour can't say ---------- */
+
+/* A dark tile's edge is a thin line of light all round, not a shadow under it. */
+:root[data-theme="lastEncore"] .tile {
+  box-shadow: inset 0 0 0 1px #353e54;
+}
+
+/* The signs of light: the decks, the corners, and the words under a name. */
+:root[data-theme="lastEncore"] .tile--chance .look-icon {
+  color: #1fb6ff;
+}
+
+:root[data-theme="lastEncore"] :is(.tile--chest, .tile--start, .tile--holiday) .look-icon {
+  color: #ff8a3c;
+}
+
+:root[data-theme="lastEncore"] .tile__caption:not(.tile__caption--mortgaged) {
+  color: #b9c0ce;
+}
+
+/* Longer names than Model city's in the corners. */
+:root[data-theme="lastEncore"] .tile--corner .tile__name {
+  font-size: calc(20 * var(--u));
+}
+
+:root[data-theme="lastEncore"] .jail__name {
+  width: 100%;
+  box-sizing: border-box;
+  padding: calc(2 * var(--u)) 0;
+  font-size: calc(15.5 * var(--u));
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+/* The bars of the Security Room are steel. */
+:root[data-theme="lastEncore"] :is(.jail__bars, .pieces__bars) {
+  background: repeating-linear-gradient(90deg, transparent 0 0.97em, #6b768d 0.97em 1.23em);
+}
+
+/* Amps are dark on their set's band, with light speakers, and need no edge; in a list they are light. */
+:root[data-theme="lastEncore"] .tile__strip {
+  --edge-line: none;
+  --hole: #ffffff;
+}
+
+:root[data-theme="lastEncore"] .holding__buildings {
+  color: var(--light);
+}
+
+/* An owner's band has a thin light edge: black's can't be seen on a dark tile without it. */
+:root[data-theme="lastEncore"] .tile__owner {
+  box-shadow: 0 0 0 1px rgb(244 241 234 / 0.6);
+}
+
+/* The logo hangs over the stage in a game. The setup page has the game's own name there. */
+:root[data-theme="lastEncore"] .game .board__center::before {
+  content: "";
+  position: absolute;
+  left: 36.6%;
+  top: 7.7%;
+  width: 26.8%;
+  aspect-ratio: 3;
+  background: url("./art/logo.svg") center / contain no-repeat;
+}
+
+/* The middle starts under the logo. "Ann is in the Security Room" is a long line. */
+:root[data-theme="lastEncore"] .game .board__center {
+  padding-top: 5em;
+  padding-bottom: 7em;
+}
+
+:root[data-theme="lastEncore"] .turn {
+  font-size: 3.4em;
+}
+
+/* What to do stands in front of the stage. */
+:root[data-theme="lastEncore"] .game :is(.next-step, .jail-panel__prompt) {
+  text-shadow: 0 0 0.3em #0b0d14, 0 0 0.3em #0b0d14, 0 0 0.6em #0b0d14;
+}
+
+/* A thin light edge lifts a piece off the dark tiles, and off the others beside it. */
+:root[data-theme="lastEncore"] .piece:not(.piece--current) .piece__figure {
+  filter: drop-shadow(0 0 0.6px #f4f1ea) drop-shadow(0 0 2px var(--player-color));
+}
+
+/* Dark words on orange need no shadow under them. */
+:root[data-theme="lastEncore"]:not([data-lobby]) :is(.roll-button, .auction__bid, .results__buttons .results__again) {
+  text-shadow: none;
+}
+
+/* Dark on orange: the highest bid, and by how much it was raised. */
+:root[data-theme="lastEncore"] .place-card__lead :is(.place-card__bid, .auction__raise) {
+  color: var(--card-now-ink);
+}
+
+/* The words of a card with buttons keep clear of the band over them. */
+:root[data-theme="lastEncore"] .place-card--foot .place-card__body {
+  top: calc(327 * var(--c));
+}
+
+/* The words on a torn ticket are printed on paper, and dark on a band in a light colour. */
+.place-card:has(.card-art--ticket) {
+  --card-ink: #241a10;
+}
+
+.place-card:has(.card-art--light) .place-card__name {
+  color: #160a02;
+  text-shadow: none;
+}
+
+/* This theme on a theme picker, whichever theme the page is in. */
+.themes__sample--lastEncore {
+  background: #1e2434;
+}
+
+/* ---------- The loading page in this theme (loading/) ---------- */
+
+[data-look="lastEncore"] {
+  --l-ink: #f4f1ea;
+  --l-soft: #b9c0ce;
+  --l-paper: #141826;
+  --l-line: #39435a;
+  --l-ground: #1e2434;
+  --l-accent: #ff8a3c;
+  --l-done: #5fe39b;
+  --l-page: #0b0d14;
+  --l-title: #f4f1ea;
+  --l-tile: #232a3d;
+  --l-tile-ink: #f4f1ea;
+  --l-set-brown: #b5623a;
+  --l-set-light-blue: #4fd1e8;
+  --l-set-pink: #ff4f9a;
+  --l-set-orange: #ff9f1c;
+  --l-set-red: #e5262f;
+  --l-set-yellow: #ffd23f;
+  --l-set-green: #27c46b;
+  --l-set-dark-blue: #4461f2;
+  --l-house: #39435a;
+  --l-house-line: #6b768d;
+  --l-house-light: #ffb84d;
+  --l-bars: #6b768d;
+  --l-police: #ff5a52;
+  --l-button: #c24500;
+  --accent: #c24500;
+  --accent-dark: #7d2c00;
+  --l-radius: 16px;
+  --l-heading: "Cabin", system-ui, sans-serif;
+  font-family: "Cabin", system-ui, sans-serif;
+}

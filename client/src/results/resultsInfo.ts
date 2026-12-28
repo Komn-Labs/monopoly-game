@@ -2,7 +2,7 @@
  * What the end screen shows, as pure functions. Places, values and chances are
  * the engine's; this only arranges and words them.
  */
-import { BOARD, HOTEL, finalPlaces, ownedTiles, totalValue, type GameState, type PlayerId } from "@game/shared";
+import { HOTEL, finalPlaces, ownedTiles, tileName, totalValue, type GameState, type PlayerId } from "@game/shared";
 import { balance } from "../panels/playerSummary.js";
 
 export interface PlaceRow {
@@ -69,7 +69,7 @@ export function holdings(state: GameState, playerId: PlayerId): Holdings {
   const player = state.players.find((p) => p.id === playerId)!;
   const tiles = ownedTiles(state, playerId).map((index) => ({
     index,
-    name: BOARD[index]!.name,
+    name: tileName(state, index),
     buildings: state.properties[index]!.buildings,
     mortgaged: state.properties[index]!.mortgaged,
   }));

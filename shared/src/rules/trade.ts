@@ -10,6 +10,7 @@ import type { GameEvent } from "../actions.js";
 import { BOARD, groupTiles, isOwnable } from "../board.js";
 import { clonePlain } from "../clone.js";
 import type { GameState, Player, PlayerId, TradeOffer, TradeSide } from "../types.js";
+import { counted, tileName, wordsOf } from "../words.js";
 import { transfer } from "./money.js";
 
 /** The waiting offer with this id, or undefined once it is gone. */
@@ -27,16 +28,16 @@ function checkSide(state: GameState, giver: Player, side: TradeSide): string | n
   if (side.cash < 0 || side.jailCards < 0) return "A trade can't contain a negative amount";
   if (side.cash > 0 && side.cash > giver.cash) return `${giver.name} has $${giver.cash} and can't give $${side.cash}`;
   if (side.jailCards > giver.jailCards.length) {
-    return `${giver.name} has ${giver.jailCards.length} jail card${giver.jailCards.length === 1 ? "" : "s"} and can't give ${side.jailCards}`;
+    return `${giver.name} has ${counted(giver.jailCards.length, wordsOf(state).jailCard)} and can't give ${side.jailCards}`;
   }
   if (new Set(side.tiles).size !== side.tiles.length) return "A tile is in the trade twice";
   for (const index of side.tiles) {
     const tile = BOARD[index];
-    if (!tile || !isOwnable(tile)) return `${tile?.name ?? "That tile"} can't be traded: only properties, stations and utilities can`;
-    if (state.properties[index]?.owner !== giver.id) return `${giver.name} doesn't own ${tile.name}`;
+    if (!tile || !isOwnable(tile)) return `${tileName(state, index, "That tile")} can't be traded: only properties, stations and utilities can`;
+    if (state.properties[index]?.owner !== giver.id) return `${giver.name} doesn't own ${tileName(state, index)}`;
     // A colour set with houses or a hotel stays together: sell the buildings first.
     if (tile.type === "property" && groupTiles(tile.group).some((i) => (state.properties[i]?.buildings ?? 0) > 0)) {
-      return `${tile.name} can't be traded: sell the buildings on the ${tile.group} set first`;
+      return `${tileName(state, index)} can't be traded: sell the buildings on the ${tile.group} set first`;
     }
   }
   return null;

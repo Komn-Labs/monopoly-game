@@ -68,7 +68,8 @@ Entry points (all exported from `@game/shared`):
 | `unmortgageCost(tile)` | What paying off a mortgage costs: 55% of the price, rounded up |
 | `HOTEL` | The building count for a hotel (5); 0–4 are houses |
 | `buildingSaleValue(tile)` | What selling a house or hotel pays: half the house cost |
-| `BOARD`, `CARDS`, `DECK_NAMES`, `STATION_RENT`, `UTILITY_MULTIPLIER`, `JAIL_FINE`, `PASS_START_BONUS` | Static game data |
+| `tileName(state, tileIndex)`, `deckName`, `cardText`, `wordsOf(state)` | What this game calls things: its theme's names and words (`words.ts`). A tile in `BOARD` and a card in `CARDS` have no name or text |
+| `BOARD`, `CARDS`, `STATION_RENT`, `UTILITY_MULTIPLIER`, `JAIL_FINE`, `PASS_START_BONUS` | Static game data |
 | `isGameAction(value)` | Check untrusted input from the network, including that a tile action names a tile on the board |
 
 ## The game state
@@ -254,8 +255,9 @@ their explanations and the rules always agree.
 | `stage.ts` | What the turn waits for after a move |
 | `turn.ts` | Ending the turn, skipping players on holiday |
 
-Static data: `board.ts` (40 tiles), `cards.ts` (16 Surprise and 16 Treasure
-cards), `config.ts` (settings and constants).
+Static data: `board.ts` (40 tiles), `cards.ts` (what the 16 Surprise and 16
+Treasure cards do), `config.ts` (settings and constants), `themes/` (what each
+theme calls the tiles, cards, buildings and jail; no rule reads them).
 
 `shared/src/bots/` (Phase 12, docs/BOTS.md) is a player, not a rule:
 `chooseBotMove(state, botId, personality, random)` in `brain.ts` picks the
@@ -337,10 +339,12 @@ simulation test checks this after every action.
 
 **Themes.** `settings.themeId` says how a game looks (`THEMES` in
 `shared/src/themes.ts`). It travels with the other settings, so every browser in a
-room shows the same one; no rule reads it. `themes/ThemeRoot.tsx` puts it on the
+room shows the same one; no rule reads it. Its words come from `wordsOf(state)` in
+`shared/`: never write a tile's name, "house", "hotel" or "jail" into a sentence of the
+game (`game/words.test.tsx` plays games in a made-up theme and finds it). `themes/ThemeRoot.tsx` puts it on the
 page: `data-theme` on the root element, for the theme's style sheet, and
-`useLook()` for its pictures. Model city is the only theme (General, the
-first look, was removed on 22 December 2026). The
+`useLook()` for its pictures. Players pick Model city or Last Encore
+(`OFFERED_THEMES`; General, the first look, was removed on 22 December 2026). The
 pieces stand over the board (`board/Pieces.tsx`, placed by `board/standing.ts`)
 instead of inside the tiles (each is a strip of 8 frames that plays while the piece
 moves and always stops on the first; the dog and the cat have
@@ -353,9 +357,10 @@ they wait), the tiles wear the theme's icons, and every card is a `PictureCard`.
 page, `/local` the one-screen game (`/?seed=…` still opens it), `/room/CODE`
 a room's invite link, `/privacy` and `/terms` only something to read (SPEC.md Part 2, C5), `/admin` the page of the people who run the game (below, "The admin page"). `App.tsx` opens the one-screen game for `/local` and online play
 for the others; a room link without a seat there opens `screens/InviteScreen.tsx`
-(a nickname, then Join, or watch once the game has started). Online, `screens/HomeScreen.tsx` is the home page (name, quick
-play, "New room" or "I have a code", the public room list from
-`game/useRoomList.ts`; the helpers are in `game/rooms.ts`), and
+(a nickname, then Join, or watch once the game has started). Online, `screens/HomeScreen.tsx` is the home page (name, Quick
+Play, and in the same place, one at a time, a new room, a code, the public room list from
+`game/useRoomList.ts` and how to play; the helpers are in `game/rooms.ts`) over a scene of its own
+(`HomeScene.tsx`, `home.css`), and
 `screens/OnlineScreens.tsx` the waiting room, with the invite link to copy
 (`InviteLink.tsx`; `game/copyText.ts` falls back to the old way of copying on
 pages without the Clipboard API, such as http on the local network) and the house rules the host chooses (`RoomSettings.tsx`, plain text for everyone else),
@@ -542,10 +547,31 @@ the tests (`testing/storage.ts`).
 `ADMIN_KEY`. The Worker checks the key (`adminRefusal`, `server/src/admin.ts`) before anything reaches the
 game server, which then answers from its memory (`liveAnswer`); it only looks, and players are sent none of
 it. The page is `client/src/admin/`, a file of its own that only `/admin` fetches (`React.lazy` in
-`App.tsx`), without a game connection or the game's pictures; what the two say to each other is in types,
-`server/src/adminApi.ts`, not in `shared/`, whose every change asks open pages to reload. It asks every 5 s,
-and not while it is hidden. In development the key is `only-for-running-it-on-this-computer`
+`App.tsx`), without a game connection or the game's pictures. **Open** on a room (`/admin/live/ABCD`, `RoomPage.tsx`) asks for that one alone
+(`oneRoomAnswer`): the game the server follows, and its last 60 events, which `RoomStore` keeps beside it in memory (`Game.happened`; a restart makes them
+again from the moves, without their times). What the two say to each other is in types,
+`server/src/adminApi.ts`, not in `shared/`, whose every change asks open pages to reload. It asks every 5 s
+(on its other pages less often), and not while it is hidden. Its numbers of the past are asked for every 5 minutes
+(`useHistory`, `live.ts`), added up in `numbers.ts` and drawn as SVG in `Charts.tsx`, with no chart library. In development the key is `only-for-running-it-on-this-computer`
 (`server/package.json`).
+Each player's country comes from Cloudflare (`CF-IPCountry`, passed on by `worker.ts` as the address is) and is
+kept by seat (`Countries`, `server/src/countries.ts`), in memory, for this page only: it is in no message to a player.
+After a deploy the page can be new and the game server still the old one for a while, whose answers lack what is new: `AdminGuard.tsx`
+then says so and tries again every 5 s, instead of the crash screen.
+
+**Stats** (14.2). `Stats` (`server/src/stats/stats.ts`) counts how the game is used, for the admin page:
+`connections.ts` tells it that a room was opened, and it holds the counts in memory and writes them together,
+seldom, and soon after the last player leaves. Nothing waits for it. A write that fails or takes over 10 s is lost,
+never repeated (it might be there already, and count twice), and logged once. The tables are numbered SQL
+(`tables.ts`), run in order at first use: add one, never change one. The database is D1 when live
+(`worker.ts`), and Node's own SQLite in the tests (`testing/statsDatabase.ts`).
+Visitors (14.4, `stats/visits.ts`) are one row each while their day runs: a connection gets a `Visit`, which
+hears of a seat, a game and its end, and the row's step only goes up. A day over for three hours is added up into the counts
+and its rows and salt deleted, in one batch, so it can't count twice. `stats/history.ts` reads the days for the admin page: it runs in
+the Worker, not in the game server. Games (14.5): `GameRecords` (`stats/games.ts`) writes a row when a game starts and
+fills it when it is over, or when its room closes. What happened is counted then, by playing the moves again (`stats/retell.ts`), 500 at a
+time so that other games go on. `Stats.keep` holds such statements until a write works, so they must be ones that can run twice.
+A game whose end nobody saw is closed as `lost` after a day. `stats/gamesHistory.ts` adds the rows up for the admin page. What the page says of itself when it connects is `client/src/visit.ts`, also the code of the post whose link opened it (14.11). The owner's links are the only thing the admin page changes, and the Worker does it (`stats/links.ts`). Players who come back (14.12): `client/src/game/counted.ts` keeps the random number of those who agreed (with the terms, `game/terms.ts`) and didn't turn it off, the page says it when it is in an online game, and `stats/players.ts` keeps its hash. Its two messages are in `server/src/playerApi.ts`, not in `shared/`, for the same reason as `adminApi.ts`. Problems (14.8) are counted by kind and game version (`Stats.problem`): the hub, the rooms and the storage each have a plain callback for them, and know nothing of the stats.
 
 A tab keeps its seat in `sessionStorage` (each tab is its own player), which a closed
 tab loses. So each seat is also kept in `localStorage` for 10 minutes

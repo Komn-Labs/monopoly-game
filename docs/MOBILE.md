@@ -226,7 +226,7 @@ rule, not only the shape); an upright tablet gets a taller version (the board
 on top, the panels under it, or what fits best in the screenshots); with a
 touch screen (`pointer: coarse`) buttons are large, tooltips open on a tap,
 and the dice can be tapped as on a phone. Both themes work. Files:
-`game/usePhoneLayout.ts`, `themes/city/tablet.css`, `panels/TapTips.tsx`. Check:
+`game/usePhoneLayout.ts`, `themes/tablet.css`, `panels/TapTips.tsx`. Check:
 `check:browser --tablet` in both orientations. *Built 26 December 2026;
 not tried on a real tablet yet.*
 Found in review (27 December 2026): online, on a page up to 1260 px wide with the panels beside the board
@@ -264,8 +264,11 @@ purpose. **It replaces 8.6 Speed** (#62, closed): check the computer too.
 | Frames a second while the dice roll and a piece moves | 47 | 47 |
 
 What a home page visit leaves out of its 391 KB comes behind it, without holding it up. The budgets are in
-`scripts/check-size.ts`, a little over these numbers. It measures an upright phone only: one held sideways, a tablet and a
-computer get the whole night street, not its middle.
+`scripts/check-size.ts`, a little over these numbers. It measures an upright phone only: a tablet and a
+computer get larger pictures.
+
+Since 11.11 (28 December 2026) the home page is a new one: 428 KB must come first, 138 KB of it its pictures. They are AVIF, half
+the size of the same in WebP; every browser the page is built for shows them.
 
 - **Not split:** all the game's own screens, with the results page and the confetti, are 26 KB of the 189 KB of code. Fetched
   apart, they would be missing for a player whose internet goes before they have come, in the one game that works
@@ -359,7 +362,7 @@ the owner plays a whole game on a phone and signs it off.**
 - **Who changes which files:** Phase 13 owns `themes/city/phone.css`,
   `PhoneParts.tsx`, `phoneFeatures.ts`, `usePhoneLayout.ts` and everything new
   it adds. In files Phase 11 is also changing (`screens/`, `lobby.css`,
-  `city.css`), keep phone rules in `@media` blocks or the phone files, and
+  `game.css`), keep phone rules in `@media` blocks or the phone files, and
   say in the pull request which shared files it touches.
 - Bots (Phase 12) will add a robot mark to player cards and the waiting
   room; the phone layout must keep room for it.

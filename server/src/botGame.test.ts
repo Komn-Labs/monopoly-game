@@ -6,7 +6,7 @@
  * the same way the page does, but without the pauses. Both browsers must end
  * with the same finished game, and no bot move may be refused by the rules.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   applyMove,
   newBotMemory,
@@ -26,7 +26,9 @@ import type { Connection as ClientSocket } from "../../client/src/connection.js"
 import { handleConnections } from "./connections.js";
 import { Hub } from "./hub.js";
 import { RoomStore } from "./rooms.js";
+import { Stats } from "./stats/stats.js";
 import { TestServer, connect } from "./testing/lines.js";
+import { SILENT_DATABASE } from "./testing/statsDatabase.js";
 
 /** One browser: its socket, and the game it applies the server's moves to. */
 interface Browser {
@@ -49,8 +51,12 @@ describe("a whole online game with bots", () => {
   it("two people and two bots play from a room to a winner, and both browsers end with the same game", async () => {
     const hub = new Hub();
     const store = new RoomStore();
+    // The game must not notice that the stats database never answers.
+    const stats = new Stats(SILENT_DATABASE);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => void vi.restoreAllMocks());
     // Auctions close at once, nobody is slow, and the room doesn't fill itself.
-    handleConnections(hub, store, { rateLimits: false, botFill: false, clockTimes: { auctionMs: 15 } });
+    handleConnections(hub, store, { rateLimits: false, botFill: false, clockTimes: { auctionMs: 15 }, stats });
     server = new TestServer(hub);
     const { address } = server;
 
@@ -141,6 +147,7 @@ describe("a whole online game with bots", () => {
     expect(JSON.stringify(ben.state)).toBe(JSON.stringify(ana.state));
     expect(botMoves.length).toBeGreaterThan(20); // the bots really played, through the runner
     expect(ana.refusedMoves).toEqual([]);
+    await expect(Promise.race([stats.flush(), new Promise((resolve) => setTimeout(resolve, 20, "still waiting"))])).resolves.toBe("still waiting");
     expect(ben.refusedMoves).toEqual([]);
   }, 120_000);
 });

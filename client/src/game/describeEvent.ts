@@ -1,18 +1,24 @@
 /** Turns engine events into sentences for the game log. */
 import {
   BOARD,
-  CARDS,
-  DECK_NAMES,
+  HOLIDAY_INDEX,
   HOTEL,
   JAIL_FINE,
   MAX_JAIL_ROLLS,
+  cardText,
+  counted,
+  deckName,
+  tileName,
+  wordsOf,
   type Account,
   type GameEvent,
   type GameState,
   type PlayerId,
+  type Themed,
   type TradeSide,
 } from "@game/shared";
 import { formatMoney as money } from "./format.js";
+import { potName, startName } from "./words.js";
 
 export interface EventDescription {
   text: string;
@@ -24,11 +30,12 @@ export interface EventDescription {
  * A sentence for the log, or null for events another event already describes
  * (a purchase's payment is told by "bought", an auction's by "auctionWon", a building's by "built" or
  * "soldBuilding", a mortgage's by "mortgaged" or "unmortgaged"). `state`
- * supplies player names.
+ * supplies player names and the words of the game's theme.
  */
-export function describeEvent(event: GameEvent, state: GameState): EventDescription | null {
+export function describeEvent(event: GameEvent, state: Pick<GameState, "players" | "settings">): EventDescription | null {
   const name = (id: PlayerId) => state.players.find((p) => p.id === id)?.name ?? "Someone";
-  const tile = (index: number) => BOARD[index]?.name ?? `tile ${index}`;
+  const tile = (index: number) => tileName(state, index);
+  const { house, hotel, jail, jailCard, holiday } = wordsOf(state);
   const about = (playerId: PlayerId, text: string): EventDescription => ({ text, playerId });
 
   switch (event.type) {
@@ -47,11 +54,11 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
       );
     case "payment":
       if (event.debt && event.from !== "bank" && event.from !== "pot") {
-        return about(event.from, `${name(event.from)} paid ${accountName(event.to, name)} ${money(event.amount)} that was owed`);
+        return about(event.from, `${name(event.from)} paid ${accountName(event.to, name, state)} ${money(event.amount)} that was owed`);
       }
-      return describePayment(event, name, tile);
+      return describePayment(event, name, state);
     case "debtOwed":
-      return about(event.from, `${name(event.from)} can't pay it all and owes ${accountName(event.to, name)} ${money(event.amount)}`);
+      return about(event.from, `${name(event.from)} can't pay it all and owes ${accountName(event.to, name, state)} ${money(event.amount)}`);
     case "bought":
       return about(event.playerId, `${name(event.playerId)} bought ${tile(event.tileIndex)} for ${money(event.price)}`);
     case "declined":
@@ -70,17 +77,17 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
     case "tradeOffered":
       return about(
         event.from,
-        `${name(event.from)} offers ${name(event.to)} a trade: ${sideText(event.give, tile)} for ${sideText(event.get, tile)}`,
+        `${name(event.from)} offers ${name(event.to)} a trade: ${sideText(event.give, state)} for ${sideText(event.get, state)}`,
       );
     case "tradeCountered":
       return about(
         event.from,
-        `${name(event.from)} answers with an offer of their own: ${sideText(event.give, tile)} for ${sideText(event.get, tile)}`,
+        `${name(event.from)} answers with an offer of their own: ${sideText(event.give, state)} for ${sideText(event.get, state)}`,
       );
     case "tradeAccepted":
       return about(
         event.to,
-        `${name(event.to)} accepted: ${name(event.from)} gave ${sideText(event.give, tile)} and got ${sideText(event.get, tile)}`,
+        `${name(event.to)} accepted: ${name(event.from)} gave ${sideText(event.give, state)} and got ${sideText(event.get, state)}`,
       );
     case "tradeDeclined":
       return about(event.to, `${name(event.to)} turned down ${name(event.from)}'s offer`);
@@ -93,8 +100,8 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
       );
     case "built": {
       const { buildings } = event;
-      const what = buildings === HOTEL ? "a hotel" : "a house";
-      const count = buildings > 1 && buildings < HOTEL ? ` (${buildings} houses now)` : "";
+      const what = buildings === HOTEL ? hotel.a : house.a;
+      const count = buildings > 1 && buildings < HOTEL ? ` (${counted(buildings, house)} now)` : "";
       return about(
         event.playerId,
         `${name(event.playerId)} built ${what} on ${tile(event.tileIndex)} for ${money(event.cost)}${count}`,
@@ -102,8 +109,8 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
     }
     case "soldBuilding": {
       const { buildings } = event;
-      const what = buildings === HOTEL - 1 ? "the hotel" : "a house";
-      const left = buildings === 0 ? "no houses left" : `${buildings} house${buildings === 1 ? "" : "s"} left`;
+      const what = buildings === HOTEL - 1 ? `the ${hotel.one}` : house.a;
+      const left = buildings === 0 ? `no ${house.many} left` : `${counted(buildings, house)} left`;
       return about(
         event.playerId,
         `${name(event.playerId)} sold ${what} on ${tile(event.tileIndex)} for ${money(event.amount)} (${left})`,
@@ -124,18 +131,17 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
         event.playerId,
         event.reason === "mortgaged"
           ? `No rent on ${tile(event.tileIndex)}: it's mortgaged`
-          : `No rent on ${tile(event.tileIndex)}: ${name(event.ownerId)} is in jail`,
+          : `No rent on ${tile(event.tileIndex)}: ${name(event.ownerId)} is in ${jail.place}`,
       );
     case "drewCard": {
-      const card = CARDS[event.deck][event.cardId];
-      return about(event.playerId, `${name(event.playerId)} drew a ${DECK_NAMES[event.deck]} card: "${card?.text ?? "?"}"`);
+      return about(event.playerId, `${name(event.playerId)} drew a ${deckName(state, event.deck)} card: "${cardText(state, event.deck, event.cardId)}"`);
     }
     case "wentToJail": {
       const who = name(event.playerId);
       const why = {
-        threeDoubles: `${who} rolled three doubles in a row and went to jail`,
-        goToJailTile: `${who} was sent to jail`,
-        card: `${who} went to jail`,
+        threeDoubles: `${who} rolled three doubles in a row and went to ${jail.place}`,
+        goToJailTile: `${who} was sent to ${jail.place}`,
+        card: `${who} went to ${jail.place}`,
       };
       return about(event.playerId, why[event.reason]);
     }
@@ -143,16 +149,16 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
       return about(
         event.playerId,
         event.failedRolls < MAX_JAIL_ROLLS
-          ? `${name(event.playerId)} didn't roll doubles and stays in jail (attempt ${event.failedRolls} of ${MAX_JAIL_ROLLS})`
-          : `${name(event.playerId)} stays in jail until the ${money(JAIL_FINE)} fine is paid`,
+          ? `${name(event.playerId)} didn't roll doubles and stays in ${jail.place} (attempt ${event.failedRolls} of ${MAX_JAIL_ROLLS})`
+          : `${name(event.playerId)} stays in ${jail.place} until the ${money(JAIL_FINE)} fine is paid`,
       );
     case "leftJail": {
       const who = name(event.playerId);
       const how = {
-        rolledDoubles: `${who} rolled doubles and is out of jail`,
-        paidFine: `${who} is out of jail`,
-        usedCard: `${who} used a get out of jail card and is out of jail`,
-        thirdFailedRoll: `${who} paid after a third failed roll and is out of jail`,
+        rolledDoubles: `${who} rolled doubles and is out of ${jail.place}`,
+        paidFine: `${who} is out of ${jail.place}`,
+        usedCard: `${who} used ${jailCard.full.a} and is out of ${jail.place}`,
+        thirdFailedRoll: `${who} paid after a third failed roll and is out of ${jail.place}`,
       };
       return about(event.playerId, how[event.how]);
     }
@@ -160,11 +166,11 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
       return about(
         event.playerId,
         event.missesNextTurn
-          ? `${name(event.playerId)} is on holiday and misses their next turn`
-          : `${name(event.playerId)} reached Holiday on doubles: no extra roll, but no turn missed`,
+          ? `${name(event.playerId)} is on ${holiday} and misses their next turn`
+          : `${name(event.playerId)} reached ${tile(HOLIDAY_INDEX)} on doubles: no extra roll, but no turn missed`,
       );
     case "turnSkipped":
-      return about(event.playerId, `${name(event.playerId)}'s turn is skipped: back from holiday`);
+      return about(event.playerId, `${name(event.playerId)}'s turn is skipped: back from ${holiday}`);
     case "turnLimitReached":
       return { text: `The game reached its turn limit after ${event.turns} turns: the richest player wins`, playerId: null };
     case "onlyBotsLeft":
@@ -203,16 +209,17 @@ export function describeEvent(event: GameEvent, state: GameState): EventDescript
 }
 
 /** Who money goes to, in a sentence: a player's name, "the bank" or "the Holiday pot". */
-export function accountName(account: Account, name: (id: PlayerId) => string): string {
-  return account === "bank" ? "the bank" : account === "pot" ? "the Holiday pot" : name(account);
+function accountName(account: Account, name: (id: PlayerId) => string, game: Themed): string {
+  return account === "bank" ? "the bank" : account === "pot" ? potName(game) : name(account);
 }
 
 /** What one side of a trade hands over: "Mudbrook, Clayton Row and $30", or "nothing". */
-export function sideText(side: TradeSide, tile: (index: number) => string): string {
+export function sideText(side: TradeSide, game: Themed): string {
+  const { jailCard } = wordsOf(game);
   const parts = [
-    ...side.tiles.map(tile),
+    ...side.tiles.map((index) => tileName(game, index)),
     ...(side.cash > 0 ? [money(side.cash)] : []),
-    ...(side.jailCards > 0 ? [side.jailCards === 1 ? "a jail card" : `${side.jailCards} jail cards`] : []),
+    ...(side.jailCards > 0 ? [side.jailCards === 1 ? jailCard.a : counted(side.jailCards, jailCard)] : []),
   ];
   if (parts.length === 0) return "nothing";
   return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
@@ -221,13 +228,14 @@ export function sideText(side: TradeSide, tile: (index: number) => string): stri
 function describePayment(
   event: Extract<GameEvent, { type: "payment" }>,
   name: (id: PlayerId) => string,
-  tile: (index: number) => string,
+  game: Themed,
 ): EventDescription | null {
+  const tile = (index: number) => tileName(game, index);
   const { from, to, amount, reason, tileIndex } = event;
   const isPlayer = (account: Account) => account !== "bank" && account !== "pot";
   const payer = isPlayer(from) ? from : null;
   const payee = isPlayer(to) ? to : null;
-  const intoPot = to === "pot" ? " into the Holiday pot" : "";
+  const intoPot = to === "pot" ? ` into ${potName(game)}` : "";
 
   switch (reason) {
     case "purchase":
@@ -240,9 +248,9 @@ function describePayment(
     case "bankruptcy":
       return null;
     case "passedStart":
-      return { text: `${name(to)} passed Start and collected ${money(amount)}`, playerId: payee };
+      return { text: `${name(to)} passed ${startName(game)} and collected ${money(amount)}`, playerId: payee };
     case "landedOnStart":
-      return { text: `${name(to)} landed right on Start and collected ${money(amount)}`, playerId: payee };
+      return { text: `${name(to)} landed right on ${startName(game)} and collected ${money(amount)}`, playerId: payee };
     case "rent":
       return {
         text: `${name(from)} paid ${money(amount)} rent to ${name(to)}${tileIndex !== undefined ? ` for ${tile(tileIndex)}` : ""}`,
@@ -250,16 +258,22 @@ function describePayment(
       };
     case "tax":
       return {
-        text: `${name(from)} paid ${money(amount)}${tileIndex !== undefined ? ` ${tile(tileIndex)}` : " tax"}${intoPot}`,
+        text: `${name(from)} paid ${money(amount)} ${taxPaid(game, tileIndex)}${intoPot}`,
         playerId: payer,
       };
     case "jailFine":
-      return { text: `${name(from)} paid the ${money(amount)} jail fine${intoPot}`, playerId: payer };
+      return { text: `${name(from)} paid the ${money(amount)} ${wordsOf(game).jailFine}${intoPot}`, playerId: payer };
     case "holidayPot":
-      return { text: `${name(to)} collected ${money(amount)} from the Holiday pot`, playerId: payee };
+      return { text: `${name(to)} collected ${money(amount)} from ${potName(game)}`, playerId: payee };
     case "card":
       if (payer && payee) return { text: `${name(from)} paid ${name(to)} ${money(amount)}`, playerId: payer };
       if (payee) return { text: `${name(to)} collected ${money(amount)}`, playerId: payee };
       return { text: `${name(from)} paid ${money(amount)}${intoPot}`, playerId: payer };
   }
+}
+
+/** What follows "paid $100" for a tax: the tile's own words for it. */
+function taxPaid(game: Themed, tileIndex: number | undefined): string {
+  const tile = tileIndex === undefined ? undefined : BOARD[tileIndex];
+  return tile?.type === "tax" ? wordsOf(game).taxPaid[tile.percent !== undefined ? "income" : "luxury"] : "tax";
 }

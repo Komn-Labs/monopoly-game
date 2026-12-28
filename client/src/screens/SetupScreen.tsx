@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { GameSetupError, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type ThemeId } from "@game/shared";
+import { GameSetupError, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, WORDS, type ThemeId } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { PlayerToken, tokenNameFor } from "../board/PlayerToken.js";
 import { useRoomySetup } from "../game/usePhoneLayout.js";
 import { ThemePicker } from "./ThemePicker.js";
-import { ColorPicker, pieceName } from "./ColorPicker.js";
+import { ColorPicker, pieceTitle } from "./ColorPicker.js";
 import type { LocalGameSetup } from "../game/useLocalGame.js";
 import { playerPicture } from "./lobbyArt.js";
 import { usePicturesHere } from "../loading/heldPictures.js";
@@ -93,7 +93,7 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
       <div className="setup__players" inert={starting}>
         <ol className="setup__rows" ref={rowsBox}>
           {rows.map((row, i) => {
-            const piece = pieceName(row.color);
+            const piece = pieceTitle(LOOKS[theme], row.color);
             const open = !phone || picking === row.key;
             return (
               <li key={row.key} className="setup__row">
@@ -200,7 +200,7 @@ export function SetupScreen({ setup, theme, onPickTheme }: SetupScreenProps) {
   if (phone) return <main className="app setup-phone">{form}</main>;
   return (
     <main className="app">
-      <Board players={[]}>{form}</Board>
+      <Board words={WORDS[theme]} players={[]}>{form}</Board>
     </main>
   );
 }

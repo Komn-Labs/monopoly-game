@@ -14,6 +14,8 @@ import {
   isOwnable,
   mustPayFirst,
   taxChoices,
+  tileName,
+  wordsOf,
   type GameState,
   type Player,
   type TurnActionType,
@@ -43,7 +45,7 @@ export function actionLabel(type: TurnActionType, state: GameState): string {
     case "payJailFine":
       return `Pay ${formatMoney(JAIL_FINE)} fine`;
     case "useJailCard":
-      return "Use jail card";
+      return `Use ${wordsOf(state).jailCard.one}`;
     case "endTurn":
       return "End turn";
     case "declareBankruptcy":
@@ -80,11 +82,11 @@ const DEBT_HOW: Record<Pointing, string> = { mouse: "Click your properties", tou
 function debtStep(state: GameState, player: Player, by: Pointing): string {
   const owed = `You owe ${owedText(state, player.id)}`;
   // After a third failed roll the fine keeps the player in jail.
-  const jail = player.jailTurns >= MAX_JAIL_ROLLS ? "You stay in jail until the fine is paid. " : "";
+  const jail = player.jailTurns >= MAX_JAIL_ROLLS ? `You stay in ${wordsOf(state).jail.place} until the fine is paid. ` : "";
   if (!canRaiseMoney(state, player)) {
     return `${jail}${owed} and have nothing left to sell or mortgage. Trade for the money, or declare bankruptcy.`;
   }
-  const how = `${DEBT_HOW[by]} to sell houses or mortgage`;
+  const how = `${DEBT_HOW[by]} to sell ${wordsOf(state).house.many} or mortgage`;
   // Owing a player, bankruptcy waits until there is nothing left.
   return bankruptcyCreditor(state, player.id)
     ? `${jail}${owed}. ${how}, or trade, before you play on.`
@@ -121,13 +123,11 @@ export function nextStep(state: GameState, by: Pointing = "mouse"): string {
   if (mustPayFirst(state, player.id)) return debtStep(state, player, by);
   switch (stage.type) {
     case "awaitingBuyDecision": {
-      const tile = BOARD[stage.tileIndex];
-      return state.settings.auctions
-        ? `Buy ${tile?.name ?? "this tile"}, or put it up for auction.`
-        : `Buy ${tile?.name ?? "this tile"}, or leave it.`;
+      const tile = tileName(state, stage.tileIndex);
+      return state.settings.auctions ? `Buy ${tile}, or put it up for auction.` : `Buy ${tile}, or leave it.`;
     }
     case "auction": {
-      const tile = BOARD[stage.tileIndex]?.name ?? "this tile";
+      const tile = tileName(state, stage.tileIndex);
       const leader = state.players.find((p) => p.id === stage.highBidderId);
       return leader
         ? `Auction for ${tile}: ${leader.name} leads with ${formatMoney(stage.highBid)}.`
@@ -136,7 +136,7 @@ export function nextStep(state: GameState, by: Pointing = "mouse"): string {
     case "awaitingRoll":
       if (player.inJail) return jailPrompt(player);
       if (doublesCount === MAX_DOUBLES - 1) {
-        return `Doubles again! Roll again. A ${ordinal(MAX_DOUBLES)} double in a row sends you to jail.`;
+        return `Doubles again! Roll again. A ${ordinal(MAX_DOUBLES)} double in a row sends you to ${wordsOf(state).jail.place}.`;
       }
       if (doublesCount > 0) return "Doubles! Roll again.";
       return "Roll the dice to move.";
@@ -145,16 +145,16 @@ export function nextStep(state: GameState, by: Pointing = "mouse"): string {
       const choices = taxChoices(state, player);
       if (!tile || tile.type !== "tax" || !choices) return "Pay the tax.";
       return (
-        `${tile.name}: pay ${formatMoney(choices.flat)}, or ${choices.rate}% of what you received ` +
+        `${tileName(state, tile.index)}: pay ${formatMoney(choices.flat)}, or ${choices.rate}% of what you received ` +
         "since your last turn. Think back: which costs less?"
       );
     }
     case "awaitingEndTurn":
-      if (player.inJail) return "You're in jail now. End your turn.";
-      if (player.onHoliday) return "You're on holiday: your next turn is skipped. End your turn.";
+      if (player.inJail) return `You're in ${wordsOf(state).jail.place} now. End your turn.`;
+      if (player.onHoliday) return `You're on ${wordsOf(state).holiday}: your next turn is skipped. End your turn.`;
       const roll = state.turn.lastRoll;
       if (BOARD[player.position]?.type === "holiday" && roll && roll[0] === roll[1]) {
-        return "Holiday: your doubles are cancelled, but you don't miss a turn. End your turn.";
+        return `${tileName(state, player.position)}: your doubles are cancelled, but you don't miss a turn. End your turn.`;
       }
       return "Your move is done. End your turn.";
   }

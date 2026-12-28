@@ -18,9 +18,9 @@ server/   @game/server  Cloudflare Worker (WebSockets); passes moves between pla
 client/   @game/client  React + Vite UI: lobby, room, board
 ```
 
-Today a game is played on one shared screen and runs in the browser. The plan
-for online play is that every player's browser runs the shared engine, while the
-server puts the moves in order and passes on those the same engine allows (see
+A game is played on one shared screen or online, each player on their own
+device. Online, every player's browser runs the shared engine, while the server
+puts the moves in order and passes on those the same engine allows (see
 [SPEC.md](SPEC.md), Part 2).
 
 ## Commands
@@ -116,6 +116,18 @@ as a **Secret**, `ADMIN_KEY` (Settings → Variables and Secrets; at least 24 ch
 https://spinit.komnlabs.com/admin and give the key. Whoever has it sees every open
 room; if it leaks, change the secret, which locks everyone out. Without it there is no
 admin page and the game runs as always.
+
+**The stats database** holds the admin page's numbers, in Cloudflare's own database, D1. Once,
+**before** the first deploy that has it, in **the same Cloudflare account as the Worker**:
+
+1. In that account's dashboard: Storage & databases → D1 → Create database. Name:
+   `spinit-stats`. As its data location choose the **jurisdiction European Union**: it can't be
+   changed afterwards. (By hand instead: `npx wrangler whoami` must show that account, then
+   `npx wrangler d1 create spinit-stats --jurisdiction eu`.)
+2. Put its id in `wrangler.jsonc` (`d1_databases`, `"database_id"`; done on 27 December 2026). The id is no secret.
+
+The server makes the tables itself. The foot of the admin page says whether the database works.
+Without one, or when it is down, the game runs as always and nothing is counted.
 
 **The old hosting:** the server on Render is deleted. The old Pages project
 (https://monopoly-game-9ht.pages.dev, a page with no server) can be deleted, and

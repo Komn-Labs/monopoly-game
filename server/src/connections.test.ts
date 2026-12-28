@@ -40,10 +40,11 @@ import {
 import { randomStep } from "../../shared/src/testing/gameCheck.js";
 import { LONG_TEXT, MAX_ROOMS_AN_ADDRESS, REPORTS, WRONG_CODES } from "./addresses.js";
 import type { ClockTimes } from "./clock.js";
+import { Countries } from "./countries.js";
 import { handleConnections, type ConnectionOptions } from "./connections.js";
 import type { Report } from "./reports.js";
 import { MAX_WRONG_GUESSES, RoomStore, type RoomStoreOptions } from "./rooms.js";
-import { Hub, type Heartbeat } from "./hub.js";
+import { GameSocket, Hub, type Heartbeat } from "./hub.js";
 import { ABUSE_REFUSALS } from "./limits.js";
 import { SavedRooms } from "./saving.js";
 import { Signer } from "./signing.js";
@@ -104,8 +105,8 @@ afterEach(async () => {
   server.stop();
 });
 
-async function openBrowser(version?: string, from?: string): Promise<Browser> {
-  const socket: ClientSocket = connect(url, version, {}, from);
+async function openBrowser(version?: string, address?: string, country?: string): Promise<Browser> {
+  const socket: ClientSocket = connect(url, version, {}, { address, country });
   sockets.push(socket);
   const browser: Browser = { socket, seatId: "", token: "", moves: [], refused: [], before: new Map(), chat: [] };
   socket.on("chat:history", (messages) => {
@@ -354,7 +355,7 @@ describe("room kinds and the room list over sockets", () => {
     expect(ana!.room!.code).toMatch(/^[A-Z]{6}$/);
     expect(created.room.code).toMatch(/^[A-Z]{4}$/);
     const listed = await (await openBrowser()).socket.emitWithAck("rooms:list");
-    expect(listed).toEqual({ ok: true, rooms: [{ code: created.room.code, host: "Cy", players: 1, bots: 0, maxPlayers: 3, started: false }] });
+    expect(listed).toEqual({ ok: true, rooms: [{ code: created.room.code, host: "Cy", players: 1, bots: 0, maxPlayers: 3, started: false, themeId: "city" }] });
   });
 
   it(`stops a connection guessing codes after ${MAX_WRONG_GUESSES} wrong ones`, async () => {
@@ -1203,6 +1204,48 @@ describe("leaving and the turn clock", () => {
     const closing = ana!.moves.at(-1)!;
     expect(closing).toMatchObject({ playerId: SERVER_ID, action: { type: "closeAuction" } });
     expect(Object.values(ana!.state!.properties).some((p) => p.owner === ben!.seatId)).toBe(true);
+  });
+});
+
+describe("a player's country", () => {
+  it("is known to the admin page while the player is away and after they left the game, and told to no player", async () => {
+    server.stop();
+    const countries = new Countries();
+    await startServer(undefined, { countries });
+    const sent = vi.spyOn(GameSocket.prototype, "write");
+    onTestFinished(() => sent.mockRestore());
+    const [ana, ben, cy, eve] = [await openBrowser(undefined, undefined, "QX"), await openBrowser(undefined, undefined, "QY"), await openBrowser(), await openBrowser(undefined, undefined, "QZ")];
+    const created = await ana.socket.emitWithAck("room:create", { name: "Ana", maxPlayers: 4, visibility: "public" });
+    if (!created.ok) throw new Error(created.error.message);
+    const { code } = created.room;
+    const join = async (browser: Browser, name: string) => {
+      const reply = await browser.socket.emitWithAck("room:join", { code, name });
+      if (!reply.ok) throw new Error(reply.error.message);
+      return reply;
+    };
+    const [asBen, asCy, asEve] = [await join(ben, "Ben"), await join(cy, "Cy"), await join(eve, "Eve")];
+    const where = () => [created, asBen, asCy, asEve].map(({ seatId }) => countries.of(code, seatId));
+    expect(where()).toEqual(["QX", "QY", "??", "QZ"]);
+    // Out of a room that waits, a player is in it no more.
+    await eve.socket.emitWithAck("room:leave");
+    expect(where()).toEqual(["QX", "QY", "??", "??"]);
+    await ana.socket.emitWithAck("game:start");
+    await ana.socket.emitWithAck("chat:send", { text: "hello" });
+    await ben.socket.emitWithAck("room:leave");
+    dropLine(cy.socket);
+    await vi.waitFor(() => expect(store.get(code)!.away).toEqual([asCy.seatId]));
+    expect(where()).toEqual(["QX", "QY", "??", "??"]);
+    // Coming back from elsewhere counts.
+    const again = await openBrowser(undefined, undefined, "QW");
+    again.state = ana.state;
+    expect((await again.socket.emitWithAck("room:rejoin", { code, token: asCy.token, moves: 0 })).ok).toBe(true);
+    expect(where()).toEqual(["QX", "QY", "QW", "??"]);
+    const texts = sent.mock.calls.map(([text]) => text).join("\n");
+    expect(texts).toContain("Ana");
+    expect(texts).not.toMatch(/"Q[WXYZ]"|country/i);
+    for (const browser of [ana, again]) await browser.socket.emitWithAck("room:leave");
+    expect(store.get(code)).toBeUndefined();
+    expect(where()).toEqual(["??", "??", "??", "??"]);
   });
 });
 

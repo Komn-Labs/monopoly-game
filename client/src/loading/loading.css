@@ -3,11 +3,11 @@
  * the progress bar, the steps, the tips, and "Lap the block". Every class
  * starts with loading, street or lap, so nothing here styles another page.
  * The palette is in variables, in low light: Model city's dark plum with its
- * fonts (themes/city/city.css), the only look since General was removed
- * (22 December 2026). A new theme sets its own under [data-look="<id>"].
+ * fonts (themes/city/city.css). Another theme sets its own under [data-look="<id>"], which wins
+ * over these (`:where`), wherever its sheet comes.
  */
 
-[data-look] {
+:where([data-look]) {
   --l-ink: #f6ead8;
   --l-soft: #c3aec3;
   --l-paper: #1f1428;
@@ -20,6 +20,22 @@
   /* The little board's tiles: printed light, like the real ones, with the glare taken off. */
   --l-tile: #d9d3d6;
   --l-tile-ink: #3d2b49;
+  /* The sets' colours, on the street and the little board. */
+  --l-set-brown: #9a6538;
+  --l-set-light-blue: #7cc8f2;
+  --l-set-pink: #e26fb3;
+  --l-set-orange: #f49a2e;
+  --l-set-red: #e5383b;
+  --l-set-yellow: #f3d02c;
+  --l-set-green: #2ea45a;
+  --l-set-dark-blue: #3156c9;
+  /* The street's houses before their light is on, the jail's bars, the arrow to Jail, and the button. */
+  --l-house: #7d6a80;
+  --l-house-line: #a58fa6;
+  --l-house-light: #ffd36b;
+  --l-bars: #4b5161;
+  --l-police: #e5383b;
+  --l-button: #c8172b;
   --l-radius: 22px;
   --l-heading: "Red Hat Display", system-ui, sans-serif;
   font-family: "Red Hat Text", system-ui, sans-serif;
@@ -130,7 +146,7 @@
 }
 
 .street__lot {
-  --lot-color: #9a6538;
+  --lot-color: var(--l-set-brown);
   position: relative;
   align-self: end;
   height: 100%;
@@ -138,22 +154,22 @@
 }
 
 /* The board's colour groups, in the order round the board. */
-.street__lot:nth-child(8n + 1) { --lot-color: #9a6538; }
-.street__lot:nth-child(8n + 2) { --lot-color: #7cc8f2; }
-.street__lot:nth-child(8n + 3) { --lot-color: #e26fb3; }
-.street__lot:nth-child(8n + 4) { --lot-color: #f49a2e; }
-.street__lot:nth-child(8n + 5) { --lot-color: #e5383b; }
-.street__lot:nth-child(8n + 6) { --lot-color: #f3d02c; }
-.street__lot:nth-child(8n + 7) { --lot-color: #2ea45a; }
-.street__lot:nth-child(8n + 8) { --lot-color: #3156c9; }
+.street__lot:nth-child(8n + 1) { --lot-color: var(--l-set-brown); }
+.street__lot:nth-child(8n + 2) { --lot-color: var(--l-set-light-blue); }
+.street__lot:nth-child(8n + 3) { --lot-color: var(--l-set-pink); }
+.street__lot:nth-child(8n + 4) { --lot-color: var(--l-set-orange); }
+.street__lot:nth-child(8n + 5) { --lot-color: var(--l-set-red); }
+.street__lot:nth-child(8n + 6) { --lot-color: var(--l-set-yellow); }
+.street__lot:nth-child(8n + 7) { --lot-color: var(--l-set-green); }
+.street__lot:nth-child(8n + 8) { --lot-color: var(--l-set-dark-blue); }
 
 /* A little house grows on each lot, and pops up with a roof when it is built. */
 .street__house {
   position: absolute;
   inset: auto 12% 0;
   height: 72%;
-  background: #7d6a80;
-  border: 2px solid #a58fa6;
+  background: var(--l-house);
+  border: 2px solid var(--l-house-line);
   border-bottom: none;
   border-radius: 0.25rem 0.25rem 0 0;
   opacity: calc(0.25 + var(--share) * 0.75);
@@ -180,7 +196,7 @@
   top: 26%;
   height: 30%;
   border-radius: 0.12rem;
-  background: #ffd36b;
+  background: var(--l-house-light);
   opacity: 0;
   transition: opacity 0.3s;
 }
@@ -329,10 +345,10 @@
 }
 
 .lap__board {
-  --tile: 3.3rem;
+  --lap-tile: 3.3rem;
   position: relative;
   display: grid;
-  grid-template: repeat(4, var(--tile)) / repeat(4, var(--tile));
+  grid-template: repeat(4, var(--lap-tile)) / repeat(4, var(--lap-tile));
   gap: 3px;
   padding: 3px;
   background: var(--l-line);
@@ -375,14 +391,14 @@
 .lap__bars {
   width: 1.4rem;
   height: 1.3rem;
-  border: 2px solid #4b5161;
+  border: 2px solid var(--l-bars);
   border-radius: 0.2rem;
-  background: repeating-linear-gradient(90deg, transparent 0 0.22rem, #4b5161 0.22rem 0.34rem);
+  background: repeating-linear-gradient(90deg, transparent 0 0.22rem, var(--l-bars) 0.22rem 0.34rem);
 }
 
 .lap__arrow {
   font-size: 1.1rem;
-  color: #e5383b;
+  color: var(--l-police);
 }
 
 /* The dice in the middle: the real ones, smaller. */
@@ -493,7 +509,7 @@
 .lap__roll.roll-button {
   font-size: 1.1rem;
   padding: 0.5em 1.4em;
-  background: #c8172b;
+  background: var(--l-button);
 }
 
 .lap__note {

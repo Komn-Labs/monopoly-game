@@ -3,6 +3,16 @@
  * Every animation ends within EFFECT_MS (1200 ms), when the element is removed.
  */
 
+:root {
+  --effect-bought: #e0a100;
+  --effect-built: #1a7f37;
+  --effect-sold: #c62828;
+  --effect-mortgaged: #5b6275;
+  --effect-unmortgaged: #ffd64a;
+  --effect-drew: #7b4fd6;
+  --effect-flash: rgb(255 255 255 / 90%);
+}
+
 /* A layer over the tile, one look for each thing that can happen to it. */
 .tile__effect {
   position: absolute;
@@ -14,36 +24,36 @@
 }
 
 .tile__effect--bought {
-  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 90%) 50%, transparent 70%);
+  background: linear-gradient(115deg, transparent 30%, var(--effect-flash) 50%, transparent 70%);
   background-size: 300% 100%;
-  box-shadow: inset 0 0 0 3px #e0a100;
+  box-shadow: inset 0 0 0 3px var(--effect-bought);
   animation: tile-sweep 1.1s ease-in-out;
 }
 
 .tile__effect--built {
-  box-shadow: inset 0 0 0 3px #1a7f37;
-  background: rgb(26 127 55 / 18%);
+  box-shadow: inset 0 0 0 3px var(--effect-built);
+  background: color-mix(in srgb, var(--effect-built) 18%, transparent);
 }
 
 .tile__effect--sold {
-  box-shadow: inset 0 0 0 3px #c62828;
-  background: rgb(198 40 40 / 18%);
+  box-shadow: inset 0 0 0 3px var(--effect-sold);
+  background: color-mix(in srgb, var(--effect-sold) 18%, transparent);
 }
 
 .tile__effect--mortgaged {
-  box-shadow: inset 0 0 0 3px #5b6275;
-  background: rgb(91 98 117 / 45%);
+  box-shadow: inset 0 0 0 3px var(--effect-mortgaged);
+  background: color-mix(in srgb, var(--effect-mortgaged) 45%, transparent);
   animation: tile-close 1.1s ease-out;
 }
 
 .tile__effect--unmortgaged {
-  box-shadow: inset 0 0 0 3px #e0a100;
-  background: rgb(255 214 74 / 35%);
+  box-shadow: inset 0 0 0 3px var(--effect-bought);
+  background: color-mix(in srgb, var(--effect-unmortgaged) 35%, transparent);
 }
 
 .tile__effect--drew {
-  box-shadow: inset 0 0 0 4px #7b4fd6;
-  background: rgb(123 79 214 / 22%);
+  box-shadow: inset 0 0 0 4px var(--effect-drew);
+  background: color-mix(in srgb, var(--effect-drew) 22%, transparent);
   animation: tile-pulse 1.1s ease-in-out;
 }
 

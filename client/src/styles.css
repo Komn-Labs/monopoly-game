@@ -1,12 +1,83 @@
+/*
+ * The plain page's colours, what every theme is drawn over. No other rule here, in effects.css or in
+ * themes/game.css names a colour of its own (themes/colors.test.ts), so a theme can change them all.
+ */
+:root {
+  --plain-ink: #1f2330;
+  --plain-ink-2: #3b4256;
+  --plain-ink-soft: #5b6275;
+  --plain-ink-softer: #6b7285;
+  --plain-ink-faint: #7a8199;
+  --plain-ink-fainter: #8a93a8;
+  --plain-note: #59617a;
+  --plain-note-2: #5b6072;
+  --plain-note-3: #6b7080;
+  --plain-axis: #8b91a5;
+  --plain-muted: #9aa1b5;
+  --plain-page: #1c1f2e;
+  --plain-surface: #dde1ea;
+  --plain-board: #2b3047;
+  --plain-tile: #fbfcfe;
+  --plain-paper: #fff;
+  --plain-grey: #e2e6ee;
+  --plain-grey-over: #d3d8e3;
+  --plain-grey-2: #eceef3;
+  --plain-grey-3: #dfe3ea;
+  --plain-grey-4: #eef0f4;
+  --plain-grid: #e3e6ee;
+  --plain-line: #c3c9d6;
+  --plain-line-2: #c9cfe0;
+  --plain-line-3: #d5d9e6;
+  --plain-line-4: #aab1c6;
+  --plain-menu-link: #d5dbea;
+  --plain-blue: #2f5bd3;
+  --plain-blue-pale: #e8eefc;
+  --plain-blue-dark: #1f3a8a;
+  --plain-blue-2: #2457c5;
+  --plain-blue-3: #2447d6;
+  --plain-holiday: #e6f3fb;
+  --plain-red: #c62828;
+  --plain-red-2: #b91c1c;
+  --plain-red-dark: #8a1c1c;
+  --plain-red-darker: #8a1f1f;
+  --plain-red-pale: #fbe9e9;
+  --plain-red-light: #ff9c94;
+  --plain-red-question: #a3161b;
+  --plain-green: #1a7f37;
+  --plain-green-2: #15803d;
+  --plain-green-3: #16a34a;
+  --plain-green-4: #1f7a3a;
+  --plain-green-pale: #e8f6ec;
+  --plain-call: #2f9e64;
+  --plain-call-on: #35c27c;
+  --plain-call-off: #e5484d;
+  --plain-call-edge: #021b18;
+  --plain-jail: #fdf1e3;
+  --plain-jail-line: #e8c9a0;
+  --plain-jail-cell: #e9c99b;
+  --plain-jail-wall: #4a3426;
+  --plain-jail-bars: #4b5161;
+  --plain-jail-ink: #5c3a10;
+  --plain-jail-badge-ink: #8a4b0f;
+  --plain-notice: #fff4d6;
+  --plain-notice-line: #e0b84a;
+  --plain-notice-ink: #5c4300;
+  --plain-news: #fff6d8;
+  --plain-winner: #fef3c7;
+  --plain-glow: #f5c428;
+  --plain-on: #fff;
+  --plain-call-person: rgb(128 140 150 / 0.2);
+}
+
 :root {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: #1f2330;
-  background: #1c1f2e;
+  color: var(--plain-ink);
+  background: var(--plain-page);
   /* An iPhone held sideways makes text larger by itself, and the pages are drawn to fit without. */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   /* Panels and the middle of the board: a soft grey, easy on the eyes. */
-  --surface: #dde1ea;
+  --surface: var(--plain-surface);
 }
 
 * {
@@ -36,7 +107,7 @@ body {
   grid-template-rows: var(--corner) repeat(9, var(--edge)) var(--corner);
   gap: 2px;
   padding: 2px;
-  background: #2b3047;
+  background: var(--plain-board);
   border-radius: 12px;
   /* Lets tile text scale with the board via cqmin units. */
   container-type: size;
@@ -69,7 +140,7 @@ body {
 
 .link-button {
   font: inherit;
-  color: #2f5bd3;
+  color: var(--plain-blue);
   background: none;
   border: none;
   padding: 0;
@@ -78,7 +149,7 @@ body {
 }
 
 .link-button:focus-visible {
-  outline: 2px solid #1f2330;
+  outline: 2px solid var(--plain-ink);
   outline-offset: 2px;
 }
 
@@ -93,8 +164,8 @@ body {
   margin: 0.3em 0 0;
   padding: 0.4em 0.9em;
   font-size: 1.2em;
-  color: #8a1c1c;
-  background: #fbe9e9;
+  color: var(--plain-red-dark);
+  background: var(--plain-red-pale);
   border-radius: 6px;
 }
 
@@ -162,7 +233,7 @@ body {
   width: var(--pip-size, 1.05em);
   height: var(--pip-size, 1.05em);
   border-radius: 50%;
-  background: var(--pip-color, #1f2330);
+  background: var(--pip-color, var(--plain-ink));
   box-shadow: var(--pip-depth, none);
 }
 
@@ -257,7 +328,7 @@ body {
   font: inherit;
   font-size: 1.7em;
   font-weight: 700;
-  color: #fff;
+  color: var(--plain-on);
   padding: 0.55em 1.8em;
   border: none;
   border-radius: 999px;
@@ -283,7 +354,7 @@ body {
 }
 
 .roll-button:focus-visible {
-  outline: 3px solid #1f2330;
+  outline: 3px solid var(--plain-ink);
   outline-offset: 3px;
 }
 
@@ -292,7 +363,7 @@ body {
 .tile {
   position: relative;
   display: flex;
-  background: #fbfcfe;
+  background: var(--plain-tile);
   border-radius: 3px;
   overflow: hidden;
   min-width: 0;
@@ -344,7 +415,7 @@ body {
 }
 
 .tile__caption {
-  color: #5b6275;
+  color: var(--plain-ink-soft);
   font-size: 0.95em;
 }
 
@@ -358,28 +429,28 @@ body {
 }
 
 .tile--start {
-  background: #e8f6ec;
+  background: var(--plain-green-pale);
 }
 
 .tile--start .tile__icon {
-  color: #1a7f37;
+  color: var(--plain-green);
 }
 
 .tile--jail {
-  background: #fdf1e3;
+  background: var(--plain-jail);
 }
 
 .tile--holiday {
-  background: #e6f3fb;
+  background: var(--plain-holiday);
 }
 
 /* Go to Jail: a plain corner with a drawn robber. */
 .tile--goToJail {
-  background: #eef0f4;
+  background: var(--plain-grey-4);
 }
 
 .tile--goToJail .tile__name {
-  color: #8a1c1c;
+  color: var(--plain-red-dark);
 }
 
 /* A tile icon image (TileIcons.tsx) is 1em, so the text size above sets its size. */
@@ -416,9 +487,9 @@ img.glyph {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #e9c99b;
-  border-left: 0.2em solid #4a3426;
-  border-bottom: 0.2em solid #4a3426;
+  background: var(--plain-jail-cell);
+  border-left: 0.2em solid var(--plain-jail-wall);
+  border-bottom: 0.2em solid var(--plain-jail-wall);
   overflow: hidden;
 }
 
@@ -426,7 +497,7 @@ img.glyph {
 .jail__bars {
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 0.75em, #4b5161 0.75em 0.98em);
+  background: repeating-linear-gradient(90deg, transparent 0 0.75em, var(--plain-jail-bars) 0.75em 0.98em);
   pointer-events: none;
 }
 
@@ -440,8 +511,8 @@ img.glyph {
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #1f2330;
-  background: #fdf1e3;
+  color: var(--plain-ink);
+  background: var(--plain-jail);
   border-radius: 3px;
 }
 
@@ -456,7 +527,7 @@ img.glyph {
   justify-content: center;
   font-size: 0.85em;
   font-weight: 600;
-  color: #5b6275;
+  color: var(--plain-ink-soft);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -465,7 +536,7 @@ img.glyph {
 
 /*
  * The van and its passenger may reach past the tile they are on, over the other
- * tiles; the pieces (city.css, the same z-index, later on the page) stay over it,
+ * tiles; the pieces (themes/game.css, the same z-index, later on the page) stay over it,
  * standing aside (board/standing.ts).
  */
 .tile:has(> .van) {
@@ -562,7 +633,7 @@ img.glyph {
 .setup__heading {
   margin: 0 0 0.2em;
   font-size: 1.3em;
-  color: #3b4256;
+  color: var(--plain-ink-2);
 }
 
 .setup__rows {
@@ -591,13 +662,13 @@ img.glyph {
   font: inherit;
   width: 10em;
   padding: 0.3em 0.5em;
-  border: 1px solid #c3c9d6;
+  border: 1px solid var(--plain-line);
   border-radius: 6px;
-  background: #fff;
+  background: var(--plain-paper);
 }
 
 .setup__name:focus-visible {
-  outline: 2px solid #2f5bd3;
+  outline: 2px solid var(--plain-blue);
   outline-offset: 1px;
 }
 
@@ -611,17 +682,17 @@ img.glyph {
   font: inherit;
   font-size: 0.85em;
   padding: 0.3em 0.55em;
-  border: 1px solid #c3c9d6;
+  border: 1px solid var(--plain-line);
   border-radius: 999px;
-  background: #fff;
-  color: #3b4256;
+  background: var(--plain-paper);
+  color: var(--plain-ink-2);
   cursor: pointer;
 }
 
 .setup__kind--bot {
-  background: #e8eefc;
-  border-color: #2f5bd3;
-  color: #1f3a8a;
+  background: var(--plain-blue-pale);
+  border-color: var(--plain-blue);
+  color: var(--plain-blue-dark);
 }
 
 .setup__kind:disabled {
@@ -630,7 +701,7 @@ img.glyph {
 }
 
 .setup__kind:focus-visible {
-  outline: 2px solid #2f5bd3;
+  outline: 2px solid var(--plain-blue);
   outline-offset: 2px;
 }
 
@@ -653,14 +724,14 @@ img.glyph {
   width: 1.4em;
   height: 1.4em;
   padding: 0;
-  border: 2px solid #fff;
+  border: 2px solid var(--plain-paper);
   border-radius: 50%;
   cursor: pointer;
-  box-shadow: 0 0 0 1px #c3c9d6;
+  box-shadow: 0 0 0 1px var(--plain-line);
 }
 
 .swatch--selected {
-  box-shadow: 0 0 0 2px #1f2330;
+  box-shadow: 0 0 0 2px var(--plain-ink);
 }
 
 .swatch:disabled {
@@ -669,7 +740,7 @@ img.glyph {
 }
 
 .swatch:focus-visible {
-  outline: 2px solid #2f5bd3;
+  outline: 2px solid var(--plain-blue);
   outline-offset: 2px;
 }
 
@@ -680,7 +751,7 @@ img.glyph {
   border: none;
   border-radius: 50%;
   background: none;
-  color: #5b6275;
+  color: var(--plain-ink-soft);
   cursor: pointer;
 }
 
@@ -690,7 +761,7 @@ img.glyph {
 }
 
 .setup__remove:hover:not(:disabled) {
-  background: #e2e6ee;
+  background: var(--plain-grey);
 }
 
 .setup__remove:disabled {
@@ -699,7 +770,7 @@ img.glyph {
 
 .setup__start {
   margin-top: 0.4em;
-  background: #1a7f37;
+  background: var(--plain-green);
 }
 
 /* ---------- Game layout: board left, side panel right ---------- */
@@ -729,7 +800,7 @@ img.glyph {
   gap: 0.8rem;
 }
 
-/* Only a theme with pictures draws a frame round them (city.css), and puts the name beside its "you" in one column. */
+/* Only a theme with pictures draws a frame round them (themes/game.css), and puts the name beside its "you" in one column. */
 :is(.side__frame, .player__who) {
   display: contents;
 }
@@ -762,11 +833,11 @@ img.glyph {
 }
 
 .game-menu .link-button {
-  color: #d5dbea;
+  color: var(--plain-menu-link);
 }
 
 .game-menu .link-button:focus-visible {
-  outline-color: #fff;
+  outline-color: var(--plain-on);
 }
 
 .game-menu__out {
@@ -774,13 +845,13 @@ img.glyph {
 }
 
 .game-menu .bankrupt-link {
-  color: #ff9c94;
+  color: var(--plain-red-light);
 }
 
 .game-menu__why {
   margin: 0.5rem 0 0;
   padding: 0.5rem 0.7rem;
-  color: #1f2330;
+  color: var(--plain-ink);
   background: var(--surface);
   border-radius: 10px;
 }
@@ -805,7 +876,7 @@ img.glyph {
 }
 
 .player--current {
-  background: #fff;
+  background: var(--plain-paper);
   box-shadow: 0 0 0 3px var(--player-color);
 }
 
@@ -822,7 +893,7 @@ img.glyph {
 
 .player__connection {
   display: inline-flex;
-  color: #c62828;
+  color: var(--plain-red);
 }
 
 .player__away {
@@ -832,26 +903,26 @@ img.glyph {
   margin-top: 0.4rem;
   font-size: 0.78rem;
   font-weight: 600;
-  color: #c62828;
+  color: var(--plain-red);
 }
 
 .player__extend {
   font: inherit;
   padding: 0.15rem 0.6rem;
-  border: 1.5px solid #c62828;
+  border: 1.5px solid var(--plain-red);
   border-radius: 999px;
-  background: #fff;
-  color: #c62828;
+  background: var(--plain-paper);
+  color: var(--plain-red);
   cursor: pointer;
 }
 
 .player__extend:hover {
-  background: #c62828;
-  color: #fff;
+  background: var(--plain-red);
+  color: var(--plain-on);
 }
 
 .player__extend:focus-visible {
-  outline: 2px solid #1f2330;
+  outline: 2px solid var(--plain-ink);
   outline-offset: 2px;
 }
 
@@ -862,7 +933,7 @@ img.glyph {
   gap: 0.5rem;
   margin-top: 0.35rem;
   font-size: 0.85rem;
-  color: #8a1f1f;
+  color: var(--plain-red-darker);
 }
 
 .player__voted {
@@ -893,7 +964,7 @@ img.glyph {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #fff;
+  color: var(--plain-on);
   background: var(--player-color);
   padding: 0.1rem 0.4rem;
   border-radius: 999px;
@@ -907,7 +978,7 @@ img.glyph {
 }
 
 .player__cash--negative {
-  color: #c62828;
+  color: var(--plain-red);
 }
 
 /* "+$200" / "−$14" floating above the cash for a moment after it changes. */
@@ -924,11 +995,11 @@ img.glyph {
 }
 
 .cash-change--up {
-  color: #1a7f37;
+  color: var(--plain-green);
 }
 
 .cash-change--down {
-  color: #c62828;
+  color: var(--plain-red);
 }
 
 .player__badges {
@@ -943,13 +1014,13 @@ img.glyph {
   font-weight: 600;
   padding: 0.15rem 0.5rem;
   border-radius: 999px;
-  background: #fdf1e3;
-  color: #8a4b0f;
+  background: var(--plain-jail);
+  color: var(--plain-jail-badge-ink);
 }
 
 .player--bankrupt .badge {
-  background: #e2e6ee;
-  color: #3b4256;
+  background: var(--plain-grey);
+  color: var(--plain-ink-2);
 }
 
 @keyframes cash-change-fade {
@@ -975,7 +1046,7 @@ img.glyph {
   z-index: 10;
   display: grid;
   place-items: center;
-  background: rgb(28 31 46 / 0.35);
+  background: color-mix(in srgb, var(--plain-page) 35%, transparent);
   border-radius: 6px;
 }
 
@@ -986,7 +1057,7 @@ img.glyph {
   gap: 0.9em;
   padding: 1.4em 1.6em;
   max-width: 85%;
-  background: #fff;
+  background: var(--plain-paper);
   border-radius: 12px;
   box-shadow: 0 0.6em 2em rgb(0 0 0 / 0.3);
   font-size: 1.3em;
@@ -1009,8 +1080,8 @@ img.glyph {
 .dialog__reason {
   margin: 0;
   padding: 0.4em 0.9em;
-  color: #8a1c1c;
-  background: #fbe9e9;
+  color: var(--plain-red-dark);
+  background: var(--plain-red-pale);
   border-radius: 6px;
 }
 
@@ -1023,19 +1094,19 @@ img.glyph {
   font-size: 1.25em;
   font-weight: 700;
   padding: 0.55em 1.4em;
-  color: #1f2330;
-  background: #e2e6ee;
+  color: var(--plain-ink);
+  background: var(--plain-grey);
   border: none;
   border-radius: 999px;
   cursor: pointer;
 }
 
 .secondary-button:hover:not(:disabled) {
-  background: #d3d8e3;
+  background: var(--plain-grey-over);
 }
 
 .secondary-button:focus-visible {
-  outline: 3px solid #1f2330;
+  outline: 3px solid var(--plain-ink);
   outline-offset: 3px;
 }
 
@@ -1091,7 +1162,7 @@ img.glyph {
 }
 
 .tile--clickable:focus-visible {
-  outline: 3px solid #2f5bd3;
+  outline: 3px solid var(--plain-blue);
   outline-offset: -3px;
 }
 
@@ -1107,7 +1178,7 @@ button.chip:hover {
 }
 
 button.chip:focus-visible {
-  outline: 2px solid #2f5bd3;
+  outline: 2px solid var(--plain-blue);
   outline-offset: 1px;
 }
 
@@ -1121,13 +1192,13 @@ button.chip:focus-visible {
   width: 12em;
   height: 0.3em;
   border-radius: 999px;
-  background: #e2e6ee;
+  background: var(--plain-grey);
   overflow: hidden;
 }
 
 .card-timer__bar {
   height: 100%;
-  background: #8a93a8;
+  background: var(--plain-ink-fainter);
   transform-origin: left;
   animation: card-timer linear forwards;
 }
@@ -1145,8 +1216,8 @@ button.chip:focus-visible {
   align-items: center;
   gap: 0.6em;
   padding: 0.9em 1.4em 1.1em;
-  background: #fdf1e3;
-  border: 2px solid #e8c9a0;
+  background: var(--plain-jail);
+  border: 2px solid var(--plain-jail-line);
   border-radius: 12px;
 }
 
@@ -1158,13 +1229,13 @@ button.chip:focus-visible {
 .jail-panel__prompt {
   margin: 0;
   font-size: 1.2em;
-  color: #5c3a10;
+  color: var(--plain-jail-ink);
 }
 
 .jail-panel__reason {
   margin: 0;
   font-size: 1.1em;
-  color: #8a1c1c;
+  color: var(--plain-red-dark);
 }
 
 /* ---------- Action bar ---------- */
@@ -1180,7 +1251,7 @@ button.chip:focus-visible {
 .next-step {
   margin: 0;
   font-size: 1.2em;
-  color: #3b4256;
+  color: var(--plain-ink-2);
 }
 
 .shortcut {
@@ -1214,8 +1285,8 @@ button.chip:focus-visible {
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #5b6275;
-  border-bottom: 1px solid #dde1ea;
+  color: var(--plain-ink-soft);
+  border-bottom: 1px solid var(--plain-surface);
 }
 
 .game-log__entries {
@@ -1225,7 +1296,7 @@ button.chip:focus-visible {
   list-style: none;
   overflow-y: auto;
   font-size: 0.85rem;
-  color: #3b4256;
+  color: var(--plain-ink-2);
 }
 
 .game-log__entry,
@@ -1239,9 +1310,9 @@ button.chip:focus-visible {
 .game-log__turn {
   margin-top: 0.3rem;
   padding-top: 0.45rem;
-  border-top: 1px solid #dde1ea;
+  border-top: 1px solid var(--plain-surface);
   font-weight: 700;
-  color: #1f2330;
+  color: var(--plain-ink);
 }
 
 .game-log__entries > li:first-child {
@@ -1288,8 +1359,8 @@ button.chip:focus-visible {
 }
 
 @keyframes set-shine {
-  0%, 100% { box-shadow: 0 0 0 0 rgb(245 196 40 / 0); }
-  50% { box-shadow: 0 0 0 3px #f5c428, 0 0 14px 4px rgb(245 196 40 / 0.8); }
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50% { box-shadow: 0 0 0 3px var(--plain-glow), 0 0 14px 4px color-mix(in srgb, var(--plain-glow) 80%, transparent); }
 }
 
 @keyframes set-sweep {
@@ -1339,7 +1410,7 @@ button.chip:focus-visible {
 
 /* A mortgaged tile is greyed out and hatched, with "Mortgaged" in place of its price. */
 .tile--mortgaged {
-  background: repeating-linear-gradient(135deg, #eceef3 0 0.45em, #dfe3ea 0.45em 0.9em);
+  background: repeating-linear-gradient(135deg, var(--plain-grey-2) 0 0.45em, var(--plain-grey-3) 0.45em 0.9em);
 }
 
 .tile--mortgaged .tile__strip,
@@ -1350,7 +1421,7 @@ button.chip:focus-visible {
 }
 
 .tile__caption--mortgaged {
-  color: #8a1c1c;
+  color: var(--plain-red-dark);
   font-weight: 700;
   text-transform: uppercase;
   font-size: 0.8em;
@@ -1372,7 +1443,7 @@ button.chip:focus-visible {
   align-self: flex-start;
   font-size: 1.05em;
   font-weight: 800;
-  color: #15803d;
+  color: var(--plain-green-2);
   animation: auction-raise 1.4s ease-out forwards;
 }
 
@@ -1388,7 +1459,7 @@ button.chip:focus-visible {
 }
 
 .auction__bid:focus-visible {
-  outline: 3px solid #1f2330;
+  outline: 3px solid var(--plain-ink);
   outline-offset: 2px;
 }
 
@@ -1399,9 +1470,9 @@ button.chip:focus-visible {
   align-items: center;
   padding: 0.45em 0.3em 0.4em;
   font: inherit;
-  color: #fff;
+  color: var(--plain-on);
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
-  background: #8a93a8;
+  background: var(--plain-ink-fainter);
   border: none;
   border-radius: 10px;
   box-shadow: 0 3px 0 rgb(0 0 0 / 0.25);
@@ -1450,8 +1521,8 @@ button.chip:focus-visible {
   padding: 0.25rem 0.7rem;
   font-size: 0.78rem;
   font-weight: 700;
-  color: #1f2330;
-  background: #fff;
+  color: var(--plain-ink);
+  background: var(--plain-paper);
   border: 1.5px solid var(--player-color);
   border-radius: 999px;
   cursor: pointer;
@@ -1459,11 +1530,11 @@ button.chip:focus-visible {
 
 .player__trade:hover:not(:disabled) {
   background: var(--player-color);
-  color: #fff;
+  color: var(--plain-on);
 }
 
 .player__trade:focus-visible {
-  outline: 3px solid #2f5bd3;
+  outline: 3px solid var(--plain-blue);
   outline-offset: 1px;
 }
 
@@ -1514,7 +1585,7 @@ button.chip:focus-visible {
 
 .offers__item {
   padding: 0.4rem 0.55rem;
-  background: #fff;
+  background: var(--plain-paper);
   border-radius: 8px;
   border-left: 0.3rem solid var(--player-color);
   font-size: 0.78rem;
@@ -1534,7 +1605,7 @@ button.chip:focus-visible {
 
 .offers__waiting {
   flex: 1;
-  color: #6b7285;
+  color: var(--plain-ink-softer);
 }
 
 .offers__news {
@@ -1543,7 +1614,7 @@ button.chip:focus-visible {
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.4rem 0.55rem;
-  background: #fff6d8;
+  background: var(--plain-news);
   border-radius: 8px;
   font-size: 0.78rem;
   font-weight: 700;
@@ -1567,9 +1638,9 @@ button.chip:focus-visible {
   font: inherit;
   font-weight: 700;
   padding: 0.15rem 0.6rem;
-  color: #1f2330;
-  background: #fff;
-  border: 1.5px solid #6b7285;
+  color: var(--plain-ink);
+  background: var(--plain-paper);
+  border: 1.5px solid var(--plain-ink-softer);
   border-radius: 999px;
   cursor: pointer;
 }
@@ -1579,7 +1650,7 @@ button.chip:focus-visible {
 }
 
 .offers__button:focus-visible {
-  outline: 3px solid #2f5bd3;
+  outline: 3px solid var(--plain-blue);
   outline-offset: 1px;
 }
 
@@ -1606,7 +1677,7 @@ button.chip:focus-visible {
 }
 
 .next-step--owing {
-  color: #b91c1c;
+  color: var(--plain-red-2);
   font-weight: 600;
 }
 
@@ -1616,7 +1687,7 @@ button.chip:focus-visible {
 }
 
 .player__cash--nudge {
-  outline: 2px solid #b91c1c;
+  outline: 2px solid var(--plain-red-2);
   outline-offset: 3px;
   border-radius: 4px;
 }
@@ -1650,7 +1721,7 @@ button.chip:focus-visible {
 
 .results__head {
   text-align: center;
-  color: #fff;
+  color: var(--plain-on);
 }
 
 .results__head h1 {
@@ -1675,7 +1746,7 @@ button.chip:focus-visible {
 
 /* The main button, the same size as the two beside it. */
 .results__buttons .results__again {
-  background: #16a34a;
+  background: var(--plain-green-3);
   font: inherit;
   font-weight: 700;
   padding: 0.5em 1.4em;
@@ -1686,14 +1757,14 @@ button.chip:focus-visible {
   font: inherit;
   padding: 0.5em 1.1em;
   border-radius: 8px;
-  border: 1px solid #aab1c6;
-  background: #fff;
-  color: #1f2330;
+  border: 1px solid var(--plain-line-4);
+  background: var(--plain-paper);
+  color: var(--plain-ink);
   cursor: pointer;
 }
 
 .results__card {
-  background: #fff;
+  background: var(--plain-paper);
   border-radius: 12px;
   padding: 14px 18px 18px;
 }
@@ -1705,7 +1776,7 @@ button.chip:focus-visible {
 
 .results__note {
   margin: -4px 0 10px;
-  color: #5b6072;
+  color: var(--plain-note-2);
   font-size: 0.85rem;
 }
 
@@ -1728,7 +1799,7 @@ button.chip:focus-visible {
 }
 
 .results__place--winner {
-  background: #fef3c7;
+  background: var(--plain-winner);
 }
 
 .results__scroll {
@@ -1748,7 +1819,7 @@ button.chip:focus-visible {
 .graph__table td {
   text-align: left;
   padding: 6px 8px;
-  border-bottom: 1px solid #e3e6ee;
+  border-bottom: 1px solid var(--plain-grid);
 }
 
 .results__table th[scope="row"] {
@@ -1761,7 +1832,7 @@ button.chip:focus-visible {
 }
 
 .results__out {
-  color: #6b7080;
+  color: var(--plain-note-3);
 }
 
 .results__tiles {
@@ -1817,27 +1888,27 @@ button.chip:focus-visible {
 }
 
 .graph__grid {
-  stroke: #e3e6ee;
+  stroke: var(--plain-grid);
   stroke-width: 1;
 }
 
 .graph__cursor {
-  stroke: #8b91a5;
+  stroke: var(--plain-axis);
   stroke-width: 1;
 }
 
 .graph__tick {
-  fill: #5b6072;
+  fill: var(--plain-note-2);
   font-size: 12px;
 }
 
 .graph__name {
-  fill: #1f2330;
+  fill: var(--plain-ink);
   font-size: 12px;
   font-weight: 600;
   /* A white edge keeps the name readable over lines. */
   paint-order: stroke;
-  stroke: #fff;
+  stroke: var(--plain-paper);
   stroke-width: 3px;
 }
 
@@ -1849,7 +1920,7 @@ button.chip:focus-visible {
 }
 
 .graph__dot {
-  stroke: #fff;
+  stroke: var(--plain-paper);
   stroke-width: 2;
 }
 
@@ -1900,11 +1971,11 @@ button.chip:focus-visible {
 .online__note {
   margin: 0;
   font-size: 0.7em;
-  color: #59617a;
+  color: var(--plain-note);
 }
 
 .offers__waiting--reading {
-  color: #1f7a3a;
+  color: var(--plain-green-4);
   font-weight: 600;
 }
 
@@ -1930,9 +2001,9 @@ button.chip:focus-visible {
   flex-direction: column;
   gap: 0.3rem;
   padding: 0.5rem;
-  border: 1px solid #d5d9e6;
+  border: 1px solid var(--plain-line-3);
   border-radius: 10px;
-  background: #fff;
+  background: var(--plain-paper);
   font-size: 0.8rem;
   text-align: left;
 }
@@ -1950,7 +2021,7 @@ button.chip:focus-visible {
 }
 
 .chat__empty {
-  color: #7a8199;
+  color: var(--plain-ink-faint);
 }
 
 .chat__line {
@@ -1971,16 +2042,16 @@ button.chip:focus-visible {
 }
 
 .chat__text--gone {
-  color: #7a8199;
+  color: var(--plain-ink-faint);
   font-style: italic;
 }
 
 .chat__mic {
   font: inherit;
   padding: 0.15rem 0.4rem;
-  border: 1.5px solid #c9cfe0;
+  border: 1.5px solid var(--plain-line-2);
   border-radius: 999px;
-  background: #fff;
+  background: var(--plain-paper);
   cursor: pointer;
 }
 
@@ -1988,7 +2059,7 @@ button.chip:focus-visible {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  color: #c62828;
+  color: var(--plain-red);
   font-weight: 600;
 }
 
@@ -1996,7 +2067,7 @@ button.chip:focus-visible {
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 50%;
-  background: #c62828;
+  background: var(--plain-red);
   animation: chat-rec 1s ease-in-out infinite;
 }
 
@@ -2009,10 +2080,10 @@ button.chip:focus-visible {
 .chat__cancel {
   font: inherit;
   padding: 0.2rem 0.6rem;
-  border: 1.5px solid #c9cfe0;
+  border: 1.5px solid var(--plain-line-2);
   border-radius: 999px;
-  background: #fff;
-  color: #3b4256;
+  background: var(--plain-paper);
+  color: var(--plain-ink-2);
   cursor: pointer;
 }
 
@@ -2030,12 +2101,12 @@ button.chip:focus-visible {
 
 .chat__time {
   margin: 0 0.35rem;
-  color: #7a8199;
+  color: var(--plain-ink-faint);
   font-size: 0.7rem;
 }
 
 .chat__line--mine .chat__name {
-  color: #2457c5;
+  color: var(--plain-blue-2);
 }
 
 /* The live chat, over the box to write in: who is in it, and Join, or Mute and Leave. */
@@ -2048,7 +2119,7 @@ button.chip:focus-visible {
 
 .call--in {
   padding: 0.6rem;
-  border: 1.5px solid #2f9e64;
+  border: 1.5px solid var(--plain-call);
   border-radius: 12px;
 }
 
@@ -2071,12 +2142,12 @@ button.chip:focus-visible {
   font-weight: 600;
   border: 2px solid transparent;
   border-radius: 999px;
-  background: rgb(128 140 150 / 0.2);
+  background: var(--plain-call-person);
 }
 
 /* Lit while they speak; nothing moves, so nothing pulls the eye off the board. */
 .call__person[data-speaking] {
-  border-color: #35c27c;
+  border-color: var(--plain-call-on);
 }
 
 .call__person:not([data-link="ok"]) {
@@ -2125,22 +2196,22 @@ button.chip:focus-visible {
   font: inherit;
   font-weight: 700;
   color: inherit;
-  border: 1.5px solid #2f9e64;
+  border: 1.5px solid var(--plain-call);
   border-radius: 999px;
   background: transparent;
   cursor: pointer;
 }
 
 .call__button:hover {
-  background: rgb(47 158 100 / 0.18);
+  background: color-mix(in srgb, var(--plain-call) 18%, transparent);
 }
 
 .call__button--leave {
-  border-color: #e5484d;
+  border-color: var(--plain-call-off);
 }
 
 .call__button--leave:hover {
-  background: rgb(229 72 77 / 0.18);
+  background: color-mix(in srgb, var(--plain-call-off) 18%, transparent);
 }
 
 .call__joining {
@@ -2161,13 +2232,13 @@ button.chip:focus-visible {
   bottom: 0;
   width: 13px;
   height: 13px;
-  border: 2px solid #021b18;
+  border: 2px solid var(--plain-call-edge);
   border-radius: 50%;
-  background: #35c27c;
+  background: var(--plain-call-on);
 }
 
 .call-mark[data-muted] {
-  background: #9aa1b5;
+  background: var(--plain-muted);
 }
 
 .chat__form {
@@ -2185,10 +2256,10 @@ button.chip:focus-visible {
 .chat__send {
   font: inherit;
   padding: 0.2rem 0.7rem;
-  border: 1.5px solid #2457c5;
+  border: 1.5px solid var(--plain-blue-2);
   border-radius: 999px;
-  background: #fff;
-  color: #2457c5;
+  background: var(--plain-paper);
+  color: var(--plain-blue-2);
   cursor: pointer;
 }
 
@@ -2200,13 +2271,13 @@ button.chip:focus-visible {
 .chat__count {
   margin: 0;
   font-size: 0.7rem;
-  color: #7a8199;
+  color: var(--plain-ink-faint);
 }
 
 .chat__problem {
   margin: 0;
   font-size: 0.75rem;
-  color: #c62828;
+  color: var(--plain-red);
 }
 
 /* ---------- Message pages (screens/LobbyPage.tsx). The lobby itself is in screens/lobby.css. ---------- */
@@ -2249,7 +2320,7 @@ button.chip:focus-visible {
 
 /* The buttons of the online screens: the same round buttons, smaller than the dice button. */
 .online .roll-button {
-  background: #1a7f37;
+  background: var(--plain-green);
   font-size: 1.05em;
   padding: 0.4em 1.3em;
   white-space: nowrap;
@@ -2283,15 +2354,15 @@ button.chip:focus-visible {
   margin: 0.4em 0;
   padding: 0.5em 0.9em;
   border-radius: 8px;
-  background: #fff4d6;
-  border: 1px solid #e0b84a;
-  color: #5c4300;
+  background: var(--plain-notice);
+  border: 1px solid var(--plain-notice-line);
+  color: var(--plain-notice-ink);
   font-weight: 600;
 }
 
 /* The game's round buttons take a player's colour inline; the "you're out" notice has none to take. */
 .removed .roll-button {
-  background: #2f5bd3;
+  background: var(--plain-blue);
 }
 
 /* Our own question before something that can't be taken back (dialogs/QuestionDialog.tsx): the same window, the dangerous answer in red. */
@@ -2313,7 +2384,7 @@ button.chip:focus-visible {
 }
 
 .question .question__go {
-  color: #a3161b;
+  color: var(--plain-red-question);
 }
 
 /* While a sleeping server wakes (9.1): the page stays usable, this says why its buttons wait. */
@@ -2321,8 +2392,8 @@ button.chip:focus-visible {
   max-width: 28rem;
   padding: 0.4em 0.8em;
   border-radius: 8px;
-  background: #fff4d6;
-  color: #5c4300;
+  background: var(--plain-notice);
+  color: var(--plain-notice-ink);
   text-align: center;
 }
 
@@ -2345,8 +2416,8 @@ button.chip:focus-visible {
 
 .themes__choices {
   display: grid;
-  /* Side by side, centred: one theme (Model city for now) stands in the middle. */
-  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 12rem));
+  /* Side by side, centred. */
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 10.5rem));
   justify-content: center;
   gap: 0.7em;
 }
@@ -2357,17 +2428,17 @@ button.chip:focus-visible {
   flex-direction: column;
   overflow: hidden;
   border-radius: 10px;
-  background: #fff;
-  box-shadow: 0 0 0 1px #c3c9d6;
+  background: var(--plain-paper);
+  box-shadow: 0 0 0 1px var(--plain-line);
   cursor: pointer;
 }
 
 .themes__choice--picked {
-  box-shadow: 0 0 0 3px var(--brass, #2447d6);
+  box-shadow: 0 0 0 3px var(--brass, var(--plain-blue-3));
 }
 
 .themes__choice:focus-within:has(:focus-visible) {
-  outline: 3px solid #1f2330;
+  outline: 3px solid var(--plain-ink);
   outline-offset: 4px;
 }
 
@@ -2381,10 +2452,6 @@ button.chip:focus-visible {
   display: flex;
   flex-direction: column;
   background: var(--surface);
-}
-
-.themes__sample--city {
-  background: #35233f;
 }
 
 .themes__strip {
@@ -2421,7 +2488,7 @@ button.chip:focus-visible {
   padding: 0.3em 0.5em 0.4em;
   font-weight: 700;
   text-align: center;
-  color: #1f2330;
+  color: var(--plain-ink);
 }
 
 /* The robot beside a computer player's name (12.5): it takes the colour of the text around it. */
