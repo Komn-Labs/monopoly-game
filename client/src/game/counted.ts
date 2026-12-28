@@ -1,9 +1,9 @@
 /**
- * Whether we may count this player when they come back (docs/ADMIN.md,
- * section 6). Asked once, before an online game. After a yes this browser keeps
- * a random number and says it when the player is in an online game; the server
- * keeps only its hash. Before an answer nothing is kept or said, and after a no
- * only the no is kept, here, so that nobody is asked twice.
+ * Whether we count this player when they come back (docs/ADMIN.md, section 6).
+ * They agree to it together with the terms (terms.ts), and can turn it off in the
+ * privacy policy. While it is on this browser keeps a random number and says it
+ * when the player is in an online game; the server keeps only its hash. Before
+ * they agree nothing is kept or said, and turned off only the no is kept, here.
  */
 import type { Connection } from "../connection.js";
 import type { SessionStorage } from "./onlineSession.js";
@@ -11,7 +11,7 @@ import type { SessionStorage } from "./onlineSession.js";
 export const COUNTED_KEY = "boardgame.counted";
 /** Numbers of players who changed their mind, until the server has forgotten them too. */
 export const FORGET_KEY = "boardgame.forget";
-/** 13 months, as the server keeps it (server/src/stats/players.ts); then the player is asked again. */
+/** 13 months, as the server keeps it (server/src/stats/players.ts); then the player is no longer counted. */
 export const COUNTED_DAYS = 395;
 
 const DAY_MS = 86_400_000;
@@ -22,21 +22,18 @@ const YES = /^([0-9a-f]{32}) (\d+)$/;
 const randomNumber = (): string => [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
 export class Counted {
-  /** Asked on this visit already, in whichever page of it. */
-  asked = false;
-
   constructor(
     private readonly store: SessionStorage | null,
     private readonly newNumber: () => string = randomNumber,
   ) {}
 
-  /** What the player said; null: nothing yet, or longer than 13 months ago. */
+  /** What holds for the player; null: they never agreed to it, or longer than 13 months ago. */
   get answer(): "yes" | "no" | null {
     const kept = this.read(COUNTED_KEY);
     return kept === NO ? "no" : this.number === null ? null : "yes";
   }
 
-  /** The random number, only after a yes. */
+  /** The random number, only while it is on. */
   get number(): string | null {
     const [, number, since] = YES.exec(this.read(COUNTED_KEY) ?? "") ?? [];
     if (number === undefined) return null;
@@ -46,9 +43,9 @@ export class Counted {
     return null;
   }
 
-  /** Whether an answer can be kept: without that there is no use in asking. */
-  get canKeep(): boolean {
-    return this.store !== null;
+  /** They agreed to the terms just now, which say that we count them. A choice made before stays. */
+  agreed(): void {
+    if (this.answer === null) this.say(true);
   }
 
   say(yes: boolean): void {
@@ -89,31 +86,6 @@ export class Counted {
       // Full or off: nothing is kept, so nothing is counted.
     }
   }
-}
-
-/** Asks at most once a visit, and never someone who has answered. `show` opens and closes the window. */
-export class CountedQuestion {
-  private waiting: Array<() => void> = [];
-
-  constructor(
-    private readonly counted: Counted,
-    private readonly show: (open: boolean) => void,
-  ) {}
-
-  /** Done once they answered, or at once if there is nothing to ask. */
-  ask = (): Promise<void> => {
-    if (!this.counted.canKeep || this.counted.answer !== null || (this.counted.asked && this.waiting.length === 0)) return Promise.resolve();
-    this.counted.asked = true;
-    this.show(true);
-    return new Promise((answered) => this.waiting.push(answered));
-  };
-
-  /** null: closed without an answer. The game goes on, and the next visit asks again. */
-  answer = (yes: boolean | null): void => {
-    if (yes !== null) this.counted.say(yes);
-    this.show(false);
-    this.waiting.splice(0).forEach((answered) => answered());
-  };
 }
 
 type Line = Pick<Connection, "connected" | "on" | "emit" | "emitWithAck">;
