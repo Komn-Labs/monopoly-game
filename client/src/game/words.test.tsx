@@ -1,13 +1,14 @@
 /**
  * Every word for a tile, a card, a building or jail comes from the game's theme: random games are played in a
- * made-up theme, and nothing the screen shows may say one of Model city's words.
+ * made-up theme and in Last Encore, and nothing the screen shows may say one of Model city's words.
  */
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { BOARD, availableActions, getCurrentPlayer, isTurnActionType, wordsOf, type GameEvent, type GameState } from "@game/shared";
 import { playGame, standardPlans } from "../../../shared/src/testing/gameCheck.js";
-import { cityWordsIn, inMadeUpTheme } from "../../../shared/src/testing/madeUpTheme.js";
+import { MADE_UP, cityWordsIn, withWords } from "../../../shared/src/testing/madeUpTheme.js";
+import { LAST_ENCORE_WORDS } from "../../../shared/src/themes/lastEncore.js";
 import { Board } from "../board/Board.js";
 import { CardPopup } from "../dialogs/CardPopup.js";
 import { OfferDialog } from "../dialogs/OfferDialog.js";
@@ -59,9 +60,12 @@ function pages(state: GameState, log: LogEntry[], events: GameEvent[]): ReactEle
 }
 
 describe("the screen of a game in a theme with other words", () => {
-  it("never says one of Model city's", () => {
+  it.each([
+    ["a made-up theme", MADE_UP, ["Plork 1", "Zorp says", "Quib says", "an igloo", "Iceberg", "in the fridge", "Go straight to the fridge", "thaw pass", "thaw fee", "in blips", "in blops", "on a snow day", "the Plork 20 pot", "passed Plork 0"]],
+    ["Last Encore", LAST_ENCORE_WORDS, ["Noisy Garage", "Backstage Pass", "Merch Crate", "an amp stack", "Main stage", "in the Security Room", "Go straight to the Security Room", "all-access pass", "security fine", "for the smashed guitar", "on a day off", "the Day Off pot", "passed Opening Night"]],
+  ] as const)("%s never says one of Model city's", (_name, words, shown) => {
     const said = new Set<string>();
-    inMadeUpTheme(() => {
+    withWords(words, () => {
       for (const plan of standardPlans("screen words", 60).slice(0, 6)) {
         let log: LogEntry[] = [];
         let step = 0;
@@ -75,7 +79,7 @@ describe("the screen of a game in a theme with other words", () => {
           // Drawing everything takes a while: a position now and then, and the last.
           const special = events.some((event) => event.type === "drewCard" || event.type === "wentToJail" || event.type === "wentOnHoliday");
           if (step++ % 60 === 0 || (special && step % 5 === 0) || after.status === "finished") {
-            for (const page of pages(after, log, events)) for (const words of wordsOnPage(page)) said.add(words);
+            for (const page of pages(after, log, events)) for (const line of wordsOnPage(page)) said.add(line);
           }
           return [];
         });
@@ -84,10 +88,9 @@ describe("the screen of a game in a theme with other words", () => {
       }
     });
 
-    expect([...said].filter((words) => cityWordsIn(words).length > 0)).toEqual([]);
+    expect([...said].filter((line) => cityWordsIn(line).length > 0)).toEqual([]);
     // The screens did show these, so the line above looked at something.
     const all = [...said].join("\n");
-    const shown = ["Plork 1", "Zorp says", "Quib says", "an igloo", "Iceberg", "in the fridge", "Go straight to the fridge", "thaw pass", "thaw fee", "on a snow day", "the Plork 20 pot", "passed Plork 0"];
-    expect(shown.filter((words) => !all.includes(words))).toEqual([]);
+    expect(shown.filter((part) => !all.includes(part))).toEqual([]);
   }, 60_000);
 });

@@ -39,7 +39,7 @@ every board.
 | Title | Spinit | Last Encore |
 | Tile names | today's | section 4 |
 | Card decks and texts | Surprise, Treasure | Backstage Pass, Merch Crate (section 5) |
-| Words | house, hotel, Jail | amp stack, main stage, Security Room |
+| Words | house, hotel, Jail, jail card, jail fine | amp stack, main stage, Security Room, all-access pass, security fine |
 | Colours | today's | section 6 |
 | Dice | flat white, cubes while rolling | black metal, orange pips |
 | Pieces | today's 8 | section 6 |
@@ -107,13 +107,13 @@ Each card keeps the effect of the General card in the same place in its deck.
 
 | Merch Crate (was Treasure) | Effect |
 | --- | --- |
-| Start the tour again. Go to Opening Night. | to Start |
+| The tour begins again. Go to Opening Night. | to Start |
 | Your first album goes gold. Collect $200. | +$200 |
 | Best live act award. Collect $100. | +$100 |
 | A fan leaves you something in their will. Collect $100. | +$100 |
 | You sell an old stage jacket. Collect $50. | +$50 |
 | Session work at a studio. Collect $25. | +$25 |
-| The hotel refunds your deposit. Collect $20. | +$20 |
+| The van hire refunds your deposit. Collect $20. | +$20 |
 | Your drumstick sells online. Collect $10. | +$10 |
 | It's your release party! Collect $10 from every player. | from each $10 |
 | You lost your voice. Pay the doctor $50. | −$50 |
@@ -128,7 +128,7 @@ Each card keeps the effect of the General card in the same place in its deck.
 
 **The design sheet** is [last-encore/sheet.html](last-encore/sheet.html): the whole board, the cards, dice,
 pieces, icons and colours on one page. `npx tsx docs/last-encore/sheet.ts` makes it from the
-drawings beside it (`art/`, `icons.ts`, `cards.ts`, `words.ts`), all drawn for this game.
+drawings beside it (`art/`, `icons.ts`, `cards.ts`), all drawn for this game, and the words the game has.
 
 **Mood:** a dark stage lit in orange and electric blue, with metal edges.
 
@@ -167,10 +167,10 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 | `client/src/screens/RoomTheme.tsx` | the picker in the waiting room; its pictures are `THEME_PICTURES` in `lobbyArt.ts` | yes |
 | `RoomListing.themeId` (`shared/src/protocol.ts`) | the board of each room in the home page's list of public rooms | yes |
 | `client/src/screens/ThemePicker.tsx` | the picker on the one-screen setup page, with a small preview of each theme | yes |
-| `shared/src/themes/<id>.ts` | each theme's words: tile names, deck names, card texts, the words for buildings and jail (`ThemeWords` in `words.ts` there says which) | Model city |
+| `shared/src/themes/<id>.ts` | each theme's words: tile names, deck names, card texts, the words for buildings and jail (`ThemeWords` in `words.ts` there says which) | Model city; Last Encore's words, which no game uses before 10.7 |
 | `shared/src/words.ts` | `WORDS` lists each theme's words; `wordsOf(game)`, `tileName(game, tile)`, `deckName` and `cardText` look them up | yes |
 
-**To add a theme's words** (10.5 for Last Encore):
+**To add a theme's words** (as Last Encore's, 10.5):
 
 1. Copy `shared/src/themes/city.ts` to `shared/src/themes/<id>.ts` and write the
    theme's own words in it: 40 tile names from Start, and 16 cards for each deck in the
@@ -233,7 +233,7 @@ full task list, under [#109](https://github.com/Komn-Labs/monopoly-game/issues/1
 | 10.2 Themes in the engine | #111 | Gaya | M | built 27 December 2026 |
 | 10.3 Themes on the screen | #112 | Gaya | M | built 28 December 2026 |
 | 10.4 Choosing a theme | #113 | Gaya | S | built 28 December 2026 |
-| 10.5 Last Encore: words | #114 | Gaya | S | 10.1 (10.2 is built) |
+| 10.5 Last Encore: words | #114 | Gaya | S | built 28 December 2026 |
 | 10.6 Last Encore: board | #115 | Gaya | M | 10.1 and 10.3 |
 | 10.7 Last Encore: dice, pieces, icons | #116 | Gaya | M | drawing after 10.1; adding to the game after 10.3 |
 | 10.8 Playtest | #117 | everyone | S | 10.4 to 10.7 |

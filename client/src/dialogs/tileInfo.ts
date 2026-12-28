@@ -66,7 +66,7 @@ export function tileExplanation(tile: Tile, view: GameState): string {
     case "jail":
       return (
         `Landing here by dice is just visiting. Players sent to ${jail.place} wait here: ` +
-        `pay the ${formatMoney(JAIL_FINE)} fine, use a ${jailCard.full}, or try to roll doubles. ` +
+        `pay the ${formatMoney(JAIL_FINE)} fine, use ${jailCard.full.a}, or try to roll doubles. ` +
         `After ${MAX_JAIL_ROLLS} failed rolls you must pay the fine. Paying or using a card ends your turn.`
       );
     case "holiday":
