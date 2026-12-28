@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useBackToClose } from "../game/useBackToClose.js";
 import { GAME_NAME } from "../name.js";
 import { offer, useWayToInstall } from "./useApp.js";
@@ -18,7 +19,8 @@ export function InstallButtonView({ way, className, onAsk }: { way: WayToInstall
       <button type="button" className={className} onClick={() => (way === "ask" ? onAsk() : setShowing(true))}>
         Install the app
       </button>
-      {showing && <InstallSheet onClose={() => setShowing(false)} />}
+      {/* Beside the page, not in it: the page's own styles for words and buttons aren't for a window. */}
+      {showing && createPortal(<InstallSheet onClose={() => setShowing(false)} />, document.body)}
     </>
   );
 }

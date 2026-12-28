@@ -9,7 +9,7 @@
  *   - the invite button opens the phone's share sheet, with the room's link;
  *   - once playing, both screens fit without scrolling and show the same money, upright and turned sideways.
  */
-import { PLAY_STEP, sleep, waitFor, Devtools } from "./browserTools.js";
+import { agree, createRoom, HOME_NAME, PLAY_STEP, sleep, waitFor, Devtools } from "./browserTools.js";
 import { SIZES, SIZE_NAMES, auditSizes as auditPhone, resize, type SizeName } from "./phoneTools.js";
 
 export interface PhoneOnlineContext {
@@ -108,22 +108,32 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     const host = await openPhone("Phone host", "phone");
     // A new player, whatever another part of the check did in this browser before: the terms are asked. (Read as the page loads.)
     await host.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: `if (location.protocol.startsWith("http") && !sessionStorage.getItem("new")) { sessionStorage.setItem("new", "1"); localStorage.removeItem("boardgame.terms"); }`,
+      source: `if (location.protocol.startsWith("http") && !sessionStorage.getItem("new")) { sessionStorage.setItem("new", "1"); localStorage.removeItem("boardgame.terms"); localStorage.removeItem("boardgame.counted"); }`,
     });
     await host.send("Page.navigate", { url: `${site}/` });
     await waitFor("the home page on the host's phone", () => host.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`));
-    await host.evaluate(typeInto(".home__start input", "Pia"));
-    await host.evaluate(pressButton("Create a room"));
+    await host.evaluate(typeInto(HOME_NAME, "Pia"));
+    await createRoom(host);
     await waitFor("the terms", () => host.evaluate<boolean>(`!!document.querySelector(".terms")`));
     await auditSizes(host, "The terms", "phone");
-    // The phone's Back closes them and stays on the page, with the name still there (13.2).
+    // The phone's Back closes them and nothing else: the new room behind them stays as it was chosen (13.2).
     await host.evaluate(`history.back()`);
     await waitFor("Back to close the terms", async () => !(await host.evaluate<boolean>(`!!document.querySelector(".terms")`)), 5000);
-    if (!(await host.evaluate<boolean>(`!!document.querySelector(".home__play")`))) problem("Back with the terms open left the home page");
-    await waitFor("Create a room again", () => host.evaluate<boolean>(pressButton("Create a room")));
+    if (!(await host.evaluate<boolean>(`!!document.querySelector(".home__create")`))) problem("Back with the terms open closed the new room too, or left the home page");
+    await waitFor("Create Room again", () => host.evaluate<boolean>(pressButton("Create Room")));
     await waitFor("the terms again", () => host.evaluate<boolean>(`!!document.querySelector(".terms")`));
-    await host.evaluate(`document.querySelector(".terms__agree input").click()`);
-    await waitFor("Accept and play", () => host.evaluate<boolean>(pressButton("Accept and play", ".terms")));
+    // Its button and what it agrees to are in sight without scrolling, at every size.
+    for (const size of SIZE_NAMES) {
+      await resize(host, size);
+      await sleep(200);
+      const fit = await host.evaluate<string | null>(`(() => {
+        const [words, button] = [".terms__agree", ".terms .big-button"].map((part) => document.querySelector(part).getBoundingClientRect());
+        return words.top >= 0 && words.bottom <= button.top + 0.5 && button.bottom <= document.documentElement.clientHeight + 0.5 ? null : JSON.stringify({ words, button, high: document.documentElement.clientHeight });
+      })()`);
+      if (fit) problem(`The terms, ${size}: what the button agrees to isn't in sight beside it: ${fit}`);
+    }
+    await resize(host, "phone");
+    await agree(host);
     await waitFor("the host's waiting room", () => host.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
     const code = (await host.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
     await sleep(800);
@@ -260,6 +270,23 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     if (Math.abs(hostMoves - guestMoves) > 1) problem(`The phones have ${hostMoves} and ${guestMoves} moves`);
     log(`  online on phones: played ${hostMoves} moves; both screens agree`);
 
+    const turnOf = (page: Devtools) => page.evaluate<string>(`document.querySelector(".phone-player--current .phone-player__text")?.textContent ?? ""`);
+    // Nothing is playing and no window is open (a phone waiting for another's turn has a disabled roll button, which CARDS counts as busy).
+    const quiet = (page: Devtools) => page.evaluate<boolean>(`!document.querySelector(".action-bar[data-busy], .dialog-backdrop")`);
+    const cards = async (page: Devtools) => (await page.evaluate<{ cards: string[] }>(CARDS)).cards.join(" ");
+    /** Plays both phones on until the host is about to roll (so the guest can write, or be away, during the turn). */
+    const untilHostsTurn = async () => {
+      const end = Date.now() + 90_000;
+      while (Date.now() < end) {
+        // The host is about to roll (the dice wait for a tap): the guest is not the one to play, and no window of its own opens.
+        const mine = await turnOf(guest);
+        if (mine !== "You" && mine !== "" && (await host.evaluate<boolean>(`!!document.querySelector(".dice--tap")`)) && (await quiet(host))) return true;
+        for (const page of [host, guest]) await page.evaluate(PLAY_STEP);
+        await sleep(250);
+      }
+      return false;
+    };
+
     // ---- Writing in the chat while the other phone writes and plays: the keyboard stays, and so do the words ----
     const HALF = "Half a mess";
     const words = () => guest.evaluate<{ on: boolean; value: string | undefined }>(`({ on: document.activeElement?.matches(".chat__input") ?? false, value: document.querySelector(".chat__input")?.value })`);
@@ -270,6 +297,9 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
         return false;
       }, 20_000);
     };
+    // On the guest's own turn a window for them (Buy, a tax) would open and close the chat, as it should.
+    if (!(await untilHostsTurn())) problem("Before the chat: the game never came to the host's turn");
+    await waitFor("the guest's phone to finish the last move", () => quiet(guest), 15_000);
     await openChat(guest);
     await guest.evaluate(typeInto(".chat__input", HALF));
     await openChat(host);
@@ -291,22 +321,6 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     log("  online on phones: the chat keeps the keyboard and the words while the other phone writes and plays");
 
     // ---- A phone that goes to another app and comes back (13.4) ----
-    const turnOf = (page: Devtools) => page.evaluate<string>(`document.querySelector(".phone-player--current .phone-player__text")?.textContent ?? ""`);
-    // Nothing is playing and no window is open (a phone waiting for another's turn has a disabled roll button, which CARDS counts as busy).
-    const quiet = (page: Devtools) => page.evaluate<boolean>(`!document.querySelector(".action-bar[data-busy], .dialog-backdrop")`);
-    const cards = async (page: Devtools) => (await page.evaluate<{ cards: string[] }>(CARDS)).cards.join(" ");
-    /** Plays both phones on until the host is about to roll (so the guest can be away during the turn). */
-    const untilHostsTurn = async () => {
-      const end = Date.now() + 90_000;
-      while (Date.now() < end) {
-        // The host is about to roll (the dice wait for a tap): the guest is not the one to play, and can go away.
-        const mine = await turnOf(guest);
-        if (mine !== "You" && mine !== "" && (await host.evaluate<boolean>(`!!document.querySelector(".dice--tap")`)) && (await quiet(host))) return true;
-        for (const page of [host, guest]) await page.evaluate(PLAY_STEP);
-        await sleep(250);
-      }
-      return false;
-    };
     const rounds: Array<{ kind: "hidden" | "silent" | "frozen"; what: string }> = [
       { kind: "hidden", what: "another app for 20 s, the connection kept" },
       { kind: "silent", what: "another app for 20 s, the connection dead after the host's first move (a phone that fell asleep)" },

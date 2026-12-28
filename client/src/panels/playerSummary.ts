@@ -2,7 +2,7 @@
  * What the player panel shows for each player, worked out from the view.
  * Pure, so it can be tested; it reads the state and decides no rules.
  */
-import { MAX_JAIL_ROLLS, amountOwed, type GameState, type Player, type RemovalReason } from "@game/shared";
+import { MAX_JAIL_ROLLS, amountOwed, counted, wordsOf, type GameState, type Player, type RemovalReason } from "@game/shared";
 
 /** The badge of a player the server took out of an online game. */
 const REMOVED: Record<RemovalReason, string> = {
@@ -21,15 +21,16 @@ export const balance = (view: GameState, player: Player): number => player.cash 
 export function playerBadges(view: GameState, player: Player): string[] {
   if (player.removed) return [REMOVED[player.removed]];
   if (player.bankrupt) return ["Bankrupt"];
+  const { jail, jailCard, holiday } = wordsOf(view);
   const badges: string[] = [];
   const owed = owedText(view, player.id);
   if (owed) badges.push(`Owes ${owed}`);
   if (player.inJail) {
     const waiting = player.jailTurns >= MAX_JAIL_ROLLS;
-    badges.push(waiting ? "In jail · fine to pay" : `In jail · attempt ${jailAttempt(player)} of ${MAX_JAIL_ROLLS}`);
+    badges.push(`In ${jail.place} · ${waiting ? "fine to pay" : `attempt ${jailAttempt(player)} of ${MAX_JAIL_ROLLS}`}`);
   }
-  if (player.onHoliday) badges.push("On holiday · misses next turn");
+  if (player.onHoliday) badges.push(`On ${holiday} · misses next turn`);
   const cards = player.jailCards.length;
-  if (cards > 0) badges.push(cards === 1 ? "1 jail card" : `${cards} jail cards`);
+  if (cards > 0) badges.push(counted(cards, jailCard));
   return badges;
 }

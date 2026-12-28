@@ -6,9 +6,9 @@ import { UpdateScreen } from "../nativeApp/UpdateScreen.js";
 import { CallMark } from "../panels/CallBar.js";
 import { ChatPanel } from "../panels/ChatPanel.js";
 import { Sheet } from "../panels/PhoneParts.js";
-import { useTouchScreen, useUprightRoom } from "../game/usePhoneLayout.js";
+import { useScreenTheme, useTouchScreen, useUprightRoom } from "../game/usePhoneLayout.js";
 import { useScreenAwake } from "../game/phoneFeatures.js";
-import { LOOKS } from "../themes/ThemeRoot.js";
+import { LOOKS, LookOf } from "../themes/ThemeRoot.js";
 import { ColorPicker } from "./ColorPicker.js";
 import { NotifyBell } from "../app/Notify.js";
 import { NewVersionScreen } from "../app/NewVersionScreen.js";
@@ -83,6 +83,8 @@ export function WaitingScreen({ waiting, phone: phoneGiven, narrow: narrowGiven 
   const enough = room.seats.length >= MIN_PLAYERS;
   const theme = THEMES.find(({ id }) => id === room.settings.themeId) ?? THEMES[0];
   const look = LOOKS[theme.id];
+  // The pieces the game will have on this screen: a phone plays every game with Model city's.
+  const pieces = useScreenTheme(theme.id);
   const [sheet, setSheet] = useState<RoomSheet | null>(null);
   // Folded away, the chat counts what others have said since it was last open.
   const heard = chat.messages.filter((message) => message.from !== chat.me).length;
@@ -101,7 +103,9 @@ export function WaitingScreen({ waiting, phone: phoneGiven, narrow: narrowGiven 
   const chatPanel = <ChatPanel chat={chat} colorOf={colorOf} drawn />;
   const owners = Object.fromEntries(room.seats.filter((seat) => seat.id !== me).map((seat) => [seat.color, seat.name]));
   const piece = mine && (
-    <ColorPicker label="Your piece" value={mine.color} taken={room.seats.map((seat) => seat.color)} owners={owners} onPick={(color) => void waiting.chooseColor(color)} />
+    <LookOf theme={pieces}>
+      <ColorPicker label="Your piece" value={mine.color} taken={room.seats.map((seat) => seat.color)} owners={owners} onPick={(color) => void waiting.chooseColor(color)} />
+    </LookOf>
   );
 
   // data-picked: the page leans towards the picked theme's colours, and fades over when it changes.
@@ -142,7 +146,7 @@ export function WaitingScreen({ waiting, phone: phoneGiven, narrow: narrowGiven 
 
       <section className="room__middle" aria-label="The board and the players">
         <img className="room__board" src={look.room.board} alt={`The board you will play on: ${theme.name}`} draggable={false} />
-        <Stage room={room} me={me} look={look} onAddBot={isHost ? () => void waiting.addBot() : undefined} onRemoveBot={isHost ? (id) => void waiting.removeBot(id) : undefined} />
+        <Stage room={room} me={me} look={LOOKS[pieces]} onAddBot={isHost ? () => void waiting.addBot() : undefined} onRemoveBot={isHost ? (id) => void waiting.removeBot(id) : undefined} />
       </section>
 
       {phone ? (

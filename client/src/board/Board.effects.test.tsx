@@ -1,7 +1,7 @@
 /** The board draws a tile's effect, and drops in the building just built. */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { createGame } from "@game/shared";
+import { WORDS, createGame } from "@game/shared";
 import { Board } from "./Board.js";
 
 const game = createGame({
@@ -16,14 +16,14 @@ const count = (html: string, part: string) => html.split(part).length - 1;
 
 describe("effects on the board", () => {
   it("shows none when nothing happened", () => {
-    const html = renderToStaticMarkup(<Board players={game.players} properties={properties} />);
+    const html = renderToStaticMarkup(<Board words={WORDS.city} players={game.players} properties={properties} />);
     expect(html).not.toContain("tile__effect");
     expect(html).not.toContain("building--new");
   });
 
   it("drops in only the house just built", () => {
     const html = renderToStaticMarkup(
-      <Board players={game.players} properties={properties} effects={[{ id: 1, kind: "tile", tileIndex: 1, how: "built" }]} />,
+      <Board words={WORDS.city} players={game.players} properties={properties} effects={[{ id: 1, kind: "tile", tileIndex: 1, how: "built" }]} />,
     );
     expect(count(html, "tile__effect--built")).toBe(1);
     expect(count(html, "building--new")).toBe(1);
@@ -32,6 +32,7 @@ describe("effects on the board", () => {
   it("shows the latest effect on a tile, and no building drops for a purchase", () => {
     const html = renderToStaticMarkup(
       <Board
+        words={WORDS.city}
         players={game.players}
         properties={properties}
         effects={[

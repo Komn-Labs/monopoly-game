@@ -31,8 +31,6 @@ export function nextPopup(offers: readonly TradeOffer[], poppedUpTo: number): Tr
 export interface OfferTile {
   tileIndex: number;
   name: string;
-  /** The colour set's colour; null for stations and utilities. */
-  color: string | null;
   mortgaged: boolean;
 }
 
@@ -41,7 +39,7 @@ export function offerTiles(state: GameState, ownerId: PlayerId, side: TradeSide)
   return manageGroups(state, ownerId).flatMap((group) =>
     group.rows
       .filter((row) => side.tiles.includes(row.tileIndex))
-      .map((row) => ({ tileIndex: row.tileIndex, name: row.name, color: group.color, mortgaged: row.mortgaged })),
+      .map((row) => ({ tileIndex: row.tileIndex, name: row.name, mortgaged: row.mortgaged })),
   );
 }
 

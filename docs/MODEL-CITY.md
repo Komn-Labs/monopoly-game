@@ -102,7 +102,7 @@ about the look, the design is right.
   **The right panel was redrawn on 20 December 2026** from the owner's picture: one gold
   frame, a line for each player (portrait, name, money, Your turn or Trade), a box for
   each set with its colour down the left edge, and the trades in a drawer at the foot
-  (`.side__frame` in `city.css`). The figure no longer jumps out of its coin there.
+  (`.side__frame` in `themes/game.css`). The figure no longer jumps out of its coin there.
   The chat on the left has the same frame, with a box and a portrait for each message.
 - 11.4: all of it. The property card, alone in the middle of the board, for buying, for
   clicking a tile and for an auction. Since 20 December 2026 (the owner's pictures) its
@@ -138,6 +138,11 @@ about the look, the design is right.
   its look with softer greys. Colours fade from one theme to the next, pages fade in, and
   a thin shade takes the glare off the white tiles (`themes/smooth.css`). Property cards
   don't change.
+- **The first page, 28 December 2026** (11.11, the owner's picture; it replaces the home page of
+  the night look): two heroes on the board under a full moon, the name in gold, a name box and one
+  large Quick Play. Everything else opens in the same place, one part at a time
+  (`screens/HomeScreen.tsx`, `HomeScene.tsx`, `home.css`). Deep blue, gold and red, whichever theme a
+  game has. Only this page changed: the invite page keeps the toy city at night.
 - From 8.7: the dice, cream toy blocks with a throw of their own (lower,
   slower and bouncier than General's).
 
@@ -185,7 +190,8 @@ Nothing changes in General.
   with their licence. The page must not load them from Google.
 - `client/src/themes/city/city.css`: the colours, round corners, shadows and button styles as
   CSS variables, only under `:root[data-theme="city"]`. `styles.css` holds General
-  and everything the two looks share.
+  and everything the two looks share. (Since 10.3 it holds only the fonts and the colours: what is drawn with them,
+  for every theme, is `client/src/themes/game.css`.)
 - A test that every piece, ownable tile and tax tile has its picture.
 
 ### 11.2 Pieces and buildings on the board

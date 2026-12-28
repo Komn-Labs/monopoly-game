@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BOARD, getPlayer, isOwnable, type GameAction, type GameState, type PlayerId } from "@game/shared";
+import { BOARD, getPlayer, isOwnable, tileName, type GameAction, type GameState, type PlayerId } from "@game/shared";
 import { manageRow } from "./manageInfo.js";
 import { CardClose, CardPlayer } from "./CardCorner.js";
 import { PictureCard } from "./PictureCard.js";
@@ -43,6 +43,7 @@ export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = f
   const phone = useTouchScreen() || narrow;
   const tile = BOARD[tileIndex];
   if (!tile) return null;
+  const name = tileName(view, tileIndex);
   const titleId = "tile-details-title";
   // The current player's own tile: what they can do with it, from the engine.
   const controls = actingPlayerId && onAct ? manageRow(view, actingPlayerId, tileIndex) : null;
@@ -74,7 +75,7 @@ export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = f
             foot={
               controls &&
               onAct && (
-                <div className="card-actions" role="group" aria-label={`Manage ${tile.name}`}>
+                <div className="card-actions" role="group" aria-label={`Manage ${name}`}>
                   {controls.buttons.map((button) => {
                     const off = busy || !button.enabled;
                     return (
@@ -103,11 +104,11 @@ export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = f
             }
           />
         ) : tile.type === "tax" && tile.percent !== undefined ? (
-          <TaxCard tile={tile} titleId={titleId} top={top}>
+          <TaxCard name={name} titleId={titleId} top={top}>
             <p>{tileExplanation(tile, view)}</p>
           </TaxCard>
         ) : (
-          <PictureCard tile={tile} titleId={titleId} top={top}>
+          <PictureCard tile={tile} name={name} titleId={titleId} top={top}>
             <p className="place-card__says place-card__says--long">{tileExplanation(tile, view)}</p>
           </PictureCard>
         )}

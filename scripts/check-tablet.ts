@@ -6,13 +6,13 @@
  * its work without a tip. Last, two tablets and two bots play online: at every tablet's size, nearly square ones and with the
  * keyboard up, everything stays on the screen, and the messages keep room to be read, also in the live chat.
  */
-import { Devtools, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
+import { agree, createRoom, Devtools, HOME_NAME, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
 import { SAVED_GAME_KEY, SCENARIOS, type ScenarioName } from "./phoneScenarios.js";
 import { TABLET_SIZES, auditSizes, resize, type SizeName } from "./phoneTools.js";
 
 /** Other tablets, held upright and sideways; two thirds of an iPad's screen; and upright ones with the keyboard up. */
 const MORE_SIZES = [
-  [744, 1133], [1133, 744], [810, 1080], [820, 1180], [1024, 1366], [1366, 1024], [800, 1280], [1280, 800], [782, 820], [800, 830], [768, 640],
+  [744, 1133], [1133, 744], [810, 1080], [820, 1180], [1024, 1366], [1366, 1024], [800, 1280], [1280, 800], [1024, 768], [782, 820], [800, 830], [768, 640],
 ] as const;
 /** The least the messages may have: two of them. */
 const MESSAGES_PX = 110;
@@ -44,6 +44,9 @@ export const TABLET_LAYOUT = `(() => {
     const box = document.querySelector(".board__center > " + part)?.getBoundingClientRect();
     if (middle && box && box.height > 0 && (box.top < middle.top - 1 || box.bottom > middle.bottom + 1 || box.left < middle.left - 1 || box.right > middle.right + 1)) wrong.push(part + " runs over the board's tiles");
   }
+  // "Ann's turn" is one line: in two it covers what the theme draws above it.
+  const turn = document.querySelector(".board__center > .turn > strong");
+  if (turn && turn.textContent.length <= 14 && turn.getBoundingClientRect().height > 1.7 * parseFloat(getComputedStyle(turn).fontSize)) wrong.push('"' + turn.textContent + '" breaks into two lines');
   if (document.documentElement.scrollHeight > document.documentElement.clientHeight + 1 || document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) wrong.push("the page scrolls (" + document.documentElement.scrollWidth + " × " + document.documentElement.scrollHeight + ")");
   return wrong;
 })()`;
@@ -156,7 +159,7 @@ export async function tablets(ctx: TabletContext): Promise<void> {
       const setup = await open("The setup page", "tablet upright", "/");
       await waitFor("the home page", () => setup.evaluate<boolean>(`document.querySelector(".home__play")?.disabled === false`), 20_000);
       await auditSizes(setup, "The home page", "tablet upright", problem, TABLET_SIZES);
-      await setup.evaluate(press(".front__corner", "Play on one screen"));
+      await setup.evaluate(press(".home__local", "Play on one screen"));
       await waitFor("the setup page", () => there(setup, ".setup__start"));
       await setup.evaluate(press(".setup__piece"));
       await sleep(200);
@@ -203,12 +206,12 @@ export async function tablets(ctx: TabletContext): Promise<void> {
     // ---- Two tablets online: the chat has its place too ----
     const host = await open("Tablet host", "tablet upright", "/");
     await waitFor("the home page", () => host.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`), 20_000);
-    await host.evaluate(typeInto(".home__start input", "Tia"));
-    await host.evaluate(press(".home__start button", "Create a room"));
+    await host.evaluate(typeInto(HOME_NAME, "Tia"));
+    await createRoom(host);
     await waitFor("the terms or the room", async () => (await there(host, ".terms")) || (await there(host, ".room")), 10_000);
     if (await there(host, ".terms")) {
-      await host.evaluate(`document.querySelector(".terms__agree input").click()`);
-      await waitFor("Accept and play", () => host.evaluate<boolean>(press(".terms button", "Accept and play")));
+      await auditSizes(host, "The terms", "tablet upright", problem, TABLET_SIZES);
+      await agree(host);
     }
     await waitFor("the waiting room", () => there(host, ".room .room-code"));
     const code = (await host.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
@@ -291,7 +294,7 @@ export async function tablets(ctx: TabletContext): Promise<void> {
         if (after !== "Half a mess") problem(`After the keyboard closed at ${width} × ${height} the message being typed is lost: ${after}`);
       }
     }
-    log("  tablet: two tablets and two bots played online; at 13 sizes, in the live chat or not, the page fits and the messages can be read; the keyboard changes nothing");
+    log("  tablet: two tablets and two bots played online; at 14 sizes, in the live chat or not, the page fits and the messages can be read; the keyboard changes nothing");
     await host.screenshot("tablet-online");
   } finally {
     for (const page of [...tabs.keys()]) await shut(page);

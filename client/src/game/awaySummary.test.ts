@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { BOARD, createGame, type GameEvent, type GameState } from "@game/shared";
+import { createGame, tileName, tileNamed, type GameEvent, type GameState } from "@game/shared";
 import { transfer } from "../../../shared/src/rules/money.js";
 import { awaySummary, missedLines, type MissedMove } from "./awaySummary.js";
+import { potName } from "./words.js";
 
 const game = createGame({
   players: [
@@ -12,10 +13,20 @@ const game = createGame({
 });
 const ann = game.players[0]!;
 const ben = game.players[1]!;
-const tile = (name: string) => BOARD.findIndex((t) => t.name === name);
+const tile = tileNamed;
 const move = (events: GameEvent[], after: GameState = game): MissedMove => ({ events, after });
 
 describe("awaySummary", () => {
+  it("speaks in the words of the game's own theme", () => {
+    const encore: GameState = { ...game, settings: { ...game.settings, themeId: "lastEncore" }, debts: [{ from: ann.id, to: "pot", amount: 50, reason: "tax" }] };
+    const street = tile("Royal Heights");
+    expect(tileName(encore, street)).not.toBe("Royal Heights");
+    const lines = missedLines([move([{ type: "bought", playerId: ben.id, tileIndex: street, price: 400 }], encore)], ann.id);
+    expect(lines).toEqual([`${ben.name} bought ${tileName(encore, street)} for $400`]);
+    expect(potName(encore)).not.toBe(potName(game));
+    expect(awaySummary(lines, encore, ann.id).debts).toEqual([`You owe ${potName(encore)} $50`]);
+  });
+
   it("says who bought what, and for how much", () => {
     const s = missedLines([move([{ type: "bought", playerId: ben.id, tileIndex: tile("Royal Heights"), price: 400 }])], ann.id);
     expect(s).toEqual([`${ben.name} bought Royal Heights for $400`]);
