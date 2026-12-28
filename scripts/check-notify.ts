@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { newPushKeys } from "../server/src/push.js";
-import { Devtools, PLAY_STEP, agree, buildGame, findChrome, reachable, sleep, start, startGame, stopAll, waitFor } from "./browserTools.js";
+import { Devtools, HOME_NAME, PLAY_STEP, agree, buildGame, createRoom, findChrome, openHomePart, reachable, sleep, start, startGame, stopAll, waitFor } from "./browserTools.js";
 import { auditSizes, resize } from "./phoneTools.js";
 
 const { values: options } = parseArgs({ options: { shots: { type: "string" } } });
@@ -67,9 +67,14 @@ const shownIn = (page: Devtools) => page.evaluate<string[]>(`navigator.serviceWo
  */
 async function tapped(): Promise<string[]> {
   const list = (await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json()) as Array<{ type: string; url: string; webSocketDebuggerUrl: string }>;
-  const found = list.find(({ type, url }) => type === "service_worker" && url.startsWith(site));
-  if (!found) throw new Error("The service worker isn't running");
-  const worker = await Devtools.connect(found.webSocketDebuggerUrl, scratch);
+  // Each player's browser has a worker of its own, in no fixed order: the one that shows a notice is hers.
+  let worker: Devtools | undefined;
+  for (const { webSocketDebuggerUrl } of list.filter(({ type, url }) => type === "service_worker" && url.startsWith(site))) {
+    const one = await Devtools.connect(webSocketDebuggerUrl, scratch);
+    if (!worker && (await one.evaluate<number>(`registration.getNotifications().then((all) => all.length)`)) > 0) worker = one;
+    else one.close();
+  }
+  if (!worker) throw new Error("No service worker that is running shows a notice");
   const did = await worker.evaluate<string[]>(`(async () => {
     const did = [];
     const [open, focus] = [clients.openWindow, WindowClient.prototype.focus];
@@ -126,23 +131,25 @@ async function main(): Promise<void> {
   if (!(await googleAnswers(elsewhere))) return;
 
   // ---- Two players in a room ----
-  const sitDown = async (page: Devtools, name: string, box: string, button: string) => {
-    await waitFor(`${name}'s page`, () => there(page, box), 20_000);
-    await page.evaluate(type(box, name));
-    await waitFor(button, () => page.evaluate<boolean>(press("button", button)), 20_000);
+  const sitDown = async (page: Devtools, name: string, go: () => Promise<unknown>) => {
+    await waitFor(`${name}'s page`, () => page.evaluate<boolean>(`document.querySelector(".home__play")?.disabled === false`), 20_000);
+    await page.evaluate(type(HOME_NAME, name));
+    await go();
     await waitFor(`the waiting room or the terms for ${name}`, async () => (await there(page, ".terms")) || (await there(page, ".room .room-code")), 15_000);
     if (await there(page, ".terms")) await agree(page);
     await waitFor(`the waiting room for ${name}`, () => there(page, ".room .room-code"), 15_000);
   };
   const { page: ann } = await open("Ann", "/", true);
-  await sitDown(ann, "Ann", ".home__start input", "Create a room");
+  await sitDown(ann, "Ann", () => createRoom(ann));
   const code = (await ann.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
   // By the code, from the home page: the address this page was loaded with is not the room's (as in the installed game, always).
   const uma = await open("Uma", "/");
   await uma.page.send("Page.bringToFront");
-  await waitFor("I have a code", () => uma.page.evaluate<boolean>(press("button, label, [role=tab], [role=radio]", "I have a code")), 20_000);
-  await uma.page.evaluate(type(".home__code", code));
-  await sitDown(uma.page, "Uma", ".home__start input", "Join");
+  await sitDown(uma.page, "Uma", async () => {
+    await openHomePart(uma.page, "code");
+    await uma.page.evaluate(type(".home__code", code));
+    await waitFor("Join", () => uma.page.evaluate<boolean>(press("button", "Join")), 20_000);
+  });
 
   // ---- The bell ----
   const bell = `[aria-label^="Notifications are"]`;

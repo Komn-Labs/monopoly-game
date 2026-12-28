@@ -10,7 +10,7 @@
  *   - the player, who said that we may count her, is on Coming back;
  *   - a page that crashes in the middle of its game says so, and the Server page counts it.
  */
-import { Devtools, PLAY_STEP, agree, sleep, waitFor } from "./browserTools.js";
+import { Devtools, HOME_NAME, PLAY_STEP, agree, createRoom, sleep, waitFor } from "./browserTools.js";
 import { AUDIT, resize, settle, type Audit, type SizeName } from "./phoneTools.js";
 import { MAX_ROOMS } from "../server/src/rooms.js";
 import { MAX_ROWS_A_DAY } from "../server/src/saving.js";
@@ -83,8 +83,8 @@ export async function adminPages({ debugPort, site, scratch, problem, log, playM
   const { page: ann, close: closeAnn } = await openTab("The game", annsErrors);
   await ann.send("Page.navigate", { url: `${site}/` });
   await waitFor("the home page", () => ann.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`));
-  await ann.evaluate(typeInto(".home__start input", "Ann"));
-  await ann.evaluate(press("Create a room"));
+  await ann.evaluate(typeInto(HOME_NAME, "Ann"));
+  await createRoom(ann);
   await waitFor("the terms", () => there(ann, ".terms"));
   await agree(ann);
   await waitFor("the waiting room", () => there(ann, ".room .room-code"));

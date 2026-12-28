@@ -1,7 +1,7 @@
 /**
  * The phone's Back button in the app. It never loses a game by accident:
  *   - an open window or sheet closes, as Escape does on a computer (a window
- *     that needs an answer, like Buy, stays);
+ *     that needs an answer, like Buy, stays), and so does a part of the home page;
  *   - in an online room or game the app goes behind the phone's home screen,
  *     and the seat is still there on return;
  *   - from any other page it goes to the home page (a game on one screen is
@@ -23,7 +23,7 @@ const shown = (selector: string): boolean => document.querySelector(selector) !=
 
 function goBack(): void {
   const { page } = parseRoute(window.location.pathname, window.location.search);
-  const step = backStep(page, { window: shown(".dialog-backdrop, .sheet-backdrop, .terms-backdrop"), online: shown("main.room, main.game") });
+  const step = backStep(page, { window: shown(".dialog-backdrop, .sheet-backdrop, .terms-backdrop, .home--open"), online: shown("main.room, main.game") });
   if (step === "close") (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   else if (step === "home") window.location.replace(HOME);
   else void App.minimizeApp();
