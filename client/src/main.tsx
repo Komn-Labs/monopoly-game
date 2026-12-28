@@ -14,7 +14,6 @@ import "./dog/dog.css";
 import "./loading/loading.css";
 import "./screens/lobby.css";
 import "./screens/room.css";
-import "./screens/night.css";
 import "./screens/home.css";
 import "./dialogs/safety.css";
 import "./screens/legal.css";

@@ -1,5 +1,6 @@
 /*
- * The home page (11.11): two heroes on the board under a full moon, and one column of controls. One screen, no scrolling.
+ * The home page (11.11) and the invite page (11.12): two heroes on the board under a full moon, and one column of controls.
+ * One screen, no scrolling.
  * Its colours are its own, the same whichever theme a game has.
  *
  * On a page wider than high the heroes stand beside the column; upright, above it. Everything in the scene is measured in one
@@ -440,6 +441,30 @@
 
 .home__quiet .home__icon {
   color: var(--gold);
+}
+
+/* A friend's invitation: as tall as the link under the home page's buttons, so the rest stands where it does there. Dark behind it, as it can lie on the heroes. */
+.home__invited {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  min-height: 44px;
+  font-size: clamp(1.125rem, 2.5dvh, 1.7rem);
+  font-weight: 600;
+  text-shadow: 0 1px 10px var(--night), 0 0 2px var(--night);
+  background: linear-gradient(90deg, transparent, rgb(5 10 34 / 0.82) 14% 86%, transparent);
+}
+
+/* Beside the heroes a server that wakes up needs the line's place, as a message does. */
+.home:has(.home__invited):has(.home__server .loading) .home__tagline {
+  display: none;
+}
+
+.home__invited .room-code {
+  font-size: 1.2em;
+  font-weight: 700;
+  color: var(--gold-light);
 }
 
 :is(.home__quiet, .home__back):hover:enabled {
@@ -909,7 +934,8 @@
   }
 
   /* The messages stand over the scene, not in the title's way. */
-  .home:has(.home__notes > *) .home__tagline {
+  .home:has(.home__notes > *) .home__tagline,
+  .home:has(.home__invited):has(.home__server .loading) .home__tagline {
     display: block;
   }
 
@@ -937,7 +963,8 @@
   }
 
   .home .home__tagline,
-  .home:has(.home__notes > *) .home__tagline {
+  .home:has(.home__notes > *) .home__tagline,
+  .home:has(.home__invited):has(.home__server .loading) .home__tagline {
     display: none;
   }
 }
@@ -1043,6 +1070,11 @@
 @media (max-height: 340px) and (min-aspect-ratio: 4/5) {
   .home__logo img {
     height: 54px;
+  }
+
+  /* The name and Join Room are needed more: who opened the link knows it. */
+  .home__invited {
+    display: none;
   }
 }
 

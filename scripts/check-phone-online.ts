@@ -9,7 +9,7 @@
  *   - the invite button opens the phone's share sheet, with the room's link;
  *   - once playing, both screens fit without scrolling and show the same money, upright and turned sideways.
  */
-import { agree, createRoom, HOME_NAME, PLAY_STEP, sleep, waitFor, Devtools } from "./browserTools.js";
+import { agree, createRoom, HOME_NAME, INVITE_NAME, INVITE_WATCH, PLAY_STEP, sleep, waitFor, Devtools } from "./browserTools.js";
 import { SIZES, SIZE_NAMES, auditSizes as auditPhone, resize, type SizeName } from "./phoneTools.js";
 
 export interface PhoneOnlineContext {
@@ -172,24 +172,24 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     // ---- A friend opens the invite link on a small phone, with the keyboard coming up ----
     const guest = await openPhone("Phone guest", "small phone");
     await guest.send("Page.navigate", { url: `${site}/room/${code}` });
-    await waitFor("the invite page", () => guest.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite input")`));
+    await waitFor("the invite page", () => guest.evaluate<boolean>(`!!document.querySelector("${INVITE_NAME}")`));
     await sleep(500);
     await auditSizes(guest, "The invite page", "small phone");
     // The keyboard takes about 45% of the height (55% sideways); Chrome then makes the page that much shorter.
     for (const size of SIZE_NAMES) {
       const { width, height } = SIZES[size];
       await resize(guest, { width, height: Math.round(height * (size === "phone sideways" ? 0.45 : 0.55)) });
-      await guest.evaluate(`document.querySelector(".home__dialog--invite input").focus()`);
+      await guest.evaluate(`document.querySelector("${INVITE_NAME}").focus()`);
       await sleep(500);
-      const field = await guest.evaluate<string>(`(() => { const r = document.querySelector(".home__dialog--invite input").getBoundingClientRect(); return r.top >= 0 && r.bottom <= document.documentElement.clientHeight + 0.5 ? "yes" : "no: " + Math.round(r.top) + " to " + Math.round(r.bottom) + " of " + document.documentElement.clientHeight; })()`);
-      const join = await guest.evaluate<string>(buttonOnScreen("Join the room"));
+      const field = await guest.evaluate<string>(`(() => { const r = document.querySelector("${INVITE_NAME}").getBoundingClientRect(); return r.top >= 0 && r.bottom <= document.documentElement.clientHeight + 0.5 ? "yes" : "no: " + Math.round(r.top) + " to " + Math.round(r.bottom) + " of " + document.documentElement.clientHeight; })()`);
+      const join = await guest.evaluate<string>(buttonOnScreen("Join Room"));
       if (field !== "yes") problem(`The invite page, ${size} with the keyboard up: the name box is not on the screen (${field})`);
-      if (join !== "yes") problem(`The invite page, ${size} with the keyboard up: Join the room is not on the screen (${join})`);
+      if (join !== "yes") problem(`The invite page, ${size} with the keyboard up: Join Room is not on the screen (${join})`);
     }
     await resize(guest, "small phone");
     await sleep(300);
-    await guest.evaluate(typeInto(".home__dialog--invite input", "Gus"));
-    await waitFor("Join the room", () => guest.evaluate<boolean>(pressButton("Join the room")));
+    await guest.evaluate(typeInto(INVITE_NAME, "Gus"));
+    await waitFor("Join Room", () => guest.evaluate<boolean>(pressButton("Join Room")));
     await waitFor("the guest's waiting room", () => guest.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
     await sleep(800);
     await auditSizes(guest, "The guest's waiting room", "small phone");
@@ -199,8 +199,8 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     const watcher = await openPhone("Phone watcher", "phone");
     await watcher.send("Page.navigate", { url: `${site}/room/${code}` });
     // The button can be pressed once the page has connected.
-    await waitFor("the invite page for the watcher", () => watcher.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite .front__note .text-button:not(:disabled)")`));
-    await watcher.evaluate(`document.querySelector(".home__dialog--invite .front__note .text-button").click()`);
+    await waitFor("the invite page for the watcher", () => watcher.evaluate<boolean>(`!!document.querySelector("${INVITE_WATCH}:enabled")`));
+    await watcher.evaluate(`document.querySelector("${INVITE_WATCH}").click()`);
     await waitFor("the watcher in the room", () => watcher.evaluate<boolean>(`!!document.querySelector(".room__waiting, .room__watching")`));
     await sleep(600);
     await auditSizes(watcher, "Watching the waiting room", "phone");

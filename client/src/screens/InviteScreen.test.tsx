@@ -24,7 +24,7 @@ const lobby: OnlineLobby = {
 const invite = (changes: Partial<OnlineLobby> = {}) => renderToStaticMarkup(<InviteScreen lobby={{ ...lobby, ...changes }} code="KXBWQZ" />);
 /** The words on each button and whether it is disabled. */
 const buttons = (html: string) =>
-  [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].map(([, attrs, text]) => ({ text: text!, disabled: /disabled/.test(attrs!) }));
+  [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].map(([, attrs, inside]) => ({ text: inside!.replace(/<[^>]+>/g, ""), disabled: /disabled/.test(attrs!) }));
 
 describe("the invite page a room's link opens", () => {
   it("names the room and asks only for a nickname, then Join, with watching and the home page offered", () => {
@@ -32,16 +32,22 @@ describe("the invite page a room's link opens", () => {
     expect(html).toContain("You&#x27;re invited to room");
     expect(html).toContain("KXBWQZ");
     expect(html).toContain("Your name");
-    expect(buttons(html).map((b) => b.text)).toEqual(["Join the room", "watch it"]);
+    expect(buttons(html).map((b) => b.text)).toEqual(["Join Room", "Just watch"]);
     expect(html).toContain('href="/"');
     // None of the home page's other ways in: one thing to do.
-    expect(html).not.toContain("Create a room");
-    expect(html).not.toContain("Room code");
+    for (const other of ["Quick Play", "Create Room", "Join by Code", "Browse public rooms", "Room code"]) expect(html).not.toContain(other);
+  });
+
+  it("is the home page's own look: the same scene, logo and line, with the short links", () => {
+    const html = invite();
+    for (const part of ["home__scene", "home__logo", "Own the kingdom", ">Privacy<", ">Terms<"]) expect(html).toContain(part);
+    // Nothing is open in it: the phone's Back leaves for the home page (nativeApp/backButton.ts).
+    expect(html).not.toContain("home--open");
   });
 
   it("can't Join without a name (this browser has none remembered here)", () => {
-    expect(buttons(invite()).find((b) => b.text === "Join the room")!.disabled).toBe(true);
-    expect(buttons(invite()).find((b) => b.text === "watch it")!.disabled).toBe(false);
+    expect(buttons(invite()).find((b) => b.text === "Join Room")!.disabled).toBe(true);
+    expect(buttons(invite()).find((b) => b.text === "Just watch")!.disabled).toBe(false);
   });
 
   it("waits while the server isn't connected, and says why a join failed", () => {
@@ -57,7 +63,7 @@ describe("the invite page a room's link opens", () => {
     expect(html).toContain('href="/local"');
     expect(html).not.toContain("waking");
     expect(html).toContain("Your name");
-    expect(buttons(html).find((b) => b.text === "Join the room")!.disabled).toBe(true);
+    expect(buttons(html).find((b) => b.text === "Join Room")!.disabled).toBe(true);
   });
 
   it("while the server wakes, says so and keeps the name box: the player types while it wakes", () => {
@@ -65,6 +71,8 @@ describe("the invite page a room's link opens", () => {
     expect(html).toContain("Waking up the game server");
     expect(html).toContain("Your name");
     expect(html).not.toMatch(/<input[^>]*disabled/);
+    // Its place is the waiting's, as on the home page.
+    expect(html).not.toContain("Just watch");
   });
 
   it("shows only 'getting back' while this tab returns to its own seat", () => {

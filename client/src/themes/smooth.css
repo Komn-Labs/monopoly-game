@@ -32,7 +32,7 @@
   transition: background-color var(--fade);
 }
 
-:is(.app, .results, .lobby-page, .loading-page, .room, .front, .home) {
+:is(.app, .results, .lobby-page, .loading-page, .room, .home) {
   animation: page-in 0.7s ease-out;
 }
 
@@ -57,7 +57,7 @@
     transition: none;
   }
 
-  :is(.app, .results, .lobby-page, .loading-page, .room, .front, .home) {
+  :is(.app, .results, .lobby-page, .loading-page, .room, .home) {
     animation: none;
   }
 }

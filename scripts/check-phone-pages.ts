@@ -9,7 +9,7 @@
 import { OFFERED_THEMES } from "../shared/src/themes.js";
 import { LOADING_TIPS } from "../client/src/loading/loadingTips.js";
 import { DOWN_AFTER_MS } from "../client/src/game/problems.js";
-import { agree, createRoom, Devtools, HOME_NAME, openHomePart, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
+import { agree, createRoom, Devtools, HOME_NAME, INVITE_NAME, INVITE_WATCH, openHomePart, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
 import { SAVED_GAME_KEY, SCENARIOS } from "./phoneScenarios.js";
 import { SIZES, SIZE_NAMES, auditSizes as auditThree, resize, settle, type Insets, type Size, type SizeName } from "./phoneTools.js";
 
@@ -167,14 +167,14 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
     }
     await resize(page, "phone");
   };
-  /** The home page (it scrolls in a frame of its own, when a message or the keyboard leaves too little room): everything on one screen, and nothing over anything else. */
+  /** The home page or the invite page (it scrolls in a frame of its own, when a message or the keyboard leaves too little room): everything on one screen, and nothing over anything else. */
   const oneScreen = async (page: Devtools, what: string) => {
     for (const [name, size] of ALL_SIZES) {
       await resize(page, size);
       await settle(page);
       const { over, on } = await page.evaluate<{ over: number; on: string[] }>(`(() => {
         const page = document.querySelector(".home__page");
-        const parts = [...document.querySelectorAll(".home__logo img, .home__name, .home button, .home a")].filter((el) => !el.closest(".home__rooms") && el.getClientRects().length > 0);
+        const parts = [...document.querySelectorAll(".home__logo img, .home__invited, .home__name, .home button, .home a")].filter((el) => !el.closest(".home__rooms") && el.getClientRects().length > 0);
         const on = [];
         for (const [i, a] of parts.entries()) for (const b of parts.slice(i + 1)) {
           const [p, q] = [a, b].map((el) => el.getBoundingClientRect());
@@ -229,7 +229,7 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
       await waitFor("the pictures to appear", () => page.evaluate<boolean>(`[...document.querySelectorAll(".home__scene img")].every((el) => el.naturalWidth > 0 && getComputedStyle(el).opacity === "1")`), 4000).catch(() => problem(`At ${size.width} × ${size.height} not every picture of the home page appears`));
     }
     // The keyboard is up: what is being typed stays in sight, with the button that comes next, and nothing over them.
-    const typing = async (box: string, next: string, what: string) => {
+    const typing = async (page: Devtools, box: string, next: string, what: string) => {
       await page.evaluate(`document.querySelector(${JSON.stringify(box)}).focus()`);
       for (const [size, name] of [[{ width: 360, height: 330 }, "upright"], [{ width: 390, height: 430 }, "upright, larger"], [{ width: 844, height: 200 }, "sideways"]] as const) {
         await resize(page, size);
@@ -238,7 +238,7 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
           const high = document.documentElement.clientHeight;
           const at = (part) => document.querySelector(part).getBoundingClientRect();
           const out = [${JSON.stringify(box)}, ${JSON.stringify(next)}].filter((part) => at(part).top < 0 || at(part).bottom > high);
-          const covered = [".home__local", ".home__how"].some((icon) => [".home__logo img", ".home__name"].some((part) => { const [a, b] = [at(icon), at(part)]; return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }));
+          const covered = [...document.querySelectorAll(".home__corner > *")].some((icon) => [".home__logo img", ".home__name"].some((part) => { const [a, b] = [icon.getBoundingClientRect(), at(part)]; return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }));
           return { out, covered };
         })()`);
         if (seen.out.length > 0) problem(`${what} with the keyboard up, ${name}: out of sight: ${seen.out.join(", ")}`);
@@ -246,9 +246,9 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
       }
       await resize(page, "phone");
     };
-    await typing(HOME_NAME, ".home__play", "The home page");
+    await typing(page, HOME_NAME, ".home__play", "The home page");
     await openHomePart(page, "code");
-    await typing(".home__code", ".home__code", "A room by its code");
+    await typing(page, ".home__code", ".home__code", "A room by its code");
     await page.evaluate(`document.querySelector(".home__back").click()`);
 
     const host = await open("A public room's host", "/");
@@ -283,9 +283,13 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
 
     // ---- A room that isn't there ----
     const lost = await open("Room not found", "/room/ZZZZZZ");
-    await waitFor("the invite page", () => there(lost, ".home__dialog--invite input"), 20_000);
-    await lost.evaluate(typeInto(".home__dialog--invite input", "Uma"));
-    await waitFor("Join the room", () => lost.evaluate<boolean>(press("button", "Join the room")));
+    await waitFor("the invite page", () => there(lost, `${INVITE_WATCH}:enabled`), 20_000);
+    await auditSizes(lost, "The invite page", "phone", problem);
+    await sees(lost, "The invite page", [[".home__invited", "ZZZZZZ"], [".home__join", "Join Room"], [".home__watch", "Just watch"], [".home__to-home", "Home page"], [".legal-links a", "Privacy"]]);
+    await oneScreen(lost, "The invite page");
+    await typing(lost, INVITE_NAME, ".home__join", "The invite page");
+    await lost.evaluate(typeInto(INVITE_NAME, "Uma"));
+    await waitFor("Join Room", () => lost.evaluate<boolean>(press("button", "Join Room")));
     await accept(lost);
     await waitFor("Room not found", () => there(lost, ".problem__ways button"), 10_000);
     await auditSizes(lost, "Room not found", "phone", problem);
@@ -302,9 +306,9 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
     const two = await lost.evaluate<string>(`location.pathname`);
     const arrive = async (what: string, name: string) => {
       const page = await open(what, two);
-      await waitFor("the invite page", () => there(page, ".home__dialog--invite input"), 20_000);
-      await page.evaluate(typeInto(".home__dialog--invite input", name));
-      await waitFor("Join the room", () => page.evaluate<boolean>(press("button", "Join the room")));
+      await waitFor("the invite page", () => there(page, INVITE_NAME), 20_000);
+      await page.evaluate(typeInto(INVITE_NAME, name));
+      await waitFor("Join Room", () => page.evaluate<boolean>(press("button", "Join Room")));
       return page;
     };
     const second = await arrive("The second player", "Ben");

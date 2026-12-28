@@ -43,7 +43,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { LINES } from "../shared/src/bots/chat.js";
 import { OFFERED_THEMES } from "../shared/src/themes.js";
-import { Devtools, HOME_NAME, agree, PLAY_STEP, buildGame, createRoom, findChrome, reachable, sleep, start, startGame, stop, stopAll, waitFor } from "./browserTools.js";
+import { Devtools, HOME_NAME, INVITE_NAME, INVITE_WATCH, agree, PLAY_STEP, buildGame, createRoom, findChrome, reachable, sleep, start, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { pretendVoice } from "./pretendVoice.js";
 
 const { values: options } = parseArgs({
@@ -276,11 +276,11 @@ async function main(): Promise<void> {
   // ---- Ben joins by the link ----
   let ben = await openTab("Ben");
   await ben.page.send("Page.navigate", { url: `${site}/room/${code}` });
-  await waitFor("the invitation", () => ben.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite input")`));
+  await waitFor("the invitation", () => ben.page.evaluate<boolean>(`!!document.querySelector("${INVITE_NAME}")`));
   // Two words: one of the bots may be called Ben, and a name in the room is refused.
-  await ben.page.evaluate(typeInto(".home__dialog--invite input", "Ben B"));
+  await ben.page.evaluate(typeInto(INVITE_NAME, "Ben B"));
   // The button can be pressed once the page has connected.
-  await waitFor("Ben's Join button", () => ben.page.evaluate<boolean>(pressButton("Join the room")));
+  await waitFor("Ben's Join button", () => ben.page.evaluate<boolean>(pressButton("Join Room")));
   await waitFor("Ben in the room", () => ben.page.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
   const benSees = await ben.page.evaluate<number>(`document.querySelectorAll(".stage__seat:not(.stage__seat--open) .bot-mark").length`);
   if (benSees !== BOTS) problem(`Ben sees ${benSees} bots in the waiting room, expected ${BOTS}`);
@@ -409,10 +409,10 @@ async function main(): Promise<void> {
   const watcher = await openTab("Watcher", true);
   await watcher.page.send("Page.navigate", { url: `${site}/room/${code}` });
   // (This browser has Ann's seat, whose tab just closed: the invitation to her own room offers it too, beside "watch it".)
-  await waitFor("the invitation for the watcher", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".home__dialog--invite .front__note .text-button:not(:disabled)")`));
+  await waitFor("the invitation for the watcher", () => watcher.page.evaluate<boolean>(`!!document.querySelector("${INVITE_WATCH}:enabled")`));
   // The page is there before the server has said that the seat is free.
   await waitFor("the offer of Ann's seat", async () => (await offerOf(watcher))?.includes("Ann") === true, 15_000).catch(() => problem("The invitation to Ann's room, opened in the browser her tab closed in, doesn't offer her seat"));
-  await watcher.page.evaluate(`document.querySelector(".home__dialog--invite .front__note .text-button").click()`);
+  await watcher.page.evaluate(`document.querySelector("${INVITE_WATCH}").click()`);
   await waitFor("the watcher to see the game", () => watcher.page.evaluate<boolean>(`!!document.querySelector(".players .player, .phone-player")`));
 
   // The new runner's bots chat too.

@@ -132,7 +132,7 @@ about the look, the design is right.
 - **Night look, 18 December 2026** (the owner asked for it; it replaces the design's
   colours and its home page). Home is one screen with no scrolling: one dialog with Play
   and the public rooms, over the toy city at night with chips and dice
-  (`screens/NightStreet.tsx`, `screens/night.css`); the invite page has the same street.
+  (replaced by 11.11 and 11.12, below).
   The waiting room is dark and leans a little towards the picked theme's colours. Model
   city is a dark plum theme with red main buttons, in place of warm orange; General keeps
   its look with softer greys. Colours fade from one theme to the next, pages fade in, and
@@ -142,7 +142,8 @@ about the look, the design is right.
   the night look): two heroes on the board under a full moon, the name in gold, a name box and one
   large Quick Play. Everything else opens in the same place, one part at a time
   (`screens/HomeScreen.tsx`, `HomeScene.tsx`, `home.css`). Deep blue, gold and red, whichever theme a
-  game has. Only this page changed: the invite page keeps the toy city at night.
+  game has. The **invite page** has the same look since 11.12: the same scene and plates
+  (`HomeFrame.tsx`), with the room's code, a name box, Join Room and Just watch.
 - From 8.7: the dice, cream toy blocks with a throw of their own (lower,
   slower and bouncier than General's).
 

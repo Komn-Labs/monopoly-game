@@ -128,7 +128,7 @@ a second phone page joins it by the invite link, they start and play.
 **Done (26 December 2026):** the waiting room and the invite page. Every button is 44 × 44 px
 or more; the waiting room scrolls (up and down only) on a phone too short for it, with Start
 fixed at the foot; "connection lost" no longer covers the top bar or runs into a neighbour; the
-invite page keeps the name box and Join the room on the screen with the keyboard up, also sideways;
+invite page keeps the name box and Join Room (its look is the first page's since 11.12) on the screen with the keyboard up, also sideways;
 the invite button opens the share sheet (`game/shareInvite.ts`) where there is one. The browser
 check's online part is `scripts/check-phone-online.ts`: two phones, the invite link, the keyboard,
 the share sheet, the tap sizes at the three sizes, a game played to the end of its time.

@@ -3,18 +3,15 @@
  * link (`/room/CODE`) without a seat there. It asks only for a nickname (the
  * one this browser used last is filled in), then joins. Once the host has
  * started, nobody can join, but anyone with the link can watch (SPEC.md Part
- * 2, C2), so Watch is offered too.
+ * 2, C2), so Just watch is offered too. It is the home page's own look, with each
+ * control where that page has one of its size (HomeFrame.tsx).
  */
 import { useState, type FormEvent } from "react";
-import { MAX_NAME_LENGTH } from "@game/shared";
 import type { OnlineLobby } from "../game/useOnlineGame.js";
 import { useNickname } from "../game/useNickname.js";
-import { HOME, goTo } from "../route.js";
-import { ConnectivityNote, ServerNote } from "./ErrorScreens.js";
-import { NightStreet } from "./NightStreet.js";
-import { LegalLinks } from "./LegalPage.js";
-import { ResumeOffer } from "./ResumeOffer.js";
-import { GAME_NAME } from "../name.js";
+import { HOME, followLink } from "../route.js";
+import { ServerNote } from "./ErrorScreens.js";
+import { HomeFrame, HomeNotes, Icon, NameBox } from "./HomeFrame.js";
 
 export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string }) {
   const [name, setName] = useNickname();
@@ -31,60 +28,43 @@ export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string
   };
   const disabled = sending || !lobby.connected || lobby.comingBack;
 
+  /** Only for a moment: the button keeps its colour, as Quick Play does. */
+  const soon = sending || lobby.server === "connecting";
+
   return (
-    <main className="front front--night">
-      <NightStreet />
-      <header className="home__title">
-        <p className="brand">{GAME_NAME}</p>
-        <h1>Come and play</h1>
-        <p>
-          You're invited to room <strong className="room-code">{code}</strong>.
-        </p>
-      </header>
-
-      <div className="home__dialog home__dialog--invite">
-        <form className="home__start" onSubmit={(event) => void send(() => lobby.join(code, name))(event)}>
-          <ConnectivityNote server={lobby.server} />
-          <ResumeOffer lobby={lobby} code={code} />
-          {lobby.comingBack ? (
-            <p>Getting back to your game…</p>
-          ) : (
-            <>
-              <label className="field">
-                Your name
-                <input value={name} maxLength={MAX_NAME_LENGTH} autoComplete="off" autoFocus onChange={(e) => setName(e.target.value)} />
-              </label>
-              <button type="submit" className="big-button" disabled={disabled || name.trim() === ""}>
-                Join the room
-              </button>
-              <p className="front__note">
-                Has the game started already? You can still{" "}
-                <button type="button" className="text-button" disabled={disabled} onClick={() => void send(() => lobby.watch(code))()}>
-                  watch it
-                </button>
-              </p>
-            </>
+    <HomeFrame
+      corner={
+        <a className="home__to-home" href={HOME} onClick={(event) => followLink(event, HOME)}>
+          <Icon name="house" />
+          <span>Home page</span>
+        </a>
+      }
+    >
+      <HomeNotes lobby={lobby} code={code} />
+      <p className="home__invited">
+        You're invited to room <strong className="room-code">{code}</strong>
+      </p>
+      {!lobby.comingBack && (
+        <form className="home__part" aria-label="Join the room" onSubmit={(event) => void send(() => lobby.join(code, name))(event)}>
+          <NameBox name={name} onName={setName} autoFocus />
+          <button type="submit" className={`plate home__red home__join ${soon ? "home__red--soon" : ""}`} disabled={disabled || name.trim() === ""}>
+            Join Room
+          </button>
+          {/* While the server wakes up, what it says stands here, as on the home page. */}
+          {lobby.server !== "waking" && (
+            <button type="button" className="plate home__quiet home__watch" disabled={disabled} aria-describedby="just-watch" onClick={() => void send(() => lobby.watch(code))()}>
+              <Icon name="eye" />
+              Just watch
+            </button>
           )}
-          <ServerNote server={lobby.server} />
-          {lobby.error && (
-            <p className="error" role="alert">
-              {lobby.error}
-            </p>
-          )}
-          <LegalLinks />
+          <span id="just-watch" className="home__unseen">
+            Works after the game has started too.
+          </span>
         </form>
+      )}
+      <div className="home__server">
+        <ServerNote server={lobby.server} />
       </div>
-
-      <a
-        className="front__corner"
-        href={HOME}
-        onClick={(event) => {
-          event.preventDefault();
-          goTo(HOME);
-        }}
-      >
-        Go to the home page
-      </a>
-    </main>
+    </HomeFrame>
   );
 }

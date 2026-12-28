@@ -97,10 +97,6 @@
   text-underline-offset: 3px;
 }
 
-.home__start .legal-links {
-  margin: 12px 0 -10px;
-}
-
 @media (pointer: coarse) {
   .legal-links a {
     min-height: 44px;
