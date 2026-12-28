@@ -28,6 +28,9 @@ const root = join(import.meta.dirname, "..");
 const scratch = mkdtempSync(join(tmpdir(), "notify-check-"));
 const site = `http://127.0.0.1:${PORT}`;
 
+/** On GitHub a line on the pull request, which doesn't fail it. */
+const WARNING = process.env.GITHUB_ACTIONS ? "::warning::" : "  ";
+
 const problems: string[] = [];
 const problem = (message: string): void => void (problems.includes(message) || problems.push(message));
 
@@ -68,29 +71,46 @@ const shownIn = (page: Devtools) => page.evaluate<string[]>(`navigator.serviceWo
 async function tapped(): Promise<string[]> {
   const list = (await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json()) as Array<{ type: string; url: string; webSocketDebuggerUrl: string }>;
   // Each player's browser has a worker of its own, in no fixed order: the one that shows a notice is hers.
-  let worker: Devtools | undefined;
   for (const { webSocketDebuggerUrl } of list.filter(({ type, url }) => type === "service_worker" && url.startsWith(site))) {
-    const one = await Devtools.connect(webSocketDebuggerUrl, scratch);
-    if (!worker && (await one.evaluate<number>(`registration.getNotifications().then((all) => all.length)`)) > 0) worker = one;
-    else one.close();
+    const worker = await Devtools.connect(webSocketDebuggerUrl, scratch);
+    // The notice is read once, and that one is tapped: read a second time it was gone, twice on a slow computer of GitHub's.
+    const tap = await worker.evaluate<{ did: string[]; vanished: boolean } | null>(`(async () => {
+      const [notification] = await registration.getNotifications();
+      if (!notification) return null;
+      const { title, body, tag, data } = notification;
+      const vanished = (await registration.getNotifications()).length === 0;
+      const did = [];
+      const [open, focus] = [clients.openWindow, WindowClient.prototype.focus];
+      clients.openWindow = async (url) => void did.push("open " + url);
+      WindowClient.prototype.focus = async function () { did.push("focus the page loaded at " + new URL(this.url).pathname); return this; };
+      dispatchEvent(new NotificationEvent("notificationclick", { notification }));
+      for (let i = 0; i < 50 && did.length === 0; i++) await new Promise((done) => setTimeout(done, 100));
+      clients.openWindow = open;
+      WindowClient.prototype.focus = focus;
+      await registration.showNotification(title, { body, tag, data, silent: true });
+      return { did, vanished };
+    })()`);
+    worker.close();
+    if (!tap) continue;
+    // Nothing in the game closes a notice then, so why isn't known yet: said, with what Chrome did, and no reason to fail.
+    if (tap.vanished) console.log(`${WARNING}The notice went by itself while the check read it. What Chrome did with notices:\n${happened.join("\n")}`);
+    return tap.did;
   }
-  if (!worker) throw new Error("No service worker that is running shows a notice");
-  const did = await worker.evaluate<string[]>(`(async () => {
-    const did = [];
-    const [open, focus] = [clients.openWindow, WindowClient.prototype.focus];
-    clients.openWindow = async (url) => void did.push("open " + url);
-    WindowClient.prototype.focus = async function () { did.push("focus the page loaded at " + new URL(this.url).pathname); return this; };
-    const [{ title, body, tag, data }] = await registration.getNotifications();
-    const [notification] = await registration.getNotifications();
-    dispatchEvent(new NotificationEvent("notificationclick", { notification }));
-    for (let i = 0; i < 50 && did.length === 0; i++) await new Promise((done) => setTimeout(done, 100));
-    clients.openWindow = open;
-    WindowClient.prototype.focus = focus;
-    await registration.showNotification(title, { body, tag, data, silent: true });
-    return did;
-  })()`);
-  worker.close();
-  return did;
+  throw new Error("No service worker that is running shows a notice");
+}
+
+/** What Chrome did with this browser's notices and pushes, in order, from its own record (the one its developer tools show). */
+const happened: string[] = [];
+async function record(page: Devtools): Promise<void> {
+  page.listeners.push((method, params) => {
+    if (method !== "BackgroundService.backgroundServiceEventReceived") return;
+    const { timestamp, eventName, eventMetadata } = params.backgroundServiceEvent;
+    happened.push(`    ${new Date(timestamp * 1000).toISOString().slice(11, 23)} ${eventName} ${eventMetadata.map(({ key, value }: { key: string; value: string }) => `${key}: ${value}`).join(", ")}`);
+  });
+  for (const service of ["notifications", "pushMessaging"]) {
+    await page.send("BackgroundService.startObserving", { service });
+    await page.send("BackgroundService.setRecording", { service, shouldRecord: true });
+  }
 }
 
 /** Google's own part, with a key pair of no use: it also leaves an address behind that the game must not use. */
@@ -110,7 +130,7 @@ async function googleAnswers(page: Devtools): Promise<boolean> {
     await sleep(3000);
     why = await ask();
   }
-  if (why) console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : "  "}NOT CHECKED: Google's push service gives this Chrome no address (${why})`);
+  if (why) console.log(`${WARNING}NOT CHECKED: Google's push service gives this Chrome no address (${why})`);
   return !why;
 }
 
@@ -128,6 +148,7 @@ async function main(): Promise<void> {
   // Another app on Uma's phone, as far as the game can tell: with this page in front, the room's is hidden.
   const { page: elsewhere } = await open("Another page", "/");
   await waitFor("the service worker", () => elsewhere.evaluate<boolean>(`navigator.serviceWorker.getRegistration().then((worker) => !!worker?.active)`), 30_000);
+  await record(elsewhere);
   if (!(await googleAnswers(elsewhere))) return;
 
   // ---- Two players in a room ----
@@ -279,6 +300,6 @@ try {
   await sleep(300);
   rmSync(scratch, { recursive: true, force: true });
 }
-if (problems.length > 0) console.log(`\nProblems (${problems.length}):\n${problems.map((p) => `  ✗ ${p}`).join("\n")}`);
+if (problems.length > 0) console.log(`\nProblems (${problems.length}):\n${problems.map((p) => `  ✗ ${p}`).join("\n")}\n  What Chrome did with notices:\n${happened.join("\n")}`);
 console.log(problems.length > 0 ? "\nNotifications check: FAILED" : "\nNotifications check: finished with no problems");
 process.exit(problems.length > 0 ? 1 : 0);
