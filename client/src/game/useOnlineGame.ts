@@ -51,8 +51,8 @@ import { IN_APP } from "../nativeApp/inApp.js";
 import { notifications } from "../app/useApp.js";
 import { seatStorage } from "../nativeApp/seatStorage.js";
 import { busyNow, clearSession, loadSession, missedMoves, replay, restoreAfter, saveSession, sendCopy, type Session, type SessionStorage } from "./onlineSession.js";
-import { awaySummary, type AwaySummary, type MissedMove } from "./awaySummary.js";
-import { SeatLocks, browserLocks, forgetSeat, keepForLater, keptSeats } from "./seatKeeper.js";
+import { awaySummary, missedLines, type MissedMove } from "./awaySummary.js";
+import { SeatLocks, browserLocks, forgetSeat, keepForLater, keptAt, keptSeats } from "./seatKeeper.js";
 import { playSound } from "./sound.js";
 import { callOf } from "./sounds.js";
 import type { ChatSafety, ChatView, Connections, GamePlaying } from "./gamePlaying.js";
@@ -234,29 +234,32 @@ export function useOnlineGame(): OnlineGame {
   const awaySince = useRef<number | null>(null);
   /** The game this tab had kept when it went to get its seat back: what the rejoin's game is compared with. */
   const awayBefore = useRef<GameSoFar | null>(null);
-  const clockRef = useRef<Connections["clock"]>(null);
-  clockRef.current = clock;
-  const [away, setAway] = useState<AwaySummary | null>(null);
   /**
-   * The player is looking again: if they were away long enough to have missed something, say what.
-   * Not for a moment's glance away (the screen already went to the game as it is).
+   * The page is shown again, but the server hasn't answered yet: what comes now happened while the player was away. (With a
+   * dead connection the page finds that out a few seconds later, and gets the rest when it is back in its seat.)
    */
-  const showAway = useCallback((settled = false) => {
+  const catchingUp = useRef(false);
+  /** What the player missed, told until they close it; null: nothing. How things are now is read from the game as it goes on. */
+  const [missed, setMissed] = useState<string[] | null>(null);
+  /**
+   * The player is looking again and the page has all that happened (the server answered, or the seat is back):
+   * if they were away long enough to have missed something, say what. Not for a moment's glance away (the screen
+   * already went to the game as it is), and not once the game is over: the results say it.
+   */
+  const showAway = useCallback(() => {
+    if (document.hidden) return;
+    catchingUp.current = false;
     const since = awaySince.current;
-    const truth = truthRef.current;
-    const me = meRef.current;
-    if (document.hidden || since === null || !truth || me === null) return;
     const moves = awayMoves.current;
-    // Nothing missed yet, and the server hasn't said it is there: the moves may still be on their way (a dead
-    // connection is found out a few seconds after the page is shown). Wait for `settled`: it answered, or the seat is back.
-    if (moves.length === 0 && !settled) return;
     awaySince.current = null;
     awayMoves.current = [];
-    if (Date.now() - since < AWAY_MIN_MS) return;
-    const clock = clockRef.current;
-    const summary = awaySummary(moves, truth.state, me, clock && clock.playerId === me ? clock.removeAt - Date.now() : null);
-    // Something happened, or the game waits for the player (with the time they have), or it is over.
-    if (summary.lines.length > 0 || summary.offers.length > 0 || summary.turn.mine || truth.state.status === "finished") setAway(summary);
+    const truth = truthRef.current;
+    const me = meRef.current;
+    if (since === null || !truth || me === null || Date.now() - since < AWAY_MIN_MS || truth.state.status === "finished") return;
+    const lines = missedLines(moves, me);
+    const { offers, turn } = awaySummary(lines, truth.state, me);
+    // Something happened, or the game waits for the player.
+    if (lines.length > 0 || offers.length > 0 || turn.mine) setMissed(lines);
   }, []);
 
   // The server calls only a player who isn't looking (13.9). What called them is done with once they are back.
@@ -276,21 +279,20 @@ export function useOnlineGame(): OnlineGame {
     if (inGame) countedTeller.inGame();
   }, [inGame, gameNumber, seatings]);
 
-  // The page is shown again: say what happened. (The connection is woken by socket.ts.)
+  // The page is shown again: say what happened, once the server has answered. (The connection is woken by socket.ts.)
   useEffect(() => {
     const shown = () => {
       // Going away: the time counts from now, unless moves are already waiting (those came in while away before).
       if (document.visibilityState === "hidden") {
         if (awayMoves.current.length === 0) awaySince.current = Date.now();
-      } else showAway();
+      } else if (awaySince.current !== null) catchingUp.current = true;
     };
     document.addEventListener("visibilitychange", shown);
     // The server answered the question asked when the page came back: what it had for us has been taken in.
-    const answered = () => showAway(true);
-    socket.on("awake", answered);
+    socket.on("awake", showAway);
     return () => {
       document.removeEventListener("visibilitychange", shown);
-      socket.off("awake", answered);
+      socket.off("awake", showAway);
     };
   }, [showAway]);
   /** Coming back is in progress: moves that arrive meanwhile wait here, to be applied after the replay. */
@@ -339,7 +341,8 @@ export function useOnlineGame(): OnlineGame {
       awayMoves.current = [];
       awaySince.current = null;
       awayBefore.current = null;
-      setAway(null);
+      catchingUp.current = false;
+      setMissed(null);
       botMemories.current = new Map();
       typing.current.forEach(clearTimeout);
       typing.current.clear();
@@ -383,8 +386,8 @@ export function useOnlineGame(): OnlineGame {
           if (!botMemories.current.has(seat.id)) botMemories.current.set(seat.id, newBotMemory());
           rememberEvents(botMemories.current.get(seat.id)!, seat.id, received.events, current.state.turn.number);
         }
-        if (document.hidden) {
-          // Nobody is looking: no animation to wait for, and no sound but the one that calls them back. The screen goes to the game as it is now.
+        if (document.hidden || catchingUp.current) {
+          // Nobody is looking, or was as it happened: no animation to wait for, and no sound but the one that calls them back. The screen goes to the game as it is now.
           // (A watcher is told nothing: there is no one to tell.)
           if (meRef.current !== null) {
             awaySince.current ??= Date.now();
@@ -392,7 +395,7 @@ export function useOnlineGame(): OnlineGame {
           }
           catchUp([{ events: received.events, after: received.truth.state }]);
           const call = callOf(received.events, meRef.current);
-          if (call) playSound(call);
+          if (call && document.hidden) playSound(call);
         } else enqueue(current.state, received.events, received.truth.state);
         const bots = botsHere();
         if (bots.length > 0) botSay(chatter.current.reactTo(received.events, received.truth.state, bots, Date.now()));
@@ -406,11 +409,16 @@ export function useOnlineGame(): OnlineGame {
   const seatAt = useCallback(
     (seated: Joined & { game?: Rejoined["game"] }) => {
       const game = seated.game ?? null;
+      // Read by what happens before the page is drawn again: the moves that came meanwhile, and what was missed.
+      meRef.current = seated.seatId;
+      // A page loaded again (or a seat taken again) was away since its seat was last kept, not since now.
+      const later = kept();
+      const lastHere = truthRef.current === null && later ? keptAt(later, seated.room.code, seated.seatId) : null;
       // What this browser missed since it last had the game: kept for "While you were away".
       const missed = missedMoves(awayBefore.current, game, seated.seatId);
       awayBefore.current = null;
       if (missed.length > 0) {
-        awaySince.current ??= Date.now();
+        awaySince.current ??= lastHere ?? Date.now();
         awayMoves.current.push(...missed);
       }
       sessionRef.current = { room: seated.room, seatId: seated.seatId, token: seated.token, game };
@@ -484,7 +492,7 @@ export function useOnlineGame(): OnlineGame {
       awayBefore.current = saved.game;
       seatAt(reply);
       for (const move of pendingRef.current ?? []) takeMove(move);
-      showAway(true);
+      showAway();
     } catch (problem) {
       // The connection went before the answer came: the seat is still ours, and the next connection asks again.
       if (attempt.signal.aborted || !socket.connected) return;
@@ -494,12 +502,48 @@ export function useOnlineGame(): OnlineGame {
       // Another try may have begun since this one was stopped.
       if (backing.current === attempt) stopComingBack();
     }
-  }, [leaveRoom, seatAt, stopComingBack, takeMove]);
+  }, [leaveRoom, seatAt, showAway, stopComingBack, takeMove]);
+
+  /** Shows a room's game to who only looks (or shows it again): what it says is where the game is now. */
+  const watchAt = useCallback(
+    ({ room: watched, game }: Watching) => {
+      setRoom(watched);
+      if (!game) return;
+      const hadGame = truthRef.current !== null;
+      const replayed = replay(game, null);
+      truthRef.current = replayed.truth;
+      setTruth(replayed.truth);
+      setOutOfStep(false);
+      if (!hadGame) setGameNumber((n) => n + 1);
+      reset(replayed.truth.state, replayed.log);
+    },
+    [reset],
+  );
+
+  /** The connection is back, and the server has forgotten who only watched: ask to watch again. */
+  const watchAgain = useCallback(async () => {
+    const code = roomRef.current?.code;
+    if (code === undefined) return;
+    // Moves that come before the answer wait for the game they follow.
+    const waiting: Move[] = (pendingRef.current = []);
+    try {
+      const reply: Reply<Watching> = await socket.emitWithAck("room:watch", { code });
+      if (pendingRef.current !== waiting) return; // stopped watching, or lost the connection again
+      if (reply.ok) watchAt(reply);
+      else return leaveRoom(reply.error.code === "not-found" ? "The room you were watching is gone" : reply.error.message);
+      for (const move of waiting) takeMove(move);
+    } catch {
+      return; // the connection went again: the next one asks
+    } finally {
+      if (pendingRef.current === waiting) pendingRef.current = null;
+    }
+  }, [leaveRoom, takeMove, watchAt]);
 
   useEffect(() => {
     const onConnect = () => {
       setConnected(true);
-      void comeBack();
+      if (watchingRef.current) void watchAgain();
+      else void comeBack();
     };
     // The seat is kept for this player: `comeBack` takes it again when the connection returns.
     const onDisconnect = () => {
@@ -507,8 +551,6 @@ export function useOnlineGame(): OnlineGame {
       stopComingBack();
       setConnected(false);
       liveCall.disconnected();
-      // A watcher has no seat to come back to, and the server forgets watchers.
-      if (watchingRef.current) leaveRoom("The connection to the server was lost, so you stopped watching");
     };
     const onConnectError = (problem: Error) => {
       // Other failures say nothing on their own: a sleeping server fails every try until it is awake.
@@ -536,6 +578,7 @@ export function useOnlineGame(): OnlineGame {
     const onStarted = (start: GameStart) => {
       const state = startOnlineGame(start);
       truthRef.current = { state, seq: 0 };
+      setMissed(null);
       keep((session) => ({ ...session, game: { start, moves: [] } }));
       setTruth(truthRef.current);
       setLooking({});
@@ -594,7 +637,7 @@ export function useOnlineGame(): OnlineGame {
       socket.off("game:started", onStarted);
       socket.off("game:move", onMove);
     };
-  }, [comeBack, keep, leaveRoom, reset, stopComingBack, takeMove]);
+  }, [comeBack, keep, leaveRoom, reset, stopComingBack, takeMove, watchAgain]);
 
   /** The seats this browser could go back to: kept, not open in a tab, and not the one this tab is in. */
   const findResumable = useCallback(async () => {
@@ -708,22 +751,15 @@ export function useOnlineGame(): OnlineGame {
         refused(reply, code);
         return;
       }
-      const { room: watched, game } = reply;
       sessionRef.current = null;
-      setRoom(watched);
       setMe(null);
       setWatching(true);
       watchingRef.current = true;
       setError(null);
       setProblem(null);
-      if (!game) return;
-      const replayed = replay(game, null);
-      truthRef.current = replayed.truth;
-      setTruth(replayed.truth);
-      setGameNumber((n) => n + 1);
-      reset(replayed.truth.state, replayed.log);
+      watchAt(reply);
     },
-    [refused, reset],
+    [refused, watchAt],
   );
 
   const create = useCallback(
@@ -933,7 +969,7 @@ export function useOnlineGame(): OnlineGame {
     // Online the server closes auctions when their countdown ends: no browser does.
     connections: { away: room.away, clock, extend: () => void extend(), kick: kickView },
     chat: chat!,
-    away,
-    dismissAway: () => setAway(null),
+    away: missed && me && state.status === "playing" ? awaySummary(missed, state, me, clock?.playerId === me ? clock.removeAt : null) : null,
+    dismissAway: () => setMissed(null),
   };
 }

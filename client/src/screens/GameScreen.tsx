@@ -269,7 +269,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         touch={touch}
       />
 
-      {game.connections && <ConnectionBanner outOfStep={game.outOfStep} />}
+      {game.connections && <ConnectionBanner outOfStep={game.outOfStep} watching={game.watching} />}
       {error && (
         <p className="error" role="alert">
           {error}

@@ -138,7 +138,7 @@ export function WaitingScreen({ waiting, phone: phoneGiven, narrow: narrowGiven 
           {!phone && leaveText}
         </button>
       </header>
-      <ConnectionBanner />
+      <ConnectionBanner watching={watching} />
 
       <section className="room__middle" aria-label="The board and the players">
         <img className="room__board" src={look.room.board} alt={`The board you will play on: ${theme.name}`} draggable={false} />

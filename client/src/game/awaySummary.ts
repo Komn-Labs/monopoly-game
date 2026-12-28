@@ -15,11 +15,13 @@ export interface MissedMove {
 
 export interface AwaySummary {
   /** What happened, oldest first. */
-  lines: string[];
+  lines: readonly string[];
+  /** Who owes the player money now, and whom the player owes. */
+  debts: string[];
   /** Offers to the player that wait for their answer now. */
   offers: string[];
-  /** Whose turn it is: "your turn", or the player's name. */
-  turn: { mine: boolean; text: string; secondsLeft: number | null };
+  /** Whose turn it is: "your turn", or the player's name; `until`: when the turn clock ends the player's time (`Date.now()` time). */
+  turn: { mine: boolean; text: string; until: number | null };
 }
 
 /** The most lines one kind of thing gets before "and N more". */
@@ -39,19 +41,18 @@ const whyIn = (game: Themed): Partial<Record<PaymentReason, { paid: string; got:
   holidayPot: { paid: `to ${potName(game)}`, got: `from ${potName(game)}` },
 });
 
-/**
- * What a player missed. `moves` are the ones they didn't see, `now` the game as it is, `me` their seat,
- * `msLeft` the time the turn clock gives them if the game waits for them (null: none or not theirs).
- */
-export function awaySummary(moves: readonly MissedMove[], now: GameState, me: PlayerId, msLeft: number | null = null): AwaySummary {
+/** What happened in the moves a player (`me`) didn't see, in the words of their game's theme. */
+export function missedLines(moves: readonly MissedMove[], me: PlayerId): string[] {
+  const game = moves.at(-1)?.after;
+  if (!game) return [];
   const nameOf = (id: Account, after: GameState): string => {
     if (id === me) return "You";
     if (id === "bank") return "the bank";
-    if (id === "pot") return potName(now);
+    if (id === "pot") return potName(game);
     return after.players.find((p) => p.id === id)?.name ?? "Someone";
   };
-  const { house, hotel, jail } = wordsOf(now);
-  const reasons = whyIn(now);
+  const { house, hotel, jail } = wordsOf(game);
+  const reasons = whyIn(game);
   const lines: string[] = [];
   const things: string[] = [];
   const paid = new Map<string, number>();
@@ -62,13 +63,13 @@ export function awaySummary(moves: readonly MissedMove[], now: GameState, me: Pl
     for (const event of events) {
       switch (event.type) {
         case "bought":
-          things.push(`${nameOf(event.playerId, after)} bought ${tileName(now, event.tileIndex)} for ${formatMoney(event.price)}`);
+          things.push(`${nameOf(event.playerId, after)} bought ${tileName(game, event.tileIndex)} for ${formatMoney(event.price)}`);
           break;
         case "auctionWon":
-          things.push(`${nameOf(event.playerId, after)} won the auction for ${tileName(now, event.tileIndex)} at ${formatMoney(event.price)}`);
+          things.push(`${nameOf(event.playerId, after)} won the auction for ${tileName(game, event.tileIndex)} at ${formatMoney(event.price)}`);
           break;
         case "built":
-          things.push(`${nameOf(event.playerId, after)} built ${event.buildings === 5 ? hotel.a : house.a} on ${tileName(now, event.tileIndex)}`);
+          things.push(`${nameOf(event.playerId, after)} built ${event.buildings === 5 ? hotel.a : house.a} on ${tileName(game, event.tileIndex)}`);
           break;
         case "wentToJail":
           things.push(`${nameOf(event.playerId, after)} went to ${jail.place}`);
@@ -84,9 +85,6 @@ export function awaySummary(moves: readonly MissedMove[], now: GameState, me: Pl
           break;
         case "tradeDeclined":
           if (event.from === me) things.push(`${nameOf(event.to, after)} turned your offer down`);
-          break;
-        case "debtOwed":
-          if (event.to === me && event.from !== me) things.push(`${nameOf(event.from, after)} couldn’t pay you ${formatMoney(event.amount)} in full and owes you the rest`);
           break;
         case "payment": {
           // Buying, building and loans are not "money paid"; an auction's price and a trade's cash are told by the line
@@ -107,7 +105,21 @@ export function awaySummary(moves: readonly MissedMove[], now: GameState, me: Pl
   lines.push(...shown(things));
   const money = (map: Map<string, number>, verb: string) => [...map].map(([why, amount]) => `You ${verb} ${formatMoney(amount)} ${why}`);
   lines.push(...shown(money(got, "received")), ...shown(money(paid, "paid")));
+  return lines;
+}
 
+/**
+ * What the sheet says: what was missed (`lines`), and how things are now. The game goes on while it is read, so this is asked
+ * again with every change. `removeAt` is when the turn clock ends, if it is the player it waits for.
+ */
+export function awaySummary(lines: readonly string[], now: GameState, me: PlayerId, removeAt: number | null = null): AwaySummary {
+  const name = (id: Account): string => (id === "bank" ? "the bank" : id === "pot" ? potName(now) : (now.players.find((p) => p.id === id)?.name ?? "Someone"));
+  const owed = new Map<string, number>();
+  for (const { from, to, amount } of now.debts) {
+    const who = to === me ? `${name(from)} owes you` : from === me ? `You owe ${name(to)}` : null;
+    if (who) owed.set(who, (owed.get(who) ?? 0) + amount);
+  }
+  const debts = [...owed].map(([who, amount]) => `${who} ${formatMoney(amount)}`);
   const offers = now.offers
     .filter((offer) => offer.to === me)
     .map((offer) => `${now.players.find((p) => p.id === offer.from)?.name ?? "Someone"} offered you a trade`);
@@ -115,5 +127,5 @@ export function awaySummary(moves: readonly MissedMove[], now: GameState, me: Pl
   const current = now.players[now.currentPlayerIndex];
   const mine = current?.id === me && now.status === "playing";
   const text = now.status === "finished" ? "The game is over" : mine ? "It is your turn" : `It is ${current?.name ?? "someone"}’s turn`;
-  return { lines, offers, turn: { mine, text, secondsLeft: mine && msLeft !== null ? Math.max(0, Math.ceil(msLeft / 1000)) : null } };
+  return { lines, debts, offers, turn: { mine, text, until: mine ? removeAt : null } };
 }

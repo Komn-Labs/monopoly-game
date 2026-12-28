@@ -157,19 +157,22 @@ export function ServerDownScreen({ onRetry }: { onRetry: () => void }) {
  * kept, and the page reconnects by itself. Also when the game is out of step
  * with the server, which a reload puts right.
  */
-export function ConnectionBanner({ outOfStep = false }: { outOfStep?: boolean }) {
+export function ConnectionBanner({ outOfStep = false, watching = false }: { outOfStep?: boolean; watching?: boolean }) {
   const connected = useServerConnected();
-  return <ConnectionBannerView connected={connected} outOfStep={outOfStep} onRetry={() => retryNow()} onReload={() => window.location.reload()} />;
+  return <ConnectionBannerView connected={connected} outOfStep={outOfStep} watching={watching} onRetry={() => retryNow()} onReload={() => window.location.reload()} />;
 }
 
 export function ConnectionBannerView({
   connected,
   outOfStep,
+  watching = false,
   onRetry,
   onReload,
 }: {
   connected: boolean;
   outOfStep: boolean;
+  /** Only looking: there is no seat to keep. */
+  watching?: boolean;
   onRetry: () => void;
   onReload: () => void;
 }) {
@@ -186,7 +189,7 @@ export function ConnectionBannerView({
   if (connected) return null;
   return (
     <div className="banner" role="alert">
-      Connection to the server lost. Your seat is kept; reconnecting…
+      Connection to the server lost. {watching ? "Reconnecting to go on watching…" : "Your seat is kept; reconnecting…"}
       <button type="button" className="secondary-button" onClick={onRetry}>
         Try now
       </button>

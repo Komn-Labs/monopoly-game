@@ -756,11 +756,15 @@ A phone that goes to another app may keep its connection, lose it silently, or h
 memory. When the page is shown again (`visibilitychange`, `pageshow`, `online`: `client/src/socket.ts`),
 `Connection.wake()` tries at once if there is no connection, and otherwise asks the server a question and
 gives the connection up, to make a new one, if there is no answer in 3 seconds (before, a dead connection
-was noticed after up to 45). Moves that arrive while the page is hidden are taken in at once
-(`usePlayback.catchUp`: no animation, no sound); moves missed while off the server are found by comparing the
-rejoined game with the one the tab had kept (`missedMoves`, `onlineSession.ts`). Both go to `awaySummary`
-(`game/awaySummary.ts`), which words them for the "While you were away" sheet (`panels/AwaySheet.tsx`). The
-server's leave rules are unchanged. A local game is also saved when the page is hidden, if this tab has
+was noticed after up to 45). Only the answer to that question counts: a dead connection may still hand over
+what came before the phone slept. Moves that arrive while the page is hidden, or before that answer, are taken
+in at once (`usePlayback.catchUp`: no animation, no sound); moves missed while off the server are found by
+comparing the rejoined game with the one the tab had kept (`missedMoves`, `onlineSession.ts`). Once the server
+has answered, or the page is back in its seat, `missedLines` (`game/awaySummary.ts`) words them for the "While
+you were away" sheet (`panels/AwaySheet.tsx`); whose turn it is, the time left, offers and debts on it are read
+from the game as it goes on. A page loaded again counts the time from when its seat was last kept (`keptAt`,
+`seatKeeper.ts`). Nothing is said of a game that is over: the results say it. A **watcher** has no seat: the
+page asks to watch again when the connection is back. The server's leave rules are unchanged. A local game is also saved when the page is hidden, if this tab has
 unsaved changes (never a game it only loaded: another tab may have played on).
 
 ### Live chat

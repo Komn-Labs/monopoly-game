@@ -17,7 +17,7 @@ import { TradeDialog } from "../dialogs/TradeDialog.js";
 import { GameScreen } from "../screens/GameScreen.js";
 import { ResultsScreen } from "../screens/ResultsScreen.js";
 import { nextStep } from "./actionLabels.js";
-import { awaySummary } from "./awaySummary.js";
+import { awaySummary, missedLines } from "./awaySummary.js";
 import type { GamePlaying } from "./gamePlaying.js";
 import { addToLog, logEntry, type LogEntry } from "./log.js";
 
@@ -75,7 +75,7 @@ describe("the screen of a game in a theme with other words", () => {
             if (entry) log = addToLog(log, entry);
           }
           said.add(nextStep(after)).add(nextStep(after, "phone"));
-          for (const { id } of after.players) for (const line of awaySummary([{ events, after }], after, id).lines) said.add(line);
+          for (const { id } of after.players) for (const line of awaySummary(missedLines([{ events, after }], id), after, id).lines) said.add(line);
           // Drawing everything takes a while: a position now and then, and the last.
           const special = events.some((event) => event.type === "drewCard" || event.type === "wentToJail" || event.type === "wentOnHoliday");
           if (step++ % 60 === 0 || (special && step % 5 === 0) || after.status === "finished") {
