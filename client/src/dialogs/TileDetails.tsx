@@ -35,14 +35,6 @@ export function TileDetails({ tileIndex, view, onClose, actingPlayerId, busy = f
     opener?.focus?.();
   };
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
-
   useBackToClose(close);
   const look = useLook();
   // On a phone the icons wear their names, so the card is taller at the foot.

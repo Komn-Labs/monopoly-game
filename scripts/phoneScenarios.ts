@@ -21,11 +21,18 @@ function three(): GameState {
 }
 
 export const SCENARIOS = {
-  /** Ann on Royal Heights, to buy or auction. */
+  /** Ann, who has a street, on Royal Heights, to buy or auction. */
   buy: () => {
     const state = three();
+    giveSet(state, "p1", [16, 18, 19]);
     state.players[0]!.position = 39;
     return wrap(atStage(state, { type: "awaitingBuyDecision", tileIndex: 39 }));
+  },
+  /** Ann, who has a street, has nothing left to do in her turn: it passes by itself unless she looks around. */
+  over: () => {
+    const state = three();
+    giveSet(state, "p1", [16, 18, 19]);
+    return wrap(atStage(state, { type: "awaitingEndTurn" }));
   },
   /** The same tile, declined: up for auction. */
   auction: () => {
@@ -109,6 +116,14 @@ export const SCENARIOS = {
       player.name = ["Ann", "WWWWWWWWWWWWWWWWWW", "Maximilian Long Nm", "Dev", "Eve", "Fay"][i]!;
       player.color = PLAYER_COLORS[i]!.value;
     });
+    return wrap(state);
+  },
+  /** The same game, won by a computer player with a name of two words. */
+  botWon: () => {
+    const { state } = playGame(fullGamePlans("phone", 4)[1]!);
+    const winner = state.players.find((player) => !player.bankrupt)!;
+    state.players.forEach((player, i) => (player.name = ["Ann", "Ben", "Cleo", "Dev", "Eve", "Fay"][i]!));
+    Object.assign(winner, { name: "Maximilian Long Nm", bot: true });
     return wrap(state);
   },
   /** Six players: more than fit across a phone. */

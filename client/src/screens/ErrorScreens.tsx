@@ -3,7 +3,7 @@
  * Each says what went wrong and offers a way on (home, watch, try again,
  * reload). The words come from `game/problems.ts`.
  */
-import { Component, useCallback, useState, type ErrorInfo, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from "react";
 import type { RemovalReason } from "@game/shared";
 import { BACK_ONLINE, OFFLINE, REMOVED_BECAUSE, SERVER_DOWN, WAKING, describeProblem, type Problem, type ServerWait } from "../game/problems.js";
 import { HOME, LOCAL, followLink } from "../route.js";
@@ -254,4 +254,19 @@ export class CrashGuard extends Component<{ children: ReactNode }, { crashed: bo
   override render(): ReactNode {
     return this.state.crashed ? <CrashScreen /> : this.props.children;
   }
+}
+
+/** What went wrong, at the foot of the home or invite form, where a small phone may not be showing it: the page goes to it. */
+export function FormError({ error }: { error: string | null }) {
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) line.current?.scrollIntoView?.({ block: "nearest" });
+  }, [error]);
+  return (
+    error && (
+      <p ref={line} className="error" role="alert">
+        {error}
+      </p>
+    )
+  );
 }

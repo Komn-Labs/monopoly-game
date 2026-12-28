@@ -32,7 +32,8 @@ export async function shareInvite(link: string, text: string, tools: ShareTools)
     return "shared";
   } catch (problem) {
     // Closing the sheet rejects with an AbortError: the player changed their mind, so nothing else opens.
-    if (problem instanceof Error && problem.name === "AbortError") return "cancelled";
+    // InvalidStateError: the sheet of an earlier press is still open.
+    if (problem instanceof Error && (problem.name === "AbortError" || problem.name === "InvalidStateError")) return "cancelled";
     return "no";
   }
 }

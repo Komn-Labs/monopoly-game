@@ -221,6 +221,8 @@ export class RoomStore {
   private readonly games = new Map<string, Game>();
   /** Each room's seat tokens, by seat id. Never sent to anyone but the seat's own player. */
   private readonly tokens = new Map<string, Map<PlayerId, string>>();
+  /** Each room's tickets, with the seat each was used for (`join`). In memory only: they matter for the seconds after a lost answer. */
+  private readonly tickets = new Map<string, Map<string, PlayerId>>();
   /** Each room's latest chat messages, and how many it has had. */
   private readonly chats = new Map<string, { messages: ChatMessage[]; count: number }>();
   /** Since when nobody has been connected to each room without anyone. */
@@ -382,8 +384,9 @@ export class RoomStore {
   /**
    * Takes the next seat in the room with this code. A room full of people and
    * bots still takes a person: the most recently added bot gives up its seat.
+   * `ticket`: the browser's own, for `seatWithTicket`.
    */
-  join(code: string, name: string): Seated {
+  join(code: string, name: string, ticket?: string): Seated {
     const room = this.find(code);
     if (room.started) throw new RoomError("game-started", `The game in room ${room.code} has already started`);
     const newestBot = room.seats.map((seat) => seat.bot === true).lastIndexOf(true);
@@ -397,8 +400,19 @@ export class RoomStore {
     room.seats.push(seat);
     this.updateRunner(room);
     const token = this.giveToken(room, seat.id);
+    if (ticket !== undefined) {
+      const tickets = this.tickets.get(room.code) ?? new Map<string, PlayerId>();
+      this.tickets.set(room.code, tickets.set(ticket, seat.id));
+    }
     this.save(room.code);
     return { room, seat, token };
+  }
+
+  /** The token of the seat already taken with this ticket, for `rejoin`; undefined if there is none. */
+  seatWithTicket(code: string, ticket: string): string | undefined {
+    const key = normalizeRoomCode(code);
+    const seatId = this.tickets.get(key)?.get(ticket);
+    return seatId === undefined ? undefined : this.tokens.get(key)?.get(seatId);
   }
 
   /**
@@ -598,6 +612,7 @@ export class RoomStore {
     this.rooms.delete(key);
     this.games.delete(key);
     this.tokens.delete(key);
+    this.tickets.delete(key);
     this.chats.delete(key);
     this.unsavedChats.delete(key);
     this.emptySince.delete(key);
@@ -740,6 +755,7 @@ export class RoomStore {
     room.seats.splice(index, 1);
     room.away = room.away.filter((id) => id !== playerId);
     this.tokens.get(room.code)?.delete(playerId);
+    for (const [ticket, seatId] of this.tickets.get(room.code) ?? []) if (seatId === playerId) this.tickets.get(room.code)!.delete(ticket);
     // The host's role never passes to a bot, and a room with only bots left in it closes.
     const next = room.seats.find((seat) => !seat.bot);
     if (!next) {

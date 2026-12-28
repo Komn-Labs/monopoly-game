@@ -345,8 +345,11 @@ export interface ClientToServerEvents {
   "page:looking": (request: { looking: boolean }) => void;
   /** Open a room with yourself in the first seat, as its host. */
   "room:create": (request: { name: string; maxPlayers: number; visibility: RoomVisibility }, reply: ReplyTo<Joined>) => void;
-  /** Take the next seat in the room with this code (case and spaces don't matter). */
-  "room:join": (request: { code: string; name: string }, reply: ReplyTo<Joined>) => void;
+  /**
+   * Take the next seat in the room with this code (case doesn't matter). `ticket` is a secret the browser makes up: asking again
+   * with the same one, when the connection went before the answer came, gives that same seat (and its game, if it began meanwhile).
+   */
+  "room:join": (request: { code: string; name: string; ticket?: string }, reply: ReplyTo<Rejoined>) => void;
   /** Watch the room with this code, without a seat: public or private, started or not. */
   "room:watch": (request: { code: string }, reply: ReplyTo<Watching>) => void;
   /**

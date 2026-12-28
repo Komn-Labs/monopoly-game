@@ -9,14 +9,14 @@ import { MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS, type RoomListing, type RoomV
 import { HomeScene } from "./HomeScene.js";
 import { HOME_LOGO } from "./lobbyArt.js";
 import { Segments } from "./Segments.js";
-import { ConnectivityNote, ServerNote } from "./ErrorScreens.js";
+import { ConnectivityNote, FormError, ServerNote } from "./ErrorScreens.js";
 import { describeListing, hasRoomForPerson, listedTheme, pickRoomToJoin } from "../game/rooms.js";
 import { BotMark } from "../game/BotMark.js";
 import { useBackToClose } from "../game/useBackToClose.js";
 import { useNickname } from "../game/useNickname.js";
 import { useRoomList, type RoomList as RoomListState } from "../game/useRoomList.js";
 import type { OnlineLobby } from "../game/useOnlineGame.js";
-import { LOCAL, followLink } from "../route.js";
+import { LOCAL, followLink, readRoomCode } from "../route.js";
 import { LegalLinks } from "./LegalPage.js";
 import { ResumeOffer } from "./ResumeOffer.js";
 import { GAME_NAME } from "../name.js";
@@ -97,12 +97,6 @@ export function HomeView({ lobby, list, opened = "play" }: { lobby: OnlineLobby;
 
   const back = () => setPart("play");
   useBackToClose(back, part !== "play");
-  useEffect(() => {
-    if (part === "play") return;
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && back();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [part]);
 
   // The keyboard goes along: into what opens, and back to the button that opened it.
   const before = useRef(part);
@@ -146,11 +140,7 @@ export function HomeView({ lobby, list, opened = "play" }: { lobby: OnlineLobby;
               {lobby.comingBack && <p className="home__note">Getting back to your game…</p>}
               <ConnectivityNote server={lobby.server} />
               <ResumeOffer lobby={lobby} />
-              {lobby.error && (
-                <p className="error" role="alert">
-                  {lobby.error}
-                </p>
-              )}
+              <FormError error={lobby.error} />
             </div>
 
             {part !== "how" && (
@@ -217,12 +207,13 @@ export function HomeView({ lobby, list, opened = "play" }: { lobby: OnlineLobby;
                     className="home__code"
                     data-first
                     value={code}
-                    maxLength={8}
                     autoComplete="off"
                     autoCapitalize="characters"
+                    autoCorrect="off"
                     spellCheck={false}
+                    enterKeyHint="go"
                     placeholder="Room code"
-                    onChange={(e) => setCode(e.target.value)}
+                    onChange={(e) => setCode(readRoomCode(e.target.value))}
                   />
                 </label>
                 <div className="home__go">

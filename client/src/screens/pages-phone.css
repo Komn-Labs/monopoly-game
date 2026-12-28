@@ -255,10 +255,6 @@
     font-size: 1.75rem;
   }
 
-  .front--night .home__title p {
-    display: none;
-  }
-
   .home__start .legal-links {
     margin: 2px 0 -8px;
   }
@@ -270,6 +266,24 @@
 
   .loading-page .lap__board {
     --lap-tile: 2.65rem;
+  }
+}
+
+/* The keyboard is up on the invite page, upright: the room, the name and Join, and nothing over them. */
+@media (max-width: 479px) and (max-height: 480px) {
+  .front--night:has(.home__dialog--invite) :is(.brand, .front__corner) {
+    display: none;
+  }
+}
+
+/* What the browser's own bars leave of a small phone: only the wait and the game, as sideways. */
+@media (max-width: 479px) and (max-height: 600px) {
+  .loading-page :is(.loading-page__title, .lap__note) {
+    display: none;
+  }
+
+  .loading-page .lap__board {
+    --lap-tile: 2.35rem;
   }
 }
 
@@ -352,7 +366,7 @@
 
 /* A small phone sideways: only the wait and the game. */
 @media (min-width: 480px) and (max-width: 1000px) and (max-height: 380px) {
-  .loading-page :is(.loading-page__title, .loading__steps),
+  .loading-page :is(.loading-page__title, .loading__steps, .lap__note),
   .loading-page .loading > .loading__tip {
     display: none;
   }

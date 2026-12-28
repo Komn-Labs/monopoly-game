@@ -99,3 +99,36 @@ export async function auditSizes(page: Devtools, what: string, back: SizeName, p
   await resize(page, back);
   await settle(page);
 }
+
+/** Pairs of buttons, links and boxes that lie over each other: a tap on one would be the other's. (A button inside another box is no pair.) */
+export const OVERLAPS = `(() => {
+  const all = [...document.querySelectorAll("button, a[href], input:not([type=hidden])")].filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden").map((el) => [el, el.getBoundingClientRect()]);
+  const name = (el) => (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 20);
+  const found = [];
+  all.forEach(([a, r], i) => all.slice(i + 1).forEach(([b, q]) => {
+    const wide = Math.min(r.right, q.right) - Math.max(r.left, q.left), high = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
+    if (wide > 1 && high > 1 && !a.contains(b) && !b.contains(a)) found.push(name(a) + " and " + name(b));
+  }));
+  return found;
+})()`;
+
+/** Whether the middle and the edges of the first shown element matching `selector` can be seen and hit now; else where it is, or what lies over it. */
+export const inSight = (selector: string): string => `(() => {
+  const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.getClientRects().length > 0);
+  if (!el) return "not there";
+  const r = el.getBoundingClientRect();
+  const { clientWidth: wide, clientHeight: high } = document.documentElement;
+  if (r.top < -0.5 || r.left < -0.5 || r.bottom > high + 0.5 || r.right > wide + 0.5) return "at " + Math.round(r.left) + "," + Math.round(r.top) + " to " + Math.round(r.right) + "," + Math.round(r.bottom) + " on " + wide + " × " + high;
+  for (const y of [r.top + 3, r.top + r.height / 2, r.bottom - 3]) {
+    const hit = document.elementFromPoint(r.left + r.width / 2, y);
+    if (hit !== el && !el.contains(hit) && !hit?.contains(el)) return "under " + (hit?.className || hit?.tagName || "nothing");
+  }
+  return "";
+})()`;
+
+/** Screens as small as a keyboard leaves them on Android, where it makes the page shorter (on an iPhone it lies over the page, which Chrome can't show). */
+export const WITH_KEYBOARD: ReadonlyArray<readonly [name: string, size: Size]> = [
+  ["on a small phone", { width: 360, height: 330 }],
+  ["on a phone", { width: 390, height: 430 }],
+  ["on a big phone", { width: 412, height: 464 }],
+];

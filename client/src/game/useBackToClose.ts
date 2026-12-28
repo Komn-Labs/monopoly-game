@@ -13,10 +13,23 @@ function backStack(): BackStack {
   return stack;
 }
 
+/** The windows that are open, the top one last: the one opened last lies over the others. */
+const windows: Array<() => void> = [];
+
+/** Escape closes the top window, and only that one. Our apps send it too, for the phone's Back button (nativeApp/backButton.ts). */
+function onKey(event: KeyboardEvent): void {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  const close = windows.at(-1);
+  if (!close) return;
+  event.preventDefault();
+  close();
+}
+
 /**
  * While this window is open, the phone's Back button (or the browser's) closes it instead of leaving the
- * game. Call it in every window and sheet that has a close of its own (13.2). Back closes the top one, so a
- * window under another needs nothing special. `enabled` false: there is nothing to close now.
+ * game, and so does Escape. Call it in every window and sheet that has a close of its own (13.2), and listen for
+ * neither anywhere else: both close the top one, so a window under another needs nothing special. `enabled`
+ * false: there is nothing to close now.
  */
 export function useBackToClose(close: () => void, enabled = true): void {
   const closeRef = useRef(close);
@@ -26,8 +39,12 @@ export function useBackToClose(close: () => void, enabled = true): void {
     if (!enabled) return;
     const back = backStack();
     const shut = () => closeRef.current();
+    windows.push(shut);
+    if (windows.length === 1) window.addEventListener("keydown", onKey);
     entry.current = entry.current ? back.reenter(entry.current, shut) : back.enter(shut);
     return () => {
+      windows.splice(windows.indexOf(shut), 1);
+      if (windows.length === 0) window.removeEventListener("keydown", onKey);
       if (entry.current) back.leave(entry.current);
     };
   }, [enabled]);

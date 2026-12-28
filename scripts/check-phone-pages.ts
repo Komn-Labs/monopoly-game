@@ -11,7 +11,7 @@ import { LOADING_TIPS } from "../client/src/loading/loadingTips.js";
 import { DOWN_AFTER_MS } from "../client/src/game/problems.js";
 import { agree, createRoom, Devtools, HOME_NAME, openHomePart, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
 import { SAVED_GAME_KEY, SCENARIOS } from "./phoneScenarios.js";
-import { SIZES, SIZE_NAMES, auditSizes as auditThree, resize, settle, type Insets, type Size, type SizeName } from "./phoneTools.js";
+import { OVERLAPS, SIZES, SIZE_NAMES, WITH_KEYBOARD, auditSizes as auditThree, inSight as seenAt, resize, settle, type Insets, type Size, type SizeName } from "./phoneTools.js";
 
 export interface PhonePagesContext {
   debugPort: number;
@@ -43,12 +43,20 @@ const LONGEST_TIP = LOADING_TIPS.reduce((longest, tip) => (tip.length > longest.
 const BEST_KEY = "boardGame.lapBest";
 /** Phones still in use that are smaller than the three every page is looked at on. */
 const SMALLER = { "375 × 667": { width: 375, height: 667 }, "667 × 375": { width: 667, height: 375 } } as const;
+/** What the browser's own bars leave of a phone: a page may scroll there for its second part, never for what it is for. */
+const WITH_BARS = {
+  "360 × 560": { width: 360, height: 560 },
+  "375 × 553": { width: 375, height: 553 },
+  "390 × 664": { width: 390, height: 664 },
+  "844 × 331": { width: 844, height: 331 },
+} as const;
 /** A phone with a notch, and a line at the bottom (an iPhone 17's numbers, as `checkNotch` in check-browser.ts has them). */
 const NOTCH = {
   "with a notch": { width: 393, height: 852, insets: { top: 59, right: 0, bottom: 34, left: 0 } },
   "with a notch, sideways": { width: 852, height: 393, insets: { top: 0, right: 59, bottom: 21, left: 59 } },
 } as const;
-const ALL_SIZES = SIZE_NAMES.map((name): [string, Size] => [name, SIZES[name]]).concat(Object.entries({ ...SMALLER, ...NOTCH }));
+const WHOLE_SCREENS = SIZE_NAMES.map((name): [string, Size] => [name, SIZES[name]]).concat(Object.entries({ ...SMALLER, ...NOTCH }));
+const ALL_SIZES = WHOLE_SCREENS.concat(Object.entries(WITH_BARS));
 /** The words and buttons that are behind the notch or the line at the bottom: above the first of the page, below its last, or at its sides. */
 const BEHIND = ({ top, right, bottom, left }: Insets) => `(() => {
   // (The home page scrolls in a frame of its own.)
@@ -77,25 +85,29 @@ const BEHIND = ({ top, right, bottom, left }: Insets) => `(() => {
   };
   page.scrollTop = 0;
   look("top");
-  // Only a page that is all there: what is still below it can be scrolled to.
-  page.scrollTop = page.scrollHeight;
+  // Only a page that is all there: what is still below it can be scrolled to, also in a part that scrolls by itself (a room's seats and rows).
+  const scrolled = [page, ...document.querySelectorAll("main, main *")].filter((el) => el === page || (/auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1)).map((el) => [el, el.scrollTop]);
+  for (const [el] of scrolled) el.scrollTop = el.scrollHeight;
   look("bottom");
-  page.scrollTop = 0;
+  for (const [el, at] of scrolled) el.scrollTop = el === page ? 0 : at;
   return [...found];
 })()`;
 /** A socket that never answers. */
 const NO_SERVER = `window.WebSocket = class { addEventListener() {} removeEventListener() {} close() {} send() {} };`;
 /** Holds back the page's two-minute timer, after which it says that the server can't be reached; `window.twoMinutesLater()` runs it. */
 const HOLD_TWO_MINUTES = `{ const later = window.setTimeout; window.setTimeout = (run, ms, ...rest) => (ms === ${DOWN_AFTER_MS} ? ((window.twoMinutesLater = run), 0) : later(run, ms, ...rest)); }`;
+/** What the waiting game says at its longest is over this many letters. */
+const LONG_WORDS = 45;
 /**
- * Plays "Lap the block" for `rolls` rolls, always the same ones, and gives the most the page was ever taller than the screen, with
+ * Plays "Lap the block" for `rolls` rolls, and on until it has said something long (what is rolled is by chance: other parts
+ * of the page take from the same numbers), and gives the most the page was ever taller than the screen, with
  * what it said then. With "less motion" on, a roll takes no time.
  */
 const PLAY_LAP = (rolls: number) => `(async () => {
   let seed = 11;
   Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const worst = { over: 0, said: "", longest: "", best: false };
-  for (let i = 0; i < ${rolls}; i++) {
+  for (let i = 0; i < ${rolls} || (worst.longest.length < ${LONG_WORDS} && i < ${rolls * 5}); i++) {
     const button = document.querySelector(".lap__roll");
     button.click();
     for (let wait = 0; wait < 200; wait++) { await new Promise((next) => setTimeout(next, 5)); if (!button.disabled) break; }
@@ -150,8 +162,8 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
     await resize(page, back);
   };
   /** Each of these can be used at once, at every size: nothing has to be scrolled to. */
-  const sees = async (page: Devtools, what: string, wanted: ReadonlyArray<readonly [selector: string, text: string]>) => {
-    for (const [name, size] of ALL_SIZES) {
+  const sees = async (page: Devtools, what: string, wanted: ReadonlyArray<readonly [selector: string, text: string]>, sizes = ALL_SIZES) => {
+    for (const [name, size] of sizes) {
       await resize(page, size);
       await settle(page);
       for (const [selector, text] of wanted) if (!(await page.evaluate<boolean>(inSight(selector, text)))) problem(`${what}, ${name}: "${text}" can't be reached without scrolling`);
@@ -249,7 +261,29 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
     await typing(HOME_NAME, ".home__play", "The home page");
     await openHomePart(page, "code");
     await typing(".home__code", ".home__code", "A room by its code");
+    // A whole invite link, pasted: its room's code.
+    await page.evaluate(typeInto(".home__code", "Play with me: https://example.com/room/abcdef "));
+    const pasted = await page.evaluate<string>(`document.querySelector(".home__code").value`);
+    if (pasted !== "ABCDEF") problem(`A room by its code: an invite link pasted there gives "${pasted}"`);
     await page.evaluate(`document.querySelector(".home__back").click()`);
+    await waitFor("the home page's own buttons", () => there(page, ".home__play"), 5000);
+    // Quick Play with no name: why it doesn't is said where it can be seen, also sideways, where the page scrolls then.
+    for (const [name, size] of ALL_SIZES) {
+      await resize(page, size);
+      await page.evaluate(typeInto(HOME_NAME, name === "phone" ? "" : " "));
+      await page.evaluate(`document.querySelector(".home__play").click()`);
+      await waitFor("the terms or the reason", async () => (await there(page, ".terms")) || (await there(page, ".home__notes .error")), 5000).catch(() => undefined);
+      if (await there(page, ".terms")) await agree(page);
+      const said = await waitFor("the reason", () => there(page, ".home__notes .error"), 5000).then(() => true, () => false);
+      await settle(page);
+      const where = said ? await page.evaluate<string>(seenAt(".home__notes .error")) : "it says nothing";
+      if (where) problem(`The home page, ${name}: Quick Play with no name, and the reason can't be seen (${where})`);
+      // Said once more at the next size.
+      await page.send("Page.reload");
+      await sleep(300);
+      await home(page);
+    }
+    await resize(page, "phone");
 
     const host = await open("A public room's host", "/");
     await home(host);
@@ -281,9 +315,52 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
     await shut(page);
     log("  phone pages: the home page fits, with each part open, a public room, the keyboard and no internet");
 
+    // ---- A room for six, where each open seat has its buttons ----
+    const six = await open("A room for six", "/");
+    await home(six);
+    await six.evaluate(typeInto(HOME_NAME, "Maximilian Long Nm"));
+    await createRoom(six, { players: 6 });
+    await accept(six);
+    await waitFor("the room for six", () => there(six, ".room .room-code"));
+    await auditSizes(six, "A room for six", "phone", problem);
+    for (const [name, size] of ALL_SIZES) {
+      await resize(six, size);
+      await settle(six);
+      const over = await six.evaluate<string[]>(OVERLAPS);
+      // What scrolls passes under the foot, where Start is.
+      const wrong = over.filter((pair) => !/Waiting for|Start game/.test(pair));
+      if (wrong.length > 0) problem(`A room for six, ${name}: buttons lie over each other: ${wrong.slice(0, 5).join("; ")}`);
+    }
+    await shut(six);
+    log("  phone pages: Quick Play with no name says why, and a room for six has room for its buttons");
+
     // ---- A room that isn't there ----
     const lost = await open("Room not found", "/room/ZZZZZZ");
     await waitFor("the invite page", () => there(lost, ".home__dialog--invite input"), 20_000);
+    // The invite page says which room, and with the keyboard up there is room to type a name.
+    await sees(lost, "The invite page", [[".room-code", "ZZZZZZ"]]);
+    await resize(lost, { width: 1280, height: 650 });
+    await settle(lost);
+    const onLaptop = await lost.evaluate<string>(seenAt(".room-code"));
+    if (onLaptop) problem(`The invite page on a small laptop doesn't say which room (${onLaptop})`);
+    await resize(lost, "phone");
+    await lost.evaluate(`document.querySelector(".home__dialog--invite input").focus()`);
+    for (const [name, size] of WITH_KEYBOARD) {
+      await resize(lost, size);
+      await settle(lost);
+      const wide = await lost.evaluate<number>(`document.activeElement.getBoundingClientRect().width`);
+      const where = await lost.evaluate<string>(seenAt(".home__dialog--invite input"));
+      if (where || wide < 150) problem(`The invite page with the keyboard up, ${name}: the name box is ${Math.round(wide)} px wide${where && `, and can't be seen (${where})`}`);
+    }
+    await resize(lost, "phone");
+    // The policy, read from here, leads back here.
+    await lost.evaluate(press(".legal-links a", "Privacy policy"));
+    await waitFor("the policy", () => there(lost, ".legal-page"), 5000);
+    await lost.evaluate(press(".legal-links a", "Terms of use"));
+    await waitFor("the terms", () => lost.evaluate<boolean>(`location.pathname === "/terms"`), 5000);
+    await lost.evaluate(press(".legal-page__back"));
+    await waitFor("the invite page after the policy", () => there(lost, ".home__dialog--invite input"), 5000).catch(() => problem("Back from the policy and the terms doesn't lead to the invite they were opened from"));
+    if (!(await there(lost, ".home__dialog--invite input"))) await lost.send("Page.navigate", { url: `${site}/room/ZZZZZZ` });
     await lost.evaluate(typeInto(".home__dialog--invite input", "Uma"));
     await waitFor("Join the room", () => lost.evaluate<boolean>(press("button", "Join the room")));
     await accept(lost);
@@ -335,7 +412,7 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
       await settle(lost);
       const lap = await lost.evaluate<{ over: number; said: string; longest: string; best: boolean }>(PLAY_LAP(35));
       if (lap.over > 1) problem(`The loading page, ${name}: its game pushes the page ${lap.over} px past the screen ("${lap.said}")`);
-      if (lap.longest.length < 45) problem(`The loading page, ${name}: 35 rolls never said anything long ("${lap.longest}")`);
+      if (lap.longest.length < LONG_WORDS) problem(`The loading page, ${name}: 175 rolls never said anything long ("${lap.longest}")`);
       if (name === "phone" && !lap.best) problem("The loading page: 35 rolls never made a new best");
     }
     await shut(lost);
@@ -400,6 +477,19 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
     }
     await shut(long);
 
+    // ---- The results when a computer player wins: its robot mark stands in the middle of the title's words ----
+    const robot = await open("A computer player's win", "/local?seed=scenario", `localStorage.setItem(${JSON.stringify(SAVED_GAME_KEY)}, ${JSON.stringify(SCENARIOS.botWon())}); localStorage.removeItem(${JSON.stringify(SAVED_GAME_KEY + ".log")});`);
+    await waitFor("the results", () => there(robot, ".results"), 20_000);
+    await auditSizes(robot, "The results when a computer player wins", "phone", problem);
+    for (const [name, size] of ALL_SIZES) {
+      await resize(robot, size);
+      await settle(robot);
+      // As many lines as the words need, not a narrow column for the name.
+      const lines = await robot.evaluate<number>(`(() => { const words = document.createRange(); words.selectNodeContents(document.querySelector(".results__head h1")); return new Set([...words.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.bottom / 20))).size; })()`);
+      if (lines > 3) problem(`The results when a computer player wins, ${name}: its title breaks into ${lines} lines`);
+    }
+    await shut(robot);
+
     // ---- The whole way, as a player goes it: home page, setup, a game, the results, and again ----
     const player = await open("From home to the results", "/", `if (!sessionStorage.getItem("fresh")) { sessionStorage.setItem("fresh", "1"); localStorage.removeItem(${JSON.stringify(SAVED_GAME_KEY)}); }`);
     await waitFor("the home page", () => player.evaluate<boolean>(press(".home__local", "Play on one screen")), 20_000);
@@ -416,6 +506,18 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
     await auditSizes(player, "The setup page with six players", "phone", problem);
     await sees(player, "The setup page with six players", [[".setup__start", "Start game"]]);
     await player.evaluate(press(".setup__piece"));
+    // The keyboard is up for a name, the last one too: it can be read as it is typed.
+    for (const [name, size] of WITH_KEYBOARD) {
+      await resize(player, size);
+      for (const row of [0, 5]) {
+        await player.evaluate(`{ const box = document.querySelectorAll(".setup__row input:not([type=checkbox])")[${row}]; box.focus(); box.scrollIntoView({ block: "nearest" }); }`);
+        await settle(player);
+        const box = await player.evaluate<{ wide: number; top: number; bottom: number; high: number; hit: boolean }>(`(() => { const el = document.activeElement; const r = el.getBoundingClientRect(); return { wide: r.width, top: r.top, bottom: r.bottom, high: document.documentElement.clientHeight, hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; })()`);
+        if (box.wide < 120 || box.top < 0 || box.bottom > box.high || !box.hit) problem(`The setup page with the keyboard up, ${name}: player ${row + 1}'s name box can't be read (${Math.round(box.wide)} px wide, ${Math.round(box.top)} to ${Math.round(box.bottom)} of ${box.high}${box.hit ? "" : ", under something"})`);
+      }
+    }
+    await resize(player, "phone");
+    await settle(player);
     for (let i = 0; i < 4; i++) {
       await player.evaluate(press(".setup__remove"));
       await sleep(100);

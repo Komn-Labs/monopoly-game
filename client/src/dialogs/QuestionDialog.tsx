@@ -28,17 +28,6 @@ export function QuestionDialog({ question, busy = false, onGo, onClose }: Questi
 
   useBackToClose(close);
 
-  // Heard before any window under this one hears it, so Escape closes only the question.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      close();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  });
-
   return (
     <div className="dialog-backdrop" onClick={close}>
       <div

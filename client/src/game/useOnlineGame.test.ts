@@ -482,3 +482,42 @@ it("who watches goes on watching when the connection is back, with what happened
   ana.disconnect();
   bob.disconnect();
 });
+
+describe("the connection goes just as the player joins", () => {
+  let host: Connection;
+  let code = "";
+  beforeEach(async () => {
+    host = connect(server.address);
+    const made = await host.emitWithAck("room:create", { name: "Bob", maxPlayers: 4, visibility: "private" });
+    if (!made.ok) throw new Error("no room");
+    ({ code } = made.room);
+  });
+  afterEach(() => host.disconnect());
+  const names = () => store.get(code)!.seats.map((seat) => seat.name);
+
+  it("the page says so, and asking again gives the seat that was taken", async () => {
+    // The request arrives and its answer doesn't.
+    const join = store.join.bind(store);
+    vi.spyOn(store, "join").mockImplementationOnce((...request) => {
+      const seated = join(...request);
+      dropLine(socket);
+      return seated;
+    });
+    await lobby().join(code, "Ana");
+    expect(names()).toEqual(["Bob", "Ana"]);
+    await until(() => game.status === "lobby" && game.error !== null, "the page to say so");
+    expect(lobby().error).toContain("connection was lost");
+    await until(() => lobby().connected, "the connection to be back");
+    await lobby().join(code, "Ana");
+    await until(() => game.status === "waiting", "the room");
+    expect(names()).toEqual(["Bob", "Ana"]);
+    expect(store.get(code)!.away).toEqual([]);
+  });
+
+  it("asking to watch, too", async () => {
+    const asking = lobby().watch(code);
+    dropLine(socket);
+    await asking;
+    await until(() => game.status === "lobby" && game.error !== null, "the page to say so");
+  });
+});

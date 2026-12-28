@@ -6,7 +6,8 @@ import { UpdateScreen } from "../nativeApp/UpdateScreen.js";
 import { CallMark } from "../panels/CallBar.js";
 import { ChatPanel } from "../panels/ChatPanel.js";
 import { Sheet } from "../panels/PhoneParts.js";
-import { useScreenTheme, useUprightRoom } from "../game/usePhoneLayout.js";
+import { useScreenTheme, useTouchScreen, useUprightRoom } from "../game/usePhoneLayout.js";
+import { useScreenAwake } from "../game/phoneFeatures.js";
 import { LOOKS, LookOf } from "../themes/ThemeRoot.js";
 import { ColorPicker } from "./ColorPicker.js";
 import { NotifyBell } from "../app/Notify.js";
@@ -66,8 +67,11 @@ function lastLine(chat: OnlineWaiting["chat"]): string {
  * `phone`, `narrow`: draw it for a phone or a narrow computer whatever the screen (tests).
  */
 export function WaitingScreen({ waiting, phone: phoneGiven, narrow: narrowGiven }: { waiting: OnlineWaiting; phone?: boolean; narrow?: boolean }) {
+  const touch = useTouchScreen();
   const phoneNow = useUprightRoom();
   const phone = phoneGiven ?? phoneNow;
+  // Waiting for friends can take minutes, and a dark phone loses its connection.
+  useScreenAwake(phone || touch);
   const narrowSeen = useSyncExternalStore(watchNarrow, narrowNow, narrowNow);
   // The chat is folded away (a row on a phone, a button on a narrow computer) and opens as a sheet.
   const chatFolded = phone || (narrowGiven ?? narrowSeen);

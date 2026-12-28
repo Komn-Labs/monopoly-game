@@ -270,16 +270,15 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     if (Math.abs(hostMoves - guestMoves) > 1) problem(`The phones have ${hostMoves} and ${guestMoves} moves`);
     log(`  online on phones: played ${hostMoves} moves; both screens agree`);
 
-    // ---- A phone that goes to another app and comes back (13.4) ----
     const turnOf = (page: Devtools) => page.evaluate<string>(`document.querySelector(".phone-player--current .phone-player__text")?.textContent ?? ""`);
     // Nothing is playing and no window is open (a phone waiting for another's turn has a disabled roll button, which CARDS counts as busy).
     const quiet = (page: Devtools) => page.evaluate<boolean>(`!document.querySelector(".action-bar[data-busy], .dialog-backdrop")`);
     const cards = async (page: Devtools) => (await page.evaluate<{ cards: string[] }>(CARDS)).cards.join(" ");
-    /** Plays both phones on until the host is about to roll (so the guest can be away during the turn). */
+    /** Plays both phones on until the host is about to roll (so the guest can write, or be away, during the turn). */
     const untilHostsTurn = async () => {
       const end = Date.now() + 90_000;
       while (Date.now() < end) {
-        // The host is about to roll (the dice wait for a tap): the guest is not the one to play, and can go away.
+        // The host is about to roll (the dice wait for a tap): the guest is not the one to play, and no window of its own opens.
         const mine = await turnOf(guest);
         if (mine !== "You" && mine !== "" && (await host.evaluate<boolean>(`!!document.querySelector(".dice--tap")`)) && (await quiet(host))) return true;
         for (const page of [host, guest]) await page.evaluate(PLAY_STEP);
@@ -287,6 +286,41 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
       }
       return false;
     };
+
+    // ---- Writing in the chat while the other phone writes and plays: the keyboard stays, and so do the words ----
+    const HALF = "Half a mess";
+    const words = () => guest.evaluate<{ on: boolean; value: string | undefined }>(`({ on: document.activeElement?.matches(".chat__input") ?? false, value: document.querySelector(".chat__input")?.value })`);
+    const openChat = async (page: Devtools) => {
+      await waitFor("the chat", async () => {
+        if (await page.evaluate<boolean>(`!!document.querySelector(".chat__input")`)) return true;
+        await page.evaluate(`document.querySelector("button[aria-label^=Chat]")?.click()`);
+        return false;
+      }, 20_000);
+    };
+    // On the guest's own turn a window for them (Buy, a tax) would open and close the chat, as it should.
+    if (!(await untilHostsTurn())) problem("Before the chat: the game never came to the host's turn");
+    await waitFor("the guest's phone to finish the last move", () => quiet(guest), 15_000);
+    await openChat(guest);
+    await guest.evaluate(typeInto(".chat__input", HALF));
+    await openChat(host);
+    await host.evaluate(typeInto(".chat__input", "Hello from Pia"));
+    await host.evaluate(`document.querySelector(".chat__input").form.requestSubmit()`);
+    await waitFor("the host's message on the guest's phone", () => guest.evaluate<boolean>(`document.querySelector(".chat").textContent.includes("Hello from Pia")`));
+    await host.evaluate(`document.querySelector(".sheet__close")?.click()`);
+    const before = await moves(guest);
+    for (const stop = Date.now() + 15_000; Date.now() < stop && (await moves(guest)) === before; await sleep(250)) await host.evaluate(PLAY_STEP);
+    const writing = await words();
+    if (!writing.on) problem("Writing in the chat on a phone, the keyboard closes when another player writes or plays");
+    if (writing.value !== HALF) problem(`Writing in the chat on a phone, the words are lost when another player writes or plays: "${writing.value}"`);
+    if (await guest.evaluate<boolean>(`!!document.querySelector(".sheet")`)) await guest.evaluate(`document.querySelector(".sheet__close").click()`);
+    await sleep(400);
+    await openChat(guest);
+    if ((await words()).value !== HALF) problem("Words not sent yet are gone when the chat is opened again");
+    await guest.evaluate(typeInto(".chat__input", ""));
+    await guest.evaluate(`document.querySelector(".sheet__close")?.click()`);
+    log("  online on phones: the chat keeps the keyboard and the words while the other phone writes and plays");
+
+    // ---- A phone that goes to another app and comes back (13.4) ----
     const rounds: Array<{ kind: "hidden" | "silent" | "frozen"; what: string }> = [
       { kind: "hidden", what: "another app for 20 s, the connection kept" },
       { kind: "silent", what: "another app for 20 s, the connection dead after the host's first move (a phone that fell asleep)" },

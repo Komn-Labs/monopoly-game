@@ -200,6 +200,50 @@ describe("rooms over sockets", () => {
     await until(() => ana!.room?.seats.length === 1, "Ana to hear that Ben left");
   });
 
+  it("gives the seat again, not a second one, to who asks again because the answer was lost", async () => {
+    const [ana, first] = await Promise.all([openBrowser("Ana"), openBrowser("Ben")]);
+    const created = await ana!.socket.emitWithAck("room:create", { name: "Ana", maxPlayers: 4, visibility: "private" });
+    if (!created.ok) throw new Error(created.error.message);
+    const { code } = created.room;
+    const ticket = "0123456789abcdef".repeat(2);
+    const joined = await first!.socket.emitWithAck("room:join", { code, name: "Ben", ticket });
+    if (!joined.ok) throw new Error(joined.error.message);
+    expect(joined.game).toBeNull();
+
+    // His old connection may still look alive to the server.
+    const second = await openBrowser("Ben");
+    const again = await second.socket.emitWithAck("room:join", { code: ` ${code.toLowerCase()} `, name: "Ben", ticket });
+    if (!again.ok) throw new Error(again.error.message);
+    expect([again.seatId, again.token]).toEqual([joined.seatId, joined.token]);
+    expect(again.room.seats.map((s) => s.name)).toEqual(["Ana", "Ben"]);
+
+    // The host started while he was gone: he gets the game too.
+    expect(await ana!.socket.emitWithAck("game:start")).toMatchObject({ ok: true });
+    second.socket.disconnect();
+    const third = await openBrowser("Ben");
+    const late = await third.socket.emitWithAck("room:join", { code, name: "Ben", ticket });
+    expect(late).toMatchObject({ ok: true, seatId: joined.seatId, game: { moves: [] } });
+
+    // Only his ticket does that.
+    const eve = await openBrowser("Eve");
+    for (const other of ["f".repeat(32), "", "short", undefined]) {
+      expect(await eve.socket.emitWithAck("room:join", { code, name: "Eve", ...(other === undefined ? {} : { ticket: other }) })).toMatchObject({ ok: false });
+    }
+  });
+
+  it("a ticket whose seat was given up takes a new seat", async () => {
+    const [ana, ben] = await Promise.all([openBrowser("Ana"), openBrowser("Ben")]);
+    const created = await ana!.socket.emitWithAck("room:create", { name: "Ana", maxPlayers: 4, visibility: "private" });
+    if (!created.ok) throw new Error(created.error.message);
+    const request = { code: created.room.code, name: "Ben", ticket: "ab".repeat(16) };
+    const joined = await ben!.socket.emitWithAck("room:join", request);
+    expect(await ben!.socket.emitWithAck("room:leave")).toEqual({ ok: true });
+    const again = await ben!.socket.emitWithAck("room:join", request);
+    if (!joined.ok || !again.ok) throw new Error("not joined");
+    expect(again.seatId).not.toBe(joined.seatId);
+    expect(again.room.seats).toHaveLength(2);
+  });
+
   it("shows everyone a colour a player picks, and refuses one that is taken", async () => {
     const [ana, ben] = await room("Ana", "Ben");
     const [, , green, orange] = PLAYER_COLORS.map((c) => c.value);
