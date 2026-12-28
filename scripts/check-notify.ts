@@ -67,9 +67,14 @@ const shownIn = (page: Devtools) => page.evaluate<string[]>(`navigator.serviceWo
  */
 async function tapped(): Promise<string[]> {
   const list = (await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json()) as Array<{ type: string; url: string; webSocketDebuggerUrl: string }>;
-  const found = list.find(({ type, url }) => type === "service_worker" && url.startsWith(site));
-  if (!found) throw new Error("The service worker isn't running");
-  const worker = await Devtools.connect(found.webSocketDebuggerUrl, scratch);
+  // Each player's browser has a worker of its own, in no fixed order: the one that shows a notice is hers.
+  let worker: Devtools | undefined;
+  for (const { webSocketDebuggerUrl } of list.filter(({ type, url }) => type === "service_worker" && url.startsWith(site))) {
+    const one = await Devtools.connect(webSocketDebuggerUrl, scratch);
+    if (!worker && (await one.evaluate<number>(`registration.getNotifications().then((all) => all.length)`)) > 0) worker = one;
+    else one.close();
+  }
+  if (!worker) throw new Error("No service worker that is running shows a notice");
   const did = await worker.evaluate<string[]>(`(async () => {
     const did = [];
     const [open, focus] = [clients.openWindow, WindowClient.prototype.focus];
