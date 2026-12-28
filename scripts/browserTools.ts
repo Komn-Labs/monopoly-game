@@ -165,11 +165,14 @@ export class Devtools {
   }
 }
 
-/** The window after the terms: whether we may count this player when they come back (client/src/game/counted.ts). False: it didn't ask, as this browser has the answer. */
-export async function answerCounted(page: Devtools, yes: boolean): Promise<boolean> {
-  const asked = await waitFor("the question", () => page.evaluate<boolean>(`!!document.querySelector(".terms--counted")`), 1500).then(() => true, () => false);
-  if (asked) await page.evaluate(`document.querySelectorAll(".terms--counted .terms__foot button")[${yes ? 1 : 0}].click()`);
-  return asked;
+/** Presses the one button of the window before a player's first online game (client/src/screens/TermsDialog.tsx), which must be open. */
+export async function agree(page: Devtools): Promise<void> {
+  await waitFor("Agree and play", () =>
+    page.evaluate<boolean>(`(() => {
+      const button = [...document.querySelectorAll(".terms button")].find((el) => el.textContent.trim() === "Agree and play");
+      button?.click();
+      return !!button;
+    })()`));
 }
 
 /**
