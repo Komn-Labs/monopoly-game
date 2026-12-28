@@ -1233,7 +1233,7 @@
 :root[data-theme] .game .action-bar .roll-button {
   min-height: max(44px, 2.4em);
   padding: 0 1.15em;
-  font-size: 1.8em;
+  font-size: max(14px, 1.8em);
 }
 
 :root[data-theme] .game .shortcut {
@@ -1496,6 +1496,8 @@
 
 :root[data-theme] .game .board {
   --w: min(var(--stage), 100vw - var(--side) - 18px - 4vmin);
+  /* The middle's words and dice follow the page's height: on a board made smaller by the panels beside it they ran over the picture (as in tablet.css). */
+  font-size: min(1.15cqmin, var(--w) * 0.0145);
 }
 
 :root[data-theme] .game--chat .board {

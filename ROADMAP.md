@@ -232,8 +232,8 @@ How we get from today's board demo to a finished online multiplayer game.
   the players on the setup screen), and the board, pieces, dice, cards and every name change for everyone. There
   are two: **Model city** (Phase 11), and since **10.7** **Last Encore**, a rock world tour
   ([docs/THEMES.md](docs/THEMES.md); its design sheet is [docs/last-encore/sheet.html](docs/last-encore/sheet.html)).
-  General, the look the game always had, was removed on 22 December 2026. Next: 10.8, the playtest with
-  real players.
+  General, the look the game always had, was removed on 22 December 2026. 10.8, the playtest: played by machine,
+  and next with real players.
 - 🏙️ **Phase 11, Model city look**: 7 of 10. **11.1** to **11.6** and **11.10** done, and part
   of 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
   them): 3D characters, houses and hotels, the new property card and picture
@@ -2261,6 +2261,10 @@ does what). It doesn't wait for Phase 9.
 - [ ] **10.8 Playtest** (everyone; #117)
   - Build: whole games on a computer and a phone, one of them online with 4
     players; fix what they show.
+  - Played by machine on 28 December 2026: a whole game in each theme on one screen until it ended, and an online game with
+    four people at four sizes of computer and tablet. Found and fixed: with the chat open on a small tablet sideways
+    (1024 × 768) "Your turn" broke into two lines over the logo, in every theme; the tablet check now plays at that size.
+    **Still to do: the same games with real players.**
   - Achieve: **Last Encore is finished.** A later theme needs only its words
     and pictures.
 
