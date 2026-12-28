@@ -7,6 +7,8 @@
  *   - Ann creates a room and adds three bots; Ben joins it by its link; Ann
  *     starts the game. Ann must accept the terms first; Ben, in the same browser,
  *     isn't asked again. Ann runs the bots (she is the host).
+ *   - Ann picks the board: Ben sees her choice in the waiting room, and both play on it,
+ *     also after a reload.
  *   - Ben closes his tab and opens the site again: the home page offers his seat
  *     (and not Ann's open tab), he takes it back, and it is the same seat.
  *   - Both join the live chat before the start (Chrome's pretend microphone
@@ -40,6 +42,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { LINES } from "../shared/src/bots/chat.js";
+import { THEMES } from "../shared/src/themes.js";
 import { Devtools, answerCounted, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { pretendVoice } from "./pretendVoice.js";
 
@@ -58,6 +61,8 @@ const PAGE_PORT = 5176;
 const DEBUG_PORT = 9334;
 const SESSION_KEY = "boardgame.online";
 const BOTS = 3;
+/** The board Ann picks: the last one offered, so not the one a room starts with once there are more. */
+const BOARD = THEMES.at(-1)!;
 const ADMIN_KEY = "only-for-the-checks-on-this-computer-admin";
 /** The lines a bot can say, as patterns (a slot matches anything). */
 const BOT_LINES = Object.values(LINES)
@@ -266,6 +271,12 @@ async function main(): Promise<void> {
   if (seatsAnn.length !== 1 + BOTS) problem(`The waiting room has ${seatsAnn.length} seats, expected ${1 + BOTS}`);
   if (new Set(seatsAnn.map((n) => n.toLowerCase())).size !== seatsAnn.length) problem(`Two seats have the same name: ${seatsAnn}`);
 
+  // ---- Ann picks the board ----
+  /** The board this tab's waiting room shows. */
+  const roomBoard = (tab: Tab) => tab.page.evaluate<string>(`document.querySelector(".room-theme__picture strong")?.textContent ?? ""`);
+  await ann.page.evaluate(`document.querySelector('.room-theme input[value="${BOARD.id}"]').click()`);
+  await waitFor(`the ${BOARD.name} board in Ann's room`, async () => (await roomBoard(ann)) === BOARD.name).catch((error: Error) => problem(error.message));
+
   // ---- Ben joins by the link ----
   let ben = await openTab("Ben");
   await ben.page.send("Page.navigate", { url: `${site}/room/${code}` });
@@ -277,6 +288,8 @@ async function main(): Promise<void> {
   await waitFor("Ben in the room", () => ben.page.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
   const benSees = await ben.page.evaluate<number>(`document.querySelectorAll(".stage__seat:not(.stage__seat--open) .bot-mark").length`);
   if (benSees !== BOTS) problem(`Ben sees ${benSees} bots in the waiting room, expected ${BOTS}`);
+  if ((await roomBoard(ben)) !== BOARD.name) problem(`Ben's waiting room shows the ${await roomBoard(ben)} board, not ${BOARD.name}`);
+  if (await ben.page.evaluate<boolean>(`!!document.querySelector(".room-theme input")`)) problem("Ben, who is not the host, is offered to pick the board");
   if (await ben.page.evaluate<boolean>(`!!document.querySelector(".stage__add-bot, .stage__remove")`)) problem("Ben, who is not the host, is offered to add or remove a bot");
 
   // ---- Ben closes his tab and opens the site again: the page offers his seat (issue #219) ----
@@ -333,6 +346,17 @@ async function main(): Promise<void> {
     const marks = await tab.page.evaluate<number>(`document.querySelectorAll(".players .player .bot-mark").length`);
     if (marks !== BOTS) problem(`${tab.name}'s player cards have ${marks} robot marks, expected ${BOTS}`);
   }
+
+  /** The board a tab's game is on, as the page is drawn. */
+  const playedOn = (tab: Tab) => tab.page.evaluate<string>(`document.documentElement.dataset.theme + (document.documentElement.dataset.lobby === undefined ? "" : " (the lobby)")`);
+  for (const tab of [ann, ben]) if ((await playedOn(tab)) !== BOARD.id) problem(`${tab.name}'s game is drawn in ${await playedOn(tab)}, not ${BOARD.id}`);
+  await ben.page.send("Page.reload");
+  await waitFor("Ben's game after a reload", () => ben.page.evaluate<boolean>(`!!document.querySelector(".players .player")`), 15_000);
+  if ((await playedOn(ben)) !== BOARD.id) problem(`After a reload Ben's game is drawn in ${await playedOn(ben)}, not ${BOARD.id}`);
+  // A reload ends the live chat: Ben joins it again.
+  await waitFor("Ben's Join live chat after a reload", () => ben.page.evaluate<boolean>(pressButton("Join live chat")), 10_000).catch((error: Error) => problem(error.message));
+  await waitFor("Ann to hear Ben again after his reload", () => hears(ann, "Ben B"), 15_000).catch((error: Error) => problem(error.message));
+  log(`  both play on the ${BOARD.name} board, as Ann chose, also after a reload`);
 
   // ---- Play: both people press their buttons; the screens must agree ----
   const botMoves = async (tab: Tab) => ((await kept(tab))?.game?.moves ?? []).filter((m) => botIds.includes(m.playerId)).length;

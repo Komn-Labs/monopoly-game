@@ -311,7 +311,7 @@ describe("room kinds and the room list over sockets", () => {
     expect(ana!.room!.code).toMatch(/^[A-Z]{6}$/);
     expect(created.room.code).toMatch(/^[A-Z]{4}$/);
     const listed = await (await openBrowser()).socket.emitWithAck("rooms:list");
-    expect(listed).toEqual({ ok: true, rooms: [{ code: created.room.code, host: "Cy", players: 1, bots: 0, maxPlayers: 3, started: false }] });
+    expect(listed).toEqual({ ok: true, rooms: [{ code: created.room.code, host: "Cy", players: 1, bots: 0, maxPlayers: 3, started: false, themeId: "city" }] });
   });
 
   it(`stops a connection guessing codes after ${MAX_WRONG_GUESSES} wrong ones`, async () => {

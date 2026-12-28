@@ -27,9 +27,9 @@ const lobby: OnlineLobby = {
   watch: async () => {},
 };
 const list = (rooms: RoomListing[] | null, problem: string | null = null): RoomListState => ({ rooms, problem, refresh: async () => rooms ?? [] });
-const open: RoomListing = { code: "ABCD", host: "Ann", players: 2, bots: 0, maxPlayers: 4, started: false };
-const full: RoomListing = { code: "EFGH", host: "Bob", players: 3, bots: 0, maxPlayers: 3, started: false };
-const started: RoomListing = { code: "JKLM", host: "Cal", players: 3, bots: 0, maxPlayers: 4, started: true };
+const open: RoomListing = { code: "ABCD", host: "Ann", players: 2, bots: 0, maxPlayers: 4, started: false, themeId: "city" };
+const full: RoomListing = { code: "EFGH", host: "Bob", players: 3, bots: 0, maxPlayers: 3, started: false, themeId: "city" };
+const started: RoomListing = { code: "JKLM", host: "Cal", players: 3, bots: 0, maxPlayers: 4, started: true, themeId: "city" };
 const home = (props: Partial<Parameters<typeof HomeView>[0]> = {}) => renderToStaticMarkup(<HomeView lobby={lobby} list={list([])} {...props} />);
 /** The words on each button (without its icon) and whether it is disabled. */
 const buttons = (html: string) =>
@@ -111,6 +111,15 @@ describe("the public room list", () => {
     expect(buttons(rows[1]!).map((b) => [b.text, b.disabled])).toEqual([["Full", true], ["Watch", false]]);
     expect(rows[2]).toContain("in progress, 3 playing");
     expect(buttons(rows[2]!).map((b) => b.text)).toEqual(["Watch"]);
+  });
+
+  it("says which board each room plays on, but not one this page has never heard of", () => {
+    const rows = (rooms: RoomListing[]) => home({ list: list(rooms) }).split('<li class="home__room">').slice(1);
+    for (const { id, name } of THEMES) {
+      for (const row of rows([{ ...open, themeId: id }, { ...started, themeId: id }])) expect(row).toContain(`>${name} board</span>`);
+    }
+    // A page kept in a phone can be older than the server, or newer.
+    for (const themeId of ["not-yet", undefined]) expect(rows([{ ...open, themeId } as RoomListing])[0]).not.toContain("home__theme");
   });
 
   it("marks the seats taken and the seats left", () => {
@@ -314,7 +323,7 @@ describe("the lobby pages have no board (it comes with the game)", () => {
 });
 
 describe("HomeView: a seat from a closed tab", () => {
-  const seat = { code: "KXBWQZ", name: "Ann", started: true };
+  const seat = { code: "KXBWQZ", name: "Ann", started: true, themeId: "city" };
   it("offers to go back to the game, naming the room and the player", () => {
     const html = home({ lobby: { ...lobby, resumable: seat } });
     expect(html).toContain("Your game is still going.");

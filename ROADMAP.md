@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 28 December 2026.* **113 of 130 steps done.**
+*Updated 28 December 2026.* **114 of 130 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -228,17 +228,18 @@ How we get from today's board demo to a finished online multiplayer game.
   in the background, this game's characters first.
   **8.10** done (25 December 2026): a player can block another (for themselves only) and
   report a message or a player, which reaches the team's Discord channel.
-- 🎸 **Phase 10, Theme boards**: started, 3 of 8. **10.1** done: the design sheet of Last Encore, a rock tour
+- 🎸 **Phase 10, Theme boards**: started, 4 of 8. **10.1** done: the design sheet of Last Encore, a rock tour
   ([docs/last-encore/sheet.html](docs/last-encore/sheet.html)). **10.2** done: every tile name, card
   text and word for a building or jail comes from the game's theme. **10.3** done: every colour, picture,
-  piece name and set colour on the screen comes from the theme too. A game has a theme now: the
+  piece name and set colour on the screen comes from the theme too. **10.4** done: the list of public rooms
+  says which board each room plays on. A game has a theme now: the
   host picks it in the waiting room (or the players on the setup screen), and
   the board, pieces, houses and cards change for everyone. There is one now,
   **Model city** (Phase 11): **General**, the look the game always had, was removed on
   22 December 2026 (the owner: new themes come later); the pickers stay on
   the screens, offering only Model city. Next is **Last Encore**, a
-  rock world tour ([docs/THEMES.md](docs/THEMES.md)). Next: 10.4, the
-  theme in the list of public rooms.
+  rock world tour ([docs/THEMES.md](docs/THEMES.md)). Next: 10.5, its
+  words.
 - 🏙️ **Phase 11, Model city look**: 7 of 10. **11.1** to **11.6** and **11.10** done, and part
   of 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
   them): 3D characters, houses and hotels, the new property card and picture
@@ -2227,11 +2228,13 @@ does what). It doesn't wait for Phase 9.
     variable a theme forgot. Tablets show the game's theme; a phone still shows Model city always.
   - Achieve: ✓ Model city looks the same: with the values put back in place of the variables, every rule is what it
     was, and pictures of 14 screens on a computer, a tablet and a phone match. Other values change the whole screen.
-- [ ] **10.4 Choosing a theme** (Gaya; #113)
+- [x] **10.4 Choosing a theme** (Gaya; #113)
   - Build: a picker with a preview on the setup screen and in the waiting room.
   - How: one more room setting (`room:settings`), set by the host.
-  - So far: all of this. Left: the theme in the home page's list of public rooms.
-  - Achieve: everyone in a room sees the host's choice before the game starts.
+  - As built (28 December 2026): the pickers came with Model city. A public room says its board in the home page's
+    list too, from the server (`RoomListing.themeId`).
+  - Achieve: ✓ everyone in a room sees the host's choice before the game starts: `npm run check:online` has the host
+    pick a board, and checks the list, the other player's waiting room, both games, and one after a reload.
 - [ ] **10.5 Last Encore: words** (#114)
   - Build: sections 4 and 5 in `shared/src/themes/`.
   - Achieve: a whole game shows no General name anywhere, the log included.

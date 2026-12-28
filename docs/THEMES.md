@@ -165,6 +165,7 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 | `client/src/themes/game.css`, `tablet.css` | how a game is drawn in every theme, with no colour of its own | yes |
 | `client/src/themes/ThemeRoot.tsx` | puts a theme on the page; `LOOKS` lists each theme's pictures | yes |
 | `client/src/screens/RoomTheme.tsx` | the picker in the waiting room; its pictures are `THEME_PICTURES` in `lobbyArt.ts` | yes |
+| `RoomListing.themeId` (`shared/src/protocol.ts`) | the board of each room in the home page's list of public rooms | yes |
 | `client/src/screens/ThemePicker.tsx` | the picker on the one-screen setup page, with a small preview of each theme | yes |
 | `shared/src/themes/<id>.ts` | each theme's words: tile names, deck names, card texts, the words for buildings and jail (`ThemeWords` in `words.ts` there says which) | Model city |
 | `shared/src/words.ts` | `WORDS` lists each theme's words; `wordsOf(game)`, `tileName(game, tile)`, `deckName` and `cardText` look them up | yes |
@@ -231,7 +232,7 @@ full task list, under [#109](https://github.com/Komn-Labs/monopoly-game/issues/1
 | 10.1 Design sheet | #110 | Gaya | S | built 28 December 2026 |
 | 10.2 Themes in the engine | #111 | Gaya | M | built 27 December 2026 |
 | 10.3 Themes on the screen | #112 | Gaya | M | built 28 December 2026 |
-| 10.4 Choosing a theme | #113 | Gaya | S | the picker is built; left: the theme in the list of public rooms |
+| 10.4 Choosing a theme | #113 | Gaya | S | built 28 December 2026 |
 | 10.5 Last Encore: words | #114 | Gaya | S | 10.1 (10.2 is built) |
 | 10.6 Last Encore: board | #115 | Gaya | M | 10.1 and 10.3 |
 | 10.7 Last Encore: dice, pieces, icons | #116 | Gaya | M | drawing after 10.1; adding to the game after 10.3 |
