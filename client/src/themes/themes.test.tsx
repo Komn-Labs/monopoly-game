@@ -2,7 +2,7 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BOARD, CARDS, DEFAULT_SETTINGS, HOTEL, PLAYER_COLORS, THEMES, WORDS, createGame, isOwnable, plainTileName, tileNamed, type CardDeck, type OwnableTile, type ThemeId } from "@game/shared";
+import { BOARD, CARDS, DEFAULT_SETTINGS, HOTEL, OFFERED_THEMES, PLAYER_COLORS, THEMES, WORDS, createGame, isOwnable, plainTileName, tileNamed, type CardDeck, type OwnableTile, type ThemeId } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { TOKENS } from "../board/PlayerToken.js";
 import { planTrip } from "../dog/trip.js";
@@ -44,7 +44,14 @@ describe.each(THEMES.filter((t) => LOOKS[t.id]).map((t) => [t.name, LOOKS[t.id]!
   });
 
   it("has a card for every tile", () => {
-    for (const t of BOARD) expect(renderToStaticMarkup(look.cardArt(t))).toContain("<img");
+    for (const t of BOARD) expect(renderToStaticMarkup(look.cardArt(t))).toMatch(/<(img|svg)/);
+  });
+
+  it("stands the same landmark on a tile's card as on the tile", () => {
+    for (const t of BOARD) {
+      const icon = renderToStaticMarkup(look.icon(t)).match(/data-icon="([^"]+)"/)![1];
+      expect(renderToStaticMarkup(look.cardArt(t)), plainTileName(t.index)).toContain(`data-icon="${icon}"`);
+    }
   });
 });
 
@@ -153,8 +160,12 @@ describe("ThemePicker", () => {
 
   it("is shown even with one theme, with Model city picked", () => {
     const html = picker("city");
-    expect(html.match(/name="theme"/g)).toHaveLength(THEMES.length);
+    expect(html.match(/name="theme"/g)).toHaveLength(OFFERED_THEMES.length);
     expect(html).toMatch(/<input[^>]*name="theme"[^>]*value="city"[^>]*checked=""|<input[^>]*name="theme"[^>]*checked=""[^>]*value="city"/);
     expect(html).toContain("Model city");
+  });
+
+  it("offers no theme that isn't finished", () => {
+    for (const { id, name } of THEMES) expect(picker("city").includes(name), id).toBe(OFFERED_THEMES.some((theme) => theme.id === id));
   });
 });

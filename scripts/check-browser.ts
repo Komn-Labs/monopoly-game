@@ -139,6 +139,18 @@ function money(amount: number): string {
   return amount < 0 ? `−$${digits}` : `$${digits}`;
 }
 
+/** Words on a tile that run over its edge or over its set's colour. */
+const TILE_WORDS_CUT = `[...document.querySelectorAll(".tile")].flatMap((tile) => {
+  const box = tile.getBoundingClientRect(), strip = tile.querySelector(".tile__strip")?.getBoundingClientRect();
+  return [...tile.querySelectorAll(".tile__name, .tile__caption, .jail__name, .jail__visiting")].filter((words) => {
+    const range = document.createRange();
+    range.selectNodeContents(words);
+    return [...range.getClientRects()].some((line) =>
+      line.left < box.left || line.right > box.right || line.top < box.top - 1 || line.bottom > box.bottom + 1 ||
+      (strip && line.left < strip.right - 1 && line.right > strip.left + 1 && line.top < strip.bottom - 2 && line.bottom > strip.top + 2));
+  }).map((words) => words.textContent);
+})`;
+
 async function savedGame(page: Devtools): Promise<GameState | null> {
   const raw = await page.evaluate<string | null>(`localStorage.getItem(${JSON.stringify(SAVE_KEY)})`);
   return raw ? (JSON.parse(raw).state as GameState) : null;
@@ -271,6 +283,7 @@ async function main(): Promise<void> {
     const shown = await page.evaluate<string | undefined>(`document.documentElement.dataset.theme`);
     if (saved !== options.theme || shown !== onPage) problem(`${when} the theme is ${saved} in the game and ${shown} on the page, not ${options.theme} and ${onPage}`);
     if (options.phone && !(await page.evaluate<boolean>(`!!document.querySelector(".game--phone")`))) problem(`${when} the page doesn't use the phone layout`);
+    if (!options.phone) for (const name of await page.evaluate<string[]>(TILE_WORDS_CUT)) problem(`${when} "${name}" doesn't fit on its tile`);
   };
   await checkTheme("At the start");
   // With bots: the game has one person and the rest bots, each marked with the robot on its card.

@@ -4,7 +4,7 @@
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { THEMES } from "@game/shared";
+import { OFFERED_THEMES, THEMES } from "@game/shared";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\/\*.*?\*\//gs, "");
 
@@ -51,7 +51,10 @@ describe("the style sheets every theme shares", () => {
 
 describe("a theme's own style sheet", () => {
   it.each(THEMES.map(({ id }) => id))("sets every variable: %s", (id) => {
-    expect(forgottenBy(read(`./${id}/${id}.css`))).toEqual([]);
+    const forgotten = forgottenBy(read(`./${id}/${id}.css`));
+    // A theme still being made may have Model city's dice (Last Encore's come in 10.7).
+    const finished = OFFERED_THEMES.some((theme) => theme.id === id);
+    expect(forgotten.filter((name) => finished || !/^--(die|pip)-/.test(name))).toEqual([]);
   });
 
   it("is told of one it forgot", () => {

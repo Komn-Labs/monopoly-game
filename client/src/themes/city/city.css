@@ -126,6 +126,7 @@
   --card-line: #cfae6c;
   --card-line-strong: #b98f3f;
   --card-now: #01413f;
+  --card-now-ink: #f6ead8;
   --card-stamp: #fbf2e2;
   --card-alert: #a3161b;
   --card-foot: linear-gradient(#00382d, #002a22);
@@ -135,6 +136,7 @@
   --card-bid: #fbe6ad;
   --card-clock: #f2c65c;
   --card-button: linear-gradient(#00513f, #003c30);
+  --card-button-ink: #f6ead8;
   --card-button-pale: linear-gradient(#fdf3dc, #f1e0b8);
   --card-button-pale-off: #b5ad95;
   --card-button-pale-ink: #10443a;

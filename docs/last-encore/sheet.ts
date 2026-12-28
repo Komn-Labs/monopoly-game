@@ -3,15 +3,15 @@
  * sheet.html beside it, one page with every drawing in it that opens in any browser.
  */
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { cardArt, type CardKind } from "./cards.js";
-import { ICONS } from "./icons.js";
+import { cardArt, type CardKind } from "../../client/src/themes/lastEncore/cards.js";
+import { ICONS } from "../../client/src/themes/lastEncore/icons.js";
 import { BOARD, CARDS, CARD_DECKS, HOTEL, PLAYER_COLORS, type ColorGroup, type Tile } from "../../shared/src/index.js";
+import { SET_COLORS as SETS } from "../../client/src/themes/lastEncore/colors.js";
 import { BACKSTAGE, MERCH, TILES } from "./words.js";
 
 const here = (path: string) => new URL(path, import.meta.url);
 const file = (path: string) => `data:image/svg+xml;base64,${Buffer.from(readFileSync(here(path))).toString("base64")}`;
 
-export const SETS: Record<ColorGroup, string> = { brown: "#b5623a", lightBlue: "#4fd1e8", pink: "#ff4f9a", orange: "#ff9f1c", red: "#e5262f", yellow: "#ffd23f", green: "#27c46b", darkBlue: "#4461f2" };
 const LEGS: Record<ColorGroup, string> = { brown: "Garage Years", lightBlue: "Club Circuit", pink: "College Halls", orange: "Summer Festivals", red: "Theatre Run", yellow: "Coast Arenas", green: "World Stadiums", darkBlue: "Grand Finale" };
 /** Which piece each player colour has, in PLAYER_COLORS' order. */
 const PIECES = [["guitar", "Guitar"], ["drums", "Drum kit"], ["bus", "Tour bus"], ["amplifier", "Amplifier"], ["headphones", "Headphones"], ["microphone", "Microphone"], ["vinyl", "Vinyl record"], ["rivet", "Rivet"]] as const;
@@ -37,7 +37,7 @@ const tiles = BOARD.map((t) => {
   const { row, col, side } = place(t.index);
   const [owner, built, mortgaged] = OWNED[t.index] ?? [];
   const strip = t.type === "property" ? `<span class="strip" style="background:${SETS[t.group]}">${built === HOTEL ? svg("hotel", "hotel") : svg("house", "house").repeat(built ?? 0)}</span>` : "";
-  const here = STANDING.filter(([at]) => at === t.index).map(([, p]) => `<img class="figure" src="${file(`art/pieces/${PIECES[p]![0]}.svg`)}" alt="" style="--p:${PLAYER_COLORS[p]!.value}">`).join("");
+  const here = STANDING.filter(([at]) => at === t.index).map(([, p]) => `<img class="figure" src="${file(`../../client/src/themes/lastEncore/art/pieces/${PIECES[p]![0]}.svg`)}" alt="" style="--p:${PLAYER_COLORS[p]!.value}">`).join("");
   return `<div class="tile ${side} ${t.index % 10 ? "" : "corner"} ${t.type} ${mortgaged ? "mortgaged" : ""}" style="grid-area:${row}/${col}">${strip}<span class="body">${svg(iconName(t))}<b>${TILES[t.index]}</b><small>${mortgaged ? "MORTGAGED" : caption(t)}</small></span>${owner === undefined ? "" : `<i class="owner" style="background:${PLAYER_COLORS[owner]!.value}"></i>`}${here}</div>`;
 }).join("");
 
@@ -61,9 +61,9 @@ const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 @font-face{font-family:Cabin;src:url(data:font/woff2;base64,${readFileSync(here("../../client/src/themes/city/fonts/cabin-latin-wght-normal.woff2")).toString("base64")}) format("woff2");font-weight:400 700}
 :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b0d14;color:#f4f1ea;font:16px/1.5 Cabin,system-ui,sans-serif}
 main{max-width:1180px;margin:auto;padding:32px 20px 80px}header img{width:min(420px,80%)}h1{font-size:28px;margin:8px 0 4px}h2{margin:56px 0 6px;font-size:22px}h2+p{margin:0 0 20px}p{color:#b9c0ce;max-width:70ch}h3{margin:0 0 6px;font-size:17px}
-.frame{border-style:solid;border-width:clamp(12px,2.2vw,24px);border-image:url("${file("art/board-frame.svg")}") 34 fill stretch;width:min(100%,1040px);margin:auto}
+.frame{border-style:solid;border-width:clamp(12px,2.2vw,24px);border-image:url("${file("../../client/src/themes/lastEncore/art/board-frame.svg")}") 34 fill stretch;width:min(100%,1040px);margin:auto}
 .grid{container-type:inline-size;aspect-ratio:1;display:grid;grid-template:1.6fr repeat(9,minmax(0,1fr)) 1.6fr/1.6fr repeat(9,minmax(0,1fr)) 1.6fr;gap:3px;background:#0b0d14;font-size:.99cqw}
-.centre{grid-area:2/2/11/11;background:url("${file("art/centre.svg")}") center/cover;border:1px solid #3a4359;display:grid;place-items:center;align-content:center;gap:1.6em;padding-bottom:9%}.centre strong{font-size:3.6em;line-height:1}
+.centre{grid-area:2/2/11/11;background:url("${file("../../client/src/themes/lastEncore/art/centre.svg")}") center/cover;border:1px solid #3a4359;display:grid;place-items:center;align-content:center;gap:1.6em;padding-bottom:9%}.centre strong{font-size:3.6em;line-height:1}
 .button{font:600 1.9em Cabin,sans-serif;color:#160a02;background:linear-gradient(#ff9a4d,#ff6a1a);border:1px solid #ffc79c;border-radius:.6em;padding:.45em 1.5em;box-shadow:0 .2em 0 #a63b00,0 0 1.2em rgb(255 106 26/.45)}
 .tile{position:relative;background:linear-gradient(#232a3d,#1b2130);border-radius:3px;box-shadow:inset 0 0 0 1px #353e54;display:flex;min-width:0;min-height:0;text-align:center;line-height:1.12}
 .bottom{flex-direction:column}.top{flex-direction:column-reverse}.left{flex-direction:row-reverse}.strip{flex:none;display:flex;gap:.12em;align-items:center;justify-content:center;border-radius:2px;box-shadow:inset 0 1px 0 rgb(255 255 255/.35)}
@@ -83,7 +83,7 @@ main{max-width:1180px;margin:auto;padding:32px 20px 80px}header img{width:min(42
 .icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:16px;text-align:center;font-size:13px;line-height:1.2}.icons .icon{width:48px;height:48px}.swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;font-size:14px}.swatches i{display:block;height:56px;border-radius:8px;box-shadow:inset 0 0 0 1px rgb(255 255 255/.15)}
 .lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:32px}ol{margin:0;padding-left:26px;color:#dfe2ea}li{margin:3px 0}
 </style></head><body><main>
-<header><img src="${file("art/logo.svg")}" alt="Last Encore"><h1>Design sheet</h1><p>A world tour with the band Neon Talons and Rivet, their chrome raven. The rules, the prices and the order of the tiles are the same as on every board: only the look and the words change.</p></header>
+<header><img src="${file("../../client/src/themes/lastEncore/art/logo.svg")}" alt="Last Encore"><h1>Design sheet</h1><p>A world tour with the band Neon Talons and Rivet, their chrome raven. The rules, the prices and the order of the tiles are the same as on every board: only the look and the words change.</p></header>
 <h2>The board</h2><p>With amp stacks (houses), main stages (hotels), owners, mortgages and all eight pieces on it, to see that everything stands out on the dark tiles.</p>
 <div class="frame"><div class="grid">${tiles}<div class="centre"><strong>Ann’s turn</strong><div class="dice">${face(4, "die")}${face(3, "die")}</div><span class="button">Roll dice</span></div></div></div>
 <h2>The cards</h2><p>A place’s card is a stage pass in a metal frame. Backstage Pass is a torn concert ticket, and Merch Crate is a flight case.</p>
@@ -91,7 +91,7 @@ main{max-width:1180px;margin:auto;padding:32px 20px 80px}header img{width:min(42
 <h2>The dice</h2><p>Black metal with glowing orange pips: flat when they lie still, cubes while they roll.</p>
 <div class="bigdice">${[1, 2, 3, 4, 5, 6].map((n) => face(n, "die")).join("")}${cube("rotateX(-28deg) rotateY(-32deg)", [5, 3, 6])}${cube("rotateX(-40deg) rotateY(-52deg) rotateZ(14deg)", [2, 6, 4])}</div>
 <h2>The pieces</h2><p>Each belongs to a player’s colour and keeps a rim in it, so both the shape and the colour tell players apart. Below each: its size on the board, and smaller.</p>
-<div class="pieces">${PIECES.map(([id, name], i) => `<figure><span class="coin" style="--p:${PLAYER_COLORS[i]!.value}"><img src="${file(`art/pieces/${id}.svg`)}" alt=""></span><span class="small"><img src="${file(`art/pieces/${id}.svg`)}" alt=""><img src="${file(`art/pieces/${id}.svg`)}" alt=""></span><figcaption>${name}</figcaption></figure>`).join("")}</div>
+<div class="pieces">${PIECES.map(([id, name], i) => `<figure><span class="coin" style="--p:${PLAYER_COLORS[i]!.value}"><img src="${file(`../../client/src/themes/lastEncore/art/pieces/${id}.svg`)}" alt=""></span><span class="small"><img src="${file(`../../client/src/themes/lastEncore/art/pieces/${id}.svg`)}" alt=""><img src="${file(`../../client/src/themes/lastEncore/art/pieces/${id}.svg`)}" alt=""></span><figcaption>${name}</figcaption></figure>`).join("")}</div>
 <h2>The icons</h2><p>One for every tile, in one colour, clear at 24 pixels.</p>
 <div class="icons">${BOARD.filter((t, i) => BOARD.findIndex((u) => iconName(u) === iconName(t)) === i).map((t) => `<span>${svg(iconName(t))}<br>${TILES[t.index]}</span>`).join("")}<span>${svg("house")}<br>Amp stack</span><span>${svg("hotel")}<br>Main stage</span></div>
 <h2>The colours</h2><p>The eight legs of the tour, then the page.</p>

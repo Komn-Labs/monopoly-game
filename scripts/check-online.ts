@@ -42,7 +42,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { LINES } from "../shared/src/bots/chat.js";
-import { THEMES } from "../shared/src/themes.js";
+import { OFFERED_THEMES } from "../shared/src/themes.js";
 import { Devtools, agree, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { pretendVoice } from "./pretendVoice.js";
 
@@ -62,7 +62,7 @@ const DEBUG_PORT = 9334;
 const SESSION_KEY = "boardgame.online";
 const BOTS = 3;
 /** The board Ann picks: the last one offered, so not the one a room starts with once there are more. */
-const BOARD = THEMES.at(-1)!;
+const BOARD = OFFERED_THEMES.at(-1)!;
 const ADMIN_KEY = "only-for-the-checks-on-this-computer-admin";
 /** The lines a bot can say, as patterns (a slot matches anything). */
 const BOT_LINES = Object.values(LINES)
