@@ -6,6 +6,7 @@
  * page is for on the screen without scrolling. Then it goes the whole way as a player would: home page, setup, a game, results.
  * Not here: "a new version is out" (needs two versions of the server) and what the app alone shows.
  */
+import { THEMES } from "../shared/src/themes.js";
 import { LOADING_TIPS } from "../client/src/loading/loadingTips.js";
 import { DOWN_AFTER_MS } from "../client/src/game/problems.js";
 import { agree, Devtools, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
@@ -207,7 +208,13 @@ export async function phonePages(ctx: PhonePagesContext): Promise<void> {
     await accept(host);
     await waitFor("the public room", () => there(host, ".room .room-code"));
     await page.send("Page.bringToFront");
+    // The host picks a board (the last one offered), and the list says which.
+    const board = THEMES.at(-1)!;
+    await host.evaluate(press(".room__row", "Board theme"));
+    await waitFor("the boards to pick from", () => there(host, ".room-theme input"));
+    await host.evaluate(`document.querySelector('.room-theme input[value="${board.id}"]').click()`);
     await waitFor("the public room on the list", () => there(page, ".home__room"), 20_000);
+    await waitFor(`the list to say ${board.name}`, () => page.evaluate<boolean>(`document.querySelector(".home__room .home__theme")?.textContent === ${JSON.stringify(`${board.name} board`)}`), 10_000).catch((error: Error) => problem(error.message));
     await auditSizes(page, "The home page with a public room", "phone", problem);
     await shut(host);
 

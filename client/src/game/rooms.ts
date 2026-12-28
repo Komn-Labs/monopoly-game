@@ -2,7 +2,7 @@
  * The home page's small pure helpers (step 7.2): which listed room quick play
  * joins, how a listing reads, and the nickname this browser remembers.
  */
-import type { RoomListing } from "@game/shared";
+import { THEMES, type RoomListing } from "@game/shared";
 
 /** Whether a person can still take a seat: a free one, or one a bot gives up. */
 export function hasRoomForPerson(room: RoomListing): boolean {
@@ -24,6 +24,9 @@ export function describeListing(room: RoomListing): string {
   if (room.started) return `in progress, ${who ?? `${room.players} playing`}`;
   return who ?? `${room.players} of ${room.maxPlayers} players`;
 }
+
+/** The name of the room's board, or null for one this page doesn't know (the server and a page can be of different versions for a while). */
+export const listedTheme = (room: RoomListing): string | null => THEMES.find((theme) => theme.id === room.themeId)?.name ?? null;
 
 export const NICKNAME_KEY = "boardgame.nickname";
 

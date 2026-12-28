@@ -409,6 +409,11 @@
   font-weight: 600;
 }
 
+/* The board the room plays on. */
+.home__theme {
+  color: var(--ink-soft);
+}
+
 .home__pips {
   display: flex;
   gap: 4px;
