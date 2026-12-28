@@ -9,7 +9,7 @@
  *   - the invite button opens the phone's share sheet, with the room's link;
  *   - once playing, both screens fit without scrolling and show the same money.
  */
-import { answerCounted, PLAY_STEP, sleep, waitFor, Devtools } from "./browserTools.js";
+import { agree, PLAY_STEP, sleep, waitFor, Devtools } from "./browserTools.js";
 import { SIZES, SIZE_NAMES, auditSizes as auditPhone, resize, type SizeName } from "./phoneTools.js";
 
 export interface PhoneOnlineContext {
@@ -122,29 +122,18 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     if (!(await host.evaluate<boolean>(`!!document.querySelector(".home__play")`))) problem("Back with the terms open left the home page");
     await waitFor("Create a room again", () => host.evaluate<boolean>(pressButton("Create a room")));
     await waitFor("the terms again", () => host.evaluate<boolean>(`!!document.querySelector(".terms")`));
-    await host.evaluate(`document.querySelector(".terms__agree input").click()`);
-    await waitFor("Accept and play", () => host.evaluate<boolean>(pressButton("Accept and play", ".terms")));
-    await waitFor("the question about counting", () => host.evaluate<boolean>(`!!document.querySelector(".terms--counted")`));
-    await auditSizes(host, "The question about counting", "phone");
-    // Both answers side by side, as large as each other, their words not cut off, and in sight without scrolling.
+    // Its button and what it agrees to are in sight without scrolling, at every size.
     for (const size of SIZE_NAMES) {
       await resize(host, size);
       await sleep(200);
       const fit = await host.evaluate<string | null>(`(() => {
-        const buttons = [...document.querySelectorAll(".terms--counted .terms__foot button")];
-        const [no, yes] = buttons.map((el) => el.getBoundingClientRect());
-        const whole = buttons.every((el) => {
-          const words = document.createRange();
-          words.selectNodeContents(el);
-          return words.getBoundingClientRect().right <= el.getBoundingClientRect().right - 4;
-        });
-        const same = Math.abs(no.width - yes.width) < 1 && Math.abs(no.height - yes.height) < 1 && Math.abs(no.top - yes.top) < 1;
-        return same && whole && no.top >= 0 && no.bottom <= innerHeight + 0.5 ? null : JSON.stringify({ no, yes, whole, innerHeight });
+        const [words, button] = [".terms__agree", ".terms .big-button"].map((part) => document.querySelector(part).getBoundingClientRect());
+        return words.top >= 0 && words.bottom <= button.top + 0.5 && button.bottom <= innerHeight + 0.5 ? null : JSON.stringify({ words, button, innerHeight });
       })()`);
-      if (fit) problem(`The question about counting, ${size}: its two answers aren't equal, cut off, or not in sight: ${fit}`);
+      if (fit) problem(`The terms, ${size}: what the button agrees to isn't in sight beside it: ${fit}`);
     }
     await resize(host, "phone");
-    await answerCounted(host, true);
+    await agree(host);
     await waitFor("the host's waiting room", () => host.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
     const code = (await host.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
     await sleep(800);

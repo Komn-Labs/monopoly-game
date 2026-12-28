@@ -35,8 +35,8 @@ describe("Coming back", () => {
     expect(page({}, 1)).toContain("1 new, and 3 who had played on a day before, each counted once a day. New players: 1 so far today Returning 3 New 1");
   });
 
-  it("says what part of those who played had said yes, and never more than all", () => {
-    expect(page()).toContain("In this time about 63% of those who played had said yes, so the real numbers of players are higher.");
+  it("says what part of those who played had agreed, and never more than all", () => {
+    expect(page()).toContain("In this time about 63% of those who played had agreed to it, so the real numbers of players are higher.");
     expect(page({ played: 5 })).toContain("about 100% of those");
     expect(page({ played: 0, days: [], active: 0 })).toContain("Nobody has played in this time, so");
   });

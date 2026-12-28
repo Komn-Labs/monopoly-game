@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KEPT_DAYS } from "../../../server/src/stats/players.js";
-import { COUNTED_DAYS, COUNTED_KEY, Counted, CountedQuestion, CountedTeller, FORGET_KEY, LONGEST_FORGET_MS } from "./counted.js";
+import { COUNTED_DAYS, COUNTED_KEY, Counted, CountedTeller, FORGET_KEY, LONGEST_FORGET_MS } from "./counted.js";
 
 const store = () => {
   const items = new Map<string, string>();
@@ -70,7 +70,7 @@ describe("what this browser keeps", () => {
   it("is nothing where nothing can be kept, or was spoiled", () => {
     const { counted } = make(null);
     counted.say(true);
-    expect([counted.answer, counted.number, counted.canKeep]).toEqual([null, null, false]);
+    expect([counted.answer, counted.number]).toEqual([null, null]);
     const full = new Counted({ ...store(), setItem: () => { throw new Error("full"); } }, newNumber);
     full.say(true);
     expect(full.number).toBeNull();
@@ -81,56 +81,21 @@ describe("what this browser keeps", () => {
 });
 const newestNumber = (n: number) => String(n).padStart(32, "0");
 
-describe("the question", () => {
-  const question = (kept = store() as ReturnType<typeof store> | null) => {
-    const shown: boolean[] = [];
-    const { counted } = make(kept);
-    return { counted, shown, asked: new CountedQuestion(counted, (open) => void shown.push(open)) };
-  };
+describe("agreeing to the terms", () => {
+  it("turns the counting on", () => {
+    const { counted } = make();
+    counted.agreed();
+    expect([counted.answer, counted.number]).toEqual(["yes", newestNumber(1)]);
+  });
 
-  it("is asked once, and either answer lets the game go on", async () => {
+  it("changes no choice made before: a no stays a no, and a number stays the same", () => {
     for (const yes of [true, false]) {
-      const kept = store();
-      const { asked, shown, counted } = question(kept);
-      const going = asked.ask();
-      asked.answer(yes);
-      await going;
-      await asked.ask();
-      await question(kept).asked.ask();
-      expect(shown).toEqual([true, false]);
-      expect(counted.answer).toBe(yes ? "yes" : "no");
+      const { counted } = make();
+      counted.say(yes);
+      const { number } = counted;
+      counted.agreed();
+      expect([counted.answer, counted.number]).toEqual([yes ? "yes" : "no", number]);
     }
-  });
-
-  it("closed without an answer keeps nothing, isn't asked again on this visit, and is on the next", async () => {
-    const kept = store();
-    const { asked, shown, counted } = question(kept);
-    const going = asked.ask();
-    asked.answer(null);
-    await going;
-    await asked.ask();
-    expect(shown).toEqual([true, false]);
-    expect(kept.items.size).toBe(0);
-    // Nor when the page that asked was left for a room, and is there again.
-    const again: boolean[] = [];
-    await new CountedQuestion(counted, (open) => void again.push(open)).ask();
-    expect(again).toEqual([]);
-    const next = question(kept);
-    void next.asked.ask();
-    expect(next.shown).toEqual([true]);
-  });
-
-  it("two who ask at once wait for the same answer", async () => {
-    const { asked } = question();
-    const both = Promise.all([asked.ask(), asked.ask()]);
-    asked.answer(false);
-    await both;
-  });
-
-  it("isn't asked where the answer can't be kept", async () => {
-    const { asked, shown } = question(null);
-    await asked.ask();
-    expect(shown).toEqual([]);
   });
 });
 

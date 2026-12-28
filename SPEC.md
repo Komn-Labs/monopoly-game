@@ -512,12 +512,14 @@ and its rules. Google Play asks for both, and for the terms to be accepted befor
 players can write to each other. Links stand at the foot of the home and invite pages.
 
 - **Who:** Komn Labs, Sri Lanka, support@komnlabs.com. **Youngest age online:** 13.
-- **Accepting:** asked once in each browser, before a player's first online game
-  (Play, Create a room, Join, Go back to your game). The box is never ticked by
-  itself. Watching and a game on one screen don't ask. There are no accounts, so
-  only the browser knows it (`client/src/game/terms.ts`); a new `TERMS_VERSION`
-  asks everyone again. Right after it, also once, comes a question of its own: may we count
-  you when you come back (`client/src/game/counted.ts`, [docs/ADMIN.md](docs/ADMIN.md), section 6)? A no is as good for playing.
+- **Agreeing:** asked once in each browser, before a player's first online game
+  (Play, Create a room, Join, Go back to your game), in one window with one button,
+  **Agree and play** (since 9.9; before that a box to tick and a second window). It names
+  all it agrees to: the terms, the policy, being 13 or older, and that we count the player
+  when they come back (`client/src/game/counted.ts`, [docs/ADMIN.md](docs/ADMIN.md), section 6),
+  which can be turned off in the policy. Watching and a game on one screen don't ask. There are no accounts, so
+  only the browser knows it (`client/src/game/terms.ts`); only a new `TERMS_VERSION`
+  asks everyone again.
 - **The texts must stay true** (`client/src/screens/LegalText.tsx`). What they
   rest on, so change them together:
 
@@ -531,7 +533,7 @@ players can write to each other. Links stand at the foot of the home and invite 
   | Counts for each day: rooms opened, why some closed without a game, why people couldn't join one, reports by reason, the most people and rooms at once, how soon lost players were back, how long answers took, and problems by kind and game version (a page that crashes while it is online says only that it did); nothing about who | For good, in the stats database (D1, in the EU) | Steps 14.2, 14.4 and 14.8 (`server/src/stats/`) |
   | A visitor of the day: a hash of address, browser and the day's salt, with the country, device, first page, website or app, hour, how far they came, and the code of our own post whose link they came by (`?ref=`, only one we made) | Until the day is added up: at the first visit, or look at the admin page, from 03:00 UTC on. Then only totals, for good. D1's own restore history: 7 days | Step 14.4 (`server/src/stats/visits.ts`) |
   | A record of each online game: times, how it ended, how many people and bots, their countries and characters in alphabetical order, house rules, what happened on the board, why players left, whether they talked. No names, room code or words | For good, in the stats database | Step 14.5 (`server/src/stats/games.ts`, `retell.ts`) |
-  | Only of players who said yes: a hash of a random number in their browser, the first and last day they played, whether they played 1, 7 and 30 days after the first, and the code of our post they came by on the first. Joined to nothing else | Until they change their mind in the policy, 13 months at most. New and returning players per day, as totals, for good. D1's own restore history: 7 days | Step 14.12 (`server/src/stats/players.ts`) |
+  | Only of players who agreed with the terms since 9.9, or said yes before, and didn't turn it off: a hash of a random number in their browser, the first and last day they played, whether they played 1, 7 and 30 days after the first, and the code of our post they came by on the first. Joined to nothing else | Until they turn it off in the policy, 13 months at most. New and returning players per day, as totals, for good. D1's own restore history: 7 days | Step 14.12 (`server/src/stats/players.ts`) |
   | The live chat | Never; a private room can connect browsers directly | C3 |
   | Internet address, scrambled, for the limits per address | In the game server's memory only, until it restarts at the latest: never saved, logged or sent (`server/src/addresses.ts`) | C2, D |
   | Internet address, browser type | Cloudflare's logs for the Worker, 7 days at most | `observability` in `wrangler.jsonc` |
@@ -539,7 +541,7 @@ players can write to each other. Links stand at the foot of the home and invite 
   | The address for notifications (13.9), only if the player turned them on | In memory only, with the seat: until it is given up, or the server restarts | `server/src/notices.ts` |
   | A notification: the room's code, and for an offer the name of who made it | Encrypted for the player's browser; its push service (Google, Apple, Mozilla or Microsoft) holds it for 90 s at most | `server/src/push.ts` |
   | The game's own pages and pictures (13.8) | In the browser, until the next version | `CacheStorage` (`client/src/app/kept.ts`) |
-  | Player name, sound, vibration, notifications on or off, saved game, seat, blocked players, terms, the answer to being counted and (after a yes, 13 months) its random number, best score | In the browser | `localStorage`, `sessionStorage` |
+  | Player name, sound, vibration, notifications on or off, saved game, seat, blocked players, terms, whether they are counted and (while they are, 13 months) its random number, best score | In the browser | `localStorage`, `sessionStorage` |
 
   The admin dashboard (Phase 14) counts visits and countries: each of its steps changes
   the policy with what it adds (docs/ADMIN.md, section 11).

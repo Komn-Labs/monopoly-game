@@ -247,7 +247,7 @@ How we get from today's board demo to a finished online multiplayer game.
   shows the picked theme's board in 3D, with the players' characters standing under it
   and moving at random. **Next: the rest of 11.7
   (message pages and the one-screen setup page).**
-- 🚀 **Phase 9, Launch**: 5 of 8. **9.1** and **9.2** done early (before Phase
+- 🚀 **Phase 9, Launch**: 6 of 9. **9.9** (28 December 2026) done: a new player agrees once, with one button. **9.1** and **9.2** done early (before Phase
   8): the page on Cloudflare Pages, the server on Render. **9.6** (added 24
   December 2026) done: the page and the server are one Cloudflare Worker, with
   the rooms in a Durable Object and plain WebSockets in place of Socket.IO
@@ -366,7 +366,7 @@ with Play again, Change players and Look at the board.
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
 | 7 | Lobby and room screens | M | 6 / 6 ✅ | Join a game from a link |
 | 8 | Polish | M | 6 / 9 | Looks and feels finished |
-| 9 | Launch | S | 4 / 7 | Live on the internet |
+| 9 | Launch | S | 6 / 9 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 | 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
 | 12 | Computer players (bots) | L | 8 / 9 | Bots fill rooms and play like people |
@@ -2189,6 +2189,15 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
   - Achieve: ✓ both open by their address, with no server, on a computer and a phone;
     ✓ `check:online`: no room before the terms are accepted, and nobody is asked twice.
     Before the launch: someone with legal knowledge reads them.
+- [x] **9.9 One agreement before playing online** · S (#288) *(added 28 December 2026, at the owner's request)*
+  - Build: one window with one button, **Agree and play**, instead of a box to tick and then the question
+    of 14.12. It covers the terms, the privacy policy, being 13 or older and being counted on coming back.
+    Asked once; again only when the terms change in an important way. No email address, no account.
+  - How: `TermsDialog.tsx`, `game/terms.ts`, `game/counted.ts`; docs/ADMIN.md, section 6. Counting is
+    turned off in the privacy policy. Earlier answers stay.
+  - Achieve: ✓ tests: nothing is kept before the press, and an earlier no stays a no; ✓ the online, phone,
+    tablet and admin checks reach the room with one press; the words and the button are in sight together at
+    every phone size. Open: whether one yes for both is enough in the EU (nobody with legal knowledge has read it).
 
 **Phase done when:**
 - [ ] 🚀 Anyone with the link can play a full game online.
@@ -2872,6 +2881,7 @@ puts it live.
   - Achieve: server tests (an unknown code, a second link the same day, too long a code, a removed
     link); a visit through a link shows on the page.
 - [x] **14.12 Coming back** · M
+  - Changed by 9.9: no question of its own any more, players agree with the terms.
   - Build: players are asked once, before their first online game, whether we may count them when they
     come back. The page **Coming back** shows new and returning players, how many play again on day 1, 7
     and 30, by week and by link, and what share said yes.
