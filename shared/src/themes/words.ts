@@ -29,10 +29,12 @@ export interface ThemeWords {
   hotel: Counted;
   /** `place` follows "in", "to" and "out of": "in jail", "in the Security Room". `the` stands alone: "not the jail!" */
   jail: { place: string; the: string };
-  /** The card that lets a player out. `full` is its whole name: "a get out of jail card" is "a " and this. */
-  jailCard: Counted & { full: string };
+  /** The card that lets a player out. `full` is its whole name, where there is room for it: "a get out of jail card". */
+  jailCard: Counted & { full: Pick<Counted, "a" | "one"> };
   /** After "pay the": "jail fine". */
   jailFine: string;
+  /** What follows "paid $100" for each tax tile: "Income Tax" (the one with a choice), "Luxury Tax". */
+  taxPaid: Readonly<Record<"income" | "luxury", string>>;
   /** Follows "on" and "back from": "on holiday". */
   holiday: string;
 }

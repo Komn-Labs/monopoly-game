@@ -21,16 +21,17 @@ export const MADE_UP: ThemeWords = {
   house: { a: "an igloo", one: "igloo", many: "igloos" },
   hotel: { a: "an iceberg", one: "iceberg", many: "icebergs" },
   jail: { place: "the fridge", the: "the fridge" },
-  jailCard: { a: "a thaw pass", one: "thaw pass", many: "thaw passes", full: "sunny thaw pass" },
+  jailCard: { a: "a thaw pass", one: "thaw pass", many: "thaw passes", full: { a: "a sunny thaw pass", one: "sunny thaw pass" } },
   jailFine: "thaw fee",
+  taxPaid: { income: "in blips", luxury: "in blops" },
   holiday: "a snow day",
 };
 
-/** Runs `play` with the made-up words in place of a theme's own, and puts them back. */
-export function inMadeUpTheme<T>(play: () => T, theme: ThemeId = "city"): T {
+/** Runs `play` with other words in place of a theme's own, and puts them back. */
+export function withWords<T>(other: ThemeWords, play: () => T, theme: ThemeId = "city"): T {
   const words = WORDS as Record<ThemeId, ThemeWords>;
   const own = words[theme];
-  words[theme] = MADE_UP;
+  words[theme] = other;
   try {
     return play();
   } finally {
@@ -38,11 +39,11 @@ export function inMadeUpTheme<T>(play: () => T, theme: ThemeId = "city"): T {
   }
 }
 
-/** Every word of Model city's that a made-up game must not say. "Start" only with its capital: "start a new game" is fine. */
+/** Every word of Model city's that a game in another theme must not say. "Start" only with its capital: "start a new game" is fine. */
 const CITY_NAMES = [...new Set(CITY_WORDS.tiles)].sort((a, b) => b.length - a.length);
 const THINGS = /\b(houses?|hotels?|jail|holiday)\b/i;
 
-/** The words of Model city's in what a made-up game said, or none. */
+/** The words of Model city's in what such a game said, or none. */
 export function cityWordsIn(said: string): string[] {
   const names = CITY_NAMES.filter((name) => new RegExp(`\\b${name}\\b`).test(said));
   const thing = THINGS.exec(said)?.[0];

@@ -161,7 +161,7 @@ const RULES: ActionRules = {
     stages: ["awaitingRoll"],
     check: (state, player) => {
       if (!player.inJail) return `You are not in ${wordsOf(state).jail.place}`;
-      if (player.jailCards.length === 0) return `You have no ${wordsOf(state).jailCard.full}`;
+      if (player.jailCards.length === 0) return `You have no ${wordsOf(state).jailCard.full.one}`;
       return null;
     },
     run: (draft, player) => useJailCard(draft, player),
