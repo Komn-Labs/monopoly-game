@@ -1,5 +1,6 @@
 /** The record of each online game, written over real connections, on Node's own SQLite. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MOVE_RANDOM_LIMIT, nextRandom, seedRng } from "@game/shared";
 import type { Connection } from "../../../client/src/connection.js";
 import { handleConnections, type ConnectionOptions } from "../connections.js";
 import { Hub } from "../hub.js";
@@ -21,9 +22,13 @@ let stats: Stats;
 let server: TestServer;
 const opened: Connection[] = [];
 
+// The same games in every run: with real luck, one in 200 was won before the 200 moves a test plays.
+let luck: Parameters<typeof nextRandom>[0];
+let games: number;
+
 const serve = (options: ConnectionOptions = {}) => {
   const hub = new Hub();
-  store = new RoomStore({ saved: new SavedRooms(storage), signer });
+  store = new RoomStore({ saved: new SavedRooms(storage), signer, makeSeed: () => `game ${++games}`, makeRandom: () => Math.floor(nextRandom(luck) * MOVE_RANDOM_LIMIT) });
   stats = new Stats(database);
   handleConnections(hub, store, { stats, version: "v1", botFill: false, rateLimits: false, emptyRoomMs: 60, ...options });
   server = new TestServer(hub);
@@ -35,6 +40,8 @@ const stop = () => {
 beforeEach(() => {
   database = new NodeStatsDatabase();
   storage = new MemoryStorage();
+  luck = { rng: seedRng("the dice") };
+  games = 0;
   serve();
 });
 afterEach(() => {
