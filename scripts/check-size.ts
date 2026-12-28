@@ -164,8 +164,9 @@ async function visit(browser: Devtools, path: string, ready: string, slow: boole
     filesAll: [...files],
     page,
     shut: async () => {
-      page.close();
+      // The page goes first: letting go of it takes the phone's size away, and it would then ask for a computer's pictures.
       await browser.send("Target.disposeBrowserContext", { browserContextId });
+      page.close();
     },
   };
 }

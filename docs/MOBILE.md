@@ -244,7 +244,7 @@ What a home page visit leaves out of its 391 KB comes behind it, without holding
 `scripts/check-size.ts`, a little over these numbers. It measures an upright phone only: a tablet and a
 computer get larger pictures.
 
-Since 11.11 (28 December 2026) the home page is a new one: 428 KB must come first, 155 KB of it its pictures. They are AVIF, half
+Since 11.11 (28 December 2026) the home page is a new one: 427 KB must come first, 138 KB of it its pictures. They are AVIF, half
 the size of the same in WebP; every browser the page is built for shows them.
 
 - **Not split:** all the game's own screens, with the results page and the confetti, are 26 KB of the 189 KB of code. Fetched
