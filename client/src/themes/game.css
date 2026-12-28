@@ -2552,6 +2552,12 @@
   cursor: pointer;
 }
 
+.deal__steps {
+  flex: none;
+  display: flex;
+  gap: 0.4em;
+}
+
 .deal__step {
   flex: none;
   min-width: 2.2em;

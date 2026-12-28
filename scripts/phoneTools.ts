@@ -100,9 +100,19 @@ export async function auditSizes(page: Devtools, what: string, back: SizeName, p
   await settle(page);
 }
 
-/** Pairs of buttons, links and boxes that lie over each other: a tap on one would be the other's. (A button inside another box is no pair.) */
-export const OVERLAPS = `(() => {
-  const all = [...document.querySelectorAll("button, a[href], input:not([type=hidden])")].filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden").map((el) => [el, el.getBoundingClientRect()]);
+/** Pairs of buttons, links and boxes that lie over each other: a tap on one would be the other's. (A button inside another box is no pair, nor is what has scrolled out of sight in a part that scrolls.) `within`: only in there, as in an open window. */
+export const overlaps = (within = "body"): string => `(() => {
+  const seen = (el) => {
+    const { top, right, bottom, left } = el.getBoundingClientRect();
+    const box = { top, right, bottom, left };
+    for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+      if (getComputedStyle(up).overflowY === "visible") continue;
+      const frame = up.getBoundingClientRect();
+      box.top = Math.max(box.top, frame.top); box.right = Math.min(box.right, frame.right); box.bottom = Math.min(box.bottom, frame.bottom); box.left = Math.max(box.left, frame.left);
+    }
+    return box;
+  };
+  const all = [...document.querySelector(${JSON.stringify(within)}).querySelectorAll("button, a[href], input:not([type=hidden])")].filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden").map((el) => [el, seen(el)]);
   const name = (el) => (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 20);
   const found = [];
   all.forEach(([a, r], i) => all.slice(i + 1).forEach(([b, q]) => {
@@ -111,6 +121,7 @@ export const OVERLAPS = `(() => {
   }));
   return found;
 })()`;
+export const OVERLAPS = overlaps();
 
 /** Whether the middle and the edges of the first shown element matching `selector` can be seen and hit now; else where it is, or what lies over it. */
 export const inSight = (selector: string): string => `(() => {

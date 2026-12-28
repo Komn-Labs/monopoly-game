@@ -26,6 +26,8 @@ interface GameMenuProps {
   onLeave: () => void;
   /** Online: the switch for notifications (app/Notify.tsx). */
   notify?: ReactNode;
+  /** Online, where the chat has no place of its own: the button that opens it. */
+  chat?: ReactNode;
 }
 
 /**
@@ -35,7 +37,7 @@ interface GameMenuProps {
  * game to start too, and the home page, where the game waits: installed on an
  * iPhone there is no other way back (13.8). What would lose a game or a seat is asked about first.
  */
-export function GameMenu({ state, view, me, busy, watching, title, seed, sound, onSound, onAsk, onBlocked, onLeave, notify }: GameMenuProps) {
+export function GameMenu({ state, view, me, busy, watching, title, seed, sound, onSound, onAsk, onBlocked, onLeave, notify, chat }: GameMenuProps) {
   const way = wayOut(state, view, me, { busy, watching });
   // The state in which bankruptcy was asked for too early, to say why until something changes.
   const [askedAt, setAskedAt] = useState<GameState | null>(null);
@@ -65,6 +67,7 @@ export function GameMenu({ state, view, me, busy, watching, title, seed, sound, 
         <button type="button" className="link-button" aria-pressed={sound} onClick={onSound}>
           {sound ? "🔊 Sound on" : "🔇 Sound off"}
         </button>
+        {chat}
         {notify}
         {!title && newGame}
         {me === null && (

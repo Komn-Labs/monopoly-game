@@ -33,12 +33,13 @@ export const typing = (): boolean => {
   return at instanceof HTMLTextAreaElement || (at instanceof HTMLInputElement && !["checkbox", "radio", "range", "button", "submit"].includes(at.type));
 };
 
-/** Whether the page has this layout, kept while the player types. */
-function steady(media: string) {
-  const layout = new SteadyLayout({ matches: matches(media), width: () => window.innerWidth, typing });
+/** Whether the page has this layout, kept while the player types. `except`: not where the page has this other one. */
+function steady(media: string, except?: string) {
+  const [has, hasOther] = [matches(media), except === undefined ? () => false : matches(except)];
+  const layout = new SteadyLayout({ matches: () => has() && !hasOther(), width: () => window.innerWidth, typing });
   const subscribe = (changed: () => void): (() => void) => {
     const leave = layout.subscribe(changed);
-    const forget = listen(media)(layout.resized);
+    const forget = listen(except === undefined ? media : `${media}, ${except}`)(layout.resized);
     window.addEventListener("resize", layout.resized);
     return () => {
       window.removeEventListener("resize", layout.resized);
@@ -63,6 +64,14 @@ export const touchNow = matches(TOUCH_SCREEN);
 
 /** Whether the player uses a finger: the dice are tapped, no key is named, and tips open on a tap (13.6). */
 export const useTouchScreen = (): boolean => useSyncExternalStore(subscribeTouch, touchNow, touchNow);
+
+/**
+ * An online game whose page is too narrow for the chat, the board and the panels beside each other: the chat is a button
+ * that opens it as a sheet, as in the waiting room. Not where the panels are under the board: the chat stands beside them there.
+ */
+export const CHAT_FOLDED = "(max-width: 1260px)";
+const folded = steady(CHAT_FOLDED, STACKED);
+export const useFoldedChat = (): boolean => useSyncExternalStore(folded.subscribe, folded.now, folded.now);
 
 /**
  * The setup page has one roomy layout for fingers (13.3), and the form in the board's middle for a computer: the

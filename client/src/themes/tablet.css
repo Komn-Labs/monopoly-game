@@ -170,6 +170,59 @@
   }
 }
 
+/*
+ * A short page with the board on top (two thirds of an iPad's screen, a small tablet, or an upright one with its keyboard up) has
+ * too small a board for the trade window's rows: they ran over each other. It is as wide as the page there, over the panels under the
+ * board too. (From the board, which is in the middle of the page, not `fixed`: a size container holds that too in an older Safari.)
+ */
+@media (max-aspect-ratio: 9/10) and (max-height: 900px), (max-width: 1100px) and (max-aspect-ratio: 5/4) and (max-height: 900px) {
+  :root[data-theme] .game:not(.game--phone):has(.deal) {
+    overflow: hidden;
+  }
+
+  :root[data-theme] .game:not(.game--phone):has(.deal) .board {
+    position: relative;
+    z-index: 5;
+  }
+
+  :root[data-theme] .game:not(.game--phone) .board__center > .deal-backdrop {
+    top: calc(var(--tiles) - max(12px, var(--safe-top)));
+    right: calc(50% - 50vw);
+    bottom: auto;
+    left: calc(50% - 50vw);
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  :root[data-theme] .game:not(.game--phone) .deal {
+    width: min(94vw, 48em);
+    max-height: min(94dvh, 42em);
+    font-size: 13px;
+  }
+}
+
+/* ---------- The panels beside the board ---------- */
+
+@media (min-aspect-ratio: 9/10) {
+  /* On a board much smaller than the page the middle's words ran over its tiles. */
+  :root[data-theme] .app.game:not(.game--phone) .board {
+    font-size: min(1.15vmin, var(--w) * 0.0145);
+  }
+}
+
+/* The chat, where it is a button in the menu: a dot for what is new, a mark for who is in the live chat. */
+.game-menu__chat {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.game-menu__chat .phone-dot {
+  top: 3px;
+  right: -4px;
+}
+
 /* ---------- The setup page sideways: a phone's, kept together in the middle instead of spread over the height ---------- */
 
 @media (min-aspect-ratio: 9/10) and (min-height: 541px) {
@@ -252,6 +305,25 @@
     width: 44px;
   }
 
+  /* The buttons for more cash go under the box where a board is too small for all of them in a row. */
+  :root[data-theme] .game:not(.game--phone) .deal__money {
+    flex-wrap: wrap;
+  }
+
+  :root[data-theme] .game:not(.game--phone) .deal__cash-box {
+    min-width: 6.5em;
+    height: 44px;
+  }
+
+  :root[data-theme] .game:not(.game--phone) .deal__steps {
+    gap: 3px;
+  }
+
+  /* Close and the other players to trade with stand over each other: a tap near one is that one's. */
+  :root[data-theme] .game:not(.game--phone) .deal__others {
+    margin-top: 1.6em;
+  }
+
   /* No key to press. */
   :root[data-theme] .game .shortcut {
     display: none;
@@ -308,4 +380,22 @@
 /* Near the top of the screen there is no room over it. */
 .tap-tip--under {
   transform: translate(-50%, 52px);
+}
+
+/* A tablet held sideways with its keyboard up: of the trade window what the cash is typed with, as on a phone. */
+@media (pointer: coarse) and (min-aspect-ratio: 5/4) and (max-height: 430px) {
+  :root[data-theme] .game:not(.game--phone) .deal :is(.deal__title, .deal__players, .deal__sum, .deal__note:not(.deal__note--problem)) {
+    display: none;
+  }
+
+  :root[data-theme] .game:not(.game--phone) .deal .deal__halves {
+    margin-right: 44px;
+  }
+}
+
+/* The smallest ones: the boxes alone. The keyboard is there to type with. */
+@media (pointer: coarse) and (min-aspect-ratio: 5/4) and (max-height: 330px) {
+  :root[data-theme] .game:not(.game--phone) .deal .deal__steps {
+    display: none;
+  }
 }
