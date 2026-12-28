@@ -27,7 +27,11 @@ import {
 import { fill, momentsOf, LINES } from "./bots/chat.js";
 import { playGame, standardPlans } from "./testing/gameCheck.js";
 import { giveSet, newGame, ownEverything } from "./testUtils.js";
-import { MADE_UP, cityWordsIn, inMadeUpTheme } from "./testing/madeUpTheme.js";
+import { MADE_UP, cityWordsIn, withWords } from "./testing/madeUpTheme.js";
+import { LAST_ENCORE_WORDS } from "./themes/lastEncore.js";
+
+/** Every theme's words. */
+const ALL_WORDS: [name: string, words: ThemeWords][] = THEMES.map((t) => [t.name, WORDS[t.id]]);
 
 /** What is wrong with a theme's words. */
 function problemsWith(words: ThemeWords): string[] {
@@ -63,7 +67,7 @@ function problemsWith(words: ThemeWords): string[] {
       if (effect.kind === "repairs") [`$${effect.perHouse}`, `$${effect.perHotel}`, words.house.one, words.hotel.one].forEach(must);
     });
   }
-  const small = [...Object.values(words.house), ...Object.values(words.hotel), ...Object.values(words.jail), ...Object.values(words.jailCard), words.jailFine, words.holiday];
+  const small = [...Object.values(words.house), ...Object.values(words.hotel), ...Object.values(words.jail), words.jailCard.a, words.jailCard.one, words.jailCard.many, ...Object.values(words.jailCard.full), words.jailFine, ...Object.values(words.taxPaid), words.holiday];
   need(small.every((word) => word.trim() !== ""), "a word is empty");
   return problems;
 }
@@ -72,8 +76,8 @@ function problemsWith(words: ThemeWords): string[] {
 const changed = (list: readonly string[], at: number, to: string): string[] => list.map((was, i) => (i === at ? to : was));
 
 describe("a theme's words", () => {
-  it.each(THEMES.map((t) => t.id))("%s has 40 tile names and 32 cards that say what they do", (id) => {
-    expect(problemsWith(WORDS[id])).toEqual([]);
+  it.each(ALL_WORDS)("%s has 40 tile names and 32 cards that say what they do", (_name, words) => {
+    expect(problemsWith(words)).toEqual([]);
   });
 
   it("are missed when one is missing, doubled or wrong", () => {
@@ -145,28 +149,31 @@ describe("a game in a theme with other words", () => {
     return [built([HOTEL, HOTEL]), built([HOTEL, 4]), built([2, 1]), mortgaged, jailed(1000, []), jailed(0, []), jailed(1000, ["chance"]), owing, ownEverything(newGame(3), "p1")];
   }
 
-  it("never says one of Model city's, in any reason, event or bot's line, and plays the same", () => {
+  it.each([
+    ["a made-up theme", MADE_UP, ["Plork 1 ", "igloos", "already has an iceberg", "in the fridge", "igloos go up evenly", "igloos come down evenly", "sell your igloos", "thaw fee", "sunny thaw pass", "thaw passes"]],
+    ["Last Encore", LAST_ENCORE_WORDS, ["Noisy Garage", "already has a main stage", "in the Security Room", "amp stacks go up evenly", "sell your amp stacks", "security fine", "You have no all-access pass", "all-access passes"]],
+  ] as const)("%s never says one of Model city's, in any reason, event or bot's line, and plays the same", (_name, words, shown) => {
     const plan = standardPlans("words", 60).find((p) => p.name.includes("colour sets"))!;
     const own = playGame(plan);
     const said = new Set<string>();
-    const run = inMadeUpTheme(() => {
-      for (const state of rarePositions()) for (const words of saidIn(state)) said.add(words);
+    const run = withWords(words, () => {
+      for (const state of rarePositions()) for (const line of saidIn(state)) said.add(line);
       let step = 0;
       return playGame(plan, (_before, _step, after, events) => {
         for (const event of events) if (event.type === "tradeCancelled") said.add(event.reason ?? "");
         const bots = after.players.map(({ id, name }) => ({ id, name }));
         for (const { topic, slots } of momentsOf(events, after, bots)) for (const line of LINES[topic]) said.add(fill(line, slots));
         // Every tenth position: there are hundreds of moves to try in each.
-        if (step++ % 10 === 0) for (const words of saidIn(after)) said.add(words);
+        if (step++ % 10 === 0) for (const line of saidIn(after)) said.add(line);
         return [];
       });
     });
 
     expect(run.steps).toEqual(own.steps);
     expect(run.state).toEqual(own.state);
-    expect([...said].flatMap((words) => (cityWordsIn(words).length > 0 ? [words] : []))).toEqual([]);
+    expect([...said].filter((line) => cityWordsIn(line).length > 0)).toEqual([]);
     // The game did talk about these, so the test above looked at something.
     const all = [...said].join("\n");
-    for (const word of ["Plork 1 ", "igloos", "already has an iceberg", "in the fridge", "igloos go up evenly", "igloos come down evenly", "sell your igloos", "thaw fee", "sunny thaw pass", MADE_UP.jailCard.many]) expect(all).toContain(word);
+    for (const word of shown) expect(all).toContain(word);
   });
 });

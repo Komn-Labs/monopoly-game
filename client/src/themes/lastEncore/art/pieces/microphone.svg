@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+<defs>
+<radialGradient id="g" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#aeb6c6"/><stop offset="1" stop-color="#4a5266"/></radialGradient>
+<linearGradient id="b" x1="0" x2="1"><stop offset="0" stop-color="#ff9ed0"/><stop offset=".4" stop-color="#ec3f97"/><stop offset="1" stop-color="#7a1450"/></linearGradient>
+<pattern id="p" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H11M0 0V11" stroke="#2b3140" stroke-width="3.4"/></pattern>
+</defs>
+<g transform="rotate(34 100 100)" stroke="#0b0d14" stroke-width="5" stroke-linejoin="round">
+<path d="M78 92H122L114 196Q100 204 86 196Z" fill="url(#b)"/>
+<path d="M87 104 93 190" stroke="#ffd6ea" stroke-width="5" stroke-linecap="round"/>
+<rect x="92" y="116" width="18" height="30" rx="8" fill="#1e2434" stroke-width="4"/><circle cx="101" cy="125" r="4.5" fill="#ff6a1a" stroke="none"/>
+<path d="M58 40Q58-4 100-4 142-4 142 40 142 70 124 82H76Q58 70 58 40Z" fill="url(#g)"/>
+<path d="M58 40Q58-4 100-4 142-4 142 40 142 70 124 82H76Q58 70 58 40Z" fill="url(#p)"/>
+<path d="M70 26Q76 8 94 6" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>
+<path d="M56 42H144V54H56Z" fill="#c3cad8" stroke-width="4"/>
+<rect x="72" y="78" width="56" height="17" rx="5" fill="#ff6a1a"/>
+</g>
+</svg>

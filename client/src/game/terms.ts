@@ -1,5 +1,6 @@
 /**
- * Accepting the terms of use before playing online (SPEC.md Part 2, C5). Asked
+ * Agreeing before playing online (SPEC.md Part 2, C5): to the terms of use and
+ * the privacy policy, and to be counted when they come back (counted.ts). Asked
  * once in each browser, the first time a player creates a room or joins one,
  * and again when `TERMS_VERSION` changes. There are no accounts, so only this
  * browser knows it.
@@ -29,7 +30,7 @@ export function keepAccepted(store: SessionStorage | null): void {
   }
 }
 
-/** Asks at most once at a time, and never again once accepted. `show` opens and closes the window. */
+/** Asks at most once at a time, and never again once accepted. `show` opens and closes the window; `onAccepted` hears of a yes as it is given, not of one from before. */
 export class TermsQuestion {
   private accepted: boolean;
   private waiting: Array<(yes: boolean) => void> = [];
@@ -37,6 +38,7 @@ export class TermsQuestion {
   constructor(
     private readonly store: SessionStorage | null,
     private readonly show: (open: boolean) => void,
+    private readonly onAccepted: () => void = () => {},
   ) {
     this.accepted = hasAccepted(store);
   }
@@ -52,6 +54,7 @@ export class TermsQuestion {
     if (yes) {
       this.accepted = true;
       keepAccepted(this.store);
+      this.onAccepted();
     }
     this.show(false);
     this.waiting.splice(0).forEach((answered) => answered(yes));

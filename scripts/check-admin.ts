@@ -10,7 +10,7 @@
  *   - the player, who said that we may count her, is on Coming back;
  *   - a page that crashes in the middle of its game says so, and the Server page counts it.
  */
-import { Devtools, PLAY_STEP, answerCounted, sleep, waitFor } from "./browserTools.js";
+import { Devtools, HOME_NAME, PLAY_STEP, agree, createRoom, sleep, waitFor } from "./browserTools.js";
 import { AUDIT, resize, settle, type Audit, type SizeName } from "./phoneTools.js";
 import { MAX_ROOMS } from "../server/src/rooms.js";
 import { MAX_ROWS_A_DAY } from "../server/src/saving.js";
@@ -83,12 +83,10 @@ export async function adminPages({ debugPort, site, scratch, problem, log, playM
   const { page: ann, close: closeAnn } = await openTab("The game", annsErrors);
   await ann.send("Page.navigate", { url: `${site}/` });
   await waitFor("the home page", () => ann.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`));
-  await ann.evaluate(typeInto(".home__start input", "Ann"));
-  await ann.evaluate(press("Create a room"));
+  await ann.evaluate(typeInto(HOME_NAME, "Ann"));
+  await createRoom(ann);
   await waitFor("the terms", () => there(ann, ".terms"));
-  await ann.evaluate(`document.querySelector(".terms__agree input").click()`);
-  await waitFor("Accept and play", () => ann.evaluate<boolean>(press("Accept and play", ".terms")));
-  if (!(await answerCounted(ann, true))) problem("Ann wasn't asked whether we may count her when she comes back");
+  await agree(ann);
   await waitFor("the waiting room", () => there(ann, ".room .room-code"));
   const code = (await ann.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
   for (let i = 1; i <= BOTS; i++) {
@@ -220,7 +218,7 @@ export async function adminPages({ debugPort, site, scratch, problem, log, playM
   await admin.screenshot("admin-server-after");
   await waitFor("the visit by the link", says(/Group A Facebook, \d+ \w+ 1 1 100% 1 0 1 1 /, "links"), 20_000).catch(() => problem(`The Links page doesn't show the visit through the link. It says: "${said}"`));
   await admin.screenshot("admin-links-after");
-  if (!(await says(/Different players 1 .* 1 new, and 0 who had played/, "returning")())) problem(`The Coming back page doesn't show Ann, who said yes. It says: "${said}"`);
+  if (!(await says(/Different players 1 .* 1 new, and 0 who had played/, "returning")())) problem(`The Coming back page doesn't show Ann, who agreed to the terms. It says: "${said}"`);
   await closeAdmin();
   log("  the Server page shows the server's own limits, and the page that crashed; the Links page a player who came by a link; Coming back one who agreed to it");
 }

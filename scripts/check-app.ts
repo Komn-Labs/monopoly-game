@@ -126,13 +126,13 @@ async function noBrowserBar(): Promise<void> {
     await waitFor(`the home page from ${what}`, () => there(page, ".home__play"), 10_000).catch(() => problem(`${what} has no way of its own to the home page`));
     await page.evaluate(`document.activeElement?.blur()`);
   };
-  for (const [link, back] of [["Privacy policy", ".legal-page__back"], ["Terms of use", ".legal-page__back"], ["Play on one screen", ".setup__online"]] as const) {
-    await waitFor(link, () => page.evaluate<boolean>(press(".legal-links a, .front__corner", link)), 5000);
+  for (const [link, back] of [["Privacy", ".legal-page__back"], ["Terms", ".legal-page__back"], ["Play on one screen", ".setup__online"]] as const) {
+    await waitFor(link, () => page.evaluate<boolean>(press(".legal-links a, .home__local", link)), 5000);
     await waitFor(`the page of "${link}"`, () => there(page, back), 15_000);
     await page.evaluate(press(back));
     await home(`"${link}"`);
   }
-  await page.evaluate(press(".front__corner", "Play on one screen"));
+  await page.evaluate(press(".home__local", "Play on one screen"));
   await waitFor("Start game", () => page.evaluate<boolean>(press(".setup__start", "Start game")), 15_000);
   await waitFor("the game", () => there(page, ".phone-top"), 15_000);
   const saved = `localStorage.getItem("boardGame.localGame")`;
@@ -141,7 +141,7 @@ async function noBrowserBar(): Promise<void> {
   await waitFor("the game's menu", () => page.evaluate<boolean>(press(".sheet .game-menu button", "Home page")), 5000);
   await home("a game on one screen");
   if ((await page.evaluate<string>(saved)) !== before) problem("Going to the home page changed the game on one screen");
-  await page.evaluate(press(".front__corner", "Play on one screen"));
+  await page.evaluate(press(".home__local", "Play on one screen"));
   await waitFor("the same game", () => there(page, ".phone-top"), 10_000).catch(() => problem("The home page doesn't lead back to the game on one screen"));
   // Who plays on one screen has all of it for a day without internet.
   const kept = await atRest(page, (names) => names.some((name) => name.includes("player-")));
@@ -182,8 +182,8 @@ async function onAnIPhone(): Promise<void> {
 async function withNoServer(): Promise<Devtools> {
   silent = true;
   const page = await open("/");
-  await waitFor("the page with no server", () => there(page, ".front__corner"), 8000);
-  await page.evaluate(press(".front__corner", "Play on one screen"));
+  await waitFor("the page with no server", () => there(page, ".home__local"), 8000);
+  await page.evaluate(press(".home__local", "Play on one screen"));
   await waitFor("the setup page", () => there(page, ".setup__start"), 15_000);
   await page.evaluate(press(".setup__start", "Start game"));
   await waitFor("the game", () => there(page, ".phone-top"), 15_000);

@@ -1,6 +1,6 @@
 /**
  * Players who come back, for the admin page (docs/ADMIN.md, section 6): only
- * those who said yes. Their browser keeps a random number and says it when they
+ * those who agreed to it. Their browser keeps a random number and says it when they
  * are in a game; the database keeps its hash with the days they played first
  * and last, and whether they played 1, 7 and 30 days after the first. It is
  * joined to no visit, game, name or country. Whoever changes their mind is

@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 28 December 2026.* **111 of 130 steps done.**
+*Updated 28 December 2026.* **118 of 131 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (public repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -228,16 +228,13 @@ How we get from today's board demo to a finished online multiplayer game.
   in the background, this game's characters first.
   **8.10** done (25 December 2026): a player can block another (for themselves only) and
   report a message or a player, which reaches the team's Discord channel.
-- 🎸 **Phase 10, Theme boards**: started, 1 of 8. **10.2** done: every tile name, card
-  text and word for a building or jail comes from the game's theme. A game has a theme now: the
-  host picks it in the waiting room (or the players on the setup screen), and
-  the board, pieces, houses and cards change for everyone. There is one now,
-  **Model city** (Phase 11): **General**, the look the game always had, was removed on
-  22 December 2026 (the owner: new themes come later); the pickers stay on
-  the screens, offering only Model city. Next is **Last Encore**, a
-  rock world tour ([docs/THEMES.md](docs/THEMES.md)). 10.1 and the rest of 10.2
-  can start now.
-- 🏙️ **Phase 11, Model city look**: 7 of 10. **11.1** to **11.6** and **11.10** done, and part
+- 🎸 **Phase 10, Theme boards**: started, 7 of 8. A game has a theme: the host picks it in the waiting room (or
+  the players on the setup screen), and the board, pieces, dice, cards and every name change for everyone. There
+  are two: **Model city** (Phase 11), and since **10.7** **Last Encore**, a rock world tour
+  ([docs/THEMES.md](docs/THEMES.md); its design sheet is [docs/last-encore/sheet.html](docs/last-encore/sheet.html)).
+  General, the look the game always had, was removed on 22 December 2026. 10.8, the playtest: played by machine,
+  and next with real players.
+- 🏙️ **Phase 11, Model city look**: 8 of 11. **11.1** to **11.6**, **11.10** and **11.11** done, and part
   of 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
   them): 3D characters, houses and hotels, the new property card and picture
   cards, all in the Model city theme; and a new home page, waiting room and
@@ -245,9 +242,10 @@ How we get from today's board demo to a finished online multiplayer game.
   look: all of these pages and the Model city theme are dark, and colours fade
   from one theme to the next. **11.10** (added 23 December 2026): the waiting room
   shows the picked theme's board in 3D, with the players' characters standing under it
-  and moving at random. **Next: the rest of 11.7
+  and moving at random. **11.11** (added 28 December 2026): the first page, drawn new: two
+  heroes on the board under a full moon, a name and one large Quick Play. **Next: the rest of 11.7
   (message pages and the one-screen setup page).**
-- 🚀 **Phase 9, Launch**: 5 of 8. **9.1** and **9.2** done early (before Phase
+- 🚀 **Phase 9, Launch**: 6 of 9. **9.9** (28 December 2026) done: a new player agrees once, with one button. **9.1** and **9.2** done early (before Phase
   8): the page on Cloudflare Pages, the server on Render. **9.6** (added 24
   December 2026) done: the page and the server are one Cloudflare Worker, with
   the rooms in a Durable Object and plain WebSockets in place of Socket.IO
@@ -366,9 +364,9 @@ with Play again, Change players and Look at the board.
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
 | 7 | Lobby and room screens | M | 6 / 6 ✅ | Join a game from a link |
 | 8 | Polish | M | 6 / 9 | Looks and feels finished |
-| 9 | Launch | S | 4 / 7 | Live on the internet |
+| 9 | Launch | S | 6 / 9 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
-| 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
+| 11 | Model city look | L | 8 / 11 | The approved new design, as a theme |
 | 12 | Computer players (bots) | L | 8 / 9 | Bots fill rooms and play like people |
 | 13 | Mobile | L | 9 / 11 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
@@ -2189,6 +2187,15 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
   - Achieve: ✓ both open by their address, with no server, on a computer and a phone;
     ✓ `check:online`: no room before the terms are accepted, and nobody is asked twice.
     Before the launch: someone with legal knowledge reads them.
+- [x] **9.9 One agreement before playing online** · S (#288) *(added 28 December 2026, at the owner's request)*
+  - Build: one window with one button, **Agree and play**, instead of a box to tick and then the question
+    of 14.12. It covers the terms, the privacy policy, being 13 or older and being counted on coming back.
+    Asked once; again only when the terms change in an important way. No email address, no account.
+  - How: `TermsDialog.tsx`, `game/terms.ts`, `game/counted.ts`; docs/ADMIN.md, section 6. Counting is
+    turned off in the privacy policy. Earlier answers stay.
+  - Achieve: ✓ tests: nothing is kept before the press, and an earlier no stays a no; ✓ the online, phone,
+    tablet and admin checks reach the room with one press; the words and the button are in sight together at
+    every phone size. Open: whether one yes for both is enough in the EU (nobody with legal knowledge has read it).
 
 **Phase done when:**
 - [ ] 🚀 Anyone with the link can play a full game online.
@@ -2199,9 +2206,12 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
 **Plan:** [docs/THEMES.md](docs/THEMES.md) (names, card texts, colours, who
 does what). It doesn't wait for Phase 9.
 
-- [ ] **10.1 Design sheet** (Prabashana; #110)
+- [x] **10.1 Design sheet** (#110)
   - Build: a mock-up page of the whole board, a tile card, a drawn card, the
     dice and the pieces, from sections 4 to 6.
+  - As built (28 December 2026): [docs/last-encore/sheet.html](docs/last-encore/sheet.html), one page with every drawing in it.
+    Three names were real places or events and were changed (docs/THEMES.md, section 4). Merging it is the yes to
+    the look and the names.
   - Achieve: the team agrees on the look and the names.
 - [x] **10.2 Themes in the engine** (Gaya; #111)
   - Build: a game knows its theme; tile names and card texts come from it.
@@ -2213,27 +2223,49 @@ does what). It doesn't wait for Phase 9.
     change again, so its version stays. The words "station" and "utility" and the pages before a game are the same in every theme.
   - Achieve: ✓ tests show every theme has all 40 names and 32 cards, and that each card says what it does; a
     Model city game reads as it did; whole games in a made-up theme never say one of Model city's words.
-- [ ] **10.3 Themes on the screen** (Gaya, after 10.2; #112)
+- [x] **10.3 Themes on the screen** (Gaya, after 10.2; #112)
   - Build: colours, icons, dice, pieces and the centre come from the theme.
   - How: turn the fixed colours in `client/src/styles.css` into CSS variables.
-  - Achieve: General looks the same as before, checked with screenshots.
-- [ ] **10.4 Choosing a theme** (Gaya; #113)
+  - As built (28 December 2026): how a game looks is one shared sheet, `client/src/themes/game.css`, which names no
+    colour; a theme is a sheet of values for its variables (`themes/city/city.css`) and a `Look` for the pictures, the
+    sets' colours and what the pieces are called. `themes/colors.test.ts` fails on a colour in a shared sheet and on a
+    variable a theme forgot. Tablets show the game's theme; a phone still shows Model city always.
+  - Achieve: ✓ Model city looks the same: with the values put back in place of the variables, every rule is what it
+    was, and pictures of 14 screens on a computer, a tablet and a phone match. Other values change the whole screen.
+- [x] **10.4 Choosing a theme** (Gaya; #113)
   - Build: a picker with a preview on the setup screen and in the waiting room.
   - How: one more room setting (`room:settings`), set by the host.
-  - So far: all of this. Left: the theme in the home page's list of public rooms.
-  - Achieve: everyone in a room sees the host's choice before the game starts.
-- [ ] **10.5 Last Encore: words** (Prabashana; #114)
+  - As built (28 December 2026): the pickers came with Model city. A public room says its board in the home page's
+    list too, from the server (`RoomListing.themeId`).
+  - Achieve: ✓ everyone in a room sees the host's choice before the game starts: `npm run check:online` has the host
+    pick a board, and checks the list, the other player's waiting room, both games, and one after a reload.
+- [x] **10.5 Last Encore: words** (#114)
   - Build: sections 4 and 5 in `shared/src/themes/`.
-  - Achieve: a whole game shows no General name anywhere, the log included.
-- [ ] **10.6 Last Encore: board** (Prabashana; #115)
+  - As built (28 December 2026): `shared/src/themes/lastEncore.ts`. Players can't pick it before its look is finished
+    (10.7), so the tests play in it by lending its words to Model city (`withWords`). Two card texts changed, because
+    they said "Start" and "hotel". A theme now also says how it writes a paid tax ("for the smashed guitar") and its jail card with "a" or "an".
+  - Achieve: ✓ whole random games in it show none of Model city's names, on any screen, in the log or in the engine's messages.
+- [x] **10.6 Last Encore: board** (#115)
   - Build: colours, logo, centre art, tile cards and card backs.
-  - Achieve: it matches the design sheet and every tile is readable.
-- [ ] **10.7 Last Encore: dice, pieces, icons** (Prabashana; #116)
+  - As built (28 December 2026): `client/src/themes/lastEncore/`: the design sheet's drawings, which moved there, and a
+    sheet of values. The icons came with it, because the cards show them. The theme is in `THEMES` but not offered to
+    players (`UNFINISHED`) until 10.7, because its dice and pieces are still Model city's. A phone shows Model city's
+    look with this theme's words, as in every theme.
+  - Achieve: ✓ pictures of 14 screens match the design sheet, and whole games play in it on a computer and a tablet with
+    no console errors. Every tile's words fit at 6 sizes, and `npm run check:browser` now checks that in any theme.
+- [x] **10.7 Last Encore: dice, pieces, icons** (#116)
   - Build: the dice colours, 8 pieces and the icons in section 6, as SVG files.
-  - Achieve: every piece can be told apart on the board.
+  - As built (28 December 2026): players can pick Last Encore now. The icons came with 10.6. Each piece is one drawing;
+    its coins and the 8 frames it plays while moving are made from it (`npx tsx docs/last-encore/pieces.ts`). The
+    waiting room shows the theme's board in 3D with a stage and a crowd on it, and its pieces on the stands.
+  - Achieve: ✓ every piece can be told apart on the board, by its shape and by the glow in its player's colour.
 - [ ] **10.8 Playtest** (everyone; #117)
   - Build: whole games on a computer and a phone, one of them online with 4
     players; fix what they show.
+  - Played by machine on 28 December 2026: a whole game in each theme on one screen until it ended, and an online game with
+    four people at four sizes of computer and tablet. Found and fixed: with the chat open on a small tablet sideways
+    (1024 × 768) "Your turn" broke into two lines over the logo, in every theme; the tablet check now plays at that size.
+    **Still to do: the same games with real players.**
   - Achieve: **Last Encore is finished.** A later theme needs only its words
     and pictures.
 
@@ -2333,6 +2365,22 @@ It comes **before 8.5 and 10.3**, which work on the same pages (8.4 was done fir
     room fits one screen without scrolling, and on computers from 1024 × 768 to
     1920 × 1080 nothing is cut off. A piece played a motion within a second of being
     picked, then more at random. `check:browser` passes on a computer and a phone.
+
+- [x] **11.11 The first page** · M (part of #125)
+  - Added 28 December 2026 at the owner's request, from their picture: the first impression, very
+    simple. It replaces the home page of 11.7; the invite page keeps the night street.
+  - Build: a raccoon with a key and an owl with a scythe on the board under a full moon, the game's
+    name in gold, a name box and one large red Quick Play. Create Room, Join by Code, the public
+    rooms and How to play (new: four lines) open in the same place, with no window over the page,
+    and close with their own button, Escape or the phone's Back. One screen on every size, with
+    nothing to scroll to: upright the heroes stand over the controls, which are under the thumb.
+  - How: `screens/HomeScreen.tsx`, `screens/HomeScene.tsx` (the pictures) and `screens/home.css`
+    (its own colours, the same for every theme). Pictures in `assets/home/`, a smaller one of each
+    for a phone; the design and what they were made with are in `~/monopoly-game-art/home-page/`.
+  - Achieve: ✓ two browsers create, join and start a room as before; every part fits one screen
+    from 320 × 568 to 2560 × 1440, upright and sideways, with buttons of 44 px and nothing over
+    anything else (`check:browser -- --phone` and `--tablet` look at them); a phone downloads no more
+    than the budget for the home page allows (`check:size`).
 
 **Phase done when:**
 - [ ] In Model city no page shows General's look, and `check:pr` passes.
@@ -2663,7 +2711,7 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - Done (26 December 2026): `PHONE_LAYOUT` has a width rule (a phone upright is at most 700 px wide, sideways at most
     1000), so a tablet wider than that gets the computer layout, and a page being typed in keeps the layout it has when
     the keyboard makes it short (`game/steadyLayout.ts`). Upright, the board is on top and the panels
-    under it, with the chat beside them online (`themes/city/tablet.css`). With a finger (`pointer: coarse`): 44 px
+    under it, with the chat beside them online (`themes/tablet.css`). With a finger (`pointer: coarse`): 44 px
     buttons, the dice rolled by a tap, words under a card's icons, no keyboard hint, and a tooltip opened by a tap where a
     tap does nothing else (`panels/TapTips.tsx`). The setup page and the waiting room have their one-column layouts on
     an upright tablet. `scripts/check-tablet.ts` opens the windows of a game at both sizes, taps with real touches, and
@@ -2874,6 +2922,7 @@ puts it live.
   - Achieve: server tests (an unknown code, a second link the same day, too long a code, a removed
     link); a visit through a link shows on the page.
 - [x] **14.12 Coming back** · M
+  - Changed by 9.9: no question of its own any more, players agree with the terms.
   - Build: players are asked once, before their first online game, whether we may count them when they
     come back. The page **Coming back** shows new and returning players, how many play again on day 1, 7
     and 30, by week and by link, and what share said yes.

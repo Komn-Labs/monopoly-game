@@ -1,5 +1,6 @@
 /** Turns engine events into sentences for the game log. */
 import {
+  BOARD,
   HOLIDAY_INDEX,
   HOTEL,
   JAIL_FINE,
@@ -156,7 +157,7 @@ export function describeEvent(event: GameEvent, state: Pick<GameState, "players"
       const how = {
         rolledDoubles: `${who} rolled doubles and is out of ${jail.place}`,
         paidFine: `${who} is out of ${jail.place}`,
-        usedCard: `${who} used a ${jailCard.full} and is out of ${jail.place}`,
+        usedCard: `${who} used ${jailCard.full.a} and is out of ${jail.place}`,
         thirdFailedRoll: `${who} paid after a third failed roll and is out of ${jail.place}`,
       };
       return about(event.playerId, how[event.how]);
@@ -257,7 +258,7 @@ function describePayment(
       };
     case "tax":
       return {
-        text: `${name(from)} paid ${money(amount)}${tileIndex !== undefined ? ` ${tile(tileIndex)}` : " tax"}${intoPot}`,
+        text: `${name(from)} paid ${money(amount)} ${taxPaid(game, tileIndex)}${intoPot}`,
         playerId: payer,
       };
     case "jailFine":
@@ -269,4 +270,10 @@ function describePayment(
       if (payee) return { text: `${name(to)} collected ${money(amount)}`, playerId: payee };
       return { text: `${name(from)} paid ${money(amount)}${intoPot}`, playerId: payer };
   }
+}
+
+/** What follows "paid $100" for a tax: the tile's own words for it. */
+function taxPaid(game: Themed, tileIndex: number | undefined): string {
+  const tile = tileIndex === undefined ? undefined : BOARD[tileIndex];
+  return tile?.type === "tax" ? wordsOf(game).taxPaid[tile.percent !== undefined ? "income" : "luxury"] : "tax";
 }

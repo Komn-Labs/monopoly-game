@@ -28,7 +28,7 @@ export function iconName(tile: Tile): string {
 export function CityIcon({ name, className }: { name: string; className?: string }) {
   return (
     <svg
-      className={`city-icon ${className ?? ""}`}
+      className={`look-icon ${className ?? ""}`}
       data-icon={name}
       viewBox="0 0 48 48"
       aria-hidden

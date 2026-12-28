@@ -12,6 +12,7 @@
  */
 import type { GameAction } from "./actions.js";
 import type { GameSettings, RoomRules } from "./config.js";
+import type { ThemeId } from "./themes.js";
 import type { PlayerId, RemovalReason } from "./types.js";
 
 /** A player's place in a room; the same fields `createGame` takes for a player. */
@@ -157,6 +158,8 @@ export interface RoomListing {
   maxPlayers: number;
   /** Started: nobody can join, but anyone can watch. */
   started: boolean;
+  /** The board it is, or will be, played on: the host's choice. */
+  themeId: ThemeId;
 }
 
 /** Why the room store refused a request. */

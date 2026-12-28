@@ -165,11 +165,35 @@ export class Devtools {
   }
 }
 
-/** The window after the terms: whether we may count this player when they come back (client/src/game/counted.ts). False: it didn't ask, as this browser has the answer. */
-export async function answerCounted(page: Devtools, yes: boolean): Promise<boolean> {
-  const asked = await waitFor("the question", () => page.evaluate<boolean>(`!!document.querySelector(".terms--counted")`), 1500).then(() => true, () => false);
-  if (asked) await page.evaluate(`document.querySelectorAll(".terms--counted .terms__foot button")[${yes ? 1 : 0}].click()`);
-  return asked;
+/** The name box of the home page (client/src/screens/HomeScreen.tsx). */
+export const HOME_NAME = ".home__name input";
+/** What shows that a part of the home page is open. */
+const HOME_PARTS = { create: ".home__create", code: ".home__code", rooms: ".home__rooms", how: ".home__steps" } as const;
+
+/** Opens a part of the home page with its own button, as a player would. */
+export async function openHomePart(page: Devtools, part: keyof typeof HOME_PARTS): Promise<void> {
+  await waitFor(`"${part}" on the home page`, () =>
+    page.evaluate<boolean>(`(() => {
+      document.querySelector('.home [data-opens="${part}"]')?.click();
+      return !!document.querySelector("${HOME_PARTS[part]}");
+    })()`));
+}
+
+/** Makes a room on the home page, for as many players as told and for friends or anyone. The terms may come next. */
+export async function createRoom(page: Devtools, { players = 4, anyone = false } = {}): Promise<void> {
+  await openHomePart(page, "create");
+  await page.evaluate(`[...document.querySelectorAll(".home .segments button")].filter((el) => ["${players}", "${anyone ? "Anyone" : "Friends"}"].includes(el.textContent)).forEach((el) => el.click())`);
+  await waitFor("Create Room", () => page.evaluate<boolean>(`(() => { const button = document.querySelector(".home__create:enabled"); button?.click(); return !!button; })()`));
+}
+
+/** Presses the one button of the window before a player's first online game (client/src/screens/TermsDialog.tsx), which must be open. */
+export async function agree(page: Devtools): Promise<void> {
+  await waitFor("Agree and play", () =>
+    page.evaluate<boolean>(`(() => {
+      const button = [...document.querySelectorAll(".terms button")].find((el) => el.textContent.trim() === "Agree and play");
+      button?.click();
+      return !!button;
+    })()`));
 }
 
 /**

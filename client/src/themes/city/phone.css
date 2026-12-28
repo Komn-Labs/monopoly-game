@@ -1,7 +1,7 @@
 /*
  * The game on a phone (8.4), after the owner's pictures of 22 December 2026.
  * A phone always shows Model city (game/usePhoneLayout.ts), so these build on
- * city.css. Everything is on one screen and the screen never scrolls: the
+ * its colours. Everything is on one screen and the screen never scrolls: the
  * players along the top, the board as wide as the phone, the latest news,
  * and a bar of big buttons whose sheets slide up over the screen. On its side
  * the board stands on the left, as tall as the phone, and the rest beside it.
@@ -538,7 +538,7 @@
   font-weight: 600;
   color: #0f3a36;
   text-shadow: none;
-  /* city.css gives every roll button its green with !important. */
+  /* game.css gives every roll button its green with !important. */
   background: none !important;
   border: 0;
   box-shadow: none;
@@ -844,7 +844,7 @@
   gap: 0;
 }
 
-:root[data-theme="city"] .game--phone .card-action .city-icon {
+:root[data-theme="city"] .game--phone .card-action .look-icon {
   width: calc(26 * var(--c));
   height: calc(26 * var(--c));
   min-width: 18px;
@@ -1394,7 +1394,7 @@
   }
 }
 
-/* The theme: one line, its picture beside its name. */
+/* The theme. */
 :root[data-theme="city"] .setup-phone .themes {
   flex: none;
   max-width: none;
@@ -1410,25 +1410,21 @@
   color: var(--ink-soft);
 }
 
+/* Two side by side, each with its pieces over its name: a phone held sideways has no room for one under the other. */
 :root[data-theme="city"] .setup-phone .themes__choices {
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr 1fr;
 }
 
 :root[data-theme="city"] .setup-phone .themes__choice {
-  flex-direction: row;
-  align-items: stretch;
   min-height: 48px;
 }
 
-:root[data-theme="city"] .setup-phone .themes__sample {
-  flex: 0 0 55%;
+:root[data-theme="city"] .setup-phone .themes__strip {
+  display: none;
 }
 
 :root[data-theme="city"] .setup-phone .themes__name {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 :root[data-theme="city"] .setup-phone .error {

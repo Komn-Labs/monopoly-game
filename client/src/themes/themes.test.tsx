@@ -2,7 +2,7 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BOARD, CARDS, DEFAULT_SETTINGS, HOTEL, PLAYER_COLORS, THEMES, WORDS, createGame, isOwnable, plainTileName, tileNamed, type CardDeck, type OwnableTile, type ThemeId } from "@game/shared";
+import { BOARD, CARDS, DEFAULT_SETTINGS, HOTEL, OFFERED_THEMES, PLAYER_COLORS, THEMES, WORDS, createGame, isOwnable, plainTileName, tileNamed, type CardDeck, type OwnableTile, type ThemeId } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { TOKENS } from "../board/PlayerToken.js";
 import { planTrip } from "../dog/trip.js";
@@ -19,7 +19,7 @@ const draw = (theme: ThemeId, what: ReactElement) => renderToStaticMarkup(<LookO
 const tile = (name: string) => BOARD[tileNamed(name)] as OwnableTile;
 const decks = Object.keys(CARDS) as CardDeck[];
 
-describe.each(THEMES.filter((t) => LOOKS[t.id]).map((t) => [t.name, LOOKS[t.id]!] as const))("%s", (_name, look) => {
+describe.each(THEMES.filter((t) => LOOKS[t.id]).map((t) => [t.name, LOOKS[t.id]!, t.id] as const))("%s", (_name, look, id) => {
   it("has a coin and a figure for every piece", () => {
     const pictures = TOKENS.flatMap(({ name }) => [...Object.values(look.coin(name)), look.figure(name)]);
     expect(pictures).toHaveLength(TOKENS.length * 4);
@@ -34,8 +34,24 @@ describe.each(THEMES.filter((t) => LOOKS[t.id]).map((t) => [t.name, LOOKS[t.id]!
     expect(look.centre).toBeTruthy();
   });
 
+  it("calls every piece by a name of its own, and has a colour for stations and one for utilities", () => {
+    const names = TOKENS.map(({ name }) => look.pieceName(name));
+    expect(new Set(names).size).toBe(TOKENS.length);
+    // The picker names it by itself: "Dog", "Vaultor".
+    const picker = draw(id, <ColorPicker label="Colour" value="#ef4444" taken={[]} onPick={() => {}} />);
+    for (const name of names) expect(picker).toContain(`title="${name.replace(/^the ./, (start) => start.at(-1)!.toUpperCase())}"`);
+    expect(look.kinds.station).not.toBe(look.kinds.utility);
+  });
+
   it("has a card for every tile", () => {
-    for (const t of BOARD) expect(renderToStaticMarkup(look.cardArt(t))).toContain("<img");
+    for (const t of BOARD) expect(renderToStaticMarkup(look.cardArt(t))).toMatch(/<(img|svg)/);
+  });
+
+  it("stands the same landmark on a tile's card as on the tile", () => {
+    for (const t of BOARD) {
+      const icon = renderToStaticMarkup(look.icon(t)).match(/data-icon="([^"]+)"/)![1];
+      expect(renderToStaticMarkup(look.cardArt(t)), plainTileName(t.index)).toContain(`data-icon="${icon}"`);
+    }
   });
 });
 
@@ -98,6 +114,14 @@ describe("a game in each theme", () => {
     expect(html).not.toContain("coin");
   });
 
+  it("Last Encore plays with instruments, amp stacks and a main stage", () => {
+    const html = board("lastEncore");
+    expect(html).toContain('aria-label="Ann, the guitar"');
+    expect(html).toContain('aria-label="Bob, the drum kit"');
+    expect(html.match(/data-icon="house"/g)).toHaveLength(2);
+    expect(html.match(/data-icon="hotel"/g)).toHaveLength(1);
+  });
+
   it("Model city's colours are picked by their coin", () => {
     const picker = <ColorPicker label="Colour" value="#ef4444" taken={[]} onPick={() => {}} />;
     expect(draw("city", picker).match(/swatch__coin/g)).toHaveLength(8);
@@ -144,8 +168,12 @@ describe("ThemePicker", () => {
 
   it("is shown even with one theme, with Model city picked", () => {
     const html = picker("city");
-    expect(html.match(/name="theme"/g)).toHaveLength(THEMES.length);
+    expect(html.match(/name="theme"/g)).toHaveLength(OFFERED_THEMES.length);
     expect(html).toMatch(/<input[^>]*name="theme"[^>]*value="city"[^>]*checked=""|<input[^>]*name="theme"[^>]*checked=""[^>]*value="city"/);
     expect(html).toContain("Model city");
+  });
+
+  it("offers no theme that isn't finished", () => {
+    for (const { id, name } of THEMES) expect(picker("city").includes(name), id).toBe(OFFERED_THEMES.some((theme) => theme.id === id));
   });
 });

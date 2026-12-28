@@ -719,6 +719,7 @@ export class RoomStore {
         bots: room.seats.filter((seat) => seat.bot).length,
         maxPlayers: room.maxPlayers,
         started: room.started,
+        themeId: room.settings.themeId,
       }));
     return [...listing.filter((room) => !room.started), ...listing.filter((room) => room.started)];
   }

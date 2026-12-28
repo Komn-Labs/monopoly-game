@@ -14,6 +14,7 @@ import { startVanSound, wakeSound } from "../../game/sound.js";
 import sheet from "./van.webp?url";
 import "../../styles.css";
 import "../../themes/city/city.css";
+import "../../themes/game.css";
 import "../../dog/preview.css";
 
 /** Ann is the one taken; the others stand on the van's way to Go to Jail, to see them step aside. */

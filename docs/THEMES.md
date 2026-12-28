@@ -1,7 +1,8 @@
 # Theme boards: the plan
 
 *Agreed 12 December 2026. Changed 16 December 2026: Model city is a theme too, and
-the first one built. Last Encore isn't built yet.*
+the first one built. Changed 28 December 2026: the Last Encore design sheet is drawn
+([last-encore/sheet.html](last-encore/sheet.html), open it in a browser), and Last Encore is being built from it.*
 
 This is Phase 10. A game can be played on different **theme boards**. A theme
 changes how the game looks and what things are called. It **never changes the
@@ -28,9 +29,8 @@ every board.
 
 | Who | GitHub | Owns |
 | --- | --- | --- |
-| Gaya | `RanaweeraYHGR` | The engine part; agrees the design |
+| Gaya | `RanaweeraYHGR` | All of Phase 10 since 28 December 2026: the engine, the screen and the whole Last Encore theme |
 | Ravimal | `RavimalRanathunga` | Phase 13, mobile ([docs/MOBILE.md](MOBILE.md)); no Phase 10 steps since 22 December 2026 |
-| Prabashana | *username needed* | The whole Last Encore theme: design, words, board, dice, pieces, icons |
 
 ## 3. What a theme holds
 
@@ -39,7 +39,7 @@ every board.
 | Title | Spinit | Last Encore |
 | Tile names | today's | section 4 |
 | Card decks and texts | Surprise, Treasure | Backstage Pass, Merch Crate (section 5) |
-| Words | house, hotel, Jail | amp stack, main stage, Security Room |
+| Words | house, hotel, Jail, jail card, jail fine | amp stack, main stage, Security Room, all-access pass, security fine |
 | Colours | today's | section 6 |
 | Dice | flat white, cubes while rolling | black metal, orange pips |
 | Pieces | today's 8 | section 6 |
@@ -54,10 +54,10 @@ board, counting from Start.
 
 | Leg (set) | Tiles |
 | --- | --- |
-| Garage Years (brown) | 1 Dad's Garage · 3 The Rusty Nail |
+| Garage Years (brown) | 1 Noisy Garage · 3 The Leaky Shed |
 | Club Circuit (light blue) | 6 Blue Cellar · 8 The Neon Rat · 9 Static Lounge |
 | College Halls (pink) | 11 Campus Hall · 13 The Pink Amp · 14 Union Basement |
-| Summer Festivals (orange) | 16 Dustbowl Fest · 18 Sunburn Field · 19 Bonfire Park |
+| Summer Festivals (orange) | 16 Dustbowl Fest · 18 Marigold Field · 19 Bonfire Park |
 | Theatre Run (red) | 21 Velvet Theatre · 23 Crimson Hall · 24 Ruby Playhouse |
 | Coast Arenas (yellow) | 26 Harbour Arena · 27 Goldcoast Dome · 29 Lighthouse Arena |
 | World Stadiums (green) | 31 Emerald Stadium · 32 Skyline Stadium · 34 Monsoon Bowl |
@@ -74,6 +74,13 @@ board, counting from Start.
 | 4, 38 | Income Tax, Luxury Tax | Manager's Cut, Smashed Guitar |
 | 2, 17, 33 | Treasure | Merch Crate |
 | 7, 22, 36 | Surprise | Backstage Pass |
+
+**Checked on 28 December 2026** with a web search for the band, the theme and the
+names most like a real place's. Three were real and were changed: Dad's Garage
+(a theatre in Atlanta), The Rusty Nail (music bars in several cities) and Sunburn
+Field (Sunburn is a big festival in India). No band called Neon Talons was found, and
+no place with one of the other names. Everyday names (Campus Hall, Tour Bus) weren't
+searched. A search is no lawyer: look once more before launch.
 
 ## 5. Last Encore: the cards
 
@@ -100,13 +107,13 @@ Each card keeps the effect of the General card in the same place in its deck.
 
 | Merch Crate (was Treasure) | Effect |
 | --- | --- |
-| Start the tour again. Go to Opening Night. | to Start |
+| The tour begins again. Go to Opening Night. | to Start |
 | Your first album goes gold. Collect $200. | +$200 |
 | Best live act award. Collect $100. | +$100 |
 | A fan leaves you something in their will. Collect $100. | +$100 |
 | You sell an old stage jacket. Collect $50. | +$50 |
 | Session work at a studio. Collect $25. | +$25 |
-| The hotel refunds your deposit. Collect $20. | +$20 |
+| The van hire refunds your deposit. Collect $20. | +$20 |
 | Your drumstick sells online. Collect $10. | +$10 |
 | It's your release party! Collect $10 from every player. | from each $10 |
 | You lost your voice. Pay the doctor $50. | −$50 |
@@ -118,6 +125,15 @@ Each card keeps the effect of the General card in the same place in its deck.
 | All-access pass. Keep it to walk out of the Security Room. | jail card |
 
 ## 6. Last Encore: the look
+
+**The design sheet** is [last-encore/sheet.html](last-encore/sheet.html): the whole board, the cards, dice,
+pieces, icons and colours on one page. `npx tsx docs/last-encore/sheet.ts` makes it from the
+game's words and drawings (`client/src/themes/lastEncore/`: `art/`, `icons.ts`, `cards.ts`), all our own.
+
+**The pieces** are one drawing each (`art/pieces/`). `npx tsx docs/last-encore/pieces.ts` makes the rest from it:
+the coin, the empty coin, the piece that jumps out, and the strip of 8 frames it plays while it moves
+(`pieceArt.ts` says how each one moves). **The waiting room's 3D board** is made by
+`npx tsx docs/last-encore/room.ts` from the real board in a running game, in Chrome; run it again when the board changes.
 
 **Mood:** a dark stage lit in orange and electric blue, with metal edges.
 
@@ -134,10 +150,13 @@ Each card keeps the effect of the General card in the same place in its deck.
 Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 `#e5262f` `#ffd23f` `#27c46b` `#4461f2`.
 
-- **Pieces:** guitar, drum kit, microphone, amplifier, tour bus, headphones,
-  vinyl record, Rivet. Each keeps a rim in the player's colour.
-- **Icons:** the 4 vehicles, generator, speaker, the two taxes, the two decks,
-  and the 4 corners.
+- **Pieces**, by the player's colour, each with a rim in it: guitar (red), drum kit (blue),
+  tour bus (green), amplifier (orange), headphones (purple), microphone (pink), vinyl
+  record (teal), Rivet (black).
+- **On dark tiles** an owner's band has a thin light edge, or black's can't be seen.
+- **Icons:** one for every place, as Model city has, the 4 vehicles, generator, speaker,
+  the two taxes, the two decks, the 4 corners, the amp stack and the main stage.
+- **Dice:** black metal with glowing orange pips. They are thrown higher and spin faster than Model city's.
 - **Centre:** the logo over a stage with light beams and Rivet.
 - **Cards:** a torn concert ticket for Backstage Pass, a flight case for Merch
   Crate.
@@ -146,16 +165,18 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 
 | Folder or file | Holds | Built |
 | --- | --- | --- |
-| `shared/src/themes.ts` | the list of themes (id and name) | yes |
+| `shared/src/themes.ts` | the list of themes (id and name), and `OFFERED_THEMES`, those a player can pick | yes |
 | `GameSettings.themeId` | which theme a game uses: a room setting like any other | yes |
-| `client/src/themes/<id>/` | each theme's look: a style sheet, fonts and pictures | Model city |
+| `client/src/themes/<id>/` | each theme's look: its colours (`<id>.css`), fonts and pictures (`look.tsx`) | Model city, Last Encore |
+| `client/src/themes/game.css`, `tablet.css` | how a game is drawn in every theme, with no colour of its own | yes |
 | `client/src/themes/ThemeRoot.tsx` | puts a theme on the page; `LOOKS` lists each theme's pictures | yes |
 | `client/src/screens/RoomTheme.tsx` | the picker in the waiting room; its pictures are `THEME_PICTURES` in `lobbyArt.ts` | yes |
+| `RoomListing.themeId` (`shared/src/protocol.ts`) | the board of each room in the home page's list of public rooms | yes |
 | `client/src/screens/ThemePicker.tsx` | the picker on the one-screen setup page, with a small preview of each theme | yes |
-| `shared/src/themes/<id>.ts` | each theme's words: tile names, deck names, card texts, the words for buildings and jail (`ThemeWords` in `words.ts` there says which) | Model city |
+| `shared/src/themes/<id>.ts` | each theme's words: tile names, deck names, card texts, the words for buildings and jail (`ThemeWords` in `words.ts` there says which) | Model city; Last Encore |
 | `shared/src/words.ts` | `WORDS` lists each theme's words; `wordsOf(game)`, `tileName(game, tile)`, `deckName` and `cardText` look them up | yes |
 
-**To add a theme's words** (10.5 for Last Encore):
+**To add a theme's words** (as Last Encore's, 10.5):
 
 1. Copy `shared/src/themes/city.ts` to `shared/src/themes/<id>.ts` and write the
    theme's own words in it: 40 tile names from Start, and 16 cards for each deck in the
@@ -167,14 +188,18 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 **To add a look:**
 
 1. Add its id and name to `THEMES`. The server then accepts it, and the pickers
-   (setup page and waiting room) offer it beside Model city.
+   (setup page and waiting room) offer it beside Model city, unless it is in `UNFINISHED` there too: a game can
+   then be in it, for the tests and to look at, but no player is offered it until it is finished.
 2. Make `client/src/themes/<id>/look.tsx`, a `Look` (`client/src/themes/look.ts` says
-   which pictures it needs), and add it to `LOOKS`.
+   which pictures it needs, and it gives the sets' colours and what each piece is called), and add it to `LOOKS`.
    Draw its small icon for the waiting room in `ICONS` (`client/src/screens/RoomTheme.tsx`).
-3. Make its style sheet, every rule under `:root[data-theme="<id>"]`, and import it
-   in `main.tsx`.
-4. `npm test` then checks its pictures; `npm run check:browser -- --theme <id>`
-   plays a game in it.
+   The waiting room's page takes the theme's colours too: `.room[data-picked="<id>"]` in `client/src/screens/room.css`.
+3. Make its style sheet, `client/src/themes/<id>/<id>.css`: a value under `:root[data-theme="<id>"]` for every
+   variable `themes/city/city.css` sets, and its dice. Import it in `main.tsx` after `game.css`, so its own rules win over the shared ones. The loading page's
+   colours are the `--l-…` ones in `loading/loading.css`, under `[data-look="<id>"]`.
+4. `npm test` then checks its pictures and that no variable is missing; `npm run check:browser -- --theme <id>`
+   plays a game in it, and finds a tile's words that don't fit. How its dice fall is in `THROWS`
+   (`client/src/game/diceTumble.ts`), and what its loading page says in `client/src/loading/`.
 
 - The words are in `shared/` because the engine's own messages name tiles ("To
   build on …"). No rule reads a name: a tile in `BOARD` and a card in `CARDS` have none.
@@ -193,8 +218,13 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
   the board, the latest news, a bar of buttons whose sheets slide up, tap the dice
   to roll) is `client/src/themes/city/phone.css` and `client/src/panels/PhoneParts.tsx`.
   A new look need not draw a phone screen.
-- Colours in `styles.css` become CSS variables in 10.3, so a theme only sets their
-  values. Until then a theme's style sheet overrides the rules it changes.
+- **No colour is written in a shared style sheet** (`styles.css`, `effects.css`, `themes/game.css`,
+  `themes/tablet.css`): each is a variable, named for what it paints (`--tile-ink`, `--panel-rim`), and only shadows
+  and shine in black and white are written out. `themes/colors.test.ts` checks it. `styles.css` draws the plain page
+  under every theme; its own colours (`--plain-…`) mostly don't show in a game. Something a theme can't
+  say with a colour (another shape) is a rule in its own style sheet.
+- Values that a theme gives stand under its name; Model city's stand on the page itself, because coins, dice and
+  cards also show on pages outside a game.
 - Our own code and tests name a tile by its name in Model city (`tileNamed("North
   Station")`), in every theme. The admin page's sums over many games do too (`plainTileName`).
 
@@ -208,26 +238,24 @@ full task list, under [#109](https://github.com/Komn-Labs/monopoly-game/issues/1
 
 | Step | Issue | Who | Size | Starts after |
 | --- | --- | --- | --- | --- |
-| 10.1 Design sheet | #110 | Prabashana | S | now |
+| 10.1 Design sheet | #110 | Gaya | S | built 28 December 2026 |
 | 10.2 Themes in the engine | #111 | Gaya | M | built 27 December 2026 |
-| 10.3 Themes on the screen | #112 | Gaya | M | 10.2; pieces, houses, cards and the centre already come from the theme |
-| 10.4 Choosing a theme | #113 | Gaya | S | the picker is built; left: the theme in the list of public rooms |
-| 10.5 Last Encore: words | #114 | Prabashana | S | 10.1 (10.2 is built) |
-| 10.6 Last Encore: board | #115 | Prabashana | M | 10.1 and 10.3 |
-| 10.7 Last Encore: dice, pieces, icons | #116 | Prabashana | M | drawing after 10.1; adding to the game after 10.3 |
+| 10.3 Themes on the screen | #112 | Gaya | M | built 28 December 2026 |
+| 10.4 Choosing a theme | #113 | Gaya | S | built 28 December 2026 |
+| 10.5 Last Encore: words | #114 | Gaya | S | built 28 December 2026 |
+| 10.6 Last Encore: board | #115 | Gaya | M | built 28 December 2026 |
+| 10.7 Last Encore: dice, pieces, icons | #116 | Gaya | M | built 28 December 2026 |
 | 10.8 Playtest | #117 | everyone | S | 10.4 to 10.7 |
 
 ## 9. Working together
 
 - One branch and one pull request for each step, as in [CLAUDE.md](../CLAUDE.md).
-- Change only your own folders. Ask before editing `styles.css` or the engine
+- Change only your own folders. Ask before editing `styles.css`, `themes/game.css` or the engine
   while someone else's step is changing it.
 - Merge `main` into your branch before opening the pull request.
 
 ## 10. To decide
 
-- Are the names above right? Before launch, search for each to be sure no real
-  band, venue or game uses it.
 - Money: keep `$` on every board (proposed), or a sign for each theme?
 - General's jail card says "Get out of jail free", a phrase known from another
   game. Reword it (proposed)?

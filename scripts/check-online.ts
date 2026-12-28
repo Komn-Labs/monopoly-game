@@ -7,6 +7,8 @@
  *   - Ann creates a room and adds three bots; Ben joins it by its link; Ann
  *     starts the game. Ann must accept the terms first; Ben, in the same browser,
  *     isn't asked again. Ann runs the bots (she is the host).
+ *   - Ann picks the board: Ben sees her choice in the waiting room, and both play on it,
+ *     also after a reload.
  *   - Ben closes his tab and opens the site again: the home page offers his seat
  *     (and not Ann's open tab), he takes it back, and it is the same seat.
  *   - Both join the live chat before the start (Chrome's pretend microphone
@@ -40,7 +42,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { LINES } from "../shared/src/bots/chat.js";
-import { Devtools, answerCounted, PLAY_STEP, buildGame, findChrome, reachable, sleep, start, startGame, stop, stopAll, waitFor } from "./browserTools.js";
+import { OFFERED_THEMES } from "../shared/src/themes.js";
+import { Devtools, HOME_NAME, agree, PLAY_STEP, buildGame, createRoom, findChrome, reachable, sleep, start, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { pretendVoice } from "./pretendVoice.js";
 
 const { values: options } = parseArgs({
@@ -58,6 +61,8 @@ const PAGE_PORT = 5176;
 const DEBUG_PORT = 9334;
 const SESSION_KEY = "boardgame.online";
 const BOTS = 3;
+/** The board Ann picks: the last one offered, so not the one a room starts with once there are more. */
+const BOARD = OFFERED_THEMES.at(-1)!;
 const ADMIN_KEY = "only-for-the-checks-on-this-computer-admin";
 /** The lines a bot can say, as patterns (a slot matches anything). */
 const BOT_LINES = Object.values(LINES)
@@ -241,20 +246,16 @@ async function main(): Promise<void> {
   const ann = await openTab("Ann");
   await ann.page.send("Page.navigate", { url: `${site}/` });
   await waitFor("the home page", () => ann.page.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`));
-  await ann.page.evaluate(typeInto(".home__start input", "Ann"));
-  await ann.page.evaluate(pressButton("6", "[aria-label=Players]"));
-  await ann.page.evaluate(pressButton("Create a room"));
-  // Her first online game in this browser: the terms come first, and nothing happens until she accepts them.
+  await ann.page.evaluate(typeInto(HOME_NAME, "Ann"));
+  await createRoom(ann.page, { players: 6 });
+  // Her first online game in this browser: the terms come first, and nothing happens or is kept until she agrees to them.
   await waitFor("the terms", () => ann.page.evaluate<boolean>(`!!document.querySelector(".terms")`));
-  if (await ann.page.evaluate<boolean>(pressButton("Accept and play", ".terms"))) problem("The terms can be accepted without ticking the box");
-  await ann.page.evaluate(`document.querySelector(".terms__agree input").click()`);
-  await waitFor("Accept and play", () => ann.page.evaluate<boolean>(pressButton("Accept and play", ".terms")));
-  // Then whether we may count her when she comes back: nothing is kept before she answers, and after a no only the no.
-  const keptAnswer = () => ann.page.evaluate<Array<[string, string]>>(`Object.entries(localStorage).filter(([key]) => /count|forget/.test(key))`);
-  await waitFor("the question about counting", () => ann.page.evaluate<boolean>(`!!document.querySelector(".terms--counted")`));
-  if ((await keptAnswer()).length > 0) problem(`Before an answer this is kept: ${JSON.stringify(await keptAnswer())}`);
-  await answerCounted(ann.page, false);
-  if (JSON.stringify(await keptAnswer()) !== '[["boardgame.counted","no"]]') problem(`After a no this is kept: ${JSON.stringify(await keptAnswer())}`);
+  const keptAnswer = () => ann.page.evaluate<Array<[string, string]>>(`Object.entries(localStorage).filter(([key]) => /count|forget|terms/.test(key)).sort()`);
+  if ((await keptAnswer()).length > 0) problem(`Before she agrees this is kept: ${JSON.stringify(await keptAnswer())}`);
+  await agree(ann.page);
+  // One press is all: it also turns the counting on, and the room is next.
+  const keptNow = await keptAnswer();
+  if (keptNow.map(([key]) => key).join() !== "boardgame.counted,boardgame.terms" || !/^[0-9a-f]{32} \d+$/.test(keptNow[0]![1])) problem(`After she agreed this is kept: ${JSON.stringify(keptNow)}`);
   await waitFor("Ann's waiting room", () => ann.page.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
   const code = (await ann.page.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
   log(`  room ${code}`);
@@ -265,6 +266,12 @@ async function main(): Promise<void> {
   const seatsAnn = await ann.page.evaluate<string[]>(`[...document.querySelectorAll(".stage__seat:not(.stage__seat--open) .stage__name")].map((e) => e.textContent.trim())`);
   if (seatsAnn.length !== 1 + BOTS) problem(`The waiting room has ${seatsAnn.length} seats, expected ${1 + BOTS}`);
   if (new Set(seatsAnn.map((n) => n.toLowerCase())).size !== seatsAnn.length) problem(`Two seats have the same name: ${seatsAnn}`);
+
+  // ---- Ann picks the board ----
+  /** The board this tab's waiting room shows. */
+  const roomBoard = (tab: Tab) => tab.page.evaluate<string>(`document.querySelector(".room-theme__picture strong")?.textContent ?? ""`);
+  await ann.page.evaluate(`document.querySelector('.room-theme input[value="${BOARD.id}"]').click()`);
+  await waitFor(`the ${BOARD.name} board in Ann's room`, async () => (await roomBoard(ann)) === BOARD.name).catch((error: Error) => problem(error.message));
 
   // ---- Ben joins by the link ----
   let ben = await openTab("Ben");
@@ -277,6 +284,8 @@ async function main(): Promise<void> {
   await waitFor("Ben in the room", () => ben.page.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
   const benSees = await ben.page.evaluate<number>(`document.querySelectorAll(".stage__seat:not(.stage__seat--open) .bot-mark").length`);
   if (benSees !== BOTS) problem(`Ben sees ${benSees} bots in the waiting room, expected ${BOTS}`);
+  if ((await roomBoard(ben)) !== BOARD.name) problem(`Ben's waiting room shows the ${await roomBoard(ben)} board, not ${BOARD.name}`);
+  if (await ben.page.evaluate<boolean>(`!!document.querySelector(".room-theme input")`)) problem("Ben, who is not the host, is offered to pick the board");
   if (await ben.page.evaluate<boolean>(`!!document.querySelector(".stage__add-bot, .stage__remove")`)) problem("Ben, who is not the host, is offered to add or remove a bot");
 
   // ---- Ben closes his tab and opens the site again: the page offers his seat (issue #219) ----
@@ -333,6 +342,17 @@ async function main(): Promise<void> {
     const marks = await tab.page.evaluate<number>(`document.querySelectorAll(".players .player .bot-mark").length`);
     if (marks !== BOTS) problem(`${tab.name}'s player cards have ${marks} robot marks, expected ${BOTS}`);
   }
+
+  /** The board a tab's game is on, as the page is drawn. */
+  const playedOn = (tab: Tab) => tab.page.evaluate<string>(`document.documentElement.dataset.theme + (document.documentElement.dataset.lobby === undefined ? "" : " (the lobby)")`);
+  for (const tab of [ann, ben]) if ((await playedOn(tab)) !== BOARD.id) problem(`${tab.name}'s game is drawn in ${await playedOn(tab)}, not ${BOARD.id}`);
+  await ben.page.send("Page.reload");
+  await waitFor("Ben's game after a reload", () => ben.page.evaluate<boolean>(`!!document.querySelector(".players .player")`), 15_000);
+  if ((await playedOn(ben)) !== BOARD.id) problem(`After a reload Ben's game is drawn in ${await playedOn(ben)}, not ${BOARD.id}`);
+  // A reload ends the live chat: Ben joins it again.
+  await waitFor("Ben's Join live chat after a reload", () => ben.page.evaluate<boolean>(pressButton("Join live chat")), 10_000).catch((error: Error) => problem(error.message));
+  await waitFor("Ann to hear Ben again after his reload", () => hears(ann, "Ben B"), 15_000).catch((error: Error) => problem(error.message));
+  log(`  both play on the ${BOARD.name} board, as Ann chose, also after a reload`);
 
   // ---- Play: both people press their buttons; the screens must agree ----
   const botMoves = async (tab: Tab) => ((await kept(tab))?.game?.moves ?? []).filter((m) => botIds.includes(m.playerId)).length;

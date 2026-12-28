@@ -6,7 +6,7 @@ import { dayBefore, dayName, many, percent, spansOf, words } from "./numbers.js"
 import { Bars, Card, Change, Figure, Table } from "./parts.js";
 import { Shown, againstOf, sinceWords } from "./Period.js";
 
-export const NO_PLAYERS = "Nobody has been counted yet. Players are asked before their first online game, and only those who say yes are counted here.";
+export const NO_PLAYERS = "Nobody has been counted yet. Players agree to it with the terms, before their first online game, and can turn it off.";
 /** Fewer than this many players: a share of them says little. */
 export const FEW_PLAYERS = 30;
 
@@ -43,17 +43,17 @@ export function Returning({ answer, days }: { answer: ReturningAnswer; days: num
   const afterwards = (what: Due) => (what.due === 0 ? "Not over yet for anyone" : `${words(what.back)} of ${many(what.due, "new player")}`);
   return (
     <div className="admin__view">
-      <Card title="Only players who said yes are counted">
+      <Card title="Only players who agreed are counted">
         <p>
           Before their first online game, players are asked whether we may count them when they come back.{" "}
           {played > 0 ? (
             <>
-              In this time about <b className="admin__strong">{`${said}%`}</b> of those who played had said yes,
+              In this time about <b className="admin__strong">{`${said}%`}</b> of those who played had agreed to it,
             </>
           ) : (
             "Nobody has played in this time,"
           )}{" "}
-          so the real numbers of players are higher. The shares show how those who said yes behave; the others may differ.
+          so the real numbers of players are higher. The shares show how those who agreed behave; the others may differ.
         </p>
       </Card>
       <div className="admin__numbers admin__wide12">

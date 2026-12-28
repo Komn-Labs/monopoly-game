@@ -6,7 +6,7 @@ import { SteadyLayout } from "./steadyLayout.js";
  * When the game screen takes its phone layout (8.4): a phone held upright (narrow, and narrower than
  * it is tall), or held sideways (too short for the panels beside the board); also a computer's window as short as that.
  * A tablet is neither (13.6), unless it is as small as a phone (up to 700 px wide): it gets the computer layout, upright
- * with the board on top (themes/city/tablet.css). A keyboard on the screen changes nothing (`SteadyLayout`).
+ * with the board on top (themes/tablet.css). A keyboard on the screen changes nothing (`SteadyLayout`).
  * The styles key on the class `game--phone`, which only this sets.
  */
 export const PHONE_LAYOUT =
@@ -15,7 +15,7 @@ export const PHONE_LAYOUT =
 export const TOUCH_SCREEN = "(pointer: coarse)";
 /**
  * Taller than wide, or nearly square and too narrow for panels beside the board: they go under it. The same words are in
- * themes/city/tablet.css, which draws it.
+ * themes/tablet.css, which draws it.
  */
 export const STACKED = "(max-aspect-ratio: 9/10), (max-width: 1100px) and (max-aspect-ratio: 5/4)";
 

@@ -14,7 +14,7 @@ import { CountedChoice } from "./CountedChoice.js";
 export type LegalTextName = "privacy" | "terms";
 
 /** The day each was last changed, as it is shown. */
-const CHANGED = "27 December 2026";
+const CHANGED = "28 December 2026";
 export const WHO = "Komn Labs";
 const COUNTRY = "Sri Lanka";
 const SITE = "spinit.komnlabs.com";
@@ -60,9 +60,9 @@ function Privacy() {
             "The mark until the day is over and the next visitors have come, usually the next day. The totals for good: they hold nothing about you.",
           ],
           [
-            "Whether you come back, only if you said yes",
-            "To see how many players return. Before your first online game we ask if we may count you. If you say yes, your browser keeps a random number, and sends it when you play online. From it we keep a scrambled copy, the first and the last day you played, whether you played again 1, 7 and 30 days after the first, and which of our own posts you came from on the first day. It isn’t joined to your name, your games, your country or your internet address. If you say no, only your answer is kept, in your browser.",
-            "Until you change your mind (below), and at most 13 months. The totals of each day for good: they hold nothing about you.",
+            "Whether you come back, unless you turn it off",
+            "To see how many players return. You agree to it together with the terms, before your first online game. Your browser then keeps a random number, and sends it when you play online. From it we keep a scrambled copy, the first and the last day you played, whether you played again 1, 7 and 30 days after the first, and which of our own posts you came from on the first day. It isn’t joined to your name, your games, your country or your internet address. If you turn it off, only that choice is kept, in your browser.",
+            "Until you turn it off (below), and at most 13 months. The totals of each day for good: they hold nothing about you.",
           ],
           [
             "A record of each online game",
@@ -88,7 +88,7 @@ function Privacy() {
 
       <h2>Counting you when you come back</h2>
       <p>
-        You can play just the same whatever you choose, and change it here at any time. “Don’t count me” deletes the random number, and what we kept
+        You can play just the same without it, and change it here at any time, also before your first game. If you are under 16, ask a parent or turn it off. “Don’t count me” deletes the random number, and what we kept
         from it as soon as our server can be reached.
       </p>
       <CountedChoice />
@@ -107,7 +107,7 @@ function Privacy() {
       <p>
         We use no cookies. The game keeps these in your browser or app: your player name, your sound, vibration and notification choices, a game on one screen,
         your seat in an online game so that you can come back to it (with that game’s moves and player names), the players you blocked, that you
-        accepted the terms, whether we may count you when you come back and, if you said yes, the random number for it, your best score in the small game on the loading page, and the game’s own pages and pictures, so that it opens without internet. Clear the site’s data in your browser, or remove the app, to
+        accepted the terms, whether we count you when you come back and, if we do, the random number for it, your best score in the small game on the loading page, and the game’s own pages and pictures, so that it opens without internet. Clear the site’s data in your browser, or remove the app, to
         delete them.
       </p>
 
@@ -145,7 +145,7 @@ function Privacy() {
       <h2>Why we may use it</h2>
       <p>
         Most of it is needed to give you the game you asked for. Logs, limits and reports are needed to keep players and the service safe, which is
-        our legitimate interest, and so is counting visits and games, to know whether the game is used, works and is fair. We count whether you come back only if you said yes, and you can take that back at any time (above). The microphone and notifications are used only with your permission.
+        our legitimate interest, and so is counting visits and games, to know whether the game is used, works and is fair. We count whether you come back because you agreed to it with the terms, and you can take that back at any time (above). The microphone and notifications are used only with your permission.
       </p>
 
       <h2>Your rights</h2>
