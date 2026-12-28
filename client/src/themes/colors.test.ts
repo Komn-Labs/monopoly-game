@@ -4,7 +4,7 @@
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { OFFERED_THEMES, THEMES } from "@game/shared";
+import { THEMES } from "@game/shared";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\/\*.*?\*\//gs, "");
 
@@ -51,10 +51,17 @@ describe("the style sheets every theme shares", () => {
 
 describe("a theme's own style sheet", () => {
   it.each(THEMES.map(({ id }) => id))("sets every variable: %s", (id) => {
-    const forgotten = forgottenBy(read(`./${id}/${id}.css`));
-    // A theme still being made may have Model city's dice (Last Encore's come in 10.7).
-    const finished = OFFERED_THEMES.some((theme) => theme.id === id);
-    expect(forgotten.filter((name) => finished || !/^--(die|pip)-/.test(name))).toEqual([]);
+    expect(forgottenBy(read(`./${id}/${id}.css`))).toEqual([]);
+  });
+
+  it("has the loading page's colours too, which win over Model city's", () => {
+    const loading = read("../loading/loading.css");
+    expect(loading).toContain(":where([data-look]) {");
+    const colors = [...namesIn(loading)].filter((name) => name.startsWith("--l-"));
+    for (const { id } of THEMES.filter((theme) => theme.id !== "city")) {
+      const own = read(`./${id}/${id}.css`).match(new RegExp(`^\\[data-look="${id}"\\] \\{([^}]*)\\}`, "m"))?.[1] ?? "";
+      expect(colors.filter((name) => !namesIn(`{${own}`).has(name)), id).toEqual([]);
+    }
   });
 
   it("is told of one it forgot", () => {

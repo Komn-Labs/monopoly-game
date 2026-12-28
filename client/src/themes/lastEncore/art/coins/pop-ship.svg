@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 480 480">
+<defs>
+<linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb35c"/><stop offset=".45" stop-color="#f0711a"/><stop offset="1" stop-color="#8f3405"/></linearGradient>
+<radialGradient id="c" cx=".4" cy=".35"><stop offset="0" stop-color="#5a6378"/><stop offset="1" stop-color="#12151f"/></radialGradient>
+<pattern id="p" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H9M0 0V9" stroke="#0b0d14" stroke-width="2.4" opacity=".55"/></pattern>
+</defs>
+<g transform="translate(240 244) scale(1.66) translate(-100 -100)"><g stroke="#0b0d14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+<path d="M70 28Q72 8 100 8 128 8 130 28" fill="none" stroke-width="15"/><path d="M70 28Q72 8 100 8 128 8 130 28" fill="none" stroke="#6d7688" stroke-width="6"/>
+<path d="M30 184V194H52V184M148 184V194H170V184" fill="#0b0d14"/>
+<rect x="14" y="24" width="172" height="162" rx="16" fill="url(#b)"/>
+<rect x="28" y="38" width="144" height="34" rx="6" fill="#f4f1ea"/>
+<rect x="28" y="82" width="144" height="92" rx="8" fill="#454d61"/><rect x="28" y="82" width="144" height="92" rx="8" fill="url(#p)"/>
+<circle cx="66" cy="128" r="33" fill="url(#c)"/><circle cx="134" cy="128" r="33" fill="url(#c)"/>
+<g fill="#ff6a1a" stroke-width="4"><circle cx="66" cy="128" r="12"/><circle cx="134" cy="128" r="12"/></g>
+<g fill="#1e2434" stroke-width="3.5"><circle cx="50" cy="55" r="9"/><circle cx="78" cy="55" r="9"/><circle cx="106" cy="55" r="9"/><circle cx="134" cy="55" r="9"/></g>
+<g stroke="#fff" stroke-width="3"><path d="M50 55 45 49M78 55V47M106 55 112 49M134 55 141 54"/></g>
+<circle cx="157" cy="55" r="5.5" fill="#ff2e2e" stroke-width="3"/>
+</g>
+<path d="M22 60V42Q22 32 34 31H70" stroke="#ffe0b8" stroke-width="5" fill="none" stroke-linecap="round"/>
+<g fill="none" stroke="#9aa3b8" stroke-width="4" stroke-linecap="round" opacity=".7"><path d="M44 116Q50 104 62 102M112 116Q118 104 130 102"/></g>
+</g>
+</svg>

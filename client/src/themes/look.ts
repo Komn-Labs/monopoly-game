@@ -54,6 +54,11 @@ export interface Look {
   figure: (piece: TokenName) => string;
   /** A piece with legs: its pictures of motions, which it uses on the board instead of `figure`. Undefined for a piece without one. */
   motions: (piece: TokenName) => Motions | undefined;
+  /**
+   * Where a piece stands on its stand in the waiting room (stand-*.webp), as shares of the square picture: how wide
+   * its square of frames is, and how far down it starts. Fitted by eye, so it stands on the stand's top.
+   */
+  onStand: (piece: TokenName) => { width: number; top: number };
   /** The icon of a tile, a building or something to do, in the colour of the text around it. */
   icon: (what: Tile | LookIcon, className?: string) => ReactElement;
   /** What a piece is called in words: "the dog", or Vaultor, who has a name of his own. */

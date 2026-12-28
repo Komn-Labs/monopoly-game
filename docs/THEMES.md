@@ -130,6 +130,11 @@ Each card keeps the effect of the General card in the same place in its deck.
 pieces, icons and colours on one page. `npx tsx docs/last-encore/sheet.ts` makes it from the
 game's words and drawings (`client/src/themes/lastEncore/`: `art/`, `icons.ts`, `cards.ts`), all our own.
 
+**The pieces** are one drawing each (`art/pieces/`). `npx tsx docs/last-encore/pieces.ts` makes the rest from it:
+the coin, the empty coin, the piece that jumps out, and the strip of 8 frames it plays while it moves
+(`pieceArt.ts` says how each one moves). **The waiting room's 3D board** is made by
+`npx tsx docs/last-encore/room.ts` from the real board in a running game, in Chrome; run it again when the board changes.
+
 **Mood:** a dark stage lit in orange and electric blue, with metal edges.
 
 | Use | Colour |
@@ -151,6 +156,7 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 - **On dark tiles** an owner's band has a thin light edge, or black's can't be seen.
 - **Icons:** one for every place, as Model city has, the 4 vehicles, generator, speaker,
   the two taxes, the two decks, the 4 corners, the amp stack and the main stage.
+- **Dice:** black metal with glowing orange pips. They are thrown higher and spin faster than Model city's.
 - **Centre:** the logo over a stage with light beams and Rivet.
 - **Cards:** a torn concert ticket for Backstage Pass, a flight case for Merch
   Crate.
@@ -161,7 +167,7 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 | --- | --- | --- |
 | `shared/src/themes.ts` | the list of themes (id and name), and `OFFERED_THEMES`, those a player can pick | yes |
 | `GameSettings.themeId` | which theme a game uses: a room setting like any other | yes |
-| `client/src/themes/<id>/` | each theme's look: its colours (`<id>.css`), fonts and pictures (`look.tsx`) | Model city; Last Encore's board, cards and icons |
+| `client/src/themes/<id>/` | each theme's look: its colours (`<id>.css`), fonts and pictures (`look.tsx`) | Model city, Last Encore |
 | `client/src/themes/game.css`, `tablet.css` | how a game is drawn in every theme, with no colour of its own | yes |
 | `client/src/themes/ThemeRoot.tsx` | puts a theme on the page; `LOOKS` lists each theme's pictures | yes |
 | `client/src/screens/RoomTheme.tsx` | the picker in the waiting room; its pictures are `THEME_PICTURES` in `lobbyArt.ts` | yes |
@@ -183,10 +189,11 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 
 1. Add its id and name to `THEMES`. The server then accepts it, and the pickers
    (setup page and waiting room) offer it beside Model city, unless it is in `UNFINISHED` there too: a game can
-   then be in it, for the tests and to look at, but no player is offered it. Last Encore is, until 10.7.
+   then be in it, for the tests and to look at, but no player is offered it until it is finished.
 2. Make `client/src/themes/<id>/look.tsx`, a `Look` (`client/src/themes/look.ts` says
    which pictures it needs, and it gives the sets' colours and what each piece is called), and add it to `LOOKS`.
    Draw its small icon for the waiting room in `ICONS` (`client/src/screens/RoomTheme.tsx`).
+   The waiting room's page takes the theme's colours too: `.room[data-picked="<id>"]` in `client/src/screens/room.css`.
 3. Make its style sheet, `client/src/themes/<id>/<id>.css`: a value under `:root[data-theme="<id>"]` for every
    variable `themes/city/city.css` sets, and its dice. Import it in `main.tsx` after `game.css`, so its own rules win over the shared ones. The loading page's
    colours are the `--l-…` ones in `loading/loading.css`, under `[data-look="<id>"]`.
@@ -237,7 +244,7 @@ full task list, under [#109](https://github.com/Komn-Labs/monopoly-game/issues/1
 | 10.4 Choosing a theme | #113 | Gaya | S | built 28 December 2026 |
 | 10.5 Last Encore: words | #114 | Gaya | S | built 28 December 2026 |
 | 10.6 Last Encore: board | #115 | Gaya | M | built 28 December 2026 |
-| 10.7 Last Encore: dice, pieces, icons | #116 | Gaya | M | drawing after 10.1; adding to the game after 10.3 |
+| 10.7 Last Encore: dice, pieces, icons | #116 | Gaya | M | built 28 December 2026 |
 | 10.8 Playtest | #117 | everyone | S | 10.4 to 10.7 |
 
 ## 9. Working together

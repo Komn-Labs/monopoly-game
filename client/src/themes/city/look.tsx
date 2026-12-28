@@ -49,6 +49,18 @@ const MOTIONS: Partial<Record<TokenName, Motions>> = {
 /** The pieces with names of their own; the others are "the dog", "the car". */
 const NAMES: Partial<Record<TokenName, string>> = { vaultor: "Vaultor", vesper: "Vesper" };
 
+/** Vaultor is big, as on the board; Vesper is tall, her feet where the fox's were. */
+const ON_STAND: Readonly<Record<TokenName, { width: number; top: number }>> = {
+  dog: { width: 80, top: 8.5 },
+  cat: { width: 80, top: 7.9 },
+  car: { width: 72, top: 16 },
+  ship: { width: 72, top: 15.6 },
+  plane: { width: 72, top: 15.6 },
+  rocket: { width: 78, top: 10.1 },
+  vaultor: { width: 86, top: 3.2 },
+  vesper: { width: 87, top: 2.6 },
+};
+
 const byName = (files: Record<string, string>): Map<string, string> =>
   new Map(Object.entries(files).map(([path, url]) => [path.replace(/^.*\/|\.\w+$/g, ""), url]));
 
@@ -69,6 +81,7 @@ export const CITY: Look = {
   }),
   figure: (piece) => picture(FIGURES, piece),
   motions: (piece) => MOTIONS[piece],
+  onStand: (piece) => ON_STAND[piece],
   icon: (what, className) => <CityIcon name={typeof what === "string" ? what : iconName(what)} className={className} />,
   pieceName: (piece) => NAMES[piece] ?? `the ${piece}`,
   sets: SET_COLORS,

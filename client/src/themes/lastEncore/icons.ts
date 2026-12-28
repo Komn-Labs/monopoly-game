@@ -64,4 +64,7 @@ export const ICONS: Record<string, string> = {
   // Buildings: a stack of two amps, and the main stage.
   house: p("M12 3 H36 V22 H12Z M9 24 H39 V46 H9Z", F) + c(24, 14.5, 5.4, HOLE) + c(24, 14.5, 2, F) + c(17, 35.5, 5.6, HOLE) + c(31, 35.5, 5.6, HOLE) + c(17, 35.5, 2, F) + c(31, 35.5, 2, F) + p("M15.5 6.5 H32.5 M13 27.2 H35", 'stroke="var(--hole, #1e2434)" stroke-width="1.8"'),
   hotel: p("M2 12 L24 2 L46 12 V17 H2Z", F) + p("M5 15 V38 M43 15 V38", 'stroke-width="4.4"') + p("M1 36 H47 V46 H1Z", F) + p("M14 17 L20 34 H28 L34 17Z", `${F} opacity=".45"`) + c(24, 24.5, 3, F) + p("M20 36 V31 Q20 28.5 24 28.5 Q28 28.5 28 31 V36Z", F) + p("M8 41 H40", 'stroke="var(--hole, #1e2434)" stroke-width="2"'),
+  // What the owner does with them.
+  build: p("M12 5 H30 V16 H12Z M34 24 V18 H8 V42 H22") + c(21, 10.5, 2) + c(17, 30, 5.2) + c(35, 35, 9.5) + p("M35 30.5 V39.5 M30.5 35 H39.5"),
+  sellBuilding: p("M12 5 H30 V16 H12Z M34 24 V18 H8 V42 H22") + c(21, 10.5, 2) + c(17, 30, 5.2) + c(35, 35, 9.5) + p("M30.5 35 H39.5"),
 };
