@@ -12,7 +12,7 @@ import { TABLET_SIZES, auditSizes, resize, type SizeName } from "./phoneTools.js
 
 /** Other tablets, held upright and sideways; two thirds of an iPad's screen; and upright ones with the keyboard up. */
 const MORE_SIZES = [
-  [744, 1133], [1133, 744], [810, 1080], [820, 1180], [1024, 1366], [1366, 1024], [800, 1280], [1280, 800], [782, 820], [800, 830], [768, 640],
+  [744, 1133], [1133, 744], [810, 1080], [820, 1180], [1024, 1366], [1366, 1024], [800, 1280], [1280, 800], [1024, 768], [782, 820], [800, 830], [768, 640],
 ] as const;
 /** The least the messages may have: two of them. */
 const MESSAGES_PX = 110;
@@ -44,6 +44,9 @@ export const TABLET_LAYOUT = `(() => {
     const box = document.querySelector(".board__center > " + part)?.getBoundingClientRect();
     if (middle && box && box.height > 0 && (box.top < middle.top - 1 || box.bottom > middle.bottom + 1 || box.left < middle.left - 1 || box.right > middle.right + 1)) wrong.push(part + " runs over the board's tiles");
   }
+  // "Ann's turn" is one line: in two it covers what the theme draws above it.
+  const turn = document.querySelector(".board__center > .turn > strong");
+  if (turn && turn.textContent.length <= 14 && turn.getBoundingClientRect().height > 1.7 * parseFloat(getComputedStyle(turn).fontSize)) wrong.push('"' + turn.textContent + '" breaks into two lines');
   if (document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1) wrong.push("the page scrolls (" + document.documentElement.scrollWidth + " × " + document.documentElement.scrollHeight + ")");
   return wrong;
 })()`;
@@ -288,7 +291,7 @@ export async function tablets(ctx: TabletContext): Promise<void> {
         if (after !== "Half a mess") problem(`After the keyboard closed at ${width} × ${height} the message being typed is lost: ${after}`);
       }
     }
-    log("  tablet: two tablets and two bots played online; at 13 sizes, in the live chat or not, the page fits and the messages can be read; the keyboard changes nothing");
+    log("  tablet: two tablets and two bots played online; at 14 sizes, in the live chat or not, the page fits and the messages can be read; the keyboard changes nothing");
     await host.screenshot("tablet-online");
   } finally {
     for (const page of [...tabs.keys()]) await shut(page);
