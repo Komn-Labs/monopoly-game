@@ -18,9 +18,9 @@ server/   @game/server  Cloudflare Worker (WebSockets); passes moves between pla
 client/   @game/client  React + Vite UI: lobby, room, board
 ```
 
-Today a game is played on one shared screen and runs in the browser. The plan
-for online play is that every player's browser runs the shared engine, while the
-server puts the moves in order and passes on those the same engine allows (see
+A game is played on one shared screen or online, each player on their own
+device. Online, every player's browser runs the shared engine, while the server
+puts the moves in order and passes on those the same engine allows (see
 [SPEC.md](SPEC.md), Part 2).
 
 ## Commands

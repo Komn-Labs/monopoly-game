@@ -60,8 +60,12 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   now: General was removed on 22 December 2026, and new themes come later (the
   host will pick one; the pickers show even with one theme, offering only Model city). The components
   and `styles.css` draw the plain page; Model city's pictures and colours are
-  `client/src/themes/city/` (docs/THEMES.md, section 7). The pages before an online game look the same for
+  `client/src/themes/city/` (docs/THEMES.md, section 7). Its words (tile names, card texts, house, hotel, jail)
+  are `shared/src/themes/city.ts`, looked up with `tileName`, `cardText` and `wordsOf` (`shared/src/words.ts`): never write
+  one into a message, as tiles in `BOARD` and cards in `CARDS` have no name. The pages before an online game look the same for
   everyone (`screens/lobby.css`, always the Model city look). No rule may read the theme.
+- `lobby.css` and the game's style sheets load together, so a class styled in both changes both pages;
+  `npm run check:rules` refuses it (give the lobby's its own name).
 - **On a phone** (upright, or under 540 px high) the game screen has its own layout,
   always in Model city: one screen that never scrolls, sheets instead of side panels,
   tap the dice to roll (`game/usePhoneLayout.ts`, `themes/city/phone.css`). The setup
@@ -132,8 +136,8 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
 
 One command runs everything a pull request must pass and prints a table of
 what passed: project rules, typecheck, tests, build, the game check, 100 full
-games to a winner, the bot tournament, and the browser check on a computer, a tablet and a phone, with and without bots, and of the admin page, and the online check (about 20 minutes; `--quick` is
-shorter and is for working, not for merging). CI runs the same checks as separate
+games to a winner, the bot tournament, the download size, the app and notification checks, the browser check on a computer, a tablet and a phone, with and without bots, and of the admin page, and the worker and online checks (about 20 minutes; `--quick` is
+shorter and is for working, not for merging; `--only phone` runs the checks with that in their name). CI runs the same checks as separate
 jobs ("Typecheck, test and build", "Project rules", "Full games to a winner",
 "Browser check", "Online check"); all of them must pass before a PR is merged (GitHub enforces
 this only while `main` is protected, see "Git and pull requests").
@@ -147,8 +151,8 @@ the server restarts, and the page must come back to the game.
 to it over real WebSockets: addresses, game versions, another site refused, voice, and a
 restart with the rooms saved and without.
 The server's tests run in memory (`server/src/testing/lines.ts`), so run this after changing
-`worker.ts`, `hub.ts`, `saving.ts`, `wire.ts`, `connection.ts` or `wrangler.jsonc`. Only `worker.ts` may
-know Cloudflare. A method of `RoomStore` that changes a room ends with `save`; the first test in
+`worker.ts`, `hub.ts` or `saving.ts` in `server/src/`, `shared/src/wire.ts`, `client/src/connection.ts` or
+`wrangler.jsonc`. Only `worker.ts` may know Cloudflare. A method of `RoomStore` that changes a room ends with `save`; the first test in
 `saving.test.ts` lists them all, so add a new one there.
 
 `npm run check:browser` builds the page, starts the real server (`wrangler dev`), opens headless
@@ -220,6 +224,9 @@ runs the same checks, so `--no-verify` doesn't get a change merged.
   repository is public.) CI doesn't test the same files twice: see the top of `ci.yml`. Only merge
   commits are allowed (squash and rebase are off), and merged branches are
   deleted automatically. Fill in the PR template.
+- **Merging to `main` puts the page and server live** at https://spinit.komnlabs.com (Cloudflare Workers Builds, README.md
+  "Deploying"), and the restart stops running games for some seconds. Any change to the rules or messages in
+  `shared/src` also gives a new game version (`scripts/gameVersion.ts`), so open pages are asked to reload.
 - The repository is public: `Komn-Labs/monopoly-game` (moved from
   `RanaweeraYHGR/monopoly-game` on 22 December 2026; old links redirect).
   The git author is set for this repository only (GitHub noreply email).
