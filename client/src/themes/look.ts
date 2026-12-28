@@ -1,7 +1,8 @@
 /**
  * What a theme's look is made of (docs/THEMES.md). Each theme gives its
- * pictures here and its colours in a style sheet under
- * `:root[data-theme="<id>"]`, and the components ask `useLook()` for them.
+ * pictures here and its colours in a style sheet of its own, as values for the
+ * variables that themes/game.css draws with, and the components ask
+ * `useLook()` for the pictures.
  * Nothing here knows any rules.
  */
 import type { ReactElement } from "react";
@@ -55,8 +56,12 @@ export interface Look {
   motions: (piece: TokenName) => Motions | undefined;
   /** The icon of a tile, a building or something to do, in the colour of the text around it. */
   icon: (what: Tile | LookIcon, className?: string) => ReactElement;
+  /** What a piece is called in words: "the dog", or Vaultor, who has a name of his own. */
+  pieceName: (piece: TokenName) => string;
   /** The sets' colours. */
   sets: Readonly<Record<ColorGroup, string>>;
+  /** Stations and utilities have no set: each kind has a colour of its own wherever a place stands beside others. */
+  kinds: Readonly<Record<"station" | "utility", string>>;
   /** Everything on a tile's card but its words (dialogs/PictureCard.tsx). `foot`: how much room it has for buttons at its foot, in units of the card (436 wide); none when left out. */
   cardArt: (tile: Tile, foot?: number) => ReactElement;
   /** Everything on the Income Tax card but its words (dialogs/TaxCard.tsx). `foot`: it has its two buttons at its foot. */

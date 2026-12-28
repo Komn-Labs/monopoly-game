@@ -33,14 +33,14 @@ hits=$(grep -rn 'Math\.random' shared/src --include='*.ts' \
 # The lobby's styles load together with the game's, so a class both style on its own
 # changes both pages (the game's `.panel` once cut the lobby's cards off at 60%).
 # `.panel {` counts; `.room__chat .chat {` doesn't, as it only reaches the lobby.
-# Model city's rules count without their `:root[data-theme="city"]`: the lobby is in that theme.
+# A theme's rules count without their `:root[data-theme]` or `:root[data-theme="city"]`: the lobby is in a theme too.
 styled_alone() {
-  sed -E 's/\{.*//; s/:not\([^()]*\)//g; s/^[[:space:]]*(:root\[data-theme="city"\][[:space:]]*)?//; s/^:is\(([^()]*)\)(:[^ ]*)?[[:space:]]*$/\1/' "$@" \
+  sed -E 's/\{.*//; s/:not\([^()]*\)//g; s/^[[:space:]]*(:root\[data-theme(="city")?\][[:space:]]*)?//; s/^:is\(([^()]*)\)(:[^ ]*)?[[:space:]]*$/\1/' "$@" \
     | tr ',' '\n' | grep -oE '^[[:space:]]*\.[A-Za-z][A-Za-z0-9_-]*(:[a-z-]+)*[[:space:]]*$' \
     | grep -oE '\.[A-Za-z][A-Za-z0-9_-]*' | sort -u
 }
 hits=$(comm -12 <(styled_alone client/src/screens/lobby.css) \
-  <(styled_alone client/src/styles.css client/src/effects.css client/src/themes/city/city.css))
+  <(styled_alone client/src/styles.css client/src/effects.css client/src/themes/game.css client/src/themes/city/city.css))
 [ -n "$hits" ] && problem "Classes styled both in lobby.css and in the game's styles: rename them in lobby.css" "$hits"
 
 # No AI attribution in commits or the pull request description (CI sets these).

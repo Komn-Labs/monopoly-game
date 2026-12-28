@@ -9,7 +9,7 @@
  * when they move. A piece just picked does something at once.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { pieceName, type TokenName } from "../board/PlayerToken.js";
+import type { TokenName } from "../board/PlayerToken.js";
 import { MOTIONS, ROWS, nextIdle, type IdleMotion } from "../dog/motions.js";
 import { useSheetsHere } from "../loading/sheets.js";
 import { isHeavy, type Look, type Motions } from "../themes/look.js";
@@ -126,7 +126,7 @@ export function StageFigure({ piece, look }: { piece: TokenName; look: Look }) {
           key={motion ?? (breathing ? "breathe" : "still")}
           className={`stage-figure__frames ${motion || breathing ? "stage-figure__frames--playing" : ""}`}
           role="img"
-          aria-label={pieceName(piece).replace(/^the/, "The")}
+          aria-label={look.pieceName(piece).replace(/^the/, "The")}
           data-motion={motion ?? (breathing ? "breathe" : "still")}
           style={
             {
