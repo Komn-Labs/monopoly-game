@@ -185,14 +185,16 @@ Most of a theme is values and pictures. These parts weren't ready for it:
 | ~~The money sign~~ | Built: `money` in the theme's words (`shared/src/themes/words.ts`), written by `formatMoney(amount, game)` | 16.2 ✓ |
 | **Who fetches a player.** The van, its sound and its message are the same in every theme | `client/src/board/PoliceVan.tsx`, `game/policeVan.ts`, `game/sound.ts`, `game/ActionBar.tsx` | 16.8 |
 
-The loading page, the setup page, the rooms' pages and the admin page's lists and sums aren't inside one game: they keep `$` (`plainMoney`). One game opened on the admin page has its own sign.
+The setup page, the rooms' pages and the admin page's lists and sums aren't inside one game: they keep `$` (`plainMoney`).
+The loading page is in the look of the last game, so its tips and its small game use that theme's sign and words (16.5). One game opened on the admin page has its own sign.
 
 ## 9. The pictures
 
 The originals are the owner's, outside this repository, in `~/monopoly-game-art/crownvale/new-2026-12-29/`: the board, wizard, knight, queen, ranger and jailer,
 2048 × 2048 (the jailer 1024 × 1024). The scripts that cut and repaint them stay there too, as for the van and Vesper:
 `python3 cut-board.py <folder>` makes the paintings, the map without its old name and card decks, and the crown; `bash logo.sh <folder> <Chrome>` puts the
-new name in the crown's logo. The results are in `client/src/themes/kingdom/art/`; which tile has which painting is in `places.ts` there.
+new name in the crown's logo. `python3 cut-pieces.py <folder>` cuts out and repaints the figures. `npx tsx room.mts <pieces> <folder> <site>`, run in this repository
+with the game served at `<site>`, photographs the real board in 3D with four figures on its map: the waiting room's pictures (`art/room/`). Run it again when the board or the pieces change. The results are in `client/src/themes/kingdom/art/`; which tile has which painting is in `places.ts` there.
 
 - **The paintings are small:** about 150 × 120 pixels each. That is enough for a tile, but soft on a property card, which is 436 wide. On the board's two sides
   the names were painted over them; the script paints the sky back.

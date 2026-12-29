@@ -4,7 +4,7 @@
  * money banked each time it comes past Start. The best is kept in this browser.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { PLAYER_COLORS, plainMoney as money, type DiceRoll, type ThemeId } from "@game/shared";
+import { moneyIn, PLAYER_COLORS, type DiceRoll, type ThemeId, WORDS } from "@game/shared";
 import { PlayerToken } from "../board/PlayerToken.js";
 import flagUrl from "../assets/icons/chequered-flag.svg";
 import umbrellaUrl from "../assets/icons/beach-with-umbrella.svg";
@@ -93,6 +93,7 @@ interface Burst {
 const bonusOf = (notes: LapNote[]) => notes.find((n) => n.kind === "passedStart" || n.kind === "landedOnStart") as { amount: number } | undefined;
 
 export function LapTheBlock({ look }: { look: ThemeId }) {
+  const money = (amount: number) => moneyIn(WORDS[look], amount);
   const [lap, setLap] = useState(newLap);
   const [shownAt, setShownAt] = useState(START);
   const [dice, setDice] = useState<DiceRoll>([1, 1]);
@@ -123,7 +124,7 @@ export function LapTheBlock({ look }: { look: ThemeId }) {
     const settle = () => {
       if (turn.sentTo !== null) setShownAt(turn.sentTo);
       setLap(turn.state);
-      setMessage(describeLapTurn(rolled, turn));
+      setMessage(describeLapTurn(rolled, turn, look));
       const bonus = bonusOf(turn.notes);
       if (bonus) setBurst({ id: turn.state.rolls, text: `+${money(bonus.amount)}` });
       if (turn.state.banked > Math.max(best, newLap().banked)) {

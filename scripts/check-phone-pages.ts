@@ -6,8 +6,8 @@
  * page is for on the screen without scrolling. Then it goes the whole way as a player would: home page, setup, a game, results.
  * Not here: "a new version is out" (needs two versions of the server) and what the app alone shows.
  */
-import { OFFERED_THEMES } from "../shared/src/themes.js";
-import { LOADING_TIPS } from "../client/src/loading/loadingTips.js";
+import { OFFERED_THEMES, THEMES } from "../shared/src/themes.js";
+import { loadingTips } from "../client/src/loading/loadingTips.js";
 import { DOWN_AFTER_MS } from "../client/src/game/problems.js";
 import { agree, createRoom, Devtools, HOME_NAME, openHomePart, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
 import { SAVED_GAME_KEY, SCENARIOS } from "./phoneScenarios.js";
@@ -38,7 +38,7 @@ const inSight = (selector: string, text: string) => `(() => {
   return r.top >= 0 && r.bottom <= document.documentElement.clientHeight && hits(middle, r.top + 4) && hits(middle, r.bottom - 4);
 })()`;
 
-const LONGEST_TIP = LOADING_TIPS.reduce((longest, tip) => (tip.length > longest.length ? tip : longest));
+const LONGEST_TIP = THEMES.flatMap((theme) => loadingTips(theme.id)).reduce((longest, tip) => (tip.length > longest.length ? tip : longest));
 /** Where the page keeps the best cash of "Lap the block" (loading/LapTheBlock.tsx). */
 const BEST_KEY = "boardGame.lapBest";
 /** Phones still in use that are smaller than the three every page is looked at on. */

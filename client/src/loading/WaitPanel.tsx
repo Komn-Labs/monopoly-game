@@ -16,7 +16,7 @@ import type { ThemeId } from "@game/shared";
 import type { PanelWait } from "../game/problems.js";
 import { whileSeen } from "../game/whileSeen.js";
 import { LapTheBlock } from "./LapTheBlock.js";
-import { LOADING_TIPS, tipAt } from "./loadingTips.js";
+import { anyTip, tipAt } from "./loadingTips.js";
 import { currentStep, waitProgress, waitSteps, waitTimeNote, type WaitKind } from "./waitProgress.js";
 
 const LOTS = 10;
@@ -84,7 +84,7 @@ interface WaitPanelProps {
 
 export function WaitPanel({ kind, server, look, compact = false, note, onFinished, since }: WaitPanelProps) {
   const elapsed = useElapsed(since);
-  const [firstTip] = useState(() => Math.floor(Math.random() * LOADING_TIPS.length));
+  const [firstTip] = useState(anyTip);
   const [playing, setPlaying] = useState(!compact);
   const steps = waitSteps(look, kind);
   const step = currentStep(server);
@@ -129,7 +129,7 @@ export function WaitPanel({ kind, server, look, compact = false, note, onFinishe
 
       {!done && (
         <p className="loading__tip">
-          <span className="loading__tip-label">Tip</span> {tipAt(firstTip, elapsed)}
+          <span className="loading__tip-label">Tip</span> {tipAt(look, firstTip, elapsed)}
         </p>
       )}
 

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { AUCTION_MS, JAIL_FINE, LAND_ON_START_BONUS, MAX_DOUBLES, PASS_START_BONUS, THEMES } from "@game/shared";
 import type { PanelWait } from "../game/problems.js";
-import { LOADING_TIPS, TIP_MS, tipAt } from "./loadingTips.js";
+import { loadingTips, TIP_MS, tipAt } from "./loadingTips.js";
 import { USUAL_WAKE_MS, currentStep, waitProgress, waitSteps, waitTimeNote } from "./waitProgress.js";
 
 describe("the progress of a wait", () => {
@@ -46,15 +46,22 @@ describe("the progress of a wait", () => {
 
 describe("the tips", () => {
   it("use the engine's own numbers", () => {
-    const all = LOADING_TIPS.join(" ");
+    const all = loadingTips("city").join(" ");
     for (const amount of [PASS_START_BONUS, LAND_ON_START_BONUS, JAIL_FINE]) expect(all).toContain(`$${amount}`);
     expect(all).toContain(`${MAX_DOUBLES} doubles in a row`);
     expect(all).toContain(`${AUCTION_MS / 1000} seconds`);
   });
 
   it("change every few seconds and go round", () => {
-    expect(tipAt(0, 0)).toBe(LOADING_TIPS[0]);
-    expect(tipAt(0, TIP_MS)).toBe(LOADING_TIPS[1]);
-    expect(tipAt(LOADING_TIPS.length - 1, TIP_MS)).toBe(LOADING_TIPS[0]);
+    const tips = loadingTips("city");
+    expect(tipAt("city", 0, 0)).toBe(tips[0]);
+    expect(tipAt("city", 0, TIP_MS)).toBe(tips[1]);
+    expect(tipAt("city", tips.length - 1, TIP_MS)).toBe(tips[0]);
+  });
+
+  it("speak the words and the money of the theme the page is in", () => {
+    const tips = loadingTips("kingdom").join(" ");
+    for (const words of ["Pass Crown Gate for £200", "Stuck in the Dungeon? Pay £50", "Cottages go up evenly", "royal pardons"]) expect(tips).toContain(words);
+    expect(tips).not.toMatch(/\$|jail|house/i);
   });
 });
