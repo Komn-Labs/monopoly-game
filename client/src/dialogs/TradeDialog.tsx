@@ -1,6 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
   BOARD,
+  counted,
+  tileName,
+  wordsOf,
   type GameAction,
   type GameState,
   type Player,
@@ -12,6 +15,7 @@ import { PlayerPortrait } from "../board/PlayerToken.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { formatMoney } from "../game/format.js";
 import { usePhoneLayout } from "../game/usePhoneLayout.js";
+import { capital } from "../game/words.js";
 import { useBackToClose } from "../game/useBackToClose.js";
 import type { Look } from "../themes/look.js";
 import { GROUP_NAMES } from "./manageInfo.js";
@@ -42,8 +46,8 @@ interface TradeDialogProps {
   initialPartnerId: PlayerId;
   /** The offer being changed: the builder starts filled with it and sends a counter-offer. */
   answering?: TradeOffer;
-  /** False while another window is open on top, so Escape closes only that one. */
-  escapeCloses?: boolean;
+  /** Where the draft is kept while the window is open: turning the screen draws the window anew (13.2, 13.6). */
+  kept?: { current: TradeDraft | null };
   /** Events are playing: Send waits. */
   busy: boolean;
   onSend: (action: GameAction) => void;
@@ -67,27 +71,22 @@ export function TradeDialog({
   fromId,
   initialPartnerId,
   answering,
-  escapeCloses = true,
+  kept,
   busy,
   onSend,
   onClose,
 }: TradeDialogProps) {
-  const [draft, setDraft] = useState<TradeDraft>(() => (answering ? counterDraft(answering) : newDraft(initialPartnerId)));
+  const [draft, setShownDraft] = useState<TradeDraft>(() => kept?.current ?? (answering ? counterDraft(answering) : newDraft(initialPartnerId)));
+  const setDraft = (next: TradeDraft) => {
+    if (kept) kept.current = next;
+    setShownDraft(next);
+  };
   // The Trade button that opened this, so closing can put the focus back there.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const close = () => {
     onClose();
     opener?.focus?.();
   };
-
-  useEffect(() => {
-    if (!escapeCloses) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
 
   useBackToClose(close);
   const look = useLook();
@@ -142,7 +141,7 @@ export function TradeDialog({
       </div>
 
       <div className="deal__sum" aria-live="polite">
-        <SumSide look={look} title="You give" side={draft.give}>
+        <SumSide look={look} state={state} title="You give" side={draft.give}>
           {outcome?.sets[to.id]?.map((group) => (
             <SetLine key={group} look={look}>
               Completes {to.name}’s {GROUP_NAMES[group].toLowerCase()} set
@@ -150,7 +149,7 @@ export function TradeDialog({
           ))}
         </SumSide>
         <TradeSwap look={look} />
-        <SumSide look={look} title="You receive" side={draft.get}>
+        <SumSide look={look} state={state} title="You receive" side={draft.get}>
           {outcome?.sets[from.id]?.map((group) => (
             <SetLine key={group} look={look}>
               Completes your {GROUP_NAMES[group].toLowerCase()} set
@@ -177,7 +176,7 @@ export function TradeDialog({
 }
 
 /** What one side of the draft comes to, in the box at the foot of the window. */
-function SumSide({ look, title, side, children }: { look: Look; title: string; side: TradeSide; children?: ReactNode }) {
+function SumSide({ look, state, title, side, children }: { look: Look; state: GameState; title: string; side: TradeSide; children?: ReactNode }) {
   const nothing = side.cash === 0 && side.jailCards === 0 && side.tiles.length === 0;
   return (
     <div className="deal__sum-side">
@@ -187,11 +186,11 @@ function SumSide({ look, title, side, children }: { look: Look; title: string; s
         {side.tiles.map((index) => (
           <span key={index} className="deal__thing">
             <span className="deal__dot" style={{ background: tileColor(look, index) }} aria-hidden />
-            {BOARD[index]!.name}
+            {tileName(state, index)}
           </span>
         ))}
         {side.cash > 0 && <span className="deal__thing">{formatMoney(side.cash)}</span>}
-        {side.jailCards > 0 && <span className="deal__thing">{side.jailCards === 1 ? "1 jail card" : `${side.jailCards} jail cards`}</span>}
+        {side.jailCards > 0 && <span className="deal__thing">{counted(side.jailCards, wordsOf(state).jailCard)}</span>}
       </strong>
       {children}
     </div>
@@ -215,6 +214,7 @@ interface BuilderHalfProps {
 
 /** One side of the builder: cash, jail cards, and a line for each of the owner's tiles. */
 function BuilderHalf({ look, panel, title, state, owner, receiver, side, groups, onChange }: BuilderHalfProps) {
+  const { jailCard } = wordsOf(state);
   const cards = owner.jailCards.length;
   const cashId = `trade-cash-${owner.id}`;
   return (
@@ -241,24 +241,26 @@ function BuilderHalf({ look, panel, title, state, owner, receiver, side, groups,
             </button>
           )}
         </div>
-        {CASH_STEPS.map((step) => (
-          <button key={step} type="button" className="deal__step" onClick={() => onChange(withCash(side, side.cash + step))}>
-            +{step}
-          </button>
-        ))}
+        <span className="deal__steps">
+          {CASH_STEPS.map((step) => (
+            <button key={step} type="button" className="deal__step" onClick={() => onChange(withCash(side, side.cash + step))}>
+              +{step}
+            </button>
+          ))}
+        </span>
       </div>
 
       {cards > 0 && (
         <div className="deal__money">
           {look.icon(BOARD.find((tile) => tile.type === "jail")!, "deal__coins")}
-          <span className="deal__cards">Jail cards</span>
-          <button type="button" className="deal__step" aria-label="One fewer jail card" disabled={side.jailCards === 0} onClick={() => onChange(withJailCards(side, side.jailCards - 1, cards))}>
+          <span className="deal__cards">{capital(jailCard.many)}</span>
+          <button type="button" className="deal__step" aria-label={`One fewer ${jailCard.one}`} disabled={side.jailCards === 0} onClick={() => onChange(withJailCards(side, side.jailCards - 1, cards))}>
             −
           </button>
           <strong aria-live="polite">
             {side.jailCards} of {cards}
           </strong>
-          <button type="button" className="deal__step" aria-label="One more jail card" disabled={side.jailCards >= cards} onClick={() => onChange(withJailCards(side, side.jailCards + 1, cards))}>
+          <button type="button" className="deal__step" aria-label={`One more ${jailCard.one}`} disabled={side.jailCards >= cards} onClick={() => onChange(withJailCards(side, side.jailCards + 1, cards))}>
             +
           </button>
         </div>
@@ -288,7 +290,7 @@ function BuilderHalf({ look, panel, title, state, owner, receiver, side, groups,
                       if (!locked) onChange(toggleTile(side, row.tileIndex));
                     }}
                   >
-                    <TradeTileLine look={look} tileIndex={row.tileIndex} mortgaged={row.mortgaged} completes={completes}>
+                    <TradeTileLine look={look} tileIndex={row.tileIndex} name={row.name} mortgaged={row.mortgaged} completes={completes}>
                       {locked ? look.icon("lock", "deal__lock") : <span className="deal__tick" aria-hidden />}
                     </TradeTileLine>
                   </button>

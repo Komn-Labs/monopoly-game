@@ -1,8 +1,8 @@
 /**
- * The Android app (docs/ANDROID.md): this same page, packed inside an app.
+ * The Android and iPhone apps (docs/ANDROID.md, docs/IOS.md): this same page, packed inside an app.
  *
  * Its files are on the phone, so the page's own address says nothing about
- * where the server is: `npm run build:app` builds the server's address in. The
+ * where the server is: `npm run build:app` (`build:ios`) builds the server's address in. The
  * website is built without one, and nothing here changes it. The app shows the
  * same pages as the website: only what a phone app needs is different.
  */

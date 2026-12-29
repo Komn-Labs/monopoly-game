@@ -1,7 +1,7 @@
 /*
  * The game on a phone (8.4), after the owner's pictures of 22 December 2026.
  * A phone always shows Model city (game/usePhoneLayout.ts), so these build on
- * city.css. Everything is on one screen and the screen never scrolls: the
+ * its colours. Everything is on one screen and the screen never scrolls: the
  * players along the top, the board as wide as the phone, the latest news,
  * and a bar of big buttons whose sheets slide up over the screen. On its side
  * the board stands on the left, as tall as the phone, and the rest beside it.
@@ -367,6 +367,27 @@
   position: relative;
 }
 
+.phone-news--tools,
+.sheet__foot {
+  gap: 10px;
+}
+
+.phone-news--tools p,
+.sheet__foot p {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.sheet__foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+}
+
 .phone-news__town {
   position: absolute;
   inset: auto 0 2px;
@@ -538,7 +559,7 @@
   font-weight: 600;
   color: #0f3a36;
   text-shadow: none;
-  /* city.css gives every roll button its green with !important. */
+  /* game.css gives every roll button its green with !important. */
   background: none !important;
   border: 0;
   box-shadow: none;
@@ -789,6 +810,40 @@
   text-overflow: ellipsis;
 }
 
+/*
+ * The keyboard is up (it makes the page shorter on Android): the trade window gets the whole screen, and of it only what the
+ * cash is typed with. By the page's height, not by the box that has the focus: a tap on +10 takes the focus, and must
+ * still land on +10.
+ */
+@media (max-width: 479px) and (max-height: 480px), (max-height: 260px) {
+  .game--phone:has(.deal) :is(.phone-top, .phone-players, .phone-news, .phone-bar),
+  .game--phone .deal :is(.deal__title, .deal__players, .deal__note:not(.deal__note--problem)) {
+    display: none;
+  }
+
+  :root[data-theme="city"] .game--phone:has(.deal) {
+    display: flex;
+  }
+
+  :root[data-theme="city"] .game--phone:has(.deal) .board {
+    --board-size: 100cqw;
+    --board-high: 100cqh;
+    width: 100cqw;
+  }
+
+  /* Beside the X. */
+  .game--phone .deal .deal__tabs {
+    margin-right: 48px;
+  }
+}
+
+/* Held sideways there is room for two rows: the tabs and the cash. The buttons come back as the keyboard goes. */
+@media (max-height: 260px) {
+  .game--phone .deal .deal__actions {
+    display: none;
+  }
+}
+
 /* Who drew a card, over it: readable on a phone. */
 :root[data-theme="city"] .game--phone .dialog-backdrop .dialog__lead {
   font-size: 0.9rem;
@@ -844,7 +899,7 @@
   gap: 0;
 }
 
-:root[data-theme="city"] .game--phone .card-action .city-icon {
+:root[data-theme="city"] .game--phone .card-action .look-icon {
   width: calc(26 * var(--c));
   height: calc(26 * var(--c));
   min-width: 18px;
@@ -1085,7 +1140,8 @@
   display: none;
 }
 
-:root[data-theme="city"] .sheet .chat {
+/* (In any theme: on a tablet the chat opens as a sheet too, 13.6.) */
+:root[data-theme] .sheet .chat {
   flex: 1;
   min-height: 50dvh;
   border: 0;
@@ -1142,7 +1198,7 @@
 
 /* ---------- On its side: the board on the left, the rest beside it ---------- */
 
-@media (min-aspect-ratio: 9/10) {
+@media (min-width: 480px) and (min-aspect-ratio: 9/10) {
   :root[data-theme="city"] .game--phone {
     display: grid;
     /* `.app` centres what it holds (place-items): here the board and the column beside it fill their cells. */
@@ -1394,7 +1450,7 @@
   }
 }
 
-/* The theme: one line, its picture beside its name. */
+/* The theme. */
 :root[data-theme="city"] .setup-phone .themes {
   flex: none;
   max-width: none;
@@ -1410,25 +1466,21 @@
   color: var(--ink-soft);
 }
 
+/* Two side by side, each with its pieces over its name: a phone held sideways has no room for one under the other. */
 :root[data-theme="city"] .setup-phone .themes__choices {
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr 1fr;
 }
 
 :root[data-theme="city"] .setup-phone .themes__choice {
-  flex-direction: row;
-  align-items: stretch;
   min-height: 48px;
 }
 
-:root[data-theme="city"] .setup-phone .themes__sample {
-  flex: 0 0 55%;
+:root[data-theme="city"] .setup-phone .themes__strip {
+  display: none;
 }
 
 :root[data-theme="city"] .setup-phone .themes__name {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 :root[data-theme="city"] .setup-phone .error {
@@ -1451,7 +1503,7 @@
 }
 
 /* On its side: the players and their figures on the left; the theme and Start on the right. */
-@media (min-aspect-ratio: 9/10) {
+@media (min-width: 480px) and (min-aspect-ratio: 9/10) {
   :root[data-theme="city"] .setup-phone .setup {
     max-width: 52rem;
     display: grid;
@@ -1482,6 +1534,18 @@
 
   :root[data-theme="city"] .setup-phone .setup__lineup {
     max-height: none;
+  }
+
+  /* Large text, or an error over Start: nothing is out of reach. */
+  :root[data-theme="city"] .setup-phone .setup__finish {
+    overflow-y: auto;
+  }
+}
+
+/* The keyboard is up on a phone held upright: the players being named, and Start. */
+@media (max-width: 479px) and (max-height: 480px) {
+  :root[data-theme="city"] .setup-phone :is(.themes, .setup__online, .setup__lineup, .setup__heading) {
+    display: none;
   }
 }
 
@@ -1573,7 +1637,9 @@
   transform-origin: 50% 50%;
 }
 
-.phone-zoom__out {
+/* A button in the news' place, or at a sheet's foot. */
+.phone-tool {
+  flex: none;
   min-height: 44px;
   padding: 0 16px;
   font: inherit;

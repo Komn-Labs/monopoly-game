@@ -6,7 +6,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { PLAYER_COLORS, type DiceRoll, type ThemeId } from "@game/shared";
 import { PlayerToken } from "../board/PlayerToken.js";
-import { GROUP_COLORS } from "../board/theme.js";
 import flagUrl from "../assets/icons/chequered-flag.svg";
 import umbrellaUrl from "../assets/icons/beach-with-umbrella.svg";
 import { Dice } from "../game/Dice.js";
@@ -22,16 +21,16 @@ const HOP_MS = 150;
 const CELLS: Array<[row: number, column: number]> = [
   [4, 4], [4, 3], [4, 2], [4, 1], [3, 1], [2, 1], [1, 1], [1, 2], [1, 3], [1, 4], [2, 4], [3, 4],
 ];
-/** The pairs of lots along each side, in the board's colours. */
+/** The pairs of lots along each side, in the look's colours (loading.css). */
 const LOT_COLORS: Record<number, string> = {
-  1: GROUP_COLORS.lightBlue,
-  2: GROUP_COLORS.lightBlue,
-  4: GROUP_COLORS.orange,
-  5: GROUP_COLORS.orange,
-  7: GROUP_COLORS.red,
-  8: GROUP_COLORS.red,
-  10: GROUP_COLORS.green,
-  11: GROUP_COLORS.green,
+  1: "var(--l-set-light-blue)",
+  2: "var(--l-set-light-blue)",
+  4: "var(--l-set-orange)",
+  5: "var(--l-set-orange)",
+  7: "var(--l-set-red)",
+  8: "var(--l-set-red)",
+  10: "var(--l-set-green)",
+  11: "var(--l-set-green)",
 };
 
 const money = (amount: number) => `$${amount.toLocaleString("en-US")}`;

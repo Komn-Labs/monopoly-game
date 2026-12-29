@@ -28,7 +28,7 @@ export async function phoneGestures(ctx: PhoneGesturesContext): Promise<void> {
   const { problem, log } = ctx;
   const tabs: Array<{ id: string; page: Devtools }> = [];
 
-  async function open(name: ScenarioName): Promise<Devtools> {
+  async function open(name: ScenarioName, settleMs = 900): Promise<Devtools> {
     const target = (await (await fetch(`http://127.0.0.1:${ctx.debugPort}/json/new?about:blank`, { method: "PUT" })).json()) as { id: string; webSocketDebuggerUrl: string };
     const page = await Devtools.connect(target.webSocketDebuggerUrl, ctx.scratch);
     tabs.push({ id: target.id, page });
@@ -45,7 +45,7 @@ export async function phoneGestures(ctx: PhoneGesturesContext): Promise<void> {
     });
     await page.send("Page.navigate", { url: `${ctx.site}/local?seed=scenario` });
     await waitFor("the game", () => page.evaluate<boolean>(`!!document.querySelector(".phone-player")`), 30_000);
-    await sleep(900);
+    await sleep(settleMs);
     return page;
   }
 
@@ -212,6 +212,46 @@ export async function phoneGestures(ctx: PhoneGesturesContext): Promise<void> {
     await wobble(rolling, ".dice--tap");
     if ((await saved(rolling)) === unrolled) problem("A tap on the dice that wandered 10 px was lost");
     log("  phone gestures: pinch, drag to the limits, double-tap, back to rest on a move, long press, taps that wander");
+
+    // Zoomed in and turned: the board keeps to its limits on the new screen, not those of the old one.
+    {
+      const turned = await open("manage");
+      const { l, t, r } = (await look(turned)).board;
+      const top = { x: (l + r) / 2, y: t + 100 };
+      await tap(turned, top);
+      await sleep(120);
+      await tap(turned, top);
+      await sleep(500);
+      await touch(turned, "touchStart", [{ x: top.x, y: 300 }]);
+      for (let i = 1; i <= 10; i++) await touch(turned, "touchMove", [{ x: top.x, y: 300 + i * 45 }]);
+      await touch(turned, "touchEnd", []);
+      await sleep(300);
+      if (scaleOf((await look(turned)).transform) < 1.9) problem("The board to be turned was never zoomed in");
+      await resize(turned, "phone sideways");
+      await sleep(700);
+      const gap = await turned.evaluate<string>(`(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(); const board = box(".board"), stage = box(".phone-stage"); const rest = { width: board.width / ${scaleOf((await look(turned)).transform)}, height: board.height / ${scaleOf((await look(turned)).transform)} }; const top = stage.top + (stage.height - rest.height) / 2; return board.top > top + 2 ? Math.round(board.top - top) + " px under its place" : board.bottom < top + rest.height - 2 ? "over its place" : ""; })()`);
+      if (gap) problem(`Zoomed in and turned sideways, the board hangs ${gap}`);
+    }
+
+    // The turn is over but for passing it, and the player looks around: it doesn't pass, and there is a button that does it.
+    for (const [what, begin] of [
+      ["zoomed in", async (on: Devtools) => { await tap(on, empty); await sleep(120); await tap(on, empty); }],
+      ["with a sheet open", async (on: Devtools) => void (await on.evaluate(`[...document.querySelectorAll(".phone-bar button")].find((b) => b.textContent.includes("Properties")).click()`))],
+    ] as const) {
+      const waiting = await open("over", 0);
+      const turn = () => waiting.evaluate<number>(`JSON.parse(localStorage.getItem(${JSON.stringify(SAVED_GAME_KEY)})).state.turn.number`);
+      const first = await turn();
+      await begin(waiting);
+      await sleep(3500);
+      if ((await turn()) !== first) problem(`The turn passed by itself while its player looked around, ${what}`);
+      const button = `[...document.querySelectorAll(".phone-tool")].find((b) => b.textContent === "End turn")`;
+      if (!(await waiting.evaluate<boolean>(`!!${button} && ${button}.contains(document.elementFromPoint(${button}.getBoundingClientRect().left + 10, ${button}.getBoundingClientRect().top + 10))`))) problem(`The turn waits while its player looks around, ${what}, and there is no End turn to press`);
+      else {
+        await waiting.evaluate(`${button}.click()`);
+        await waitFor("the next turn", async () => (await turn()) !== first, 3000).catch(() => problem(`End turn does nothing, ${what}`));
+      }
+    }
+    log("  phone gestures: turned while zoomed the board keeps its limits, and a turn that waits for its player has an End turn");
 
     // Six players: the row slides.
     const crowd = await open("crowd");

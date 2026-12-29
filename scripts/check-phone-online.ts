@@ -7,9 +7,9 @@
  *   - with the keyboard up (the page is made shorter, as Chrome does) the name box and Join the
  *     room are both still on the screen;
  *   - the invite button opens the phone's share sheet, with the room's link;
- *   - once playing, both screens fit without scrolling and show the same money.
+ *   - once playing, both screens fit without scrolling and show the same money, upright and turned sideways.
  */
-import { PLAY_STEP, sleep, waitFor, Devtools } from "./browserTools.js";
+import { agree, createRoom, HOME_NAME, PLAY_STEP, sleep, waitFor, Devtools } from "./browserTools.js";
 import { SIZES, SIZE_NAMES, auditSizes as auditPhone, resize, type SizeName } from "./phoneTools.js";
 
 export interface PhoneOnlineContext {
@@ -20,12 +20,12 @@ export interface PhoneOnlineContext {
   scratch: string;
   problem: (message: string) => void;
   log: (message: string) => void;
-  /** How long both phones play (ms). */
+  /** How long both phones play (ms), at least. */
   playMs: number;
 }
 
 /** The page's own scrolling: a game on a phone is one screen that never scrolls. */
-const SCROLLS = `document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1`;
+const SCROLLS = `document.documentElement.scrollHeight > document.documentElement.clientHeight + 1 || document.documentElement.scrollWidth > document.documentElement.clientWidth + 1`;
 
 const typeInto = (selector: string, text: string) => `(() => {
   const input = document.querySelector(${JSON.stringify(selector)});
@@ -45,7 +45,7 @@ const buttonOnScreen = (text: string) => `(() => {
   const b = [...document.querySelectorAll("button")].find((x) => x.textContent.trim().startsWith(${JSON.stringify(text)}));
   if (!b) return "missing";
   const r = b.getBoundingClientRect();
-  return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight + 0.5 && r.right <= innerWidth + 0.5 ? "yes" : "no: " + Math.round(r.top) + " to " + Math.round(r.bottom) + " of " + innerHeight;
+  return r.top >= 0 && r.left >= 0 && r.bottom <= document.documentElement.clientHeight + 0.5 && r.right <= document.documentElement.clientWidth + 0.5 ? "yes" : "no: " + Math.round(r.top) + " to " + Math.round(r.bottom) + " of " + document.documentElement.clientHeight;
 })()`;
 
 /** Makes sockets that can be told to hear nothing: `__killSockets()` does it to the ones open now, not to later ones. */
@@ -108,22 +108,32 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     const host = await openPhone("Phone host", "phone");
     // A new player, whatever another part of the check did in this browser before: the terms are asked. (Read as the page loads.)
     await host.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: `if (location.protocol.startsWith("http") && !sessionStorage.getItem("new")) { sessionStorage.setItem("new", "1"); localStorage.removeItem("boardgame.terms"); }`,
+      source: `if (location.protocol.startsWith("http") && !sessionStorage.getItem("new")) { sessionStorage.setItem("new", "1"); localStorage.removeItem("boardgame.terms"); localStorage.removeItem("boardgame.counted"); }`,
     });
     await host.send("Page.navigate", { url: `${site}/` });
     await waitFor("the home page on the host's phone", () => host.evaluate<boolean>(`!!document.querySelector(".home__play") && !document.querySelector(".home__play").disabled`));
-    await host.evaluate(typeInto(".home__start input", "Pia"));
-    await host.evaluate(pressButton("Create a room"));
+    await host.evaluate(typeInto(HOME_NAME, "Pia"));
+    await createRoom(host);
     await waitFor("the terms", () => host.evaluate<boolean>(`!!document.querySelector(".terms")`));
     await auditSizes(host, "The terms", "phone");
-    // The phone's Back closes them and stays on the page, with the name still there (13.2).
+    // The phone's Back closes them and nothing else: the new room behind them stays as it was chosen (13.2).
     await host.evaluate(`history.back()`);
     await waitFor("Back to close the terms", async () => !(await host.evaluate<boolean>(`!!document.querySelector(".terms")`)), 5000);
-    if (!(await host.evaluate<boolean>(`!!document.querySelector(".home__play")`))) problem("Back with the terms open left the home page");
-    await waitFor("Create a room again", () => host.evaluate<boolean>(pressButton("Create a room")));
+    if (!(await host.evaluate<boolean>(`!!document.querySelector(".home__create")`))) problem("Back with the terms open closed the new room too, or left the home page");
+    await waitFor("Create Room again", () => host.evaluate<boolean>(pressButton("Create Room")));
     await waitFor("the terms again", () => host.evaluate<boolean>(`!!document.querySelector(".terms")`));
-    await host.evaluate(`document.querySelector(".terms__agree input").click()`);
-    await waitFor("Accept and play", () => host.evaluate<boolean>(pressButton("Accept and play", ".terms")));
+    // Its button and what it agrees to are in sight without scrolling, at every size.
+    for (const size of SIZE_NAMES) {
+      await resize(host, size);
+      await sleep(200);
+      const fit = await host.evaluate<string | null>(`(() => {
+        const [words, button] = [".terms__agree", ".terms .big-button"].map((part) => document.querySelector(part).getBoundingClientRect());
+        return words.top >= 0 && words.bottom <= button.top + 0.5 && button.bottom <= document.documentElement.clientHeight + 0.5 ? null : JSON.stringify({ words, button, high: document.documentElement.clientHeight });
+      })()`);
+      if (fit) problem(`The terms, ${size}: what the button agrees to isn't in sight beside it: ${fit}`);
+    }
+    await resize(host, "phone");
+    await agree(host);
     await waitFor("the host's waiting room", () => host.evaluate<boolean>(`!!document.querySelector(".room .room-code")`));
     const code = (await host.evaluate<string>(`document.querySelector(".room .room-code").textContent`)).trim();
     await sleep(800);
@@ -140,7 +150,7 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
       await resize(host, size);
       await sleep(400);
       // Start (or the wait for players) is the way on: it must be on the screen, not below it.
-      const way = await host.evaluate<string>(`(() => { const el = document.querySelector(".room__start"); if (!el) return "missing"; const r = el.getBoundingClientRect(); return r.bottom <= innerHeight + 0.5 && r.top >= 0 ? "yes" : "no: " + Math.round(r.top) + " to " + Math.round(r.bottom) + " of " + innerHeight; })()`);
+      const way = await host.evaluate<string>(`(() => { const el = document.querySelector(".room__start"); if (!el) return "missing"; const r = el.getBoundingClientRect(); return r.bottom <= document.documentElement.clientHeight + 0.5 && r.top >= 0 ? "yes" : "no: " + Math.round(r.top) + " to " + Math.round(r.bottom) + " of " + document.documentElement.clientHeight; })()`);
       if (way !== "yes") problem(`The host's waiting room, ${size}: the Start button is not on the screen (${way})`);
     }
     await resize(host, "phone");
@@ -171,7 +181,7 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
       await resize(guest, { width, height: Math.round(height * (size === "phone sideways" ? 0.45 : 0.55)) });
       await guest.evaluate(`document.querySelector(".home__dialog--invite input").focus()`);
       await sleep(500);
-      const field = await guest.evaluate<string>(`(() => { const r = document.querySelector(".home__dialog--invite input").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 0.5 ? "yes" : "no: " + Math.round(r.top) + " to " + Math.round(r.bottom) + " of " + innerHeight; })()`);
+      const field = await guest.evaluate<string>(`(() => { const r = document.querySelector(".home__dialog--invite input").getBoundingClientRect(); return r.top >= 0 && r.bottom <= document.documentElement.clientHeight + 0.5 ? "yes" : "no: " + Math.round(r.top) + " to " + Math.round(r.bottom) + " of " + document.documentElement.clientHeight; })()`);
       const join = await guest.evaluate<string>(buttonOnScreen("Join the room"));
       if (field !== "yes") problem(`The invite page, ${size} with the keyboard up: the name box is not on the screen (${field})`);
       if (join !== "yes") problem(`The invite page, ${size} with the keyboard up: Join the room is not on the screen (${join})`);
@@ -204,7 +214,7 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     for (const size of SIZE_NAMES) {
       await resize(guest, size);
       await sleep(400);
-      const fits = await guest.evaluate<boolean>(`(() => { const b = document.querySelector(".room .banner").getBoundingClientRect(); return b.right <= innerWidth + 0.5 && b.left >= -0.5; })()`);
+      const fits = await guest.evaluate<boolean>(`(() => { const b = document.querySelector(".room .banner").getBoundingClientRect(); return b.right <= document.documentElement.clientWidth + 0.5 && b.left >= -0.5; })()`);
       const covers = await guest.evaluate<boolean>(`(() => { const b = document.querySelector(".room .banner").getBoundingClientRect(); return [...document.querySelectorAll(".room__top button")].some((el) => { const r = el.getBoundingClientRect(); return b.top < r.bottom - 1 && b.bottom > r.top + 1 && b.left < r.right && b.right > r.left; }); })()`);
       if (covers) problem(`"Connection lost" covers a button of the top bar on the guest's phone (${size})`);
       if (!fits) problem(`"Connection lost" is wider than the screen on the guest's phone (${size})`);
@@ -227,7 +237,16 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
     const moves = async (page: Devtools) => page.evaluate<number>(`JSON.parse(sessionStorage.getItem("boardgame.online") ?? "null")?.game?.moves.length ?? 0`);
     const end = Date.now() + ctx.playMs;
     let lastLook = 0;
-    while (Date.now() < end) {
+    let turned = 0;
+    // A slow computer gets longer, up to a minute, until there is enough to look at: six moves, one of them after the turn.
+    const enough = async () => turned > 0 && (await moves(host)) >= Math.max(6, turned + 1);
+    while (Date.now() < end || (Date.now() < end - ctx.playMs + 60_000 && !(await enough()))) {
+      // Halfway both turn their phones: the game goes on sideways (13.10).
+      if (!turned && Date.now() > end - ctx.playMs / 2) {
+        turned = await moves(host);
+        for (const page of [host, guest]) await resize(page, "phone sideways");
+        await sleep(500);
+      }
       for (const [name, page] of [["host", host], ["guest", guest]] as const) {
         await page.evaluate(PLAY_STEP);
         if (await page.evaluate<boolean>(SCROLLS)) problem(`The ${name}'s phone scrolls while playing online`);
@@ -244,20 +263,22 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
       await sleep(250);
     }
     const [hostMoves, guestMoves] = [await moves(host), await moves(guest)];
-    if (hostMoves < 6) problem(`Playing online on phones, only ${hostMoves} moves in ${Math.round(ctx.playMs / 1000)} s: the game is too slow or stuck`);
+    if (hostMoves <= turned) problem("Playing online, nothing more happened once the phones were turned sideways");
+    await resize(host, "phone");
+    await resize(guest, "small phone");
+    if (hostMoves < 6) problem(`Playing online on phones, only ${hostMoves} moves in a minute: the game is too slow or stuck`);
     if (Math.abs(hostMoves - guestMoves) > 1) problem(`The phones have ${hostMoves} and ${guestMoves} moves`);
     log(`  online on phones: played ${hostMoves} moves; both screens agree`);
 
-    // ---- A phone that goes to another app and comes back (13.4) ----
     const turnOf = (page: Devtools) => page.evaluate<string>(`document.querySelector(".phone-player--current .phone-player__text")?.textContent ?? ""`);
     // Nothing is playing and no window is open (a phone waiting for another's turn has a disabled roll button, which CARDS counts as busy).
     const quiet = (page: Devtools) => page.evaluate<boolean>(`!document.querySelector(".action-bar[data-busy], .dialog-backdrop")`);
     const cards = async (page: Devtools) => (await page.evaluate<{ cards: string[] }>(CARDS)).cards.join(" ");
-    /** Plays both phones on until the host is about to roll (so the guest can be away during the turn). */
+    /** Plays both phones on until the host is about to roll (so the guest can write, or be away, during the turn). */
     const untilHostsTurn = async () => {
       const end = Date.now() + 90_000;
       while (Date.now() < end) {
-        // The host is about to roll (the dice wait for a tap): the guest is not the one to play, and can go away.
+        // The host is about to roll (the dice wait for a tap): the guest is not the one to play, and no window of its own opens.
         const mine = await turnOf(guest);
         if (mine !== "You" && mine !== "" && (await host.evaluate<boolean>(`!!document.querySelector(".dice--tap")`)) && (await quiet(host))) return true;
         for (const page of [host, guest]) await page.evaluate(PLAY_STEP);
@@ -265,9 +286,44 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
       }
       return false;
     };
+
+    // ---- Writing in the chat while the other phone writes and plays: the keyboard stays, and so do the words ----
+    const HALF = "Half a mess";
+    const words = () => guest.evaluate<{ on: boolean; value: string | undefined }>(`({ on: document.activeElement?.matches(".chat__input") ?? false, value: document.querySelector(".chat__input")?.value })`);
+    const openChat = async (page: Devtools) => {
+      await waitFor("the chat", async () => {
+        if (await page.evaluate<boolean>(`!!document.querySelector(".chat__input")`)) return true;
+        await page.evaluate(`document.querySelector("button[aria-label^=Chat]")?.click()`);
+        return false;
+      }, 20_000);
+    };
+    // On the guest's own turn a window for them (Buy, a tax) would open and close the chat, as it should.
+    if (!(await untilHostsTurn())) problem("Before the chat: the game never came to the host's turn");
+    await waitFor("the guest's phone to finish the last move", () => quiet(guest), 15_000);
+    await openChat(guest);
+    await guest.evaluate(typeInto(".chat__input", HALF));
+    await openChat(host);
+    await host.evaluate(typeInto(".chat__input", "Hello from Pia"));
+    await host.evaluate(`document.querySelector(".chat__input").form.requestSubmit()`);
+    await waitFor("the host's message on the guest's phone", () => guest.evaluate<boolean>(`document.querySelector(".chat").textContent.includes("Hello from Pia")`));
+    await host.evaluate(`document.querySelector(".sheet__close")?.click()`);
+    const before = await moves(guest);
+    for (const stop = Date.now() + 15_000; Date.now() < stop && (await moves(guest)) === before; await sleep(250)) await host.evaluate(PLAY_STEP);
+    const writing = await words();
+    if (!writing.on) problem("Writing in the chat on a phone, the keyboard closes when another player writes or plays");
+    if (writing.value !== HALF) problem(`Writing in the chat on a phone, the words are lost when another player writes or plays: "${writing.value}"`);
+    if (await guest.evaluate<boolean>(`!!document.querySelector(".sheet")`)) await guest.evaluate(`document.querySelector(".sheet__close").click()`);
+    await sleep(400);
+    await openChat(guest);
+    if ((await words()).value !== HALF) problem("Words not sent yet are gone when the chat is opened again");
+    await guest.evaluate(typeInto(".chat__input", ""));
+    await guest.evaluate(`document.querySelector(".sheet__close")?.click()`);
+    log("  online on phones: the chat keeps the keyboard and the words while the other phone writes and plays");
+
+    // ---- A phone that goes to another app and comes back (13.4) ----
     const rounds: Array<{ kind: "hidden" | "silent" | "frozen"; what: string }> = [
       { kind: "hidden", what: "another app for 20 s, the connection kept" },
-      { kind: "silent", what: "another app for 20 s, the connection dead (a phone that slept)" },
+      { kind: "silent", what: "another app for 20 s, the connection dead after the host's first move (a phone that fell asleep)" },
       { kind: "frozen", what: "frozen for 20 s (the phone's memory taken back)" },
     ];
     for (const { kind, what } of rounds) {
@@ -278,10 +334,16 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
           break;
         }
         await host.send("Page.bringToFront"); // the guest's page is now hidden
-        if (kind === "silent") await guest.evaluate(`window.__killSockets()`);
         if (kind === "frozen") await guest.send("Page.setWebLifecycleState", { state: "frozen" });
         const away = Date.now() + 20_000;
+        const before = await moves(guest);
+        let dead = false;
         while (Date.now() < away) {
+          // It has the first of the moves and misses the rest: what it is told must be about all of them.
+          if (kind === "silent" && !dead && ((await moves(guest)) > before || Date.now() > away - 10_000)) {
+            await guest.evaluate(`window.__killSockets()`);
+            dead = true;
+          }
           await host.evaluate(PLAY_STEP);
           await sleep(400);
         }
@@ -304,6 +366,9 @@ export async function phoneOnline(ctx: PhoneOnlineContext): Promise<void> {
         if (sheet) {
           const text = await guest.evaluate<string>(`document.querySelector(".sheet")?.textContent ?? ""`);
           if (!/While you were away/.test(text)) problem(`Away (${what}): the sheet doesn't say what it is: "${text.slice(0, 80)}"`);
+          // Whose turn it says it is, is whose turn it is.
+          const [says, turn] = await guest.evaluate<[string, string]>(`[document.querySelector(".away__turn")?.textContent ?? "", document.querySelector(".phone-player--current .phone-player__text")?.textContent ?? ""]`);
+          if (!(turn === "You" ? says.includes("It is your turn") : says.includes(`It is ${turn}’s turn`))) problem(`Away (${what}): the sheet says "${says}", and it is the turn of ${turn}`);
           if (!(await guest.evaluate<boolean>(pressButton("Back to the game", ".sheet")))) problem(`Away (${what}): the sheet has no "Back to the game" button`);
           await sleep(400);
           if (await guest.evaluate<boolean>(`!!document.querySelector(".sheet .away")`)) problem(`Away (${what}): the sheet stays after "Back to the game"`);

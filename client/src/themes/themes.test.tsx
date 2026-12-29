@@ -2,7 +2,7 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BOARD, CARDS, DEFAULT_SETTINGS, HOTEL, PLAYER_COLORS, THEMES, createGame, isOwnable, tileNamed, type CardDeck, type OwnableTile, type ThemeId } from "@game/shared";
+import { BOARD, CARDS, DEFAULT_SETTINGS, HOTEL, OFFERED_THEMES, PLAYER_COLORS, THEMES, WORDS, createGame, isOwnable, plainTileName, tileNamed, type CardDeck, type OwnableTile, type ThemeId } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { TOKENS } from "../board/PlayerToken.js";
 import { planTrip } from "../dog/trip.js";
@@ -19,7 +19,7 @@ const draw = (theme: ThemeId, what: ReactElement) => renderToStaticMarkup(<LookO
 const tile = (name: string) => BOARD[tileNamed(name)] as OwnableTile;
 const decks = Object.keys(CARDS) as CardDeck[];
 
-describe.each(THEMES.filter((t) => LOOKS[t.id]).map((t) => [t.name, LOOKS[t.id]!] as const))("%s", (_name, look) => {
+describe.each(THEMES.filter((t) => LOOKS[t.id]).map((t) => [t.name, LOOKS[t.id]!, t.id] as const))("%s", (_name, look, id) => {
   it("has a coin and a figure for every piece", () => {
     const pictures = TOKENS.flatMap(({ name }) => [...Object.values(look.coin(name)), look.figure(name)]);
     expect(pictures).toHaveLength(TOKENS.length * 4);
@@ -34,8 +34,24 @@ describe.each(THEMES.filter((t) => LOOKS[t.id]).map((t) => [t.name, LOOKS[t.id]!
     expect(look.centre).toBeTruthy();
   });
 
+  it("calls every piece by a name of its own, and has a colour for stations and one for utilities", () => {
+    const names = TOKENS.map(({ name }) => look.pieceName(name));
+    expect(new Set(names).size).toBe(TOKENS.length);
+    // The picker names it by itself: "Dog", "Vaultor".
+    const picker = draw(id, <ColorPicker label="Colour" value="#ef4444" taken={[]} onPick={() => {}} />);
+    for (const name of names) expect(picker).toContain(`title="${name.replace(/^the ./, (start) => start.at(-1)!.toUpperCase())}"`);
+    expect(look.kinds.station).not.toBe(look.kinds.utility);
+  });
+
   it("has a card for every tile", () => {
-    for (const t of BOARD) expect(renderToStaticMarkup(look.cardArt(t))).toContain("<img");
+    for (const t of BOARD) expect(renderToStaticMarkup(look.cardArt(t))).toMatch(/<(img|svg)/);
+  });
+
+  it("stands the same landmark on a tile's card as on the tile", () => {
+    for (const t of BOARD) {
+      const icon = renderToStaticMarkup(look.icon(t)).match(/data-icon="([^"]+)"/)![1];
+      expect(renderToStaticMarkup(look.cardArt(t)), plainTileName(t.index)).toContain(`data-icon="${icon}"`);
+    }
   });
 });
 
@@ -44,12 +60,12 @@ describe("Model city's pieces", () => {
     // The first colour is the dog's, the second the cat's; the third has no legs.
     const seats = ["Ann", "Ben", "Cas"].map((name, i) => ({ id: name, name, color: PLAYER_COLORS[i]!.value }));
     const players = createGame({ players: seats }).players.map((p) => ({ ...p, position: 5 }));
-    const still = draw("city", <Board players={players} />);
+    const still = draw("city", <Board words={WORDS.city} players={players} />);
     expect(still.match(/piece--walker/g)).toHaveLength(2);
     expect(still).not.toMatch(/walker--|piece--travelling/);
     for (const [id, sheet] of [["Ann", "dog.webp"], ["Ben", "cat.webp"]] as const) {
       // Sent back along the bottom, it looks right. Only the one on its way walks, in its own pictures.
-      const going = draw("city", <Board players={players} travel={{ ...planTrip(5, -3)[1]!, playerId: id }} />);
+      const going = draw("city", <Board words={WORDS.city} players={players} travel={{ ...planTrip(5, -3)[1]!, playerId: id }} />);
       const walking = going.match(/<span class="piece piece--walker piece--travelling" data-motion="walk"[^>]*>/g);
       expect(walking).toHaveLength(1);
       expect(walking![0]).toContain(sheet);
@@ -62,7 +78,7 @@ describe("Model city's icons", () => {
     const names = (type: string) => new Set(BOARD.filter((t) => t.type === type).map(iconName));
     expect(names("property").size).toBe(22);
     expect(names("station").size).toBe(1);
-    for (const t of BOARD) expect(ICONS[iconName(t)], t.name).toBeTruthy();
+    for (const t of BOARD) expect(ICONS[iconName(t)], plainTileName(t.index)).toBeTruthy();
   });
 
   it("wear the same icon on a tile's card as on the tile", () => {
@@ -70,7 +86,7 @@ describe("Model city's icons", () => {
   });
 
   it("glow over the bay at dusk on every card, with one frame for each set", () => {
-    for (const t of BOARD) expect(draw("city", LOOKS.city!.cardArt(t)), t.name).toContain("card-art__landmark");
+    for (const t of BOARD) expect(draw("city", LOOKS.city!.cardArt(t)), plainTileName(t.index)).toContain("card-art__landmark");
     expect(new Set(BOARD.filter((t) => t.type === "property").map(cardFrame)).size).toBe(8);
   });
 });
@@ -83,7 +99,7 @@ describe("a game in each theme", () => {
     ],
   });
   const properties = { ...game.properties, 1: { owner: "a", buildings: 2, mortgaged: false }, 3: { owner: "a", buildings: HOTEL, mortgaged: false } };
-  const board = (theme: ThemeId) => draw(theme, <Board players={game.players} currentPlayerId="a" properties={properties} />);
+  const board = (theme: ThemeId) => draw(theme, <Board words={WORDS.city} players={game.players} currentPlayerId="a" properties={properties} />);
 
   it("Model city stands each player's figure over the board, not on the tiles", () => {
     const html = board("city");
@@ -96,6 +112,14 @@ describe("a game in each theme", () => {
     // Ann's two tiles show her colour only, not her piece.
     expect(html.match(/tile__owner/g)).toHaveLength(2);
     expect(html).not.toContain("coin");
+  });
+
+  it("Last Encore plays with instruments, amp stacks and a main stage", () => {
+    const html = board("lastEncore");
+    expect(html).toContain('aria-label="Ann, the guitar"');
+    expect(html).toContain('aria-label="Bob, the drum kit"');
+    expect(html.match(/data-icon="house"/g)).toHaveLength(2);
+    expect(html.match(/data-icon="hotel"/g)).toHaveLength(1);
   });
 
   it("Model city's colours are picked by their coin", () => {
@@ -144,8 +168,12 @@ describe("ThemePicker", () => {
 
   it("is shown even with one theme, with Model city picked", () => {
     const html = picker("city");
-    expect(html.match(/name="theme"/g)).toHaveLength(THEMES.length);
+    expect(html.match(/name="theme"/g)).toHaveLength(OFFERED_THEMES.length);
     expect(html).toMatch(/<input[^>]*name="theme"[^>]*value="city"[^>]*checked=""|<input[^>]*name="theme"[^>]*checked=""[^>]*value="city"/);
     expect(html).toContain("Model city");
+  });
+
+  it("offers no theme that isn't finished", () => {
+    for (const { id, name } of THEMES) expect(picker("city").includes(name), id).toBe(OFFERED_THEMES.some((theme) => theme.id === id));
   });
 });

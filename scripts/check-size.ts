@@ -3,7 +3,9 @@
  * has never seen it, and counts every byte that comes over the line, sent compressed as Cloudflare sends it:
  *
  *   - the home page: all it needs itself, and with what it then fetches behind it for the game;
+ *   - all that comes when the game is kept for playing without internet too (the service worker, 13.8);
  *   - a game on one screen, until the dice can be tapped, and with the walking pieces' pictures.
+ * The phone is upright (390 × 844): one held sideways, a tablet and a computer get larger pictures.
  *
  * It fails when one of them is over its budget (BUDGETS), and lists the largest files. Bytes are the same on every
  * computer, so `check:pr` and CI run this. Time is not: `npm run check:size -- --time` also measures, on a slow phone (slow
@@ -24,8 +26,10 @@ import { SAVED_GAME_KEY, SCENARIOS } from "./phoneScenarios.js";
 const BUDGETS = {
   "Home page": 480,
   "Home page, with what comes behind it": 1100,
+  "Home page, and what is kept for no internet": 1180,
   "A game, until the dice": 1250,
   "A game, with its walking pieces": 4100,
+  "A game, and every piece kept for no internet": 4550,
 } as const;
 type Measured = keyof typeof BUDGETS;
 
@@ -41,9 +45,12 @@ const SLOW_4G = { offline: false, latency: 562.5, downloadThroughput: (1.44e6) /
 const SLOWER_CPU = 4;
 
 const TYPES: Record<string, string> = {
-  ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".mp3": "audio/mpeg", ".json": "application/json",
+  ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp", ".avif": "image/avif", ".woff2": "font/woff2", ".mp3": "audio/mpeg", ".json": "application/json",
 };
 const COMPRESSED = new Set([".html", ".js", ".css", ".svg", ".json"]);
+
+/** What the service worker fetched: a page's own list of requests doesn't have it. The browser takes from what it has already, so what arrives here really came over the line. */
+const forWorker: File[] = [];
 
 /** The built page, compressed as Cloudflare does it (brotli; `wrangler dev` sends it as it is), and the game's server behind it. */
 function serve(page: string): void {
@@ -70,7 +77,9 @@ function serve(page: string): void {
       "cache-control": path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache",
       ...(COMPRESSED.has(kind) ? { "content-encoding": "br" } : {}),
     });
-    answer.end(read(file));
+    const body = read(file);
+    if (/\/sw\.js$/.test(asked.headers.referer ?? "") || asked.headers["service-worker"]) forWorker.push({ name: path, bytes: body.length });
+    answer.end(body);
   });
   server.on("upgrade", (asked, socket, head) => {
     const behind = connect(GAME_PORT, "127.0.0.1", () => {
@@ -138,8 +147,14 @@ async function visit(browser: Devtools, path: string, ready: string, slow: boole
   });
   const until = [...files];
   const times = await page.evaluate<{ paint: number; usable: number }>(`({ paint: performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0, usable: window.usableAt })`);
+  let count = 0;
   // On a slow line the rest takes a minute: only its beginning is timed.
-  if (!slow) await waitFor(`${path} to have all it fetches`, async () => Date.now() - last > 1500, 180_000);
+  if (!slow) await waitFor(`${path} to have all it fetches`, async () => {
+    if (count !== forWorker.length) last = Date.now();
+    count = forWorker.length;
+    // The service worker starts once the pictures have been at rest for two seconds (app/useApp.ts).
+    return Date.now() - last > 4000;
+  }, 180_000);
   const own = await page.evaluate<string[]>(`(() => { const behind = performance.getEntriesByName("pictures-behind")[0]?.startTime ?? Infinity; return [location.href, ...performance.getEntriesByType("resource").filter((file) => file.startTime < behind).map((file) => file.name)].map((url) => new URL(url).pathname); })()`);
   return {
     firstPaint: times.paint / 1000,
@@ -149,8 +164,9 @@ async function visit(browser: Devtools, path: string, ready: string, slow: boole
     filesAll: [...files],
     page,
     shut: async () => {
-      page.close();
+      // The page goes first: letting go of it takes the phone's size away, and it would then ask for a computer's pictures.
       await browser.send("Target.disposeBrowserContext", { browserContextId });
+      page.close();
     },
   };
 }
@@ -177,14 +193,20 @@ async function main(): Promise<boolean> {
   const browser = await Devtools.connect(webSocketDebuggerUrl, scratch);
 
   const home = await visit(browser, "/", HOME_READY, false);
+  // Before it is closed: that takes the phone's size away, and the page then asks for a computer's pictures.
+  const kept = forWorker.splice(0);
   await home.shut();
+  forWorker.length = 0;
   const game = await visit(browser, "/local?seed=scenario", GAME_READY, false, SCENARIOS.trade());
+  const keptToo = [...forWorker];
   await game.shut();
   const measured: Record<Measured, File[]> = {
     "Home page": home.own,
     "Home page, with what comes behind it": home.filesAll,
+    "Home page, and what is kept for no internet": [...home.filesAll, ...kept],
     "A game, until the dice": game.files,
     "A game, with its walking pieces": game.filesAll,
+    "A game, and every piece kept for no internet": [...game.filesAll, ...keptToo],
   };
   console.log("What a phone downloads the first time (KB, compressed as Cloudflare does)\n");
   let ok = true;
@@ -192,7 +214,7 @@ async function main(): Promise<boolean> {
     const files = measured[name];
     const size = kb(files);
     if (size > budget) ok = false;
-    console.log(`  ${size > budget ? "✗" : "✓"} ${name.padEnd(37)} ${size.toFixed(0).padStart(5)} of ${budget}  (${files.length} files)`);
+    console.log(`  ${size > budget ? "✗" : "✓"} ${name.padEnd(45)} ${size.toFixed(0).padStart(5)} of ${budget}  (${files.length} files)`);
     if (size > budget || options.list) for (const file of [...files].sort((a, b) => b.bytes - a.bytes).slice(0, 12)) console.log(`      ${(file.bytes / 1000).toFixed(0).padStart(5)}  ${file.name}`);
   }
 

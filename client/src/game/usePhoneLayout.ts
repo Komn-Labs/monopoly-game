@@ -6,7 +6,7 @@ import { SteadyLayout } from "./steadyLayout.js";
  * When the game screen takes its phone layout (8.4): a phone held upright (narrow, and narrower than
  * it is tall), or held sideways (too short for the panels beside the board); also a computer's window as short as that.
  * A tablet is neither (13.6), unless it is as small as a phone (up to 700 px wide): it gets the computer layout, upright
- * with the board on top (themes/city/tablet.css). A keyboard on the screen changes nothing (`SteadyLayout`).
+ * with the board on top (themes/tablet.css). A keyboard on the screen changes nothing (`SteadyLayout`).
  * The styles key on the class `game--phone`, which only this sets.
  */
 export const PHONE_LAYOUT =
@@ -15,7 +15,7 @@ export const PHONE_LAYOUT =
 export const TOUCH_SCREEN = "(pointer: coarse)";
 /**
  * Taller than wide, or nearly square and too narrow for panels beside the board: they go under it. The same words are in
- * themes/city/tablet.css, which draws it.
+ * themes/tablet.css, which draws it.
  */
 export const STACKED = "(max-aspect-ratio: 9/10), (max-width: 1100px) and (max-aspect-ratio: 5/4)";
 
@@ -28,17 +28,18 @@ const listen = (media: string) => (changed: () => void): (() => void) => {
 };
 
 /** A box whose keyboard is on the screen: not a checkbox or a button. */
-const typing = (): boolean => {
+export const typing = (): boolean => {
   const at = document.activeElement;
   return at instanceof HTMLTextAreaElement || (at instanceof HTMLInputElement && !["checkbox", "radio", "range", "button", "submit"].includes(at.type));
 };
 
-/** Whether the page has this layout, kept while the player types. */
-function steady(media: string) {
-  const layout = new SteadyLayout({ matches: matches(media), width: () => window.innerWidth, typing });
+/** Whether the page has this layout, kept while the player types. `except`: not where the page has this other one. */
+function steady(media: string, except?: string) {
+  const [has, hasOther] = [matches(media), except === undefined ? () => false : matches(except)];
+  const layout = new SteadyLayout({ matches: () => has() && !hasOther(), width: () => window.innerWidth, typing });
   const subscribe = (changed: () => void): (() => void) => {
     const leave = layout.subscribe(changed);
-    const forget = listen(media)(layout.resized);
+    const forget = listen(except === undefined ? media : `${media}, ${except}`)(layout.resized);
     window.addEventListener("resize", layout.resized);
     return () => {
       window.removeEventListener("resize", layout.resized);
@@ -63,6 +64,14 @@ export const touchNow = matches(TOUCH_SCREEN);
 
 /** Whether the player uses a finger: the dice are tapped, no key is named, and tips open on a tap (13.6). */
 export const useTouchScreen = (): boolean => useSyncExternalStore(subscribeTouch, touchNow, touchNow);
+
+/**
+ * An online game whose page is too narrow for the chat, the board and the panels beside each other: the chat is a button
+ * that opens it as a sheet, as in the waiting room. Not where the panels are under the board: the chat stands beside them there.
+ */
+export const CHAT_FOLDED = "(max-width: 1260px)";
+const folded = steady(CHAT_FOLDED, STACKED);
+export const useFoldedChat = (): boolean => useSyncExternalStore(folded.subscribe, folded.now, folded.now);
 
 /**
  * The setup page has one roomy layout for fingers (13.3), and the form in the board's middle for a computer: the

@@ -6,9 +6,9 @@
  */
 import { useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
-import { BOARD, BOARD_SIZE, PLAYER_COLORS, createGame } from "@game/shared";
+import { BOARD, BOARD_SIZE, PLAYER_COLORS, WORDS, createGame, plainTileName } from "@game/shared";
 import { Board } from "../board/Board.js";
-import { TOKENS, pieceName, type TokenName } from "../board/PlayerToken.js";
+import { TOKENS, type TokenName } from "../board/PlayerToken.js";
 import { legMs, planWalk, type Step, type Travel } from "../board/travel.js";
 import { playSound, wakeSound } from "../game/sound.js";
 import { footstepsOf, type Motions } from "../themes/look.js";
@@ -18,6 +18,7 @@ import { MOTIONS, ROWS, motionMs, stripOf, type Motion } from "./motions.js";
 import { playTrip } from "./trip.js";
 import "../styles.css";
 import "../themes/city/city.css";
+import "../themes/game.css";
 import "./dog.css";
 import "./preview.css";
 
@@ -27,7 +28,7 @@ const colorOf = (piece: TokenName) => PLAYER_COLORS[TOKENS.findIndex((token) => 
 const PLAYERS = createGame({ players: WALKERS.map((piece) => ({ id: piece, name: piece, color: colorOf(piece) })) }).players;
 const root = document.getElementById("root")!;
 const WATCHED = (WALKERS as readonly string[]).includes(root.dataset.piece ?? "") ? (root.dataset.piece as TokenName) : "dog";
-const name = pieceName(WATCHED);
+const name = LOOKS.city.pieceName(WATCHED);
 const motions = LOOKS.city.motions(WATCHED)!;
 
 /** Every motion, by itself: its picture, which part of it, and how long once through takes. */
@@ -104,11 +105,11 @@ function Preview() {
   return (
     <LookOf theme="city">
       <main className="dog-page">
-        <Board players={PLAYERS.map((p) => (p.id === WATCHED ? { ...p, position } : p))} currentPlayerId={WATCHED} travel={travel}>
+        <Board words={WORDS.city} players={PLAYERS.map((p) => (p.id === WATCHED ? { ...p, position } : p))} currentPlayerId={WATCHED} travel={travel}>
           <div className="dog-page__controls">
             <h1>{name.replace(/^the/, "The")}</h1>
             <p>
-              On {BOARD[position]!.name}: {travel?.motion ?? "waiting"}
+              On {plainTileName(position)}: {travel?.motion ?? "waiting"}
             </p>
             <h2>Go on from here</h2>
             <div>{Array.from({ length: 12 }, (_, i) => button(String(i + 1), () => void go(position, i + 1)))}</div>

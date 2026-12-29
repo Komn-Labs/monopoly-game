@@ -7,6 +7,7 @@
 import type { GameEvent } from "../actions.js";
 import { activePlayers, getPlayer, ownedTiles } from "../selectors.js";
 import type { GameState, Player, PlayerId, RemovalReason } from "../types.js";
+import { wordsOf } from "../words.js";
 import { closeAuction } from "./auction.js";
 import { bankruptcyCreditor, canRaiseMoney } from "./debt.js";
 import { transfer } from "./money.js";
@@ -19,7 +20,7 @@ export function checkBankruptcy(state: GameState, player: Player): string | null
   const creditor = bankruptcyCreditor(state, player.id);
   if (creditor && canRaiseMoney(state, player)) {
     const name = getPlayer(state, creditor)?.name ?? "another player";
-    return `You owe ${name}: sell your houses and mortgage your tiles first`;
+    return `You owe ${name}: sell your ${wordsOf(state).house.many} and mortgage your tiles first`;
   }
   return null;
 }

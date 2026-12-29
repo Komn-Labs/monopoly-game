@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { APP_SERVER } from "../nativeApp/inApp.js";
+import { useBackToClose } from "../game/useBackToClose.js";
 import { browserCopyTools, copyText } from "../game/copyText.js";
 import { browserShareTools, canShareInvite, shareInvite, type ShareTools } from "../game/shareInvite.js";
 import { GAME_NAME } from "../name.js";
@@ -62,7 +63,7 @@ export function InviteLink({
     if (copied) timer.current = setTimeout(() => setState("idle"), COPIED_MS);
   };
 
-  return <InviteLinkView link={link} label={label} className={className} state={state} sharing={sharing} onCopy={() => void copy()} />;
+  return <InviteLinkView link={link} label={label} className={className} state={state} sharing={sharing} onCopy={() => void copy()} onClose={() => setState("idle")} />;
 }
 
 /** The invite link as shown, with the copy state given (so it can be shown without a page). */
@@ -73,6 +74,7 @@ export function InviteLinkView({
   state,
   sharing = false,
   onCopy,
+  onClose,
 }: {
   link: string;
   label?: string;
@@ -81,7 +83,15 @@ export function InviteLinkView({
   /** The button opens the phone's share sheet (it still copies if that fails). */
   sharing?: boolean;
   onCopy: () => void;
+  onClose?: () => void;
 }) {
+  const box = useRef<HTMLInputElement>(null);
+  const failed = state === "failed";
+  // Focused without scrolling the page to it, which would move the waiting room under the finger on a phone.
+  useEffect(() => {
+    if (failed) box.current?.focus({ preventScroll: true });
+  }, [failed]);
+  useBackToClose(() => onClose?.(), failed && onClose !== undefined);
   return (
     <div className={`invite ${className}`}>
       <button type="button" className="invite__copy" onClick={onCopy} title={link}>
@@ -93,7 +103,10 @@ export function InviteLinkView({
         {state === "failed" && (
           <>
             <span>Couldn't copy here: select the link and copy it.</span>
-            <input className="invite__link" aria-label="Invite link" value={link} readOnly autoFocus onFocus={(e) => e.target.select()} />
+            <input ref={box} className="invite__link" aria-label="Invite link" value={link} readOnly onFocus={(e) => e.target.select()} />
+            <button type="button" className="text-button" onClick={onClose}>
+              Close
+            </button>
           </>
         )}
       </div>

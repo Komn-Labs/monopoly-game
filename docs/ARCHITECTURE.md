@@ -68,7 +68,8 @@ Entry points (all exported from `@game/shared`):
 | `unmortgageCost(tile)` | What paying off a mortgage costs: 55% of the price, rounded up |
 | `HOTEL` | The building count for a hotel (5); 0–4 are houses |
 | `buildingSaleValue(tile)` | What selling a house or hotel pays: half the house cost |
-| `BOARD`, `CARDS`, `DECK_NAMES`, `STATION_RENT`, `UTILITY_MULTIPLIER`, `JAIL_FINE`, `PASS_START_BONUS` | Static game data |
+| `tileName(state, tileIndex)`, `deckName`, `cardText`, `wordsOf(state)` | What this game calls things: its theme's names and words (`words.ts`). A tile in `BOARD` and a card in `CARDS` have no name or text |
+| `BOARD`, `CARDS`, `STATION_RENT`, `UTILITY_MULTIPLIER`, `JAIL_FINE`, `PASS_START_BONUS` | Static game data |
 | `isGameAction(value)` | Check untrusted input from the network, including that a tile action names a tile on the board |
 
 ## The game state
@@ -254,8 +255,9 @@ their explanations and the rules always agree.
 | `stage.ts` | What the turn waits for after a move |
 | `turn.ts` | Ending the turn, skipping players on holiday |
 
-Static data: `board.ts` (40 tiles), `cards.ts` (16 Surprise and 16 Treasure
-cards), `config.ts` (settings and constants).
+Static data: `board.ts` (40 tiles), `cards.ts` (what the 16 Surprise and 16
+Treasure cards do), `config.ts` (settings and constants), `themes/` (what each
+theme calls the tiles, cards, buildings and jail; no rule reads them).
 
 `shared/src/bots/` (Phase 12, docs/BOTS.md) is a player, not a rule:
 `chooseBotMove(state, botId, personality, random)` in `brain.ts` picks the
@@ -337,10 +339,12 @@ simulation test checks this after every action.
 
 **Themes.** `settings.themeId` says how a game looks (`THEMES` in
 `shared/src/themes.ts`). It travels with the other settings, so every browser in a
-room shows the same one; no rule reads it. `themes/ThemeRoot.tsx` puts it on the
+room shows the same one; no rule reads it. Its words come from `wordsOf(state)` in
+`shared/`: never write a tile's name, "house", "hotel" or "jail" into a sentence of the
+game (`game/words.test.tsx` plays games in a made-up theme and finds it). `themes/ThemeRoot.tsx` puts it on the
 page: `data-theme` on the root element, for the theme's style sheet, and
-`useLook()` for its pictures. Model city is the only theme (General, the
-first look, was removed on 22 December 2026). The
+`useLook()` for its pictures. Players pick Model city or Last Encore
+(`OFFERED_THEMES`; General, the first look, was removed on 22 December 2026). The
 pieces stand over the board (`board/Pieces.tsx`, placed by `board/standing.ts`)
 instead of inside the tiles (each is a strip of 8 frames that plays while the piece
 moves and always stops on the first; the dog and the cat have
@@ -353,9 +357,10 @@ they wait), the tiles wear the theme's icons, and every card is a `PictureCard`.
 page, `/local` the one-screen game (`/?seed=…` still opens it), `/room/CODE`
 a room's invite link, `/privacy` and `/terms` only something to read (SPEC.md Part 2, C5), `/admin` the page of the people who run the game (below, "The admin page"). `App.tsx` opens the one-screen game for `/local` and online play
 for the others; a room link without a seat there opens `screens/InviteScreen.tsx`
-(a nickname, then Join, or watch once the game has started). Online, `screens/HomeScreen.tsx` is the home page (name, quick
-play, "New room" or "I have a code", the public room list from
-`game/useRoomList.ts`; the helpers are in `game/rooms.ts`), and
+(a nickname, then Join, or watch once the game has started). Online, `screens/HomeScreen.tsx` is the home page (name, Quick
+Play, and in the same place, one at a time, a new room, a code, the public room list from
+`game/useRoomList.ts` and how to play; the helpers are in `game/rooms.ts`) over a scene of its own
+(`HomeScene.tsx`, `home.css`), and
 `screens/OnlineScreens.tsx` the waiting room, with the invite link to copy
 (`InviteLink.tsx`; `game/copyText.ts` falls back to the old way of copying on
 pages without the Clipboard API, such as http on the local network) and the house rules the host chooses (`RoomSettings.tsx`, plain text for everyone else),
@@ -542,10 +547,31 @@ the tests (`testing/storage.ts`).
 `ADMIN_KEY`. The Worker checks the key (`adminRefusal`, `server/src/admin.ts`) before anything reaches the
 game server, which then answers from its memory (`liveAnswer`); it only looks, and players are sent none of
 it. The page is `client/src/admin/`, a file of its own that only `/admin` fetches (`React.lazy` in
-`App.tsx`), without a game connection or the game's pictures; what the two say to each other is in types,
-`server/src/adminApi.ts`, not in `shared/`, whose every change asks open pages to reload. It asks every 5 s,
-and not while it is hidden. In development the key is `only-for-running-it-on-this-computer`
+`App.tsx`), without a game connection or the game's pictures. **Open** on a room (`/admin/live/ABCD`, `RoomPage.tsx`) asks for that one alone
+(`oneRoomAnswer`): the game the server follows, and its last 60 events, which `RoomStore` keeps beside it in memory (`Game.happened`; a restart makes them
+again from the moves, without their times). What the two say to each other is in types,
+`server/src/adminApi.ts`, not in `shared/`, whose every change asks open pages to reload. It asks every 5 s
+(on its other pages less often), and not while it is hidden. Its numbers of the past are asked for every 5 minutes
+(`useHistory`, `live.ts`), added up in `numbers.ts` and drawn as SVG in `Charts.tsx`, with no chart library. In development the key is `only-for-running-it-on-this-computer`
 (`server/package.json`).
+Each player's country comes from Cloudflare (`CF-IPCountry`, passed on by `worker.ts` as the address is) and is
+kept by seat (`Countries`, `server/src/countries.ts`), in memory, for this page only: it is in no message to a player.
+After a deploy the page can be new and the game server still the old one for a while, whose answers lack what is new: `AdminGuard.tsx`
+then says so and tries again every 5 s, instead of the crash screen.
+
+**Stats** (14.2). `Stats` (`server/src/stats/stats.ts`) counts how the game is used, for the admin page:
+`connections.ts` tells it that a room was opened, and it holds the counts in memory and writes them together,
+seldom, and soon after the last player leaves. Nothing waits for it. A write that fails or takes over 10 s is lost,
+never repeated (it might be there already, and count twice), and logged once. The tables are numbered SQL
+(`tables.ts`), run in order at first use: add one, never change one. The database is D1 when live
+(`worker.ts`), and Node's own SQLite in the tests (`testing/statsDatabase.ts`).
+Visitors (14.4, `stats/visits.ts`) are one row each while their day runs: a connection gets a `Visit`, which
+hears of a seat, a game and its end, and the row's step only goes up. A day over for three hours is added up into the counts
+and its rows and salt deleted, in one batch, so it can't count twice. `stats/history.ts` reads the days for the admin page: it runs in
+the Worker, not in the game server. Games (14.5): `GameRecords` (`stats/games.ts`) writes a row when a game starts and
+fills it when it is over, or when its room closes. What happened is counted then, by playing the moves again (`stats/retell.ts`), 500 at a
+time so that other games go on. `Stats.keep` holds such statements until a write works, so they must be ones that can run twice.
+A game whose end nobody saw is closed as `lost` after a day. `stats/gamesHistory.ts` adds the rows up for the admin page. What the page says of itself when it connects is `client/src/visit.ts`, also the code of the post whose link opened it (14.11). The owner's links are the only thing the admin page changes, and the Worker does it (`stats/links.ts`). Players who come back (14.12): `client/src/game/counted.ts` keeps the random number of those who agreed (with the terms, `game/terms.ts`) and didn't turn it off, the page says it when it is in an online game, and `stats/players.ts` keeps its hash. Its two messages are in `server/src/playerApi.ts`, not in `shared/`, for the same reason as `adminApi.ts`. Problems (14.8) are counted by kind and game version (`Stats.problem`): the hub, the rooms and the storage each have a plain callback for them, and know nothing of the stats.
 
 A tab keeps its seat in `sessionStorage` (each tab is its own player), which a closed
 tab loses. So each seat is also kept in `localStorage` for 10 minutes
@@ -603,6 +629,10 @@ progress, and stays an empty dark page for the first 0.3 s so a second visit doe
   waiting room show, so a room opens sooner; not with the data saver.
 - **A room and a game** wait for theirs (`WithPictures` in `App.tsx`). The list is settled
   as the page opens: a piece picked later doesn't close the room again.
+- **A piece whose own pictures didn't come is its coin** (`usePicturesHere`,
+  `loading/heldPictures.ts`), on the board too: a phone that opened the home page and then
+  lost the internet has every coin, and no piece's own pictures. They are asked for again
+  when the internet is back.
 - **A game on one screen** starts only once its pictures are here, so bots don't play on
   unseen: a saved one before it is loaded, a new one when Start is pressed (`SetupScreen`).
 
@@ -635,7 +665,7 @@ If the host picks a theme the first page didn't fetch, that theme's `pictures` c
 
 | From | Message | Carries |
 | --- | --- | --- |
-| Browser | `room:create`, `room:join`, `room:leave` | name and player limit, or code and name; the reply gives the `Room` and your `seatId` |
+| Browser | `room:create`, `room:join`, `room:leave` | name and player limit, or code and name; the reply gives the `Room` and your `seatId`. `room:join` also has a `ticket`, a secret the browser makes up: asking again with it, when the answer was lost, gives the seat the first request took |
 | Browser | `seat:color` | `{ color }`: this seat's colour, before the start; everyone then gets `room:updated` |
 | Browser | `room:settings` (host) | `{ settings }`: a change to the room's house rules or size, before the start; checked by `onlineSettingsProblem`; everyone then gets `room:updated` |
 | Browser | `game:start` (host) | nothing: the game starts with the room's settings (`Room.settings`, `Room.maxPlayers`) |
@@ -666,17 +696,84 @@ If the host picks a theme the first page didn't fetch, that theme's `pictures` c
 - `server/src/connections.test.ts` plays 400 random moves with three browsers
   and checks they agree after every move.
 
+### The game kept on the phone (13.8)
+
+The built website is an app a phone can put on its home screen (`client/appFiles.ts` writes the manifest and the service
+worker `/sw.js` as the page is built; not in development, and not in our Android and iPhone apps, whose files are on the phone).
+The code is in `client/src/app/`:
+
+- **`kept.ts`** (run by `worker.ts`) keeps each build in a store of its own. The page always opens from there, with or without
+  internet, so an old page stays an old page until its new version is taken. A build is installed whole or not at all; the
+  one before stays one more round, for a tab that still has it open. It never answers for `/socket`, `/health` or `/app/`.
+- **`updates.ts`** is the page's side. A new version waits: `UpdateBar` says "New version" on every page but a game, and Update
+  opens it. When the server runs other rules (`outdated`), the page can't play online, so `NewVersionScreen` changes to
+  the new version by itself, once in each tab. If no new version comes, the kept page is forgotten and the next one comes from
+  the server: only reloading would open the old one again, for ever.
+- **`whatToKeep.ts`** decides who gets all the pictures of a game before they need them.
+- **`install.ts`** holds on to Chrome's offer to install until the player presses "Install the app" (home page, a phone's menu).
+  An iPhone makes no offer: there the button opens a sheet that shows how.
+
+The service worker opens every address with the game's page. That is right for `/admin` too, which is a part of it (its own file is
+fetched only there, and `/admin/api/` always asks the server). An address the server answers with a page of its own would never
+be seen: a new one must be added to `SERVER_ONLY` in `kept.ts`.
+
+The kept page also keeps the security rules it came with (`client/public/_headers`), so they are part of the build's name: a
+change of only these is a new version as well.
+
+### Notifications (13.9)
+
+A player whose page is hidden, or whose connection is gone, is called back: the host started the game, it is their turn, someone
+offers them a trade, 20 seconds are left on their turn clock. By Web Push, so also with the page closed.
+
+- **Who decides:** `server/src/notices.ts`. It follows the game the server follows anyway for the turn clock, and changes nothing in
+  it. It holds, with each seat, whether its page is looked at (`page:looking`, sent when that changes; a lost connection is not
+  looking) and the browser's address. In the waiting room the seat of who can be called waits 3 minutes for a lost connection
+  instead of 30 s (`CALLED_GRACE_MS`): phones soon cut off a page behind another app. Not the host's, for whom the others wait. Nothing of it is saved: after a restart the page gives its address again when it is back.
+- **Sending:** `server/src/push.ts` encrypts the notice for that browser (RFC 8291) and signs the request with the game's key pair
+  (VAPID, RFC 8292), with Web Crypto alone. An address is what a browser *says*, so only the push services of Google
+  (two hosts: Chrome's, and the one of Brave and Chrome Beta), Apple, Mozilla and Microsoft are ever asked, over https; the log names a
+  host that was refused. A failure is logged without the address, and the game never waits for it.
+  An address the service says is gone is forgotten, but not in its first minute: Google may not know its own new address yet, so the
+  notice is sent again after 2, 4, 8 and 16 s, while it is still news. One that failed otherwise is tried once more. The service can
+  read the `Topic` header, so that holds a random mark of the seat and not the room's code. Its test holds the example of the RFC.
+- **The page:** `client/src/app/notifications.ts` asks the browser's own question only at the press of our button (the bell in the
+  waiting room, the game's menu, or under "While you were away"), and gives the address again at every seat. An iPhone does it
+  only for the game on its home screen: there the button shows how to put it there (13.8). `Notify.tsx` is what players see.
+  Brave has push turned off as it comes, and refuses at once with the same error as any other failure: there the page names Brave's
+  own setting (tried in Brave 156: refused as it comes, an address in 5 s with the setting on).
+- **The phone:** the service worker shows the notice and answers the tap (`client/src/app/notices.ts`): the room's page comes to the
+  front, or opens anew and offers the seat ("Go back to your game"). Which page has the room, the pages tell it at every seat (`Rooms`):
+  the address it sees is the one a page was loaded with, "/" for who joined from the home page. A notice that comes while the player
+  looks is shown too, silent and gone at once: Safari takes the address away after three that show nothing. One notice of a room takes the place of the one before, an
+  offer stands beside it, and all go when the player is back.
+
+| Who sends | Message | What |
+| --- | --- | --- |
+| Browser | `push:key` | reply: the public key, or null: this server can't send |
+| Browser | `push:on` | this browser's address (`PushAddress`), for the seat |
+| Browser | `push:off` | forget it |
+| Browser | `page:looking` | whether the page is shown; no reply |
+
+It works only in the built website on a server with the two keys (README.md): not in `npm run dev`, and not in our Android and
+iPhone apps, whose window has no Web Push. `npm run check:notify` checks it with keys of its own and real notifications.
+**Not known:** how Cloudflare's free plan counts these requests (50 to other sites for each call of the Worker) for a server object
+that lives as long as its connections. If the log shows them refused, that is why; only notifications stop.
+
 ### Coming back after switching apps (13.4)
 
 A phone that goes to another app may keep its connection, lose it silently, or have the page taken from
 memory. When the page is shown again (`visibilitychange`, `pageshow`, `online`: `client/src/socket.ts`),
 `Connection.wake()` tries at once if there is no connection, and otherwise asks the server a question and
 gives the connection up, to make a new one, if there is no answer in 3 seconds (before, a dead connection
-was noticed after up to 45). Moves that arrive while the page is hidden are taken in at once
-(`usePlayback.catchUp`: no animation, no sound); moves missed while off the server are found by comparing the
-rejoined game with the one the tab had kept (`missedMoves`, `onlineSession.ts`). Both go to `awaySummary`
-(`game/awaySummary.ts`), which words them for the "While you were away" sheet (`panels/AwaySheet.tsx`). The
-server's leave rules are unchanged. A local game is also saved when the page is hidden, if this tab has
+was noticed after up to 45). Only the answer to that question counts: a dead connection may still hand over
+what came before the phone slept. Moves that arrive while the page is hidden, or before that answer, are taken
+in at once (`usePlayback.catchUp`: no animation, no sound); moves missed while off the server are found by
+comparing the rejoined game with the one the tab had kept (`missedMoves`, `onlineSession.ts`). Once the server
+has answered, or the page is back in its seat, `missedLines` (`game/awaySummary.ts`) words them for the "While
+you were away" sheet (`panels/AwaySheet.tsx`); whose turn it is, the time left, offers and debts on it are read
+from the game as it goes on. A page loaded again counts the time from when its seat was last kept (`keptAt`,
+`seatKeeper.ts`). Nothing is said of a game that is over: the results say it. A **watcher** has no seat: the
+page asks to watch again when the connection is back. The server's leave rules are unchanged. A local game is also saved when the page is hidden, if this tab has
 unsaved changes (never a game it only loaded: another tab may have played on).
 
 ### Live chat

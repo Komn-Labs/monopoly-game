@@ -5,22 +5,25 @@
  * `actionRejection`); this file only words them.
  */
 import {
-  BOARD,
-  DECK_NAMES,
+  HOTEL,
   JAIL_FINE,
   LAND_ON_START_BONUS,
   MAX_JAIL_ROLLS,
   PASS_START_BONUS,
   STATION_RENT,
   UTILITY_MULTIPLIER,
+  counted,
+  deckName,
   getPlayer,
   rentQuote,
+  wordsOf,
   type GameSettings,
   type GameState,
   type OwnableTile,
   type Tile,
 } from "@game/shared";
 import { formatMoney } from "../game/format.js";
+import { potName, startName } from "../game/words.js";
 
 export interface InfoRow {
   label: string;
@@ -44,7 +47,7 @@ export function tileFacts(view: GameState, tile: OwnableTile): InfoRow[] {
   if (quote?.type === "waived") {
     rows.push({
       label: "Rent now",
-      value: quote.reason === "mortgaged" ? "None: it's mortgaged" : `None while ${owner.name} is in jail`,
+      value: quote.reason === "mortgaged" ? "None: it's mortgaged" : `None while ${owner.name} is in ${wordsOf(view).jail.place}`,
     });
   }
   return rows;
@@ -52,33 +55,34 @@ export function tileFacts(view: GameState, tile: OwnableTile): InfoRow[] {
 
 /** What a tile that can't be owned does, in a sentence or two. */
 export function tileExplanation(tile: Tile, view: GameState): string {
-  const fees = view.settings.holidayPot ? "into the Holiday pot" : "to the bank";
+  const { jail, jailCard } = wordsOf(view);
+  const fees = view.settings.holidayPot ? `into ${potName(view)}` : "to the bank";
   switch (tile.type) {
     case "start":
       return (
-        `Collect ${formatMoney(PASS_START_BONUS)} every time you pass Start, ` +
+        `Collect ${formatMoney(PASS_START_BONUS)} every time you pass ${startName(view)}, ` +
         `or ${formatMoney(LAND_ON_START_BONUS)} when you land exactly on it.`
       );
     case "jail":
       return (
-        "Landing here by dice is just visiting. Players sent to jail wait here: " +
-        `pay the ${formatMoney(JAIL_FINE)} fine, use a get out of jail card, or try to roll doubles. ` +
+        `Landing here by dice is just visiting. Players sent to ${jail.place} wait here: ` +
+        `pay the ${formatMoney(JAIL_FINE)} fine, use ${jailCard.full.a}, or try to roll doubles. ` +
         `After ${MAX_JAIL_ROLLS} failed rolls you must pay the fine. Paying or using a card ends your turn.`
       );
     case "holiday":
       return view.settings.holidayPot
-        ? `Land here to collect the Holiday pot: every tax, fine and card fee paid so far. It holds ${formatMoney(view.holidayPot)} now. ` +
+        ? `Land here to collect ${potName(view)}: every tax, fine and card fee paid so far. It holds ${formatMoney(view.holidayPot)} now. ` +
             "Your turn ends there and you miss your next turn (on doubles, you only lose the extra roll)."
         : "Time off: landing here ends your turn and you miss your next turn. On doubles, you only lose the extra roll.";
     case "goToJail":
-      return `Go straight to jail. You don't pass Start, so you don't collect ${formatMoney(PASS_START_BONUS)}.`;
+      return `Go straight to ${jail.place}. You don't pass ${startName(view)}, so you don't collect ${formatMoney(PASS_START_BONUS)}.`;
     case "tax":
       return tile.percent !== undefined
         ? `Pay ${formatMoney(tile.amount)}, or ${tile.percent}% of the money you received since your last turn, ${fees}: you choose.`
         : `Pay ${formatMoney(tile.amount)} ${fees}.`;
     case "chance":
     case "chest":
-      return `Draw a ${DECK_NAMES[tile.type]} card and do what it says.`;
+      return `Draw a ${deckName(view, tile.type)} card and do what it says.`;
     case "property":
     case "station":
     case "utility":
@@ -86,7 +90,6 @@ export function tileExplanation(tile: Tile, view: GameState): string {
   }
 }
 
-const HOUSE_LABELS = ["With 1 house", "With 2 houses", "With 3 houses", "With 4 houses", "With a hotel"];
 const COUNT_WORDS = ["1", "2", "3", "4"];
 
 /** What landing on the tile costs, row by row. */
@@ -94,10 +97,11 @@ export function rentRows(tile: OwnableTile, settings: GameSettings): InfoRow[] {
   switch (tile.type) {
     case "property": {
       const [base, ...withBuildings] = tile.rent;
+      const { house, hotel } = wordsOf({ settings });
       return [
         { label: "Rent", value: formatMoney(base) },
         ...(settings.doubleRentOnFullSet ? [{ label: "With the whole colour set", value: formatMoney(base * 2) }] : []),
-        ...withBuildings.map((amount, i) => ({ label: HOUSE_LABELS[i] ?? `With ${i + 1} buildings`, value: formatMoney(amount) })),
+        ...withBuildings.map((amount, i) => ({ label: `With ${i + 1 === HOTEL ? hotel.a : counted(i + 1, house)}`, value: formatMoney(amount) })),
       ];
     }
     case "station":

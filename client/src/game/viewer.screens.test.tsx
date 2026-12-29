@@ -5,7 +5,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactElement } from "react";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CARDS, applyAction, availableActions, createGame, emptySide, isTurnActionType, tileNamed, type GameState } from "@game/shared";
+import { WORDS, applyAction, availableActions, createGame, emptySide, isTurnActionType, tileNamed, type GameState } from "@game/shared";
 import { AuctionDialog } from "../dialogs/AuctionDialog.js";
 import { CardPopup } from "../dialogs/CardPopup.js";
 import { OfferDialog } from "../dialogs/OfferDialog.js";
@@ -71,7 +71,7 @@ describe("a drawn card", () => {
   it("shows who drew it and what it says", () => {
     const shown = renderToStaticMarkup(popup);
     expect(shown).toContain("<strong>Ann</strong> drew a card");
-    expect(shown).toContain(renderToStaticMarkup(<>{CARDS.chance[0]!.text}</>));
+    expect(shown).toContain(renderToStaticMarkup(<>{WORDS.city.decks.chance.cards[0]}</>));
   });
 
   it("has nothing to press, and leaves everyone's keyboard alone: it closes at the same time for all", () => {

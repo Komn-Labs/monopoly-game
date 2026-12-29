@@ -18,7 +18,9 @@
 import type { GameEvent } from "../actions.js";
 import { BOARD, groupTiles } from "../board.js";
 import { nextRandom, seedRng } from "../rng.js";
+import type { ThemeWords } from "../themes/words.js";
 import type { GameState, PlayerId } from "../types.js";
+import { WORDS, tileName, wordsOf } from "../words.js";
 
 /** A bot of the room, as the chatter needs to know it. */
 export interface ChatBot {
@@ -42,15 +44,15 @@ export const MAX_TYPING_MS = 5_000;
 /** Rent at least this big is worth a word. */
 export const BIG_RENT = 200;
 
-/** What a bot can talk about. Slots: {name} a player, {tile} a tile, {amount} money. */
+/** What a bot can talk about. Slots: {name} a player, {tile} a tile, {amount} money, {jail} and {the jail} the theme's words for it. */
 export const LINES = {
   start: ["good luck everyone!", "let's go 🎲", "hi all, have fun", "may the dice be kind", "gl hf", "ready when you are"],
   rentPaid: ["ouch, {amount} to {name}", "{name} is on a roll… {amount} gone", "well, that hurt: {amount}", "ok {name}, you got me for {amount}", "{amount}! my wallet is crying"],
   rentReceived: ["thanks for the {amount}, {name}", "nice, {amount} from {name}", "that's {amount} for me 😄", "cha-ching", "{amount}, I'll take it"],
   setSelf: ["{tile} completes my set!", "a full set at last 😎", "now we're talking, time to build", "set complete, watch out"],
   setOther: ["{name} has a full set now, careful", "uh oh, {name} completed a set", "{name} is getting dangerous"],
-  jailSelf: ["jail again…", "off to jail I go", "not the jail 😩", "see you in a few turns"],
-  jailOther: ["{name} is off to jail", "jail for {name}!", "enjoy the jail, {name}"],
+  jailSelf: ["{jail} again…", "off to {jail} I go", "not {the jail} 😩", "see you in a few turns"],
+  jailOther: ["{name} is off to {jail}", "{jail} for {name}!", "enjoy {the jail}, {name}"],
   auctionStart: ["auction for {tile}!", "{tile} is up, who wants it?", "ooh, {tile}"],
   auctionWon: ["{tile} is mine!", "got it, {tile} is mine now", "won {tile} 🙌"],
   tradeDone: ["good trade, {name}", "pleasure doing business, {name}", "deal done 🤝"],
@@ -100,6 +102,7 @@ export interface Slots {
   name?: string;
   tile?: string;
   amount?: number;
+  jail?: ThemeWords["jail"];
 }
 
 const money = (amount: number) => `$${amount.toLocaleString("en-US")}`;
@@ -109,6 +112,8 @@ export function fill(template: string, slots: Slots): string {
   return template
     .replace("{name}", slots.name ?? "")
     .replace("{tile}", slots.tile ?? "")
+    .replace("{jail}", slots.jail?.place ?? "")
+    .replace("{the jail}", slots.jail?.the ?? "")
     .replace("{amount}", slots.amount === undefined ? "" : money(slots.amount));
 }
 
@@ -143,7 +148,7 @@ export function momentsOf(events: readonly GameEvent[], state: GameState, bots: 
   const moments: Moment[] = [];
   const completedSet = (playerId: PlayerId, tileIndex: number) => {
     const tile = BOARD[tileIndex];
-    return tile?.type === "property" && groupTiles(tile.group).every((i) => state.properties[i]?.owner === playerId) ? tile.name : null;
+    return tile?.type === "property" && groupTiles(tile.group).every((i) => state.properties[i]?.owner === playerId) ? tileName(state, tileIndex) : null;
   };
   for (const event of events) {
     switch (event.type) {
@@ -160,16 +165,18 @@ export function momentsOf(events: readonly GameEvent[], state: GameState, bots: 
           moments.push(isBot(event.playerId) ? { topic: "setSelf", slots: { tile: set }, only: [event.playerId] } : { topic: "setOther", slots: { name: nameOf(state, event.playerId) } });
         }
         if (event.type === "auctionWon") {
-          moments.push({ topic: "auctionWon", slots: { tile: BOARD[event.tileIndex]?.name ?? "" }, only: isBot(event.playerId) ? [event.playerId] : undefined });
+          moments.push({ topic: "auctionWon", slots: { tile: tileName(state, event.tileIndex, "") }, only: isBot(event.playerId) ? [event.playerId] : undefined });
         }
         break;
       }
       case "auctionStarted":
-        moments.push({ topic: "auctionStart", slots: { tile: BOARD[event.tileIndex]?.name ?? "" } });
+        moments.push({ topic: "auctionStart", slots: { tile: tileName(state, event.tileIndex, "") } });
         break;
-      case "wentToJail":
-        moments.push(isBot(event.playerId) ? { topic: "jailSelf", slots: {}, only: [event.playerId] } : { topic: "jailOther", slots: { name: nameOf(state, event.playerId) } });
+      case "wentToJail": {
+        const { jail } = wordsOf(state);
+        moments.push(isBot(event.playerId) ? { topic: "jailSelf", slots: { jail }, only: [event.playerId] } : { topic: "jailOther", slots: { name: nameOf(state, event.playerId), jail } });
         break;
+      }
       case "tradeAccepted":
         for (const [bot, other] of [[event.from, event.to], [event.to, event.from]] as const) {
           if (isBot(bot) && !isBot(other)) moments.push({ topic: "tradeDone", slots: { name: nameOf(state, other) }, only: [bot] });
@@ -286,13 +293,15 @@ export class BotChatter {
   }
 }
 
-/** The length of the longest line a bot can say, with the longest possible name, tile and amount (a test checks it fits a chat message). */
+/** The length of the longest line a bot can say, with the longest possible name and amount and the longest tile of any theme (a test checks it fits a chat message). */
 export function longestLine(): number {
   const longestName = "W".repeat(20);
-  const longestTile = BOARD.reduce((a, t) => (t.name.length > a.length ? t.name : a), "");
   let longest = 0;
-  for (const lines of Object.values(LINES)) {
-    for (const line of lines) longest = Math.max(longest, [...fill(line, { name: longestName, tile: longestTile, amount: 99_999 })].length);
+  for (const { tiles, jail } of Object.values(WORDS)) {
+    const longestTile = tiles.reduce((a, name) => (name.length > a.length ? name : a), "");
+    for (const line of Object.values(LINES).flat()) {
+      longest = Math.max(longest, [...fill(line, { name: longestName, tile: longestTile, amount: 99_999, jail })].length);
+    }
   }
   return longest;
 }

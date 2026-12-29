@@ -5,7 +5,7 @@
  * sent. `npm run check:worker` does the same over real WebSockets.
  */
 import { Connection, type ConnectionOptions, type SocketLike } from "../../../client/src/connection.js";
-import type { GameSocket, Hub } from "../hub.js";
+import type { From, GameSocket, Hub } from "../hub.js";
 
 /** The servers running now, by address. */
 const servers = new Map<string, TestServer>();
@@ -22,7 +22,7 @@ class TestSocket implements SocketLike {
   dead = false;
   private peer: GameSocket | undefined;
 
-  constructor(server: TestServer | undefined, version: string, from: string | undefined) {
+  constructor(server: TestServer | undefined, version: string, from: From | undefined) {
     later(() => {
       if (this.closed) return;
       if (!server || server.stopped) return this.end(1006);
@@ -79,8 +79,8 @@ export class TestServer {
 
 const current = new WeakMap<Connection, TestSocket>();
 
-/** Connects as the page does; `from`: the player's internet address. */
-export function connect(address: string, version = "dev", options: Partial<ConnectionOptions> = {}, from?: string): Connection {
+/** Connects as the page does; `from`: what Cloudflare would say of the player. */
+export function connect(address: string, version = "dev", options: Partial<ConnectionOptions> = {}, from?: From): Connection {
   const connection: Connection = new Connection({
     retryMs: 20,
     longestRetryMs: 50,

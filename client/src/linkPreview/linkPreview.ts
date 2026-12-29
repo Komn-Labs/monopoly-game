@@ -58,7 +58,7 @@ export function previewTags(kind: Kind, picture: Uint8Array): string {
     ["property", "og:image:type", "image/jpeg"],
     ["property", "og:image:width", String(PICTURE_SIZE.width)],
     ["property", "og:image:height", String(PICTURE_SIZE.height)],
-    ["property", "og:image:alt", `${GAME_NAME}: a toy city street at night, with the game's pieces, dice and chips`],
+    ["property", "og:image:alt", `${GAME_NAME}: two heroes on a game board at night, under a full moon`],
     // The big picture on X, which takes the rest from the tags above.
     ["name", "twitter:card", "summary_large_image"],
   ];

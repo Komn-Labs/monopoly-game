@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { mortgageValue, unmortgageCost, type GameSettings, type OwnableTile } from "@game/shared";
+import { counted, mortgageValue, tileName, unmortgageCost, wordsOf, type GameSettings, type OwnableTile } from "@game/shared";
 import { formatMoney } from "../game/format.js";
+import { capital } from "../game/words.js";
 import { PictureCard } from "./PictureCard.js";
 import { rentRows } from "./tileInfo.js";
 
@@ -24,9 +25,11 @@ interface PlaceCardProps {
  * and what it costs to build and gives to mortgage.
  */
 export function PlaceCard({ tile, settings, titleId, currentRow, mortgaged, foot, footHeight, top, lead }: PlaceCardProps) {
+  const name = tileName({ settings }, tile.index);
+  const { house, hotel } = wordsOf({ settings });
   if (mortgaged) {
     return (
-      <PictureCard tile={tile} titleId={titleId} className="place-card--mortgaged" stamp="Mortgaged" foot={foot} footHeight={footHeight} top={top}>
+      <PictureCard tile={tile} name={name} titleId={titleId} className="place-card--mortgaged" stamp="Mortgaged" foot={foot} footHeight={footHeight} top={top}>
         <div className="place-card__says">
           <strong>No rent for now</strong>
           <p>The owner pays {formatMoney(unmortgageCost(tile))} to the bank to turn this card over again.</p>
@@ -35,11 +38,11 @@ export function PlaceCard({ tile, settings, titleId, currentRow, mortgaged, foot
     );
   }
   const costs = [
-    ...(tile.type === "property" ? [{ label: "Each house or hotel", value: formatMoney(tile.houseCost) }] : []),
+    ...(tile.type === "property" ? [{ label: `Each ${house.one} or ${hotel.one}`, value: formatMoney(tile.houseCost) }] : []),
     { label: "Mortgage value", value: formatMoney(mortgageValue(tile)) },
   ];
   return (
-    <PictureCard tile={tile} titleId={titleId} foot={foot} footHeight={footHeight} top={top}>
+    <PictureCard tile={tile} name={name} titleId={titleId} foot={foot} footHeight={footHeight} top={top}>
       <dl className="place-card__list">
         {lead && (
           <div className="place-card__lead" aria-live="polite">
@@ -79,10 +82,11 @@ export function rentLines(tile: OwnableTile, settings: GameSettings): { label: s
     const [one, all] = tile.type === "station" ? ["1 station", (n: number) => `${n} stations`] : ["1 utility", () => "Both utilities"];
     return rows.map((row, i) => ({ label: i === 0 ? one : all(i + 1), value: row.value.replace("dice total", "the dice") }));
   }
+  const { house, hotel } = wordsOf({ settings });
   const bare = rows.length - BUILDING_ROWS;
   return rows.map((row, i) => {
     const houses = i - bare + 1;
-    const label = houses === BUILDING_ROWS ? "Hotel" : houses > 0 ? `${houses} house${houses === 1 ? "" : "s"}` : i === 0 ? "No houses" : "Whole set";
+    const label = houses === BUILDING_ROWS ? capital(hotel.one) : houses > 0 ? counted(houses, house) : i === 0 ? `No ${house.many}` : "Whole set";
     return { label, value: row.value };
   });
 }

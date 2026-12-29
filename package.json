@@ -11,6 +11,7 @@
     "dev": "concurrently -n server,client -c blue,green \"npm run dev -w @game/server\" \"npm run dev -w @game/client\"",
     "build": "npm run build -w @game/server && npm run build -w @game/client",
     "build:app": "npm run build:app -w @game/client",
+    "build:ios": "npm run build:ios -w @game/client",
     "start": "wrangler dev --port 3001 --var MOVE_KEY:only-for-running-it-on-this-computer",
     "typecheck": "npm run typecheck --workspaces && tsc --noEmit -p scripts",
     "test": "npm run test --workspaces --if-present",
@@ -23,6 +24,9 @@
     "check:online": "tsx scripts/check-online.ts",
     "check:worker": "tsx scripts/check-worker.ts",
     "check:size": "tsx scripts/check-size.ts",
+    "check:app": "tsx scripts/check-app.ts",
+    "push:keys": "tsx scripts/push-keys.ts",
+    "check:notify": "tsx scripts/check-notify.ts",
     "check:pr": "tsx scripts/check-pr.ts",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"
   },

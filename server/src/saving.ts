@@ -18,6 +18,7 @@
  */
 import { countedFor } from "./addresses.js";
 import type { ChatMessage, GameStart, Move, PlayerId, Room } from "@game/shared";
+import type { Used } from "./adminApi.js";
 
 /** Named texts that outlive the server. Writing and deleting say how many rows that cost. */
 export interface Storage {
@@ -87,7 +88,7 @@ const sum = (sizes: ReadonlyMap<string, number>): number => [...sizes.values()].
 
 export class SavedRooms {
   /** What storage holds of each room, so nothing is written twice: its texts, how many moves, in how many rows, and how long each text is. */
-  private readonly held = new Map<string, { room?: string; chat?: string; began?: boolean; moves: number; parts: number; sizes: Map<string, number> }>();
+  private readonly held = new Map<string, { room?: string; chat?: string; began?: boolean; missed?: boolean; moves: number; parts: number; sizes: Map<string, number> }>();
   /** How long all texts are together. */
   private size = 0;
   private today = "";
@@ -98,6 +99,8 @@ export class SavedRooms {
   private source: string | undefined;
   /** The rows written today for each room and for each address; a restart forgets them. */
   private readonly shares = new Map<string, number>();
+  /** Hears, once for each room, that a restart would lose something of it, or that one lost it. */
+  unsaved: () => void = () => {};
 
   constructor(
     private readonly storage: Storage,
@@ -144,10 +147,17 @@ export class SavedRooms {
         this.held.get(code)!.moves = moves.length;
       } catch (error) {
         console.error(`The saved room ${code} can't be read, so it is deleted:`, error);
+        this.unsaved();
         this.forget(code);
       }
     }
     return found;
+  }
+
+  /** The rows written today, of those allowed. */
+  get used(): Used {
+    this.newDay();
+    return { now: this.rows, most: this.maxRows };
   }
 
   /** What `run` saves counts for this address too. */
@@ -219,6 +229,16 @@ export class SavedRooms {
 
   /** Whether it was written: not when the day's allowance or a share of it is used up, there is no space for it, or storage fails. */
   private put(code: string, key: string, value: string): boolean {
+    const done = this.tryPut(code, key, value);
+    const held = this.of(code);
+    if (!done && !held.missed) {
+      held.missed = true;
+      this.unsaved();
+    }
+    return done;
+  }
+
+  private tryPut(code: string, key: string, value: string): boolean {
     this.newDay();
     if (this.rows >= this.maxRows) return false;
     if (this.sharesOf(code).some(([name, most]) => (this.shares.get(name) ?? 0) >= most)) return false;

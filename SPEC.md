@@ -201,10 +201,9 @@ For the two developers and anyone who joins later. Written 8 December 2026.
 | Project | | npm workspaces, Node 24, GitHub, GitHub Actions |
 
 - The browser runs the rules and saves the game in its own storage
-  (`localStorage`). No database and no accounts. *Planned (Phase 14,
-  [docs/ADMIN.md](docs/ADMIN.md)):* a database (Cloudflare's D1, free) for the
-  owner's stats only: visits by country and game records without names. Still no
-  accounts, and games never depend on it.
+  (`localStorage`). No accounts. A database (Cloudflare's D1, free, since 14.2) holds the
+  owner's stats only ([docs/ADMIN.md](docs/ADMIN.md)): how many rooms are opened a day;
+  *planned:* visits by country and game records without names. Games never depend on it.
 - The server answers `/health` and a `ping`. One-screen play works without it.
 - Locally: `npm run dev` starts the page (port 5173) and server (port 3001).
 - Every change goes through a pull request; checks must pass before merging.
@@ -280,7 +279,9 @@ time. **Built in 9.7:** it opens the saved rooms again, with everyone away, and
 the pages come back to their seats by themselves:
 
 - A room not yet started keeps a seat for 3 minutes (30 s after an ordinary lost
-  connection), as a new version of the game asks players to reload first.
+  connection, or 3 minutes too for a player who turned notifications on, 13.9, but
+  not the host, for whom the others wait), as
+  a new version of the game asks players to reload first.
 - The turn clock of a game starts when the first player is back.
 - Older voice messages have lost their sound.
 - Coming back needs the page: its tab keeps the seat's token, also over a reload.
@@ -511,10 +512,13 @@ and its rules. Google Play asks for both, and for the terms to be accepted befor
 players can write to each other. Links stand at the foot of the home and invite pages.
 
 - **Who:** Komn Labs, Sri Lanka, support@komnlabs.com. **Youngest age online:** 13.
-- **Accepting:** asked once in each browser, before a player's first online game
-  (Play, Create a room, Join, Go back to your game). The box is never ticked by
-  itself. Watching and a game on one screen don't ask. There are no accounts, so
-  only the browser knows it (`client/src/game/terms.ts`); a new `TERMS_VERSION`
+- **Agreeing:** asked once in each browser, before a player's first online game
+  (Play, Create a room, Join, Go back to your game), in one window with one button,
+  **Agree and play** (since 9.9; before that a box to tick and a second window). It names
+  all it agrees to: the terms, the policy, being 13 or older, and that we count the player
+  when they come back (`client/src/game/counted.ts`, [docs/ADMIN.md](docs/ADMIN.md), section 6),
+  which can be turned off in the policy. Watching and a game on one screen don't ask. There are no accounts, so
+  only the browser knows it (`client/src/game/terms.ts`); only a new `TERMS_VERSION`
   asks everyone again.
 - **The texts must stay true** (`client/src/screens/LegalText.tsx`). What they
   rest on, so change them together:
@@ -524,12 +528,20 @@ players can write to each other. Links stand at the foot of the home and invite 
   | Names, seats, moves, the last 50 written messages | Until the room closes: its last player leaves, or 10 minutes with nobody connected | C, "What the server keeps" |
   | The same, after the room closed | Up to 30 days in Cloudflare's own restore history of a Durable Object, which can't be turned off | Cloudflare's documentation |
   | The last 10 voice messages | In memory only | C |
-  | Open rooms, seen by the people who run the game: codes, names, who is connected, money. No messages | Not kept: only shown while the room is open | The admin page, step 14.1 (`server/src/admin.ts`) |
+  | Open rooms, seen by the people who run the game: codes, names, who is connected, and the game: its board, money and the last 60 events. No messages | Not kept beyond the room: only shown while it is open | The admin page, steps 14.1 and 14.9 (`server/src/admin.ts`) |
+  | A player's country, for the same people; no player is told another's | In the game server's memory only, until the room closes (`server/src/countries.ts`) | Step 14.3 |
+  | Counts for each day: rooms opened, why some closed without a game, why people couldn't join one, reports by reason, the most people and rooms at once, how soon lost players were back, how long answers took, and problems by kind and game version (a page that crashes while it is online says only that it did); nothing about who | For good, in the stats database (D1, in the EU) | Steps 14.2, 14.4 and 14.8 (`server/src/stats/`) |
+  | A visitor of the day: a hash of address, browser and the day's salt, with the country, device, first page, website or app, hour, how far they came, and the code of our own post whose link they came by (`?ref=`, only one we made) | Until the day is added up: at the first visit, or look at the admin page, from 03:00 UTC on. Then only totals, for good. D1's own restore history: 7 days | Step 14.4 (`server/src/stats/visits.ts`) |
+  | A record of each online game: times, how it ended, how many people and bots, their countries and characters in alphabetical order, house rules, what happened on the board, why players left, whether they talked. No names, room code or words | For good, in the stats database | Step 14.5 (`server/src/stats/games.ts`, `retell.ts`) |
+  | Only of players who agreed with the terms since 9.9, or said yes before, and didn't turn it off: a hash of a random number in their browser, the first and last day they played, whether they played 1, 7 and 30 days after the first, and the code of our post they came by on the first. Joined to nothing else | Until they turn it off in the policy, 13 months at most. New and returning players per day, as totals, for good. D1's own restore history: 7 days | Step 14.12 (`server/src/stats/players.ts`) |
   | The live chat | Never; a private room can connect browsers directly | C3 |
   | Internet address, scrambled, for the limits per address | In the game server's memory only, until it restarts at the latest: never saved, logged or sent (`server/src/addresses.ts`) | C2, D |
   | Internet address, browser type | Cloudflare's logs for the Worker, 7 days at most | `observability` in `wrangler.jsonc` |
   | Reports | In Discord, 30 days at most: the team deletes them by hand | C4 |
-  | Player name, sound, vibration, saved game, seat, blocked players, terms, best score | In the browser | `localStorage`, `sessionStorage` |
+  | The address for notifications (13.9), only if the player turned them on | In memory only, with the seat: until it is given up, or the server restarts | `server/src/notices.ts` |
+  | A notification: the room's code, and for an offer the name of who made it | Encrypted for the player's browser; its push service (Google, Apple, Mozilla or Microsoft) holds it for 90 s at most | `server/src/push.ts` |
+  | The game's own pages and pictures (13.8) | In the browser, until the next version | `CacheStorage` (`client/src/app/kept.ts`) |
+  | Player name, sound, vibration, notifications on or off, saved game, seat, blocked players, terms, whether they are counted and (while they are, 13 months) its random number, best score | In the browser | `localStorage`, `sessionStorage` |
 
   The admin dashboard (Phase 14) counts visits and countries: each of its steps changes
   the policy with what it adds (docs/ADMIN.md, section 11).
@@ -544,7 +556,7 @@ address (https://spinit.komnlabs.com):
 | --- | --- |
 | `/socket` | The Worker passes the live connection (a WebSocket) to the game server, one Durable Object |
 | `/health` | The Worker: `{ ok, version }` |
-| `/admin/api/…` | The Worker, only with the secret `ADMIN_KEY`; then the game server says which rooms are open ([docs/ADMIN.md](docs/ADMIN.md)) |
+| `/admin/api/…` | The Worker, only with the secret `ADMIN_KEY`; then the game server says which rooms are open, and the Worker itself reads the numbers of the past days ([docs/ADMIN.md](docs/ADMIN.md)) |
 | anything else | The page's files, without running the Worker. An address that isn't a file (`/room/CODE`, `/privacy`) gets the page from the Worker, a room link with an invitation for WhatsApp and the like to show (`room.html`, `client/src/linkPreview/`), but a missing `/assets/` file is a 404 |
 
 A **Durable Object** is a small server with memory of its own. There is one for
@@ -592,6 +604,7 @@ could bring back a game with made-up moves. Only `npm run dev` runs without it.
 | Requests | 100,000 a day | Connections and messages to the server. Cloudflare counts 20 messages as one when billing; whether the free limit does isn't said |
 | Memory | 128 MB for the object | Shared by all rooms, so at most 100 are open (`MAX_ROOMS`), 20 of them opened from one internet address (`MAX_ROOMS_AN_ADDRESS`; after a restart a room counts for whoever is back first), and 16 MB of recordings kept (`MAX_KEPT_SOUND_BYTES`). A player whose copy of a game finds no space tries again for two minutes, and then still finds the seat on the home page. Reading a message can take a hundred times as long as refusing it and holds up every game, so one refused for its name, length or speed isn't read, and one address may send 6 million characters of longer messages (over 2,000) at once, then 200,000 a second (`LONG_TEXT`): about one message of the largest size every ten seconds. Many addresses together can still slow the server down. A room takes about 0.5 MB after 2,000 moves in Node; **not measured** on Cloudflare |
 | Rows written | 100,000 a day | **Past this the server can't start until the next day**, so saving stops at 80,000 (`MAX_ROWS_A_DAY`); games then go on without it. One room may use 5,000 of them (`MAX_ROWS_A_ROOM`), and what the players of one internet address do, in all rooms, 20,000 (`MAX_ROWS_AN_ADDRESS`; a wide IPv6 network twice that), so one player who writes all the time doesn't stop the saving for all. A restart starts these two counts again. What isn't saved is saved with the next change once there is room for it, and until then the browsers' copies bring a game back. A few addresses together can still use up the day. A move, a message or a change to a room is one row (measured), so about 80 games of 900 moves |
+| Stats database (D1) | 100,000 rows written a day; 1,000 questions in one run of a program, a batch counting as one | At most 10,000 rows a day (`MAX_STATS_ROWS_A_DAY`), written together every 2 minutes at most. Cloudflare doesn't say whether the 1,000 begin again in a server that runs for days; if not, they last 33 hours of play without a pause, then numbers are lost until the next restart, and the admin page says so (docs/ADMIN.md, section 12) |
 | Storage | 5 GB | All saved rooms are read into memory at every start, so at most 15 MB is saved, 2 MB a room (`MAX_SAVED`): rooms that don't fit in memory would stop every start. Full, it loads in Node with 100 MB |
 | Builds | 3,000 minutes a month | |
 

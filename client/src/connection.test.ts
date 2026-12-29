@@ -108,11 +108,29 @@ describe("Connection.wake: the page is shown again", () => {
     expect(sockets[0]!.asked()).toEqual(["ping"]);
   });
 
-  it("the server's own ping counts as an answer", () => {
+  it("what a dead connection still hands over isn't an answer: not the server's own ping, nor an old message", () => {
+    connected();
+    const awake = vi.fn();
+    connection.on("awake", awake);
+    connection.wake();
+    // Both came before the phone slept, and are read only now.
+    sockets[0]!.say(PING);
+    sockets[0]!.say(encodeMessage("room:updated" as never, [{}] as never));
+    vi.advanceTimersByTime(6001);
+    expect(awake).not.toHaveBeenCalled();
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("a slow line with much to catch up on isn't given up while things come", () => {
     connected();
     connection.wake();
-    sockets[0]!.say(PING);
-    vi.advanceTimersByTime(5000);
+    for (let i = 0; i < 5; i++) {
+      vi.advanceTimersByTime(2500);
+      sockets[0]!.say(encodeMessage("room:updated" as never, [{}] as never));
+    }
+    sockets[0]!.say(encodeMessage("pong", [Date.now()]));
+    vi.advanceTimersByTime(10_000);
     expect(connection.connected).toBe(true);
+    expect(sockets).toHaveLength(1);
   });
 });

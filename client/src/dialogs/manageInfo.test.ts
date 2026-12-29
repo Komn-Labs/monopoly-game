@@ -26,7 +26,7 @@ const buttons = (state: GameState, name: string) =>
 
 describe("buildingsText", () => {
   it("counts houses, or says hotel", () => {
-    expect([0, 1, 2, 4, HOTEL].map(buildingsText)).toEqual(["No houses", "1 house", "2 houses", "4 houses", "Hotel"]);
+    expect([0, 1, 2, 4, HOTEL].map((buildings) => buildingsText(buildings, game([])))).toEqual(["No houses", "1 house", "2 houses", "4 houses", "Hotel"]);
   });
 });
 

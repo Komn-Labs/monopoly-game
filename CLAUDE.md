@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A multiplayer, browser-based property-trading board game (genre: dice, buying,
 rent, trading). Our own game: invent names, wording and art; never copy an
 existing game's names, cards or look. The game is called **Spinit**
-(`GAME_NAME` in `client/src/name.ts`; the Android project has its own copies and the picture a shared link shows has the name drawn in it: tests fail until both follow, the picture with `npm run make:preview`). The repository and the
+(`GAME_NAME` in `client/src/name.ts`; the Android and iPhone projects have their own copies, which tests compare, and the picture a shared link shows has the name drawn in it: a test fails until `npm run make:preview` draws it again). The repository and the
 Cloudflare Worker keep their old name, and so do the browser's storage keys
 (`boardGame.…`): changing those would make a second Worker and lose saved games.
 
@@ -32,6 +32,8 @@ server/  @game/server  Cloudflare Worker (port 3001 in development); rooms, and 
 · `npm run check:full` (100 games to a winner, about 3½ minutes)
 · `npm run check:bots` (the bot tournament, under a minute; docs/BOTS.md, section 10)
 · `npm run check:size` (what a phone downloads, against its budget; `--time` measures a slow phone)
+· `npm run check:app` (installs, plays with the server off, changes to a new version: `client/src/app/`, about a minute)
+· `npm run check:notify` (real notifications through Google's push service, needs the internet, about a minute and a half)
 · `npm run check:browser` (a real game on the real page) · `npm run check:pr` (all of it, see below)
 
 Node 24. There is no linter; `npm run typecheck` is the static check.
@@ -54,29 +56,35 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
   as well as in the game checker.
 - A change to the shape of `GameState` needs a higher `SAVE_VERSION`
   (`client/src/game/useLocalGame.ts`).
-- How a game looks is its theme (`settings.themeId`). Model city is the only one
-  now: General was removed on 22 December 2026, and new themes come later (the
-  host will pick one; the pickers show even with one theme, offering only Model city). The components
-  and `styles.css` draw the plain page; Model city's pictures and colours are
-  `client/src/themes/city/` (docs/THEMES.md, section 7). The pages before an online game look the same for
-  everyone (`screens/lobby.css`, always the Model city look). No rule may read the theme.
+- How a game looks is its theme (`settings.themeId`). The host picks **Model city** (the
+  default) or **Last Encore**, a rock tour with names and card texts of its own; one still being made goes in `UNFINISHED`
+  (`shared/src/themes.ts`), and the pickers don't offer it. `styles.css` draws the
+  plain page and `client/src/themes/game.css` every theme's game, with no colour of their own: a theme is values for their
+  variables and a `Look` for the pictures; they are in `client/src/themes/<id>/` (docs/THEMES.md, section 7). The pages before an online game look the same for
+  everyone (`screens/lobby.css`, always the Model city look; the home page has a look of its own, `screens/home.css`). No rule may read the theme.
+  A theme's words (tile names, card texts, house, hotel, jail) are in `shared/src/themes/`, looked up with `tileName`,
+  `cardText` and `wordsOf` (`shared/src/words.ts`): never write one into a message, as tiles in `BOARD` and cards in `CARDS` have no name.
+- `lobby.css` and the game's style sheets load together, so a class styled in both changes both pages;
+  `npm run check:rules` refuses it (give the lobby's its own name).
 - **On a phone** (upright, or under 540 px high) the game screen has its own layout,
   always in Model city: one screen that never scrolls, sheets instead of side panels,
   tap the dice to roll (`game/usePhoneLayout.ts`, `themes/city/phone.css`). The setup
   page for a game on one screen has its own phone layout too (`.setup-phone`). A change
   to either must work there: `npm run check:browser -- --phone`.
   **A tablet** gets the computer layout, upright with the board on top, made for a finger where `pointer: coarse`
-  (`themes/city/tablet.css`; tips open on a tap, `panels/TapTips.tsx`): `npm run check:browser -- --tablet`.
+  (`themes/tablet.css`; tips open on a tap, `panels/TapTips.tsx`): `npm run check:browser -- --tablet`.
   Making every page work on phones and tablets, then an installable app, is
   Phase 13, the main target now: [docs/MOBILE.md](docs/MOBILE.md).
 - **The Android app** is this same page packed with Capacitor (`client/android/`,
   `client/src/nativeApp/`, `npm run build:app`): the same pages, and games with bots play with no server.
   A page needing the server must still work without it there: [docs/ANDROID.md](docs/ANDROID.md).
   Merging never releases the app: the workflow **Android release** does, run by hand.
+- **The iPhone app** is the same again (`client/ios/`, `npm run build:ios`): [docs/IOS.md](docs/IOS.md). It can only be built on a Mac, so the
+  workflow **iPhone test build** plays it on a simulator (`client/ios/App/AppUITests/`) and builds it for a phone.
 - The privacy policy and terms (`client/src/screens/LegalText.tsx`) say what the game
   keeps and sends. A change to that changes them too (SPEC.md Part 2, C5).
 - **The admin page** (`/admin`, Phase 14, [docs/ADMIN.md](docs/ADMIN.md)): `client/src/admin/`, loaded only there, and
-  `server/src/admin.ts`, behind the secret `ADMIN_KEY`. It only looks: it never changes a room or a game.
+  `server/src/admin.ts`, behind the secret `ADMIN_KEY`. It only looks: it never changes a room or a game (only the owner's links for posts, `server/src/stats/links.ts`).
 - `shared/` has no build step: the other packages import its TypeScript source,
   and relative imports end in `.js`.
 
@@ -97,7 +105,8 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
    supplies random values; browsers apply them with `applyMove`, which seeds
    the dice and cards from the move's random value, so the state has no
    secrets. The server follows each game (it applies every move to its own
-   copy, with the same engine) to run the turn clock (`server/src/clock.ts`) and to
+   copy, with the same engine) to run the turn clock (`server/src/clock.ts`), to call
+   back players whose page is hidden (`server/src/notices.ts`), and to
    refuse a move the engine refuses: that one is answered to its sender, and not kept,
    sent or saved (`addMove` in `rooms.ts`). It never changes a move. When time runs out it sends its own move
    as `SERVER_ID` (`removePlayer`, `closeAuction`), which no player can send.
@@ -129,8 +138,8 @@ Node 24. There is no linter; `npm run typecheck` is the static check.
 
 One command runs everything a pull request must pass and prints a table of
 what passed: project rules, typecheck, tests, build, the game check, 100 full
-games to a winner, the bot tournament, and the browser check on a computer, a tablet and a phone, with and without bots, and the online check (about 11 minutes; `--quick` is about
-1 and is for working, not for merging). CI runs the same checks as separate
+games to a winner, the bot tournament, the download size, the app and notification checks, the browser check on a computer, a tablet and a phone, with and without bots, and of the admin page, and the worker and online checks (about 20 minutes; `--quick` is
+shorter and is for working, not for merging; `--only phone` runs the checks with that in their name). CI runs the same checks as separate
 jobs ("Typecheck, test and build", "Project rules", "Full games to a winner",
 "Browser check", "Online check"); all of them must pass before a PR is merged (GitHub enforces
 this only while `main` is protected, see "Git and pull requests").
@@ -144,8 +153,8 @@ the server restarts, and the page must come back to the game.
 to it over real WebSockets: addresses, game versions, another site refused, voice, and a
 restart with the rooms saved and without.
 The server's tests run in memory (`server/src/testing/lines.ts`), so run this after changing
-`worker.ts`, `hub.ts`, `saving.ts`, `wire.ts`, `connection.ts` or `wrangler.jsonc`. Only `worker.ts` may
-know Cloudflare. A method of `RoomStore` that changes a room ends with `save`; the first test in
+`worker.ts`, `hub.ts` or `saving.ts` in `server/src/`, `shared/src/wire.ts`, `client/src/connection.ts` or
+`wrangler.jsonc`. Only `worker.ts` may know Cloudflare. A method of `RoomStore` that changes a room ends with `save`; the first test in
 `saving.test.ts` lists them all, so add a new one there.
 
 `npm run check:browser` builds the page, starts the real server (`wrangler dev`), opens headless
@@ -155,11 +164,11 @@ It fails on any console error or script error, a game that stops moving, a
 saved game that breaks the engine's state rules (the same `checkState` as the
 game checker), money on a player's card that differs from the engine's, and a
 reload that doesn't bring back the same game. `--theme city` plays in the Model
-city theme; `--tablet` plays on a tablet, upright then sideways, opens a game's windows and plays two tablets online at 13 sizes, in the live chat too (`scripts/check-tablet.ts`); `--phone` plays on a phone and also fails if the page scrolls or a
-part of the screen is cut off, then plays online on two phones (one makes a room, the other
+city theme; `--tablet` plays on a tablet, upright then sideways, opens a game's windows and plays two tablets online at 16 sizes, in the live chat too, with a trade at each (`scripts/check-tablet.ts`); `--phone` plays on a phone, at four sizes one after the other, and also fails if the page scrolls or a
+part of the screen is cut off at any of them, then plays online on two phones (one makes a room, the other
 joins by the invite link; taps of 44 px, the keyboard, the share sheet: `scripts/check-phone-online.ts`); looks at the pages outside a game (messages, a crash and the policy too; not "a new version is out") and goes from the home page to the results (`scripts/check-phone-pages.ts`); opens every window from a game made for it and uses it (44 px taps, a trade, owing money, Back: `scripts/check-phone-windows.ts`); leaves one of the phones away for 20 s three ways (hidden, connection dead, frozen) and checks it comes back caught up and told (`scripts/check-phone-online.ts`); pinches, drags, double-taps and long-presses the board with real touch events (`scripts/check-phone-gestures.ts`); `--bots` plays one person against bots and also fails if a
 bot's turn shows buttons, a bot has no robot mark, or the bots don't carry on after a reload
-(combine it with `--phone`). It uses `CHROME_PATH`, any Chrome
+(combine it with `--phone`); `--admin` instead plays an online game and opens every page of the admin page beside it (`scripts/check-admin.ts`: a new page of its menu is looked at by itself). It uses `CHROME_PATH`, any Chrome
 on the path, or the cached Playwright one. When the browser check shows
 something, `--keep` leaves its screenshots in a scratch folder.
 
@@ -212,13 +221,15 @@ runs the same checks, so `--no-verify` doesn't get a change merged.
   "Generated with Claude Code" line in PR descriptions. CI rejects both.
 - **Changes to `main` go in only through a PR whose CI checks pass**
   (`.github/workflows/ci.yml`). No direct push and no force-push to `main`.
-  Since the move to Komn-Labs (22 December 2026) GitHub no longer enforces this:
-  the organisation is on the Free plan, which has no branch protection for
-  private repositories. Keep to it by hand until the plan is upgraded; then turn
-  the protection back on (the four CI jobs as required checks). Only merge
+  GitHub enforces it: `main` is protected, with the five CI jobs named above as
+  required checks, so keep their names. (On the Free plan this works only while the
+  repository is public.) CI doesn't test the same files twice: see the top of `ci.yml`. Only merge
   commits are allowed (squash and rebase are off), and merged branches are
   deleted automatically. Fill in the PR template.
-- The repository is private: `Komn-Labs/monopoly-game` (moved from
+- **Merging to `main` puts the page and server live** at https://spinit.komnlabs.com (Cloudflare Workers Builds, README.md
+  "Deploying"), and the restart stops running games for some seconds. Any change to the rules or messages in
+  `shared/src` also gives a new game version (`scripts/gameVersion.ts`), so open pages are asked to reload.
+- The repository is public: `Komn-Labs/monopoly-game` (moved from
   `RanaweeraYHGR/monopoly-game` on 22 December 2026; old links redirect).
   The git author is set for this repository only (GitHub noreply email).
 

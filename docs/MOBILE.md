@@ -17,7 +17,7 @@ computer page squeezed onto a small screen.
 
 | Question | Decision |
 | --- | --- |
-| How far does it go? | **First, every page works in a phone browser** (Part A). **Then the game installs to the home screen** like an app: its own icon, full screen, no browser bar (Part B). No Play Store or App Store. *Changed 25 December 2026: an Android app too, with the game packed inside ([ANDROID.md](ANDROID.md)).* |
+| How far does it go? | **First, every page works in a phone browser** (Part A). **Then the game installs to the home screen** like an app: its own icon, full screen, no browser bar (Part B). No Play Store or App Store. *Changed 25 December 2026: an Android app too, with the game packed inside ([ANDROID.md](ANDROID.md)); and on 26 December an iPhone app ([IOS.md](IOS.md)).* |
 | Which devices? | **Phones upright, phones sideways, and tablets.** |
 | Which look on a phone? | **Model city only**, as 8.4 built it. General needn't work on a phone. |
 | Which look on a tablet? | **The computer layout made touch-ready**: board with the panels beside it, large buttons, nothing that needs a mouse. An upright tablet gets a taller version. Both themes work on a tablet. |
@@ -75,13 +75,18 @@ Every step follows these. A pull request that breaks one says why.
 4. **Sheets, not windows:** extra information slides up from the bottom and
    closes with a swipe down, a tap outside or its X. **The phone's Back
    button** (Android, and the back swipe) closes the top sheet or window
-   instead of leaving the game.
+   instead of leaving the game. A window that waits for an answer (buy, tax,
+   an auction) has no close of its own, so Back does there what it does with
+   no window open.
 5. **An answer to every tap within 0.1 s:** a pressed look at once, then the
    result. A short buzz on Android for important taps (roll, buy, bid),
    never for every tap.
 6. **The keyboard never hides what is being typed** (the name, a room code,
-   the chat): the page moves up (`interactive-widget=resizes-content` is set
-   in `client/index.html`).
+   the chat, the cash in a trade). On Android the keyboard makes the page
+   shorter (`interactive-widget=resizes-content` in `client/index.html`), and
+   what isn't needed for typing goes away until it is long again. An iPhone
+   doesn't know that setting: its keyboard lies over the page, and Safari
+   scrolls the box into sight by itself. The checks can only show Android's way.
 7. **Turning the phone never loses anything:** an open sheet, a half-built
    trade or a typed message stay when the phone is turned.
 8. **The notch and the home bar:** nothing important under them
@@ -151,8 +156,21 @@ draws its board again (`justify-items: stretch` in `themes/city/phone.css`: befo
 `scripts/check-phone-windows.ts` opens each window from a game made for it
 (`scripts/phoneScenarios.ts`) and uses them.
 Back closes windows on a computer too (the browser's Back button): the same loss of place, the same
-fix. It keeps one entry in the history per open window; a reload drops the page's old marks, and the
-address changes `goTo` makes (route.ts) keep what the entry holds and are not taken for a Back.
+fix. Escape, which our Android app sends for Back, closes only the top window too: both are one list in
+`game/useBackToClose.ts`, and no window listens for keys itself. It keeps one entry in the history per
+open window; after a reload with a window open that window is gone and its entry isn't, so one Back does
+nothing you can see. The address changes `goTo` makes (route.ts) keep what the entry holds and are not taken for a Back.
+
+**Found in review (27 December 2026), 13.1 to 13.5:** a sheet took the focus back at every change of the
+game, so the keyboard closed while typing in the chat; it takes it once, and gives it back to its opener.
+Pressing something on a sheet opens it in front, with the sheet closed, also over a Buy window. A message
+or a trade half written stays when another window comes over it, and an offer that comes in takes the keyboard from nobody. With the keyboard up the trade, setup and
+invite pages keep the box being typed in. A room for five or six has its seats in rows of three. The
+invite page says which room at every size, and the loading page fits what the browser's own bars leave of a small phone. A
+turn that is over but for passing it waits while the player looks around (zoomed in, or in a sheet), and
+now there is an End turn to press; the vote to kick who doesn't play shows on a phone too, where before
+only the computer page had it. Turned while zoomed, the board keeps its limits. A
+connection lost at the moment of joining gives the same seat at the next try (`ticket` in `room:join`).
 
 **Done (26 December 2026):** 13.4, coming back. See ROADMAP.md 13.4 for what it does; the browser check
 (`scripts/check-phone-online.ts`) leaves a phone away three ways.
@@ -208,9 +226,14 @@ rule, not only the shape); an upright tablet gets a taller version (the board
 on top, the panels under it, or what fits best in the screenshots); with a
 touch screen (`pointer: coarse`) buttons are large, tooltips open on a tap,
 and the dice can be tapped as on a phone. Both themes work. Files:
-`game/usePhoneLayout.ts`, `themes/city/tablet.css`, `panels/TapTips.tsx`. Check:
+`game/usePhoneLayout.ts`, `themes/tablet.css`, `panels/TapTips.tsx`. Check:
 `check:browser --tablet` in both orientations. *Built 26 December 2026;
 not tried on a real tablet yet.*
+Found in review (27 December 2026): online, on a page up to 1260 px wide with the panels beside the board
+(`CHAT_FOLDED`: an iPad sideways, a small laptop), the chat took the width the board needed. There it is a
+button in the menu now, which opens it as a sheet. In a trade the cash box and its steps stay whole and
+44 px high for a finger; on a short upright page (two thirds of an iPad, the keyboard up) the board is too small
+for that window, so it is as wide as the page there. The tablet check plays online at every size, and trades there.
 
 **13.7 Lighter on data and battery.** (#177) **Measure first**, on a mid-range
 Android phone (or Chrome's phone emulation with slow 4G and a slower
@@ -241,7 +264,11 @@ purpose. **It replaces 8.6 Speed** (#62, closed): check the computer too.
 | Frames a second while the dice roll and a piece moves | 47 | 47 |
 
 What a home page visit leaves out of its 391 KB comes behind it, without holding it up. The budgets are in
-`scripts/check-size.ts`, a little over these numbers.
+`scripts/check-size.ts`, a little over these numbers. It measures an upright phone only: a tablet and a
+computer get larger pictures.
+
+Since 11.11 (28 December 2026) the home page is a new one: 428 KB must come first, 138 KB of it its pictures. They are AVIF, half
+the size of the same in WebP; every browser the page is built for shows them.
 
 - **Not split:** all the game's own screens, with the results page and the confetti, are 26 KB of the 189 KB of code. Fetched
   apart, they would be missing for a player whose internet goes before they have come, in the one game that works
@@ -265,6 +292,17 @@ The app's name comes from one place: `GAME_NAME` in
 (service worker, install, update). Check: Chrome's installability check passes
 in the browser check; with the network off, a game on one phone loads and plays.
 
+*Built 26 December 2026.* How it works: docs/ARCHITECTURE.md, "The game kept on the phone". `npm run check:app` checks it.
+
+- **What is kept.** For everyone the page, and the pictures it has fetched itself: 67 KB more than without. All the pieces of a
+  game (another 1.7 MB) only for who opens "Play on one screen", has the game on their home screen, or is known to be on
+  Wi-Fi; never with the data saver.
+- **Back.** Every page has its own way to the home page. A game on one screen had none that kept the game: its menu has
+  "Home page" now. Online the way out is the game's own, as before.
+- **The icon** is the die of the browser's tab, as in the Android app (`client/public/icons/`): the owner may give another.
+- **Still to do by hand:** install it on a real Android phone and a real iPhone. The iPhone's part was only seen in Chrome that
+  says it is an iPhone.
+
 **13.9 Notifications.** (#179) With the player's permission, a notification when
 **it is your turn**, **someone offers you a trade**, **the host starts the
 game**, and **your turn clock is nearly out** (20 s left), sent only while
@@ -281,12 +319,29 @@ a new `client/src/app/notifications.ts`. Check: server tests with a stand-in
 sender (sent at the four moments, never while the page is visible, never
 after the seat goes); a real Android phone and an installed iPhone get them.
 
+*Built 27 December 2026.* How it works: docs/ARCHITECTURE.md, "Notifications". `npm run check:notify` checks it with real ones.
+
+- **Where:** a bell in the waiting room's top bar opens a sheet that says what it is for, with one button; the game's menu has
+  "Notifications on" or "off"; "While you were away" offers it to who has just missed something.
+- **In the waiting room** the seat of who turned them on (not the host's) is kept 3 minutes after the connection is lost, not 30 s: a phone soon
+  cuts off a page behind another app, and they wait there to hear that the game starts. In the game the leave rules are as they were.
+- **Tapped** with the room's page closed, it opens the room's page with "Go back to your game": no page takes a seat by itself.
+- **Still to do by hand:** a real Android phone, an iPhone with the game on its home screen, and the two keys on the live server
+  (README.md). Until the keys are there the page shows no bell.
+
 **13.10 Checks and playtest** (#180) (S). `check:pr` and CI play on a small phone,
 a phone sideways and a tablet, and the phone online join, besides today's
 phone check. Then a **playtest on real phones**: four people, Android and
 iPhone, a whole online game, with app switching, an installed app and
 notifications. Every problem found is fixed or gets its own issue. **Done when
 the owner plays a whole game on a phone and signs it off.**
+
+*The checks are built (27 December 2026); the playtest is still to do.* Its sheet, to fill in: [docs/PLAYTEST.md](PLAYTEST.md).
+
+- **The sizes:** `check:pr` and CI already played on a phone, on tablets and online on two phones, since 13.1 to 13.6. New: the
+  game itself goes on at four sizes, one after the other: phone, small phone, sideways and big phone (430 × 932). The check
+  stays at each until the game has moved there, and fails if it stops, scrolls or is cut off at any of them. Online, both phones
+  turn sideways halfway.
 
 ## 6. How Ravimal works
 
@@ -307,7 +362,7 @@ the owner plays a whole game on a phone and signs it off.**
 - **Who changes which files:** Phase 13 owns `themes/city/phone.css`,
   `PhoneParts.tsx`, `phoneFeatures.ts`, `usePhoneLayout.ts` and everything new
   it adds. In files Phase 11 is also changing (`screens/`, `lobby.css`,
-  `city.css`), keep phone rules in `@media` blocks or the phone files, and
+  `game.css`), keep phone rules in `@media` blocks or the phone files, and
   say in the pull request which shared files it touches.
 - Bots (Phase 12) will add a robot mark to player cards and the waiting
   room; the phone layout must keep room for it.

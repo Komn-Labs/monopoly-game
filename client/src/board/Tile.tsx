@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from "react";
-import { HOTEL, type Player, type PropertyState, type Tile as TileData } from "@game/shared";
+import { HOTEL, type Player, type PropertyState, type ThemeWords, type Tile as TileData } from "@game/shared";
 import type { TileEffectKind } from "../game/effects.js";
 import type { VanPicture } from "../game/policeVan.js";
 import { tilePlacement } from "./layout.js";
@@ -11,6 +11,8 @@ import { propertyStatus, tileCaption } from "./theme.js";
 
 interface TileProps {
   tile: TileData;
+  /** What the game's theme calls things. */
+  words: ThemeWords;
   /** Players standing on this tile (their pieces are drawn over the board, Pieces.tsx): only for its label. */
   players: Player[];
   /** The player who owns this tile, if anyone. */
@@ -27,15 +29,16 @@ interface TileProps {
   effect?: { id: number; how: TileEffectKind };
 }
 
-export function Tile({ tile, players, owner, property, onClick, van, newSet = false, effect }: TileProps) {
+export function Tile({ tile, words, players, owner, property, onClick, van, newSet = false, effect }: TileProps) {
   const setColors = useSetColors();
   const { row, col, side } = tilePlacement(tile.index);
   const mortgaged = property?.mortgaged ?? false;
-  const caption = mortgaged ? "Mortgaged" : tileCaption(tile);
+  const caption = mortgaged ? "Mortgaged" : tileCaption(tile, words);
+  const name = words.tiles[tile.index]!;
   const buildings = property?.buildings ?? 0;
   const built = effect?.how === "built" ? effect : undefined;
-  const status = owner ? propertyStatus(property) : null;
-  const label = jailLabel(tile, players) ?? (owner ? `${tile.name}, owned by ${owner.name}${status ? `, ${status}` : ""}` : tile.name);
+  const status = owner ? propertyStatus(property, words) : null;
+  const label = jailLabel(tile, words, players) ?? (owner ? `${name}, owned by ${owner.name}${status ? `, ${status}` : ""}` : name);
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Enter" || event.key === " ") {
@@ -62,7 +65,7 @@ export function Tile({ tile, players, owner, property, onClick, van, newSet = fa
         <div className="jail">
           <div className="jail__cell">
             <span className="jail__bars" aria-hidden />
-            <span className="jail__name">Jail</span>
+            <span className="jail__name">{name}</span>
           </div>
           <span className="jail__visiting">Just visiting</span>
         </div>
@@ -84,7 +87,7 @@ export function Tile({ tile, players, owner, property, onClick, van, newSet = fa
           <div className="tile__body">
             {/* Every tile has an icon, the places too. */}
             <TileGlyph tile={tile} className="tile__icon" />
-            <span className="tile__name">{tile.name}</span>
+            <span className="tile__name">{name}</span>
             {caption && <span className={`tile__caption ${mortgaged ? "tile__caption--mortgaged" : ""}`}>{caption}</span>}
           </div>
         </>
@@ -97,9 +100,9 @@ export function Tile({ tile, players, owner, property, onClick, van, newSet = fa
 }
 
 /** "Jail: Red in jail, Blue just visiting", or null for other tiles and an empty jail. */
-function jailLabel(tile: TileData, players: Player[]): string | null {
+function jailLabel(tile: TileData, words: ThemeWords, players: Player[]): string | null {
   if (tile.type !== "jail" || players.length === 0) return null;
-  const inside = players.filter((p) => p.inJail).map((p) => `${p.name} in jail`);
+  const inside = players.filter((p) => p.inJail).map((p) => `${p.name} in ${words.jail.place}`);
   const visiting = players.filter((p) => !p.inJail).map((p) => `${p.name} just visiting`);
-  return `${tile.name}: ${[...inside, ...visiting].join(", ")}`;
+  return `${words.tiles[tile.index]}: ${[...inside, ...visiting].join(", ")}`;
 }

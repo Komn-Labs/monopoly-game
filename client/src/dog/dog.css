@@ -1,5 +1,5 @@
 /* The pieces with legs on the board: the dog and the cat (Walker.tsx), Vaultor (../vaultor/FourWayWalker.tsx).
-   What every piece has is in themes/city/city.css. */
+   What every piece has is in themes/game.css. */
 
 /* The sheet has a row of frames for each motion (motions.ts), 8 wide unless it says (--columns). Still, it shows the row's last frame. */
 .piece__frames.walker {

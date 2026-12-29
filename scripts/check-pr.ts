@@ -13,17 +13,17 @@
  *   7. bot games              the bot tournament (check:bots): bots play whole
  *                             games and keep their promises
  *   8. download size          what a phone downloads, against its budget
- *   9. browser check          a real game on the real page in headless Chrome,
- *                             and one on a phone (its own layout, tap to roll,
- *                             one screen)
+ *   9. app and notifications  installs, plays with no internet; real notices
+ *  10. browser check          a real game on the real page in headless Chrome:
+ *                             on a computer, on a phone at four sizes, on a
+ *                             tablet both ways, and with bots; phones and
+ *                             tablets also join and play online
+ *  11. worker, online         the server in Cloudflare's runtime; several
+ *                             browsers in one room show the same game
  *
  * CI runs the same checks on every pull request; run this before opening one.
- * It takes about 5 minutes. `--quick` plays fewer full games and a shorter
- * browser game (about 1 minute): fine while working, not before merging.
- *
- * When online play exists (Phase 6), add its check here and in the workflow
- * (.github/workflows/ci.yml): several browsers in one room must show the same
- * game after every move (SPEC.md Part 2, H).
+ * It takes about 20 minutes. `--quick` plays fewer full games and a shorter
+ * browser game: fine while working, not before merging.
  */
 import { spawn } from "node:child_process";
 import { parseArgs } from "node:util";
@@ -50,11 +50,14 @@ const checks: Check[] = [
   { name: "Full games to a winner", command: ["npm", "run", "-s", "check:games", "--", "--full", quick ? "20" : "100"] },
   { name: "Bot games (check:bots)", command: ["npm", "run", "-s", "check:bots", ...(quick ? ["--", "--games", "60", "--versus", "20"] : [])] },
   { name: "Download size (what a phone fetches)", command: ["npm", "run", "-s", "check:size"] },
+  { name: "App check (installable, no internet, new versions)", command: ["npm", "run", "-s", "check:app"] },
+  { name: "Notifications check (real ones, through Google)", command: ["npm", "run", "-s", "check:notify"] },
   { name: "Browser check (a real game on the page)", command: ["npm", "run", "-s", "check:browser", "--", "--seconds", quick ? "30" : "90"] },
   { name: "Browser check on a phone", command: ["npm", "run", "-s", "check:browser", "--", "--phone", "--seconds", quick ? "20" : "60"] },
   { name: "Browser check on a tablet", command: ["npm", "run", "-s", "check:browser", "--", "--tablet", "--seconds", quick ? "20" : "50"] },
   { name: "Browser check with bots", command: ["npm", "run", "-s", "check:browser", "--", "--bots", "--seconds", quick ? "30" : "75"] },
   { name: "Browser check with bots on a phone", command: ["npm", "run", "-s", "check:browser", "--", "--bots", "--phone", "--seconds", quick ? "30" : "60"] },
+  { name: "Browser check of the admin page", command: ["npm", "run", "-s", "check:browser", "--", "--admin", "--seconds", "20"] },
   { name: "Worker check (the built server in Cloudflare's runtime)", command: ["npm", "run", "-s", "check:worker"] },
   { name: "Online check (two browsers, bots, the host leaves)", command: ["npm", "run", "-s", "check:online", "--", "--seconds", quick ? "15" : "40"] },
 ];

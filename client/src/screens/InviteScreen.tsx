@@ -10,7 +10,7 @@ import { MAX_NAME_LENGTH } from "@game/shared";
 import type { OnlineLobby } from "../game/useOnlineGame.js";
 import { useNickname } from "../game/useNickname.js";
 import { HOME, goTo } from "../route.js";
-import { ConnectivityNote, ServerNote } from "./ErrorScreens.js";
+import { ConnectivityNote, FormError, ServerNote } from "./ErrorScreens.js";
 import { NightStreet } from "./NightStreet.js";
 import { LegalLinks } from "./LegalPage.js";
 import { ResumeOffer } from "./ResumeOffer.js";
@@ -66,11 +66,7 @@ export function InviteScreen({ lobby, code }: { lobby: OnlineLobby; code: string
             </>
           )}
           <ServerNote server={lobby.server} />
-          {lobby.error && (
-            <p className="error" role="alert">
-              {lobby.error}
-            </p>
-          )}
+          <FormError error={lobby.error} />
           <LegalLinks />
         </form>
       </div>

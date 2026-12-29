@@ -19,6 +19,7 @@
  * handlers call it.
  */
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import type { Used } from "./adminApi.js";
 import type { Found, RoomTimes, SavedRooms } from "./saving.js";
 import type { Signer } from "./signing.js";
 import { cleanChat, cleanName } from "./text.js";
@@ -48,6 +49,7 @@ import {
   plainAction,
   startOnlineGame,
   type GameAction,
+  type GameEvent,
   type GameSettings,
   type GameSoFar,
   type GameStart,
@@ -145,17 +147,41 @@ interface Game extends GameSoFar {
   state: GameState;
   /** How often the turn has gone round the table, from 1: only to show it (admin.ts). */
   round: number;
+  /** When its last move came, or it began (ms): only to show it; null: before this server started. */
+  movedAt: number | null;
+  /** What happened last, oldest first: only to show it. In memory only: a restart makes it again from the moves, without the times. */
+  happened: readonly Happened[];
 }
 
-/** The game goes on from here. A turn that passes to a player who sits earlier, or to the same one, begins a round. */
-function goOn(game: Game, state: GameState): void {
-  if (state.turn.number > game.state.turn.number && state.currentPlayerIndex <= game.state.currentPlayerIndex) game.round++;
+/** An event of a game, the round it was in and when (null: before this server started). */
+export interface Happened {
+  event: GameEvent;
+  round: number;
+  at: number | null;
+}
+
+/** The last events kept beside each game. */
+export const KEPT_EVENTS = 60;
+
+/** Whether a round began between the two: the turn passed to a player who sits earlier, or to the same one. */
+export const roundBegins = (before: GameState, after: GameState): boolean =>
+  after.turn.number > before.turn.number && after.currentPlayerIndex <= before.currentPlayerIndex;
+
+/** The game goes on from here. `at`: when the move came; null: before this server started. */
+function goOn(game: Game, state: GameState, events: readonly GameEvent[], at: number | null): void {
+  const { round } = game;
+  if (roundBegins(game.state, state)) game.round++;
   game.state = state;
+  game.movedAt = at;
+  // The turn passes at the end of a move: what came before that was still in the old round.
+  const turnPassed = events.findIndex(({ type }) => type === "turnStarted");
+  const happened = events.map((event, i) => ({ event, round: turnPassed >= 0 && i >= turnPassed ? game.round : round, at }));
+  game.happened = [...game.happened, ...happened].slice(-KEPT_EVENTS);
 }
 
 /** A game followed from its start through `moves`. */
 function follow(start: GameStart, moves: readonly Move[]): Game {
-  const game: Game = { start, moves: [], state: startOnlineGame(start), round: 1 };
+  const game: Game = { start, moves: [], state: startOnlineGame(start), round: 1, movedAt: null, happened: [] };
   for (const move of moves) followMove(game, move);
   return game;
 }
@@ -168,7 +194,7 @@ function follow(start: GameStart, moves: readonly Move[]): Game {
 function followMove(game: Game, move: Move): void {
   const result = applyMove(game.state, move);
   game.moves.push(move);
-  if (result.ok) goOn(game, result.state);
+  if (result.ok) goOn(game, result.state, result.events, null);
 }
 
 /** 24 random bytes: guessing a token is hopeless. */
@@ -195,6 +221,8 @@ export class RoomStore {
   private readonly games = new Map<string, Game>();
   /** Each room's seat tokens, by seat id. Never sent to anyone but the seat's own player. */
   private readonly tokens = new Map<string, Map<PlayerId, string>>();
+  /** Each room's tickets, with the seat each was used for (`join`). In memory only: they matter for the seconds after a lost answer. */
+  private readonly tickets = new Map<string, Map<string, PlayerId>>();
   /** Each room's latest chat messages, and how many it has had. */
   private readonly chats = new Map<string, { messages: ChatMessage[]; count: number }>();
   /** Since when nobody has been connected to each room without anyone. */
@@ -204,6 +232,7 @@ export class RoomStore {
   /** The rooms opened from storage since the start: what was saved of them may be old. */
   private readonly reopened = new Set<string>();
   private readonly saved: SavedRooms | undefined;
+  private unsaved: () => void = () => {};
   /** Rooms with messages that storage doesn't have yet. */
   private readonly unsavedChats = new Set<string>();
   private readonly makeCode: (length: number) => string;
@@ -233,21 +262,39 @@ export class RoomStore {
    * After a restart: opens the saved rooms again, with everyone away until
    * they come back. A room nobody had been connected to for `emptyForMs` is
    * deleted, and so is one that can't be opened: it must not stop the others.
+   * `expired` hears of each deleted room with a game, while it is still there.
    */
-  loadSaved(emptyForMs: number): Room[] {
+  loadSaved(emptyForMs: number, expired: (code: string) => void = () => {}): Room[] {
     const opened: Room[] = [];
     for (const found of this.saved?.load() ?? []) {
       const { code } = found;
       try {
         const { emptySince } = found.saved;
-        if (typeof emptySince === "number" && Date.now() - emptySince >= emptyForMs) this.close(code);
-        else opened.push(this.openSaved(found));
+        if (typeof emptySince === "number" && Date.now() - emptySince >= emptyForMs) {
+          if (found.saved.start) {
+            this.openSaved(found);
+            expired(code);
+          }
+          this.close(code);
+        } else opened.push(this.openSaved(found));
       } catch (error) {
         console.error(`The saved room ${code} can't be opened, so it is deleted:`, error);
+        this.unsaved();
         this.close(code);
       }
     }
     return opened;
+  }
+
+  /** Rows written today to save the rooms; null: they aren't saved. */
+  get savedToday(): Used | null {
+    return this.saved?.used ?? null;
+  }
+
+  /** `tell` hears, once for each room, that a restart would lose something of it, or lost it. */
+  whenUnsaved(tell: () => void): void {
+    this.unsaved = tell;
+    if (this.saved) this.saved.unsaved = tell;
   }
 
   private openSaved({ code, saved, chat, moves }: Found): Room {
@@ -337,8 +384,9 @@ export class RoomStore {
   /**
    * Takes the next seat in the room with this code. A room full of people and
    * bots still takes a person: the most recently added bot gives up its seat.
+   * `ticket`: the browser's own, for `seatWithTicket`.
    */
-  join(code: string, name: string): Seated {
+  join(code: string, name: string, ticket?: string): Seated {
     const room = this.find(code);
     if (room.started) throw new RoomError("game-started", `The game in room ${room.code} has already started`);
     const newestBot = room.seats.map((seat) => seat.bot === true).lastIndexOf(true);
@@ -352,8 +400,19 @@ export class RoomStore {
     room.seats.push(seat);
     this.updateRunner(room);
     const token = this.giveToken(room, seat.id);
+    if (ticket !== undefined) {
+      const tickets = this.tickets.get(room.code) ?? new Map<string, PlayerId>();
+      this.tickets.set(room.code, tickets.set(ticket, seat.id));
+    }
     this.save(room.code);
     return { room, seat, token };
+  }
+
+  /** The token of the seat already taken with this ticket, for `rejoin`; undefined if there is none. */
+  seatWithTicket(code: string, ticket: string): string | undefined {
+    const key = normalizeRoomCode(code);
+    const seatId = this.tickets.get(key)?.get(ticket);
+    return seatId === undefined ? undefined : this.tokens.get(key)?.get(seatId);
   }
 
   /**
@@ -553,6 +612,7 @@ export class RoomStore {
     this.rooms.delete(key);
     this.games.delete(key);
     this.tokens.delete(key);
+    this.tickets.delete(key);
     this.chats.delete(key);
     this.unsavedChats.delete(key);
     this.emptySince.delete(key);
@@ -674,6 +734,7 @@ export class RoomStore {
         bots: room.seats.filter((seat) => seat.bot).length,
         maxPlayers: room.maxPlayers,
         started: room.started,
+        themeId: room.settings.themeId,
       }));
     return [...listing.filter((room) => !room.started), ...listing.filter((room) => room.started)];
   }
@@ -694,6 +755,7 @@ export class RoomStore {
     room.seats.splice(index, 1);
     room.away = room.away.filter((id) => id !== playerId);
     this.tokens.get(room.code)?.delete(playerId);
+    for (const [ticket, seatId] of this.tickets.get(room.code) ?? []) if (seatId === playerId) this.tickets.get(room.code)!.delete(ticket);
     // The host's role never passes to a bot, and a room with only bots left in it closes.
     const next = room.seats.find((seat) => !seat.bot);
     if (!next) {
@@ -808,7 +870,7 @@ export class RoomStore {
     if (problem) throw new RoomError("bad-settings", problem);
     if (this.signer) start.sig = this.signer.signStart(room.code, start);
     room.started = true;
-    this.games.set(room.code, follow(start, []));
+    this.games.set(room.code, { ...follow(start, []), movedAt: Date.now() });
     this.times.set(room.code, { ...this.timesOf(room.code), beganAt: Date.now() });
     this.save(room.code);
     return start;
@@ -866,6 +928,16 @@ export class RoomStore {
     return game && { state: game.state, round: game.round };
   }
 
+  /** What happened last in the room's game, and when its last move came: only for the people who run the game (admin.ts). */
+  latestOf(code: string): Pick<Game, "movedAt" | "happened"> {
+    return this.games.get(normalizeRoomCode(code)) ?? { movedAt: null, happened: [] };
+  }
+
+  /** Since when nobody has been connected to the room (ms); null while someone is. */
+  emptySinceOf(code: string): number | null {
+    return this.emptySince.get(normalizeRoomCode(code)) ?? null;
+  }
+
   /** When the room was opened and its game began; null where nobody knows. */
   timesOf(code: string): RoomTimes {
     return this.times.get(normalizeRoomCode(code)) ?? { openedAt: null, beganAt: null };
@@ -880,7 +952,7 @@ export class RoomStore {
     if (!result.ok) throw new RoomError("against-rules", result.reason);
     if (this.signer) move.sig = this.signer.signMove(code, game.start.seed, move);
     game.moves.push(move);
-    goOn(game, result.state);
+    goOn(game, result.state, result.events, Date.now());
     // All of it: how the game began may not have been saved yet, and without that its moves are no use.
     this.save(code);
     return move;

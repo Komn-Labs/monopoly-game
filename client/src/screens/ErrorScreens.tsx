@@ -3,11 +3,11 @@
  * Each says what went wrong and offers a way on (home, watch, try again,
  * reload). The words come from `game/problems.ts`.
  */
-import { Component, useCallback, useState, type ErrorInfo, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from "react";
 import type { RemovalReason } from "@game/shared";
 import { BACK_ONLINE, OFFLINE, REMOVED_BECAUSE, SERVER_DOWN, WAKING, describeProblem, type Problem, type ServerWait } from "../game/problems.js";
 import { HOME, LOCAL, followLink } from "../route.js";
-import { retryNow, useServerConnected } from "../socket.js";
+import { crashNotice, retryNow, useServerConnected } from "../socket.js";
 import { useBackOnline } from "../game/useBackOnline.js";
 import { lastLook } from "../loading/lastLook.js";
 import { WaitPanel } from "../loading/WaitPanel.js";
@@ -157,19 +157,22 @@ export function ServerDownScreen({ onRetry }: { onRetry: () => void }) {
  * kept, and the page reconnects by itself. Also when the game is out of step
  * with the server, which a reload puts right.
  */
-export function ConnectionBanner({ outOfStep = false }: { outOfStep?: boolean }) {
+export function ConnectionBanner({ outOfStep = false, watching = false }: { outOfStep?: boolean; watching?: boolean }) {
   const connected = useServerConnected();
-  return <ConnectionBannerView connected={connected} outOfStep={outOfStep} onRetry={() => retryNow()} onReload={() => window.location.reload()} />;
+  return <ConnectionBannerView connected={connected} outOfStep={outOfStep} watching={watching} onRetry={() => retryNow()} onReload={() => window.location.reload()} />;
 }
 
 export function ConnectionBannerView({
   connected,
   outOfStep,
+  watching = false,
   onRetry,
   onReload,
 }: {
   connected: boolean;
   outOfStep: boolean;
+  /** Only looking: there is no seat to keep. */
+  watching?: boolean;
   onRetry: () => void;
   onReload: () => void;
 }) {
@@ -186,7 +189,7 @@ export function ConnectionBannerView({
   if (connected) return null;
   return (
     <div className="banner" role="alert">
-      Connection to the server lost. Your seat is kept; reconnecting…
+      Connection to the server lost. {watching ? "Reconnecting to go on watching…" : "Your seat is kept; reconnecting…"}
       <button type="button" className="secondary-button" onClick={onRetry}>
         Try now
       </button>
@@ -245,9 +248,25 @@ export class CrashGuard extends Component<{ children: ReactNode }, { crashed: bo
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error(error, info.componentStack);
+    crashNotice.tell();
   }
 
   override render(): ReactNode {
     return this.state.crashed ? <CrashScreen /> : this.props.children;
   }
+}
+
+/** What went wrong, at the foot of the home or invite form, where a small phone may not be showing it: the page goes to it. */
+export function FormError({ error }: { error: string | null }) {
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) line.current?.scrollIntoView?.({ block: "nearest" });
+  }, [error]);
+  return (
+    error && (
+      <p ref={line} className="error" role="alert">
+        {error}
+      </p>
+    )
+  );
 }
