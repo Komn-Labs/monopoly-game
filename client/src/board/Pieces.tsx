@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Player } from "@game/shared";
 import type { Travel } from "./travel.js";
 import { Walker } from "../dog/Walker.js";
+import { usePicturesHere } from "../loading/heldPictures.js";
 import { useSheetsHere } from "../loading/sheets.js";
 import { motionPictures } from "../themes/look.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { FourWayWalker } from "../fourWays/FourWayWalker.js";
-import { pieceName, tokenNameFor, type TokenName } from "./PlayerToken.js";
+import { tokenNameFor } from "./PlayerToken.js";
 import { BARS_AREA, grown, placePieces, type Piece } from "./standing.js";
 
 /** A piece that hasn't reached a new tile for this long has stopped (a step takes 160 ms: STEP_MS in usePlayback.ts). */
@@ -51,28 +52,42 @@ function PieceOnBoard({ piece, travel }: { piece: Piece; travel: Travel | null }
   const [walks, setWalks] = useState(ready);
   if (ready && !walks && !travel) setWalks(true);
   if (walks && motions?.kind === "sideways") {
-    return <Walker piece={piece} name={pieceName(token)} sheet={motions.sheet} travel={travel?.kind === "sideways" ? travel : null} />;
+    return <Walker piece={piece} name={look.pieceName(token)} sheet={motions.sheet} travel={travel?.kind === "sideways" ? travel : null} />;
   }
   if (walks && motions?.kind === "fourWays") {
-    return <FourWayWalker piece={piece} name={pieceName(token)} motions={motions} travel={travel?.kind === "fourWays" ? travel : null} />;
+    return <FourWayWalker piece={piece} name={look.pieceName(token)} motions={motions} travel={travel?.kind === "fourWays" ? travel : null} />;
   }
   // As big as it will be with its legs.
   const still = motions?.kind === "fourWays" ? { ...piece, ...grown(piece, motions.scale) } : piece;
-  return <Figure piece={still} token={token} strip={look.figure(token)} />;
+  return <Figure piece={still} name={look.pieceName(token)} strip={look.figure(token)} coin={look.coin(token).whole} />;
+}
+
+/** A player's figure by itself, on its first frame. Their coin until its picture is here. */
+export function StillFigure({ color, className }: { color: string; className: string }) {
+  const look = useLook();
+  const token = tokenNameFor(color);
+  const strip = look.figure(token);
+  const here = usePicturesHere(strip);
+  return (
+    <span
+      className={here ? `piece__frames ${className}` : `piece__coin coin ${className}`}
+      style={{ "--strip": `url("${strip}")`, "--coin": `url("${look.coin(token).whole}")` } as CSSProperties}
+      aria-hidden
+    />
+  );
 }
 
 /** A player's figure big beside their name, in the middle of the board: it plays its strip once as it appears. */
-export function TurnFigure({ color }: { color: string }) {
-  const look = useLook();
-  return <span className="piece__frames turn__figure" style={{ "--strip": `url("${look.figure(tokenNameFor(color))}")` } as CSSProperties} aria-hidden />;
-}
+export const TurnFigure = ({ color }: { color: string }) => <StillFigure color={color} className="turn__figure" />;
 
 /**
  * One piece: its strip of frames, and the shadows that stand it on the board.
  * The strip plays while the piece moves. Once it has stopped, the round it is
  * in plays to its end, so the piece always comes to rest on the first frame.
+ * Without its picture (a phone with no internet) its coin stands there instead.
  */
-function Figure({ piece, token, strip }: { piece: Piece; token: TokenName; strip: string }) {
+function Figure({ piece, name, strip, coin }: { piece: Piece; name: string; strip: string; coin: string }) {
+  const here = usePicturesHere(strip);
   const { player, current, facesLeft, left, top, width, z } = piece;
   const [moving, setMoving] = useState(false);
   const lastTile = useRef(player.position);
@@ -90,16 +105,16 @@ function Figure({ piece, token, strip }: { piece: Piece; token: TokenName; strip
     <span
       className={classes}
       style={
-        { left: share(left), top: share(top), width: share(width), zIndex: z, "--strip": `url("${strip}")`, "--player-color": player.color } as CSSProperties
+        { left: share(left), top: share(top), width: share(width), zIndex: z, "--strip": `url("${strip}")`, "--coin": `url("${coin}")`, "--player-color": player.color } as CSSProperties
       }
     >
       <span className="piece__ground" aria-hidden />
-      <span className="piece__frames piece__cast" aria-hidden />
+      {here && <span className="piece__frames piece__cast" aria-hidden />}
       <span className="piece__body">
         <span
-          className="piece__frames piece__figure"
+          className={here ? "piece__frames piece__figure" : "piece__coin coin"}
           role="img"
-          aria-label={`${player.name}, ${pieceName(token)}`}
+          aria-label={`${player.name}, ${name}`}
           onAnimationIteration={() => {
             if (performance.now() - movedAt.current > STOPPED_MS) setMoving(false);
           }}

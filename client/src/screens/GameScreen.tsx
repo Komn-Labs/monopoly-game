@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
-import { findOffer, getCurrentPlayer, type GameAction, type GameState, type PlayerId, type TurnActionType } from "@game/shared";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { InstallButton } from "../app/InstallButton.js";
+import { NotifySwitch } from "../app/Notify.js";
+import { findOffer, getCurrentPlayer, wordsOf, type GameAction, type GameState, type PlayerId, type TurnActionType } from "@game/shared";
 import { Board } from "../board/Board.js";
 import { AuctionDialog } from "../dialogs/AuctionDialog.js";
 import { BuyDialog, WatchedSale } from "../dialogs/BuyDialog.js";
@@ -11,6 +13,7 @@ import { QuestionDialog } from "../dialogs/QuestionDialog.js";
 import { nextPopup } from "../dialogs/offerInfo.js";
 import { TileDetails } from "../dialogs/TileDetails.js";
 import { TradeDialog } from "../dialogs/TradeDialog.js";
+import type { TradeDraft } from "../dialogs/tradeInfo.js";
 import { canOfferTrade } from "../dialogs/tradeInfo.js";
 import { Dice } from "../game/Dice.js";
 import { ActionBar } from "../game/ActionBar.js";
@@ -35,10 +38,10 @@ import { GameMenu } from "../panels/GameMenu.js";
 import { turnHeading, waitingLine } from "../game/turnText.js";
 import { ConnectionBanner, RemovedNotice } from "./ErrorScreens.js";
 import { removalToShow } from "../game/problems.js";
-import { usePhoneLayout, useTouchScreen } from "../game/usePhoneLayout.js";
+import { useFoldedChat, usePhoneLayout, useTouchScreen } from "../game/usePhoneLayout.js";
 import { TapTips } from "../panels/TapTips.js";
 import { useBoardZoom } from "../game/useBoardZoom.js";
-import { NewsLine, PhoneIcon, PlayerRow, Sheet } from "../panels/PhoneParts.js";
+import { KickWords, NewsLine, PhoneIcon, PlayerRow, Sheet } from "../panels/PhoneParts.js";
 import { AwaySheet } from "../panels/AwaySheet.js";
 import { GameLog } from "../panels/GameLog.js";
 import { buzz, canFillScreen, canVibrate, setVibrationOn, toggleFillScreen, useBuzzWhen, useScreenAwake, vibrationOn } from "../game/phoneFeatures.js";
@@ -60,6 +63,9 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const look = useLook();
   // A phone (upright, or on its side): the players over the board, the rest in sheets (8.4).
   const phone = usePhoneLayout();
+  // Online: the chat opens as a sheet, on a phone and where there is no room for it beside the board (13.6).
+  const folded = useFoldedChat();
+  const chatFolded = phone || folded;
   const touch = useTouchScreen();
   const [sheet, setSheet] = useState<PhoneSheet | null>(null);
   const { state, view, dice, rolling, tumble, busy, error, seed, card, van, effects, news, dismissNews } = game;
@@ -105,6 +111,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const [tradeWith, setTradeWith] = useState<PlayerId | null>(null);
   const canTrade = !busy && myTurn && current !== undefined && canOfferTrade(state, current.id);
   // The window closes by itself once the engine can't take an offer (say, when the turn moves on).
+  const tradeDraft = useRef<TradeDraft | null>(null);
   const tradeOpen = tradeWith !== null && canTrade && current !== undefined;
   const onTileAct = useCallback((action: GameAction) => void act(action), [act]);
   // Online, this screen's own player taken out of the game is told why, once it has played (7.6).
@@ -122,6 +129,9 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const [poppedUpTo, setPoppedUpTo] = useState(() => state.nextOfferId - 1);
   // Gone from the state (answered, withdrawn or cancelled) means gone from the screen.
   const openOffer = offerWindow && !auctionOpen ? findOffer(state, offerWindow.offerId) : undefined;
+  // A draft that was sent or put away is not the start of the next one.
+  const building = tradeOpen ? "new" : openOffer && offerWindow?.changing ? openOffer.id : null;
+  useEffect(() => () => void (tradeDraft.current = null), [building]);
   // Asked before going bankrupt, leaving or starting again. Once there is nothing left to ask it is gone for good.
   const [asked, setAsked] = useState<Asked | null>(null);
   const question = asked && questionFor(asked, state, view, me);
@@ -135,19 +145,30 @@ export function GameScreen({ game }: { game: GamePlaying }) {
     buzz(30);
     setDetailsTile(tile);
   }, []);
-  const boardZoom = useBoardZoom({ enabled: phone, blocked: !boardClear || state.status !== "playing", onLongPress: longPress });
+  const boardZoom = useBoardZoom({ enabled: phone, blocked: !boardClear || saleToWatch !== null || removedNotice !== null || state.status !== "playing", onLongPress: longPress });
 
-  // A window this player must look at closes the sheet over it (a drawn card only shows, so it doesn't).
-  const needsMe = auctionOpen || buyDialogOpen || taxDialogOpen || detailsTile !== null || tradeOpen || openOffer !== undefined || question !== null;
-  useEffect(() => {
-    if (needsMe) setSheet(null);
-  }, [needsMe]);
+  // A window this player must look at closes the sheet over it, also with another window open already (a drawn card only
+  // shows, so it doesn't). As the window opens, not after: the sheet keeps the focus out of what is behind it.
+  const windows = [auctionOpen && "auction", buyDialogOpen && "buy", taxDialogOpen && "tax", detailsTile !== null && `tile ${detailsTile}`, tradeOpen && "trade", openOffer && `offer ${openOffer.id}`, question && "question"]
+    .filter(Boolean)
+    .join();
+  const [windowsSeen, setWindowsSeen] = useState(windows);
+  if (windows !== windowsSeen) {
+    setWindowsSeen(windows);
+    const before = windowsSeen.split(",");
+    if (sheet && windows.split(",").some((name) => name !== "" && !before.includes(name))) setSheet(null);
+  }
+  // The same card again from a sheet over it: nothing new opens, but the sheet is in its way.
+  const openTile = useCallback((tile: number) => {
+    setSheet(null);
+    setDetailsTile(tile);
+  }, []);
   // What was there when the chat and the trades were last looked at: anything else gets a dot.
   const chatCount = game.chat?.messages.length ?? 0;
   const tradeNews = [...view.offers.map((offer) => offer.id), ...news].join("|");
   const [seenChat, setSeenChat] = useState(chatCount);
   const [seenTrades, setSeenTrades] = useState(tradeNews);
-  if (sheet?.kind === "chat" && seenChat !== chatCount) setSeenChat(chatCount);
+  if ((sheet?.kind === "chat" || !chatFolded) && seenChat !== chatCount) setSeenChat(chatCount);
   if (sheet?.kind === "trade" && seenTrades !== tradeNews) setSeenTrades(tradeNews);
   // Online, the phone buzzes when the game waits for this player; and the screen stays on while it plays.
   const [vibration, setVibration] = useState(vibrationOn);
@@ -155,17 +176,25 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   useScreenAwake((phone || touch) && state.status === "playing");
   // A phone has no End turn: once the player's turn has nothing left to do, it passes by itself after a moment.
   // It waits while they look at a card, a sheet or the board close up (to build or trade first) and while they owe (End turn waits for the debt).
-  const passTurn =
+  const turnDone =
     phone &&
     myTurn &&
     boardClear &&
-    !boardZoom.zoomed &&
-    sheet === null &&
     state.status === "playing" &&
     available.includes("endTurn") &&
     !available.includes("roll") &&
     game.outOfStep !== true &&
     (game.connections === undefined || connected);
+  const passTurn = turnDone && !boardZoom.zoomed && sheet === null;
+  // Until then the button they have nowhere else: online the others wait, and the turn clock goes on.
+  const endTurn = turnDone && !passTurn && (
+    <button type="button" className="phone-tool" onClick={() => onAct("endTurn")}>
+      End turn
+    </button>
+  );
+  const kick = game.connections?.kick ?? null;
+  const kicked = kick && view.players.find((p) => p.id === kick.playerId && !p.bankrupt);
+  const kickWords = kick && kicked && <KickWords kick={kick} name={kicked.id === me ? null : kicked.name} />;
   useEffect(() => {
     if (!passTurn) return;
     const timer = setTimeout(() => onAct("endTurn"), PASS_TURN_MS);
@@ -191,9 +220,10 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   // A new or changed offer pops up for the player who must answer, once nothing else is in the way.
   useEffect(() => {
     // Only for the player who must answer it.
-    const offer = boardClear ? nextPopup(offersToAnswer(me, state.offers).filter((o) => !isBot(o.to)), poppedUpTo) : undefined;
+    // It waits while they write in the chat, whose sheet it would close.
+    const offer = boardClear && sheet?.kind !== "chat" ? nextPopup(offersToAnswer(me, state.offers).filter((o) => !isBot(o.to)), poppedUpTo) : undefined;
     if (offer) showOffer(offer.id);
-  }, [boardClear, me, state.offers, poppedUpTo, showOffer]);
+  }, [boardClear, sheet, me, state.offers, poppedUpTo, showOffer]);
 
   // Offers wait for an auction to end, so no answer restarts its countdown.
   const offersPanel = (
@@ -227,6 +257,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   const colorOf = (id: PlayerId) => view.players.find((p) => p.id === id)?.color;
   const board = (
     <Board
+      words={wordsOf(view)}
       players={view.players}
       currentPlayerId={current?.id}
       properties={view.properties}
@@ -266,7 +297,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         touch={touch}
       />
 
-      {game.connections && <ConnectionBanner outOfStep={game.outOfStep} />}
+      {game.connections && <ConnectionBanner outOfStep={game.outOfStep} watching={game.watching} />}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -297,6 +328,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           state={state}
           fromId={current.id}
           initialPartnerId={tradeWith}
+          kept={tradeDraft}
           busy={busy}
           onSend={(action) => {
             setTradeWith(null);
@@ -313,7 +345,6 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           offer={openOffer}
           me={me}
           busy={busy}
-          escapeCloses={detailsTile === null}
           onAnswer={(type, playerId) => {
             closeOffer();
             void act({ type, offerId: openOffer.id }, playerId);
@@ -330,7 +361,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           fromId={openOffer.to}
           initialPartnerId={openOffer.from}
           answering={openOffer}
-          escapeCloses={detailsTile === null}
+          kept={tradeDraft}
           busy={busy}
           onSend={(action) => {
             closeOffer();
@@ -380,7 +411,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
       busy={busy}
       watching={game.watching}
       // Online the name stands over the chat.
-      title={!game.chat && !phone ? GAME_NAME : undefined}
+      title={(!game.chat || folded) && !phone ? GAME_NAME : undefined}
       seed={seed}
       sound={sound}
       onSound={() => {
@@ -390,6 +421,16 @@ export function GameScreen({ game }: { game: GamePlaying }) {
       onAsk={setAsked}
       onBlocked={onBlocked}
       onLeave={leaveGame}
+      chat={
+        game.chat && folded && !phone ? (
+          <button type="button" className="link-button game-menu__chat" onClick={() => setSheet({ kind: "chat" })}>
+            Chat
+            {chatCount !== seenChat && <span className="phone-dot" role="img" aria-label="New messages" />}
+            <CallMark call={game.chat.call} />
+          </button>
+        ) : undefined
+      }
+      notify={me !== null && !game.watching ? <NotifySwitch className="link-button" /> : undefined}
     />
   );
   const players = (
@@ -409,12 +450,27 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   // What the player missed while away (13.4), said once, over whichever layout is shown.
   const awaySheet = game.away && game.dismissAway ? <AwaySheet summary={game.away} onClose={game.dismissAway} /> : null;
   const tapTips = touch && <TapTips />;
+  const chatSheet = (foot?: ReactNode) =>
+    sheet?.kind === "chat" &&
+    game.chat &&
+    chatFolded && (
+      <Sheet title="Chat" onClose={() => setSheet(null)} foot={foot}>
+        <ChatPanel chat={game.chat} colorOf={colorOf} drawn />
+      </Sheet>
+    );
 
   if (phone) {
     // On one screen "mine" is whoever's turn it is; online, this screen's own player.
     const mine = (me !== null ? view.players.find((p) => p.id === me) : undefined) ?? current;
     const shown = sheet?.kind === "properties" ? view.players.find((p) => p.id === sheet.playerId) : undefined;
     const close = () => setSheet(null);
+    // Under what a sheet shows: their turn waits for them.
+    const foot = endTurn && (
+      <>
+        {kickWords || <p>{me === null && current ? `${current.name}’s turn isn’t over yet.` : "Your turn isn’t over yet."}</p>}
+        {endTurn}
+      </>
+    );
     const others = view.players.filter((p) => !p.bankrupt && p.id !== current?.id);
     return (
       <main className={`app game game--phone ${game.chat ? "game--chat" : ""}`}>
@@ -440,12 +496,16 @@ export function GameScreen({ game }: { game: GamePlaying }) {
             {board}
           </div>
         </div>
-        {/* In the news' place while zoomed: on the board it would lie over a corner. */}
-        {boardZoom.zoomed ? (
-          <div className="phone-news">
-            <button type="button" className="phone-zoom__out" onClick={boardZoom.reset}>
-              Zoom out
-            </button>
+        {/* In the news' place while zoomed (on the board it would lie over a corner), or while the others may vote a player out. */}
+        {boardZoom.zoomed || kickWords ? (
+          <div className="phone-news phone-news--tools">
+            {kickWords}
+            {boardZoom.zoomed && (
+              <button type="button" className="phone-tool phone-zoom__out" onClick={boardZoom.reset}>
+                Zoom out
+              </button>
+            )}
+            {endTurn}
           </div>
         ) : (
           <NewsLine log={game.log} view={view} />
@@ -473,7 +533,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         </nav>
 
         {sheet?.kind === "properties" && shown && (
-          <Sheet title={me === shown.id ? "Your properties" : `${shown.name}’s properties`} onClose={close}>
+          <Sheet title={me === shown.id ? "Your properties" : `${shown.name}’s properties`} onClose={close} foot={foot}>
             <div className="sheet__players" role="group" aria-label="Whose properties">
               {view.players.map((player) => (
                 <button
@@ -489,11 +549,11 @@ export function GameScreen({ game }: { game: GamePlaying }) {
                 </button>
               ))}
             </div>
-            <PropertiesPanel view={view} player={shown} isMe={me === shown.id} mine={actsAs(me, shown.id)} busy={busy} newSets={newSets} onTileClick={setDetailsTile} />
+            <PropertiesPanel view={view} player={shown} isMe={me === shown.id} mine={actsAs(me, shown.id)} busy={busy} newSets={newSets} onTileClick={openTile} />
           </Sheet>
         )}
         {sheet?.kind === "trade" && (
-          <Sheet title="Trade" onClose={close}>
+          <Sheet title="Trade" onClose={close} foot={foot}>
             {myTurn && current && (
               <div className="sheet__section">
                 <h3 className="sheet__heading">Offer a trade to</h3>
@@ -519,17 +579,13 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           </Sheet>
         )}
         {sheet?.kind === "history" && (
-          <Sheet title="History" onClose={close}>
+          <Sheet title="History" onClose={close} foot={foot}>
             <GameLog log={game.log} />
           </Sheet>
         )}
-        {sheet?.kind === "chat" && game.chat && (
-          <Sheet title="Chat" onClose={close}>
-            <ChatPanel chat={game.chat} colorOf={colorOf} drawn />
-          </Sheet>
-        )}
+        {chatSheet(foot)}
         {sheet?.kind === "menu" && (
-          <Sheet title="Menu" onClose={close}>
+          <Sheet title="Menu" onClose={close} foot={foot}>
             {menu}
             <div className="sheet__switches">
               {canVibrate() && (
@@ -550,6 +606,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
                   Full screen
                 </button>
               )}
+              <InstallButton className="sheet__switch" />
             </div>
           </Sheet>
         )}
@@ -560,9 +617,9 @@ export function GameScreen({ game }: { game: GamePlaying }) {
   }
 
   return (
-    <main className={`app game ${game.chat ? "game--chat" : ""}`}>
-      {/* Online: the chat stands to the left of the board, not on it. */}
-      {game.chat && (
+    <main className={`app game ${game.chat && !folded ? "game--chat" : ""}`}>
+      {/* Online: the chat stands to the left of the board, not on it, or opens from the menu. */}
+      {game.chat && !folded && (
         <aside className="chat-column">
           <h1 className="game-menu__title">{GAME_NAME}</h1>
           <ChatPanel chat={game.chat} colorOf={colorOf} drawn title="Chat" />
@@ -577,6 +634,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
           {offersPanel}
         </div>
       </aside>
+      {chatSheet()}
       {awaySheet}
       {tapTips}
     </main>

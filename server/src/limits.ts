@@ -37,6 +37,10 @@ export const LIMITS: Readonly<Record<string, Limit>> = {
   "call:mute": { burst: 10, perSecond: 1, maxChars: 100 },
   // One who joins sends each of the others an offer and a few lists of candidates.
   "call:signal": { burst: 60, perSecond: 10, maxChars: 20_000 },
+  "push:key": { burst: 5, perSecond: 0.5, maxChars: 100 },
+  "push:on": { burst: 5, perSecond: 0.2, maxChars: 1_500 },
+  "push:off": { burst: 5, perSecond: 0.2, maxChars: 100 },
+  "page:looking": { burst: 10, perSecond: 1, maxChars: 100 },
   "clock:extend": { burst: 3, perSecond: 0.2, maxChars: 100 },
   "room:create": { burst: 3, perSecond: 0.05, maxChars: 1_000 },
   "room:join": { burst: 5, perSecond: 0.5, maxChars: 1_000 },
@@ -49,6 +53,8 @@ export const LIMITS: Readonly<Record<string, Limit>> = {
   "seat:color": { burst: 5, perSecond: 1, maxChars: 200 },
   "room:settings": { burst: 5, perSecond: 1, maxChars: 1_000 },
   "game:start": { burst: 3, perSecond: 0.2, maxChars: 100 },
+  "player:counted": { burst: 5, perSecond: 0.1, maxChars: 100 },
+  "player:forget": { burst: 5, perSecond: 0.1, maxChars: 100 },
 };
 
 export const OTHER: Limit = { burst: 5, perSecond: 0.5, maxChars: 1_000 };

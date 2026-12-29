@@ -6,6 +6,7 @@ import {
   MAX_PLAYERS,
   MOVE_RANDOM_LIMIT,
   PLAYER_COLORS,
+  THEMES,
   type ErrorCode,
   type GameSoFar,
   type RoomBackup,
@@ -568,9 +569,20 @@ describe("the room list", () => {
     store.join("BBBBBB", "Eve");
 
     expect(store.list()).toEqual([
-      { code: "CCCC", host: "Cy", players: 1, bots: 0, maxPlayers: 3, started: false },
-      { code: "AAAA", host: "Ana", players: 2, bots: 0, maxPlayers: 2, started: true },
+      { code: "CCCC", host: "Cy", players: 1, bots: 0, maxPlayers: 3, started: false, themeId: "city" },
+      { code: "AAAA", host: "Ana", players: 2, bots: 0, maxPlayers: 2, started: true, themeId: "city" },
     ]);
+  });
+
+  it("says which board each room plays on: the host's choice, before the start and after it", () => {
+    for (const { id: themeId } of THEMES) {
+      const store = twoInRoom();
+      const listed = () => store.list().map((room) => room.themeId);
+      store.changeSettings("AAAA", "p1", { themeId });
+      expect(listed()).toEqual([themeId]);
+      store.start("AAAA", "p1");
+      expect(listed()).toEqual([themeId]);
+    }
   });
 
   it("shows the new host and drops a room once it closes", () => {
@@ -578,7 +590,7 @@ describe("the room list", () => {
     store.create("Ana", 4, "public");
     store.join("AAAA", "Ben");
     store.leave("AAAA", "p1");
-    expect(store.list()).toEqual([{ code: "AAAA", host: "Ben", players: 1, bots: 0, maxPlayers: 4, started: false }]);
+    expect(store.list()).toEqual([{ code: "AAAA", host: "Ben", players: 1, bots: 0, maxPlayers: 4, started: false, themeId: "city" }]);
     store.leave("AAAA", "p2");
     expect(store.list()).toEqual([]);
   });
@@ -1147,7 +1159,7 @@ describe("bots in a room", () => {
     const store = makeStore(["ABCD"], { makeFloat: () => 0.4 });
     const { room } = store.create("Ana", 4, "public");
     store.addBot(room.code, "p1");
-    expect(store.list()).toEqual([{ code: "ABCD", host: "Ana", players: 2, bots: 1, maxPlayers: 4, started: false }]);
+    expect(store.list()).toEqual([{ code: "ABCD", host: "Ana", players: 2, bots: 1, maxPlayers: 4, started: false, themeId: "city" }]);
   });
 
   it("a restored room keeps its bots and has a runner", () => {

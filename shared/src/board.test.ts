@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOARD, BOARD_SIZE, groupTiles, isOwnable, mortgageValue, tileNamed, type ColorGroup, type PropertyTile } from "./index.js";
+import { BOARD, BOARD_SIZE, groupTiles, isOwnable, mortgageValue, plainTileName, tileNamed, type ColorGroup, type PropertyTile } from "./index.js";
 
 describe("board", () => {
   it("has 40 tiles with matching indexes", () => {
@@ -50,17 +50,10 @@ describe("board", () => {
       const tiles = groupTiles(group).map((i) => BOARD[i] as PropertyTile);
       tiles.slice(1).forEach((dear, i) => {
         const cheap = tiles[i]!;
-        expect(dear.price, `${dear.name} against ${cheap.name}`).toBeGreaterThan(cheap.price);
-        dear.rent.forEach((rent, houses) => expect(rent, `${dear.name} with ${houses}`).toBeGreaterThan(cheap.rent[houses]!));
+        expect(dear.price, `${plainTileName(dear.index)} against ${plainTileName(cheap.index)}`).toBeGreaterThan(cheap.price);
+        dear.rent.forEach((rent, houses) => expect(rent, `${plainTileName(dear.index)} with ${houses}`).toBeGreaterThan(cheap.rent[houses]!));
       });
     }
-  });
-
-  it("has unique names for every ownable tile", () => {
-    const names = BOARD.filter((t) => t.type === "property" || t.type === "station" || t.type === "utility").map(
-      (t) => t.name,
-    );
-    expect(new Set(names).size).toBe(names.length);
   });
 });
 

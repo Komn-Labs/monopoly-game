@@ -30,7 +30,11 @@ const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: "2-dig
  */
 export function ChatPanel({ chat, colorOf, drawn = false, title }: ChatPanelProps) {
   const look = useLook();
-  const [text, setText] = useState("");
+  const [text, setShownText] = useState(chat.draft?.current ?? "");
+  const setText = (next: string) => {
+    if (chat.draft) chat.draft.current = next;
+    setShownText(next);
+  };
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const list = useRef<HTMLOListElement>(null);

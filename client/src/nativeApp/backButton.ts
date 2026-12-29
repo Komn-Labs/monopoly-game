@@ -2,7 +2,7 @@
  * Going back in the app: Android's Back button, and on an iPhone, which has none,
  * a swipe from the left edge of the screen, as in other apps. It never loses a game by accident:
  *   - an open window or sheet closes, as Escape does on a computer (a window
- *     that needs an answer, like Buy, stays);
+ *     that needs an answer, like Buy, stays), and so does a part of the home page;
  *   - in an online room or game the app goes behind the phone's home screen,
  *     and the seat is still there on return (an iPhone app can't do that by
  *     itself, so there nothing happens);
@@ -35,7 +35,7 @@ const onIphone = (): boolean => Capacitor.getPlatform() === "ios";
 
 function goBack(): void {
   const { page } = parseRoute(window.location.pathname, window.location.search);
-  const step = backStep(page, { window: shown(".dialog-backdrop, .sheet-backdrop, .terms-backdrop"), online: shown("main.room, main.game") });
+  const step = backStep(page, { window: shown(".dialog-backdrop, .sheet-backdrop, .terms-backdrop, .home--open"), online: shown("main.room, main.game") });
   if (step === "close") (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   else if (step === "home") window.location.replace(HOME);
   else if (!onIphone()) void App.minimizeApp();

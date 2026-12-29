@@ -1,6 +1,8 @@
+import { wordsOf } from "@game/shared";
 import { buildingsText } from "../dialogs/manageInfo.js";
 import { formatMoney } from "../game/format.js";
 import type { GamePlaying } from "../game/gamePlaying.js";
+import { capital } from "../game/words.js";
 import { GameLog } from "../panels/GameLog.js";
 import { savesData } from "../loading/connection.js";
 import { Confetti } from "../results/Confetti.js";
@@ -20,6 +22,7 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: GamePlaying; onLo
   const places = placeRows(state);
   const winner = places[0];
   if (!winner) return null;
+  const [houses, hotels] = [capital(wordsOf(state).house.many), capital(wordsOf(state).hotel.many)];
   const won = holdings(state, winner.playerId);
   /** The robot mark after a computer player's name. */
   const mark = (playerId: string) => (state.players.find((p) => p.id === playerId)?.bot ? <BotMark /> : null);
@@ -30,8 +33,11 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: GamePlaying; onLo
       <header className="results__head">
         <h1>
           <Dot color={winner.color} />
-          {winner.name}
-          {mark(winner.playerId)} wins the game!
+          {/* One part of the row, so a long name wraps with the words after it. */}
+          <span>
+            {winner.name}
+            {mark(winner.playerId)} wins the game!
+          </span>
         </h1>
         {endedByBotsAlone(state) && <p className="results__reason">Only computer players were left, so the richest wins.</p>}
         {endedAtTurnLimit(state) && (
@@ -76,8 +82,8 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: GamePlaying; onLo
                 <th scope="col" role="columnheader">Player</th>
                 <th scope="col" role="columnheader">Cash</th>
                 <th scope="col" role="columnheader">Properties</th>
-                <th scope="col" role="columnheader">Houses</th>
-                <th scope="col" role="columnheader">Hotels</th>
+                <th scope="col" role="columnheader">{houses}</th>
+                <th scope="col" role="columnheader">{hotels}</th>
                 <th scope="col" role="columnheader">Total value</th>
               </tr>
             </thead>
@@ -93,8 +99,8 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: GamePlaying; onLo
                     <>
                       <td role="cell" data-label="Cash">{formatMoney(row.held.cash)}</td>
                       <td role="cell" data-label="Properties">{row.held.tiles.length}</td>
-                      <td role="cell" data-label="Houses">{row.held.houses}</td>
-                      <td role="cell" data-label="Hotels">{row.held.hotels}</td>
+                      <td role="cell" data-label={houses}>{row.held.houses}</td>
+                      <td role="cell" data-label={hotels}>{row.held.hotels}</td>
                       <td role="cell" data-label="Total value">{row.winner ? <strong>{formatMoney(row.held.total)}</strong> : formatMoney(row.held.total)}</td>
                     </>
                   ) : (
@@ -112,7 +118,7 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: GamePlaying; onLo
             {won.tiles.map((tile) => (
               <li key={tile.index}>
                 {tile.name}
-                {tile.mortgaged ? " · mortgaged" : tile.buildings > 0 ? ` · ${buildingsText(tile.buildings)}` : ""}
+                {tile.mortgaged ? " · mortgaged" : tile.buildings > 0 ? ` · ${buildingsText(tile.buildings, state)}` : ""}
               </li>
             ))}
           </ul>

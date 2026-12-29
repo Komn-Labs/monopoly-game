@@ -4,6 +4,7 @@ import {
   SESSION_KEY,
   clearSession,
   loadSession,
+  missedMoves,
   replay,
   COPY_TRIES,
   restoreAfter,
@@ -157,5 +158,20 @@ describe("replaying a game to come back to it", () => {
 
   it("refuses a game with a move missing", () => {
     expect(() => replay({ start, moves: [moves[0]!, moves[2]!] }, "a")).toThrow(/Move 3 arrived after move 1/);
+  });
+});
+
+describe("the moves a browser missed", () => {
+  it("are those after the last it had, each with what happened and the game it led to; a refused one is none", () => {
+    const missed = missedMoves({ start, moves: moves.slice(0, 1) }, { start, moves }, "b");
+    expect(missed).toHaveLength(3);
+    expect(missed[0]!.events.map((event) => event.type)).toContain("bought");
+    expect(missed.at(-1)!.after).toEqual(replay({ start, moves }, "b").truth.state);
+  });
+
+  it("are none without a game before, with the same game, or with moves that don't follow", () => {
+    expect(missedMoves(null, { start, moves }, "b")).toEqual([]);
+    expect(missedMoves({ start, moves }, { start, moves }, "b")).toEqual([]);
+    expect(missedMoves({ start, moves: moves.slice(0, 1) }, { start, moves: moves.slice(3) }, "b")).toEqual([]);
   });
 });

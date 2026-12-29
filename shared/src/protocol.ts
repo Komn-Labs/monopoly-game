@@ -12,6 +12,7 @@
  */
 import type { GameAction } from "./actions.js";
 import type { GameSettings, RoomRules } from "./config.js";
+import type { ThemeId } from "./themes.js";
 import type { PlayerId, RemovalReason } from "./types.js";
 
 /** A player's place in a room; the same fields `createGame` takes for a player. */
@@ -157,6 +158,8 @@ export interface RoomListing {
   maxPlayers: number;
   /** Started: nobody can join, but anyone can watch. */
   started: boolean;
+  /** The board it is, or will be, played on: the host's choice. */
+  themeId: ThemeId;
 }
 
 /** Why the room store refused a request. */
@@ -314,12 +317,39 @@ export interface Move {
   sig?: string;
 }
 
+/** Where a browser can be reached while its page is hidden (Web Push): its own address at the browser maker's service, and the two keys a notice is encrypted with. */
+export interface PushAddress {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+/** Why a player whose page is hidden is called back (13.9). How it reads is the page's (client/src/app/notices.ts). */
+export type Notice =
+  /** The host started the game; `yourTurn`: this player is the first. */
+  | { kind: "started"; code: string; yourTurn: boolean }
+  | { kind: "turn"; code: string }
+  /** Someone of this name offers them a trade. */
+  | { kind: "offer"; code: string; from: string }
+  /** The server removes them in so many seconds, unless they play. */
+  | { kind: "clock"; code: string; seconds: number };
+
 export interface ClientToServerEvents {
   "ping": () => void;
+  /** The key a browser needs to make a `PushAddress` this server can send to; null: this server sends no notifications. */
+  "push:key": (reply: ReplyTo<{ key: string | null }>) => void;
+  /** Players only: call this player back here when the game needs them and their page is hidden. Kept with the seat, in memory, until `push:off`. Said again after coming back to a seat. */
+  "push:on": (request: PushAddress, reply: ReplyTo) => void;
+  "push:off": (reply: ReplyTo) => void;
+  /** Whether the player looks at the game: said each time the page is hidden or shown. A page that has just taken a seat counts as shown, one with no connection as hidden. */
+  "page:looking": (request: { looking: boolean }) => void;
   /** Open a room with yourself in the first seat, as its host. */
   "room:create": (request: { name: string; maxPlayers: number; visibility: RoomVisibility }, reply: ReplyTo<Joined>) => void;
-  /** Take the next seat in the room with this code (case and spaces don't matter). */
-  "room:join": (request: { code: string; name: string }, reply: ReplyTo<Joined>) => void;
+  /**
+   * Take the next seat in the room with this code (case doesn't matter). `ticket` is a secret the browser makes up: asking again
+   * with the same one, when the connection went before the answer came, gives that same seat (and its game, if it began meanwhile).
+   */
+  "room:join": (request: { code: string; name: string; ticket?: string }, reply: ReplyTo<Rejoined>) => void;
   /** Watch the room with this code, without a seat: public or private, started or not. */
   "room:watch": (request: { code: string }, reply: ReplyTo<Watching>) => void;
   /**

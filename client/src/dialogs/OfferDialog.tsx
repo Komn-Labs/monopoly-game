@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BOARD, getPlayer, type GameState, type Player, type TradeOffer, type TradeSide } from "@game/shared";
+import { BOARD, counted, getPlayer, wordsOf, type GameState, type Player, type TradeOffer, type TradeSide } from "@game/shared";
 import { useLook } from "../themes/ThemeRoot.js";
 import { formatMoney } from "../game/format.js";
 import { actsAs, type Viewer } from "../game/viewer.js";
@@ -9,6 +9,7 @@ import { SetLine, TradeHalf, TradePlayer, TradeSwap, TradeTileLine, TradeWindow 
 import { actsFor, answerProblem, offerTiles, type AnswerType } from "./offerInfo.js";
 import type { Look } from "../themes/look.js";
 import { useBackToClose } from "../game/useBackToClose.js";
+import { typing } from "../game/usePhoneLayout.js";
 
 interface OfferDialogProps {
   /** The engine's state, with this offer waiting in it. */
@@ -18,8 +19,6 @@ interface OfferDialogProps {
   me?: Viewer;
   /** Events are playing: the answers wait. */
   busy: boolean;
-  /** False while another window is open on top, so Escape closes only that one. */
-  escapeCloses?: boolean;
   /** Accept, decline or cancel: send it for the player named. */
   onAnswer: (type: Exclude<AnswerType, "counterTrade">, playerId: string) => void;
   /** Open the builder to change the offer and send it back. */
@@ -34,7 +33,7 @@ interface OfferDialogProps {
  * both players share it, so every button says who it acts for; online each
  * player sees only their own buttons. Closing it answers nothing.
  */
-export function OfferDialog({ state, offer, me = null, busy, escapeCloses = true, onAnswer, onChange, onClose }: OfferDialogProps) {
+export function OfferDialog({ state, offer, me = null, busy, onAnswer, onChange, onClose }: OfferDialogProps) {
   const box = useRef<HTMLDivElement>(null);
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const close = () => {
@@ -43,17 +42,11 @@ export function OfferDialog({ state, offer, me = null, busy, escapeCloses = true
   };
 
   // The window takes the focus, not a button: it can pop up by itself, and a
-  // key already on its way mustn't accept a trade.
-  useEffect(() => box.current?.focus(), []);
-
+  // key already on its way mustn't accept a trade. Nor does it take it from the chat being typed in: on a
+  // tablet the keyboard would close in the middle of a word.
   useEffect(() => {
-    if (!escapeCloses) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+    if (!typing()) box.current?.focus();
+  }, []);
 
   useBackToClose(close);
   const look = useLook();
@@ -151,12 +144,12 @@ function OfferHalf({ look, title, state, owner, side, children }: OfferHalfProps
         {side.jailCards > 0 && (
           <li className="deal__line">
             {look.icon(BOARD.find((tile) => tile.type === "jail")!, "deal__coins")}
-            <span className="deal__place">{side.jailCards === 1 ? "1 jail card" : `${side.jailCards} jail cards`}</span>
+            <span className="deal__place">{counted(side.jailCards, wordsOf(state).jailCard)}</span>
           </li>
         )}
         {tiles.map((tile) => (
           <li key={tile.tileIndex} className="deal__line">
-            <TradeTileLine look={look} tileIndex={tile.tileIndex} mortgaged={tile.mortgaged} completes={false} />
+            <TradeTileLine look={look} tileIndex={tile.tileIndex} name={tile.name} mortgaged={tile.mortgaged} completes={false} />
           </li>
         ))}
       </ul>

@@ -166,9 +166,13 @@ export interface ThrowStyle {
  * Model city: a chunky toy block, lobbed low and spinning slowly; it squashes
  * each time it lands, bounces
  * three times, and rocks further as it stops.
+ *
+ * Last Encore: hard metal, thrown higher and spinning faster; it doesn't give
+ * when it lands, bounces less each time and stops short.
  */
 export const THROWS: Readonly<Record<ThemeId, ThrowStyle>> = {
   city: { lift: [1.5, 2.0], spin: 1.5, spinKept: 0.5, hops: 4, bounce: 0.45, air: 0.54, roll: 0.32, edges: [1, 2], rock: 10, squash: 0.09 },
+  lastEncore: { lift: [2.0, 2.6], spin: 1.9, spinKept: 0.5, hops: 4, bounce: 0.36, air: 0.56, roll: 0.34, edges: [1, 2], rock: 4, squash: 0 },
 };
 
 // ---------- One roll ----------

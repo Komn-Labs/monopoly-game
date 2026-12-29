@@ -109,9 +109,9 @@ Play Console, **Policy and programs, App content** (check the answers yourself: 
 | App access | Everything is open: no account or password |
 | Target age | 13–15, 16–17 and 18 and over. Not younger: online play is from 13 |
 | Content rating | A board game with play money. Players talk to each other by text and voice, and can be blocked and reported. No real money and no prizes |
-| Data safety: collected | Player name; messages in the app; voice messages; actions in the game. All are needed to play online, for the game to work. Encrypted on the way: yes |
+| Data safety: collected | Player name; messages in the app; voice messages; actions in the game. All are needed to play online, for the game to work. **From step 14.12 on also** a random number ("Device or other IDs"), for analytics, optional: players agree to it with the terms and can turn it off in the privacy policy. Encrypted on the way: yes |
 | Data safety: shared | No. (The other players get what a player sends them, and Cloudflare and Discord work for us; Google counts neither as sharing) |
-| Data safety: deleting | Yes, on request, by email. Rooms are deleted when they close |
+| Data safety: deleting | Yes, on request, by email; the random number by the player, in the privacy policy. Rooms are deleted when they close |
 | Government, financial or health app, news | No |
 
 The store page also needs a 512 × 512 icon, a 1024 × 500 picture, at least two phone screenshots, and a short and a full description.

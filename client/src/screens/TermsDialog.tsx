@@ -10,12 +10,12 @@ interface TermsDialogProps {
 }
 
 /**
- * Before a player's first online game in this browser (SPEC.md Part 2, C5): their
- * age and the terms. Both texts open inside it, so nothing they typed is lost.
+ * Before a player's first online game in this browser (SPEC.md Part 2, C5): one
+ * button agrees to everything the window names. Both texts open inside it, so
+ * nothing they typed is lost.
  */
 export function TermsDialog({ onAnswer, reading: first }: TermsDialogProps) {
   const [reading, setReading] = useState<LegalTextName | null>(first ?? null);
-  const [agreed, setAgreed] = useState(false);
   const [opener] = useState(() => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)));
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -26,19 +26,9 @@ export function TermsDialog({ onAnswer, reading: first }: TermsDialogProps) {
     onAnswer(accepted);
     opener?.focus?.();
   };
+  // One step back at a time: from a text to the question, from the question to the page.
   useBackToClose(() => answer(false));
   useBackToClose(() => setReading(null), reading !== null);
-  // Escape goes one step back: from a text to the question, from the question to the page.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      if (reading) setReading(null);
-      else answer(false);
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  });
   const link = (name: LegalTextName) => (
     <button type="button" className="text-button" onClick={() => setReading(name)}>
       {LEGAL_TITLES[name].toLowerCase()}
@@ -62,7 +52,7 @@ export function TermsDialog({ onAnswer, reading: first }: TermsDialogProps) {
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              if (agreed) answer(true);
+              answer(true);
             }}
           >
             <h2 id="terms-title">Before you play online</h2>
@@ -71,16 +61,15 @@ export function TermsDialog({ onAnswer, reading: first }: TermsDialogProps) {
               <li>Be kind. Insults, hatred and sexual content aren’t allowed.</li>
               <li>You can block or report anyone from the chat.</li>
             </ul>
-            <p>
-              Read the {link("terms")} and the {link("privacy")}.
-            </p>
-            <label className="terms__agree">
-              <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
-              <span>I am {MIN_AGE} or older, and I accept the terms of use.</span>
-            </label>
+            <p>To count players who come back, we keep a random number in your browser, with no name in it. You can turn it off in the privacy policy.</p>
             <div className="terms__foot">
-              <button type="submit" className="big-button" disabled={!agreed}>
-                Accept and play
+              {/* Beside the button, so that nobody can agree without seeing to what. */}
+              <p className="terms__agree">
+                With “Agree and play” you accept the {link("terms")} and the {link("privacy")}, confirm that you are {MIN_AGE} or older, and agree that we
+                count you when you come back.
+              </p>
+              <button type="submit" className="big-button">
+                Agree and play
               </button>
               <button type="button" className="text-button" onClick={() => answer(false)}>
                 Not now

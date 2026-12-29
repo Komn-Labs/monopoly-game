@@ -86,6 +86,8 @@ export interface ChatView {
   me: PlayerId;
   /** A watcher: reads the chat, can't write in it. */
   readOnly?: boolean;
+  /** What the player is writing: kept outside the panel, which goes when its sheet closes or the screen is turned. */
+  draft?: { current: string };
   /** Say something: resolves to why the server refused it, or null once it is sent. */
   send: (text: string) => Promise<string | null>;
   /** Send a voice message: resolves to why the server refused it, or null. */

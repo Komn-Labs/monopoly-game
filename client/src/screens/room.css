@@ -13,6 +13,7 @@
   --room-dim: #6f8a88;
   --room-gold: #ecc670;
   --room-gold-deep: #c99a3e;
+  --room-button: linear-gradient(180deg, #f8dc95, #e2b65d);
   --room-line: rgb(236 198 112 / 0.18);
   --room-hair: rgb(200 240 235 / 0.09);
   --room-card: linear-gradient(180deg, rgb(18 52 58 / 0.8), rgb(9 32 37 / 0.86));
@@ -53,6 +54,25 @@
     linear-gradient(180deg, #0d2d33 0%, #0a2328 45%, #071a1e 100%);
 }
 
+/* Last Encore: a dark hall, lit orange from the stage and blue from the sides. */
+.room[data-picked="lastEncore"] {
+  --room-page: #0b0d14;
+  --room-ink: #f4f1ea;
+  --room-muted: #a9b1c2;
+  --room-dim: #7d879b;
+  --room-gold: #ff9a4d;
+  --room-gold-deep: #c05a1a;
+  --room-button: linear-gradient(180deg, #ffa35c, #ee6a1c);
+  --room-line: rgb(154 163 178 / 0.28);
+  --room-hair: rgb(200 210 235 / 0.1);
+  --room-card: linear-gradient(180deg, rgb(35 42 61 / 0.86), rgb(20 24 38 / 0.9));
+  background:
+    radial-gradient(800px 420px at 50% 26%, rgb(255 106 26 / 0.16), transparent 70%),
+    radial-gradient(620px 520px at 12% 40%, rgb(31 182 255 / 0.08), transparent 70%),
+    radial-gradient(620px 520px at 88% 40%, rgb(31 182 255 / 0.08), transparent 70%),
+    linear-gradient(180deg, #161b2a 0%, #0f121c 45%, #0b0d14 100%);
+}
+
 .room :where(h1, h2, p) {
   margin: 0;
 }
@@ -69,6 +89,11 @@
   align-items: center;
   gap: 10px;
   font-size: 1.375rem;
+}
+
+/* A sheet's title stands in the middle, as in the game. */
+.room .sheet__title {
+  display: block;
 }
 
 .room h2 > .room-icon {
@@ -159,6 +184,7 @@
 
 .invite__copy,
 .room__chat-open,
+.room__bell,
 .room__leave {
   height: 48px;
   display: inline-flex;
@@ -190,8 +216,17 @@
   color: var(--room-gold);
 }
 
+.room__bell {
+  flex: none;
+}
+
+.room__bell .notify__bell {
+  color: var(--room-gold);
+}
+
 .invite__copy:hover,
 .room__chat-open:hover,
+.room__bell:hover,
 .room__leave:hover {
   background: rgb(236 198 112 / 0.14);
 }
@@ -451,7 +486,7 @@
   font-weight: 800;
   color: #2a1d06;
   border: 0;
-  background: linear-gradient(180deg, #f8dc95, #e2b65d);
+  background: var(--room-button);
   box-shadow: 0 4px 14px rgb(236 198 112 / 0.3);
 }
 
@@ -887,7 +922,7 @@ span.room-theme__choice {
 .room__chat .chat__form .chat__send {
   color: #2a1d06;
   border: 0;
-  background: linear-gradient(180deg, #f8dc95, #e2b65d);
+  background: var(--room-button);
 }
 
 .room__chat .chat__form .chat__send:disabled {
@@ -1191,7 +1226,7 @@ span.room-theme__choice {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   grid-template-areas:
-    "title title leave"
+    "title bell leave"
     "meta invite invite";
   gap: 8px 10px;
   margin: 0;
@@ -1214,8 +1249,19 @@ span.room-theme__choice {
   grid-area: invite;
 }
 
+.room--phone .room__bell {
+  grid-area: bell;
+}
+
+.room--phone .room__bell .notify__words {
+  display: none;
+}
+
 .room--phone .room__leave {
   grid-area: leave;
+}
+
+.room--phone :is(.room__bell, .room__leave) {
   width: 44px;
   height: 44px;
   justify-content: center;
@@ -1229,7 +1275,7 @@ span.room-theme__choice {
   font-size: 0.9375rem;
   color: #2a1d06;
   border: 0;
-  background: linear-gradient(180deg, #f8dc95, #e2b65d);
+  background: var(--room-button);
 }
 
 .room--phone .invite--top .invite__copy .room-icon {
@@ -1238,8 +1284,19 @@ span.room-theme__choice {
   color: inherit;
 }
 
+/* Over the page, wherever its button is. */
 .room--phone .invite__status--failed {
+  position: fixed;
+  top: calc(var(--safe-top) + 64px);
+  right: 0;
+  left: 0;
   width: min(320px, 90vw);
+  margin-inline: auto;
+  transform: none;
+}
+
+.room--phone .invite__status--failed :is(.invite__link, .text-button) {
+  height: 44px;
 }
 
 .room--phone .room__middle {
@@ -1259,6 +1316,20 @@ span.room-theme__choice {
 
 .room--phone .stage__seat {
   --figure: min(23vw, 13dvh, 100px);
+}
+
+/* Five or six seats: rows of three, wide enough for their buttons. Invite is at the top of the page. */
+.room--phone .stage__seats:is([data-seats="5"], [data-seats="6"]) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 0;
+}
+
+.room--phone .stage__seats:is([data-seats="5"], [data-seats="6"]) .stage__seat {
+  --figure: min(18vw, 9dvh, 80px);
+}
+
+.room--phone .stage__seats:is([data-seats="5"], [data-seats="6"]) .invite--seat {
+  display: none;
 }
 
 .room--phone .stage__name {
@@ -1523,7 +1594,7 @@ button.room__row > .room-icon {
 }
 
 /* A pressed look at once, as a hover can't be seen on a finger. */
-.room--phone :is(.invite__copy, .room__leave, .stage__add-bot, .stage__remove, .room__row, .room__start:enabled):active {
+.room--phone :is(.invite__copy, .room__bell, .room__leave, .stage__add-bot, .stage__remove, .room__row, .room__start:enabled):active {
   transform: scale(0.97);
   filter: brightness(1.15);
 }
@@ -1568,8 +1639,8 @@ button.room__row > .room-icon {
 
   .room--phone .room__top {
     grid-area: top;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-areas: "title meta invite leave";
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "title meta invite bell leave";
   }
 
   .room--phone {

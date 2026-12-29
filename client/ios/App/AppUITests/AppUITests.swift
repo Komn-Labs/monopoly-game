@@ -56,7 +56,13 @@ final class AppUITests: XCTestCase {
         swipeFromLeftEdge(to: 0.12)
         XCTAssertTrue(find("Start game").exists, "A short swipe went back")
         swipeFromLeftEdge(to: 0.8)
-        XCTAssertTrue(find("Create a room").exists, "The swipe didn't go back to the home page")
+        XCTAssertTrue(find("Quick Play").exists, "The swipe didn't go back to the home page")
+
+        // A part of the home page closes like a window.
+        find("How to play").tap()
+        find("Got it")
+        swipeFromLeftEdge(to: 0.8)
+        XCTAssertTrue(find("Quick Play").exists, "The swipe didn't close a part of the home page")
     }
 
     /// Online: a room on the server, the invite link, the seat after the app was closed, and a voice message.
@@ -121,22 +127,27 @@ final class AppUITests: XCTestCase {
 
     /// From the home page to a room of our own. The terms are asked the first time only.
     private func createRoom(firstTime: Bool) {
-        let create = find("Create a room", wait: 60)
-        XCTAssertTrue(waitUntil(30) { create.isEnabled }, "The app didn't connect to the server")
+        let quickPlay = find("Quick Play", wait: 60)
+        XCTAssertTrue(waitUntil(60) { quickPlay.isEnabled }, "The app didn't connect to the server")
         sleep(2) // the page fades in
         if firstTime { picture("5 the home page") }
         let name = app.webViews.textFields["Your name"]
-        if (name.value as? String ?? "").isEmpty {
+        XCTAssertTrue(name.waitForExistence(timeout: 10), "The home page doesn't ask for a name")
+        if ["", "Your name"].contains(name.value as? String ?? "") { // an empty box may say its hint
             name.tap()
             name.typeText("Tester")
-            find("or play with friends").tap() // the keyboard goes away: it covers "Create a room"
+            // On the picture above the box: the keyboard goes away, which covers the buttons.
+            name.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -60)).tap()
             XCTAssertTrue(waitUntil(10) { !self.app.keyboards.firstMatch.exists }, "The keyboard stayed open")
         }
-        create.tap()
+        find("Create Room").tap() // opens the choices for the room, whose own button says the same
+        XCTAssertTrue(app.webViews.buttons["Back"].waitForExistence(timeout: 10), "The choices for a new room didn't open")
+        if firstTime { picture("5b a new room") }
+        find("Create Room").tap()
         guard firstTime else { return }
-        app.webViews.switches.firstMatch.exists ? app.webViews.switches.firstMatch.tap() : find("I am ").tap()
+        find("Agree and play")
         picture("6 the terms")
-        find("Accept and play").tap()
+        find("Agree and play").tap()
     }
 
     /// The first button, link or text on the page whose words start with (or contain) `words`.

@@ -72,7 +72,7 @@ The simulator tests cover the rest; these need a real phone:
   moves to a new iPhone. That is what iOS does by itself and what
   [Apple advises](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup) for data a player
   made. The privacy policy says so. The downloaded game files are left out, as they can be fetched again. (On Android backups are off.)
-- **iPhone only** for now. On an iPad it runs as an iPhone app, until 13.6 (tablets).
+- **iPhone only** for now. On an iPad it runs as an iPhone app, though the page itself has a layout for tablets since 13.6.
 
 When the rules change, the app fetches the new game from the website, exactly as on Android
 ([ANDROID.md, When the rules change](ANDROID.md#when-the-rules-change)). Apple's agreement (3.3.1) allows this
@@ -98,5 +98,5 @@ What Apple's review looks at in a game like this ([guidelines](https://developer
 ## Not done yet
 
 - An invite link opening the app instead of the browser: needs the paid account (Associated Domains).
-- Notifications (13.9): need the paid account and Apple's push service.
+- Notifications: the website has them (13.9), but an app's window has no Web Push. They need the paid account and Apple's push service.
 - A final icon: now the same plain die as on Android.

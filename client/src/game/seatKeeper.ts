@@ -67,6 +67,11 @@ function write(storage: SessionStorage, kept: KeptSeat[]): void {
   }
 }
 
+/** When this seat was last kept here (this page was last used), however long ago; null if it isn't kept. */
+export function keptAt(storage: SessionStorage, code: string, seatId: string): number | null {
+  return read(storage).find((kept) => sameSeat(kept.session, code, seatId))?.savedAt ?? null;
+}
+
 /** Keeps (or renews) this seat, newest first. */
 export function keepSeat(storage: SessionStorage, session: Session, now: number): void {
   const others = read(storage).filter((kept) => !sameSeat(kept.session, session.room.code, session.seatId) && now - kept.savedAt <= KEPT_MS);

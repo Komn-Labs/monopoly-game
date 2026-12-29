@@ -8,16 +8,18 @@
  * page and which the server, the game version in both, old pages and other
  * websites refused, the admin page only with its key, a voice message whole at the other end, a report passed on, and rooms and a
  * game still there after the server restarts, or brought back by a browser when
- * they weren't saved.
+ * they weren't saved, and the stats database (D1) on this computer.
  * Exits with 1 if anything is wrong.
  */
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { gzipSync } from "node:zlib";
 import { Connection } from "../client/src/connection.js";
 import { WRONG_CODES } from "../server/src/addresses.js";
-import type { LiveAnswer } from "../server/src/adminApi.js";
+import type { CountriesAnswer, GamesAnswer, LinksAnswer, LiveAnswer, OneRoomAnswer, BoardAnswer, PostLink, ReturningAnswer, ServerAnswer, VisitsAnswer } from "../server/src/adminApi.js";
 import { MAX_VOICE_BYTES, OLD_VERSION, SOCKET_PATH, WELCOME, type ChatMessage, type GameStart, type Move } from "../shared/src/index.js";
 import { buildGame, forgetSaved, startGame, stop, stopAll, waitFor } from "./browserTools.js";
 import { gameVersion } from "./gameVersion.js";
@@ -46,9 +48,11 @@ function check(what: string, ok: boolean, found?: unknown): void {
   if (!ok) problems.push(found === undefined ? what : `${what}: ${JSON.stringify(found)}`);
 }
 
-function open(version: string): Connection {
+/** `more`: said besides, as `&ref=fb-a-01`. */
+function open(version: string, more = ""): Connection {
   const connection = new Connection({
-    open: () => new WebSocket(`ws://127.0.0.1:${PORT}${SOCKET_PATH}?version=${version}`),
+    // Stands in for Cloudflare, which writes the first on every request, over a visitor's own. The second is a lie.
+    open: () => new WebSocket(`ws://127.0.0.1:${PORT}${SOCKET_PATH}?version=${version}&device=phone&page=home${more}`, { headers: { "CF-IPCountry": "LK", "X-Player-Country": "QZ" } } as never),
     retryMs: 200,
     longestRetryMs: 500,
   });
@@ -58,9 +62,24 @@ function open(version: string): Connection {
 }
 
 const ADMIN_KEY = "only-for-the-checks-on-this-computer-admin";
-/** Asks for the open rooms as the admin page does. */
-const askLive = (key?: string, method = "GET"): Promise<Response> =>
-  fetch(`${site}/admin/api/live`, { method, headers: { ...AS_A_BROWSER, ...(key === undefined ? {} : { Authorization: `Bearer ${key}` }) } });
+/** Asks as the admin page does. */
+const askLive = (key?: string, method = "GET"): Promise<Response> => ask("live", key, method);
+const ask = (what: string, key?: string, method = "GET"): Promise<Response> =>
+  fetch(`${site}/admin/api/${what}`, { method, headers: { ...AS_A_BROWSER, ...(key === undefined ? {} : { Authorization: `Bearer ${key}` }) } });
+
+/** Everything in the stats database, as Cloudflare's runtime keeps it on this computer: a table's rows by its name. */
+function statsInside(): Record<string, unknown[]> {
+  const folder = join(scratch, "state", "v3", "d1", "miniflare-D1DatabaseObject");
+  const file = existsSync(folder) && readdirSync(folder).find((name) => name.endsWith(".sqlite") && name !== "metadata.sqlite");
+  if (!file) return {};
+  const database = new DatabaseSync(join(folder, file), { readOnly: true });
+  try {
+    const tables = database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf%' ESCAPE '\\'").all();
+    return Object.fromEntries(tables.map(({ name }) => [String(name), database.prepare(`SELECT * FROM "${String(name)}"`).all().map((row) => ({ ...row }))]));
+  } finally {
+    database.close();
+  }
+}
 
 /** The reply, if the request was accepted. */
 function accepted<T extends { ok: boolean }>(reply: T): Extract<T, { ok: true }> {
@@ -94,13 +113,15 @@ async function main(): Promise<void> {
   const scripts = readdirSync(join(scratch, "page", "assets")).filter((file) => file.endsWith(".js"));
   check("the page has the same version", scripts.some((file) => readFileSync(join(scratch, "page", "assets", file), "utf8").includes(version)));
   const index = readFileSync(join(scratch, "page", "index.html"), "utf8");
-  for (const path of ["/", "/room/KXBWQZ", "/admin"]) {
+  for (const path of ["/", "/room/KXBWQZ", "/admin", "/admin/visitors"]) {
     const answer = await fetch(`${site}${path}`, { headers: AS_A_BROWSER });
     check(`${path} gives the page`, answer.status === 200 && (await answer.text()) === index, answer.status);
   }
   // What players download is what the page names, and what those files import: the admin page is in neither.
   const withAdmin = scripts.filter((file) => readFileSync(join(scratch, "page", "assets", file), "utf8").includes("/admin/api/"));
   check("the admin page is in a file of its own, which the game's page doesn't load", withAdmin.length === 1 && !index.includes(withAdmin[0]!), withAdmin);
+  const adminSize = gzipSync(readFileSync(join(scratch, "page", "assets", withAdmin[0]!))).length;
+  check(`the admin page stays small: ${Math.round(adminSize / 1000)} KB of at most 60 to download`, adminSize < 60_000);
   const built = await fetch(`${site}/assets/${scripts[0]}`);
   check("the browser may keep a built file", built.status === 200 && /immutable/.test(built.headers.get("Cache-Control") ?? ""), built.headers.get("Cache-Control"));
   for (const headers of [{}, AS_A_BROWSER]) {
@@ -168,8 +189,14 @@ async function main(): Promise<void> {
   const live = (await admin.json()) as LiveAnswer;
   const shown = live.rooms.find((room) => room.code === code);
   check("they are for the admin key, with the game and its players", admin.status === 200 && live.connections === 2 && shown?.game?.round === 1 && shown.players.map((player) => player.name).join() === "Ana,Ben", live);
+  const [oneGame, unopened, noKey] = await Promise.all([ask(`live/${code}`, ADMIN_KEY), ask("live/QQQQ", ADMIN_KEY), ask(`live/${code}`)]);
+  const one = (await oneGame.json()) as OneRoomAnswer;
+  check("one game can be opened with the key only, without what its dice come from", oneGame.status === 200 && one.room?.code === code && one.game?.players.length === 2 && !("rng" in one.game) && noKey.status === 401, one);
+  check("and a room that isn't open is no error", unopened.status === 200 && ((await unopened.json()) as OneRoomAnswer).room === null, unopened.status);
+  const countries = shown?.players.map((player) => player.country);
+  check("with each player's country as Cloudflare says it, whatever a visitor writes", countries?.join() === "LK,LK", countries);
   check("and no browser keeps the answer", admin.headers.get("Cache-Control") === "no-store" && /json/.test(admin.headers.get("Content-Type") ?? ""), [...admin.headers]);
-  check("the admin key changes nothing: it can only look", (await askLive(ADMIN_KEY, "POST")).status === 405);
+  check("the admin key changes no room and no game: it can only look at them", (await askLive(ADMIN_KEY, "POST")).status === 405);
 
   const cy = open(version);
   const waiting = accepted(await cy.emitWithAck("room:create", { name: "Cy", maxPlayers: 4, visibility: "public" }));
@@ -224,8 +251,61 @@ async function main(): Promise<void> {
   const back = await ana.emitWithAck("room:restore", { ...backup, seatId: created.seatId, token: created.token });
   check("and the other player is back in it", back.ok && back.room.away.length === 0, back);
 
-  console.log("Starting it without its key…");
+  // Two who agreed that we count them when they come back; Ben changes his mind.
+  const [anasNumber, bensNumber] = ["a1".repeat(16), "b2".repeat(16)];
+  ana.emit("player:counted", anasNumber);
+  ben.emit("player:counted", bensNumber);
+  const players = () => statsInside().players ?? [];
+  accepted(await ben.emitWithAck("room:leave"));
+  accepted(await cy.emitWithAck("room:create", { name: "Cy", maxPlayers: 4, visibility: "public" }));
+  await waitFor("the stats database to be tried", async () => ((await (await askLive(ADMIN_KEY)).json()) as LiveAnswer).stats !== "unknown");
+  const { stats } = (await (await askLive(ADMIN_KEY)).json()) as LiveAnswer;
+  check("the stats database works", stats === "working", stats);
+  const change = (what: string, method: string, sent?: object, key: string | undefined = ADMIN_KEY) =>
+    fetch(`${site}/admin/api/${what}`, { method, headers: { ...AS_A_BROWSER, Authorization: `Bearer ${key}` }, ...(sent && { body: JSON.stringify(sent) }) });
+  const made = await change("links", "POST", { place: "facebook", name: "Group A" });
+  const link = (await made.json()) as PostLink;
+  check("a link for a post can be made with the key only", made.status === 200 && link.code === "fb-a-01" && (await change("links", "POST", { place: "facebook", name: "Group A" }, "x")).status === 401, link);
+  const other = (await (await change("links", "POST", { place: "reddit", name: "Group A" })).json()) as PostLink;
+  const byPost = open(version, `&ref=${link.code}`);
+  await waitFor("the visit by the link", async () => byPost.connected);
   for (const connection of connections) connection.disconnect();
+  const forgetful = open(version);
+  const forgotten = await Promise.race([forgetful.emitWithAck("player:forget", bensNumber), new Promise((done) => setTimeout(done, 25_000, "no answer"))]);
+  check("one who no longer wants to be counted is forgotten, and hears so", JSON.stringify(forgotten) === JSON.stringify({ ok: true }) && players().length === 1, [forgotten, players()]);
+  forgetful.disconnect();
+  check("the visitors are not shown without the key", (await ask("visits?days=7")).status === 401);
+  const opened = () => (statsInside().day_counts ?? []).filter((row) => (row as { what: string }).what === "rooms");
+  const ended = () => (statsInside().games ?? []).some((row) => (row as { ending: string | null }).ending !== null);
+  await waitFor("the room and the game to be written once everybody has left", async () => opened().length > 0 && ended(), 25_000).catch((error: Error) => problems.push(error.message));
+  const inside = statsInside();
+  check("the room is counted by its kind", JSON.stringify(opened()) === JSON.stringify([{ day: new Date().toISOString().slice(0, 10), what: "rooms", which: "public", count: 1 }]), inside);
+  // Everyone here has one address and one browser, and the server restarted in between: that is one visitor.
+  const visits = await ask("visits?days=7", ADMIN_KEY);
+  const seen = (await visits.json()) as VisitsAnswer;
+  check("one visitor, however often they came back, and that they finished a game", visits.status === 200 && JSON.stringify([seen.days.map((day) => day.visits), seen.now.country, seen.now.via, seen.now.way]) === JSON.stringify([[1], { LK: 1 }, { website: 1 }, { "phone/3": 1 }]), seen);
+  const removed = await change(`links?code=${other.code}`, "DELETE");
+  const byLink = (await (await ask("links?days=7", ADMIN_KEY)).json()) as LinksAnswer;
+  check("that visitor counts for the link they came by last, with the game they finished, and a removed link is gone", removed.status === 200 && JSON.stringify(byLink.links.map(({ code: one, steps }) => [one, steps])) === JSON.stringify([["fb-a-01", [0, 0, 0, 1, 0]]]), byLink);
+  const returned = (await (await ask("returning?days=7", ADMIN_KEY)).json()) as ReturningAnswer;
+  check("the one who agreed is counted as new, by a hash of the number", returned.active === 1 && returned.all.players === 1 && returned.weeks.length === 1 && returned.played === 1 && !JSON.stringify(inside).includes(anasNumber), [returned, players()]);
+  const games = await ask("games?days=7&offset=330", ADMIN_KEY);
+  const recorded = (await games.json()) as GamesAnswer;
+  check("the game that Ben left has one record, with its winner", games.status === 200 && JSON.stringify([recorded.now.games, recorded.now.running, recorded.now.won, recorded.now.people, recorded.latest.length]) === "[1,0,1,2,1]", recorded);
+  check("which is not shown without the key", (await ask("games?days=7")).status === 401 && (await ask("countries?days=7")).status === 401);
+  const played = (await (await ask("countries?days=7", ADMIN_KEY)).json()) as CountriesAnswer;
+  check("with its players' country", JSON.stringify(played.now) === JSON.stringify({ players: { LK: 2 }, games: { LK: 1 } }), played);
+  const board = await ask("board?days=366", ADMIN_KEY);
+  const sums = (await board.json()) as BoardAnswer;
+  check("the board's sums come from Cloudflare's own database", board.status === 200 && sums.tiles.length === 40 && sums.dice.length === 11 && sums.games === 1, sums);
+  const held = (await (await ask("server?days=7", ADMIN_KEY)).json()) as ServerAnswer;
+  check("the server's day: two people at once, and the game of this version", held.now.people === 2 && held.now.saved > 0 && JSON.stringify(held.versions.map((one) => [one.version, one.games, one.won])) === JSON.stringify([[version, 1, 1]]), held);
+  const { saved, counted, maxRooms } = (await (await askLive(ADMIN_KEY)).json()) as LiveAnswer;
+  check("and its limits, with what is used of them today", saved.most === 80_000 && saved.now > 0 && counted.most === 10_000 && counted.now > 0 && maxRooms === 100, { saved, counted, maxRooms });
+  check("a period that is none is refused", (await ask("visits?days=0", ADMIN_KEY)).status === 400);
+  check("and nothing about players is in the database: no name, code or address", !/Ana|Ben|"Cy|127\.0\.0\.1|::1/.test(JSON.stringify(inside)) && !JSON.stringify(inside).includes(code), inside);
+
+  console.log("Starting it without its key…");
   stop(game);
   game = await startGame(root, scratch, PORT, { ...vars, MOVE_KEY: "", ADMIN_KEY: "too-short" });
   const keyless = await fetch(`${site}/health`);

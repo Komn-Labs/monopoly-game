@@ -6,9 +6,12 @@ import { UpdateScreen } from "../nativeApp/UpdateScreen.js";
 import { CallMark } from "../panels/CallBar.js";
 import { ChatPanel } from "../panels/ChatPanel.js";
 import { Sheet } from "../panels/PhoneParts.js";
-import { useUprightRoom } from "../game/usePhoneLayout.js";
-import { LOOKS } from "../themes/ThemeRoot.js";
+import { CHAT_FOLDED, useScreenTheme, useTouchScreen, useUprightRoom } from "../game/usePhoneLayout.js";
+import { useScreenAwake } from "../game/phoneFeatures.js";
+import { LOOKS, LookOf } from "../themes/ThemeRoot.js";
 import { ColorPicker } from "./ColorPicker.js";
+import { NotifyBell } from "../app/Notify.js";
+import { NewVersionScreen } from "../app/NewVersionScreen.js";
 import { InviteLink } from "./InviteLink.js";
 import { ConnectionBanner } from "./ErrorScreens.js";
 import { RoomTheme } from "./RoomTheme.js";
@@ -20,19 +23,11 @@ import type { OnlineWaiting } from "../game/useOnlineGame.js";
 
 /**
  * The server runs another version of the game: everyone in a room must run the same rules.
- * The app's files are on the phone, so a reload changes nothing there: it gets the new ones (nativeApp/UpdateScreen.tsx).
+ * The new version comes by itself: in the app its files are fetched (nativeApp/UpdateScreen.tsx), on the website the service
+ * worker's (app/NewVersionScreen.tsx).
  */
 export function OutdatedScreen({ inApp = IN_APP }: { inApp?: boolean }) {
-  if (inApp) return <UpdateScreen />;
-  return (
-    <LobbyPage>
-      <h2 className="lobby__heading">A new version is out</h2>
-      <p className="online__note">The game has been updated. Reload the page to play with everyone else.</p>
-      <button type="button" className="roll-button" onClick={() => window.location.reload()}>
-        Reload
-      </button>
-    </LobbyPage>
-  );
+  return inApp ? <UpdateScreen /> : <NewVersionScreen />;
 }
 
 /**
@@ -40,7 +35,7 @@ export function OutdatedScreen({ inApp = IN_APP }: { inApp?: boolean }) {
  * as a sheet from a button in the top bar instead. room.css changes the layout
  * at the same width.
  */
-export const ROOM_NARROW = "(max-width: 1260px)";
+export const ROOM_NARROW = CHAT_FOLDED;
 
 function watchNarrow(changed: () => void): () => void {
   const query = typeof window === "undefined" ? undefined : window.matchMedia?.(ROOM_NARROW);
@@ -72,8 +67,11 @@ function lastLine(chat: OnlineWaiting["chat"]): string {
  * `phone`, `narrow`: draw it for a phone or a narrow computer whatever the screen (tests).
  */
 export function WaitingScreen({ waiting, phone: phoneGiven, narrow: narrowGiven }: { waiting: OnlineWaiting; phone?: boolean; narrow?: boolean }) {
+  const touch = useTouchScreen();
   const phoneNow = useUprightRoom();
   const phone = phoneGiven ?? phoneNow;
+  // Waiting for friends can take minutes, and a dark phone loses its connection.
+  useScreenAwake(phone || touch);
   const narrowSeen = useSyncExternalStore(watchNarrow, narrowNow, narrowNow);
   // The chat is folded away (a row on a phone, a button on a narrow computer) and opens as a sheet.
   const chatFolded = phone || (narrowGiven ?? narrowSeen);
@@ -85,6 +83,8 @@ export function WaitingScreen({ waiting, phone: phoneGiven, narrow: narrowGiven 
   const enough = room.seats.length >= MIN_PLAYERS;
   const theme = THEMES.find(({ id }) => id === room.settings.themeId) ?? THEMES[0];
   const look = LOOKS[theme.id];
+  // The pieces the game will have on this screen: a phone plays every game with Model city's.
+  const pieces = useScreenTheme(theme.id);
   const [sheet, setSheet] = useState<RoomSheet | null>(null);
   // Folded away, the chat counts what others have said since it was last open.
   const heard = chat.messages.filter((message) => message.from !== chat.me).length;
@@ -103,7 +103,9 @@ export function WaitingScreen({ waiting, phone: phoneGiven, narrow: narrowGiven 
   const chatPanel = <ChatPanel chat={chat} colorOf={colorOf} drawn />;
   const owners = Object.fromEntries(room.seats.filter((seat) => seat.id !== me).map((seat) => [seat.color, seat.name]));
   const piece = mine && (
-    <ColorPicker label="Your piece" value={mine.color} taken={room.seats.map((seat) => seat.color)} owners={owners} onPick={(color) => void waiting.chooseColor(color)} />
+    <LookOf theme={pieces}>
+      <ColorPicker label="Your piece" value={mine.color} taken={room.seats.map((seat) => seat.color)} owners={owners} onPick={(color) => void waiting.chooseColor(color)} />
+    </LookOf>
   );
 
   // data-picked: the page leans towards the picked theme's colours, and fades over when it changes.
@@ -134,16 +136,17 @@ export function WaitingScreen({ waiting, phone: phoneGiven, narrow: narrowGiven 
           </button>
         )}
         <InviteLink code={room.code} label={phone ? "Invite" : "Copy invite link"} className="invite--top" />
+        {mine && <NotifyBell className="room__bell" />}
         <button type="button" className="room__leave" onClick={waiting.leave} aria-label={phone ? leaveText : undefined} title={phone ? leaveText : undefined}>
           <RoomIcon name="leave" />
           {!phone && leaveText}
         </button>
       </header>
-      <ConnectionBanner />
+      <ConnectionBanner watching={watching} />
 
       <section className="room__middle" aria-label="The board and the players">
         <img className="room__board" src={look.room.board} alt={`The board you will play on: ${theme.name}`} draggable={false} />
-        <Stage room={room} me={me} look={look} onAddBot={isHost ? () => void waiting.addBot() : undefined} onRemoveBot={isHost ? (id) => void waiting.removeBot(id) : undefined} />
+        <Stage room={room} me={me} look={LOOKS[pieces]} onAddBot={isHost ? () => void waiting.addBot() : undefined} onRemoveBot={isHost ? (id) => void waiting.removeBot(id) : undefined} />
       </section>
 
       {phone ? (

@@ -18,8 +18,10 @@ import { lastLook } from "./loading/lastLook.js";
 import { picturesOf, roomPictures, usePictures, usePicturesBehind } from "./loading/pictures.js";
 import { LOOKS, ThemeRoot } from "./themes/ThemeRoot.js";
 import { useScreenTheme } from "./game/usePhoneLayout.js";
+import { UpdateBar } from "./app/UpdateBar.js";
+import { useKeptGame } from "./app/useApp.js";
 import { useRoute } from "./route.js";
-import { useServerConnection } from "./socket.js";
+import { browserStorage, counted, useServerConnection } from "./socket.js";
 
 /**
  * No page with a board or coins on it opens before its pictures are here (loading/pictures.ts), or ten
@@ -33,9 +35,11 @@ export function App() {
   // The one-screen game and the pages to read need no server. Asked here, outside the crash guard: a player whose
   // page crashed stays connected, so the seat is kept until they reload, as the crash page says.
   useServerConnection(online);
+  useKeptGame(route.page === "local");
   // A crash anywhere shows a page that says so and offers a reload, never a blank screen (7.6).
   return (
     <CrashGuard>
+      <UpdateBar />
       {route.page === "local" ? (
         <LocalApp />
       ) : route.page === "privacy" || route.page === "terms" ? (
@@ -43,7 +47,7 @@ export function App() {
           <LegalPage name={route.page} />
         </ThemeRoot>
       ) : route.page === "admin" ? (
-        <AdminPage />
+        <AdminPage view={route.view} room={route.room} />
       ) : (
         <OnlineApp code={route.page === "room" ? route.code : null} />
       )}
@@ -118,37 +122,31 @@ export function OnlinePage({ game, code }: { game: OnlineGame; code: string | nu
 }
 
 function Lobby({ game, code }: { game: OnlineLobby; code: string | null }) {
-  const { lobby, asking, answer } = useTerms(game);
+  const { lobby, asking, terms } = useTerms(game);
   return (
     <>
       <LobbyScreen game={lobby} code={code} />
-      {asking && <TermsDialog onAnswer={answer} />}
+      {asking && <TermsDialog onAnswer={terms.answer} />}
     </>
   );
 }
 
-/** The ways into a seat, each only after the player has accepted the terms (game/terms.ts). Watching needs none. */
+/**
+ * The ways into a seat, each only after the player has agreed to the terms (game/terms.ts), and with them to be
+ * counted when they come back (game/counted.ts). Watching needs neither.
+ */
 function useTerms(game: OnlineLobby) {
   const [asking, setAsking] = useState(false);
   const kept = useRef<TermsQuestion>(undefined);
-  const { ask, answer } = (kept.current ??= new TermsQuestion(browserStorage(), setAsking));
+  const terms = (kept.current ??= new TermsQuestion(browserStorage(), setAsking, () => counted.agreed()));
   const lobby: OnlineLobby = {
     ...game,
-    mayPlay: ask,
-    create: async (...room) => void ((await ask()) && (await game.create(...room))),
-    join: async (...room) => void ((await ask()) && (await game.join(...room))),
-    resume: async () => void ((await ask()) && (await game.resume())),
+    mayPlay: terms.ask,
+    create: async (...room) => void ((await terms.ask()) && (await game.create(...room))),
+    join: async (...room) => void ((await terms.ask()) && (await game.join(...room))),
+    resume: async () => void ((await terms.ask()) && (await game.resume())),
   };
-  return { lobby, asking, answer };
-}
-
-/** This browser's storage; none only means that the terms are asked again after a reload. */
-function browserStorage(): Storage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
+  return { lobby, asking, terms };
 }
 
 function LobbyScreen({ game, code }: { game: OnlineLobby; code: string | null }) {

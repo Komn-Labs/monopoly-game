@@ -22,13 +22,13 @@ const move: Move = { seq: 1, playerId: "p1", action: { type: "roll" }, random: 7
 /** Never called: it only has to compile. */
 function serverSide(hub: Hub, socket: GameSocket) {
   socket.on("room:join", (request, reply) => {
-    expectTypeOf(request).toEqualTypeOf<{ code: string; name: string }>();
-    reply({ ok: true, room, seatId: "p1", token: "secret" });
+    expectTypeOf(request).toEqualTypeOf<{ code: string; name: string; ticket?: string }>();
+    reply({ ok: true, room, seatId: "p1", token: "secret", game: null });
     reply({ ok: false, error: { code: "full", message: "Room KXBW is full" } });
     // @ts-expect-error a joined reply needs the player's seat
-    reply({ ok: true, room, token: "secret" });
+    reply({ ok: true, room, token: "secret", game: null });
     // @ts-expect-error and the seat's token
-    reply({ ok: true, room, seatId: "p1" });
+    reply({ ok: true, room, seatId: "p1", game: null });
     // @ts-expect-error not an error code
     reply({ ok: false, error: { code: "room-full", message: "" } });
   });

@@ -15,7 +15,8 @@ import { tokenNameFor } from "../board/PlayerToken.js";
 import { motionPictures, type Look } from "../themes/look.js";
 import { touchNow } from "../game/usePhoneLayout.js";
 import { connection, savesData, type Connection } from "./connection.js";
-import { openImage, picturesOf, tryHard } from "./pictures.js";
+import { openImage, tryHard } from "./heldPictures.js";
+import { picturesOf } from "./pictures.js";
 
 /** How many of this game's pictures are fetched at once. */
 export const NEEDED_AT_ONCE = 2;

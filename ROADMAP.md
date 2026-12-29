@@ -34,9 +34,9 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 26 December 2026.* **96 of 127 steps done.**
+*Updated 29 December 2026.* **118 of 132 steps done.**
 
-- ✅ **Phase 0, Foundation**: done. The code is on GitHub (private repository
+- ✅ **Phase 0, Foundation**: done. The code is on GitHub (public repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
   Phase 2 on, one pull request per step.
 - ✅ **Phase 1, Game engine**: done. All the rules for one turn work and are
@@ -228,15 +228,13 @@ How we get from today's board demo to a finished online multiplayer game.
   in the background, this game's characters first.
   **8.10** done (25 December 2026): a player can block another (for themselves only) and
   report a message or a player, which reaches the team's Discord channel.
-- 🎸 **Phase 10, Theme boards**: started, 0 of 8. A game has a theme now: the
-  host picks it in the waiting room (or the players on the setup screen), and
-  the board, pieces, houses and cards change for everyone. There is one now,
-  **Model city** (Phase 11): **General**, the look the game always had, was removed on
-  22 December 2026 (the owner: new themes come later); the pickers stay on
-  the screens, offering only Model city. Next is **Last Encore**, a
-  rock world tour ([docs/THEMES.md](docs/THEMES.md)). 10.1 and the rest of 10.2
-  can start now.
-- 🏙️ **Phase 11, Model city look**: 7 of 10. **11.1** to **11.6** and **11.10** done, and part
+- 🎸 **Phase 10, Theme boards**: started, 7 of 8. A game has a theme: the host picks it in the waiting room (or
+  the players on the setup screen), and the board, pieces, dice, cards and every name change for everyone. There
+  are two: **Model city** (Phase 11), and since **10.7** **Last Encore**, a rock world tour
+  ([docs/THEMES.md](docs/THEMES.md); its design sheet is [docs/last-encore/sheet.html](docs/last-encore/sheet.html)).
+  General, the look the game always had, was removed on 22 December 2026. 10.8, the playtest: played by machine,
+  and next with real players.
+- 🏙️ **Phase 11, Model city look**: 8 of 11. **11.1** to **11.6**, **11.10** and **11.11** done, and part
   of 11.7 ([docs/MODEL-CITY.md](docs/MODEL-CITY.md), section 2, lists
   them): 3D characters, houses and hotels, the new property card and picture
   cards, all in the Model city theme; and a new home page, waiting room and
@@ -244,9 +242,10 @@ How we get from today's board demo to a finished online multiplayer game.
   look: all of these pages and the Model city theme are dark, and colours fade
   from one theme to the next. **11.10** (added 23 December 2026): the waiting room
   shows the picked theme's board in 3D, with the players' characters standing under it
-  and moving at random. **Next: the rest of 11.7
+  and moving at random. **11.11** (added 28 December 2026): the first page, drawn new: two
+  heroes on the board under a full moon, a name and one large Quick Play. **Next: the rest of 11.7
   (message pages and the one-screen setup page).**
-- 🚀 **Phase 9, Launch**: 5 of 8. **9.1** and **9.2** done early (before Phase
+- 🚀 **Phase 9, Launch**: 6 of 9. **9.9** (28 December 2026) done: a new player agrees once, with one button. **9.1** and **9.2** done early (before Phase
   8): the page on Cloudflare Pages, the server on Render. **9.6** (added 24
   December 2026) done: the page and the server are one Cloudflare Worker, with
   the rooms in a Durable Object and plain WebSockets in place of Socket.IO
@@ -280,22 +279,22 @@ How we get from today's board demo to a finished online multiplayer game.
   **12.9** built, waiting for the
   owner's playtest of a public room that fills with bots (checks: bot games in
   `check:full`, a whole online game with bots, `check:online` with a phone).
-- 📱 **Phase 13, Mobile**: planned 22 December 2026, 7 of 12. **The main
+- 📱 **Phase 13, Mobile**: planned 22 December 2026, 9 of 12. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
   the home screen like an app and sends notifications
   ([docs/MOBILE.md](docs/MOBILE.md)). It builds on 8.4's phone game screen.
   The Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)), and so
   does the iPhone app (13.12, [docs/IOS.md](docs/IOS.md)).
-  **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.3** (the other pages on a phone), **13.4** (coming back after switching apps), **13.5** (gestures and board zoom), **13.6** (tablets) and **13.7** (lighter on data and battery) are built. **Next: 13.8.** The owner's 11.8 will rebuild the results page: it must keep working on a phone, which the phone browser check looks at.
-- 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 0 of 8. A
+  **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.3** (the other pages on a phone), **13.4** (coming back after switching apps), **13.5** (gestures and board zoom), **13.6** (tablets), **13.7** (lighter on data and battery), **13.8** (install to the home screen) and **13.9** (notifications) are built; the last two not tried on real phones yet, and 13.9 waits for its keys on the live server (README.md). **13.10**: its checks are built. **Next: the playtest on four real phones** ([docs/PLAYTEST.md](docs/PLAYTEST.md)). The owner's 11.8 will rebuild the results page: it must keep working on a phone, which the phone browser check looks at.
+- 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 12 of 12 built. A
   private page at `/admin` (secret key) shows the games being played now,
   visitors per day, their countries and game stats, kept in Cloudflare's own
   free database (D1; the plan was rewritten for Cloudflare on 27 December, and
   has 12 steps since the owner's list of that day). Its
   data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **14.1** (admin
-  login and live games) is built, the first of the 12. **Next: 14.2 (the database).**
+  login and live games), **14.2** (the database), **14.3** (countries), **14.4** (visits), **14.5** (game records), **14.6** (overview, visitors and countries), **14.7** (games and fair play), **14.8** (server page and its browser check), **14.9** (one game, opened up), **14.10** (board page), **14.11** (links for posts) and **14.12** (coming back) are built: all 12. The owner still signs off the phase on the live site. They decided on 27 December to go live with 14.12's question without anyone with legal knowledge having read it.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -366,11 +365,11 @@ with Play again, Change players and Look at the board.
 | 6 | Online multiplayer | L | 11 / 11 ✅ | Friends play on different computers ✅ |
 | 7 | Lobby and room screens | M | 6 / 6 ✅ | Join a game from a link |
 | 8 | Polish | M | 6 / 9 | Looks and feels finished |
-| 9 | Launch | S | 4 / 7 | Live on the internet |
+| 9 | Launch | S | 6 / 9 | Live on the internet |
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
-| 11 | Model city look | L | 6 / 9 | The approved new design, as a theme |
+| 11 | Model city look | L | 8 / 11 | The approved new design, as a theme |
 | 12 | Computer players (bots) | L | 8 / 9 | Bots fill rooms and play like people |
-| 13 | Mobile | L | 7 / 11 | Every page on a phone, then an app to install |
+| 13 | Mobile | L | 9 / 12 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
 
 Phase 11 comes before 8.5 and 10.3: they work on the pages it rebuilds.
@@ -2189,6 +2188,15 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
   - Achieve: ✓ both open by their address, with no server, on a computer and a phone;
     ✓ `check:online`: no room before the terms are accepted, and nobody is asked twice.
     Before the launch: someone with legal knowledge reads them.
+- [x] **9.9 One agreement before playing online** · S (#288) *(added 28 December 2026, at the owner's request)*
+  - Build: one window with one button, **Agree and play**, instead of a box to tick and then the question
+    of 14.12. It covers the terms, the privacy policy, being 13 or older and being counted on coming back.
+    Asked once; again only when the terms change in an important way. No email address, no account.
+  - How: `TermsDialog.tsx`, `game/terms.ts`, `game/counted.ts`; docs/ADMIN.md, section 6. Counting is
+    turned off in the privacy policy. Earlier answers stay.
+  - Achieve: ✓ tests: nothing is kept before the press, and an earlier no stays a no; ✓ the online, phone,
+    tablet and admin checks reach the room with one press; the words and the button are in sight together at
+    every phone size. Open: whether one yes for both is enough in the EU (nobody with legal knowledge has read it).
 
 **Phase done when:**
 - [ ] 🚀 Anyone with the link can play a full game online.
@@ -2199,38 +2207,66 @@ Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds worki
 **Plan:** [docs/THEMES.md](docs/THEMES.md) (names, card texts, colours, who
 does what). It doesn't wait for Phase 9.
 
-- [ ] **10.1 Design sheet** (Prabashana; #110)
+- [x] **10.1 Design sheet** (#110)
   - Build: a mock-up page of the whole board, a tile card, a drawn card, the
     dice and the pieces, from sections 4 to 6.
+  - As built (28 December 2026): [docs/last-encore/sheet.html](docs/last-encore/sheet.html), one page with every drawing in it.
+    Three names were real places or events and were changed (docs/THEMES.md, section 4). Merging it is the yes to
+    the look and the names.
   - Achieve: the team agrees on the look and the names.
-- [ ] **10.2 Themes in the engine** (Gaya; #111)
+- [x] **10.2 Themes in the engine** (Gaya; #111)
   - Build: a game knows its theme; tile names and card texts come from it.
   - How: `themeId` in the settings, `shared/src/themes/`, a `tileName` helper
     for the engine's messages. The saved-game version goes up.
-  - So far: `themeId`, checked by the engine and the server. Left: the words.
-  - Achieve: tests show every theme has all 40 names and 32 cards; a General
-    game reads as it does today.
-- [ ] **10.3 Themes on the screen** (Gaya, after 10.2; #112)
+  - As built (27 December 2026): each theme's words are one file in `shared/src/themes/`, and `words.ts`
+    looks them up. A tile and a card in the engine have no name or text of their own, so code that shows one
+    without asking the theme doesn't typecheck. `themeId` was built with Model city, and the saved game didn't
+    change again, so its version stays. The words "station" and "utility" and the pages before a game are the same in every theme.
+  - Achieve: ✓ tests show every theme has all 40 names and 32 cards, and that each card says what it does; a
+    Model city game reads as it did; whole games in a made-up theme never say one of Model city's words.
+- [x] **10.3 Themes on the screen** (Gaya, after 10.2; #112)
   - Build: colours, icons, dice, pieces and the centre come from the theme.
   - How: turn the fixed colours in `client/src/styles.css` into CSS variables.
-  - Achieve: General looks the same as before, checked with screenshots.
-- [ ] **10.4 Choosing a theme** (Gaya; #113)
+  - As built (28 December 2026): how a game looks is one shared sheet, `client/src/themes/game.css`, which names no
+    colour; a theme is a sheet of values for its variables (`themes/city/city.css`) and a `Look` for the pictures, the
+    sets' colours and what the pieces are called. `themes/colors.test.ts` fails on a colour in a shared sheet and on a
+    variable a theme forgot. Tablets show the game's theme; a phone still shows Model city always.
+  - Achieve: ✓ Model city looks the same: with the values put back in place of the variables, every rule is what it
+    was, and pictures of 14 screens on a computer, a tablet and a phone match. Other values change the whole screen.
+- [x] **10.4 Choosing a theme** (Gaya; #113)
   - Build: a picker with a preview on the setup screen and in the waiting room.
   - How: one more room setting (`room:settings`), set by the host.
-  - So far: all of this. Left: the theme in the home page's list of public rooms.
-  - Achieve: everyone in a room sees the host's choice before the game starts.
-- [ ] **10.5 Last Encore: words** (Prabashana; #114)
+  - As built (28 December 2026): the pickers came with Model city. A public room says its board in the home page's
+    list too, from the server (`RoomListing.themeId`).
+  - Achieve: ✓ everyone in a room sees the host's choice before the game starts: `npm run check:online` has the host
+    pick a board, and checks the list, the other player's waiting room, both games, and one after a reload.
+- [x] **10.5 Last Encore: words** (#114)
   - Build: sections 4 and 5 in `shared/src/themes/`.
-  - Achieve: a whole game shows no General name anywhere, the log included.
-- [ ] **10.6 Last Encore: board** (Prabashana; #115)
+  - As built (28 December 2026): `shared/src/themes/lastEncore.ts`. Players can't pick it before its look is finished
+    (10.7), so the tests play in it by lending its words to Model city (`withWords`). Two card texts changed, because
+    they said "Start" and "hotel". A theme now also says how it writes a paid tax ("for the smashed guitar") and its jail card with "a" or "an".
+  - Achieve: ✓ whole random games in it show none of Model city's names, on any screen, in the log or in the engine's messages.
+- [x] **10.6 Last Encore: board** (#115)
   - Build: colours, logo, centre art, tile cards and card backs.
-  - Achieve: it matches the design sheet and every tile is readable.
-- [ ] **10.7 Last Encore: dice, pieces, icons** (Prabashana; #116)
+  - As built (28 December 2026): `client/src/themes/lastEncore/`: the design sheet's drawings, which moved there, and a
+    sheet of values. The icons came with it, because the cards show them. The theme is in `THEMES` but not offered to
+    players (`UNFINISHED`) until 10.7, because its dice and pieces are still Model city's. A phone shows Model city's
+    look with this theme's words, as in every theme.
+  - Achieve: ✓ pictures of 14 screens match the design sheet, and whole games play in it on a computer and a tablet with
+    no console errors. Every tile's words fit at 6 sizes, and `npm run check:browser` now checks that in any theme.
+- [x] **10.7 Last Encore: dice, pieces, icons** (#116)
   - Build: the dice colours, 8 pieces and the icons in section 6, as SVG files.
-  - Achieve: every piece can be told apart on the board.
+  - As built (28 December 2026): players can pick Last Encore now. The icons came with 10.6. Each piece is one drawing;
+    its coins and the 8 frames it plays while moving are made from it (`npx tsx docs/last-encore/pieces.ts`). The
+    waiting room shows the theme's board in 3D with a stage and a crowd on it, and its pieces on the stands.
+  - Achieve: ✓ every piece can be told apart on the board, by its shape and by the glow in its player's colour.
 - [ ] **10.8 Playtest** (everyone; #117)
   - Build: whole games on a computer and a phone, one of them online with 4
     players; fix what they show.
+  - Played by machine on 28 December 2026: a whole game in each theme on one screen until it ended, and an online game with
+    four people at four sizes of computer and tablet. Found and fixed: with the chat open on a small tablet sideways
+    (1024 × 768) "Your turn" broke into two lines over the logo, in every theme; the tablet check now plays at that size.
+    **Still to do: the same games with real players.**
   - Achieve: **Last Encore is finished.** A later theme needs only its words
     and pictures.
 
@@ -2330,6 +2366,22 @@ It comes **before 8.5 and 10.3**, which work on the same pages (8.4 was done fir
     room fits one screen without scrolling, and on computers from 1024 × 768 to
     1920 × 1080 nothing is cut off. A piece played a motion within a second of being
     picked, then more at random. `check:browser` passes on a computer and a phone.
+
+- [x] **11.11 The first page** · M (part of #125)
+  - Added 28 December 2026 at the owner's request, from their picture: the first impression, very
+    simple. It replaces the home page of 11.7; the invite page keeps the night street.
+  - Build: a raccoon with a key and an owl with a scythe on the board under a full moon, the game's
+    name in gold, a name box and one large red Quick Play. Create Room, Join by Code, the public
+    rooms and How to play (new: four lines) open in the same place, with no window over the page,
+    and close with their own button, Escape or the phone's Back. One screen on every size, with
+    nothing to scroll to: upright the heroes stand over the controls, which are under the thumb.
+  - How: `screens/HomeScreen.tsx`, `screens/HomeScene.tsx` (the pictures) and `screens/home.css`
+    (its own colours, the same for every theme). Pictures in `assets/home/`, a smaller one of each
+    for a phone; the design and what they were made with are in `~/monopoly-game-art/home-page/`.
+  - Achieve: ✓ two browsers create, join and start a room as before; every part fits one screen
+    from 320 × 568 to 2560 × 1440, upright and sideways, with buttons of 44 px and nothing over
+    anything else (`check:browser -- --phone` and `--tablet` look at them); a phone downloads no more
+    than the budget for the home page allows (`check:size`).
 
 **Phase done when:**
 - [ ] In Model city no page shows General's look, and `check:pr` passes.
@@ -2660,7 +2712,7 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - Done (26 December 2026): `PHONE_LAYOUT` has a width rule (a phone upright is at most 700 px wide, sideways at most
     1000), so a tablet wider than that gets the computer layout, and a page being typed in keeps the layout it has when
     the keyboard makes it short (`game/steadyLayout.ts`). Upright, the board is on top and the panels
-    under it, with the chat beside them online (`themes/city/tablet.css`). With a finger (`pointer: coarse`): 44 px
+    under it, with the chat beside them online (`themes/tablet.css`). With a finger (`pointer: coarse`): 44 px
     buttons, the dice rolled by a tap, words under a card's icons, no keyboard hint, and a tooltip opened by a tap where a
     tap does nothing else (`panels/TapTips.tsx`). The setup page and the waiting room have their one-column layouts on
     an upright tablet. `scripts/check-tablet.ts` opens the windows of a game at both sizes, taps with real touches, and
@@ -2682,7 +2734,7 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
 
 **Part B: the installable app**
 
-- [ ] **13.8 Install to the home screen** · M (#178)
+- [x] **13.8 Install to the home screen** · M (#178)
   - Build: a manifest and icons, a service worker (opens at once; a game on
     one phone plays without a connection), an Update bar for new versions,
     and Install in the menu (Android's prompt; how-to on an iPhone).
@@ -2690,19 +2742,27 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
     (`client/src/name.ts`).
   - Achieve: Chrome finds it installable; offline, a game on one phone plays;
     installed on a real Android phone and iPhone.
-- [ ] **13.9 Notifications** · M (#179)
+  - Done (26 December 2026): `npm run check:app` finds it installable, plays with the server off, and changes to a new version
+    three ways. **Not done: installing on a real Android phone and a real iPhone** (part of 13.10's playtest). The icon is
+    the browser tab's die until the owner gives another.
+- [x] **13.9 Notifications** · M (#179)
   - Build: with permission, a notification for your turn, an offer to you,
     the game starting and your turn clock nearly out, only while the page is
     hidden; tapping opens the game.
   - How: Web Push from the server, which already follows each game for the
     clock (it never decides a rule); one subscription per seat, dropped with
-    the seat; VAPID keys on Render.
+    the seat; VAPID keys as secrets of the Cloudflare Worker.
   - Achieve: server tests with a stand-in sender; a real Android phone and an
     installed iPhone get all four.
+  - Done (27 December 2026): `npm run check:notify` turns them on from the waiting room and gets real ones through Google's push
+    service: the start, your turn and the last 20 seconds (the offer: server tests). **Not done:** a real Android phone and an
+    iPhone (part of 13.10's playtest), and the live server's keys (the owner, README.md, "Deploying", 7).
 - [ ] **13.10 Checks and playtest** · S (#180)
   - Build: `check:pr` and CI play on a small phone, sideways, a tablet and the
     phone online join; four people play a whole online game on real phones.
   - Achieve: the owner plays a whole game on a phone and signs it off.
+  - Partly done (27 December 2026): the checks play a phone's game at four sizes and turn the phones online. **Left: the
+    playtest** on four real phones, with the sheet [docs/PLAYTEST.md](docs/PLAYTEST.md), and the owner's sign-off.
 - [ ] **13.11 The Android app** · M *(added 25 December 2026, before Part A was done, at the owner's request)*
   - Build: the game packed inside an Android app with Capacitor. Games with bots need no
     internet; online rooms use the same server as the website. Built on GitHub, which
@@ -2760,7 +2820,7 @@ puts it live.
     contain the admin page (build output); checked in a browser with a two-tab game.
   - Built 27 December 2026. The table is a card for each room, as in the design. `check:online` opens
     the page beside its real game and compares the money; `check:worker` tries the key.
-- [ ] **14.2 The database** · M
+- [x] **14.2 The database** · M
   - Build: the server keeps stats in D1, Cloudflare's database, and plays
     exactly as now without one.
   - How: free plan, kept in the EU; the owner makes it before the merge
@@ -2773,7 +2833,9 @@ puts it live.
   - Achieve: store tests run the real SQL on Node's own SQLite, and
     `check:worker` on a local D1; a server test with a database that never
     answers still plays a whole game; README says how to make the database.
-- [ ] **14.3 Countries** · S
+  - Built 27 December 2026. It counts one thing already, the rooms opened each day (from 14.4), so that
+    it can be seen working live. The admin page says how the database is.
+- [x] **14.3 Countries** · S
   - Build: the server knows each connection's country, and the live table
     shows a flag and country name for every player.
   - How: Cloudflare sends it (`CF-IPCountry`); `worker.ts` passes it on in a
@@ -2782,11 +2844,11 @@ puts it live.
   - Achieve: tests with made-up headers (one the visitor wrote, unknown, Tor,
     none); a test that no message to a browser holds a country; on the live
     site, the owner's own country shows.
-- [ ] **14.4 Visits** · M
+- [x] **14.4 Visits** · M
   - Build: visitors to the online pages are counted per day, by country,
     device (phone, tablet, computer), first page (home or invite link), website or
     app, and how far they came: opened the page, went into a room, played a game,
-    played one to the end, played another. Rooms opened, rooms closed without a game and why, people
+    played one to the end, played another. Rooms opened (built in 14.2), rooms closed without a game and why, people
     refused at the door and why, reports by reason, and the most people and
     rooms at once are counted too. Games on one screen open no connection and are not counted.
   - How: `/socket` gains `device` and `page` beside `version`. A visitor is a hash
@@ -2797,7 +2859,7 @@ puts it live.
   - Achieve: server tests for one row per visitor per day, each step, a restart during the
     day, the adding up and deleting, bad or missing values, too many visits from
     one address; no address anywhere in the database.
-- [ ] **14.5 Game records** · M
+- [x] **14.5 Game records** · M
   - Build: every online game is recorded when it starts and when it ends:
     people and bots, their countries, public or private, rounds, length, wait before the
     start, how it ended, whether a bot won, the winner's place and best colour set, removals by
@@ -2812,7 +2874,7 @@ puts it live.
     removal reason, a restart in the middle; the counts equal the events the engine gave
     during play; the record of a full online test game matches what happened; other rooms'
     moves go on while a long game is counted.
-- [ ] **14.6 Dashboard: overview, visitors and countries** · M
+- [x] **14.6 Dashboard: overview, visitors and countries** · M
   - Build: the pages **Overview**, **Visitors** and **Countries** of the design, with a period
     picker (today, 7, 30, 90 days, a year) and the change since the period before. The overview
     begins with **Needs attention**.
@@ -2823,7 +2885,7 @@ puts it live.
   - Achieve: screen tests for the sums, empty days, a first period with nothing before it, and
     unknown countries; checked in a browser with filled test data, on a phone too; the admin chunk
     stays under an agreed size.
-- [ ] **14.7 Dashboard: games and fair play** · M
+- [x] **14.7 Dashboard: games and fair play** · M
   - Build: the pages **Games** (with the busy hours, when players leave and what happens in a
     game, why rooms don't start, characters, the latest games) and **Fair play** (bots, going first, colour sets, what a house rule does to the
     length), both narrowed by room, table and bots, and **What stands out** on the overview.
@@ -2831,10 +2893,10 @@ puts it live.
     says so. What stands out comes from fixed rules, each with the fewest games it needs.
   - Achieve: screen tests for the sums, the fair shares (games of different sizes), too few
     games and each finding; checked in a browser with test data.
-- [ ] **14.8 Server page and live check** · M
+- [x] **14.8 Server page and live check** · M
   - Build: the page **Server** (most people and rooms at once, lost connections and how soon players
     were back, how fast the server answers, problems, before and after each version, reports by
-    reason, today's limits). `check:browser --admin` plays a game and opens `/admin` in a second
+    reason, today's limits), and on the overview's **Needs attention** new reports and limits past 80%. `check:browser --admin` plays a game and opens `/admin` in a second
     tab, which must list it with the right players and money; `check:pr` and CI
     run it. The privacy policy is read once more against what is really kept.
   - Achieve: the limits on the page equal the server's own (`MAX_ROOMS`, `MAX_ROWS_A_DAY`); the
@@ -2842,22 +2904,23 @@ puts it live.
     money on purpose; on the live site the owner opens the dashboard,
     sees a real game and real countries, and signs it off.
 
-- [ ] **14.9 One game, opened up** · M
+- [x] **14.9 One game, opened up** · M
   - Build: **Open** on a live game shows its board (owners, houses, pieces), whose turn it is, what the
-    game waits for and since when, the auction or trade that is on, and what happened last.
+    game waits for and since when, the auction or trade that is on, and what happened last. **Needs
+    attention** names a game that has stopped.
   - How: `GET /admin/api/live/<code>` from the game the server follows; the last events are kept in
     memory beside it, not saved. The page words them with `describeEvent`, as the game's log does.
     Nothing on the page can change a game. The policy says that the people who run the game can see
     a live game's board and moves.
   - Achieve: server tests (an auction, a trade, a removed player, a room that closes meanwhile);
     `check:browser --admin` opens the game it plays and finds the same owners and money.
-- [ ] **14.10 Board page** · M
+- [x] **14.10 Board page** · M
   - Build: the page **Board**: the 40 tiles coloured by the measure picked, each tile's numbers, the
     table of tiles, the dice, money by round, for any or one number of players.
   - How: sums of the `tiles` of 14.5's records. The tiles stand as in the game (`tilePlacement`).
   - Achieve: tests that the sums of a finished test game equal its events (landings, rent, purchases);
     too few games says so; checked in a browser, on a phone too.
-- [ ] **14.11 Links for posts** · M
+- [x] **14.11 Links for posts** · M
   - Build: the page **Links**: the owner makes a link for each post in a group (`/?ref=fb-a-01`)
     and sees by group and by post how many came, played, and played to the end.
   - How: the home page sends the code with its connection. Only codes the owner made are counted.
@@ -2865,7 +2928,8 @@ puts it live.
     that we count which post a visitor came from.
   - Achieve: server tests (an unknown code, a second link the same day, too long a code, a removed
     link); a visit through a link shows on the page.
-- [ ] **14.12 Coming back** · M
+- [x] **14.12 Coming back** · M
+  - Changed by 9.9: no question of its own any more, players agree with the terms.
   - Build: players are asked once, before their first online game, whether we may count them when they
     come back. The page **Coming back** shows new and returning players, how many play again on day 1, 7
     and 30, by week and by link, and what share said yes.

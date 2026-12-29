@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BOARD, type GameState, type Player } from "@game/shared";
+import { BOARD, type GameState, type Player, type ThemeWords } from "@game/shared";
 import type { Effect, TileEffect } from "../game/effects.js";
 import { setKey } from "../game/fullSets.js";
 import type { VanState } from "../game/policeVan.js";
@@ -9,6 +9,8 @@ import { Pieces } from "./Pieces.js";
 import { Tile } from "./Tile.js";
 
 interface BoardProps {
+  /** What the game's theme calls the tiles: `wordsOf(game)`. */
+  words: ThemeWords;
   players: Player[];
   /** Whose turn it is: that player's piece is highlighted. */
   currentPlayerId?: string;
@@ -28,7 +30,7 @@ interface BoardProps {
   children?: ReactNode;
 }
 
-export function Board({ players, currentPlayerId, properties, onTileClick, van, travel, newSets, effects = [], children }: BoardProps) {
+export function Board({ words, players, currentPlayerId, properties, onTileClick, van, travel, newSets, effects = [], children }: BoardProps) {
   // The figures stand over the board (Pieces), not on the tiles.
   const look = useLook();
   const carried = van?.carrying ? players.find((p) => p.id === van.carrying) : undefined;
@@ -43,6 +45,7 @@ export function Board({ players, currentPlayerId, properties, onTileClick, van, 
           <Tile
             key={tile.index}
             tile={tile}
+            words={words}
             // A player in the van rides in it, not on the tile.
             players={players.filter((p) => !p.bankrupt && p.position === tile.index && p.id !== carried?.id)}
             owner={ownerId ? players.find((p) => p.id === ownerId) : undefined}
