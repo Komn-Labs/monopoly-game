@@ -48,5 +48,6 @@ export const LAST_ENCORE: Look = {
   pictures: [boardFrame, centre, ...PIECE_NAMES.map((piece) => art(`coins/coin-${piece}`))],
   piecePictures: (piece) => [art(`figures/${piece}`), art(`coins/empty-${piece}`), art(`coins/pop-${piece}`)],
   laterPictures: CITY.laterPictures,
+  fetches: CITY.fetches,
   room: { board: roomBoard, picture: roomPicture, button: roomButton },
 };

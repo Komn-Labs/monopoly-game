@@ -12,6 +12,7 @@ import { PAINTING_FILES, paintingOf } from "./places.js";
 import boardFrame from "./art/board-frame.svg?url&no-inline";
 import bone from "./art/bone.webp?url&no-inline";
 import centre from "./art/centre.webp?url&no-inline";
+import jailer from "./art/jailer.webp?url&no-inline";
 import logo from "./art/logo.webp?url&no-inline";
 import roomBoard from "./art/room/board.webp?url&no-inline";
 import roomButton from "./art/room/button.webp?url&no-inline";
@@ -25,7 +26,8 @@ export const KINGDOM: Look = {
   onStand: CITY.onStand,
   pieceName: CITY.pieceName,
   piecePictures: CITY.piecePictures,
-  laterPictures: CITY.laterPictures,
+  laterPictures: [jailer],
+  fetches: { who: "jailer", coming: "⛓️ The jailer is coming…" },
   // The signs that belong to no theme (an auction, a mortgage, a trade) are Model city's.
   icon: (what, className) => {
     if (typeof what !== "string") return <Painting name={paintingOf(what)} className={className} />;

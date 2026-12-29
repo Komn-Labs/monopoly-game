@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 import { BOARD, JAIL_INDEX, PLAYER_COLORS, WORDS, createGame, plainTileName } from "@game/shared";
 import { Board } from "../Board.js";
 import { LookOf } from "../../themes/ThemeRoot.js";
-import { DRIVE_FRAMES, VAN_COLUMNS, VAN_ROWS, VAN_SHEET_ROWS, vanTrip, type VanState } from "../../game/policeVan.js";
+import { DRIVE_FRAMES, VAN_COLUMNS, VAN_ROWS, VAN_SHEET_ROWS, vanTrip, type VanOut } from "../../game/policeVan.js";
 import { startVanSound, wakeSound } from "../../game/sound.js";
 import sheet from "./van.webp?url";
 import "../../styles.css";
@@ -41,7 +41,7 @@ function Preview() {
   // Where Ann is, and whether she is in the cell (once the van has brought her).
   const [position, setPosition] = useState(0);
   const [jailed, setJailed] = useState(false);
-  const [van, setVan] = useState<VanState | null>(null);
+  const [van, setVan] = useState<VanOut | null>(null);
   const [slow, setSlow] = useState(1);
   const going = useRef(false);
 
@@ -54,9 +54,12 @@ function Preview() {
     await new Promise((resolve) => setTimeout(resolve, 400));
     // Heard as in the game (playMove.ts): the engine idles while it waits.
     const sound = startVanSound();
-    for (const step of vanTrip(pickup, TAKEN)) {
+    const trip = vanTrip(pickup, TAKEN);
+    let at = 0;
+    for (const step of trip) {
       sound.drive(step.moving);
-      setVan({ position: step.position, picture: step.picture, carrying: step.carrying });
+      setVan({ position: step.position, picture: step.picture, carrying: step.carrying, trip, at });
+      at += step.ms;
       await new Promise((resolve) => setTimeout(resolve, step.ms * slow));
     }
     sound.stop();

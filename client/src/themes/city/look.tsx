@@ -94,6 +94,7 @@ export const CITY: Look = {
   piecePictures: (piece) => [picture(FIGURES, piece), picture(COINS, `empty-${piece}`), picture(COINS, `pop-${piece}`)],
   // The police van comes when someone goes to jail.
   laterPictures: [vanSheet],
+  fetches: { who: "van", coming: "🚨 Police on the way…" },
   // The real board in 3D with the harbour built in its middle (Blender: docs/MODEL-CITY.md, 11.10).
   room: { board: roomBoard, picture: roomPicture, button: roomButton },
 };

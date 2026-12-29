@@ -82,6 +82,11 @@ export interface Look {
   piecePictures: (piece: TokenName) => readonly string[];
   /** What a game shows only later on, never in its first moments: fetched as soon as it is open. */
   laterPictures: readonly string[];
+  /**
+   * Who fetches a player sent to jail, and what the screen says meanwhile: the police van (board/PoliceVan.tsx) or
+   * Crownmere's jailer (board/Jailer.tsx). It goes with the look on the screen: a phone draws Model city, so there it is always the van.
+   */
+  fetches: { who: "van" | "jailer"; coming: string };
   /** The waiting room's pictures of this theme (11.10): what the players are about to play on. */
   room: {
     /** The game's own board in 3D, over the players; see-through around it. */

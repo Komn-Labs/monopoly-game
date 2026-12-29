@@ -172,6 +172,10 @@ He makes the police van's trip (`client/src/game/policeVan.ts`): the same way ro
 - He stays red and stands a little bigger than the pieces, with no player's glow. His one picture is turned over when he goes right.
 - Who comes belongs to the look on the screen, so a phone, which draws Model city, still shows the van and its message.
 
+**Built (16.8):** `client/src/game/jailer.ts` plans him, `client/src/board/Jailer.tsx` draws him. He hops two tiles at a time, 1/8 second a tile, and lands on every
+corner. Everyone in a room must see the trip end at the same moment, so a phone's van drives as slowly in this theme. A torch's light round him makes him stand
+out from the dark tiles. On a side of the board he and the piece stand side by side, or he would hide it.
+
 ## 7. The dice
 
 Ivory-coloured bone with dark brown pips and slightly worn edges, to stand out on the navy sea. Thrown lower than Model city's, with less spin and fewer bounces.
@@ -185,7 +189,7 @@ Most of a theme is values and pictures. These parts weren't ready for it:
 | What | Where | Step |
 | --- | --- | --- |
 | ~~The money sign~~ | Built: `money` in the theme's words (`shared/src/themes/words.ts`), written by `formatMoney(amount, game)` | 16.2 ✓ |
-| **Who fetches a player.** The van, its sound and its message are the same in every theme | `client/src/board/PoliceVan.tsx`, `game/policeVan.ts`, `game/sound.ts`, `game/ActionBar.tsx` | 16.8 |
+| ~~Who fetches a player~~ | Built: `fetches` in the look (`client/src/themes/look.ts`) | 16.8 ✓ |
 
 The setup page, the rooms' pages and the admin page's lists and sums aren't inside one game: they keep `$` (`plainMoney`).
 The loading page is in the look of the last game, so its tips and its small game use that theme's sign and words (16.5). One game opened on the admin page has its own sign.
@@ -195,7 +199,7 @@ The loading page is in the look of the last game, so its tips and its small game
 The originals are the owner's, outside this repository, in `~/monopoly-game-art/crownvale/new-2026-12-29/`: the board, wizard, knight, queen, ranger and jailer,
 2048 × 2048 (the jailer 1024 × 1024). The scripts that cut and repaint them stay there too, as for the van and Vesper:
 `python3 cut-board.py <folder>` makes the paintings, the map without its old name and card decks, and the crown; `bash logo.sh <folder> <Chrome>` puts the
-new name in the crown's logo. `python3 cut-pieces.py <folder>` cuts out and repaints the figures. `python3 bone.py <folder>` draws the dice's bone. `npx tsx room.mts <pieces> <folder> <site>`, run in this repository
+new name in the crown's logo. `python3 cut-pieces.py <folder>` cuts out and repaints the figures. `python3 bone.py <folder>` draws the dice's bone. `python3 jailer.py <his cut picture> <folder>` makes the jailer's picture. `npx tsx room.mts <pieces> <folder> <site>`, run in this repository
 with the game served at `<site>`, photographs the real board in 3D with four figures on its map: the waiting room's pictures (`art/room/`). Run it again when the board or the pieces change. The results are in `client/src/themes/kingdom/art/`; which tile has which painting is in `places.ts` there.
 
 - **The paintings are small:** about 150 × 120 pixels each. That is enough for a tile, but soft on a property card, which is 436 wide. On the board's two sides

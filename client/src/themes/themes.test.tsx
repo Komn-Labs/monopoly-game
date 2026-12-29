@@ -8,6 +8,7 @@ import { TOKENS } from "../board/PlayerToken.js";
 import { planTrip } from "../dog/trip.js";
 import { PlaceCard, rentLines } from "../dialogs/PlaceCard.js";
 import { rentRows } from "../dialogs/tileInfo.js";
+import { vanTrip, type VanStep } from "../game/policeVan.js";
 import { ColorPicker } from "../screens/ColorPicker.js";
 import { ThemePicker } from "../screens/ThemePicker.js";
 import { paintingFile, paintingOf } from "./kingdom/places.js";
@@ -89,6 +90,31 @@ describe("Model city's icons", () => {
   it("glow over the bay at dusk on every card, with one frame for each set", () => {
     for (const t of BOARD) expect(draw("city", LOOKS.city!.cardArt(t)), plainTileName(t.index)).toContain("card-art__landmark");
     expect(new Set(BOARD.filter((t) => t.type === "property").map(cardFrame)).size).toBe(8);
+  });
+});
+
+describe("who fetches a player for jail", () => {
+  const players = createGame({ players: ["Ann", "Ben"].map((name, i) => ({ id: name, name, color: PLAYER_COLORS[i]!.value })) }).players;
+  const trip = vanTrip(30, "Ann");
+  const onBoard = (theme: ThemeId, step: VanStep) => draw(theme, <Board words={WORDS[theme]} players={players} van={{ ...step, trip, at: 0 }} />);
+
+  it("is the van on its tile, with the player on its roof, or in Crownmere the jailer over the board, and never both", () => {
+    const [out, back] = [trip[0]!, trip.at(-1)!];
+    for (const { id } of THEMES) {
+      const jailer = id === "kingdom";
+      expect(onBoard(id, out).includes('class="van"')).toBe(!jailer);
+      expect(onBoard(id, out).includes('class="jailer"')).toBe(jailer);
+      const player = jailer ? "jailer__piece" : "van__passenger";
+      expect(onBoard(id, out)).not.toContain(player);
+      expect(onBoard(id, back)).toContain(player);
+      expect(onBoard(id, back).includes("jailer__chain")).toBe(jailer);
+    }
+  });
+
+  it("has a message of his own, and his picture is fetched early", () => {
+    expect(LOOKS.kingdom.fetches.coming).toContain("jailer");
+    expect(LOOKS.city.fetches.coming).toContain("Police");
+    expect(LOOKS.kingdom.laterPictures).toEqual([expect.stringContaining("jailer.webp")]);
   });
 });
 

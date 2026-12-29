@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { randomTumble } from "./diceTumble.js";
+import { jailerTrip } from "./jailer.js";
+import { FETCH_PACE, vanTrip } from "./policeVan.js";
 
 /** A pretend browser audio: it notes when each sound source starts, and whether it can still be heard. */
 class FakeAudio {
@@ -155,6 +157,19 @@ describe("sound", () => {
     expect(heard()).toBe(driving);
     van.stop();
     expect(heard()).toBe(0);
+  });
+
+  it("plans the jailer's whole trip as he sets off, and is quiet at once when it is cut short", async () => {
+    const page = await openPage();
+    const trip = jailerTrip(vanTrip(30, "ann", FETCH_PACE.kingdom));
+    const jailer = page.startJailerSound(trip, false);
+    const starts = audio().started.map((source) => source.at);
+    expect(Math.min(...starts)).toBe(5);
+    expect(starts).toContain(5 + trip.hops[0]!.end / 1000);
+    expect(Math.max(...starts)).toBeLessThan(5 + trip.ms / 1000 + 0.5);
+    expect(audio().started.every((source) => source.heard())).toBe(true);
+    jailer.stop();
+    expect(audio().started.some((source) => source.heard())).toBe(false);
   });
 
   it("leaves a browser without audio alone", async () => {

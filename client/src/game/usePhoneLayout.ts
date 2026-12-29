@@ -104,3 +104,5 @@ export const usePageShape = (): PageShape => useSyncExternalStore(subscribeShape
 export function useScreenTheme(chosen: ThemeId): ThemeId {
   return usePhoneLayout() ? "city" : chosen;
 }
+/** The same, outside drawing. */
+export const screenThemeNow = (chosen: ThemeId): ThemeId => (phoneNow() ? "city" : chosen);

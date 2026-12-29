@@ -16,7 +16,7 @@ import { footstepsOf, type Motions } from "../themes/look.js";
 import { LOOKS } from "../themes/ThemeRoot.js";
 import { THROWS, randomTumble, tumbleMs, type Tumble } from "./diceTumble.js";
 import { applyEventToView, hopPath, withPosition } from "./eventQueue.js";
-import { vanTrip, type VanState } from "./policeVan.js";
+import { FETCH_PACE, vanTrip, type VanOut, type VanStep } from "./policeVan.js";
 import type { VanSound } from "./sound.js";
 import type { SoundName } from "./sounds.js";
 import type { Timeline } from "./timeline.js";
@@ -49,15 +49,15 @@ export interface Stage {
   tumble: (tumble: Tumble | null) => void;
   view: (state: GameState) => void;
   travel: (travel: Travel | null) => void;
-  van: (van: VanState | null) => void;
+  van: (van: VanOut | null) => void;
   message: (message: Message | null) => void;
   /** An event happens now, in the game as `shown`: its line in the log, its effect and its sound. */
   event: (event: GameEvent, shown: GameState) => void;
   sound: (name: SoundName, afterMs?: number) => void;
   /** The dice knock as they roll, or once as they show the number (reduced motion). */
   diceSound: (tumble: Tumble | null) => void;
-  /** Starts the police van's siren and engine; returns what changes and stops them. */
-  vanSound: () => VanSound;
+  /** Starts the sound of who fetches a player on this screen: the police van's siren and engine, or the jailer's steps. Returns what changes and stops it. */
+  vanSound: (trip: readonly VanStep[]) => VanSound;
   /** Playback was stopped (another game, the page closed): nothing more is shown. */
   stopped: () => boolean;
   reducedMotion: boolean;
@@ -160,7 +160,7 @@ export async function playMove({ before, events, after }: PlayedMove, stage: Sta
     // Sent to jail from the Go to Jail tile or by a card: the police van fetches the player first.
     if (event.type === "wentToJail" && (event.reason === "goToJailTile" || event.reason === "card")) {
       const pickup = shown.players.find((p) => p.id === event.playerId)?.position;
-      if (pickup !== undefined && !(await fetchWithVan(pickup, event.playerId, stage, time))) return null;
+      if (pickup !== undefined && !(await fetchWithVan(vanTrip(pickup, event.playerId, FETCH_PACE[shown.settings.themeId]), stage, time))) return null;
     }
 
     const message = messageOf(event, shown);
@@ -189,20 +189,21 @@ export async function playMove({ before, events, after }: PlayedMove, stage: Sta
 }
 
 /**
- * Drive the police van from the Jail to `pickup`, load the player, and drive
- * back, with its siren and engine on (the trip is planned in policeVan.ts): the
- * engine idles while it waits. With
+ * The police van's trip (planned in policeVan.ts): from the Jail to the player, load
+ * them, and back, with its siren and engine on: the engine idles while it waits. With
  * reduced motion it only stands by the player, facing you, for as long. Returns
- * false if playback was stopped on the way.
+ * false if playback was stopped on the way. The jailer makes the same trip, on the
+ * screens that draw his theme.
  */
-async function fetchWithVan(pickup: number, playerId: PlayerId, stage: Stage, time: Timeline): Promise<boolean> {
-  const trip = vanTrip(pickup, playerId);
-  const sound = stage.vanSound();
-  const show = ({ position, picture, carrying }: VanState) => stage.van({ position, picture, carrying });
+async function fetchWithVan(trip: readonly VanStep[], stage: Stage, time: Timeline): Promise<boolean> {
+  const sound = stage.vanSound(trip);
+  let at = 0;
+  const show = ({ position, picture, carrying }: VanStep) => stage.van({ position, picture, carrying, trip, at });
   try {
     if (stage.reducedMotion) {
-      const loading = trip.find((step) => step.carrying !== null);
-      if (loading) show(loading);
+      const loading = trip.findIndex((step) => step.carrying !== null);
+      at = trip.slice(0, loading).reduce((sum, step) => sum + step.ms, 0);
+      if (loading >= 0) show(trip[loading]!);
       sound.drive(false);
       await time.wait(trip.reduce((sum, step) => sum + step.ms, 0));
       return !stage.stopped();
@@ -210,6 +211,7 @@ async function fetchWithVan(pickup: number, playerId: PlayerId, stage: Stage, ti
     for (const step of trip) {
       sound.drive(step.moving);
       show(step);
+      at += step.ms;
       await time.wait(step.ms);
       if (stage.stopped()) return false;
     }

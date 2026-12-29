@@ -11,7 +11,7 @@ import type { LogEntry } from "./log.js";
 import type { Message } from "./playMove.js";
 import type { Effect } from "./effects.js";
 import type { Tumble } from "./diceTumble.js";
-import type { VanState } from "./policeVan.js";
+import type { VanOut } from "./policeVan.js";
 import type { Travel } from "../board/travel.js";
 import type { Viewer } from "./viewer.js";
 
@@ -49,7 +49,7 @@ export interface GamePlaying {
   /** A card just drawn, or another message: playback waits for it to be read. */
   card: Message | null;
   /** The police van, while it fetches a player from the Go to Jail tile. */
-  van: VanState | null;
+  van: VanOut | null;
   /** A piece with legs on its way to its tile. */
   travel: Travel | null;
   /** Tiles just bought, built on and so on. */

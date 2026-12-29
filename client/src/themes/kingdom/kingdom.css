@@ -620,3 +620,83 @@
 [data-look="kingdom"] .loading {
   border: 1.5px solid #a87a2c;
 }
+
+/* ---------- The jailer (board/Jailer.tsx): over the board and the pieces, under the windows ---------- */
+
+.jailer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Each stands with its foot on its place; `--lift` and `--lean` come from the hop it is in, `--off` is 1 at its highest. */
+.jailer__man,
+.jailer__piece {
+  position: absolute;
+  width: 7.6%;
+}
+
+.jailer__piece {
+  width: 5.4%;
+}
+
+.jailer__figure {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: block;
+  width: 100%;
+  transform-origin: 50% 94%;
+  transform: translateY(calc(6% - var(--lift))) rotate(var(--lean));
+}
+
+.jailer__man > .jailer__figure {
+  /* Lit by a torch, to stand out from the dark tiles. Not a player's glow. */
+  filter: brightness(1.22) contrast(1.05) drop-shadow(0 0 0.06em rgb(255 224 170 / 0.95)) drop-shadow(0 0 0.5em rgb(255 176 84 / 0.55));
+}
+
+.jailer__man,
+.jailer__piece {
+  translate: -50% 0;
+}
+
+/* His picture has the shackles at our right, so it is turned over when he goes to the right: the prisoner is behind him. */
+.jailer__man[data-faces="right"] > .jailer__figure {
+  transform: translateY(calc(6% - var(--lift))) rotate(var(--lean)) scaleX(-1);
+}
+
+/* His shadow stays on the board, and fades as he leaves it. */
+.jailer__ground {
+  position: absolute;
+  left: 4%;
+  bottom: -0.55em;
+  width: 92%;
+  height: 1.5em;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.75), rgb(0 0 0 / 0.4) 60%, transparent);
+  opacity: calc(1 - 0.5 * var(--off));
+  scale: calc(1 - 0.25 * var(--off));
+}
+
+.jailer__chain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Links: dark iron, and lighter ones between them. */
+.jailer__chain path {
+  fill: none;
+  stroke: #1c1d21;
+  stroke-width: 0.85;
+  stroke-linecap: round;
+}
+
+.jailer__chain path + path {
+  stroke: #d9dce4;
+  stroke-width: 0.46;
+  stroke-dasharray: 0.5 0.75;
+}

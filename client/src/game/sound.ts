@@ -1,6 +1,6 @@
 /**
- * Plays the game's sounds (`sounds.ts` says what they are) and the police
- * van's siren and engine, and remembers in the browser whether sound is on. They are made with
+ * Plays the game's sounds (`sounds.ts` says what they are), the police
+ * van's siren and engine and the jailer's steps and chains, and remembers in the browser whether sound is on. They are made with
  * the Web Audio API, so there are no sound files.
  *
  * A browser allows no sound before the player has clicked or pressed a key on
@@ -8,6 +8,7 @@
  * first click must not play everything that was missed.
  */
 import type { Tumble } from "./diceTumble.js";
+import type { JailerTrip } from "./jailer.js";
 import { SOUNDS, Spacing, dieKnock, type SoundName, type SoundPart } from "./sounds.js";
 
 const SOUND_KEY = "boardGame.sound";
@@ -166,7 +167,7 @@ export function playDiceDown(): void {
   });
 }
 
-/** The police van as it is heard, while it is out (`startVanSound`). */
+/** The police van as it is heard, while it is out (`startVanSound`), or the jailer (`startJailerSound`). */
 export interface VanSound {
   /** It drives (true), or stands and waits with its engine idling (false). */
   drive(moving: boolean): void;
@@ -262,6 +263,44 @@ export function startVanSound(): VanSound {
     stop: () => {
       stopped = true;
       heard?.stop();
+    },
+  };
+}
+
+/** The bell tolls this often while the jailer is out. */
+const TOLL_MS = 1700;
+
+/** What is heard of the jailer's trip, and when: each landing, the chain on the way back, the shackles and the bell. `still`: he only stands there (reduced motion). */
+export function jailerSounds(trip: JailerTrip, still: boolean): Array<{ name: SoundName; at: number }> {
+  const heard: Array<{ name: SoundName; at: number }> = [{ name: "shackles", at: trip.shackles }];
+  for (let at = 0; at < trip.ms; at += TOLL_MS) heard.push({ name: "toll", at });
+  if (still) return heard;
+  for (const { end } of trip.hops) heard.push({ name: "tramp", at: end });
+  for (const { end } of trip.prisoner) heard.push({ name: "chains", at: end });
+  return heard;
+}
+
+/** Start the jailer's sounds, for his whole trip (jailer.ts). The gate that shuts at its end is the event's own sound ("jail"). */
+export function startJailerSound(trip: JailerTrip, still: boolean): VanSound {
+  let stopped = false;
+  let quieten: (() => void) | null = null;
+  withAudio((audio, to) => {
+    if (stopped) return;
+    const all = audio.createGain();
+    all.connect(to);
+    for (const { name, at } of jailerSounds(trip, still)) schedule(audio, all, SOUNDS[name], audio.currentTime + at / 1000);
+    quieten = () => {
+      all.gain.setValueAtTime(1, audio.currentTime);
+      all.gain.linearRampToValueAtTime(0, audio.currentTime + 0.3);
+      setTimeout(() => all.disconnect(), 400);
+    };
+  });
+  return {
+    // His steps are planned from the start.
+    drive: () => {},
+    stop: () => {
+      stopped = true;
+      quieten?.();
     },
   };
 }

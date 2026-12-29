@@ -11,16 +11,19 @@ import type { DiceRoll, GameEvent, GameState } from "@game/shared";
 import type { Travel } from "../board/travel.js";
 import { newsAfter } from "../dialogs/offerInfo.js";
 import type { Tumble } from "./diceTumble.js";
+import { jailerTrip } from "./jailer.js";
 import { EFFECT_MS, effectsOf, type Effect } from "./effects.js";
 import { viewDifferences } from "./eventQueue.js";
 import { addToLog, logEntry, type LogEntry } from "./log.js";
 import { playMove, type Message, type PlayedMove } from "./playMove.js";
-import type { VanState } from "./policeVan.js";
-import { hush, playDice, playDiceDown, playSound, startVanSound } from "./sound.js";
+import type { VanOut } from "./policeVan.js";
+import { hush, playDice, playDiceDown, playSound, startJailerSound, startVanSound } from "./sound.js";
 import { soundOf } from "./sounds.js";
 import { Timeline } from "./timeline.js";
 import { unplayed } from "./unplayed.js";
+import { screenThemeNow } from "./usePhoneLayout.js";
 import type { Viewer } from "./viewer.js";
+import { LOOKS } from "../themes/ThemeRoot.js";
 
 /** An auction ends this long after the last bid (or its start): the same time the server uses online. */
 export { AUCTION_MS } from "@game/shared";
@@ -46,7 +49,7 @@ export interface Playback {
   /** A card just drawn, or another message: playback waits `CARD_MS` for it to be read. */
   card: Message | null;
   /** The police van, while it fetches a player from the Go to Jail tile. */
-  van: VanState | null;
+  van: VanOut | null;
   /** A piece with legs on its way to its tile. */
   travel: Travel | null;
   /** Money in flight and tiles just bought, built on and so on; each goes by itself. */
@@ -84,7 +87,7 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<LogEntry[]>(initialLog);
   const [card, setCard] = useState<Message | null>(null);
-  const [van, setVan] = useState<VanState | null>(null);
+  const [van, setVan] = useState<VanOut | null>(null);
   const [travel, setTravel] = useState<Travel | null>(null);
   const [news, setNews] = useState<string[]>([]);
   const [effects, setEffects] = useState<Effect[]>([]);
@@ -158,7 +161,8 @@ export function usePlayback(initialState: GameState | null, initialLog: () => Lo
           },
           sound: playSound,
           diceSound: (tumble) => (tumble ? playDice(tumble) : playDiceDown()),
-          vanSound: startVanSound,
+          vanSound: (trip) =>
+            LOOKS[screenThemeNow(move.after.settings.themeId)].fetches.who === "van" ? startVanSound() : startJailerSound(jailerTrip(trip), prefersReducedMotion()),
           stopped,
           reducedMotion: prefersReducedMotion(),
         },
