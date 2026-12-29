@@ -2,7 +2,8 @@
 
 *Agreed 12 December 2026. Changed 16 December 2026: Model city is a theme too, and
 the first one built. Changed 28 December 2026: the Last Encore design sheet is drawn
-([last-encore/sheet.html](last-encore/sheet.html), open it in a browser), and Last Encore is being built from it.*
+([last-encore/sheet.html](last-encore/sheet.html), open it in a browser), and Last Encore is being built from it.
+Changed 29 December 2026: the next theme is Crownvale, a medieval kingdom, with a plan of its own: [CROWNVALE.md](CROWNVALE.md) (Phase 16).*
 
 This is Phase 10. A game can be played on different **theme boards**. A theme
 changes how the game looks and what things are called. It **never changes the
@@ -256,6 +257,7 @@ full task list, under [#109](https://github.com/Komn-Labs/monopoly-game/issues/1
 
 ## 10. To decide
 
-- Money: keep `$` on every board (proposed), or a sign for each theme?
+- ~~Money: keep `$` on every board, or a sign for each theme?~~ Decided 29 December 2026: a theme can have its own sign.
+  Crownvale shows £, the others `$` (step 16.2).
 - General's jail card says "Get out of jail free", a phrase known from another
   game. Reword it (proposed)?
