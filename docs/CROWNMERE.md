@@ -181,14 +181,14 @@ Ivory-coloured bone with dark brown pips and slightly worn edges, to stand out o
 
 ## 8. What is new work
 
-Most of a theme is values and pictures. These parts aren't ready for it yet:
+Most of a theme is values and pictures. These parts weren't ready for it:
 
 | What | Where | Step |
 | --- | --- | --- |
-| **The money sign.** `$` is written out in the code | `client/src/game/format.ts`, `board/theme.ts`, `dialogs/auctionInfo.ts`, `dialogs/TradeDialog.tsx`; the engine's messages (`shared/src/applyAction.ts`) and the bots' chat (`shared/src/bots/chat.ts`); the test of the card texts (`shared/src/words.test.ts`) | 16.2 |
+| ~~The money sign~~ | Built: `money` in the theme's words (`shared/src/themes/words.ts`), written by `formatMoney(amount, game)` | 16.2 ✓ |
 | **Who fetches a player.** The van, its sound and its message are the same in every theme | `client/src/board/PoliceVan.tsx`, `game/policeVan.ts`, `game/sound.ts`, `game/ActionBar.tsx` | 16.8 |
 
-The loading page, the setup page, the rooms' pages and the admin page aren't inside a game: they keep `$`.
+The loading page, the setup page, the rooms' pages and the admin page's lists and sums aren't inside one game: they keep `$` (`plainMoney`). One game opened on the admin page has its own sign.
 
 ## 9. The pictures
 

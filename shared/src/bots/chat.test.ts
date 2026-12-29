@@ -21,6 +21,7 @@ import {
   typingMs,
   type ChatBot,
 } from "./chat.js";
+import { MADE_UP, withWords } from "../testing/madeUpTheme.js";
 
 const rand = (seed: string) => {
   const holder = { rng: seedRng(seed) };
@@ -56,7 +57,7 @@ describe("the lines", () => {
     for (const lines of Object.values(LINES)) {
       for (const line of lines) {
         expect(line.trim()).not.toBe("");
-        expect(fill(line, { name: "Ann", tile: "Mudbrook", amount: 250 })).not.toMatch(/[{}]/);
+        expect(fill(line, { name: "Ann", tile: "Mudbrook", amount: "$250" })).not.toMatch(/[{}]/);
       }
     }
   });
@@ -66,8 +67,8 @@ describe("the lines", () => {
     expect(Object.entries(LINES).filter(([, lines]) => lines.length === 1).map(([topic]) => topic)).toEqual(["areYouBot"]);
   });
 
-  it("fills money as dollars with a comma", () => {
-    expect(fill("ouch, {amount} to {name}", { name: "Ann", amount: 1250 })).toBe("ouch, $1,250 to Ann");
+  it("fills in the amount as the game writes it", () => {
+    expect(fill("ouch, {amount} to {name}", { name: "Ann", amount: "$1,250" })).toBe("ouch, $1,250 to Ann");
   });
 });
 
@@ -75,7 +76,7 @@ describe("typing time", () => {
   it("is 1.5 to 5 s, longer for a longer line", () => {
     for (const line of Object.values(LINES).flat()) {
       for (const r of [0, 0.5, 0.999]) {
-        const ms = typingMs(fill(line, { name: "W".repeat(20), tile: "Silver Birch Boulevard", amount: 12345 }), () => r);
+        const ms = typingMs(fill(line, { name: "W".repeat(20), tile: "Silver Birch Boulevard", amount: "$12,345" }), () => r);
         expect(ms).toBeGreaterThanOrEqual(MIN_TYPING_MS);
         expect(ms).toBeLessThanOrEqual(MAX_TYPING_MS);
       }
@@ -155,8 +156,8 @@ describe("what happens in the game", () => {
   const rent = (from: string, to: string, amount: number): GameEvent => ({ type: "payment", from, to, amount, reason: "rent" });
 
   it("big rent paid or received by a bot is a moment, small rent is not", () => {
-    expect(momentsOf([rent("n", "a", BIG_RENT)], state, room)).toEqual([{ topic: "rentPaid", slots: { name: "Ann", amount: BIG_RENT }, only: ["n"] }]);
-    expect(momentsOf([rent("a", "m", 500)], state, room)).toEqual([{ topic: "rentReceived", slots: { name: "Ann", amount: 500 }, only: ["m"] }]);
+    expect(momentsOf([rent("n", "a", BIG_RENT)], state, room)).toEqual([{ topic: "rentPaid", slots: { name: "Ann", amount: `$${BIG_RENT}` }, only: ["n"] }]);
+    expect(momentsOf([rent("a", "m", 500)], state, room)).toEqual([{ topic: "rentReceived", slots: { name: "Ann", amount: "$500" }, only: ["m"] }]);
     expect(momentsOf([rent("a", "n", BIG_RENT - 1)], state, room)).toEqual([]);
     expect(momentsOf([{ type: "payment", from: "a", to: "bank", amount: 900, reason: "tax" }], state, room)).toEqual([]);
   });
@@ -175,13 +176,21 @@ describe("what happens in the game", () => {
     expect(BOARD.length).toBeGreaterThan(0);
   });
 
+  it("a bot writes money with the sign of the game's theme", () => {
+    withWords(MADE_UP, () => {
+      for (const event of [rent("n", "a", 1250), rent("a", "m", 1250)]) {
+        expect(momentsOf([event], state, room).map(({ slots }) => slots.amount)).toEqual(["£1,250"]);
+      }
+    });
+  });
+
   it("only the bot involved speaks about its own rent, and the line names the other player", () => {
     const chatter = new BotChatter(always);
     const named: ChatBot[] = [{ id: chatty, name: "Nimal" }, { id: "other-bot", name: "Mei" }];
     const said = chatter.reactTo([rent("a", chatty, 400)], state, named, 0)!;
     expect(said.botId).toBe(chatty);
     // One of the book's lines, with the payer's name in the game (Ann) and the amount.
-    expect(LINES.rentReceived.map((line) => fill(line, { name: "Ann", amount: 400 }))).toContain(said.text);
+    expect(LINES.rentReceived.map((line) => fill(line, { name: "Ann", amount: "$400" }))).toContain(said.text);
   });
 });
 

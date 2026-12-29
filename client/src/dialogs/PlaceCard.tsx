@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { counted, mortgageValue, tileName, unmortgageCost, wordsOf, type GameSettings, type OwnableTile } from "@game/shared";
-import { formatMoney } from "../game/format.js";
+import { counted, formatMoney, mortgageValue, tileName, unmortgageCost, wordsOf, type GameSettings, type OwnableTile } from "@game/shared";
 import { capital } from "../game/words.js";
 import { PictureCard } from "./PictureCard.js";
 import { rentRows } from "./tileInfo.js";
@@ -32,14 +31,14 @@ export function PlaceCard({ tile, settings, titleId, currentRow, mortgaged, foot
       <PictureCard tile={tile} name={name} titleId={titleId} className="place-card--mortgaged" stamp="Mortgaged" foot={foot} footHeight={footHeight} top={top}>
         <div className="place-card__says">
           <strong>No rent for now</strong>
-          <p>The owner pays {formatMoney(unmortgageCost(tile))} to the bank to turn this card over again.</p>
+          <p>The owner pays {formatMoney(unmortgageCost(tile), { settings })} to the bank to turn this card over again.</p>
         </div>
       </PictureCard>
     );
   }
   const costs = [
-    ...(tile.type === "property" ? [{ label: `Each ${house.one} or ${hotel.one}`, value: formatMoney(tile.houseCost) }] : []),
-    { label: "Mortgage value", value: formatMoney(mortgageValue(tile)) },
+    ...(tile.type === "property" ? [{ label: `Each ${house.one} or ${hotel.one}`, value: formatMoney(tile.houseCost, { settings }) }] : []),
+    { label: "Mortgage value", value: formatMoney(mortgageValue(tile), { settings }) },
   ];
   return (
     <PictureCard tile={tile} name={name} titleId={titleId} foot={foot} footHeight={footHeight} top={top}>
@@ -52,7 +51,7 @@ export function PlaceCard({ tile, settings, titleId, currentRow, mortgaged, foot
         )}
         <div className="place-card__price">
           <dt>Price</dt>
-          <dd>{formatMoney(tile.price)}</dd>
+          <dd>{formatMoney(tile.price, { settings })}</dd>
         </div>
         {rentLines(tile, settings).map((row, i) => (
           <div key={row.label} aria-current={i === currentRow ? "true" : undefined}>

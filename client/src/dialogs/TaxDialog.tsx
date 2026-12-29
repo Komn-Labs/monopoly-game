@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
-import { BOARD, getCurrentPlayer, taxChoices, tileName, type GameState, type TurnActionType } from "@game/shared";
+import { BOARD, formatMoney, getCurrentPlayer, taxChoices, tileName, type GameState, type TurnActionType } from "@game/shared";
 import { actionLabel } from "../game/actionLabels.js";
-import { formatMoney } from "../game/format.js";
 import { TaxCard } from "./TaxCard.js";
 
 interface TaxDialogProps {
@@ -55,7 +54,7 @@ export function TaxDialog({ state, available, offline = false, onAct }: TaxDialo
             ))}
         >
           <p id="tax-dialog-text">
-            Pay {formatMoney(choices.flat)} or {choices.rate}% of the money you received since your last turn.
+            Pay {formatMoney(choices.flat, state)} or {choices.rate}% of the money you received since your last turn.
           </p>
           <p className="tax-card__asks">Which costs less?</p>
         </TaxCard>

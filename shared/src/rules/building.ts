@@ -2,7 +2,7 @@
 import type { GameEvent } from "../actions.js";
 import { BOARD, HOTEL, buildingSaleValue, groupTiles, type PropertyTile } from "../board.js";
 import type { GameState, Player } from "../types.js";
-import { tileName, wordsOf } from "../words.js";
+import { formatMoney, tileName, wordsOf } from "../words.js";
 import { transfer } from "./money.js";
 
 /** "A", "A and B", "A, B and C". */
@@ -45,7 +45,7 @@ export function checkBuild(state: GameState, player: Player, tileIndex: number):
     return `Build on ${named(state, behind)} first: ${wordsOf(state).house.many} go up evenly across a set`;
   }
   if (player.cash < tile.houseCost) {
-    return `You need $${tile.houseCost} to build on ${name} and you have $${player.cash}`;
+    return `You need ${formatMoney(tile.houseCost, state)} to build on ${name} and you have ${formatMoney(player.cash, state)}`;
   }
   return null;
 }

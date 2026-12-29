@@ -6,9 +6,8 @@
  * allowed and what a trade leads to is in tradeInfo.ts, from the engine.
  */
 import type { CSSProperties, ReactNode, Ref } from "react";
-import { BOARD, isOwnable, type Player } from "@game/shared";
+import { BOARD, formatMoney, isOwnable, type Player, type Themed } from "@game/shared";
 import { PlayerPortrait } from "../board/PlayerToken.js";
-import { formatMoney } from "../game/format.js";
 import type { Look } from "../themes/look.js";
 import { CardClose } from "./CardCorner.js";
 
@@ -37,6 +36,8 @@ export function TradeWindow({ title, titleId, onClose, box, children }: TradeWin
 
 interface TradePlayerProps {
   look: Look;
+  /** Whose money sign this is. */
+  game: Themed;
   player: Player;
   you: boolean;
   /** Their cash once the trade is made; null when it can't be made as it is. */
@@ -46,7 +47,7 @@ interface TradePlayerProps {
 }
 
 /** One of the two players: portrait, name and cash, and what is left after the trade. */
-export function TradePlayer({ look, player, you, cashAfter, children }: TradePlayerProps) {
+export function TradePlayer({ look, game, player, you, cashAfter, children }: TradePlayerProps) {
   return (
     <div className="deal__player">
       <PlayerPortrait look={look} color={player.color} />
@@ -57,12 +58,12 @@ export function TradePlayer({ look, player, you, cashAfter, children }: TradePla
           {you && <span className="deal__you"> (You)</span>}
         </strong>
         <span className="deal__cash-now">
-          {formatMoney(player.cash)}{" "}
+          {formatMoney(player.cash, game)}{" "}
           {cashAfter === null || cashAfter === player.cash ? (
             "available"
           ) : (
             <>
-              → <b className={cashAfter > player.cash ? "deal__more" : "deal__less"}>{formatMoney(cashAfter)}</b> after
+              → <b className={cashAfter > player.cash ? "deal__more" : "deal__less"}>{formatMoney(cashAfter, game)}</b> after
             </>
           )}
         </span>
@@ -88,6 +89,8 @@ export function tileColor(look: Look, tileIndex: number): string {
 
 interface TradeTileLineProps {
   look: Look;
+  /** Whose money sign this is. */
+  game: Themed;
   tileIndex: number;
   /** The tile's name in this game. */
   name: string;
@@ -99,7 +102,7 @@ interface TradeTileLineProps {
 }
 
 /** What is on a tile's line: its colour, its icon, its name and its price. */
-export function TradeTileLine({ look, tileIndex, name, mortgaged, completes, children }: TradeTileLineProps) {
+export function TradeTileLine({ look, game, tileIndex, name, mortgaged, completes, children }: TradeTileLineProps) {
   const tile = BOARD[tileIndex]!;
   return (
     <>
@@ -107,7 +110,7 @@ export function TradeTileLine({ look, tileIndex, name, mortgaged, completes, chi
       {look.icon(tile, "deal__icon")}
       <span className="deal__place">{name}</span>
       {completes && <span className="deal__star">{look.icon("star")}</span>}
-      {mortgaged ? <span className="deal__mortgaged">Mortgaged</span> : isOwnable(tile) && <span className="deal__price">{formatMoney(tile.price)}</span>}
+      {mortgaged ? <span className="deal__mortgaged">Mortgaged</span> : isOwnable(tile) && <span className="deal__price">{formatMoney(tile.price, game)}</span>}
       {children}
     </>
   );

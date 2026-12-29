@@ -184,7 +184,7 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
    same order, because the card at a place keeps its effect (`shared/src/cards.ts`).
 2. Add it to `WORDS`. The theme's id must be in `THEMES`; it doesn't typecheck until both are done.
 3. `npm test` says what is wrong: a missing name, one name for two tiles, or a card that
-   doesn't say the tile it goes to, the money it moves, or the theme's words for a house and a hotel.
+   doesn't say the tile it goes to, the money it moves with the theme's sign (`money`), or the theme's words for a house and a hotel.
 
 **To add a look:**
 
@@ -258,6 +258,6 @@ full task list, under [#109](https://github.com/Komn-Labs/monopoly-game/issues/1
 ## 10. To decide
 
 - ~~Money: keep `$` on every board, or a sign for each theme?~~ Decided 29 December 2026: a theme can have its own sign.
-  Crownmere shows £, the others `$` (step 16.2).
+  Crownmere shows £, the others `$`: it is `money` in the theme's words, since step 16.2.
 - General's jail card says "Get out of jail free", a phrase known from another
   game. Reword it (proposed)?

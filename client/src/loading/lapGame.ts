@@ -8,7 +8,7 @@
  *
  * Only for fun: it never touches a game, and its dice are the screen's own.
  */
-import { DEFAULT_SETTINGS, JAIL_FINE, LAND_ON_START_BONUS, MAX_DOUBLES, PASS_START_BONUS, type DiceRoll } from "@game/shared";
+import { DEFAULT_SETTINGS, JAIL_FINE, LAND_ON_START_BONUS, MAX_DOUBLES, PASS_START_BONUS, plainMoney as money, type DiceRoll } from "@game/shared";
 
 /** The tiles round the block, from Start, clockwise. Corners at 0, 3, 6 and 9. */
 export const LAP_TILES = 12;
@@ -99,8 +99,6 @@ export function lapRoll(before: LapState, dice: DiceRoll): LapTurn {
   }
   return { state, path, sentTo: null, notes };
 }
-
-const money = (amount: number) => `$${amount.toLocaleString("en-US")}`;
 
 /** What a roll did, in a few words, for the screen and for screen readers. */
 export function describeLapTurn(dice: DiceRoll, turn: LapTurn): string {

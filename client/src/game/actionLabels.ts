@@ -10,6 +10,7 @@ import {
   availableActions,
   bankruptcyCreditor,
   canRaiseMoney,
+  formatMoney,
   getCurrentPlayer,
   isOwnable,
   mustPayFirst,
@@ -21,7 +22,6 @@ import {
   type TurnActionType,
 } from "@game/shared";
 import { owedText } from "./debtText.js";
-import { formatMoney } from "./format.js";
 
 /** Which roll for doubles a jailed player is on next (1 to MAX_JAIL_ROLLS). */
 export function jailAttempt(player: Player): number {
@@ -37,13 +37,13 @@ export function actionLabel(type: TurnActionType, state: GameState): string {
     case "buy": {
       const { stage } = state.turn;
       const tile = stage.type === "awaitingBuyDecision" ? BOARD[stage.tileIndex] : undefined;
-      return tile && isOwnable(tile) ? `Buy for ${formatMoney(tile.price)}` : "Buy";
+      return tile && isOwnable(tile) ? `Buy for ${formatMoney(tile.price, state)}` : "Buy";
     }
     case "decline":
       // With auctions on, a tile nobody buys is auctioned: there is no "leave it".
       return state.settings.auctions ? "🔨 Auction it" : "Don’t buy";
     case "payJailFine":
-      return `Pay ${formatMoney(JAIL_FINE)} fine`;
+      return `Pay ${formatMoney(JAIL_FINE, state)} fine`;
     case "useJailCard":
       return `Use ${wordsOf(state).jailCard.one}`;
     case "endTurn":
@@ -52,7 +52,7 @@ export function actionLabel(type: TurnActionType, state: GameState): string {
       return "Declare bankruptcy";
     case "payTaxFlat": {
       const choices = taxChoices(state, getCurrentPlayer(state));
-      return choices ? `Pay ${formatMoney(choices.flat)}` : "Pay the tax";
+      return choices ? `Pay ${formatMoney(choices.flat, state)}` : "Pay the tax";
     }
     case "payTaxPercent": {
       const choices = taxChoices(state, getCurrentPlayer(state));
@@ -63,14 +63,14 @@ export function actionLabel(type: TurnActionType, state: GameState): string {
 }
 
 /** What a jailed player can do, shown above the jail buttons. */
-export function jailPrompt(player: Player): string {
+export function jailPrompt(player: Player, state: GameState): string {
   const attempt = jailAttempt(player);
   if (attempt < MAX_JAIL_ROLLS) {
     return `Attempt ${attempt} of ${MAX_JAIL_ROLLS}: roll doubles to get out, or pay the fine and end your turn.`;
   }
   return (
     `Last try (${attempt} of ${MAX_JAIL_ROLLS}): if it isn't doubles, ` +
-    `you must pay the ${formatMoney(JAIL_FINE)} fine, and your turn ends.`
+    `you must pay the ${formatMoney(JAIL_FINE, state)} fine, and your turn ends.`
   );
 }
 
@@ -130,11 +130,11 @@ export function nextStep(state: GameState, by: Pointing = "mouse"): string {
       const tile = tileName(state, stage.tileIndex);
       const leader = state.players.find((p) => p.id === stage.highBidderId);
       return leader
-        ? `Auction for ${tile}: ${leader.name} leads with ${formatMoney(stage.highBid)}.`
+        ? `Auction for ${tile}: ${leader.name} leads with ${formatMoney(stage.highBid, state)}.`
         : `Auction for ${tile}: no bids yet.`;
     }
     case "awaitingRoll":
-      if (player.inJail) return jailPrompt(player);
+      if (player.inJail) return jailPrompt(player, state);
       if (doublesCount === MAX_DOUBLES - 1) {
         return `Doubles again! Roll again. A ${ordinal(MAX_DOUBLES)} double in a row sends you to ${wordsOf(state).jail.place}.`;
       }
@@ -145,7 +145,7 @@ export function nextStep(state: GameState, by: Pointing = "mouse"): string {
       const choices = taxChoices(state, player);
       if (!tile || tile.type !== "tax" || !choices) return "Pay the tax.";
       return (
-        `${tileName(state, tile.index)}: pay ${formatMoney(choices.flat)}, or ${choices.rate}% of what you received ` +
+        `${tileName(state, tile.index)}: pay ${formatMoney(choices.flat, state)}, or ${choices.rate}% of what you received ` +
         "since your last turn. Think back: which costs less?"
       );
     }

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { GameState, Player, PlayerId } from "@game/shared";
+import { formatMoney, type GameState, type Player, type PlayerId } from "@game/shared";
 import type { Connections, KickView } from "../game/gamePlaying.js";
 import type { Viewer } from "../game/viewer.js";
 import { PlayerPortrait } from "../board/PlayerToken.js";
 import { BotMark } from "../game/BotMark.js";
 import { whileSeen } from "../game/whileSeen.js";
-import { formatChange, formatMoney } from "../game/format.js";
+import { formatChange } from "../game/format.js";
 import { useLook } from "../themes/ThemeRoot.js";
 import { balance, playerBadges } from "./playerSummary.js";
 
@@ -118,10 +118,10 @@ function PlayerCard({ view, player, current, onTrade, tradeEnabled, nudge, conne
               className={`cash-change ${change.amount > 0 ? "cash-change--up" : "cash-change--down"}`}
               aria-hidden
             >
-              {formatChange(change.amount)}
+              {formatChange(change.amount, view)}
             </span>
           )}
-          {formatMoney(money)}
+          {formatMoney(money, view)}
         </span>
       </div>
 

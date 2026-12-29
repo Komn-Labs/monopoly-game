@@ -2,6 +2,7 @@ import type { GameEvent } from "../actions.js";
 import { BOARD, isOwnable, type OwnableTile } from "../board.js";
 import { AUCTION_MIN_BID, AUCTION_MIN_RAISE } from "../config.js";
 import type { GameState, Player, PlayerId } from "../types.js";
+import { formatMoney } from "../words.js";
 import { transfer } from "./money.js";
 import { stageAfterMove } from "./stage.js";
 
@@ -44,10 +45,10 @@ export function checkBid(state: GameState, player: Player, amount: number): stri
   const least = minimumBid(state)!;
   if (amount < least) {
     return auction.highBidderId === null
-      ? `The first bid must be at least $${least}`
-      : `Bid at least $${least}: $${AUCTION_MIN_RAISE} more than the highest bid`;
+      ? `The first bid must be at least ${formatMoney(least, state)}`
+      : `Bid at least ${formatMoney(least, state)}: ${formatMoney(AUCTION_MIN_RAISE, state)} more than the highest bid`;
   }
-  if (amount > player.cash) return `You have $${player.cash} and can't bid $${amount}`;
+  if (amount > player.cash) return `You have ${formatMoney(player.cash, state)} and can't bid ${formatMoney(amount, state)}`;
   return null;
 }
 

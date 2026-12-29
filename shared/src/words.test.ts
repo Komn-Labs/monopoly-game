@@ -18,6 +18,8 @@ import {
   deckName,
   emptySide,
   explainBotMove,
+  formatMoney,
+  plainMoney,
   tileName,
   type CardDeck,
   type GameAction,
@@ -26,7 +28,7 @@ import {
 } from "./index.js";
 import { fill, momentsOf, LINES } from "./bots/chat.js";
 import { playGame, standardPlans } from "./testing/gameCheck.js";
-import { giveSet, newGame, ownEverything } from "./testUtils.js";
+import { atStage, giveSet, newGame, ownEverything } from "./testUtils.js";
 import { MADE_UP, cityWordsIn, withWords } from "./testing/madeUpTheme.js";
 import { LAST_ENCORE_WORDS } from "./themes/lastEncore.js";
 
@@ -63,11 +65,11 @@ function problemsWith(words: ThemeWords): string[] {
       if (effect.kind === "moveTo") must(words.tiles[effect.tileIndex]!);
       if (effect.kind === "goToJail") must(words.tiles[JAIL_INDEX]!);
       if (effect.kind === "moveBack") must(String(effect.steps));
-      if ("amount" in effect) must(`$${effect.amount}`);
-      if (effect.kind === "repairs") [`$${effect.perHouse}`, `$${effect.perHotel}`, words.house.one, words.hotel.one].forEach(must);
+      if ("amount" in effect) must(`${words.money}${effect.amount}`);
+      if (effect.kind === "repairs") [`${words.money}${effect.perHouse}`, `${words.money}${effect.perHotel}`, words.house.one, words.hotel.one].forEach(must);
     });
   }
-  const small = [...Object.values(words.house), ...Object.values(words.hotel), ...Object.values(words.jail), words.jailCard.a, words.jailCard.one, words.jailCard.many, ...Object.values(words.jailCard.full), words.jailFine, ...Object.values(words.taxPaid), words.holiday];
+  const small = [words.money, ...Object.values(words.house), ...Object.values(words.hotel), ...Object.values(words.jail), words.jailCard.a, words.jailCard.one, words.jailCard.many, ...Object.values(words.jailCard.full), words.jailFine, ...Object.values(words.taxPaid), words.holiday];
   need(small.every((word) => word.trim() !== ""), "a word is empty");
   return problems;
 }
@@ -97,6 +99,8 @@ describe("a theme's words", () => {
       withCard("chance", 0, ""),
       withCard("chance", 15, "Property inspection. Pay $25 per house."),
       { ...city, hotel: { ...city.hotel, a: "" } },
+      { ...city, money: "" },
+      { ...city, money: "£" }, // the cards still say $
     ];
     for (const words of bad) expect(problemsWith(words)).not.toEqual([]);
   });
@@ -110,6 +114,13 @@ describe("a theme's words", () => {
     expect(cardText(game, "chance", 12)).toBe("Parking ticket. Pay $15.");
     expect(counted(1, WORDS.city.house)).toBe("1 house");
     expect(counted(3, WORDS.city.house)).toBe("3 houses");
+  });
+
+  it("write money with the theme's sign, a comma in thousands and the minus in front", () => {
+    const written = () => [0, 60, 999, 1500, 1_234_567, -40, -1250].map((amount) => formatMoney(amount, newGame(2)));
+    expect(written()).toEqual(["$0", "$60", "$999", "$1,500", "$1,234,567", "−$40", "−$1,250"]);
+    expect(withWords(MADE_UP, written)).toEqual(["£0", "£60", "£999", "£1,500", "£1,234,567", "−£40", "−£1,250"]);
+    expect(plainMoney(-1250)).toBe("−$1,250");
   });
 });
 
@@ -126,10 +137,12 @@ describe("a game in a theme with other words", () => {
     }
     for (const { index } of BOARD) say(a!.id, { type: "offerTrade", to: b!.id, give: { ...emptySide(), tiles: [index] }, get: emptySide() });
     say(a!.id, { type: "offerTrade", to: b!.id, give: { ...emptySide(), jailCards: 3 }, get: emptySide() });
+    say(a!.id, { type: "offerTrade", to: b!.id, give: { ...emptySide(), cash: 99_999 }, get: emptySide() });
+    for (const amount of [1, 99_999]) say(a!.id, { type: "bid", amount });
     return said;
   }
 
-  /** Positions a short random game may never reach: hotels, uneven houses, a mortgage, prisoners and their cards, a debt. */
+  /** Positions a short random game may never reach: hotels, uneven houses, a mortgage, prisoners and their cards, a debt, bids, a place too dear. */
   function rarePositions(): GameState[] {
     const built = (buildings: number[]) => {
       const state = giveSet(newGame(3), "p1", [1, 3]);
@@ -146,11 +159,14 @@ describe("a game in a theme with other words", () => {
     const owing = built([1, 0]);
     owing.debts = [{ from: "p1", to: "p2", amount: 90, reason: "rent" }];
     owing.players[0]!.cash = 0;
-    return [built([HOTEL, HOTEL]), built([HOTEL, 4]), built([2, 1]), mortgaged, jailed(1000, []), jailed(0, []), jailed(1000, ["chance"]), owing, ownEverything(newGame(3), "p1")];
+    const bidding = (highBid: number, highBidderId: string | null) => atStage(newGame(3), { type: "auction", tileIndex: 1, highBid, highBidderId });
+    const tooDear = atStage(newGame(3), { type: "awaitingBuyDecision", tileIndex: 39 });
+    tooDear.players[0]!.cash = 5;
+    return [bidding(0, null), bidding(40, "p2"), tooDear, built([HOTEL, HOTEL]), built([HOTEL, 4]), built([2, 1]), mortgaged, jailed(1000, []), jailed(0, []), jailed(1000, ["chance"]), owing, ownEverything(newGame(3), "p1")];
   }
 
   it.each([
-    ["a made-up theme", MADE_UP, ["Plork 1 ", "igloos", "already has an iceberg", "in the fridge", "igloos go up evenly", "igloos come down evenly", "sell your igloos", "thaw fee", "sunny thaw pass", "thaw passes"]],
+    ["a made-up theme", MADE_UP, ["Plork 1 ", "You need £50 to pay the fine", "You need £400 to buy Plork 39 and you have £5", "You owe £90", "first bid must be at least £2", "Bid at least £42: £2 more", "and can't bid £99,999", "and can't give £99,999", "igloos", "already has an iceberg", "in the fridge", "igloos go up evenly", "igloos come down evenly", "sell your igloos", "thaw fee", "sunny thaw pass", "thaw passes"]],
     ["Last Encore", LAST_ENCORE_WORDS, ["Noisy Garage", "already has a main stage", "in the Security Room", "amp stacks go up evenly", "sell your amp stacks", "security fine", "You have no all-access pass", "all-access passes"]],
   ] as const)("%s never says one of Model city's, in any reason, event or bot's line, and plays the same", (_name, words, shown) => {
     const plan = standardPlans("words", 60).find((p) => p.name.includes("colour sets"))!;
@@ -171,7 +187,7 @@ describe("a game in a theme with other words", () => {
 
     expect(run.steps).toEqual(own.steps);
     expect(run.state).toEqual(own.state);
-    expect([...said].filter((line) => cityWordsIn(line).length > 0)).toEqual([]);
+    expect([...said].filter((line) => cityWordsIn(line, words).length > 0)).toEqual([]);
     // The game did talk about these, so the test above looked at something.
     const all = [...said].join("\n");
     for (const word of shown) expect(all).toContain(word);

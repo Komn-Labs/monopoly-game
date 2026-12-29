@@ -30,6 +30,11 @@ hits=$(grep -rn 'Math\.random' shared/src --include='*.ts' \
   | grep -vE '^shared/src/(rng|movement)\.ts:|\.test\.ts:' || true)
 [ -n "$hits" ] && problem "Math.random() in shared/: use the game's generator (state.rng)" "$hits"
 
+# A theme has its own money sign (themes/words.ts): code that writes "$" itself is wrong in a theme with another.
+# formatMoney(amount, game) writes it; plainMoney(amount) does outside a game. Not the game checker's reports to ourselves.
+hits=$(grep -rnE '\$\$\{|>\$<' shared/src client/src server/src --include='*.ts' --include='*.tsx' | grep -vE '^shared/src/testing/|\.test\.tsx?:' || true)
+[ -n "$hits" ] && problem "A money sign written into the code: use formatMoney() or plainMoney()" "$hits"
+
 # The lobby's styles load together with the game's, so a class both style on its own
 # changes both pages (the game's `.panel` once cut the lobby's cards off at 60%).
 # `.panel {` counts; `.room__chat .chat {` doesn't, as it only reaches the lobby.

@@ -1,9 +1,8 @@
 /** One game, opened from Live: its board, what it waits for, and what happened last. It only shows: nothing here can change a game. */
-import { BOARD, HOTEL, counted, isOwnable, tileName, wordsOf, type PlayerId } from "@game/shared";
+import { BOARD, HOTEL, counted, formatMoney, isOwnable, tileName, wordsOf, type PlayerId } from "@game/shared";
 import type { OneRoomAnswer, SeenGame } from "../../../server/src/adminApi.js";
 import { owedText } from "../game/debtText.js";
 import { sideText } from "../game/describeEvent.js";
-import { formatMoney } from "../game/format.js";
 import { logEntry } from "../game/log.js";
 import { hasStopped } from "./attention.js";
 import { Numbers } from "./Charts.js";
@@ -78,7 +77,7 @@ export function waitsFor(game: SeenGame): string {
       return inJail ? `${name} to roll for doubles, pay the fine or use a card` : `${name} to roll the dice`;
     case "awaitingBuyDecision": {
       const tile = BOARD[stage.tileIndex]!;
-      return `${name} to buy ${tileName(game, tile.index)}${isOwnable(tile) ? ` for ${formatMoney(tile.price)}` : ""}, or not`;
+      return `${name} to buy ${tileName(game, tile.index)}${isOwnable(tile) ? ` for ${formatMoney(tile.price, game)}` : ""}, or not`;
     }
     case "awaitingTaxChoice":
       return `${name} to choose how to pay ${tileName(game, stage.tileIndex)}`;
@@ -104,14 +103,14 @@ export function nowOf({ now, room, game }: Pick<OneRoomAnswer, "now"> & { room: 
   facts.push({ what: "Last move", is: movedAt === null ? "Not known: the server has started again since" : `${since(now - movedAt)}${stopped ? ": the game has stopped" : ""}`, bad: stopped });
   if (stage.type === "auction") {
     const tile = BOARD[stage.tileIndex]!;
-    facts.push({ what: "For sale", is: `${tileName(game, tile.index)}${isOwnable(tile) ? `, normal price ${formatMoney(tile.price)}` : ""}` });
-    facts.push({ what: "Highest bid", is: stage.highBidderId === null ? "None yet" : `${formatMoney(stage.highBid)} by ${name(stage.highBidderId)}` });
+    facts.push({ what: "For sale", is: `${tileName(game, tile.index)}${isOwnable(tile) ? `, normal price ${formatMoney(tile.price, game)}` : ""}` });
+    facts.push({ what: "Highest bid", is: stage.highBidderId === null ? "None yet" : `${formatMoney(stage.highBid, game)} by ${name(stage.highBidderId)}` });
   }
   for (const [i, { from, to, give, get }] of game.offers.entries()) {
     facts.push({ what: game.offers.length > 1 ? `Trade waiting (${i + 1})` : "Trade waiting", is: `${name(from)} offers ${name(to)} ${sideText(give, game)} for ${sideText(get, game)}` });
   }
   if (game.kick) facts.push({ what: "Vote to kick", is: `${name(game.kick.playerId)}, agreed by ${game.kick.votes.length}` });
-  if (game.settings.holidayPot) facts.push({ what: "Holiday pot", is: formatMoney(game.holidayPot) });
+  if (game.settings.holidayPot) facts.push({ what: "Holiday pot", is: formatMoney(game.holidayPot, game) });
   return facts;
 }
 

@@ -4,8 +4,7 @@
  * what the game will start with. Each change goes to the server, which tells
  * the room.
  */
-import { MAX_PLAYERS, MIN_PLAYERS, STARTING_CASH_CHOICES, type GameSettings, type Room, type RoomRules } from "@game/shared";
-import { formatMoney } from "../game/format.js";
+import { MAX_PLAYERS, MIN_PLAYERS, STARTING_CASH_CHOICES, plainMoney, type GameSettings, type Room, type RoomRules } from "@game/shared";
 import { RoomIcon, type RoomIconName } from "./RoomIcons.js";
 import { Stepper } from "./Stepper.js";
 
@@ -61,11 +60,11 @@ export function RoomSettings({ room, canChange, onChange }: RoomSettingsProps) {
             label="Starting cash"
             choices={STARTING_CASH_CHOICES}
             value={settings.startingCash}
-            format={formatMoney}
+            format={plainMoney}
             onPick={(startingCash) => onChange({ startingCash })}
           />
         ) : (
-          <strong>{formatMoney(settings.startingCash)}</strong>
+          <strong>{plainMoney(settings.startingCash)}</strong>
         )}
       </div>
       <div className="rules__row">
@@ -96,5 +95,5 @@ export function RoomSettings({ room, canChange, onChange }: RoomSettingsProps) {
 /** The rules in a few words, for the row that opens them on a phone: "$1,500 · 4 players · 3 of 4 on". */
 export function rulesSummary(room: Room): string {
   const on = SWITCHES.filter(({ key }) => room.settings[key]).length;
-  return `${formatMoney(room.settings.startingCash)} · ${room.maxPlayers} players · ${on} of ${SWITCHES.length} on`;
+  return `${plainMoney(room.settings.startingCash)} · ${room.maxPlayers} players · ${on} of ${SWITCHES.length} on`;
 }

@@ -141,8 +141,8 @@ describe("offers that are refused", () => {
   });
 
   it("with more cash than the giver has", () => {
-    refused(trading(), offer("p2", { cash: 1501 }), "Player 1 has $1500 and can't give $1501");
-    refused(trading(), offer("p2", {}, { cash: 2000 }), "Player 2 has $1500 and can't give $2000");
+    refused(trading(), offer("p2", { cash: 1501 }), "Player 1 has $1,500 and can't give $1,501");
+    refused(trading(), offer("p2", {}, { cash: 2000 }), "Player 2 has $1,500 and can't give $2,000");
   });
 
   it("with a negative amount", () => {
@@ -550,7 +550,7 @@ describe("countering", () => {
 
     expect(actionRejection(state, "p2", counter({}, {}))?.reason).toBe("Offer or ask for something");
     expect(actionRejection(state, "p2", counter({ tiles: [MUDBROOK] }, {}))?.reason).toBe("Player 2 doesn't own Mudbrook");
-    expect(actionRejection(state, "p2", counter({ cash: 9999 }, {}))?.reason).toBe("Player 2 has $1500 and can't give $9999");
+    expect(actionRejection(state, "p2", counter({ cash: 9999 }, {}))?.reason).toBe("Player 2 has $1,500 and can't give $9,999");
   });
 
   it("is for the player the offer is made to only", () => {

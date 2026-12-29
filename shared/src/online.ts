@@ -12,6 +12,7 @@ import type { GameStart, Move } from "./protocol.js";
 import { seedRng } from "./rng.js";
 import { isThemeId } from "./themes.js";
 import type { GameState } from "./types.js";
+import { plainMoney } from "./words.js";
 
 /** The game every browser starts from: the seats in turn order, the settings and the seed. */
 export function startOnlineGame(start: GameStart): GameState {
@@ -60,7 +61,7 @@ export function onlineSettingsProblem(settings: Partial<GameSettings>): string |
     return `Max players must be a whole number from ${MIN_PLAYERS} to ${MAX_PLAYERS}`;
   }
   if (startingCash !== undefined && !STARTING_CASH_CHOICES.includes(startingCash)) {
-    return `Starting cash must be one of ${STARTING_CASH_CHOICES.map((cash) => `$${cash}`).join(", ")}`;
+    return `Starting cash must be one of ${STARTING_CASH_CHOICES.map(plainMoney).join(", ")}`;
   }
   if (themeId !== undefined && !isThemeId(themeId)) return "That theme doesn't exist";
   return null;

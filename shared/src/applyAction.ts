@@ -51,7 +51,7 @@ import { endTurn } from "./rules/turn.js";
 import { endIfOnlyBots } from "./rules/winning.js";
 import { othersInTurnOrder } from "./selectors.js";
 import type { ThemeWords } from "./themes/words.js";
-import { wordsOf } from "./words.js";
+import { formatMoney, wordsOf } from "./words.js";
 import { SERVER_ID, type GameState, type Player, type PlayerId, type TurnStage } from "./types.js";
 
 type StageType = TurnStage["type"];
@@ -152,7 +152,7 @@ const RULES: ActionRules = {
     stages: ["awaitingRoll"],
     check: (state, player) => {
       if (!player.inJail) return `You are not in ${wordsOf(state).jail.place}`;
-      if (player.cash < JAIL_FINE) return `You need $${JAIL_FINE} to pay the fine`;
+      if (player.cash < JAIL_FINE) return `You need ${formatMoney(JAIL_FINE, state)} to pay the fine`;
       return null;
     },
     run: (draft, player) => payJailFine(draft, player),
@@ -327,7 +327,7 @@ function validate(state: GameState, playerId: PlayerId, action: GameAction): Rej
     const how = canRaiseMoney(state, player)
       ? `sell ${wordsOf(state).house.many}, mortgage a tile or trade before you play on`
       : "trade for the money or declare bankruptcy";
-    return reject("notAllowed", `You owe $${amountOwed(state, playerId)}: ${how}`);
+    return reject("notAllowed", `You owe ${formatMoney(amountOwed(state, playerId), state)}: ${how}`);
   }
 
   const problem = rule.check?.(state, player, action);

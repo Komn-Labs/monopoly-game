@@ -3,8 +3,7 @@
  * engine's own events: who bought what, money paid to and by them, trades, the turn. Plain code, so it is
  * tested without a page.
  */
-import { tileName, wordsOf, type Account, type GameEvent, type GameState, type PaymentReason, type PlayerId, type Themed } from "@game/shared";
-import { formatMoney } from "./format.js";
+import { formatMoney, tileName, wordsOf, type Account, type GameEvent, type GameState, type PaymentReason, type PlayerId, type Themed } from "@game/shared";
 import { potName, startName } from "./words.js";
 
 /** A move the player missed: its events, and the game once it was made (names and colours are read from it). */
@@ -63,10 +62,10 @@ export function missedLines(moves: readonly MissedMove[], me: PlayerId): string[
     for (const event of events) {
       switch (event.type) {
         case "bought":
-          things.push(`${nameOf(event.playerId, after)} bought ${tileName(game, event.tileIndex)} for ${formatMoney(event.price)}`);
+          things.push(`${nameOf(event.playerId, after)} bought ${tileName(game, event.tileIndex)} for ${formatMoney(event.price, game)}`);
           break;
         case "auctionWon":
-          things.push(`${nameOf(event.playerId, after)} won the auction for ${tileName(game, event.tileIndex)} at ${formatMoney(event.price)}`);
+          things.push(`${nameOf(event.playerId, after)} won the auction for ${tileName(game, event.tileIndex)} at ${formatMoney(event.price, game)}`);
           break;
         case "built":
           things.push(`${nameOf(event.playerId, after)} built ${event.buildings === 5 ? hotel.a : house.a} on ${tileName(game, event.tileIndex)}`);
@@ -103,7 +102,7 @@ export function missedLines(moves: readonly MissedMove[], me: PlayerId): string[
 
   const shown = (all: string[]): string[] => (all.length > MOST ? [...all.slice(0, MOST - 1), `…and ${all.length - (MOST - 1)} more`] : all);
   lines.push(...shown(things));
-  const money = (map: Map<string, number>, verb: string) => [...map].map(([why, amount]) => `You ${verb} ${formatMoney(amount)} ${why}`);
+  const money = (map: Map<string, number>, verb: string) => [...map].map(([why, amount]) => `You ${verb} ${formatMoney(amount, game)} ${why}`);
   lines.push(...shown(money(got, "received")), ...shown(money(paid, "paid")));
   return lines;
 }
@@ -119,7 +118,7 @@ export function awaySummary(lines: readonly string[], now: GameState, me: Player
     const who = to === me ? `${name(from)} owes you` : from === me ? `You owe ${name(to)}` : null;
     if (who) owed.set(who, (owed.get(who) ?? 0) + amount);
   }
-  const debts = [...owed].map(([who, amount]) => `${who} ${formatMoney(amount)}`);
+  const debts = [...owed].map(([who, amount]) => `${who} ${formatMoney(amount, now)}`);
   const offers = now.offers
     .filter((offer) => offer.to === me)
     .map((offer) => `${now.players.find((p) => p.id === offer.from)?.name ?? "Someone"} offered you a trade`);

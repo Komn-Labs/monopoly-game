@@ -21,6 +21,8 @@ export interface DeckWords {
 }
 
 export interface ThemeWords {
+  /** The sign money is written with, before the number: "$". The card texts write it too. Amounts are the same in every theme. */
+  money: string;
   /** The 40 tiles' names, in board order from Start. */
   tiles: readonly string[];
   decks: Readonly<Record<CardDeck, DeckWords>>;

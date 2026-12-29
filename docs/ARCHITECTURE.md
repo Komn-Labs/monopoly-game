@@ -68,6 +68,7 @@ Entry points (all exported from `@game/shared`):
 | `unmortgageCost(tile)` | What paying off a mortgage costs: 55% of the price, rounded up |
 | `HOTEL` | The building count for a hotel (5); 0–4 are houses |
 | `buildingSaleValue(tile)` | What selling a house or hotel pays: half the house cost |
+| `formatMoney(amount, state)`; `plainMoney(amount)` outside a game | Money with the sign of the game's theme: `$1,500`. Never write the sign yourself: `npm run check:rules` looks for it |
 | `tileName(state, tileIndex)`, `deckName`, `cardText`, `wordsOf(state)` | What this game calls things: its theme's names and words (`words.ts`). A tile in `BOARD` and a card in `CARDS` have no name or text |
 | `BOARD`, `CARDS`, `STATION_RENT`, `UTILITY_MULTIPLIER`, `JAIL_FINE`, `PASS_START_BONUS` | Static game data |
 | `isGameAction(value)` | Check untrusted input from the network, including that a tile action names a tile on the board |

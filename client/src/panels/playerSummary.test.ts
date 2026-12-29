@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createGame } from "@game/shared";
-import { formatChange, formatMoney } from "../game/format.js";
+import { createGame, formatMoney } from "@game/shared";
+import { formatChange } from "../game/format.js";
 import { balance, playerBadges } from "./playerSummary.js";
 
 const game = createGame({
@@ -12,21 +12,21 @@ const game = createGame({
 });
 const ann = game.players[0]!;
 
-describe("formatMoney", () => {
+describe("money", () => {
   it("adds thousands separators", () => {
-    expect(formatMoney(1500)).toBe("$1,500");
-    expect(formatMoney(60)).toBe("$60");
-    expect(formatMoney(0)).toBe("$0");
+    expect(formatMoney(1500, game)).toBe("$1,500");
+    expect(formatMoney(60, game)).toBe("$60");
+    expect(formatMoney(0, game)).toBe("$0");
   });
 
   it("puts the minus sign before the dollar", () => {
-    expect(formatMoney(-40)).toBe("−$40");
-    expect(formatMoney(-1250)).toBe("−$1,250");
+    expect(formatMoney(-40, game)).toBe("−$40");
+    expect(formatMoney(-1250, game)).toBe("−$1,250");
   });
 
   it("signs changes", () => {
-    expect(formatChange(200)).toBe("+$200");
-    expect(formatChange(-14)).toBe("−$14");
+    expect(formatChange(200, game)).toBe("+$200");
+    expect(formatChange(-14, game)).toBe("−$14");
   });
 });
 

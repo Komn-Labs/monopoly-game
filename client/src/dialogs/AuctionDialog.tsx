@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { GameState, PlayerId } from "@game/shared";
+import { formatMoney, type GameState, type PlayerId } from "@game/shared";
 import { useLook } from "../themes/ThemeRoot.js";
-import { formatMoney } from "../game/format.js";
 import { playSound } from "../game/sound.js";
 import { useTouchScreen, usePhoneLayout } from "../game/usePhoneLayout.js";
 import { auctionStatus, cannotBid, defaultBidder, nextBidder, quickBids } from "./auctionInfo.js";
@@ -91,11 +90,11 @@ export function AuctionDialog({ state, me = null, busy, countdownMs, onBid }: Au
       className="auction__bid"
       style={{ background: bidder?.color }}
       disabled={busy || bid.reason !== null}
-      title={bid.reason ?? `${bidder?.name} bids ${formatMoney(bid.amount)}`}
-      aria-label={`${bidder?.name} bids ${formatMoney(bid.amount)}`}
+      title={bid.reason ?? `${bidder?.name} bids ${formatMoney(bid.amount, state)}`}
+      aria-label={`${bidder?.name} bids ${formatMoney(bid.amount, state)}`}
       onClick={() => bidder && onBid(bidder.id, bid.amount)}
     >
-      <span className="auction__bid-total">{formatMoney(bid.amount)}</span>
+      <span className="auction__bid-total">{formatMoney(bid.amount, state)}</span>
       <span className="auction__bid-raise">{bid.label}</span>
     </button>
   ));
@@ -137,11 +136,11 @@ export function AuctionDialog({ state, me = null, busy, countdownMs, onBid }: Au
               <>
                 {raise > 0 && (
                   <span className="auction__raise" key={`raise-${round}`}>
-                    +{formatMoney(raise)}
+                    +{formatMoney(raise, state)}
                   </span>
                 )}
                 <span className="place-card__bid" key={round}>
-                  {formatMoney(leader ? highBid : minimum)}
+                  {formatMoney(leader ? highBid : minimum, state)}
                 </span>
               </>
             ),

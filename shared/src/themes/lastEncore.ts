@@ -9,6 +9,7 @@ import type { ThemeWords } from "./words.js";
 const PASS_CARD = "All-access pass. Keep it to walk out of the Security Room.";
 
 export const LAST_ENCORE_WORDS: ThemeWords = {
+  money: "$",
   tiles: [
     // Bottom row (right to left): 0 to 10
     "Opening Night", "Noisy Garage", "Merch Crate", "The Leaky Shed", "Manager's Cut", "Tour Bus",

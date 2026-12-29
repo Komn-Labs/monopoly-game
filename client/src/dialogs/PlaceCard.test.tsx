@@ -1,8 +1,7 @@
 /** Every amount on Model city's 28 property cards is what the engine really charges or pays. */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BOARD, applyAction, createGame, isOwnable, plainTileName, rentQuote, type GameAction, type GameEvent, type GameState, type OwnableTile } from "@game/shared";
-import { formatMoney } from "../game/format.js";
+import { BOARD, applyAction, createGame, isOwnable, plainMoney, plainTileName, rentQuote, type GameAction, type GameEvent, type GameState, type OwnableTile } from "@game/shared";
 import { LookOf } from "../themes/ThemeRoot.js";
 import { PlaceCard } from "./PlaceCard.js";
 import { currentRentRow } from "./tileInfo.js";
@@ -47,17 +46,17 @@ describe.each(places.map((tile) => [plainTileName(tile.index), tile] as const))(
   it("shows the price and the mortgage value the bank uses", () => {
     const landed: GameState = { ...start, turn: { ...start.turn, stage: { type: "awaitingBuyDecision", tileIndex: tile.index } } };
     const { lines } = card(landed, tile);
-    expect(lines.get("Price")).toBe(formatMoney(done(landed, { type: "buy" }, "bought").price));
-    expect(lines.get("Mortgage value")).toBe(formatMoney(done(owning(tile, 1), { type: "mortgage", tileIndex: tile.index }, "mortgaged").amount));
+    expect(lines.get("Price")).toBe(plainMoney(done(landed, { type: "buy" }, "bought").price));
+    expect(lines.get("Mortgage value")).toBe(plainMoney(done(owning(tile, 1), { type: "mortgage", tileIndex: tile.index }, "mortgaged").amount));
   });
 
   if (tile.type === "property") {
     it("marks the rent charged now, alone, with the whole set, and with every building", () => {
       const all = setSize(tile);
       const situations = [owning(tile, 1), owning(tile, all), ...[1, 2, 3, 4, 5].map((buildings) => owning(tile, all, buildings))];
-      for (const state of situations) expect(card(state, tile).now).toBe(formatMoney(rentQuote(state, tile)!.amount));
+      for (const state of situations) expect(card(state, tile).now).toBe(plainMoney(rentQuote(state, tile)!.amount));
       const { lines } = card(start, tile);
-      expect(lines.get("Each house or hotel")).toBe(formatMoney(done(owning(tile, all), { type: "build", tileIndex: tile.index }, "built").cost));
+      expect(lines.get("Each house or hotel")).toBe(plainMoney(done(owning(tile, all), { type: "build", tileIndex: tile.index }, "built").cost));
     });
   } else {
     it("marks the rent charged now for each one its owner has", () => {
@@ -65,8 +64,8 @@ describe.each(places.map((tile) => [plainTileName(tile.index), tile] as const))(
         const state = owning(tile, count);
         const quote = rentQuote(state, tile)!;
         // A utility's card says how many times the dice, 7 here.
-        const shown = card(state, tile).now!.replace(/^(\d+) × the dice$/, (_all, times) => formatMoney(Number(times) * 7));
-        expect(shown).toBe(formatMoney(quote.amount));
+        const shown = card(state, tile).now!.replace(/^(\d+) × the dice$/, (_all, times) => plainMoney(Number(times) * 7));
+        expect(shown).toBe(plainMoney(quote.amount));
       }
     });
   }
