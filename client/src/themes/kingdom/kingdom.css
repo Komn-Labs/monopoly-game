@@ -313,7 +313,7 @@
   justify-content: flex-end;
   gap: 0;
   padding: 0 0 calc(7 * var(--u));
-  background: linear-gradient(transparent 52%, rgb(6 10 17 / 0.92) 76%);
+  background: none;
   z-index: 0;
 }
 
@@ -322,7 +322,7 @@
   z-index: -1;
   inset: 0;
   width: 100%;
-  height: 100%;
+  height: 80%;
 }
 
 :root[data-theme="kingdom"] .tile--corner .tile__name {
@@ -463,6 +463,70 @@
   text-shadow: none;
 }
 
+/* ---------- The pages before and after a game ---------- */
+
+:root[data-theme="kingdom"]:not([data-lobby]) :is(h1, h2, h3) {
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* The setup page stands on the same dark plate as the turn. */
+:root[data-theme="kingdom"] .board__center > .setup {
+  box-sizing: border-box;
+  padding: 1.6em 2.2em;
+  border: max(1.5px, 0.2em) solid #c99a45;
+  border-radius: 1.2em;
+  background: rgb(8 13 21 / 0.9);
+  box-shadow: 0 0.5em 2em rgb(0 0 0 / 0.5);
+}
+
+:root[data-theme="kingdom"]:not([data-lobby]) :is(.setup .board__title, .setup__heading, .results h1, .results h2) {
+  color: #f2c558;
+}
+
+/* The results: gold frames, and on a wide page the graph beside the places and the money. */
+:root[data-theme="kingdom"] .results {
+  max-width: 1240px;
+}
+
+:root[data-theme="kingdom"] .results__head h1 {
+  font-size: clamp(1.7rem, 3vw, 2.5rem);
+}
+
+:root[data-theme="kingdom"] .results__card {
+  border: 2px solid transparent;
+  background: var(--panel) padding-box, var(--panel-rim) border-box;
+}
+
+:root[data-theme="kingdom"] .results__place--winner {
+  box-shadow: inset 0 0 0 1.5px #c99a45;
+}
+
+:root[data-theme="kingdom"] .results__table :is(th, td) {
+  padding-inline: 6px;
+}
+
+@media (min-width: 1080px) {
+  :root[data-theme="kingdom"] .results {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+  }
+
+  :root[data-theme="kingdom"] .results > :is(.results__head, .confetti) {
+    grid-column: 1 / -1;
+  }
+
+  :root[data-theme="kingdom"] .results > .results__card:nth-of-type(3) {
+    grid-area: 2 / 2 / 4 / 3;
+    align-self: start;
+  }
+
+  :root[data-theme="kingdom"] .results > .results__log {
+    grid-column: 1 / -1;
+  }
+}
+
 /* ---------- The cards ---------- */
 
 .card-art--kingdom {
@@ -539,4 +603,21 @@
   --l-heading: "Cinzel", Georgia, serif;
   font-family: "Cormorant Garamond", Georgia, serif;
   font-weight: 600;
+  font-feature-settings: "lnum";
+}
+
+/* The map in the dark, behind the whole page. */
+.loading-page[data-look="kingdom"] {
+  background: linear-gradient(rgb(7 11 18 / 0.84), rgb(7 11 18 / 0.84)), url("./art/centre.webp") center / cover, var(--l-page);
+}
+
+[data-look="kingdom"] :is(.loading-page__title, .loading__title) {
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--l-title);
+}
+
+.loading[data-look="kingdom"],
+[data-look="kingdom"] .loading {
+  border: 1.5px solid #a87a2c;
 }

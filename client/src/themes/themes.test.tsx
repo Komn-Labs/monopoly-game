@@ -92,6 +92,14 @@ describe("Model city's icons", () => {
   });
 });
 
+describe("the waiting room's pictures", () => {
+  it("show each theme's own board", () => {
+    const files = THEMES.flatMap(({ id }) => Object.values(LOOKS[id].room));
+    expect(new Set(files).size).toBe(files.length);
+    for (const { id } of THEMES) for (const file of Object.values(LOOKS[id].room)) expect(file).toContain(`/themes/${id}/art/room/`);
+  });
+});
+
 describe("Crownmere's paintings", () => {
   it("give every place the painting of its own name, and the decks, taxes and corners one of six signs", () => {
     for (const t of BOARD.filter(isOwnable)) expect(paintingOf(t)).toBe(WORDS.kingdom.tiles[t.index]!.toLowerCase().replace(/ /g, "-"));

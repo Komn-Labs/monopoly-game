@@ -8,7 +8,7 @@
  *
  * Only for fun: it never touches a game, and its dice are the screen's own.
  */
-import { DEFAULT_SETTINGS, JAIL_FINE, LAND_ON_START_BONUS, MAX_DOUBLES, PASS_START_BONUS, plainMoney as money, type DiceRoll } from "@game/shared";
+import { DEFAULT_SETTINGS, JAIL_FINE, LAND_ON_START_BONUS, MAX_DOUBLES, moneyIn, PASS_START_BONUS, type DiceRoll, type ThemeId, WORDS } from "@game/shared";
 
 /** The tiles round the block, from Start, clockwise. Corners at 0, 3, 6 and 9. */
 export const LAP_TILES = 12;
@@ -100,8 +100,9 @@ export function lapRoll(before: LapState, dice: DiceRoll): LapTurn {
   return { state, path, sentTo: null, notes };
 }
 
-/** What a roll did, in a few words, for the screen and for screen readers. */
-export function describeLapTurn(dice: DiceRoll, turn: LapTurn): string {
+/** What a roll did, in a few words, for the screen and for screen readers. The money is written as in the theme the page is in. */
+export function describeLapTurn(dice: DiceRoll, turn: LapTurn, theme: ThemeId): string {
+  const money = (amount: number) => moneyIn(WORDS[theme], amount);
   const parts = [`${dice[0]} and ${dice[1]}.`];
   for (const note of turn.notes) {
     switch (note.kind) {

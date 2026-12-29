@@ -47,5 +47,5 @@ export function moneyIn(words: ThemeWords, amount: number): string {
 /** Money as the players of this game read it. */
 export const formatMoney = (amount: number, game: Themed): string => moneyIn(wordsOf(game), amount);
 
-/** Money outside any one game (the pages before a game, the loading page, the admin page): the default theme's. In a game it is `formatMoney`. */
+/** Money outside any one game (the pages before a game, the admin page): the default theme's. In a game it is `formatMoney`. */
 export const plainMoney = (amount: number): string => moneyIn(WORDS[DEFAULT_THEME], amount);

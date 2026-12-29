@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { lastLook } from "./lastLook.js";
-import { LOADING_TIPS, tipAt } from "./loadingTips.js";
+import { anyTip, tipAt } from "./loadingTips.js";
 import type { PicturesWait } from "./pictures.js";
 import { Street } from "./WaitPanel.js";
 import { GAME_NAME } from "../name.js";
@@ -30,7 +30,7 @@ export function PicturesPage({ wait }: { wait: PicturesWait }) {
 const TITLE = "Setting out the board";
 
 export function PicturesPanel({ wait: { done, total } }: { wait: PicturesWait }) {
-  const [tip] = useState(() => tipAt(Math.floor(Math.random() * LOADING_TIPS.length), 0));
+  const [tip] = useState(() => tipAt(lastLook(), anyTip(), 0));
   const count = `Loading pictures: ${done} of ${total}`;
   return (
     <>

@@ -66,7 +66,8 @@ describe("lap the block", () => {
     const holiday = lapRoll(at(HOLIDAY - 3), [1, 2]);
     expect(holiday.notes).toContainEqual({ kind: "holiday" });
     const dice: DiceRoll = [3, 3];
-    expect(describeLapTurn(dice, lapRoll(at(10), dice))).toBe("3 and 3. Doubles: roll again! Past Start: +$200!");
+    expect(describeLapTurn(dice, lapRoll(at(10), dice), "city")).toBe("3 and 3. Doubles: roll again! Past Start: +$200!");
+    expect(describeLapTurn(dice, lapRoll(at(10), dice), "kingdom")).toContain("Past Start: +£200!");
   });
 
   it("never changes the state it is given", () => {
