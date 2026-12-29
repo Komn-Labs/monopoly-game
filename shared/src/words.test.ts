@@ -34,7 +34,7 @@ import { KINGDOM_WORDS } from "./themes/kingdom.js";
 import { LAST_ENCORE_WORDS } from "./themes/lastEncore.js";
 
 /** Every theme's words. */
-const ALL_WORDS: [name: string, words: ThemeWords][] = [...THEMES.map((t): [string, ThemeWords] => [t.name, WORDS[t.id]]), ["Crownmere", KINGDOM_WORDS]];
+const ALL_WORDS = THEMES.map((t): [name: string, words: ThemeWords] => [t.name, WORDS[t.id]]);
 
 /** What is wrong with a theme's words. */
 function problemsWith(words: ThemeWords): string[] {

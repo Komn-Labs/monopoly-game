@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { nameOf, shellOf } from "../../appFiles.js";
 
@@ -9,6 +10,14 @@ describe("what every visitor's phone keeps", () => {
     const entry = chunk("assets/index.js", ["assets/shared.js"], ["assets/index.css"]);
     const assets = ["/assets/AdminPage.css", "/assets/AdminPage.js", "/assets/coin.webp", "/assets/index.css", "/assets/index.js", "/assets/letters.woff2", "/assets/shared.css", "/assets/shared.js"];
     expect(shellOf(entry, (name) => parts.get(name), assets)).toEqual(["/assets/index.css", "/assets/index.js", "/assets/letters.woff2", "/assets/shared.css", "/assets/shared.js"]);
+  });
+
+  it("leaves out the letters of a theme no phone shows", () => {
+    // The names the build gives them, from the files in the theme's folder.
+    const fonts = readdirSync(new URL("../themes/kingdom/fonts", import.meta.url)).filter((name) => name.endsWith(".woff2"));
+    expect(fonts).toHaveLength(2);
+    const assets = fonts.map((name) => `/assets/${name.replace(".woff2", "-hash.woff2")}`);
+    expect(shellOf(chunk("assets/index.js"), () => undefined, [...assets, "/assets/cabin-hash.woff2"])).toEqual(["/assets/cabin-hash.woff2", "/assets/index.js"]);
   });
 });
 

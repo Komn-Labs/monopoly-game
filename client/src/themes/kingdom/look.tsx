@@ -1,0 +1,37 @@
+/**
+ * Crownmere: a medieval kingdom on a night-blue board with gold frames, a parchment map in its middle and a painting on
+ * every place (docs/CROWNMERE.md). The pictures are the owner's board, cut into pieces by a script kept with the originals;
+ * the colours are in kingdom.css.
+ */
+import { CITY } from "../city/look.js";
+import type { Look } from "../look.js";
+import { CardArt, TaxArt } from "./CardArt.js";
+import { OTHER_COLORS, SET_COLORS } from "./colors.js";
+import { BuildingIcon, Painting, isBuilding } from "./Icon.js";
+import { PAINTING_FILES, paintingOf } from "./places.js";
+import boardFrame from "./art/board-frame.svg?url&no-inline";
+import centre from "./art/centre.webp?url&no-inline";
+import logo from "./art/logo.webp?url&no-inline";
+
+export const KINGDOM: Look = {
+  // Model city's, until the miniatures are made (16.7) and the waiting room has its pictures (16.5).
+  coin: CITY.coin,
+  figure: CITY.figure,
+  motions: CITY.motions,
+  onStand: CITY.onStand,
+  pieceName: CITY.pieceName,
+  piecePictures: CITY.piecePictures,
+  laterPictures: CITY.laterPictures,
+  room: CITY.room,
+  // The signs that belong to no theme (an auction, a mortgage, a trade) are Model city's.
+  icon: (what, className) => {
+    if (typeof what !== "string") return <Painting name={paintingOf(what)} className={className} />;
+    return isBuilding(what) ? <BuildingIcon name={what} className={className} /> : CITY.icon(what, className);
+  },
+  sets: SET_COLORS,
+  kinds: { station: OTHER_COLORS.station, utility: OTHER_COLORS.utility },
+  cardArt: (tile, foot) => <CardArt tile={tile} foot={foot} />,
+  taxArt: (foot) => <TaxArt foot={foot} />,
+  centre,
+  pictures: [boardFrame, centre, logo, ...PAINTING_FILES, ...CITY.pictures.filter((url) => url.includes("coin-"))],
+};

@@ -8,6 +8,7 @@ import "./effects.css";
 import "./themes/city/city.css";
 import "./themes/game.css";
 import "./themes/lastEncore/lastEncore.css";
+import "./themes/kingdom/kingdom.css";
 import "./themes/city/phone.css";
 import "./themes/tablet.css";
 import "./dog/dog.css";

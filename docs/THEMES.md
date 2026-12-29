@@ -168,13 +168,13 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 | --- | --- | --- |
 | `shared/src/themes.ts` | the list of themes (id and name), and `OFFERED_THEMES`, those a player can pick | yes |
 | `GameSettings.themeId` | which theme a game uses: a room setting like any other | yes |
-| `client/src/themes/<id>/` | each theme's look: its colours (`<id>.css`), fonts and pictures (`look.tsx`) | Model city, Last Encore |
+| `client/src/themes/<id>/` | each theme's look: its colours (`<id>.css`), fonts and pictures (`look.tsx`) | Model city, Last Encore; Crownmere (`kingdom`), still being made |
 | `client/src/themes/game.css`, `tablet.css` | how a game is drawn in every theme, with no colour of its own | yes |
 | `client/src/themes/ThemeRoot.tsx` | puts a theme on the page; `LOOKS` lists each theme's pictures | yes |
 | `client/src/screens/RoomTheme.tsx` | the picker in the waiting room; its pictures are `THEME_PICTURES` in `lobbyArt.ts` | yes |
 | `RoomListing.themeId` (`shared/src/protocol.ts`) | the board of each room in the home page's list of public rooms | yes |
 | `client/src/screens/ThemePicker.tsx` | the picker on the one-screen setup page, with a small preview of each theme | yes |
-| `shared/src/themes/<id>.ts` | each theme's words: tile names, deck names, card texts, the words for buildings and jail (`ThemeWords` in `words.ts` there says which) | Model city; Last Encore |
+| `shared/src/themes/<id>.ts` | each theme's words: tile names, deck names, card texts, the words for buildings and jail (`ThemeWords` in `words.ts` there says which) | Model city; Last Encore; Crownmere |
 | `shared/src/words.ts` | `WORDS` lists each theme's words; `wordsOf(game)`, `tileName(game, tile)`, `deckName` and `cardText` look them up | yes |
 
 **To add a theme's words** (as Last Encore's, 10.5):
