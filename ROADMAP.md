@@ -34,7 +34,7 @@ How we get from today's board demo to a finished online multiplayer game.
 
 ## Where we are now
 
-*Updated 28 December 2026.* **118 of 131 steps done.**
+*Updated 29 December 2026.* **118 of 132 steps done.**
 
 - ✅ **Phase 0, Foundation**: done. The code is on GitHub (public repository
   `Komn-Labs/monopoly-game`, moved from `RanaweeraYHGR` on 22 December 2026), one pull request per phase so far; from
@@ -279,12 +279,13 @@ How we get from today's board demo to a finished online multiplayer game.
   **12.9** built, waiting for the
   owner's playtest of a public room that fills with bots (checks: bot games in
   `check:full`, a whole online game with bots, `check:online` with a phone).
-- 📱 **Phase 13, Mobile**: planned 22 December 2026, 9 of 11. **The main
+- 📱 **Phase 13, Mobile**: planned 22 December 2026, 9 of 12. **The main
   target now.** Every page works in a phone browser (upright, sideways, and
   tablets with the computer layout made for touch), then the game installs to
   the home screen like an app and sends notifications
   ([docs/MOBILE.md](docs/MOBILE.md)). It builds on 8.4's phone game screen.
-  The Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)).
+  The Android app (13.11) is built and waits for a real phone ([docs/ANDROID.md](docs/ANDROID.md)), and so
+  does the iPhone app (13.12, [docs/IOS.md](docs/IOS.md)).
   **13.1** (join on a phone), **13.2** (windows in a game on a phone), **13.3** (the other pages on a phone), **13.4** (coming back after switching apps), **13.5** (gestures and board zoom), **13.6** (tablets), **13.7** (lighter on data and battery), **13.8** (install to the home screen) and **13.9** (notifications) are built; the last two not tried on real phones yet, and 13.9 waits for its keys on the live server (README.md). **13.10**: its checks are built. **Next: the playtest on four real phones** ([docs/PLAYTEST.md](docs/PLAYTEST.md)). The owner's 11.8 will rebuild the results page: it must keep working on a phone, which the phone browser check looks at.
 - 📊 **Phase 14, Admin dashboard**: planned 22 December 2026, 12 of 12 built. A
   private page at `/admin` (secret key) shows the games being played now,
@@ -368,7 +369,7 @@ with Play again, Change players and Look at the board.
 | 10 | Theme boards | L | 0 / 8 | Choose a themed board |
 | 11 | Model city look | L | 8 / 11 | The approved new design, as a theme |
 | 12 | Computer players (bots) | L | 8 / 9 | Bots fill rooms and play like people |
-| 13 | Mobile | L | 9 / 11 | Every page on a phone, then an app to install |
+| 13 | Mobile | L | 9 / 12 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
 
 Phase 11 comes before 8.5 and 10.3: they work on the pages it rebuilds.
@@ -2770,6 +2771,12 @@ Part A (13.1 to 13.7) makes every page work in a phone browser; Part B
   - Achieve: on a real Android phone, a game with bots plays in flight mode and an online game plays
     against the website; a version from the workflow reaches a phone through Google Play's
     Internal testing. (Built; left: an online game on a real phone, and the first upload.)
+- [ ] **13.12 The iPhone app** · M *(added 26 December 2026, at the owner's request)*
+  - Build: the same page packed inside an iPhone app with Capacitor, like 13.11. GitHub plays it on an
+    iPhone simulator and builds it for a real iPhone. TestFlight and the App Store come later: they need a paid Apple account.
+  - How: [docs/IOS.md](docs/IOS.md); `client/ios/`, `client/src/nativeApp/`, `.github/workflows/ios-test-build.yml`.
+  - Achieve: the simulator tests pass, and on a real iPhone the list in docs/IOS.md, "What to check", works.
+    (Built; left: a real iPhone.)
 
 **Phase done when:**
 - [ ] A friend opens an invite link on a phone, plays a whole game, and it

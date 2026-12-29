@@ -14,7 +14,7 @@ import { CountedChoice } from "./CountedChoice.js";
 export type LegalTextName = "privacy" | "terms";
 
 /** The day each was last changed, as it is shown. */
-const CHANGED = "28 December 2026";
+const CHANGED = "29 December 2026";
 export const WHO = "Komn Labs";
 const COUNTRY = "Sri Lanka";
 const SITE = "spinit.komnlabs.com";
@@ -108,7 +108,8 @@ function Privacy() {
         We use no cookies. The game keeps these in your browser or app: your player name, your sound, vibration and notification choices, a game on one screen,
         your seat in an online game so that you can come back to it (with that game’s moves and player names), the players you blocked, that you
         accepted the terms, whether we count you when you come back and, if we do, the random number for it, your best score in the small game on the loading page, and the game’s own pages and pictures, so that it opens without internet. Clear the site’s data in your browser, or remove the app, to
-        delete them.
+        delete them. If your iPhone makes backups, to iCloud or to a computer, they hold these too, but not the pages and pictures, as with other
+        apps: the backups are yours, and we can’t see them.
       </p>
 
       <h2>Who else receives it</h2>
