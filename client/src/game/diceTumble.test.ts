@@ -251,4 +251,15 @@ describe("both dice", () => {
     expect(squash(THROWS.city)).toBeGreaterThan(0.03);
     expect(squash({ ...THROWS.city, squash: 0 })).toBe(0);
   });
+
+  it("Crownmere's old bone flies lower than any other theme's dice, bounces less often and never squashes", () => {
+    const thrown = (style: ThrowStyle) => Array.from({ length: 30 }, (_, seed) => randomDie(1, 2, 1, style, sequence(seed + 1)));
+    const height = (style: ThrowStyle) => Math.max(...thrown(style).flatMap((die) => die.frames.map((f) => f.z)));
+    const bounces = (style: ThrowStyle) => Math.max(...thrown(style).map((die) => die.hits.length));
+    for (const other of [THROWS.city, THROWS.lastEncore]) {
+      expect(height(THROWS.kingdom)).toBeLessThan(height(other));
+      expect(bounces(THROWS.kingdom)).toBeLessThan(bounces(other));
+    }
+    expect(thrown(THROWS.kingdom).every((die) => die.frames.every((f) => f.squash === 0))).toBe(true);
+  });
 });

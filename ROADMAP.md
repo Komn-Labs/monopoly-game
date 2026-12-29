@@ -295,10 +295,10 @@ How we get from today's board demo to a finished online multiplayer game.
   data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **14.1** (admin
   login and live games), **14.2** (the database), **14.3** (countries), **14.4** (visits), **14.5** (game records), **14.6** (overview, visitors and countries), **14.7** (games and fair play), **14.8** (server page and its browser check), **14.9** (one game, opened up), **14.10** (board page), **14.11** (links for posts) and **14.12** (coming back) are built: all 12. The owner still signs off the phase on the live site. They decided on 27 December to go live with 14.12's question without anyone with legal knowledge having read it.
-- 🏰 **Phase 16, Crownmere**: planned 29 December 2026, 5 of 9. A medieval kingdom as the third theme, with £, eight metal
+- 🏰 **Phase 16, Crownmere**: planned 29 December 2026, 6 of 9. A medieval kingdom as the third theme, with £, eight metal
   miniatures and a jailer in place of the police van ([docs/CROWNMERE.md](docs/CROWNMERE.md)). **16.1**, the guide,
-  **16.2**, a money sign for each theme, **16.3**, the words, **16.4**, the board and its cards, and **16.5**, the windows and pages, are done; no player can pick it yet.
-  **Next: 16.6, the dice.** The owner still makes four of the pieces.
+  **16.2**, a money sign for each theme, **16.3**, the words, **16.4**, the board and its cards, **16.5**, the windows and pages, and **16.6**, the dice, are done; no player can pick it yet.
+  **Next: 16.8, the jailer.** 16.7, the pieces, waits for the four pictures the owner makes.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -375,7 +375,7 @@ with Play again, Change players and Look at the board.
 | 12 | Computer players (bots) | L | 8 / 9 | Bots fill rooms and play like people |
 | 13 | Mobile | L | 9 / 12 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
-| 16 | Crownmere | L | 5 / 9 | A medieval kingdom as a third theme |
+| 16 | Crownmere | L | 6 / 9 | A medieval kingdom as a third theme |
 
 Phase 11 comes before 8.5 and 10.3: they work on the pages it rebuilds.
 Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds working on a phone.
@@ -2987,9 +2987,10 @@ One pull request for each step, each on top of the one before. In the code the t
   - As built (29 December 2026): the results stand in two columns on a wide page, with the graph beside the places. The loading page has the map
     in the dark behind it, and its tips and its small game speak the theme's words and money, in every theme. The players' pieces in the pickers wait for 16.7.
   - Achieve: ✓ pictures of every screen beside the approved ones ([docs/crownmere/screens.webp](docs/crownmere/screens.webp)); the owner says yes to them in the pull request.
-- [ ] **16.6 The dice** · S (#303)
+- [x] **16.6 The dice** · S (#303)
   - Build: old bone dice with dark brown pips, and a low, heavy throw (`THROWS`).
-  - Achieve: each number is read at a glance on the navy sea, on a computer and a tablet.
+  - As built (29 December 2026): the bone's stains, pores and worn edges are one small drawn picture on every face (`bone.py`, with the originals).
+  - Achieve: ✓ each number is read at a glance on the navy sea, on a computer and a tablet.
 - [ ] **16.7 The pieces** · M (#304)
   - Build: eight miniatures on their bases, repainted in the players' colours, that hop; their coins, and their places on the waiting room's stands.
   - Needs: the owner's pictures of the dragon, warhorse, lion and castle tower (prompts in the plan, section 5).

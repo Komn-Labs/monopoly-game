@@ -176,6 +176,8 @@ He makes the police van's trip (`client/src/game/policeVan.ts`): the same way ro
 
 Ivory-coloured bone with dark brown pips and slightly worn edges, to stand out on the navy sea. Thrown lower than Model city's, with less spin and fewer bounces.
 
+Built (16.6): every face wears one picture of 2 KB (`art/bone.webp`), and the pips are drawn over it.
+
 ## 8. What is new work
 
 Most of a theme is values and pictures. These parts weren't ready for it:
@@ -193,7 +195,7 @@ The loading page is in the look of the last game, so its tips and its small game
 The originals are the owner's, outside this repository, in `~/monopoly-game-art/crownvale/new-2026-12-29/`: the board, wizard, knight, queen, ranger and jailer,
 2048 × 2048 (the jailer 1024 × 1024). The scripts that cut and repaint them stay there too, as for the van and Vesper:
 `python3 cut-board.py <folder>` makes the paintings, the map without its old name and card decks, and the crown; `bash logo.sh <folder> <Chrome>` puts the
-new name in the crown's logo. `python3 cut-pieces.py <folder>` cuts out and repaints the figures. `npx tsx room.mts <pieces> <folder> <site>`, run in this repository
+new name in the crown's logo. `python3 cut-pieces.py <folder>` cuts out and repaints the figures. `python3 bone.py <folder>` draws the dice's bone. `npx tsx room.mts <pieces> <folder> <site>`, run in this repository
 with the game served at `<site>`, photographs the real board in 3D with four figures on its map: the waiting room's pictures (`art/room/`). Run it again when the board or the pieces change. The results are in `client/src/themes/kingdom/art/`; which tile has which painting is in `places.ts` there.
 
 - **The paintings are small:** about 150 × 120 pixels each. That is enough for a tile, but soft on a property card, which is 436 wide. On the board's two sides
