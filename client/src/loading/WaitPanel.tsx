@@ -33,6 +33,7 @@ function useElapsed(since?: number): number {
 const TITLES: Record<ThemeId, Record<WaitKind, string>> = {
   city: { server: "The city is waking up", rejoin: "Getting back to your game" },
   lastEncore: { server: "The band is tuning up", rejoin: "Getting back to your game" },
+  kingdom: { server: "The kingdom is waking up", rejoin: "Getting back to your game" },
 };
 
 /** The street of lots that fills as the wait goes on. */

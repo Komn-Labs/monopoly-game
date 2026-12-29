@@ -73,6 +73,24 @@
     linear-gradient(180deg, #161b2a 0%, #0f121c 45%, #0b0d14 100%);
 }
 
+/* Crownmere: a night sea, with candlelight where the board stands. */
+.room[data-picked="kingdom"] {
+  --room-page: #070b12;
+  --room-ink: #f6f1e4;
+  --room-muted: #b9b09b;
+  --room-dim: #8d8674;
+  --room-gold: #f2c558;
+  --room-gold-deep: #a87a2c;
+  --room-button: linear-gradient(180deg, #fbe3a0, #d9a441);
+  --room-line: rgb(201 154 69 / 0.32);
+  --room-hair: rgb(240 215 150 / 0.1);
+  --room-card: linear-gradient(180deg, rgb(22 34 54 / 0.86), rgb(10 16 26 / 0.9));
+  background:
+    radial-gradient(800px 420px at 50% 26%, rgb(242 197 88 / 0.13), transparent 70%),
+    radial-gradient(700px 520px at 50% 60%, rgb(40 90 130 / 0.16), transparent 70%),
+    linear-gradient(180deg, #101c2c 0%, #0a121d 45%, #070b12 100%);
+}
+
 .room :where(h1, h2, p) {
   margin: 0;
 }

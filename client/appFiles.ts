@@ -37,6 +37,9 @@ interface Chunk {
   viteMetadata?: { importedCss: ReadonlySet<string> };
 }
 
+/** The letters only Crownmere is written in: a phone always shows Model city, so it never needs them. A computer keeps them once it has used them. */
+const ONE_THEMES_LETTERS = /^\/assets\/(cinzel|cormorant-garamond)-/;
+
 /**
  * What no page opens without: the script the page starts with all it imports at once, their styles, and the letters. Not a part
  * that is fetched only when it is needed (the admin page, or what only our Android and iPhone apps use): no player downloads that.
@@ -50,7 +53,7 @@ export function shellOf(entry: Chunk, chunk: (name: string) => Chunk | undefined
     part.imports.forEach((name) => add(chunk(name)));
   };
   add(entry);
-  return [...found, ...assets.filter((path) => path.endsWith(".woff2"))].sort();
+  return [...found, ...assets.filter((path) => path.endsWith(".woff2") && !ONE_THEMES_LETTERS.test(path))].sort();
 }
 
 /** The build's name, another one when anything of it changed. `rules` is client/public/_headers: the kept page keeps the rules it came with, so new rules alone are a new version too. */

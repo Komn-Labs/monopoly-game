@@ -40,7 +40,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { DEFAULT_THEME, THEMES, amountOwed, formatMoney, isThemeId, type GameState } from "../shared/src/index.js";
+import { DEFAULT_THEME, OFFERED_THEMES, THEMES, amountOwed, formatMoney, isThemeId, type GameState } from "../shared/src/index.js";
 import { checkState } from "../shared/src/testing/gameCheck.js";
 import { phoneOnline } from "./check-phone-online.js";
 import { ADMIN_KEY, adminPages } from "./check-admin.js";
@@ -269,11 +269,21 @@ async function main(): Promise<void> {
     const closed = await page.evaluate<boolean>(`!document.querySelector(".setup__colors")`);
     if (!offered || !closed || before === null || after === before) problem(`On the phone a tap on a piece doesn't offer the others (${before} → ${after})`);
   }
-  // The setup page offers every theme (only Model city for now).
-  await page.evaluate(`document.querySelector(".themes input[value=${options.theme}]")?.click()`);
+  // The setup page offers every finished theme.
+  const offered = await page.evaluate<boolean>(`(() => { const theme = document.querySelector(".themes input[value=${options.theme}]"); theme?.click(); return !!theme; })()`);
   await sleep(100);
   await page.evaluate(`document.querySelector(".setup__start").click()`);
   await waitFor("the game to start", async () => (await savedGame(page)) !== null);
+  // One still being made (UNFINISHED) can't be picked: the game that was just started goes on in it.
+  if (!offered) {
+    if (OFFERED_THEMES.some((theme) => theme.id === options.theme)) problem(`The setup page doesn't offer the ${options.theme} theme`);
+    const { identifier } = await page.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `(() => { const saved = JSON.parse(localStorage.getItem(${JSON.stringify(SAVE_KEY)})); saved.state.settings.themeId = ${JSON.stringify(options.theme)}; localStorage.setItem(${JSON.stringify(SAVE_KEY)}, JSON.stringify(saved)); })()`,
+    });
+    await page.send("Page.reload");
+    await waitFor("the game in its theme", () => page.evaluate<boolean>(`document.documentElement.dataset.theme === "${options.phone ? "city" : options.theme}" && !!document.querySelector(".board")`));
+    await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+  }
   log(`Playing for ${seconds} s in the ${options.theme} theme${options.tablet ? " on a tablet, upright" : options.phone ? " on a phone" : ""}…`);
   // A phone shows every game in Model city, whichever theme the game has.
   const onPage = options.phone ? "city" : options.theme;

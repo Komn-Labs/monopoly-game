@@ -54,6 +54,20 @@ const STEPS: Record<ThemeId, Record<WaitKind, WaitStep[]>> = {
       { label: "Finding your place" },
     ],
   },
+  kingdom: {
+    server: [
+      { label: "Unrolling the map" },
+      { label: "Sending a raven" },
+      { label: "Lighting the torches", detail: "The game server sleeps when the kingdom is quiet." },
+      { label: "The gates open" },
+    ],
+    rejoin: [
+      { label: "Unrolling the map" },
+      { label: "Sending a raven" },
+      { label: "Lighting the torches", detail: "The game server sleeps when the kingdom is quiet." },
+      { label: "Finding your seat" },
+    ],
+  },
 };
 
 export const waitSteps = (look: ThemeId, kind: WaitKind): WaitStep[] => STEPS[look][kind];

@@ -190,12 +190,14 @@ The loading page, the setup page, the rooms' pages and the admin page's lists an
 ## 9. The pictures
 
 The originals are the owner's, outside this repository, in `~/monopoly-game-art/crownvale/new-2026-12-29/`: the board, wizard, knight, queen, ranger and jailer,
-2048 × 2048 (the jailer 1024 × 1024). The scripts that cut and repaint them stay there too, as for the van and Vesper.
+2048 × 2048 (the jailer 1024 × 1024). The scripts that cut and repaint them stay there too, as for the van and Vesper:
+`python3 cut-board.py <folder>` makes the paintings, the map without its old name and card decks, and the crown; `bash logo.sh <folder> <Chrome>` puts the
+new name in the crown's logo. The results are in `client/src/themes/kingdom/art/`; which tile has which painting is in `places.ts` there.
 
 - **The paintings are small:** about 150 × 120 pixels each. That is enough for a tile, but soft on a property card, which is 436 wide. On the board's two sides
-  the names are painted over them.
-- **Better, if the owner can make it:** the same board **without any words or prices**, as large as possible, or each place's painting by itself. The theme can be
-  built without them, and the pictures replaced later.
+  the names were painted over them; the script paints the sky back.
+- **Built with them (16.4), and they look good.** A larger board **without any words or prices** would still make the property cards sharper: put it in the
+  script's place and run it again.
 - The pictures from the older drawing (`pictures/` there) are not a way round it: they are simplified shapes, and some places look different.
 - **Weight:** `npm run check:size` must stay within its budgets. Pictures are WebP files of their own, never inside the script, or a phone that never shows them downloads them.
 

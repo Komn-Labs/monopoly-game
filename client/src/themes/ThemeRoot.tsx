@@ -1,12 +1,13 @@
 import { createContext, useContext, useLayoutEffect, type ReactNode } from "react";
 import type { ColorGroup, ThemeId } from "@game/shared";
 import { CITY } from "./city/look.js";
+import { KINGDOM } from "./kingdom/look.js";
 import { LAST_ENCORE } from "./lastEncore/look.js";
 import { rememberLook } from "../loading/lastLook.js";
 import type { Look } from "./look.js";
 
 /** Each theme's look. */
-export const LOOKS: Readonly<Record<ThemeId, Look>> = { city: CITY, lastEncore: LAST_ENCORE };
+export const LOOKS: Readonly<Record<ThemeId, Look>> = { city: CITY, lastEncore: LAST_ENCORE, kingdom: KINGDOM };
 
 const LookContext = createContext<Look>(CITY);
 

@@ -8,12 +8,13 @@
 export const THEMES = [
   { id: "city", name: "Model city" },
   { id: "lastEncore", name: "Last Encore" },
+  { id: "kingdom", name: "Crownmere" },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];
 
 /** Themes still being made: the game and the checks know them, but no player is offered them. */
-const UNFINISHED: readonly ThemeId[] = [];
+const UNFINISHED: readonly ThemeId[] = ["kingdom"];
 
 /** The themes players can pick from. */
 export const OFFERED_THEMES = THEMES.filter(({ id }) => !UNFINISHED.includes(id));

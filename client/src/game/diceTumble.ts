@@ -169,10 +169,13 @@ export interface ThrowStyle {
  *
  * Last Encore: hard metal, thrown higher and spinning faster; it doesn't give
  * when it lands, bounces less each time and stops short.
+ *
+ * Crownmere: heavy old bone, thrown low; it turns slowly, bounces little and stops hard.
  */
 export const THROWS: Readonly<Record<ThemeId, ThrowStyle>> = {
   city: { lift: [1.5, 2.0], spin: 1.5, spinKept: 0.5, hops: 4, bounce: 0.45, air: 0.54, roll: 0.32, edges: [1, 2], rock: 10, squash: 0.09 },
   lastEncore: { lift: [2.0, 2.6], spin: 1.9, spinKept: 0.5, hops: 4, bounce: 0.36, air: 0.56, roll: 0.34, edges: [1, 2], rock: 4, squash: 0 },
+  kingdom: { lift: [1.2, 1.6], spin: 1.2, spinKept: 0.45, hops: 3, bounce: 0.34, air: 0.52, roll: 0.36, edges: [1, 2], rock: 3, squash: 0 },
 };
 
 // ---------- One roll ----------

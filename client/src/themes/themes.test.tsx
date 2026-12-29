@@ -10,6 +10,7 @@ import { PlaceCard, rentLines } from "../dialogs/PlaceCard.js";
 import { rentRows } from "../dialogs/tileInfo.js";
 import { ColorPicker } from "../screens/ColorPicker.js";
 import { ThemePicker } from "../screens/ThemePicker.js";
+import { paintingFile, paintingOf } from "./kingdom/places.js";
 import { cardFrame } from "./city/CardArt.js";
 import { iconName } from "./city/CityIcon.js";
 import { ICONS } from "./city/icons.js";
@@ -28,7 +29,7 @@ describe.each(THEMES.filter((t) => LOOKS[t.id]).map((t) => [t.name, LOOKS[t.id]!
   });
 
   it("has an icon for every tile, a house and a hotel, a colour for every set, and a middle for the board", () => {
-    for (const what of [...BOARD, "house", "hotel"] as const) expect(renderToStaticMarkup(look.icon(what))).toMatch(/<svg.*<(path|circle|g)/s);
+    for (const what of [...BOARD, "house", "hotel"] as const) expect(renderToStaticMarkup(look.icon(what))).toMatch(/<svg.*<(path|circle|g|image)/s);
     const groups = BOARD.flatMap((t) => (t.type === "property" ? [t.group] : []));
     expect(new Set(groups.map((group) => look.sets[group])).size).toBe(8);
     expect(look.centre).toBeTruthy();
@@ -91,6 +92,26 @@ describe("Model city's icons", () => {
   });
 });
 
+describe("Crownmere's paintings", () => {
+  it("give every place the painting of its own name, and the decks, taxes and corners one of six signs", () => {
+    for (const t of BOARD.filter(isOwnable)) expect(paintingOf(t)).toBe(WORDS.kingdom.tiles[t.index]!.toLowerCase().replace(/ /g, "-"));
+    const signs = (type: string) => BOARD.filter((t) => t.type === type).map(paintingOf);
+    expect(signs("chance")).toEqual(["raven", "raven", "raven"]);
+    expect(signs("chest")).toEqual(["chest", "chest", "chest"]);
+    expect(signs("tax")).toEqual(["scroll", "scroll"]);
+    expect(["start", "jail", "holiday", "goToJail"].flatMap(signs)).toEqual(["crown", "gate", "helmet", "swords"]);
+  });
+
+  it("are files, on the tile and on its card, and all are fetched before the board opens", () => {
+    for (const t of BOARD) {
+      const file = paintingFile(paintingOf(t));
+      expect(draw("kingdom", LOOKS.kingdom.icon(t)), plainTileName(t.index)).toContain(`href="${file}"`);
+      expect(draw("kingdom", LOOKS.kingdom.cardArt(t)), plainTileName(t.index)).toContain(`href="${file}"`);
+      expect(LOOKS.kingdom.pictures).toContain(file);
+    }
+  });
+});
+
 describe("a game in each theme", () => {
   const game = createGame({
     players: [
@@ -120,6 +141,14 @@ describe("a game in each theme", () => {
     expect(html).toContain('aria-label="Bob, the drum kit"');
     expect(html.match(/data-icon="house"/g)).toHaveLength(2);
     expect(html.match(/data-icon="hotel"/g)).toHaveLength(1);
+  });
+
+  it("Crownmere has its map in the middle, cottages and a stronghold", () => {
+    const html = board("kingdom");
+    expect(html).toContain("kingdom/art/centre.webp");
+    expect(html.match(/data-icon="house"/g)).toHaveLength(2);
+    expect(html.match(/data-icon="hotel"/g)).toHaveLength(1);
+    expect(html).not.toContain("themes/city/art/scenes");
   });
 
   it("Model city's colours are picked by their coin", () => {

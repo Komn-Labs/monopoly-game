@@ -1,0 +1,542 @@
+/*
+ * Crownmere's colours (docs/CROWNMERE.md): night blue and near black, gold frames and gold prices, as on the owner's
+ * board. What is drawn with them is in themes/game.css.
+ */
+@font-face {
+  font-family: "Cinzel";
+  src: url("./fonts/cinzel-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+/* Its letters are small for their size: made as large as the other themes' words. */
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("./fonts/cormorant-garamond-latin-wght-normal.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+  size-adjust: 116%;
+}
+
+:root[data-theme="kingdom"] {
+  --ink: #f6f1e4;
+  --ink-soft: #c9bfa8;
+  --page: #070b12;
+  --paper: #101a29;
+  --sand: #22304a;
+  --sand-light: #17233a;
+  --sand-dark: #2d3d5a;
+  --window: #0e1724;
+  --edge: #03060b;
+  --accent: #d9a441;
+  --accent-dark: #7a5420;
+  --brass: #c99a45;
+  color-scheme: dark;
+  --heading: "Cinzel", Georgia, serif;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-weight: 600;
+  font-feature-settings: "lnum";
+  color: var(--ink);
+  background: var(--page);
+
+  /* The board. */
+  --board-frame: url("./art/board-frame.svg") 34 stretch;
+  --gaps: #a67c33;
+  --tile: linear-gradient(#121d2b, #0c1420);
+  --tile-ink: #f6f1e4;
+  --tile-shine: rgb(255 255 255 / 0.08);
+  --tile-shade: rgb(0 0 0 / 0.5);
+  --tile-mortgaged: #171b22;
+  --tile-mortgaged-stripe: #1f242d;
+  --tile-alert: #ff9c8c;
+  --tile-go: #f2c558;
+  --cell: #0c1420;
+  --building: #fbf6e8;
+  --building-edge: rgb(20 12 4 / 0.9);
+  --building-edge-soft: rgb(20 12 4 / 0.6);
+  --centre: #102636;
+  --centre-ink: #f6f1e4;
+  --centre-ink-soft: #d9cfb8;
+  --halo: #fff3cf;
+  --ground: rgb(0 0 0 / 0.75);
+  --ground-soft: rgb(0 0 0 / 0.4);
+  --coin-shade: rgb(0 0 0 / 0.55);
+  --coin-shade-up: rgb(0 0 0 / 0.65);
+
+  /* Gold, and light words on dark. */
+  --gold: #c99a45;
+  --gold-text: #f2c558;
+  --gold-button: linear-gradient(#fbe3a0, #d9a441);
+  --on-gold: #1d1403;
+  --gold-icon: #f2c558;
+  --focus: #fff0c4;
+  --light: #f6f1e4;
+  --light-soft: #d0c6b0;
+  --good: #8fd99a;
+  --bad: #ff9c8c;
+  --bad-soft: #ffc4b8;
+  --news: #e5432d;
+
+  /* The cards. */
+  --card-ink: #f6f1e4;
+  --badge: #17233a;
+  --badge-ink: #ffffff;
+  --badge-edge: #2a1b06;
+  --badge-edge-in: #a87a2c;
+  --landmark: #ffe9b8;
+  --landmark-hole: #17233a;
+  --card-name: #ffffff;
+  --card-line: #2c3950;
+  --card-line-strong: #a87a2c;
+  --card-now: #f2c558;
+  --card-now-ink: #1d1403;
+  --card-stamp: #0e1724;
+  --card-alert: #ff9c8c;
+  --card-foot: linear-gradient(#141f30, #0b121d);
+  --card-foot-line: #c99a45;
+  --card-over: rgb(7 11 18 / 0.88);
+  --card-over-ink: #f6f1e4;
+  --card-bid: #ffe6a6;
+  --card-clock: #f2c558;
+  --card-button: linear-gradient(#fbe3a0, #d9a441);
+  --card-button-ink: #1d1403;
+  --card-button-pale: linear-gradient(#22304a, #17233a);
+  --card-button-pale-off: #17233a;
+  --card-button-pale-ink: #f6f1e4;
+  --tip: #03060b;
+  --tax-ink: #f6f1e4;
+  --tax-line: #c99a45;
+  --tax-button: linear-gradient(#fbe3a0, #d9a441);
+  --tax-button-over: linear-gradient(#fff0c0, #e9b957);
+  --tax-button-line: #5d3c0d;
+
+  /* The buttons. */
+  --roll-ink: #1d1403;
+  --button: linear-gradient(#fbe3a0, #e9bc5c 45%, #cf9836);
+  --button-ink: #1d1403;
+  --button-rim: linear-gradient(#fff3c9, #c8923a 45%, #f0cf86 75%, #8f611d);
+  --button-rim-line: rgb(60 36 6 / 0.7);
+  --button-foot: #7a5420;
+  --button-pale: linear-gradient(#1b2840, #101a29);
+  --button-pale-ink: #f6f1e4;
+  --button-pale-alert: #ff9c8c;
+  --button-star: linear-gradient(135deg, #ffffff, #fff0c4);
+
+  /* The panels beside the board. */
+  --panel: linear-gradient(#0f1826, #080d15);
+  --panel-rim: linear-gradient(160deg, #f0cf86, #8f6526 35%, #c99a45 65%, #7a5420);
+  --panel-line: #6b5220;
+  --panel-row: linear-gradient(#17223a, #101929);
+  --panel-hole: #0b121d;
+  --field: #060a11;
+
+  /* The trade windows. */
+  --deal: linear-gradient(#16223a, #0f1828 45%, #0b121d);
+  --deal-rim: linear-gradient(160deg, #f8dd9a, #a87a2c 35%, #e6bd63 65%, #7a5420);
+  --deal-edge: #2a1b06;
+  --deal-veil: rgb(4 7 12 / 0.7);
+  --deal-ink: #f6f1e4;
+  --deal-ink-soft: #d0c6b0;
+  --deal-line: #6b5220;
+  --deal-ray: linear-gradient(90deg, #7a5420, #f2c558, #7a5420);
+  --deal-bright: #f6d88c;
+  --deal-gold-faint: rgb(242 197 88 / 0.3);
+  --deal-gold: #d9a441;
+  --deal-ring: #0b121d;
+  --deal-more: #8fd99a;
+  --deal-less: #ffc07d;
+  --deal-band: linear-gradient(#2a3a5a, #1a2740);
+  --deal-well: #0b121d;
+  --deal-well-over: #22304a;
+  --deal-coins: #f2c558;
+  --deal-field: #060a11;
+  --deal-field-line: #c9bfa8;
+  --deal-field-glow: rgb(242 197 88 / 0.4);
+  --deal-scroll: #8f6526;
+  --deal-row: linear-gradient(#17223a, #101929);
+  --deal-row-over: #22304a;
+  --deal-star: #f6c54e;
+  --deal-tick: #f6f1e4;
+  --deal-sum: linear-gradient(#2a3a5a, #1a2740);
+  --deal-set: #ffe6a6;
+  --deal-problem: #ffb8ab;
+  --deal-button: linear-gradient(#22304a, #17233a);
+  --deal-button-over: #2d3d5a;
+  --deal-main: linear-gradient(#fbe3a0, #e9bc5c 60%, #cf9836);
+  --deal-main-over: linear-gradient(#fff0c0, #f0c96f);
+  --deal-main-ink: #1d1403;
+  --picked: linear-gradient(#f8e7bd, #e8cd8e);
+  --picked-line: #f2c558;
+  --picked-ink: #1d1403;
+  --picked-ink-soft: #54401c;
+  --picked-hole: #fff3d6;
+  --picked-star: #8f5a06;
+  --picked-tick: #12613a;
+  --picked-alert: #97161b;
+
+  /* What happened to a tile, brighter than on a light one (effects.css). */
+  --effect-bought: #ffd23f;
+  --effect-built: #55d98a;
+  --effect-sold: #ff6a5a;
+  --effect-mortgaged: #8a93a8;
+  --effect-unmortgaged: #ffe27a;
+  --effect-drew: #9fb8ff;
+
+  /* The letters. */
+  --board-font: "Cormorant Garamond", Georgia, serif;
+  --money-font: "Cinzel", Georgia, serif;
+}
+
+/* Dice of old bone, with dark brown pips. `[data-look]` is the loading page (loading/), inside a page that is always in Model city. */
+:root[data-theme="kingdom"] .dice,
+:root [data-look="kingdom"] .dice {
+  --die-face: linear-gradient(155deg, #fbf3dc, #ecdcb6 60%, #d9c08d);
+  --die-radius: 1.1em;
+  --die-shadow:
+    inset 0 0 0.7em rgb(140 95 35 / 0.45),
+    0 0.16em 0 #d8bf8c,
+    0 0.42em 0 #94703a,
+    0 0.8em 0.9em rgb(0 0 0 / 0.55);
+  --die-core: #b8975a;
+  --die-shading: #3c2408;
+  --die-cast: rgb(0 0 0 / 0.55);
+  --pip-color: radial-gradient(circle at 40% 35%, #5c3a1c, #2c1808 70%);
+  --pip-size: 1.2em;
+  --pip-depth: inset 0 0.14em 0.16em rgb(0 0 0 / 0.6), 0 0.06em 0.03em rgb(255 250 230 / 0.8);
+}
+
+/* ---------- The tiles: a name, a painting under it, and the price in gold ---------- */
+
+:root[data-theme="kingdom"] .tile {
+  border-radius: 0;
+}
+
+:root[data-theme="kingdom"] :is(.tile__name, .tile__caption) {
+  z-index: 1;
+  text-shadow: 0 0 calc(3 * var(--u)) #060a11, 0 0 calc(3 * var(--u)) #060a11, 0 calc(1 * var(--u)) calc(2 * var(--u)) #060a11;
+}
+
+:root[data-theme="kingdom"] .tile:not(.tile--corner) .tile__name {
+  font-size: calc(17 * var(--u));
+  font-weight: 700;
+  line-height: 1;
+}
+
+:root[data-theme="kingdom"] .tile:not(.tile--corner) .tile__caption:not(.tile__caption--mortgaged) {
+  font-family: var(--money-font);
+  font-size: calc(14.5 * var(--u));
+  font-weight: 700;
+  color: #f2c558;
+}
+
+/* The outer 12 units stay free for the owner's line. */
+:root[data-theme="kingdom"] :is(.tile--top, .tile--bottom):not(.tile--corner) {
+  --from: calc(12 * var(--u));
+  --left: calc(7 * var(--u));
+  --right: calc(7 * var(--u));
+}
+
+:root[data-theme="kingdom"] .tile--bottom:not(.tile--corner) {
+  --from: calc(38 * var(--u));
+}
+
+:root[data-theme="kingdom"] :is(.tile--top, .tile--bottom):not(.tile--corner) .tile__name {
+  top: calc(var(--from) + 3 * var(--u));
+  height: calc(34 * var(--u));
+}
+
+:root[data-theme="kingdom"] :is(.tile--top, .tile--bottom):not(.tile--corner) .tile__icon {
+  top: calc(var(--from) + 22 * var(--u));
+  left: 0;
+  right: 0;
+  width: calc(98 * var(--u));
+  height: calc(82 * var(--u));
+}
+
+:root[data-theme="kingdom"] :is(.tile--top, .tile--bottom):not(.tile--corner) .tile__caption {
+  top: calc(var(--from) + 101 * var(--u));
+}
+
+/* It fades out under the price. */
+:root[data-theme="kingdom"] :is(.tile--top, .tile--bottom):not(.tile--corner) .painting {
+  mask-image: linear-gradient(#000 78%, transparent 98%);
+}
+
+/* A tile with no band has more room, and its sign is a little smaller. */
+:root[data-theme="kingdom"] .tile--bottom:not(.tile--corner, .tile--property) {
+  --from: calc(20 * var(--u));
+}
+
+:root[data-theme="kingdom"] :is(.tile--left, .tile--right):not(.tile--corner) .tile__icon {
+  top: calc(5 * var(--u));
+  width: calc(96 * var(--u));
+  height: calc(96 * var(--u));
+}
+
+:root[data-theme="kingdom"] .tile--left:not(.tile--corner) .tile__icon {
+  left: auto;
+  right: calc(38 * var(--u));
+}
+
+:root[data-theme="kingdom"] .tile--right:not(.tile--corner) .tile__icon {
+  left: calc(38 * var(--u));
+  right: auto;
+}
+
+:root[data-theme="kingdom"] :is(.tile--left, .tile--right):not(.tile--corner) .tile__name {
+  top: calc(8 * var(--u));
+  height: auto;
+  font-size: calc(17 * var(--u));
+}
+
+:root[data-theme="kingdom"] :is(.tile--left, .tile--right):not(.tile--corner) .tile__caption {
+  top: auto;
+  bottom: calc(9 * var(--u));
+}
+
+:root[data-theme="kingdom"] .tile--left:not(.tile--corner) :is(.tile__name, .tile__caption) {
+  left: calc(17 * var(--u));
+  right: calc(56 * var(--u));
+  justify-content: flex-start;
+  text-align: left;
+}
+
+:root[data-theme="kingdom"] .tile--right:not(.tile--corner) :is(.tile__name, .tile__caption) {
+  left: calc(56 * var(--u));
+  right: calc(17 * var(--u));
+  justify-content: flex-end;
+  text-align: right;
+}
+
+/* The corners: the picture fills them, with the words at its foot. */
+:root[data-theme="kingdom"] .tile--corner .tile__body {
+  justify-content: flex-end;
+  gap: 0;
+  padding: 0 0 calc(7 * var(--u));
+  background: linear-gradient(transparent 52%, rgb(6 10 17 / 0.92) 76%);
+  z-index: 0;
+}
+
+:root[data-theme="kingdom"] .tile--corner .tile__icon {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+:root[data-theme="kingdom"] .tile--corner .tile__name {
+  font-family: var(--heading);
+  font-size: calc(15 * var(--u));
+  text-transform: none;
+  color: #f2c558;
+}
+
+:root[data-theme="kingdom"] .tile--corner .tile__caption {
+  font-size: calc(14 * var(--u));
+  font-weight: 700;
+}
+
+/* The Dungeon's cell is behind its gate. */
+:root[data-theme="kingdom"] .jail__cell {
+  border-color: #a67c33;
+  background: url("./art/places/gate.webp") center 30% / cover;
+}
+
+:root[data-theme="kingdom"] .jail__bars {
+  display: none;
+}
+
+.pieces:where(:root[data-theme="kingdom"] *) .pieces__bars {
+  background: repeating-linear-gradient(90deg, transparent 0 0.97em, #4a4038 0.97em 1.2em);
+}
+
+:root[data-theme="kingdom"] .jail__name {
+  top: auto;
+  bottom: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: calc(3 * var(--u)) 0;
+  font-family: var(--heading);
+  font-size: calc(13.5 * var(--u));
+  letter-spacing: 0;
+  text-align: center;
+  text-transform: none;
+  color: #f2c558;
+  background: rgb(6 10 17 / 0.85);
+  border-radius: 0;
+}
+
+/* An owner's line has a thin light edge: black's can't be seen on a dark tile without it. */
+:root[data-theme="kingdom"] .tile__owner {
+  box-shadow: 0 0 0 1px rgb(246 241 228 / 0.55);
+}
+
+/* Strongholds have dark windows on their set's band. */
+:root[data-theme="kingdom"] .tile__strip {
+  --hole: #2a1b06;
+}
+
+:root[data-theme="kingdom"] .holding__buildings {
+  color: var(--light);
+}
+
+.tile--mortgaged .painting,
+.place-card--mortgaged .card-art__painting {
+  filter: grayscale(1) brightness(0.75);
+}
+
+/* ---------- The middle of the board ---------- */
+
+/* The logo stands over the map in a game. The setup page has the game's own name there. */
+:root[data-theme="kingdom"] .game .board__center::before {
+  content: "";
+  position: absolute;
+  left: 25.8%;
+  top: 1.7%;
+  width: 48.4%;
+  aspect-ratio: 729 / 289;
+  background: url("./art/logo.webp") center / contain no-repeat;
+}
+
+/* Whose turn it is and what to do stand on a dark plate, over the map. */
+:root[data-theme="kingdom"] .game .board__center {
+  box-sizing: border-box;
+  padding: 23.5% 22% 13%;
+}
+
+/* The Dungeon has up to three buttons, and a debt a long sentence: a larger plate. */
+:root[data-theme="kingdom"] .game .board__center:has(.jail-panel, .next-step--owing) {
+  gap: 1.1em;
+  padding: 22% 18% 5%;
+}
+
+:root[data-theme="kingdom"] .game .board__center:has(.jail-panel, .next-step--owing)::after {
+  inset: 22% 16% 5%;
+}
+
+:root[data-theme="kingdom"] .game .board__center::after {
+  content: "";
+  position: absolute;
+  order: -1;
+  inset: 23.5% 20% 13%;
+  z-index: 0;
+  border: max(1.5px, 0.22em) solid #c99a45;
+  border-radius: 1.2em;
+  background: rgb(8 13 21 / 0.86);
+  box-shadow: 0 0.5em 2em rgb(0 0 0 / 0.5), inset 0 0 0 max(2px, 0.4em) rgb(8 13 21 / 0.6), inset 0 0 0 max(3px, 0.5em) rgb(201 154 69 / 0.35);
+}
+
+:root[data-theme="kingdom"] .game .board__center > :is(.turn, .dice, .action-bar, .jail-panel, .next-step, .removed) {
+  position: relative;
+  z-index: 1;
+}
+
+/* A window stands over the map, which stays in sight round it. */
+:root[data-theme="kingdom"] .board__center > .dialog-backdrop {
+  background: rgb(7 11 18 / 0.45);
+}
+
+:root[data-theme="kingdom"] .game .board__center:has(> .dialog-backdrop) > :is(.turn, .dice, .action-bar, .jail-panel, .next-step),
+:root[data-theme="kingdom"] .game .board__center:has(> .dialog-backdrop)::after {
+  opacity: 0;
+}
+
+:root[data-theme="kingdom"]
+  :is(.turn, .jail-panel__title, .dialog h2, .dialog h3, .setup__heading, .board__title, .lobby__title, .results h1, .results h2) {
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+:root[data-theme="kingdom"] .turn {
+  font-size: 3em;
+  color: #f2c558;
+}
+
+/* A thin light edge lifts a piece off the dark tiles, and off the others beside it. */
+:root[data-theme="kingdom"] .piece:not(.piece--current) .piece__figure {
+  filter: drop-shadow(0 0 0.6px #fff3cf) drop-shadow(0 0 2px var(--player-color));
+}
+
+/* Dark words on gold need no shadow under them. */
+:root[data-theme="kingdom"]:not([data-lobby]) :is(.roll-button, .auction__bid, .results__buttons .results__again) {
+  text-shadow: none;
+}
+
+/* ---------- The cards ---------- */
+
+.card-art--kingdom {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.place-card:has(.card-art--kingdom) .place-card__name {
+  font-family: "Cinzel", Georgia, serif;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.place-card:has(.card-art--pale) .place-card__name {
+  color: #160e02;
+  text-shadow: none;
+}
+
+.place-card:has(.card-art--kingdom) .place-card__list :is(dd, .place-card__price dd) {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: calc(20 * var(--c));
+  color: #f2c558;
+}
+
+.place-card:has(.card-art--kingdom) .place-card__list > :is(div[aria-current], .place-card__lead) :is(dd, dd *) {
+  color: var(--card-now-ink);
+}
+
+.tax-card:has([id^="km"]) .tax-card__name {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: calc(76 * var(--t));
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* This theme on a theme picker, whichever theme the page is in. */
+.themes__sample--kingdom {
+  background: #14202f;
+}
+
+/* ---------- The loading page in this theme (loading/) ---------- */
+
+[data-look="kingdom"] {
+  --l-ink: #f6f1e4;
+  --l-soft: #c9bfa8;
+  --l-paper: #101a29;
+  --l-line: #6b5220;
+  --l-ground: #17233a;
+  --l-accent: #f2c558;
+  --l-done: #8fd99a;
+  --l-page: #070b12;
+  --l-title: #f2c558;
+  --l-tile: #121d2b;
+  --l-tile-ink: #f6f1e4;
+  --l-set-brown: #8a5128;
+  --l-set-light-blue: #45a8dc;
+  --l-set-pink: #bd4a96;
+  --l-set-orange: #e2741b;
+  --l-set-red: #c01f27;
+  --l-set-yellow: #e8bb1c;
+  --l-set-green: #2f8f42;
+  --l-set-dark-blue: #2456b4;
+  --l-house: #2c3950;
+  --l-house-line: #a87a2c;
+  --l-house-light: #ffce6a;
+  --l-bars: #8a7a5c;
+  --l-police: #ff9c8c;
+  --l-button: #8a5a14;
+  --accent: #8a5a14;
+  --accent-dark: #4f330a;
+  --l-radius: 12px;
+  --l-heading: "Cinzel", Georgia, serif;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-weight: 600;
+}
