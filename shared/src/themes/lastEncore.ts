@@ -73,6 +73,7 @@ export const LAST_ENCORE_WORDS: ThemeWords = {
   jail: { place: "the Security Room", the: "the Security Room" },
   jailCard: { a: "an all-access pass", one: "all-access pass", many: "all-access passes", full: { a: "an all-access pass", one: "all-access pass" } },
   jailFine: "security fine",
+  fine: "fine",
   taxPaid: { income: "Manager's Cut", luxury: "for the smashed guitar" },
   holiday: "a day off",
 };

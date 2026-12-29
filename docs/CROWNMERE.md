@@ -23,12 +23,9 @@ place. It changes how the game looks and what things are called, never the rules
 - **A phone draws Model city's look** with this theme's names, as in every theme.
 - **Players can't pick it until it is finished** (`UNFINISHED` in `shared/src/themes.ts`).
 
-## 2. Still to decide
+## 2. The names
 
-| Question | Needed before | Proposed |
-| --- | --- | --- |
-| "Cinderkeep Keep" says "keep" twice | 16.3, words | Cinderkeep Hold |
-| The card texts in section 4 | 16.3, words | As written there |
+The owner said yes to every name and card text on 29 December 2026. The picture's "Cinderkeep Keep" became **Cinderkeep Hold**, because it said "keep" twice.
 
 In the code the theme's id is **`kingdom`**, whatever it is called: saved games and the statistics keep the id, so it can't
 change later, and the name can.
@@ -45,7 +42,7 @@ The Elder Scrolls Online; we have no "Stormhaven" alone, only Stormhaven Keep. A
 | Brown | 1 Goldmead Village · 3 Blackfirth Village |
 | Light blue | 6 Lakesend Village · 8 Cloudspire Citadel · 9 Highcliff Keep |
 | Pink | 11 Rosehaven Village · 13 Petalford Mill · 14 Briarwick Keep |
-| Orange | 16 Stonebrook Village · 18 Cinderkeep Keep · 19 Starfall Citadel |
+| Orange | 16 Stonebrook Village · 18 Cinderkeep Hold · 19 Starfall Citadel |
 | Red | 21 Rivermoor Keep · 23 Redspire Citadel · 24 Suncrest Keep |
 | Yellow | 26 Valebridge Mill · 27 Aurelmere Citadel · 29 Highfield Keep |
 | Green | 31 Lionreach Village · 32 Greenford Keep · 34 Oakheart Village |
@@ -72,7 +69,7 @@ The Elder Scrolls Online; we have no "Stormhaven" alone, only Stormhaven Keep. A
 | house, hotel | cottage, stronghold |
 | jail | the Dungeon |
 | jail card | royal pardon |
-| jail fine | ransom ("paid the £50 ransom") |
+| jail fine | ransom ("Pay £50 ransom") |
 | a paid tax | "paid £200 for the King's Tallage", "paid £100 for the Crown Tithe" |
 | on holiday | on leave |
 
@@ -210,7 +207,7 @@ One pull request for each, every one on top of the one before; the owner merges 
 | --- | --- | --- |
 | 16.1 This guide | S | – |
 | 16.2 The money sign | S | – |
-| 16.3 The words | S | section 2, decided |
+| 16.3 The words | S | 16.2 |
 | 16.4 The board and its cards | M | 16.3 |
 | 16.5 The windows and pages | M | 16.4 |
 | 16.6 The dice | S | 16.4 |

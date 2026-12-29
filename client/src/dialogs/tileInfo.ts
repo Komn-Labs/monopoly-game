@@ -55,7 +55,7 @@ export function tileFacts(view: GameState, tile: OwnableTile): InfoRow[] {
 
 /** What a tile that can't be owned does, in a sentence or two. */
 export function tileExplanation(tile: Tile, view: GameState): string {
-  const { jail, jailCard } = wordsOf(view);
+  const { fine, jail, jailCard } = wordsOf(view);
   const fees = view.settings.holidayPot ? `into ${potName(view)}` : "to the bank";
   switch (tile.type) {
     case "start":
@@ -66,12 +66,12 @@ export function tileExplanation(tile: Tile, view: GameState): string {
     case "jail":
       return (
         `Landing here by dice is just visiting. Players sent to ${jail.place} wait here: ` +
-        `pay the ${formatMoney(JAIL_FINE, view)} fine, use ${jailCard.full.a}, or try to roll doubles. ` +
-        `After ${MAX_JAIL_ROLLS} failed rolls you must pay the fine. Paying or using a card ends your turn.`
+        `pay the ${formatMoney(JAIL_FINE, view)} ${fine}, use ${jailCard.full.a}, or try to roll doubles. ` +
+        `After ${MAX_JAIL_ROLLS} failed rolls you must pay the ${fine}. Paying or using a card ends your turn.`
       );
     case "holiday":
       return view.settings.holidayPot
-        ? `Land here to collect ${potName(view)}: every tax, fine and card fee paid so far. It holds ${formatMoney(view.holidayPot, view)} now. ` +
+        ? `Land here to collect ${potName(view)}: every tax, ${fine} and card fee paid so far. It holds ${formatMoney(view.holidayPot, view)} now. ` +
             "Your turn ends there and you miss your next turn (on doubles, you only lose the extra roll)."
         : "Time off: landing here ends your turn and you miss your next turn. On doubles, you only lose the extra roll.";
     case "goToJail":

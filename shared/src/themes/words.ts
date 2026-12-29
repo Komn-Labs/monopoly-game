@@ -35,6 +35,8 @@ export interface ThemeWords {
   jailCard: Counted & { full: Pick<Counted, "a" | "one"> };
   /** After "pay the": "jail fine". */
   jailFine: string;
+  /** The same where it is plain that it is for jail: "Pay $50 fine". */
+  fine: string;
   /** What follows "paid $100" for each tax tile: "Income Tax" (the one with a choice), "Luxury Tax". */
   taxPaid: Readonly<Record<"income" | "luxury", string>>;
   /** Follows "on" and "back from": "on holiday". */

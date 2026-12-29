@@ -152,7 +152,7 @@ const RULES: ActionRules = {
     stages: ["awaitingRoll"],
     check: (state, player) => {
       if (!player.inJail) return `You are not in ${wordsOf(state).jail.place}`;
-      if (player.cash < JAIL_FINE) return `You need ${formatMoney(JAIL_FINE, state)} to pay the fine`;
+      if (player.cash < JAIL_FINE) return `You need ${formatMoney(JAIL_FINE, state)} to pay the ${wordsOf(state).fine}`;
       return null;
     },
     run: (draft, player) => payJailFine(draft, player),

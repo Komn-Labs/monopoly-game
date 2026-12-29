@@ -202,7 +202,7 @@ function leaveJail(ctx: Context): BotChoice {
   let stay = ctx.style.jail === "stayLate" && danger.bought >= 0.7 && danger.othersBuilt;
   // Paying leaves at least a little money: otherwise roll.
   const canPay = ctx.allowed.has("useJailCard") || (ctx.allowed.has("payJailFine") && ctx.me.cash >= 150);
-  const { jail, jailCard, jailFine } = wordsOf(ctx.state);
+  const { fine, jail, jailCard, jailFine } = wordsOf(ctx.state);
   if (ctx.slip()) {
     stay = !stay;
     ctx.mistake = stay ? `stays in ${jail.place} though it meant to leave` : `leaves ${jail.place} though it meant to stay`;
@@ -212,7 +212,7 @@ function leaveJail(ctx: Context): BotChoice {
       ? { action: { type: "useJailCard" }, reason: `uses ${jailCard.a}` }
       : { action: { type: "payJailFine" }, reason: `pays the ${jailFine}` };
   }
-  return { action: { type: "roll" }, reason: stay ? `stays in ${jail.place}, rolling for doubles` : "rolls for doubles (can't spare the fine)" };
+  return { action: { type: "roll" }, reason: stay ? `stays in ${jail.place}, rolling for doubles` : `rolls for doubles (can't spare the ${fine})` };
 }
 
 /**
