@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 import { BOARD, type GameState, type Player, type ThemeWords } from "@game/shared";
 import type { Effect, TileEffect } from "../game/effects.js";
 import { setKey } from "../game/fullSets.js";
-import type { VanState } from "../game/policeVan.js";
+import type { VanOut } from "../game/policeVan.js";
 import type { Travel } from "./travel.js";
 import { useLook } from "../themes/ThemeRoot.js";
+import { Jailer } from "./Jailer.js";
 import { Pieces } from "./Pieces.js";
 import { Tile } from "./Tile.js";
 
@@ -18,8 +19,8 @@ interface BoardProps {
   properties?: GameState["properties"];
   /** Makes tiles clickable (and focusable), e.g. to show their details. */
   onTileClick?: (tileIndex: number) => void;
-  /** The police van on its way to or from the Go to Jail tile, if it is out. */
-  van?: VanState | null;
+  /** The police van on its way to or from the Go to Jail tile, if it is out; the look says who is drawn: the van or the jailer. */
+  van?: VanOut | null;
   /** A piece with legs on its way to its tile. */
   travel?: Travel | null;
   /** Colour sets just completed ("orange:p2"): their tiles shine once. */
@@ -52,12 +53,13 @@ export function Board({ words, players, currentPlayerId, properties, onTileClick
             property={property}
             effect={effect}
             onClick={onTileClick}
-            van={van?.position === tile.index ? { picture: van.picture, carrying: carried } : undefined}
+            van={look.fetches.who === "van" && van?.position === tile.index ? { picture: van.picture, carrying: carried } : undefined}
             newSet={tile.type === "property" && !!ownerId && !!newSets?.has(setKey(tile.group, ownerId))}
           />
         );
       })}
       <Pieces players={players.filter((p) => !p.bankrupt && p.id !== carried?.id)} currentPlayerId={currentPlayerId} travel={travel} vanAt={van?.position ?? null} />
+      {van && look.fetches.who === "jailer" && <Jailer van={van} prisoner={carried} />}
       <div className="board__center" style={{ backgroundImage: `url("${look.centre}")` }}>
         {children}
       </div>

@@ -284,7 +284,7 @@ export function GameScreen({ game }: { game: GamePlaying }) {
         busy={busy}
         rolling={rolling}
         readingCard={card !== null}
-        policeComing={van !== null}
+        fetching={van && look.fetches.coming}
         dialogOpen={buyDialogOpen || taxDialogOpen || auctionOpen || card !== null || detailsTile !== null || tradeOpen || openOffer !== undefined || question !== null}
         color={current?.color}
         onAct={onAct}

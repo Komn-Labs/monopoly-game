@@ -13,8 +13,8 @@ interface ActionBarProps {
   rolling: boolean;
   /** A card is on screen, waiting to be read. */
   readingCard: boolean;
-  /** The police van is fetching a player from the Go to Jail tile. */
-  policeComing?: boolean;
+  /** What to say while a player is fetched for jail ("Police on the way…"), or null. */
+  fetching?: string | null;
   /** Another dialog (Buy, tile details, card) is open: no buttons or shortcut here. */
   dialogOpen: boolean;
   /** The current player's colour, from the view (it follows the animation). */
@@ -55,7 +55,7 @@ export function ActionBar({
   busy,
   rolling,
   readingCard,
-  policeComing = false,
+  fetching = null,
   dialogOpen,
   color,
   onAct,
@@ -94,7 +94,7 @@ export function ActionBar({
       <div className="action-bar" data-busy="">
         <div className="actions">
           <button className="roll-button" disabled style={{ background: color }}>
-            {rolling ? "Rolling…" : readingCard ? "Reading the card…" : policeComing ? "🚨 Police on the way…" : "Moving…"}
+            {rolling ? "Rolling…" : readingCard ? "Reading the card…" : (fetching ?? "Moving…")}
           </button>
         </div>
       </div>

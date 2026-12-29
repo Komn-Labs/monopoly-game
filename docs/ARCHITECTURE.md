@@ -460,6 +460,10 @@ words what stands on a tile for labels and tooltips.
   (`board/PoliceVan.tsx`) with the carried player's character on the roof, and
   hides their piece. Pieces on its way stand aside on their tile while it is on
   it or next to it (`placePieces`' `vanAt`, `board/standing.ts`).
+  Who comes is the look's (`fetches` in `themes/look.ts`): in Crownmere it is the jailer (`board/Jailer.tsx`), with the
+  player's piece on a chain. He makes the van's trip: `jailerTrip` (`game/jailer.ts`) works his hops out from `vanTrip`'s
+  steps, so both take the same time. How fast that is belongs to the game's theme (`FETCH_PACE`), not to the look on the
+  screen, because a phone in the same room draws the van.
 - **Sound.** `usePlayback` plays an event's sound as it puts the event on the
   view. Dice and steps follow the animation instead: `playDice` sets a knock at
   each time a die touches the table (`hits` and `drops` of its tumble). Online,

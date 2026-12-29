@@ -8,8 +8,11 @@
  *
  * The van is the owner's pictures (board/van/): `vanTrip` plans which picture
  * shows on which tile, and for how long.
+ *
+ * In Crownmere a jailer comes instead (jailer.ts). He makes this very trip, in the
+ * same time, so a phone in the same room, which draws the van, stays in step.
  */
-import { BOARD_SIZE, JAIL_INDEX, type PlayerId } from "@game/shared";
+import { BOARD_SIZE, JAIL_INDEX, type PlayerId, type ThemeId } from "@game/shared";
 import { tilePlacement } from "../board/layout.js";
 import { hopPath } from "./eventQueue.js";
 
@@ -67,6 +70,13 @@ export interface VanState {
   carrying: PlayerId | null;
 }
 
+/** The van on the board now, with the whole trip it is on and how far into it this is: the jailer works out his hops from them. */
+export interface VanOut extends VanState {
+  trip: readonly VanStep[];
+  /** In ms from the start of the trip. */
+  at: number;
+}
+
 /** One moment of the van's trip: it shows like this for `ms`. */
 export interface VanStep extends VanState {
   ms: number;
@@ -78,6 +88,18 @@ export interface VanStep extends VanState {
 export const VAN_STEP_MS = 85;
 export const VAN_TURN_FRAME_MS = 55;
 export const VAN_PICKUP_MS = 600;
+
+/** How long a tile takes, and loading the player. */
+export interface FetchPace {
+  stepMs: number;
+  pickupMs: number;
+}
+const VAN_PACE: FetchPace = { stepMs: VAN_STEP_MS, pickupMs: VAN_PICKUP_MS };
+/**
+ * Each theme's pace, the same on every screen of a room, whoever is drawn there: the jailer is a heavy man
+ * on foot, so in his theme a phone's van drives slower too.
+ */
+export const FETCH_PACE: Readonly<Record<ThemeId, FetchPace>> = { city: VAN_PACE, lastEncore: VAN_PACE, kingdom: { stepMs: 125, pickupMs: 900 } };
 /** While it loads, its lights flash: it changes between two front pictures this often. */
 const PICKUP_FLASH_MS = 150;
 
@@ -99,7 +121,7 @@ export function turnFrames(from: Heading, to: Heading): number[] {
  * The whole trip, picture by picture: first on the Jail, then out, a turn at each corner,
  * turning to face you while it loads `playerId` on `pickup`, and back.
  */
-export function vanTrip(pickup: number, playerId: PlayerId, jail = JAIL_INDEX): VanStep[] {
+export function vanTrip(pickup: number, playerId: PlayerId, { stepMs, pickupMs }: FetchPace = VAN_PACE, jail = JAIL_INDEX): VanStep[] {
   const { out, back } = vanRoute(pickup, jail);
   const steps: VanStep[] = [];
   let heading: Heading | null = null;
@@ -117,17 +139,17 @@ export function vanTrip(pickup: number, playerId: PlayerId, jail = JAIL_INDEX): 
     for (const stop of stops) {
       turnTo(stop.heading);
       position = stop.position;
-      steps.push({ position, picture: { row: VAN_ROWS[stop.heading], frame: driven++ % DRIVE_FRAMES[stop.heading] }, carrying, ms: VAN_STEP_MS, moving: true });
+      steps.push({ position, picture: { row: VAN_ROWS[stop.heading], frame: driven++ % DRIVE_FRAMES[stop.heading] }, carrying, ms: stepMs, moving: true });
     }
   };
 
   // It starts on the Jail, already facing its way out, before it drives the first tile.
   heading = out[0]?.heading ?? "down";
-  steps.push({ position, picture: { row: VAN_ROWS[heading], frame: driven++ % DRIVE_FRAMES[heading] }, carrying, ms: VAN_STEP_MS, moving: true });
+  steps.push({ position, picture: { row: VAN_ROWS[heading], frame: driven++ % DRIVE_FRAMES[heading] }, carrying, ms: stepMs, moving: true });
   drive(out);
   turnTo("down");
   carrying = playerId;
-  const flashes = Math.round(VAN_PICKUP_MS / PICKUP_FLASH_MS);
+  const flashes = Math.round(pickupMs / PICKUP_FLASH_MS);
   for (let i = 0; i < flashes; i++) {
     const picture = i % 2 === 0 ? { row: VAN_ROWS.turn, frame: TURN_AT.down } : { row: VAN_ROWS.down, frame: 0 };
     steps.push({ position, picture, carrying, ms: PICKUP_FLASH_MS, moving: false });

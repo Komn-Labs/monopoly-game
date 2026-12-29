@@ -67,6 +67,14 @@ function percent(value: number): number {
   return (value / BOARD_SIZE) * 100;
 }
 
+/** A place on the board. */
+export interface Point {
+  x: number;
+  y: number;
+}
+/** The same place in percent of the board. */
+export const share = ({ x, y }: Point): Point => ({ x: percent(x), y: percent(y) });
+
 /** One row of `n` along the front edge at `y`; `step` sets every second piece back, once they stand close. */
 function inRow(n: number, x: number, w: number, y: number, size: number, step: number): Spot[] {
   const half = size * 0.308;

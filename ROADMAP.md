@@ -295,10 +295,10 @@ How we get from today's board demo to a finished online multiplayer game.
   data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **14.1** (admin
   login and live games), **14.2** (the database), **14.3** (countries), **14.4** (visits), **14.5** (game records), **14.6** (overview, visitors and countries), **14.7** (games and fair play), **14.8** (server page and its browser check), **14.9** (one game, opened up), **14.10** (board page), **14.11** (links for posts) and **14.12** (coming back) are built: all 12. The owner still signs off the phase on the live site. They decided on 27 December to go live with 14.12's question without anyone with legal knowledge having read it.
-- 🏰 **Phase 16, Crownmere**: planned 29 December 2026, 6 of 9. A medieval kingdom as the third theme, with £, eight metal
+- 🏰 **Phase 16, Crownmere**: planned 29 December 2026, 7 of 9. A medieval kingdom as the third theme, with £, eight metal
   miniatures and a jailer in place of the police van ([docs/CROWNMERE.md](docs/CROWNMERE.md)). **16.1**, the guide,
-  **16.2**, a money sign for each theme, **16.3**, the words, **16.4**, the board and its cards, **16.5**, the windows and pages, and **16.6**, the dice, are done; no player can pick it yet.
-  **Next: 16.8, the jailer.** 16.7, the pieces, waits for the four pictures the owner makes.
+  **16.2**, a money sign for each theme, **16.3**, the words, **16.4**, the board and its cards, **16.5**, the windows and pages, **16.6**, the dice, and **16.8**, the jailer, are done; no player can pick it yet.
+  **Next: 16.7, the pieces.** It waits for four pictures the owner makes: the dragon, the warhorse, the lion and the castle tower.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -375,7 +375,7 @@ with Play again, Change players and Look at the board.
 | 12 | Computer players (bots) | L | 8 / 9 | Bots fill rooms and play like people |
 | 13 | Mobile | L | 9 / 12 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
-| 16 | Crownmere | L | 6 / 9 | A medieval kingdom as a third theme |
+| 16 | Crownmere | L | 7 / 9 | A medieval kingdom as a third theme |
 
 Phase 11 comes before 8.5 and 10.3: they work on the pages it rebuilds.
 Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds working on a phone.
@@ -2995,10 +2995,11 @@ One pull request for each step, each on top of the one before. In the code the t
   - Build: eight miniatures on their bases, repainted in the players' colours, that hop; their coins, and their places on the waiting room's stands.
   - Needs: the owner's pictures of the dragon, warhorse, lion and castle tower (prompts in the plan, section 5).
   - Achieve: all eight can be told apart at board size, by shape and by colour.
-- [ ] **16.8 The jailer** · M (#305)
+- [x] **16.8 The jailer** · M (#305)
   - Build: a look says who fetches a player: the van, or here the jailer, with his chain, his sounds and his message.
   - How: the trip stays `policeVan.ts`'s. It asks the look on the screen, so a phone still shows the van.
-  - Achieve: he comes for the tile and for a card, both ways round the board, and pieces step aside. The van is as it was in the other themes.
+  - As built (29 December 2026): built before 16.7, which waits for pictures. He takes a little longer than the van, so in this theme a phone's van drives slower too: everyone in a room sees the trip end together.
+  - Achieve: ✓ he comes for the tile and for a card, both ways round the board, and pieces step aside. The van is as it was in the other themes.
 - [ ] **16.9 Playtest** · S (#306)
   - Build: whole games on a computer, a tablet and a phone, one of them online with 4 people; fix what they show.
   - Achieve: `npm run check:pr` passes with the theme in the pickers.

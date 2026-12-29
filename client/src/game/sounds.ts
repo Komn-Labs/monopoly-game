@@ -33,6 +33,10 @@ export type SoundName =
   | "deal"
   | "noDeal"
   | "jail"
+  | "tramp"
+  | "chains"
+  | "shackles"
+  | "toll"
   | "free"
   | "out"
   | "win";
@@ -128,6 +132,28 @@ export const SOUNDS: Readonly<Record<SoundName, readonly SoundPart[]>> = {
     { kind: "triangle", pitch: 130, slideTo: 90, at: 0, length: 0.25, volume: 0.16 },
     ...clink(415, 0, 0.7, 0.06),
     ...clink(587, 0.01, 0.5, 0.04),
+  ],
+  // The jailer (Crownmere): his heavy step on stone with the rings of his mail …
+  tramp: [
+    { kind: "noise", pitch: 300, at: 0, length: 0.09, volume: 0.16 },
+    { kind: "triangle", pitch: 125, slideTo: 62, at: 0, length: 0.17, volume: 0.17 },
+    { kind: "noise", pitch: 5200, at: 0.02, length: 0.05, volume: 0.025 },
+  ],
+  // … the chain dragged behind him, a few links at a time …
+  chains: [0, 0.045, 0.1, 0.14].flatMap((at, i) => clink([2350, 2790, 2110, 2560][i]!, at, 0.07, 0.022)),
+  // … the shackles closing, one and then the other …
+  shackles: [
+    { kind: "noise", pitch: 2100, at: 0, length: 0.05, volume: 0.2 },
+    ...clink(740, 0, 0.35, 0.07),
+    { kind: "noise", pitch: 2500, at: 0.26, length: 0.05, volume: 0.2 },
+    ...clink(880, 0.26, 0.45, 0.07),
+  ],
+  // … and a low bell, far away.
+  toll: [
+    { kind: "sine", pitch: 98, at: 0, length: 1.1, volume: 0.1 },
+    { kind: "sine", pitch: 196, at: 0, length: 1, volume: 0.06 },
+    { kind: "sine", pitch: 233, at: 0, length: 0.8, volume: 0.035 },
+    { kind: "sine", pitch: 392, at: 0, length: 0.5, volume: 0.02 },
   ],
   // A key turned twice.
   free: [
