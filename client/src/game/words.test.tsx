@@ -61,7 +61,7 @@ function pages(state: GameState, log: LogEntry[], events: GameEvent[]): ReactEle
 
 describe("the screen of a game in a theme with other words", () => {
   it.each([
-    ["a made-up theme", MADE_UP, ["Plork 1", "Zorp says", "Quib says", "an igloo", "Iceberg", "in the fridge", "Go straight to the fridge", "thaw pass", "thaw fee", "in blips", "in blops", "on a snow day", "the Plork 20 pot", "passed Plork 0"]],
+    ["a made-up theme", MADE_UP, ["Plork 1", "Buy for £", "Pass £200 · Land £300", "£200 or 10%", "+£", "paid the £50 thaw fee", "You have £", "Zorp says", "Quib says", "an igloo", "Iceberg", "in the fridge", "Go straight to the fridge", "thaw pass", "thaw fee", "in blips", "in blops", "on a snow day", "the Plork 20 pot", "passed Plork 0"]],
     ["Last Encore", LAST_ENCORE_WORDS, ["Noisy Garage", "Backstage Pass", "Merch Crate", "an amp stack", "Main stage", "in the Security Room", "Go straight to the Security Room", "all-access pass", "security fine", "for the smashed guitar", "on a day off", "the Day Off pot", "passed Opening Night"]],
   ] as const)("%s never says one of Model city's", (_name, words, shown) => {
     const said = new Set<string>();
@@ -88,7 +88,7 @@ describe("the screen of a game in a theme with other words", () => {
       }
     });
 
-    expect([...said].filter((line) => cityWordsIn(line).length > 0)).toEqual([]);
+    expect([...said].filter((line) => cityWordsIn(line, words).length > 0)).toEqual([]);
     // The screens did show these, so the line above looked at something.
     const all = [...said].join("\n");
     expect(shown.filter((part) => !all.includes(part))).toEqual([]);

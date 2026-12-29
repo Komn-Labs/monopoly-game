@@ -12,6 +12,7 @@ import {
   actionTiles,
   buildingSaleValue,
   counted,
+  formatMoney,
   isOwnable,
   mortgageValue,
   ownedTiles,
@@ -27,7 +28,6 @@ import {
   type Themed,
   type TileActionType,
 } from "@game/shared";
-import { formatMoney } from "../game/format.js";
 import { capital } from "../game/words.js";
 
 export interface ManageButton {
@@ -108,8 +108,8 @@ function rowFor(state: GameState, playerId: PlayerId, tile: OwnableTile, allowed
   const property = state.properties[tile.index]!;
   const tileIndex = tile.index;
   const money = property.mortgaged
-    ? button({ type: "unmortgage", tileIndex }, `Unmortgage ${formatMoney(unmortgageCost(tile))}`)
-    : button({ type: "mortgage", tileIndex }, `Mortgage +${formatMoney(mortgageValue(tile))}`);
+    ? button({ type: "unmortgage", tileIndex }, `Unmortgage ${formatMoney(unmortgageCost(tile), state)}`)
+    : button({ type: "mortgage", tileIndex }, `Mortgage +${formatMoney(mortgageValue(tile), state)}`);
 
   if (tile.type !== "property") {
     return {
@@ -126,11 +126,11 @@ function rowFor(state: GameState, playerId: PlayerId, tile: OwnableTile, allowed
   const { house, hotel } = wordsOf(state);
   const build = button(
     { type: "build", tileIndex },
-    `Build ${buildings === HOTEL - 1 ? hotel.one : house.one} ${formatMoney(tile.houseCost)}`,
+    `Build ${buildings === HOTEL - 1 ? hotel.one : house.one} ${formatMoney(tile.houseCost, state)}`,
   );
   const sell = button(
     { type: "sellBuilding", tileIndex },
-    `Sell ${buildings >= HOTEL ? hotel.one : house.one} +${formatMoney(buildingSaleValue(tile))}`,
+    `Sell ${buildings >= HOTEL ? hotel.one : house.one} +${formatMoney(buildingSaleValue(tile), state)}`,
   );
   return {
     tileIndex,

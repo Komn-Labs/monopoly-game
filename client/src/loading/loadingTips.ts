@@ -3,9 +3,7 @@
  * come from the engine (`@game/shared`), so a tip can't go out of date when a
  * rule changes. Tips are extra: nothing a player needs is only here.
  */
-import { AUCTION_MS, DEFAULT_SETTINGS, JAIL_FINE, LAND_ON_START_BONUS, MAX_DOUBLES, PASS_START_BONUS } from "@game/shared";
-
-const money = (amount: number) => `$${amount.toLocaleString("en-US")}`;
+import { AUCTION_MS, DEFAULT_SETTINGS, JAIL_FINE, LAND_ON_START_BONUS, MAX_DOUBLES, PASS_START_BONUS, plainMoney as money } from "@game/shared";
 
 export const LOADING_TIPS: readonly string[] = [
   `Pass Start for ${money(PASS_START_BONUS)}, or land right on it for ${money(LAND_ON_START_BONUS)}.`,

@@ -1,6 +1,5 @@
-import { BOARD, actionRejection, getCurrentPlayer, isOwnable, type TurnActionType, type GameState } from "@game/shared";
+import { BOARD, actionRejection, formatMoney, getCurrentPlayer, isOwnable, type TurnActionType, type GameState } from "@game/shared";
 import { actionLabel } from "../game/actionLabels.js";
-import { formatMoney } from "../game/format.js";
 import { CardPlayer } from "./CardCorner.js";
 import { PlaceCard } from "./PlaceCard.js";
 import { useLook } from "../themes/ThemeRoot.js";
@@ -54,7 +53,7 @@ export function BuyDialog({ state, available, onAct }: BuyDialogProps) {
 
   const asks = (
     <>
-      <strong>{player.name}</strong>, buy this? You have {formatMoney(player.cash)}.
+      <strong>{player.name}</strong>, buy this? You have {formatMoney(player.cash, state)}.
     </>
   );
 
@@ -74,7 +73,7 @@ export function BuyDialog({ state, available, onAct }: BuyDialogProps) {
           foot={
             <>
               <button className="roll-button" disabled={!canBuy} autoFocus={canBuy} onClick={() => onAct("buy")}>
-                Buy for {formatMoney(tile.price)}
+                Buy for {formatMoney(tile.price, state)}
               </button>
               <button className="secondary-button" disabled={!canDecline} autoFocus={!canBuy} onClick={() => onAct("decline")}>
                 {state.settings.auctions ? <>{look.icon("auction")} Auction</> : actionLabel("decline", state)}

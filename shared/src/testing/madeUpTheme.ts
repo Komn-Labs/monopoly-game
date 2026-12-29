@@ -13,6 +13,7 @@ import { WORDS } from "../words.js";
 const DECKS = { chance: "Zorp", chest: "Quib" };
 
 export const MADE_UP: ThemeWords = {
+  money: "£",
   tiles: BOARD.map((tile, i) => (tile.type === "chance" || tile.type === "chest" ? DECKS[tile.type] : `Plork ${i}`)),
   decks: {
     chance: { name: DECKS.chance, cards: CARDS.chance.map((_, id) => `Zorp says ${id}.`) },
@@ -43,9 +44,10 @@ export function withWords<T>(other: ThemeWords, play: () => T, theme: ThemeId = 
 const CITY_NAMES = [...new Set(CITY_WORDS.tiles)].sort((a, b) => b.length - a.length);
 const THINGS = /\b(houses?|hotels?|jail|holiday)\b/i;
 
-/** The words of Model city's in what such a game said, or none. */
-export function cityWordsIn(said: string): string[] {
+/** The words of Model city's in what a game played in `words` said, or none. Its `$` is one, unless this theme writes money with it too. */
+export function cityWordsIn(said: string, words: ThemeWords): string[] {
   const names = CITY_NAMES.filter((name) => new RegExp(`\\b${name}\\b`).test(said));
   const thing = THINGS.exec(said)?.[0];
-  return thing ? [...names, thing] : names;
+  const sign = words.money !== CITY_WORDS.money && said.includes(CITY_WORDS.money) ? [CITY_WORDS.money] : [];
+  return [...names, ...(thing ? [thing] : []), ...sign];
 }

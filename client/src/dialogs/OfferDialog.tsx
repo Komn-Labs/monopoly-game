@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BOARD, counted, getPlayer, wordsOf, type GameState, type Player, type TradeOffer, type TradeSide } from "@game/shared";
+import { BOARD, counted, formatMoney, getPlayer, wordsOf, type GameState, type Player, type TradeOffer, type TradeSide } from "@game/shared";
 import { useLook } from "../themes/ThemeRoot.js";
-import { formatMoney } from "../game/format.js";
 import { actsAs, type Viewer } from "../game/viewer.js";
 import { GROUP_NAMES } from "./manageInfo.js";
 import { offerOutcome } from "./tradeInfo.js";
@@ -74,9 +73,9 @@ export function OfferDialog({ state, offer, me = null, busy, onAnswer, onChange,
   return (
     <TradeWindow title={mine ? `Your offer to ${to.name}` : `An offer from ${from.name}`} titleId="offer-title" onClose={close} box={box}>
       <div className="deal__players">
-        <TradePlayer look={look} player={left} you={reads} cashAfter={outcome?.cash[left.id] ?? null} />
+        <TradePlayer look={look} game={state} player={left} you={reads} cashAfter={outcome?.cash[left.id] ?? null} />
         <TradeSwap look={look} ring />
-        <TradePlayer look={look} player={right} you={false} cashAfter={outcome?.cash[right.id] ?? null} />
+        <TradePlayer look={look} game={state} player={right} you={false} cashAfter={outcome?.cash[right.id] ?? null} />
       </div>
       <div className="deal__halves">
         <OfferHalf look={look} title={reads ? "You give" : `${left.name} gives`} state={state} owner={left} side={gives}>
@@ -138,7 +137,7 @@ function OfferHalf({ look, title, state, owner, side, children }: OfferHalfProps
           <li className="deal__line">
             {look.icon("coins", "deal__coins")}
             <span className="deal__place">Cash</span>
-            <strong className="deal__amount">{formatMoney(side.cash)}</strong>
+            <strong className="deal__amount">{formatMoney(side.cash, state)}</strong>
           </li>
         )}
         {side.jailCards > 0 && (
@@ -149,7 +148,7 @@ function OfferHalf({ look, title, state, owner, side, children }: OfferHalfProps
         )}
         {tiles.map((tile) => (
           <li key={tile.tileIndex} className="deal__line">
-            <TradeTileLine look={look} tileIndex={tile.tileIndex} name={tile.name} mortgaged={tile.mortgaged} completes={false} />
+            <TradeTileLine look={look} game={state} tileIndex={tile.tileIndex} name={tile.name} mortgaged={tile.mortgaged} completes={false} />
           </li>
         ))}
       </ul>

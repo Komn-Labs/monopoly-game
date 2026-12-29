@@ -7,6 +7,7 @@
 import {
   AUCTION_MIN_RAISE,
   actionRejection,
+  formatMoney,
   getPlayer,
   minimumBid,
   pendingAuction,
@@ -52,7 +53,7 @@ export function quickBids(state: GameState, playerId: PlayerId): QuickBid[] {
   if (!auction) return [];
   return QUICK_RAISES.map((raise) => {
     const amount = auction.highBid + raise;
-    return { label: `+$${raise}`, amount, reason: actionRejection(state, playerId, { type: "bid", amount })?.reason ?? null };
+    return { label: `+${formatMoney(raise, state)}`, amount, reason: actionRejection(state, playerId, { type: "bid", amount })?.reason ?? null };
   });
 }
 

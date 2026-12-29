@@ -28,7 +28,7 @@ import { minimumBid } from "../rules/auction.js";
 import { amountOwed } from "../rules/debt.js";
 import { taxChoices } from "../rules/tax.js";
 import type { GameState, Player, PlayerId } from "../types.js";
-import { tileName, wordsOf } from "../words.js";
+import { formatMoney, tileName, wordsOf } from "../words.js";
 import { STYLES, mistakeChance, type BotPersonality, type StyleNumbers } from "./personality.js";
 import { answerOffer, makeOffer, type BotMemory } from "./trading.js";
 import { boardDanger, ownedOfType, raisableMoney, rentAhead, setStanding, tileValue } from "./value.js";
@@ -179,15 +179,15 @@ function buyOrDecline(ctx: Context, tileIndex: number): BotChoice {
     ctx.mistake = wants ? `buys ${tileName(ctx.state, tile.index)} though it meant to keep its money` : `passes on ${tileName(ctx.state, tile.index)} though it meant to buy`;
   }
   return wants
-    ? { action: { type: "buy" }, reason: `buys ${tileName(ctx.state, tile.index)} ($${tile.price}, worth $${value} to it)` }
-    : { action: { type: "decline" }, reason: `declines ${tileName(ctx.state, tile.index)} (keeps $${reserve}${safe ? "" : ", rent ahead"})` };
+    ? { action: { type: "buy" }, reason: `buys ${tileName(ctx.state, tile.index)} (${formatMoney(tile.price, ctx.state)}, worth ${formatMoney(value, ctx.state)} to it)` }
+    : { action: { type: "decline" }, reason: `declines ${tileName(ctx.state, tile.index)} (keeps ${formatMoney(reserve, ctx.state)}${safe ? "" : ", rent ahead"})` };
 }
 
 /** Income Tax: whichever is cheaper (the flat amount on a tie). Never a mistake here. */
 function payTax(ctx: Context): BotChoice {
   const choices = taxChoices(ctx.state, ctx.me);
   if (choices && ctx.allowed.has("payTaxPercent") && choices.percent < choices.flat) {
-    return { action: { type: "payTaxPercent" }, reason: `pays ${choices.rate}% ($${choices.percent}), less than $${choices.flat}` };
+    return { action: { type: "payTaxPercent" }, reason: `pays ${choices.rate}% (${formatMoney(choices.percent, ctx.state)}), less than ${formatMoney(choices.flat, ctx.state)}` };
   }
   return { action: { type: "payTaxFlat" }, reason: "pays the flat tax" };
 }
@@ -303,7 +303,7 @@ function raiseMoney(ctx: Context): BotChoice {
     return { action: { type: "sellBuilding", tileIndex: index }, reason: `sells a building on ${tileName(ctx.state, index)} to pay what it owes` };
   }
   if (ctx.allowed.has("declareBankruptcy")) {
-    return { action: { type: "declareBankruptcy" }, reason: `can't pay $${amountOwed(state, me.id)}: nothing left to sell or mortgage` };
+    return { action: { type: "declareBankruptcy" }, reason: `can't pay ${formatMoney(amountOwed(state, me.id), ctx.state)}: nothing left to sell or mortgage` };
   }
   return { action: null, reason: "owes, with nothing it can do" };
 }
@@ -343,13 +343,13 @@ function auctionMove(ctx: Context): BotChoice {
   limit = Math.min(limit, me.cash + raisable + mortgageValue(tile) - worstRent, me.cash);
 
   const least = minimumBid(state)!;
-  if (least > limit) return { action: null, reason: `stops at $${Math.max(0, limit)} for ${tileName(ctx.state, tile.index)}` };
+  if (least > limit) return { action: null, reason: `stops at ${formatMoney(Math.max(0, limit), ctx.state)} for ${tileName(ctx.state, tile.index)}` };
   // People bid in round numbers and in steps: open at about half the price, raise by about a twelfth.
   const step = Math.max(5, roundUp(tile.price * 0.08, 5));
   const wanted = stage.highBidderId === null ? roundUp(tile.price * (0.4 + 0.2 * ctx.random()), 10) : roundUp(stage.highBid + step, 5);
   const amount = Math.max(least, Math.min(wanted, limit));
-  if (amount > meant) ctx.mistake = `bids $${amount}, over its limit of $${meant}`;
-  return { action: { type: "bid", amount }, reason: `bids $${amount} for ${tileName(ctx.state, tile.index)} (up to $${limit})` };
+  if (amount > meant) ctx.mistake = `bids ${formatMoney(amount, ctx.state)}, over its limit of ${formatMoney(meant, ctx.state)}`;
+  return { action: { type: "bid", amount }, reason: `bids ${formatMoney(amount, ctx.state)} for ${tileName(ctx.state, tile.index)} (up to ${formatMoney(limit, ctx.state)})` };
 }
 
 const roundUp = (n: number, to: number) => Math.ceil(n / to) * to;

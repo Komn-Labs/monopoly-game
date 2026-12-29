@@ -1,8 +1,7 @@
 /** The admin page's Board: what the tiles bring, the dice, and how games unfold, from the latest games. */
 import { useState } from "react";
-import { BOARD, isOwnable, plainTileName } from "@game/shared";
+import { BOARD, isOwnable, plainMoney, plainTileName } from "@game/shared";
 import type { BoardAnswer } from "../../../server/src/adminApi.js";
-import { formatMoney } from "../game/format.js";
 import { SET_COLORS } from "../themes/city/colors.js";
 import { MapKey, TimeChart } from "./Charts.js";
 import { FEW_GAMES, TOO_FEW } from "./FairPage.js";
@@ -82,7 +81,7 @@ export function BoardNumbers({ answer }: { answer: BoardAnswer }) {
             </label>
           </div>
           <dl className="admin__now">
-            {isOwnable(tile) && <Row what="Price" is={formatMoney(tile.price)} />}
+            {isOwnable(tile) && <Row what="Price" is={plainMoney(tile.price)} />}
             {MEASURE_NAMES.filter((one) => fits(one, tile)).map((one) => (
               <Row key={one} what={`${MEASURES[one].name}, ${MEASURES[one].unit}`} is={said(one, measured(one, answer, chosen))} />
             ))}
@@ -104,7 +103,7 @@ export function BoardNumbers({ answer }: { answer: BoardAnswer }) {
         <TimeChart spans={throwsOf(answer.dice)} series={["Thrown"]} before="Fair dice" when="Total" about="How often each total of two dice came, in percent of all throws" unit={(share) => `${Math.round(share * 10) / 10}%`} />
       </Card>
       <Card size={6} title="Money in hand" says="The average player still in the game, at the start of each round">
-        <TimeChart spans={moneyOf(answer.money)} series={["Money"]} when="Round" about="The average money in hand by round" unit={formatMoney} />
+        <TimeChart spans={moneyOf(answer.money)} series={["Money"]} when="Round" about="The average money in hand by round" unit={plainMoney} />
         {moneyOf(answer.money).length < answer.money.length && <p>{`Later rounds are left out: fewer than ${TOO_FEW} games came so far.`}</p>}
       </Card>
       <Card title="Every tile you can buy" says={`Ordered by ${name.toLowerCase()}`}>
@@ -144,7 +143,7 @@ export const rowsOf = (answer: BoardAnswer, by: MeasureName) =>
           <i className="admin__dot" style={{ background: setColor(tile.index) ?? "var(--admin-rest)" }} />
           {plainTileName(tile.index)}
         </span>,
-        formatMoney(tile.price),
+        plainMoney(tile.price),
         ...columnsOf(by).map((one) => (fits(one, tile) ? said(one, measured(one, answer, tile.index)) : "")),
       ],
     }));

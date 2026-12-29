@@ -122,7 +122,7 @@ describe("changing an offer", () => {
     // Bob answers on Ann's turn: a new offer from him would be refused as not his turn.
     expect(offerProblem(state, "b", counterDraft(offer), offer.id)).toBeNull();
     expect(offerProblem(state, "b", counterDraft(offer))).toBe("It's Ann's turn");
-    expect(offerProblem(state, "b", { ...counterDraft(offer), get: side(9999) }, offer.id)).toBe("Ann has $1500 and can't give $9999");
+    expect(offerProblem(state, "b", { ...counterDraft(offer), get: side(9999) }, offer.id)).toBe("Ann has $1,500 and can't give $9,999");
   });
 });
 

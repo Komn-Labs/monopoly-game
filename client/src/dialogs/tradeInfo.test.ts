@@ -124,7 +124,7 @@ describe("what the engine says", () => {
     const state = game();
     expect(offerProblem(state, "a", newDraft("b"))).toBe("Offer or ask for something");
     const rich = { ...newDraft("b"), give: withCash(newDraft("b").give, 5000) };
-    expect(offerProblem(state, "a", rich)).toBe("Ann has $1500 and can't give $5000");
+    expect(offerProblem(state, "a", rich)).toBe("Ann has $1,500 and can't give $5,000");
     const wrong = { ...newDraft("b"), get: toggleTile(newDraft("b").get, mud) };
     expect(offerProblem(state, "a", wrong)).toBe("Bob doesn't own Mudbrook");
   });

@@ -45,10 +45,10 @@ describe("jail attempts", () => {
   });
 
   it("explains the choice, and warns on the last try", () => {
-    expect(jailPrompt({ ...ann, inJail: true, jailTurns: 1 })).toBe(
+    expect(jailPrompt({ ...ann, inJail: true, jailTurns: 1 }, game)).toBe(
       "Attempt 2 of 3: roll doubles to get out, or pay the fine and end your turn.",
     );
-    expect(jailPrompt({ ...ann, inJail: true, jailTurns: 2 })).toBe(
+    expect(jailPrompt({ ...ann, inJail: true, jailTurns: 2 }, game)).toBe(
       "Last try (3 of 3): if it isn't doubles, you must pay the $50 fine, and your turn ends.",
     );
   });

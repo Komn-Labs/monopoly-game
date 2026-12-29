@@ -20,7 +20,7 @@ import { BOARD, groupTiles } from "../board.js";
 import { nextRandom, seedRng } from "../rng.js";
 import type { ThemeWords } from "../themes/words.js";
 import type { GameState, PlayerId } from "../types.js";
-import { WORDS, tileName, wordsOf } from "../words.js";
+import { WORDS, formatMoney, moneyIn, tileName, wordsOf } from "../words.js";
 
 /** A bot of the room, as the chatter needs to know it. */
 export interface ChatBot {
@@ -101,11 +101,10 @@ const CHANCE: Record<Topic, number> = {
 export interface Slots {
   name?: string;
   tile?: string;
-  amount?: number;
+  /** Written as the game writes money: "$250". */
+  amount?: string;
   jail?: ThemeWords["jail"];
 }
-
-const money = (amount: number) => `$${amount.toLocaleString("en-US")}`;
 
 /** A line with its slots filled. */
 export function fill(template: string, slots: Slots): string {
@@ -114,7 +113,7 @@ export function fill(template: string, slots: Slots): string {
     .replace("{tile}", slots.tile ?? "")
     .replace("{jail}", slots.jail?.place ?? "")
     .replace("{the jail}", slots.jail?.the ?? "")
-    .replace("{amount}", slots.amount === undefined ? "" : money(slots.amount));
+    .replace("{amount}", slots.amount ?? "");
 }
 
 /**
@@ -154,8 +153,8 @@ export function momentsOf(events: readonly GameEvent[], state: GameState, bots: 
     switch (event.type) {
       case "payment":
         if (event.reason === "rent" && event.amount >= BIG_RENT && event.from !== "bank" && event.from !== "pot" && event.to !== "bank" && event.to !== "pot") {
-          if (isBot(event.from)) moments.push({ topic: "rentPaid", slots: { name: nameOf(state, event.to), amount: event.amount }, only: [event.from] });
-          if (isBot(event.to)) moments.push({ topic: "rentReceived", slots: { name: nameOf(state, event.from), amount: event.amount }, only: [event.to] });
+          if (isBot(event.from)) moments.push({ topic: "rentPaid", slots: { name: nameOf(state, event.to), amount: formatMoney(event.amount, state) }, only: [event.from] });
+          if (isBot(event.to)) moments.push({ topic: "rentReceived", slots: { name: nameOf(state, event.from), amount: formatMoney(event.amount, state) }, only: [event.to] });
         }
         break;
       case "bought":
@@ -297,10 +296,11 @@ export class BotChatter {
 export function longestLine(): number {
   const longestName = "W".repeat(20);
   let longest = 0;
-  for (const { tiles, jail } of Object.values(WORDS)) {
+  for (const words of Object.values(WORDS)) {
+    const { tiles, jail } = words;
     const longestTile = tiles.reduce((a, name) => (name.length > a.length ? name : a), "");
     for (const line of Object.values(LINES).flat()) {
-      longest = Math.max(longest, [...fill(line, { name: longestName, tile: longestTile, amount: 99_999, jail })].length);
+      longest = Math.max(longest, [...fill(line, { name: longestName, tile: longestTile, amount: moneyIn(words, 99_999), jail })].length);
     }
   }
   return longest;

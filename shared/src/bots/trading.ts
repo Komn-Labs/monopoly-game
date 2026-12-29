@@ -21,7 +21,7 @@ import type { GameAction, GameEvent } from "../actions.js";
 import { BOARD, groupTiles, isOwnable, mortgageValue, type ColorGroup, type OwnableTile } from "../board.js";
 import { checkOffer } from "../rules/trade.js";
 import type { GameState, Player, PlayerId, TradeOffer, TradeSide } from "../types.js";
-import { tileName } from "../words.js";
+import { formatMoney, tileName } from "../words.js";
 import type { StyleNumbers } from "./personality.js";
 import { raisableMoney, rentAhead, setsCompletedBy, tradeGain } from "./value.js";
 
@@ -130,20 +130,21 @@ export function answerOffer(ctx: TradeContext, offer: TradeOffer, canAccept: boo
   const decline = (reason: string, mistake?: string): TradeChoice => ({ action: { type: "declineTrade", offerId: offer.id }, reason, ...(mistake ? { mistake } : {}) });
   // `offer.give` is what the other player gives it; `offer.get` is what it would give.
   const gain = tradeGain(state, me.id, offer.from, offer.to, offer.give, offer.get);
-  const what = `$${sidePrice(offer.get)} for $${sidePrice(offer.give)}`;
+  const money = (amount: number) => formatMoney(amount, state);
+  const what = `${money(sidePrice(offer.get))} for ${money(sidePrice(offer.give))}`;
   if (!canAccept) return decline(`turns down the offer (can't answer it now)`);
 
   const margin = Math.max(10, style.tradeMargin * sidePrice(offer.get));
-  if (gain < margin) return decline(`turns down ${what}: worth $${gain} to it, wants $${Math.round(margin)}`);
+  if (gain < margin) return decline(`turns down ${what}: worth ${money(gain)} to it, wants ${money(Math.round(margin))}`);
   // A whole set, or the tile that completes another player's, only for a high price.
   const completed = setsCompletedBy(state, offer.from, offer.from, offer.to, offer.give, offer.get);
   const ownSets = setsCompletedBy(state, me.id, offer.from, offer.to, offer.give, offer.get);
   if (completed.length > 0 && ownSets.length === 0 && gain < SET_PRICE_SHARE * setsPrice(completed)) {
-    return decline(`turns down ${what}: it would complete a set for them, and $${gain} is too little`);
+    return decline(`turns down ${what}: it would complete a set for them, and ${money(gain)} is too little`);
   }
   if (!staysSafe(ctx, offer.get, offer.give)) return decline(`turns down ${what}: it couldn't then pay the rent it could land on next`);
-  if (ctx.slip()) return decline(`turns down ${what} though it is worth $${gain} to it`, "turns down a fair trade");
-  return { action: { type: "acceptTrade", offerId: offer.id }, reason: `accepts ${what}: worth $${gain} to it` };
+  if (ctx.slip()) return decline(`turns down ${what} though it is worth ${money(gain)} to it`, "turns down a fair trade");
+  return { action: { type: "acceptTrade", offerId: offer.id }, reason: `accepts ${what}: worth ${money(gain)} to it` };
 }
 
 /**
@@ -200,11 +201,12 @@ export function makeOffer(ctx: TradeContext, memory: BotMemory | undefined): Tra
   }
   if (!best) return null;
   const { to, give, get, mine, theirs } = best;
-  const gives = [give.cash > 0 ? `$${give.cash}` : "", ...give.tiles.map((i) => tileName(state, i))].filter(Boolean).join(" + ");
-  const gets = [get.cash > 0 ? `$${get.cash}` : "", ...get.tiles.map((i) => tileName(state, i))].filter(Boolean).join(" + ");
+  const money = (amount: number) => formatMoney(amount, state);
+  const gives = [give.cash > 0 ? money(give.cash) : "", ...give.tiles.map((i) => tileName(state, i))].filter(Boolean).join(" + ");
+  const gets = [get.cash > 0 ? money(get.cash) : "", ...get.tiles.map((i) => tileName(state, i))].filter(Boolean).join(" + ");
   return {
     action: { type: "offerTrade", to: to.id, give, get },
-    reason: `offers ${to.name} ${gives || "nothing"} for ${gets} (worth $${mine} to it, $${theirs} to them)`,
+    reason: `offers ${to.name} ${gives || "nothing"} for ${gets} (worth ${money(mine)} to it, ${money(theirs)} to them)`,
   };
 }
 

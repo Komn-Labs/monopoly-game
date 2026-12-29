@@ -1,7 +1,7 @@
 /** The admin page's Live: how many are here now, and every open room with its players. */
 import type { ReactNode } from "react";
+import { plainMoney } from "@game/shared";
 import type { LiveAnswer, LivePlayer, LiveRoom, StatsState } from "../../../server/src/adminApi.js";
-import { formatMoney } from "../game/format.js";
 import { countryFlag, countryName } from "./countries.js";
 import { followLink } from "../route.js";
 import { many } from "./numbers.js";
@@ -109,8 +109,8 @@ export function RoomCard({ room, now, opened = false }: { room: LiveRoom; now: n
                   </div>
                 </div>
               </td>
-              {player.playing && <td>{player.playing.out ? "" : formatMoney(player.playing.money)}</td>}
-              {player.playing && <td className="admin__worth">{player.playing.out ? "" : formatMoney(player.playing.worth)}</td>}
+              {player.playing && <td>{player.playing.out ? "" : plainMoney(player.playing.money)}</td>}
+              {player.playing && <td className="admin__worth">{player.playing.out ? "" : plainMoney(player.playing.worth)}</td>}
             </tr>
           ))}
         </tbody>

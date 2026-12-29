@@ -9,6 +9,7 @@ import type { ThemeWords } from "./words.js";
 const JAIL_CARD = "Get out of jail free. Keep this card until you need it.";
 
 export const CITY_WORDS: ThemeWords = {
+  money: "$",
   tiles: [
     // Bottom row (right to left): 0 to 10
     "Start", "Mudbrook", "Treasure", "Clayton Row", "Income Tax", "North Station",

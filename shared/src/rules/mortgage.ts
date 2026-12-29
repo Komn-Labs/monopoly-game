@@ -2,7 +2,7 @@
 import type { GameEvent } from "../actions.js";
 import { BOARD, groupTiles, isOwnable, mortgageValue, unmortgageCost, type OwnableTile } from "../board.js";
 import type { GameState, Player } from "../types.js";
-import { tileName, wordsOf } from "../words.js";
+import { formatMoney, tileName, wordsOf } from "../words.js";
 import { transfer } from "./money.js";
 
 /** "A", "A and B", "A, B and C". */
@@ -55,7 +55,7 @@ export function checkUnmortgage(state: GameState, player: Player, tileIndex: num
   if (typeof tile === "string") return tile;
   if (!state.properties[tileIndex]!.mortgaged) return `${tileName(state, tileIndex)} isn't mortgaged`;
   const cost = unmortgageCost(tile);
-  if (player.cash < cost) return `You need $${cost} to unmortgage ${tileName(state, tileIndex)} and you have $${player.cash}`;
+  if (player.cash < cost) return `You need ${formatMoney(cost, state)} to unmortgage ${tileName(state, tileIndex)} and you have ${formatMoney(player.cash, state)}`;
   return null;
 }
 

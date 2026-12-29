@@ -14,6 +14,7 @@ import {
   UTILITY_MULTIPLIER,
   counted,
   deckName,
+  formatMoney,
   getPlayer,
   rentQuote,
   wordsOf,
@@ -22,7 +23,6 @@ import {
   type OwnableTile,
   type Tile,
 } from "@game/shared";
-import { formatMoney } from "../game/format.js";
 import { potName, startName } from "../game/words.js";
 
 export interface InfoRow {
@@ -60,26 +60,26 @@ export function tileExplanation(tile: Tile, view: GameState): string {
   switch (tile.type) {
     case "start":
       return (
-        `Collect ${formatMoney(PASS_START_BONUS)} every time you pass ${startName(view)}, ` +
-        `or ${formatMoney(LAND_ON_START_BONUS)} when you land exactly on it.`
+        `Collect ${formatMoney(PASS_START_BONUS, view)} every time you pass ${startName(view)}, ` +
+        `or ${formatMoney(LAND_ON_START_BONUS, view)} when you land exactly on it.`
       );
     case "jail":
       return (
         `Landing here by dice is just visiting. Players sent to ${jail.place} wait here: ` +
-        `pay the ${formatMoney(JAIL_FINE)} fine, use ${jailCard.full.a}, or try to roll doubles. ` +
+        `pay the ${formatMoney(JAIL_FINE, view)} fine, use ${jailCard.full.a}, or try to roll doubles. ` +
         `After ${MAX_JAIL_ROLLS} failed rolls you must pay the fine. Paying or using a card ends your turn.`
       );
     case "holiday":
       return view.settings.holidayPot
-        ? `Land here to collect ${potName(view)}: every tax, fine and card fee paid so far. It holds ${formatMoney(view.holidayPot)} now. ` +
+        ? `Land here to collect ${potName(view)}: every tax, fine and card fee paid so far. It holds ${formatMoney(view.holidayPot, view)} now. ` +
             "Your turn ends there and you miss your next turn (on doubles, you only lose the extra roll)."
         : "Time off: landing here ends your turn and you miss your next turn. On doubles, you only lose the extra roll.";
     case "goToJail":
-      return `Go straight to ${jail.place}. You don't pass ${startName(view)}, so you don't collect ${formatMoney(PASS_START_BONUS)}.`;
+      return `Go straight to ${jail.place}. You don't pass ${startName(view)}, so you don't collect ${formatMoney(PASS_START_BONUS, view)}.`;
     case "tax":
       return tile.percent !== undefined
-        ? `Pay ${formatMoney(tile.amount)}, or ${tile.percent}% of the money you received since your last turn, ${fees}: you choose.`
-        : `Pay ${formatMoney(tile.amount)} ${fees}.`;
+        ? `Pay ${formatMoney(tile.amount, view)}, or ${tile.percent}% of the money you received since your last turn, ${fees}: you choose.`
+        : `Pay ${formatMoney(tile.amount, view)} ${fees}.`;
     case "chance":
     case "chest":
       return `Draw a ${deckName(view, tile.type)} card and do what it says.`;
@@ -99,15 +99,15 @@ export function rentRows(tile: OwnableTile, settings: GameSettings): InfoRow[] {
       const [base, ...withBuildings] = tile.rent;
       const { house, hotel } = wordsOf({ settings });
       return [
-        { label: "Rent", value: formatMoney(base) },
-        ...(settings.doubleRentOnFullSet ? [{ label: "With the whole colour set", value: formatMoney(base * 2) }] : []),
-        ...withBuildings.map((amount, i) => ({ label: `With ${i + 1 === HOTEL ? hotel.a : counted(i + 1, house)}`, value: formatMoney(amount) })),
+        { label: "Rent", value: formatMoney(base, { settings }) },
+        ...(settings.doubleRentOnFullSet ? [{ label: "With the whole colour set", value: formatMoney(base * 2, { settings }) }] : []),
+        ...withBuildings.map((amount, i) => ({ label: `With ${i + 1 === HOTEL ? hotel.a : counted(i + 1, house)}`, value: formatMoney(amount, { settings }) })),
       ];
     }
     case "station":
       return STATION_RENT.map((amount, i) => ({
         label: i === 0 ? "1 station owned" : `${COUNT_WORDS[i] ?? i + 1} stations owned`,
-        value: formatMoney(amount),
+        value: formatMoney(amount, { settings }),
       }));
     case "utility":
       return UTILITY_MULTIPLIER.map((multiplier, i) => ({

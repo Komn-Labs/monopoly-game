@@ -10,7 +10,7 @@ import type { GameEvent } from "../actions.js";
 import { BOARD, groupTiles, isOwnable } from "../board.js";
 import { clonePlain } from "../clone.js";
 import type { GameState, Player, PlayerId, TradeOffer, TradeSide } from "../types.js";
-import { counted, tileName, wordsOf } from "../words.js";
+import { counted, formatMoney, tileName, wordsOf } from "../words.js";
 import { transfer } from "./money.js";
 
 /** The waiting offer with this id, or undefined once it is gone. */
@@ -26,7 +26,7 @@ const isEmpty = (side: TradeSide) => side.cash === 0 && side.tiles.length === 0 
 /** Why `giver` can't hand over everything in `side`, or null if they can. */
 function checkSide(state: GameState, giver: Player, side: TradeSide): string | null {
   if (side.cash < 0 || side.jailCards < 0) return "A trade can't contain a negative amount";
-  if (side.cash > 0 && side.cash > giver.cash) return `${giver.name} has $${giver.cash} and can't give $${side.cash}`;
+  if (side.cash > 0 && side.cash > giver.cash) return `${giver.name} has ${formatMoney(giver.cash, state)} and can't give ${formatMoney(side.cash, state)}`;
   if (side.jailCards > giver.jailCards.length) {
     return `${giver.name} has ${counted(giver.jailCards.length, wordsOf(state).jailCard)} and can't give ${side.jailCards}`;
   }

@@ -1,7 +1,7 @@
 import type { GameEvent } from "../actions.js";
 import { BOARD, isOwnable, type OwnableTile } from "../board.js";
 import type { GameState, Player, PropertyState } from "../types.js";
-import { tileName } from "../words.js";
+import { formatMoney, tileName } from "../words.js";
 import { startAuction } from "./auction.js";
 import { transfer } from "./money.js";
 import { stageAfterMove } from "./stage.js";
@@ -38,7 +38,7 @@ export function checkBuy(state: GameState, player: Player): string | null {
   const { tile, property } = pending;
   if (property.owner !== null) return `${tileName(state, tile.index)} is already owned`;
   if (player.cash < tile.price) {
-    return `You need $${tile.price} to buy ${tileName(state, tile.index)} and you have $${player.cash}`;
+    return `You need ${formatMoney(tile.price, state)} to buy ${tileName(state, tile.index)} and you have ${formatMoney(player.cash, state)}`;
   }
   return null;
 }

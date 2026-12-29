@@ -27,7 +27,7 @@ export function JailControls({ state, available, offline = false, onAct }: JailC
         <span aria-hidden>⛓️ </span>
         <strong>{player.name}</strong> is in {wordsOf(state).jail.place}
       </p>
-      <p className="jail-panel__prompt">{jailPrompt(player)}</p>
+      <p className="jail-panel__prompt">{jailPrompt(player, state)}</p>
       <div className="actions">
         {choices
           .filter((type) => available.includes(type) || type === "payJailFine")

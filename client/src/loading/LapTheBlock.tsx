@@ -4,7 +4,7 @@
  * money banked each time it comes past Start. The best is kept in this browser.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { PLAYER_COLORS, type DiceRoll, type ThemeId } from "@game/shared";
+import { PLAYER_COLORS, plainMoney as money, type DiceRoll, type ThemeId } from "@game/shared";
 import { PlayerToken } from "../board/PlayerToken.js";
 import flagUrl from "../assets/icons/chequered-flag.svg";
 import umbrellaUrl from "../assets/icons/beach-with-umbrella.svg";
@@ -33,7 +33,6 @@ const LOT_COLORS: Record<number, string> = {
   11: "var(--l-set-green)",
 };
 
-const money = (amount: number) => `$${amount.toLocaleString("en-US")}`;
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const rollDie = () => 1 + Math.floor(Math.random() * 6);
 

@@ -33,3 +33,18 @@ export const cardText = (game: Themed, deck: CardDeck, cardId: number): string =
 
 /** "1 house", "3 houses". */
 export const counted = (count: number, thing: Counted): string => `${count} ${count === 1 ? thing.one : thing.many}`;
+
+/** An amount with a theme's sign: "$1,500", or "−$40" below zero. */
+export function moneyIn(words: ThemeWords, amount: number): string {
+  const size = Math.abs(amount);
+  // The commas by hand: the first toLocaleString of a page takes about 15 ms, too long for a bot's decision. (Only an average has a fraction.)
+  const digits = Number.isInteger(size) ? String(size).replace(/\B(?=(\d{3})+$)/g, ",") : size.toLocaleString("en-US");
+  const written = `${words.money}${digits}`;
+  return amount < 0 ? `−${written}` : written;
+}
+
+/** Money as the players of this game read it. */
+export const formatMoney = (amount: number, game: Themed): string => moneyIn(wordsOf(game), amount);
+
+/** Money outside any one game (the pages before a game, the loading page, the admin page): the default theme's. In a game it is `formatMoney`. */
+export const plainMoney = (amount: number): string => moneyIn(WORDS[DEFAULT_THEME], amount);

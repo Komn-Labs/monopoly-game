@@ -8,6 +8,7 @@ import {
   cardText,
   counted,
   deckName,
+  formatMoney,
   tileName,
   wordsOf,
   type Account,
@@ -17,7 +18,6 @@ import {
   type Themed,
   type TradeSide,
 } from "@game/shared";
-import { formatMoney as money } from "./format.js";
 import { potName, startName } from "./words.js";
 
 export interface EventDescription {
@@ -35,6 +35,7 @@ export interface EventDescription {
 export function describeEvent(event: GameEvent, state: Pick<GameState, "players" | "settings">): EventDescription | null {
   const name = (id: PlayerId) => state.players.find((p) => p.id === id)?.name ?? "Someone";
   const tile = (index: number) => tileName(state, index);
+  const money = (amount: number) => formatMoney(amount, state);
   const { house, hotel, jail, jailCard, holiday } = wordsOf(state);
   const about = (playerId: PlayerId, text: string): EventDescription => ({ text, playerId });
 
@@ -218,7 +219,7 @@ export function sideText(side: TradeSide, game: Themed): string {
   const { jailCard } = wordsOf(game);
   const parts = [
     ...side.tiles.map((index) => tileName(game, index)),
-    ...(side.cash > 0 ? [money(side.cash)] : []),
+    ...(side.cash > 0 ? [formatMoney(side.cash, game)] : []),
     ...(side.jailCards > 0 ? [side.jailCards === 1 ? jailCard.a : counted(side.jailCards, jailCard)] : []),
   ];
   if (parts.length === 0) return "nothing";
@@ -231,6 +232,7 @@ function describePayment(
   game: Themed,
 ): EventDescription | null {
   const tile = (index: number) => tileName(game, index);
+  const money = (sum: number) => formatMoney(sum, game);
   const { from, to, amount, reason, tileIndex } = event;
   const isPlayer = (account: Account) => account !== "bank" && account !== "pot";
   const payer = isPlayer(from) ? from : null;

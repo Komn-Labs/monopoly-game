@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   BOARD,
   counted,
+  formatMoney,
   tileName,
   wordsOf,
   type GameAction,
@@ -13,7 +14,6 @@ import {
 } from "@game/shared";
 import { PlayerPortrait } from "../board/PlayerToken.js";
 import { useLook } from "../themes/ThemeRoot.js";
-import { formatMoney } from "../game/format.js";
 import { usePhoneLayout } from "../game/usePhoneLayout.js";
 import { capital } from "../game/words.js";
 import { useBackToClose } from "../game/useBackToClose.js";
@@ -112,9 +112,9 @@ export function TradeDialog({
   return (
     <TradeWindow title={answering ? "Change the offer" : "Trade"} titleId="trade-title" onClose={close}>
       <div className="deal__players">
-        <TradePlayer look={look} player={from} you cashAfter={outcome?.cash[from.id] ?? null} />
+        <TradePlayer look={look} game={state} player={from} you cashAfter={outcome?.cash[from.id] ?? null} />
         <TradeSwap look={look} ring />
-        <TradePlayer look={look} player={to} you={false} cashAfter={outcome?.cash[to.id] ?? null}>
+        <TradePlayer look={look} game={state} player={to} you={false} cashAfter={outcome?.cash[to.id] ?? null}>
           {others.length > 0 && (
             <div className="deal__others" role="group" aria-label="Trade with someone else">
               {others.map((player) => (
@@ -189,7 +189,7 @@ function SumSide({ look, state, title, side, children }: { look: Look; state: Ga
             {tileName(state, index)}
           </span>
         ))}
-        {side.cash > 0 && <span className="deal__thing">{formatMoney(side.cash)}</span>}
+        {side.cash > 0 && <span className="deal__thing">{formatMoney(side.cash, state)}</span>}
         {side.jailCards > 0 && <span className="deal__thing">{counted(side.jailCards, wordsOf(state).jailCard)}</span>}
       </strong>
       {children}
@@ -214,7 +214,7 @@ interface BuilderHalfProps {
 
 /** One side of the builder: cash, jail cards, and a line for each of the owner's tiles. */
 function BuilderHalf({ look, panel, title, state, owner, receiver, side, groups, onChange }: BuilderHalfProps) {
-  const { jailCard } = wordsOf(state);
+  const { jailCard, money } = wordsOf(state);
   const cards = owner.jailCards.length;
   const cashId = `trade-cash-${owner.id}`;
   return (
@@ -223,7 +223,7 @@ function BuilderHalf({ look, panel, title, state, owner, receiver, side, groups,
         {look.icon("coins", "deal__coins")}
         <label htmlFor={cashId}>Cash</label>
         <div className="deal__cash-box">
-          <span aria-hidden>$</span>
+          <span aria-hidden>{money}</span>
           <input
             id={cashId}
             type="number"
@@ -290,7 +290,7 @@ function BuilderHalf({ look, panel, title, state, owner, receiver, side, groups,
                       if (!locked) onChange(toggleTile(side, row.tileIndex));
                     }}
                   >
-                    <TradeTileLine look={look} tileIndex={row.tileIndex} name={row.name} mortgaged={row.mortgaged} completes={completes}>
+                    <TradeTileLine look={look} game={state} tileIndex={row.tileIndex} name={row.name} mortgaged={row.mortgaged} completes={completes}>
                       {locked ? look.icon("lock", "deal__lock") : <span className="deal__tick" aria-hidden />}
                     </TradeTileLine>
                   </button>

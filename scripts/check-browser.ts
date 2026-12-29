@@ -40,7 +40,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { DEFAULT_THEME, THEMES, amountOwed, isThemeId, type GameState } from "../shared/src/index.js";
+import { DEFAULT_THEME, THEMES, amountOwed, formatMoney, isThemeId, type GameState } from "../shared/src/index.js";
 import { checkState } from "../shared/src/testing/gameCheck.js";
 import { phoneOnline } from "./check-phone-online.js";
 import { ADMIN_KEY, adminPages } from "./check-admin.js";
@@ -137,11 +137,6 @@ const PAGE_STATE = `(() => ({
     cash: [...(el.querySelector(".player__cash, .phone-player__cash")?.childNodes ?? [])].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(),
   })),
 }))()`;
-
-function money(amount: number): string {
-  const digits = Math.abs(amount).toLocaleString("en-US");
-  return amount < 0 ? `−$${digits}` : `$${digits}`;
-}
 
 /** Words on a tile that run over its edge or over its set's colour. */
 const TILE_WORDS_CUT = `[...document.querySelectorAll(".tile")].flatMap((tile) => {
@@ -369,7 +364,7 @@ async function main(): Promise<void> {
           for (const player of saved.players.filter((p) => !p.bankrupt)) {
             // On a phone the player this screen plays is "You" (with bots, the first seat).
             const card = again.cards.find((c) => c.name === player.name || (c.name === "You" && player.id === (options.bots && peopleCount === 1 ? "p1" : "")));
-            const expected = money(player.cash - amountOwed(saved, player.id));
+            const expected = formatMoney(player.cash - amountOwed(saved, player.id), saved);
             if (!card) problem(`${player.name} has no card on the page`);
             else if (card.cash.replace(/\s/g, "") !== expected) problem(`${player.name} shows ${card.cash} but the engine says ${expected} (turn ${saved.turn.number})`);
           }

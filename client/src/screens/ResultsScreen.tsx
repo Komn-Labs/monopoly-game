@@ -1,6 +1,5 @@
-import { wordsOf } from "@game/shared";
+import { formatMoney, wordsOf } from "@game/shared";
 import { buildingsText } from "../dialogs/manageInfo.js";
-import { formatMoney } from "../game/format.js";
 import type { GamePlaying } from "../game/gamePlaying.js";
 import { capital } from "../game/words.js";
 import { GameLog } from "../panels/GameLog.js";
@@ -97,11 +96,11 @@ export function ResultsScreen({ game, onLookAtBoard }: { game: GamePlaying; onLo
                   </th>
                   {row.held ? (
                     <>
-                      <td role="cell" data-label="Cash">{formatMoney(row.held.cash)}</td>
+                      <td role="cell" data-label="Cash">{formatMoney(row.held.cash, state)}</td>
                       <td role="cell" data-label="Properties">{row.held.tiles.length}</td>
                       <td role="cell" data-label={houses}>{row.held.houses}</td>
                       <td role="cell" data-label={hotels}>{row.held.hotels}</td>
-                      <td role="cell" data-label="Total value">{row.winner ? <strong>{formatMoney(row.held.total)}</strong> : formatMoney(row.held.total)}</td>
+                      <td role="cell" data-label="Total value">{row.winner ? <strong>{formatMoney(row.held.total, state)}</strong> : formatMoney(row.held.total, state)}</td>
                     </>
                   ) : (
                     <td role="cell" colSpan={5} className="results__out">
