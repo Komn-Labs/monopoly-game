@@ -10,6 +10,7 @@ import { OTHER_COLORS, SET_COLORS } from "./colors.js";
 import { BuildingIcon, Painting, isBuilding } from "./Icon.js";
 import { PAINTING_FILES, paintingOf } from "./places.js";
 import boardFrame from "./art/board-frame.svg?url&no-inline";
+import bone from "./art/bone.webp?url&no-inline";
 import centre from "./art/centre.webp?url&no-inline";
 import logo from "./art/logo.webp?url&no-inline";
 import roomBoard from "./art/room/board.webp?url&no-inline";
@@ -35,7 +36,7 @@ export const KINGDOM: Look = {
   cardArt: (tile, foot) => <CardArt tile={tile} foot={foot} />,
   taxArt: (foot) => <TaxArt foot={foot} />,
   centre,
-  pictures: [boardFrame, centre, logo, ...PAINTING_FILES, ...CITY.pictures.filter((url) => url.includes("coin-"))],
+  pictures: [boardFrame, bone, centre, logo, ...PAINTING_FILES, ...CITY.pictures.filter((url) => url.includes("coin-"))],
   // The real board in 3D, with four of the miniatures on its map.
   room: { board: roomBoard, picture: roomPicture, button: roomButton },
 };

@@ -190,12 +190,11 @@
 /* Dice of old bone, with dark brown pips. `[data-look]` is the loading page (loading/), inside a page that is always in Model city. */
 :root[data-theme="kingdom"] .dice,
 :root [data-look="kingdom"] .dice {
-  --die-face: linear-gradient(155deg, #fbf3dc, #ecdcb6 60%, #d9c08d);
+  --die-face: url("./art/bone.webp?no-inline") center / 100% 100% #ead9b2;
   --die-radius: 1.1em;
   --die-shadow:
-    inset 0 0 0.7em rgb(140 95 35 / 0.45),
-    0 0.16em 0 #d8bf8c,
-    0 0.42em 0 #94703a,
+    0 0.16em 0 #c9ad78,
+    0 0.42em 0 #7f5d2e,
     0 0.8em 0.9em rgb(0 0 0 / 0.55);
   --die-core: #b8975a;
   --die-shading: #3c2408;

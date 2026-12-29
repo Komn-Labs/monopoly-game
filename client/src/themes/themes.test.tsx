@@ -92,6 +92,12 @@ describe("Model city's icons", () => {
   });
 });
 
+describe("Crownmere's dice", () => {
+  it("have the bone fetched before the board opens, so the first roll is not of plain dice", () => {
+    expect(LOOKS.kingdom.pictures.filter((url) => url.includes("bone"))).toHaveLength(1);
+  });
+});
+
 describe("the waiting room's pictures", () => {
   it("show each theme's own board", () => {
     const files = THEMES.flatMap(({ id }) => Object.values(LOOKS[id].room));
