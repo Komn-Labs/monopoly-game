@@ -73,6 +73,7 @@ export const CITY_WORDS: ThemeWords = {
   jail: { place: "jail", the: "the jail" },
   jailCard: { a: "a jail card", one: "jail card", many: "jail cards", full: { a: "a get out of jail card", one: "get out of jail card" } },
   jailFine: "jail fine",
+  fine: "fine",
   taxPaid: { income: "Income Tax", luxury: "Luxury Tax" },
   holiday: "holiday",
 };

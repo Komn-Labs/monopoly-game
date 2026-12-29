@@ -295,9 +295,9 @@ How we get from today's board demo to a finished online multiplayer game.
   data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **14.1** (admin
   login and live games), **14.2** (the database), **14.3** (countries), **14.4** (visits), **14.5** (game records), **14.6** (overview, visitors and countries), **14.7** (games and fair play), **14.8** (server page and its browser check), **14.9** (one game, opened up), **14.10** (board page), **14.11** (links for posts) and **14.12** (coming back) are built: all 12. The owner still signs off the phase on the live site. They decided on 27 December to go live with 14.12's question without anyone with legal knowledge having read it.
-- 🏰 **Phase 16, Crownmere**: planned 29 December 2026, 2 of 9. A medieval kingdom as the third theme, with £, eight metal
-  miniatures and a jailer in place of the police van ([docs/CROWNMERE.md](docs/CROWNMERE.md)). **16.1**, the guide, and
-  **16.2**, a money sign for each theme, are done. **Next: 16.3, the words.** The owner still makes four of the pieces and reads the card texts.
+- 🏰 **Phase 16, Crownmere**: planned 29 December 2026, 3 of 9. A medieval kingdom as the third theme, with £, eight metal
+  miniatures and a jailer in place of the police van ([docs/CROWNMERE.md](docs/CROWNMERE.md)). **16.1**, the guide,
+  **16.2**, a money sign for each theme, and **16.3**, the words, are done. **Next: 16.4, the board.** The owner still makes four of the pieces.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -374,7 +374,7 @@ with Play again, Change players and Look at the board.
 | 12 | Computer players (bots) | L | 8 / 9 | Bots fill rooms and play like people |
 | 13 | Mobile | L | 9 / 12 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
-| 16 | Crownmere | L | 2 / 9 | A medieval kingdom as a third theme |
+| 16 | Crownmere | L | 3 / 9 | A medieval kingdom as a third theme |
 
 Phase 11 comes before 8.5 and 10.3: they work on the pages it rebuilds.
 Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds working on a phone.
@@ -2969,10 +2969,11 @@ One pull request for each step, each on top of the one before. In the code the t
   - As built (29 December 2026): `formatMoney(amount, game)` can't be called without the game, and `npm run check:rules` finds a sign written
     into the code. The engine's refusals now have the comma the screen always had ("You have $1,500").
   - Achieve: ✓ whole random games in a made-up theme with £ never show a `$`: on the screen, in the log, in the engine's messages or in the bots' chat.
-- [ ] **16.3 The words** · S (#300)
+- [x] **16.3 The words** · S (#300)
   - Build: sections 3 and 4 of the plan in `shared/src/themes/kingdom.ts`.
-  - Needs: the owner's answers to section 2 (Cinderkeep Keep, the card texts).
-  - Achieve: whole random games in it show no Model city name. Every tile's name fits on the board.
+  - As built (29 December 2026): the owner said yes to every name and card. The tests play in it by lending its words to Model city, until 16.4
+    puts it in `THEMES`. "Fine" is now a theme's word too, so a button says "Pay £50 ransom".
+  - Achieve: ✓ whole random games in it show no Model city name, on any screen, in the log or in the engine's messages. That every name fits on its tile is checked with the board (16.4).
 - [ ] **16.4 The board and its cards** · M (#301)
   - Build: `client/src/themes/kingdom/`: colours, the map in the middle with the new logo, a painting on every place, the corners, the property cards, both decks and the tax cards.
   - How: the theme goes into `THEMES` and `UNFINISHED`. The pictures are cut from the owner's by a script kept with the originals.

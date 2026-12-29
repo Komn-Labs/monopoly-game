@@ -21,13 +21,13 @@ export const balance = (view: GameState, player: Player): number => player.cash 
 export function playerBadges(view: GameState, player: Player): string[] {
   if (player.removed) return [REMOVED[player.removed]];
   if (player.bankrupt) return ["Bankrupt"];
-  const { jail, jailCard, holiday } = wordsOf(view);
+  const { fine, jail, jailCard, holiday } = wordsOf(view);
   const badges: string[] = [];
   const owed = owedText(view, player.id);
   if (owed) badges.push(`Owes ${owed}`);
   if (player.inJail) {
     const waiting = player.jailTurns >= MAX_JAIL_ROLLS;
-    badges.push(`In ${jail.place} · ${waiting ? "fine to pay" : `attempt ${jailAttempt(player)} of ${MAX_JAIL_ROLLS}`}`);
+    badges.push(`In ${jail.place} · ${waiting ? `${fine} to pay` : `attempt ${jailAttempt(player)} of ${MAX_JAIL_ROLLS}`}`);
   }
   if (player.onHoliday) badges.push(`On ${holiday} · misses next turn`);
   const cards = player.jailCards.length;

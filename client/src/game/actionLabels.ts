@@ -43,7 +43,7 @@ export function actionLabel(type: TurnActionType, state: GameState): string {
       // With auctions on, a tile nobody buys is auctioned: there is no "leave it".
       return state.settings.auctions ? "🔨 Auction it" : "Don’t buy";
     case "payJailFine":
-      return `Pay ${formatMoney(JAIL_FINE, state)} fine`;
+      return `Pay ${formatMoney(JAIL_FINE, state)} ${wordsOf(state).fine}`;
     case "useJailCard":
       return `Use ${wordsOf(state).jailCard.one}`;
     case "endTurn":
@@ -66,11 +66,11 @@ export function actionLabel(type: TurnActionType, state: GameState): string {
 export function jailPrompt(player: Player, state: GameState): string {
   const attempt = jailAttempt(player);
   if (attempt < MAX_JAIL_ROLLS) {
-    return `Attempt ${attempt} of ${MAX_JAIL_ROLLS}: roll doubles to get out, or pay the fine and end your turn.`;
+    return `Attempt ${attempt} of ${MAX_JAIL_ROLLS}: roll doubles to get out, or pay the ${wordsOf(state).fine} and end your turn.`;
   }
   return (
     `Last try (${attempt} of ${MAX_JAIL_ROLLS}): if it isn't doubles, ` +
-    `you must pay the ${formatMoney(JAIL_FINE, state)} fine, and your turn ends.`
+    `you must pay the ${formatMoney(JAIL_FINE, state)} ${wordsOf(state).fine}, and your turn ends.`
   );
 }
 
@@ -82,7 +82,7 @@ const DEBT_HOW: Record<Pointing, string> = { mouse: "Click your properties", tou
 function debtStep(state: GameState, player: Player, by: Pointing): string {
   const owed = `You owe ${owedText(state, player.id)}`;
   // After a third failed roll the fine keeps the player in jail.
-  const jail = player.jailTurns >= MAX_JAIL_ROLLS ? `You stay in ${wordsOf(state).jail.place} until the fine is paid. ` : "";
+  const jail = player.jailTurns >= MAX_JAIL_ROLLS ? `You stay in ${wordsOf(state).jail.place} until the ${wordsOf(state).fine} is paid. ` : "";
   if (!canRaiseMoney(state, player)) {
     return `${jail}${owed} and have nothing left to sell or mortgage. Trade for the money, or declare bankruptcy.`;
   }

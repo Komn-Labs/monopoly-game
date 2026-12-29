@@ -24,6 +24,7 @@ export const MADE_UP: ThemeWords = {
   jail: { place: "the fridge", the: "the fridge" },
   jailCard: { a: "a thaw pass", one: "thaw pass", many: "thaw passes", full: { a: "a sunny thaw pass", one: "sunny thaw pass" } },
   jailFine: "thaw fee",
+  fine: "fee",
   taxPaid: { income: "in blips", luxury: "in blops" },
   holiday: "a snow day",
 };
@@ -44,10 +45,11 @@ export function withWords<T>(other: ThemeWords, play: () => T, theme: ThemeId = 
 const CITY_NAMES = [...new Set(CITY_WORDS.tiles)].sort((a, b) => b.length - a.length);
 const THINGS = /\b(houses?|hotels?|jail|holiday)\b/i;
 
-/** The words of Model city's in what a game played in `words` said, or none. Its `$` is one, unless this theme writes money with it too. */
+/** The words of Model city's in what a game played in `words` said, or none. Its `$` and its "fine" are two, unless this theme says them too. */
 export function cityWordsIn(said: string, words: ThemeWords): string[] {
   const names = CITY_NAMES.filter((name) => new RegExp(`\\b${name}\\b`).test(said));
   const thing = THINGS.exec(said)?.[0];
   const sign = words.money !== CITY_WORDS.money && said.includes(CITY_WORDS.money) ? [CITY_WORDS.money] : [];
-  return [...names, ...(thing ? [thing] : []), ...sign];
+  const fine = words.fine !== CITY_WORDS.fine && /\bfines?\b/.test(said) ? [CITY_WORDS.fine] : [];
+  return [...names, ...fine, ...(thing ? [thing] : []), ...sign];
 }

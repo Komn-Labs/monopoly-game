@@ -30,10 +30,11 @@ import { fill, momentsOf, LINES } from "./bots/chat.js";
 import { playGame, standardPlans } from "./testing/gameCheck.js";
 import { atStage, giveSet, newGame, ownEverything } from "./testUtils.js";
 import { MADE_UP, cityWordsIn, withWords } from "./testing/madeUpTheme.js";
+import { KINGDOM_WORDS } from "./themes/kingdom.js";
 import { LAST_ENCORE_WORDS } from "./themes/lastEncore.js";
 
 /** Every theme's words. */
-const ALL_WORDS: [name: string, words: ThemeWords][] = THEMES.map((t) => [t.name, WORDS[t.id]]);
+const ALL_WORDS: [name: string, words: ThemeWords][] = [...THEMES.map((t): [string, ThemeWords] => [t.name, WORDS[t.id]]), ["Crownmere", KINGDOM_WORDS]];
 
 /** What is wrong with a theme's words. */
 function problemsWith(words: ThemeWords): string[] {
@@ -63,13 +64,14 @@ function problemsWith(words: ThemeWords): string[] {
       const must = (part: string) => need(says.includes(part), `${deck} ${id} "${says}" doesn't say ${part}`);
       need(says.trim() !== "", `${deck} ${id} says nothing`);
       if (effect.kind === "moveTo") must(words.tiles[effect.tileIndex]!);
-      if (effect.kind === "goToJail") must(words.tiles[JAIL_INDEX]!);
+      // "Go to Jail" and "Go to the Dungeon": the place's name, or the word for it in a sentence.
+      if (effect.kind === "goToJail") need([words.tiles[JAIL_INDEX]!, words.jail.place].some((name) => says.includes(name)), `${deck} ${id} "${says}" doesn't say jail`);
       if (effect.kind === "moveBack") must(String(effect.steps));
       if ("amount" in effect) must(`${words.money}${effect.amount}`);
       if (effect.kind === "repairs") [`${words.money}${effect.perHouse}`, `${words.money}${effect.perHotel}`, words.house.one, words.hotel.one].forEach(must);
     });
   }
-  const small = [words.money, ...Object.values(words.house), ...Object.values(words.hotel), ...Object.values(words.jail), words.jailCard.a, words.jailCard.one, words.jailCard.many, ...Object.values(words.jailCard.full), words.jailFine, ...Object.values(words.taxPaid), words.holiday];
+  const small = [words.money, ...Object.values(words.house), ...Object.values(words.hotel), ...Object.values(words.jail), words.jailCard.a, words.jailCard.one, words.jailCard.many, ...Object.values(words.jailCard.full), words.jailFine, words.fine, ...Object.values(words.taxPaid), words.holiday];
   need(small.every((word) => word.trim() !== ""), "a word is empty");
   return problems;
 }
@@ -166,8 +168,9 @@ describe("a game in a theme with other words", () => {
   }
 
   it.each([
-    ["a made-up theme", MADE_UP, ["Plork 1 ", "You need £50 to pay the fine", "You need £400 to buy Plork 39 and you have £5", "You owe £90", "first bid must be at least £2", "Bid at least £42: £2 more", "and can't bid £99,999", "and can't give £99,999", "igloos", "already has an iceberg", "in the fridge", "igloos go up evenly", "igloos come down evenly", "sell your igloos", "thaw fee", "sunny thaw pass", "thaw passes"]],
+    ["a made-up theme", MADE_UP, ["Plork 1 ", "You need £50 to pay the fee", "You need £400 to buy Plork 39 and you have £5", "You owe £90", "first bid must be at least £2", "Bid at least £42: £2 more", "and can't bid £99,999", "and can't give £99,999", "igloos", "already has an iceberg", "in the fridge", "igloos go up evenly", "igloos come down evenly", "sell your igloos", "thaw fee", "sunny thaw pass", "thaw passes"]],
     ["Last Encore", LAST_ENCORE_WORDS, ["Noisy Garage", "already has a main stage", "in the Security Room", "amp stacks go up evenly", "sell your amp stacks", "security fine", "You have no all-access pass", "all-access passes"]],
+    ["Crownmere", KINGDOM_WORDS, ["Goldmead Village", "already has a stronghold", "in the Dungeon", "cottages go up evenly", "sell your cottages", "You need £50 to pay the ransom", "You have no royal pardon", "royal pardons", "You owe £90"]],
   ] as const)("%s never says one of Model city's, in any reason, event or bot's line, and plays the same", (_name, words, shown) => {
     const plan = standardPlans("words", 60).find((p) => p.name.includes("colour sets"))!;
     const own = playGame(plan);

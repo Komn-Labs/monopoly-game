@@ -36,7 +36,7 @@ export function describeEvent(event: GameEvent, state: Pick<GameState, "players"
   const name = (id: PlayerId) => state.players.find((p) => p.id === id)?.name ?? "Someone";
   const tile = (index: number) => tileName(state, index);
   const money = (amount: number) => formatMoney(amount, state);
-  const { house, hotel, jail, jailCard, holiday } = wordsOf(state);
+  const { house, hotel, fine, jail, jailCard, holiday } = wordsOf(state);
   const about = (playerId: PlayerId, text: string): EventDescription => ({ text, playerId });
 
   switch (event.type) {
@@ -151,7 +151,7 @@ export function describeEvent(event: GameEvent, state: Pick<GameState, "players"
         event.playerId,
         event.failedRolls < MAX_JAIL_ROLLS
           ? `${name(event.playerId)} didn't roll doubles and stays in ${jail.place} (attempt ${event.failedRolls} of ${MAX_JAIL_ROLLS})`
-          : `${name(event.playerId)} stays in ${jail.place} until the ${money(JAIL_FINE)} fine is paid`,
+          : `${name(event.playerId)} stays in ${jail.place} until the ${money(JAIL_FINE)} ${fine} is paid`,
       );
     case "leftJail": {
       const who = name(event.playerId);
