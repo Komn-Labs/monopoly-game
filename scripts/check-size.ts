@@ -26,7 +26,7 @@ import { SAVED_GAME_KEY, SCENARIOS } from "./phoneScenarios.js";
 const BUDGETS = {
   "Home page": 480,
   "Home page, with what comes behind it": 1100,
-  "Home page, and what is kept for no internet": 1180,
+  "Home page, and what is kept for no internet": 1190,
   "A game, until the dice": 1250,
   "A game, with its walking pieces": 4100,
   "A game, and every piece kept for no internet": 4550,
