@@ -190,7 +190,8 @@ Set colours, in board order: `#b5623a` `#4fd1e8` `#ff4f9a` `#ff9f1c`
 
 1. Add its id and name to `THEMES`. The server then accepts it, and the pickers
    (setup page and waiting room) offer it beside Model city, unless it is in `UNFINISHED` there too: a game can
-   then be in it, for the tests and to look at, but no player is offered it until it is finished.
+   then be in it, for the tests and to look at, but no player is offered it until it is finished. On your own
+   computer (`npm run dev`) the pickers show it all the same (`client/src/themes/pickable.ts`).
 2. Make `client/src/themes/<id>/look.tsx`, a `Look` (`client/src/themes/look.ts` says
    which pictures it needs, and it gives the sets' colours and what each piece is called), and add it to `LOOKS`.
    Draw its small icon for the waiting room in `ICONS` (`client/src/screens/RoomTheme.tsx`).

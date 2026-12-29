@@ -21,7 +21,7 @@ place. It changes how the game looks and what things are called, never the rules
 - **The windows** follow the [11 screens drawn on 23 December 2026](https://claude.ai/artifact/6fB6iuvM4JnjJ2kaKMmxyW),
   with this page's names, colours, pieces and dice.
 - **A phone draws Model city's look** with this theme's names, as in every theme.
-- **Players can't pick it until it is finished** (`UNFINISHED` in `shared/src/themes.ts`).
+- **Players can't pick it until it is finished** (`UNFINISHED` in `shared/src/themes.ts`). `npm run dev` offers it, to look at.
 
 ## 2. The names
 

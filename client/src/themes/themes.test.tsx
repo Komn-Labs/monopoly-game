@@ -15,6 +15,7 @@ import { paintingFile, paintingOf } from "./kingdom/places.js";
 import { cardFrame } from "./city/CardArt.js";
 import { iconName } from "./city/CityIcon.js";
 import { ICONS } from "./city/icons.js";
+import { themesToPick } from "./pickable.js";
 import { LOOKS, LookOf } from "./ThemeRoot.js";
 
 const draw = (theme: ThemeId, what: ReactElement) => renderToStaticMarkup(<LookOf theme={theme}>{what}</LookOf>);
@@ -240,6 +241,11 @@ describe("ThemePicker", () => {
     expect(html.match(/name="theme"/g)).toHaveLength(OFFERED_THEMES.length);
     expect(html).toMatch(/<input[^>]*name="theme"[^>]*value="city"[^>]*checked=""|<input[^>]*name="theme"[^>]*checked=""[^>]*value="city"/);
     expect(html).toContain("Model city");
+  });
+
+  it("shows an unfinished theme only while we work on the game, never in the built one", () => {
+    expect(themesToPick("development")).toEqual(THEMES);
+    expect(themesToPick("production")).toEqual(OFFERED_THEMES);
   });
 
   it("offers no theme that isn't finished", () => {
