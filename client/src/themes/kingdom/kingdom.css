@@ -457,6 +457,19 @@
   filter: drop-shadow(0 0 0.6px #fff3cf) drop-shadow(0 0 2px var(--player-color));
 }
 
+/* The miniatures are narrow, so they can be bigger than the pieces of the other themes without hiding each other. */
+:root[data-theme="kingdom"] .piece__body {
+  transform-origin: 50% 92%;
+  scale: 1.28;
+}
+
+/* In a small round picture, the head and shoulders: of the whole figure too little would be seen. */
+:root[data-theme="kingdom"] .portrait img {
+  width: 210%;
+  height: 210%;
+  margin: -2% -55%;
+}
+
 /* Dark words on gold need no shadow under them. */
 :root[data-theme="kingdom"]:not([data-lobby]) :is(.roll-button, .auction__bid, .results__buttons .results__again) {
   text-shadow: none;
@@ -637,8 +650,9 @@
   width: 7.6%;
 }
 
+/* As big as it stood on its tile. */
 .jailer__piece {
-  width: 5.4%;
+  width: 6.8%;
 }
 
 .jailer__figure {

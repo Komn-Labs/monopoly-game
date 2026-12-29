@@ -119,6 +119,26 @@ describe("who fetches a player for jail", () => {
   });
 });
 
+describe("Crownmere's pieces", () => {
+  const look = LOOKS.kingdom;
+
+  it("are its own miniatures everywhere, with no toy of another theme left", () => {
+    for (const { name } of TOKENS) {
+      for (const url of [...Object.values(look.coin(name)), look.figure(name), ...look.piecePictures(name)]) expect(url, name).toContain("/themes/kingdom/art/");
+      // They are metal on a base: they hop, and don't walk as the dog and the cat do.
+      expect(look.motions(name), name).toBeUndefined();
+      // The coins a player picks from are fetched before the board opens.
+      expect(look.pictures).toContain(look.coin(name).whole);
+    }
+    expect(look.pictures.filter((url) => url.includes("/themes/city/"))).toEqual([]);
+  });
+
+  it("are the owner's knight, queen, wizard and ranger, named with their colour while four of them stand in for others", () => {
+    const people = TOKENS.map(({ name }) => look.pieceName(name).split(" ").at(-1));
+    expect(people).toEqual(["knight", "knight", "ranger", "queen", "queen", "wizard", "wizard", "ranger"]);
+  });
+});
+
 describe("Crownmere's dice", () => {
   it("have the bone fetched before the board opens, so the first roll is not of plain dice", () => {
     expect(LOOKS.kingdom.pictures.filter((url) => url.includes("bone"))).toHaveLength(1);

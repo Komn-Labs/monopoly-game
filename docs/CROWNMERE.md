@@ -132,8 +132,17 @@ Each card does what the card in the same place does on every board (`shared/src/
 
 ![Knight, queen, wizard and ranger, repainted in a first test](crownmere/pieces.webp)
 
+![The eight pieces in the game now, and their coins](crownmere/pieces-built.webp)
+
+**Built for now (16.7, first part):** the owner wanted no toy left in this theme (29 December 2026), so the four miniatures there are play all eight pieces.
+The knight, queen, wizard and ranger have their own colours; until the other four are drawn, the **red knight** stands in for the dragon, the **green ranger** for
+the warhorse, the **orange queen** for the lion and the **pink wizard** for the castle tower. To put a new one in: save its picture as `dragon`, `warhorse`, `lion`
+or `tower` (.jpg or .png) with the originals (section 9), run `pieces.py`, and give it its name in `PIECE_NAMES` (`kingdom/look.tsx`). When all eight are there,
+the knight, queen, wizard and ranger lose the colour in their names.
+
 - **The navy enamel is repainted** in the player's colour; bronze and steel stay as they are. The first test (above) is too dark at board size:
-  paint it brighter, and keep the glow every theme has.
+  it is painted brighter, with the glow every theme has, and the figures are 1.28 times as big on the board, as they are narrow.
+- **Their coin** is gold with a band of the player's colour, and shows the head and shoulders.
 - **They keep their base.** "No disc under a piece" still holds in the other themes.
 - **They hop:** lift, lean, land. The strip of 8 frames is made from the one picture, as Last Encore's are (`lastEncore/pieceArt.ts`).
 - **Shapes matter most.** At board size the wizard, queen and ranger look alike, so the four new pieces aren't people in cloaks.
@@ -199,7 +208,7 @@ The loading page is in the look of the last game, so its tips and its small game
 The originals are the owner's, outside this repository, in `~/monopoly-game-art/crownvale/new-2026-12-29/`: the board, wizard, knight, queen, ranger and jailer,
 2048 × 2048 (the jailer 1024 × 1024). The scripts that cut and repaint them stay there too, as for the van and Vesper:
 `python3 cut-board.py <folder>` makes the paintings, the map without its old name and card decks, and the crown; `bash logo.sh <folder> <Chrome>` puts the
-new name in the crown's logo. `python3 cut-pieces.py <folder>` cuts out and repaints the figures. `python3 bone.py <folder>` draws the dice's bone. `python3 jailer.py <his cut picture> <folder>` makes the jailer's picture. `npx tsx room.mts <pieces> <folder> <site>`, run in this repository
+new name in the crown's logo. `python3 cut-pieces.py <folder>` cuts out and repaints the figures for the waiting room's pictures, and `python3 pieces.py <the theme's art folder>` makes the pieces' coins and the strips they hop in. `python3 bone.py <folder>` draws the dice's bone. `python3 jailer.py <his cut picture> <folder>` makes the jailer's picture. `npx tsx room.mts <pieces> <folder> <site>`, run in this repository
 with the game served at `<site>`, photographs the real board in 3D with four figures on its map: the waiting room's pictures (`art/room/`). Run it again when the board or the pieces change. The results are in `client/src/themes/kingdom/art/`; which tile has which painting is in `places.ts` there.
 
 - **The paintings are small:** about 150 × 120 pixels each. That is enough for a tile, but soft on a property card, which is 436 wide. On the board's two sides
@@ -221,7 +230,7 @@ One pull request for each, every one on top of the one before; the owner merges 
 | 16.4 The board and its cards | M | 16.3 |
 | 16.5 The windows and pages | M | 16.4 |
 | 16.6 The dice | S | 16.4 |
-| 16.7 The pieces | M | 16.4, and the owner's four pictures |
+| 16.7 The pieces: first part built, with four stand-ins | M | 16.4, and the owner's four pictures |
 | 16.8 The jailer | M | 16.4 |
 | 16.9 Playtest | S | all of them |
 

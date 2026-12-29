@@ -298,7 +298,8 @@ How we get from today's board demo to a finished online multiplayer game.
 - 🏰 **Phase 16, Crownmere**: planned 29 December 2026, 7 of 9. A medieval kingdom as the third theme, with £, eight metal
   miniatures and a jailer in place of the police van ([docs/CROWNMERE.md](docs/CROWNMERE.md)). **16.1**, the guide,
   **16.2**, a money sign for each theme, **16.3**, the words, **16.4**, the board and its cards, **16.5**, the windows and pages, **16.6**, the dice, and **16.8**, the jailer, are done; no player can pick it yet.
-  **Next: 16.7, the pieces.** It waits for four pictures the owner makes: the dragon, the warhorse, the lion and the castle tower.
+  **Next: the rest of 16.7, the pieces.** The knight, queen, wizard and ranger are in the game, and stand in, in other colours, for
+  the four pictures the owner still makes: the dragon, the warhorse, the lion and the castle tower.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -2985,7 +2986,7 @@ One pull request for each step, each on top of the one before. In the code the t
 - [x] **16.5 The windows and pages** · M (#302)
   - Build: the 11 approved screens (turn, buy, auction, own place, card, tax, trade, Dungeon, results, setup, loading), the pickers' pictures, and the waiting room's board.
   - As built (29 December 2026): the results stand in two columns on a wide page, with the graph beside the places. The loading page has the map
-    in the dark behind it, and its tips and its small game speak the theme's words and money, in every theme. The players' pieces in the pickers wait for 16.7.
+    in the dark behind it, and its tips and its small game speak the theme's words and money, in every theme. The players' pieces in the pickers came with 16.7.
   - Achieve: ✓ pictures of every screen beside the approved ones ([docs/crownmere/screens.webp](docs/crownmere/screens.webp)); the owner says yes to them in the pull request.
 - [x] **16.6 The dice** · S (#303)
   - Build: old bone dice with dark brown pips, and a low, heavy throw (`THROWS`).
@@ -2994,6 +2995,7 @@ One pull request for each step, each on top of the one before. In the code the t
 - [ ] **16.7 The pieces** · M (#304)
   - Build: eight miniatures on their bases, repainted in the players' colours, that hop; their coins, and their places on the waiting room's stands.
   - Needs: the owner's pictures of the dragon, warhorse, lion and castle tower (prompts in the plan, section 5).
+  - Built so far (29 December 2026): all eight pieces, from the four pictures there are. The red knight, green ranger, orange queen and pink wizard stand in for the four missing ones, so no piece of Model city is left. A new picture takes its place with one command (section 5).
   - Achieve: all eight can be told apart at board size, by shape and by colour.
 - [x] **16.8 The jailer** · M (#305)
   - Build: a look says who fetches a player: the van, or here the jailer, with his chain, his sounds and his message.

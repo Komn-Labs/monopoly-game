@@ -10,7 +10,7 @@ const HIGH = { jailer: 2.6, prisoner: 2.2 };
 const LEAN = { jailer: 5, prisoner: 7 };
 /** From his feet to the shackles in his raised hand, and to the middle of the prisoner, in percent of the board. */
 const HAND = { x: 2.8, y: 6.2 };
-const MIDDLE = 2;
+const MIDDLE = 2.5;
 
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
