@@ -1,4 +1,4 @@
-# Crownvale: the medieval theme
+# Crownmere: the medieval theme
 
 *Decided with the owner on 29 December 2026. This is Phase 16 in [ROADMAP.md](../ROADMAP.md).
 How any theme is added is in [THEMES.md](THEMES.md), section 7; this page says what is special about this one.*
@@ -6,10 +6,12 @@ How any theme is added is in [THEMES.md](THEMES.md), section 7; this page says w
 A board of a medieval kingdom: a dark navy sea, gold frames, a parchment map in the middle and a painting on every
 place. It changes how the game looks and what things are called, never the rules.
 
-![The owner's board picture](crownvale/board.webp)
+![The owner's board picture](crownmere/board.webp)
 
 ## 1. Decided
 
+- **It is called Crownmere.** The owner's picture says Crownvale, but a medieval browser game already has [that name](https://www.laxis.com/games/crownvale/).
+  A search found no game called Crownmere (29 December 2026). The logo is drawn anew with the board (16.4).
 - **The board picture's names and paintings are used** (section 3). Where the picture and our board differ, our board
   wins: the order of the tiles, the prices and the rents are the same in every theme.
 - **Money is shown with £**, in this theme only. The amounts don't change. The sign is one of the theme's words, so a phone shows it too.
@@ -25,7 +27,6 @@ place. It changes how the game looks and what things are called, never the rules
 
 | Question | Needed before | Proposed |
 | --- | --- | --- |
-| **The theme's name.** A medieval browser game called [Crownvale](https://www.laxis.com/games/crownvale/) already exists (found 29 December 2026) | 16.3, words | Another name. A search found no game called **Crownmere**. The logo in the board picture must change too |
 | "Cinderkeep Keep" says "keep" twice | 16.3, words | Cinderkeep Hold |
 | The card texts in section 4 | 16.3, words | As written there |
 
@@ -50,7 +51,7 @@ The Elder Scrolls Online; we have no "Stormhaven" alone, only Stormhaven Keep. A
 | Green | 31 Lionreach Village · 32 Greenford Keep · 34 Oakheart Village |
 | Dark blue | 37 Eldercrest Citadel · 39 Stormhaven Keep |
 
-| # | Model city | Crownvale | Picture |
+| # | Model city | Crownmere | Picture |
 | --- | --- | --- | --- |
 | 0 | Start | Crown Gate | crown and arrow |
 | 10 | Jail | The Dungeon | gate with torches |
@@ -66,7 +67,7 @@ The Elder Scrolls Online; we have no "Stormhaven" alone, only Stormhaven Keep. A
 **Different from the picture:** 4 and 38 are taxes (a mine and a raven there), 27 and 28 are swapped, 7 and 36 have the raven and 17 the chest
 (scrolls there). Emberholt Mine is not used.
 
-| Word | Crownvale |
+| Word | Crownmere |
 | --- | --- |
 | house, hotel | cottage, stronghold |
 | jail | the Dungeon |
@@ -132,7 +133,7 @@ Each card does what the card in the same place does on every board (`shared/src/
 | Teal | Wizard | vaultor | ✓ |
 | Black | Ranger with a raven | vesper | ✓ |
 
-![Knight, queen, wizard and ranger, repainted in a first test](crownvale/pieces.webp)
+![Knight, queen, wizard and ranger, repainted in a first test](crownmere/pieces.webp)
 
 - **The navy enamel is repainted** in the player's colour; bronze and steel stay as they are. The first test (above) is too dark at board size:
   paint it brighter, and keep the glow every theme has.

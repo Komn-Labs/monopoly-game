@@ -295,9 +295,9 @@ How we get from today's board demo to a finished online multiplayer game.
   data holds a visitor's country, never the internet address
   ([docs/ADMIN.md](docs/ADMIN.md)). **14.1** (admin
   login and live games), **14.2** (the database), **14.3** (countries), **14.4** (visits), **14.5** (game records), **14.6** (overview, visitors and countries), **14.7** (games and fair play), **14.8** (server page and its browser check), **14.9** (one game, opened up), **14.10** (board page), **14.11** (links for posts) and **14.12** (coming back) are built: all 12. The owner still signs off the phase on the live site. They decided on 27 December to go live with 14.12's question without anyone with legal knowledge having read it.
-- 🏰 **Phase 16, Crownvale**: planned 29 December 2026, 1 of 9. A medieval kingdom as the third theme, with £, eight metal
-  miniatures and a jailer in place of the police van ([docs/CROWNVALE.md](docs/CROWNVALE.md)). **16.1**, the guide, is done.
-  **Next: 16.2, the money sign.** The owner still chooses the theme's name (a browser game is already called Crownvale) and makes four of the pieces.
+- 🏰 **Phase 16, Crownmere**: planned 29 December 2026, 1 of 9. A medieval kingdom as the third theme, with £, eight metal
+  miniatures and a jailer in place of the police van ([docs/CROWNMERE.md](docs/CROWNMERE.md)). **16.1**, the guide, is done.
+  **Next: 16.2, the money sign.** The owner still makes four of the pieces and reads the card texts.
 
 **What you see in the browser today:** a setup screen where you choose 2–6
 players (names and colours), then a hot-seat game in Model city, played by
@@ -374,7 +374,7 @@ with Play again, Change players and Look at the board.
 | 12 | Computer players (bots) | L | 8 / 9 | Bots fill rooms and play like people |
 | 13 | Mobile | L | 9 / 12 | Every page on a phone, then an app to install |
 | 14 | Admin dashboard | L | 0 / 8 | The owner sees live games, visitors and their countries |
-| 16 | Crownvale | L | 1 / 9 | A medieval kingdom as a third theme |
+| 16 | Crownmere | L | 1 / 9 | A medieval kingdom as a third theme |
 
 Phase 11 comes before 8.5 and 10.3: they work on the pages it rebuilds.
 Phase 13 (mobile) runs alongside Phase 11 and keeps every page it rebuilds working on a phone.
@@ -2954,14 +2954,14 @@ puts it live.
 - [ ] The dashboard's data holds no internet address, and games play the
   same with the database down.
 
-## Phase 16: Crownvale · L
+## Phase 16: Crownmere · L
 
 **Goal:** a host can pick a medieval kingdom as the board, with its own names, £, miniatures and jailer; the rules stay the same.
-**Plan:** [docs/CROWNVALE.md](docs/CROWNVALE.md) (names, card texts, pieces, pictures, and what the owner decided on 29 December 2026).
+**Plan:** [docs/CROWNMERE.md](docs/CROWNMERE.md) (names, card texts, pieces, pictures, and what the owner decided on 29 December 2026).
 One pull request for each step, each on top of the one before. In the code the theme is `kingdom`. Players can't pick it until it is finished.
 
 - [x] **16.1 The guide** · S (#298)
-  - Build: docs/CROWNVALE.md and this phase.
+  - Build: docs/CROWNMERE.md and this phase.
   - Achieve: ✓ its tables match the engine's board, prices and card effects. The owner reads the card texts and answers its section 2.
 - [ ] **16.2 The money sign** · S (#299)
   - Build: a theme says which sign its money has. Model city and Last Encore keep `$`.
@@ -2969,10 +2969,10 @@ One pull request for each step, each on top of the one before. In the code the t
   - Achieve: whole random games in a made-up theme with £ never show a `$`: on the screen, in the log, in the engine's messages or in the bots' chat.
 - [ ] **16.3 The words** · S (#300)
   - Build: sections 3 and 4 of the plan in `shared/src/themes/kingdom.ts`.
-  - Needs: the owner's answers to section 2 (the theme's name, Cinderkeep Keep, the card texts).
+  - Needs: the owner's answers to section 2 (Cinderkeep Keep, the card texts).
   - Achieve: whole random games in it show no Model city name. Every tile's name fits on the board.
 - [ ] **16.4 The board and its cards** · M (#301)
-  - Build: `client/src/themes/kingdom/`: colours, the map in the middle, a painting on every place, the corners, the property cards, both decks and the tax cards.
+  - Build: `client/src/themes/kingdom/`: colours, the map in the middle with the new logo, a painting on every place, the corners, the property cards, both decks and the tax cards.
   - How: the theme goes into `THEMES` and `UNFINISHED`. The pictures are cut from the owner's by a script kept with the originals.
   - Achieve: `npm run check:browser -- --theme kingdom` passes on a computer and a tablet, every word fits, and `npm run check:size` stays within its budgets.
 - [ ] **16.5 The windows and pages** · M (#302)
