@@ -1,5 +1,8 @@
-# For each pull request that touches the iPhone app: plays it on an iPhone simulator, and
-# builds it for a real iPhone. Open the run and download it under "Artifacts" (docs/IOS.md).
+# Only for a pull request that changes the iPhone app (the files under `paths`; a page alone doesn't start it): plays the
+# app on an iPhone simulator, and builds it for a real iPhone. GitHub has few Macs, and it takes about 15 minutes.
+# When a page loses words that the simulator's test presses, a test in CI says so (client/src/nativeApp/iosProject.test.ts):
+# correcting them is a change to the app, and starts this.
+# Open the run and download it under "Artifacts" (docs/IOS.md).
 # The app isn't signed: the tool that puts it on your iPhone does that. Nothing goes to Apple.
 name: iPhone test build
 
@@ -11,6 +14,7 @@ on:
       - client/capacitor.config.json
       - client/.env.app
       - client/src/nativeApp/**
+      - "!client/src/nativeApp/**/*.test.*" # CI runs these
       - .github/workflows/ios-*.yml
 
 permissions:

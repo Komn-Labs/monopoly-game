@@ -26,8 +26,9 @@ or your own (`npm run build:ios`, then open `client/ios/App/App.xcodeproj`).
 
 ### 1. Get the app
 
-A pull request that touches the app runs **iPhone test build**; it can also be started by hand (Actions,
-**iPhone test build**, **Run workflow**). Open the run. Under **Artifacts**:
+A pull request that changes the app itself runs **iPhone test build** (`client/ios/`, `client/src/nativeApp/`, `client/.env.app` or
+`client/capacitor.config.json`); a change to a page alone doesn't. If a page loses words that the simulator's test presses, a test
+in CI says so. To try a page on an iPhone all the same, start it by hand (Actions, **iPhone test build**, **Run workflow**). Open the run. Under **Artifacts**:
 
 - `spinit-test-ipa`: the app for a real iPhone, talking to the real server. Unzip it to get `spinit-test.ipa`.
 - `iphone-screenshots`: what the simulator showed while the tests played.
