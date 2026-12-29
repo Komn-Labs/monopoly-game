@@ -251,14 +251,6 @@
 
 /* A small phone: the game on the loading page without scrolling to it. */
 @media (max-width: 479px) and (max-height: 720px), (max-width: 700px) and (max-aspect-ratio: 9/10) and (max-height: 720px) {
-  .front--night .home__title h1 {
-    font-size: 1.75rem;
-  }
-
-  .home__start .legal-links {
-    margin: 2px 0 -8px;
-  }
-
   /* What the steps and the tip say, the line under the street says too. */
   .loading-page :is(.loading__steps, .loading__tip) {
     display: none;
@@ -266,13 +258,6 @@
 
   .loading-page .lap__board {
     --lap-tile: 2.65rem;
-  }
-}
-
-/* The keyboard is up on the invite page, upright: the room, the name and Join, and nothing over them. */
-@media (max-width: 479px) and (max-height: 480px) {
-  .front--night:has(.home__dialog--invite) :is(.brand, .front__corner) {
-    display: none;
   }
 }
 
@@ -290,17 +275,6 @@
 /* ---------- Sideways ---------- */
 
 @media (min-width: 480px) and (max-width: 1000px) and (max-height: 540px) {
-  /* Beside the name also where there is no room for two columns (night.css puts it under the dialog there). */
-  .front--night .front__corner {
-    position: absolute;
-    top: max(6px, env(safe-area-inset-top, 0px));
-    min-height: 44px;
-  }
-
-  .front--night .home__title h1 {
-    font-size: 1.9rem;
-  }
-
   /* Loading: the wait on the left, the game on the right. */
   .loading-page {
     gap: 0.4rem;

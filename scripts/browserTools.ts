@@ -167,6 +167,9 @@ export class Devtools {
 
 /** The name box of the home page (client/src/screens/HomeScreen.tsx). */
 export const HOME_NAME = ".home__name input";
+/** The invite page (`/room/CODE`): its name box, and Just watch, which can be pressed once the page has connected. */
+export const INVITE_NAME = ".home__invited ~ form .home__name input";
+export const INVITE_WATCH = ".home__invited ~ form .home__watch";
 /** What shows that a part of the home page is open. */
 const HOME_PARTS = { create: ".home__create", code: ".home__code", rooms: ".home__rooms", how: ".home__steps" } as const;
 

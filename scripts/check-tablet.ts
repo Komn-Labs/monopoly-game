@@ -6,7 +6,7 @@
  * its work without a tip. Last, two tablets and two bots play online: at every tablet's size, nearly square ones and with the
  * keyboard up, everything stays on the screen, and the messages keep room to be read, also in the live chat.
  */
-import { agree, createRoom, Devtools, HOME_NAME, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
+import { agree, createRoom, Devtools, HOME_NAME, INVITE_NAME, PLAY_STEP, sleep, waitFor } from "./browserTools.js";
 import { SAVED_GAME_KEY, SCENARIOS, type ScenarioName } from "./phoneScenarios.js";
 import { overlaps, TABLET_SIZES, auditSizes, inSight, resize, type SizeName } from "./phoneTools.js";
 
@@ -247,11 +247,11 @@ export async function tablets(ctx: TabletContext): Promise<void> {
       await sleep(400);
     }
     const guest = await open("Tablet guest", "tablet sideways", `/room/${code}`);
-    await waitFor("the invite page", () => there(guest, ".home__dialog--invite input"));
+    await waitFor("the invite page", () => there(guest, INVITE_NAME));
     await auditSizes(guest, "The invite page", "tablet sideways", problem, TABLET_SIZES);
     // Two words: a bot may be called Uma, and a name in the room is refused.
-    await guest.evaluate(typeInto(".home__dialog--invite input", "Uma B"));
-    await waitFor("Join the room", () => guest.evaluate<boolean>(press("button", "Join the room")));
+    await guest.evaluate(typeInto(INVITE_NAME, "Uma B"));
+    await waitFor("Join Room", () => guest.evaluate<boolean>(press("button", "Join Room")));
     // Two bots are enough to start: a host who doesn't wait for the guest starts without them on a slow computer.
     await waitFor("the guest in the host's room", () => host.evaluate<boolean>(`[...document.querySelectorAll(".stage__seat")].some((seat) => seat.textContent.includes("Uma B"))`), 20_000);
     await waitFor("Start game", () => host.evaluate<boolean>(press(".room__start", "Start game")), 15_000);

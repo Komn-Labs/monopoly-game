@@ -3,14 +3,6 @@
  * theme: everyone sees the same lobby, whichever theme the host picks.
  */
 import type { TokenName } from "../board/PlayerToken.js";
-import chipUrl from "../assets/lobby/chip.webp";
-import dieUrl from "../assets/lobby/die.webp";
-import nightEyesUrl from "../assets/lobby/night-eyes.webp";
-import nightEyesPhoneUrl from "../assets/lobby/night-eyes-phone.webp";
-import nightLightsUrl from "../assets/lobby/night-lights.webp";
-import nightLightsPhoneUrl from "../assets/lobby/night-lights-phone.webp";
-import nightStreetUrl from "../assets/lobby/night-street.webp";
-import nightStreetPhoneUrl from "../assets/lobby/night-street-phone.webp";
 import homeBoardUrl from "../assets/home/board.avif";
 import homeBoardPhoneUrl from "../assets/home/board-phone.avif";
 import homeDie1Url from "../assets/home/die-1.avif";
@@ -28,20 +20,7 @@ const PLAYERS = import.meta.glob<string>("../assets/lobby/player-*.webp", { eage
 const STANDS = import.meta.glob<string>("../assets/lobby/stand-*.webp", { eager: true, query: "?url", import: "default" });
 
 /**
- * The invite page's street at night, and two see-through layers over it: the windows that flicker and the
- * pieces' red eyes. `phone`: the middle of each, as high, three quarters as wide as high: all that a page as narrow as a
- * phone shows of it (13.7). All three change together, or the layers wouldn't lie on the street.
- */
-export const NIGHT_STREET = { wide: nightStreetUrl, phone: nightStreetPhoneUrl };
-export const NIGHT_LIGHTS = { wide: nightLightsUrl, phone: nightLightsPhoneUrl };
-export const NIGHT_EYES = { wide: nightEyesUrl, phone: nightEyesPhoneUrl };
-
-/** A betting chip and a die, falling past the street. */
-export const CHIP_PICTURE = chipUrl;
-export const DIE_PICTURE = dieUrl;
-
-/**
- * The home page (11.11): the night over the castles, the board in 3D as the table, and the two heroes on it, each a layer of its
+ * The home page and the invite page (11.11, 11.12): the night over the castles, the board in 3D as the table, and the two heroes on it, each a layer of its
  * own. `phone`: smaller, and the sky another cut, with the moon lower. AVIF, half as large as WebP. How they were made:
  * `~/monopoly-game-art/home-page/` (not in this repository).
  */

@@ -28,7 +28,7 @@ phones. Plan two to three hours, most of it the game. Phase 13 is finished when 
 - [ ] The host makes a room on their phone and sends the link with the Invite button, by the app they really use (WhatsApp, Messages, …).
 - [ ] A second player, on the other kind of phone, does the same from the same room (Android and iPhone each have their own share sheet).
 - [ ] The other three tap the link. Write down if it opens inside that app instead of the browser, and if the game works there.
-- [ ] With the keyboard up, the name box and "Join the room" can both be seen. Look at the iPhone above all: its keyboard lies over
+- [ ] With the keyboard up, the name box and "Join Room" can both be seen. Look at the iPhone above all: its keyboard lies over
   the page, which no check here can imitate.
 - [ ] Everybody is in the room within a minute, without help.
 
@@ -38,7 +38,7 @@ phones. Plan two to three hours, most of it the game. Phase 13 is finished when 
 - [ ] iPhone: the same button shows how. Somebody who never did it manages it with those three steps alone.
 - [ ] Opened from the icon there is no address bar, and nothing is under the clock, the notch or the line at the bottom.
 - [ ] In flight mode the installed game opens, and "Play on one screen" plays with bots.
-- [ ] They leave the room in the browser and join it from the installed game, with "I have a code".
+- [ ] They leave the room in the browser and join it from the installed game, with "Join by Code".
 - [ ] When the site is next deployed: the installed game shows the bar about a new version, and its button brings it.
 
 ## 3. Notifications (everybody; on the iPhone only in the installed game)
