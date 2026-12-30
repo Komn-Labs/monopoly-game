@@ -557,7 +557,7 @@ address (https://spinit.komnlabs.com):
 | `/socket` | The Worker passes the live connection (a WebSocket) to the game server, one Durable Object |
 | `/health` | The Worker: `{ ok, version }` |
 | `/admin/api/…` | The Worker, only with the secret `ADMIN_KEY`; then the game server says which rooms are open, and the Worker itself reads the numbers of the past days ([docs/ADMIN.md](docs/ADMIN.md)) |
-| anything else | The page's files, without running the Worker. An address that isn't a file (`/room/CODE`, `/privacy`) gets the page from the Worker, but a missing `/assets/` file is a 404 |
+| anything else | The page's files, without running the Worker. An address that isn't a file (`/room/CODE`, `/privacy`) gets the page from the Worker, a room link with an invitation for WhatsApp and the like to show (`room.html`, `client/src/linkPreview/`), but a missing `/assets/` file is a 404 |
 
 A **Durable Object** is a small server with memory of its own. There is one for
 the whole game (`GameServerObject`, `server/src/worker.ts`), and it holds every

@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A multiplayer, browser-based property-trading board game (genre: dice, buying,
 rent, trading). Our own game: invent names, wording and art; never copy an
 existing game's names, cards or look. The game is called **Spinit**
-(`GAME_NAME` in `client/src/name.ts`; the Android and iPhone projects have their own copies, which tests compare). The repository and the
+(`GAME_NAME` in `client/src/name.ts`; the Android and iPhone projects have their own copies, which tests compare, and the picture a shared link shows has the name drawn in it: a test fails until `npm run make:preview` draws it again). The repository and the
 Cloudflare Worker keep their old name, and so do the browser's storage keys
 (`boardGame.…`): changing those would make a second Worker and lose saved games.
 

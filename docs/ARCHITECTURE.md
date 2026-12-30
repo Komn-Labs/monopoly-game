@@ -641,6 +641,15 @@ The browser keeps every file in `/assets/` for a year without asking again
 `/assets/` that isn't there is a 404 that isn't kept (`server/src/worker.ts`): answered
 with the page, as a room link is, the browser would keep that as the picture.
 
+**What a shared link shows** (WhatsApp, Discord, Facebook; `client/src/linkPreview/`). Those sites
+read the page's tags and run no scripts, so the build writes the tags into the page (the plugin
+`linkPreview()` in `vite.config.ts`), and makes `room.html`, the same page with an invitation in its
+tags, which the Worker sends for `/room/CODE` with the room's own address in `og:url`. The page in our apps has no tags. The words take the
+name from `name.ts`; the picture, `preview.jpg`, has the name drawn in it, so its script
+(`npm run make:preview`) also keeps the words inside the file, and a test fails when they aren't the
+game's words any more. The picture's address changes with it, as those sites keep a picture by its
+address. `check:worker` reads both pages and the picture as those sites do.
+
 **The walking pieces' sheets** (`Look.motions`, 5.8 MB) come behind the setup page, the
 waiting room and the game (`loading/sheets.ts`; each calls `useSheets` with its players'
 colours). Those of this game's characters come first, two at a time; then the other
